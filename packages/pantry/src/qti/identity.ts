@@ -84,7 +84,7 @@
  * written; BCP 47 compares tags without regard to case ("At all times, language tags and their
  * subtags … are to be treated as case insensitive", RFC 5646 §2.1.1, which XML 1.0 §2.12 names for
  * `xml:lang`). A tag's subtags are ASCII letters, digits and hyphens (RFC 5646 §2.1), so its case
- * is ASCII's, and both sides compare by `Compute.lowerAscii`: `ListedLang`'s `lang` and
+ * is ASCII's, and both sides compare by `Text.lowerAscii`: `ListedLang`'s `lang` and
  * `LangValue`'s `value`. A form states a language exactly where its value is not empty. An empty
  * `xml:lang` states none ("there is no language information available", XML 1.0 §2.12), and every
  * form AL1 admits has a tag or the empty text for its value, since each of the three `xml:lang`
@@ -101,9 +101,8 @@
  * name)` (`#pantry/qti/attributes.ts`), whose index over the selection's element serves the copy's
  * reverse probe, so no index holds `Attribute.lexical`. Every overlay is keyed by its element,
  * `(package, path, start)`, and names another element of its document by its position alone. Every
- * copied text that takes part in a cross-row equality is `keyText` (`#pantry/qti/limits.ts`): a
- * value past its bound has no overlay row, so its copy's foreign key refuses it beside the schema's
- * one limit law.
+ * copied text that takes part in a cross-row equality is of its type's bound in a key
+ * (`#pantry/qti/limits.ts`), so a key, a containment's target and a lookup hold it as itself.
  *
  * Every check is named by its oracle law (`#pantry/test/oracle.ts` `LawName`) with spaces written
  * as underscores. The overlays' agreement with what the tree holds is "E1 derived" (rule
@@ -121,7 +120,7 @@ import {
   drawn,
   fin,
   key,
-  natural,
+  law,
   on,
   pg,
   relation,
@@ -137,12 +136,19 @@ import {
 } from "#pantry/grammar/install.ts";
 import { Attribute, attributesOf, identityIn, Idref, namedOn } from "#pantry/qti/attributes.ts";
 import { Document } from "#pantry/qti/chardata.ts";
-import { EntryPath, keyText, PackageName } from "#pantry/qti/limits.ts";
+import { EntryPath, PackageName, XmlId } from "#pantry/qti/limits.ts";
 import { admitsHere, Node } from "#pantry/qti/node.ts";
 import { Instance } from "#pantry/qti/tests.ts";
-import { listTokens, tokenFields, tokenList, whitespaceTokens } from "#pantry/qti/token-list.ts";
+import {
+  listTokens,
+  tokenFields,
+  tokenList,
+  tokenTextDigest,
+  whitespaceTokens,
+} from "#pantry/qti/token-list.ts";
 import { idSpaceAttributes, ssmlReads } from "#pantry/vocab/terms/identity.ts";
 import { itemKind } from "#pantry/vocab/terms/tests.ts";
+import { declared, entryOf, natural } from "#pantry/qti/law-entries.ts";
 
 /**
  * One ID of a document, keyed by the element that carries it, `(package, path, start)`: XML Schema
@@ -162,16 +168,19 @@ import { itemKind } from "#pantry/vocab/terms/tests.ts";
  * the text stays complete, and each document's IDs are counted by `Document.ids`; only an admitted
  * element's ID is bound (its `admitted`).
  */
-export const DocumentId = relation(
-  "DocumentId",
-  {
-    admitted: pg.boolean,
-    owner: natural,
-    package: PackageName,
-    path: EntryPath,
-    start: natural,
-  },
-  ["package", "path", "start"],
+export const DocumentId = law(
+  entryOf("DocumentId key"),
+  relation(
+    "DocumentId",
+    {
+      admitted: pg.boolean,
+      owner: natural,
+      package: PackageName,
+      path: EntryPath,
+      start: natural,
+    },
+    ["package", "path", "start"],
+  ),
 );
 
 /**
@@ -186,18 +195,23 @@ export const DocumentId = relation(
  * (`#pantry/qti/overlay-queries/identity.ts`).
  *
  * - **drawn:** `tokens`, its {@link TextIdref} count;
- * - **accumulated:** `tokenText`, the end of its tokens' concatenation.
+ * - **accumulated:** `tokenText`, the end of its tokens' concatenation;
+ * - **generated:** `tokenTextDigest`, its digest, the fold's end on the family's last axis.
  */
-export const IdentityText = relation(
-  "IdentityText",
-  {
-    package: PackageName,
-    path: EntryPath,
-    start: natural,
-    tokenText: tokenFields.piecesWas,
-    tokens: tokenFields.at,
-  },
-  ["package", "path", "start"],
+export const IdentityText = law(
+  entryOf("E1 derived"),
+  relation.generated(
+    "IdentityText",
+    {
+      package: PackageName,
+      path: EntryPath,
+      start: natural,
+      tokenText: tokenFields.piecesWas,
+      tokens: tokenFields.at,
+    },
+    ["package", "path", "start"],
+    (t) => tokenTextDigest(t),
+  ),
 );
 
 /**
@@ -207,22 +221,25 @@ export const IdentityText = relation(
  * (`#pantry/qti/token-list.ts`), its family's group its element's, which `Idref target` reads. The
  * order is the text's: an `xs:IDREFS` value is an `xs:list`, an ordered sequence of tokens.
  */
-export const TextIdref = listTokens("TextIdref");
+export const TextIdref = law(entryOf("E1 derived"), listTokens("TextIdref"));
 
 /**
  * One `label` on an element of a document that asks for its tool, keyed by the element
  * ({@link labelAttributes}, spec reading 128), with its document's root kind, which says whether
  * Label tools binds it.
  */
-export const LabelUse = relation(
-  "LabelUse",
-  {
-    package: PackageName,
-    path: EntryPath,
-    rootKind: closedId(NodeKind),
-    start: natural,
-  },
-  ["package", "path", "start"],
+export const LabelUse = law(
+  entryOf("Label tools"),
+  relation(
+    "LabelUse",
+    {
+      package: PackageName,
+      path: EntryPath,
+      rootKind: closedId(NodeKind),
+      start: natural,
+    },
+    ["package", "path", "start"],
+  ),
 );
 
 /**
@@ -234,10 +251,13 @@ export const LabelUse = relation(
  * The element's kind and parent are its node's, which the scope's laws read through `Node`
  * (`#pantry/qti/overlay-queries/identity.ts`).
  */
-export const SsmlScope = relation(
-  "SsmlScope",
-  { fragment: natural, package: PackageName, path: EntryPath, start: natural },
-  ["package", "path", "start"],
+export const SsmlScope = law(
+  entryOf("E1 derived"),
+  relation(
+    "SsmlScope",
+    { fragment: natural, package: PackageName, path: EntryPath, start: natural },
+    ["package", "path", "start"],
+  ),
 );
 
 /**
@@ -249,10 +269,13 @@ export const SsmlScope = relation(
  * info, and every other element its parent's, so a scope is read up the tree with no copy on
  * `Node`, as {@link SsmlScope} reads a fragment, through its node's kind and parent.
  */
-export const CatalogScope = relation(
-  "CatalogScope",
-  { package: PackageName, path: EntryPath, scope: natural, start: natural },
-  ["package", "path", "start"],
+export const CatalogScope = law(
+  entryOf("E1 derived"),
+  relation(
+    "CatalogScope",
+    { package: PackageName, path: EntryPath, scope: natural, start: natural },
+    ["package", "path", "start"],
+  ),
 );
 
 /**
@@ -261,10 +284,13 @@ export const CatalogScope = relation(
  * assembly resolves each in its own IDs; one in an assembly, in its assembly's, once per instance
  * ({@link PlacedIdref}). Its rows count as `Document.idrefTargets`.
  */
-export const IdrefTarget = relation(
-  "IdrefTarget",
-  { assembled: pg.boolean, id: keyText, package: PackageName, path: EntryPath },
-  ["package", "path", "id"],
+export const IdrefTarget = law(
+  entryOf("E1 derived"),
+  relation(
+    "IdrefTarget",
+    { assembled: pg.boolean, id: XmlId, package: PackageName, path: EntryPath },
+    ["package", "path", "id"],
+  ),
 );
 
 /**
@@ -282,17 +308,20 @@ export const IdrefTarget = relation(
  * IDs, from one in an assembly, whose share resolves once per instance; and `placements`, the count
  * of its `PlacedShareTarget` rows (`#pantry/qti/mathml-share.ts`).
  */
-export const ShareFragment = relation(
-  "ShareFragment",
-  {
-    assembled: pg.boolean,
-    id: keyText,
-    package: PackageName,
-    path: EntryPath,
-    placements: drawn(natural),
-    start: natural,
-  },
-  ["package", "path", "start"],
+export const ShareFragment = law(
+  entryOf("E1 derived"),
+  relation(
+    "ShareFragment",
+    {
+      assembled: pg.boolean,
+      id: XmlId,
+      package: PackageName,
+      path: EntryPath,
+      placements: drawn(natural),
+      start: natural,
+    },
+    ["package", "path", "start"],
+  ),
 );
 
 /**
@@ -303,19 +332,22 @@ export const ShareFragment = relation(
  * The instance is the copy of the document's elements the assembly's merged document holds it in,
  * so a fragment placed twice holds its IDs twice.
  */
-export const PlacedId = relation(
-  "PlacedId",
-  {
-    assembly: EntryPath,
-    assemblyKind: closedId(NodeKind),
-    id: keyText,
-    instance: natural,
-    owner: natural,
-    package: PackageName,
-    path: EntryPath,
-    start: natural,
-  },
-  ["package", "assembly", "instance", "start"],
+export const PlacedId = law(
+  entryOf("E1 derived"),
+  relation(
+    "PlacedId",
+    {
+      assembly: EntryPath,
+      assemblyKind: closedId(NodeKind),
+      id: XmlId,
+      instance: natural,
+      owner: natural,
+      package: PackageName,
+      path: EntryPath,
+      start: natural,
+    },
+    ["package", "assembly", "instance", "start"],
+  ),
 );
 
 /**
@@ -323,16 +355,19 @@ export const PlacedId = relation(
  * an {@link IdrefTarget} of the instance's document, `path`, which resolves among its assembly's
  * IDs ("Idref target").
  */
-export const PlacedIdref = relation(
-  "PlacedIdref",
-  {
-    assembly: EntryPath,
-    id: keyText,
-    instance: natural,
-    package: PackageName,
-    path: EntryPath,
-  },
-  ["package", "assembly", "instance", "id"],
+export const PlacedIdref = law(
+  entryOf("E1 derived"),
+  relation(
+    "PlacedIdref",
+    {
+      assembly: EntryPath,
+      id: XmlId,
+      instance: natural,
+      package: PackageName,
+      path: EntryPath,
+    },
+    ["package", "assembly", "instance", "id"],
+  ),
 );
 
 /**
@@ -570,7 +605,7 @@ const itemLabels = select(LabelUse, (l) => l.eq(l.rootKind, itemKind));
  *   carries `tool-name` and `tool-version`.
  */
 export const identityLawsByName = {
-  "DocumentId key": [
+  "DocumentId key": declared("DocumentId key", [
     key(on(idAttributes, "package", "path", "start")),
     contained(
       on(idAttributes, "package", "path", "start"),
@@ -585,8 +620,8 @@ export const identityLawsByName = {
       on(DocumentId, "package", "path", "start", "owner"),
     ),
     contained(on(textIds, "package", "path", "start"), on(idTextNodes, "package", "path", "start")),
-  ],
-  "E1 derived": [
+  ]),
+  "E1 derived": declared("E1 derived", [
     contained(
       on(admittedIds, "package", "path", "start"),
       on(admittedNodes, "package", "path", "start"),
@@ -632,13 +667,13 @@ export const identityLawsByName = {
       on(SsmlScope, "package", "path", "start"),
     ),
     contained(on(SsmlScope, "package", "path", "start"), on(Node, "package", "path", "start")),
-  ],
-  "Idref target": [
+  ]),
+  "Idref target": declared("Idref target", [
     contained(on(Idref, "package", "path", "token"), on(IdrefTarget, "package", "path", "id")),
     contained(on(TextIdref, "package", "path", "token"), on(IdrefTarget, "package", "path", "id")),
     contained(on(ShareFragment, "package", "path", "id"), on(IdrefTarget, "package", "path", "id")),
-  ],
-  "Label tools": [
+  ]),
+  "Label tools": declared("Label tools", [
     contained(
       on(labelAttributes, "package", "path", "start"),
       on(LabelUse, "package", "path", "start"),
@@ -655,7 +690,7 @@ export const identityLawsByName = {
     key(on(toolVersions, "package", "path")),
     contained(on(itemLabels, "package", "path"), on(toolNames, "package", "path")),
     contained(on(itemLabels, "package", "path"), on(toolVersions, "package", "path")),
-  ],
+  ]),
 } as const;
 
 /**

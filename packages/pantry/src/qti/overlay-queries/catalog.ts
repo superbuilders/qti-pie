@@ -15,6 +15,7 @@ import { Document } from "#pantry/qti/chardata.ts";
 import { attributeValues, IdValue } from "#pantry/qti/names.ts";
 import { Node } from "#pantry/qti/node.ts";
 import { Instance } from "#pantry/qti/tests.ts";
+import { declared } from "#pantry/qti/law-entries.ts";
 
 /**
  * Every card's `support`, by the card's place, its `value` the form as written: no form either
@@ -81,11 +82,12 @@ const catalogReferences = query(QtiBase).rule((r) => {
  * document whose `assembled` is false, which resolves among the document's own catalogs. A document
  * is assembled exactly where an `Instance` places it, both ways stated laws
  * (`#pantry/qti/tests.ts`, `#pantry/qti/queries.ts`): every instance's document has its
- * `TestDocument` (the family counted by `TestDocument.instances`, "Inclusion cycle") and every
- * `TestDocument`'s document is assembled ("E1 derived"); every assembled document has its
- * `TestDocument` ("Test overlay") and every `TestDocument` is a document some instance places
- * (`InstanceDocument`, "Inclusion cycle"). So these tokens and {@link PlacedReference}'s are of
- * disjoint documents, and every token of every document is in one of the two.
+ * `AssembledDocument` (the family counted by `AssembledDocument.instances`, "Inclusion cycle") and
+ * every `AssembledDocument`'s document is assembled ("E1 derived"); every assembled document has
+ * its `AssembledDocument` ("Test overlay") and every `AssembledDocument` is a document some
+ * instance places (`InstanceDocument`, "Inclusion cycle"). So these tokens and
+ * {@link PlacedReference}'s are of disjoint documents, and every token of every document is in one
+ * of the two.
  */
 const UnassembledReference = derived(
   "UnassembledReference",
@@ -129,9 +131,13 @@ const PlacedReference = derived(
  * its ID's ({@link IdValue}).
  */
 export const catalogOverlayLawsByName = {
-  "Card default entry": [key(on(CardDefault, "package", "path", "card"))],
-  "Card support": [key(on(CatalogSupport, "package", "path", "catalog", "support"))],
-  "Catalog reference": [
+  "Card default entry": declared("Card default entry", [
+    key(on(CardDefault, "package", "path", "card")),
+  ]),
+  "Card support": declared("Card support", [
+    key(on(CatalogSupport, "package", "path", "catalog", "support")),
+  ]),
+  "Catalog reference": declared("Catalog reference", [
     contained(
       on(UnassembledReference, "package", "path", "token"),
       on(CatalogId, "package", "path", "id"),
@@ -140,13 +146,13 @@ export const catalogOverlayLawsByName = {
       on(PlacedReference, "package", "assembly", "token"),
       on(AssembledCatalog, "package", "assembly", "id"),
     ),
-  ],
-  "E1 derived": [
+  ]),
+  "E1 derived": declared("E1 derived", [
     contained(
       on(CatalogId, "package", "path", "start", "id", "owner"),
       on(IdValue, "package", "path", "start", "id", "owner"),
     ),
-  ],
+  ]),
 } as const;
 
 /**

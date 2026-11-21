@@ -4,7 +4,7 @@
  *
  * Every attribute an O3 law reads is copied once, from one selection of `Attribute`, into
  * {@link InteractionAttribute}, keyed by its element's place and its name, with its lexical form
- * and its value, the form collapsed (`Compute.collapse`, XML Schema Part 2 §4.3.6). Every
+ * and its value, the form collapsed (`Text.collapse`, XML Schema Part 2 §4.3.6). Every
  * identifier, count, number and flag these laws read is an atomic XSD type whose whiteSpace is
  * `collapse` (spec reading 7: "An attribute the XSD itself types ... is read as the XSD reads it,
  * outer whitespace collapsed"), so the value is the form its type's lexical space is read on, the
@@ -55,11 +55,11 @@
  *   hottexts are its choices; elsewhere a hottext is valid and owned by none (reading 38). Its
  *   identifier is distinct among its document's hottexts (§5.65.1, reading 104), and among its
  *   document's choices by that key.
- * - **choice names**, rules over queries (`#pantry/qti/queries.ts`): the nine choice classes share
- *   one space of identifiers, a name borne by one choice or hottext of a document or its assembly
- *   and by no other ("Choice identifier key"), and a choice's identifier is no item variable's: no
- *   declaration's of its document, and in an item no built-in variable's (reading 104, "Choice not
- *   variable").
+ * - **choice names**, rules over queries (`#pantry/qti/queries.ts`): each class's sentence bars its
+ *   own noun, and a simple, inline, hotspot or simple associable choice bears a name no other
+ *   choice or hottext of its document or its assembly bears ("Choice identifier key"), a gap being
+ *   no choice; and a choice's identifier is no item variable's: no declaration's of its document,
+ *   and in an item no built-in variable's (reading 104, "Choice not variable").
  * - The hotspot choices and associable hotspots: their read `shape`, which the default-hotspot laws
  *   read beside their node's element rank and their parent's element count (reading 80).
  * - {@link CountBound}: every element whose counts `ChoiceBound` pairs, and whether it writes each;
@@ -104,27 +104,31 @@
  * @see {@link https://www.imsglobal.org/spec/qti/v3p0/info#Main2p4 | QTI 3.0 information model, §2.4 Interactions}
  */
 import {
+  Bits,
   check,
   closedId,
-  Compute,
   contained,
   counted,
   drawn,
   fin,
   generated,
   key,
+  law,
   lexicalForm,
+  Logic,
   mirrors,
-  natural,
   on,
   pg,
   relation,
   select,
+  Text,
+  Type,
 } from "@bjornpagen/grizzle";
 import type { RowScalars } from "@bjornpagen/grizzle";
 import { pipe, Record as Rec } from "effect";
 import { booleanTrue } from "#pantry/grammar/domains.ts";
 import {
+  anyText,
   AttributeName,
   BindingFit,
   BuiltInVariable,
@@ -139,7 +143,7 @@ import {
 import { Attribute, namedOn } from "#pantry/qti/attributes.ts";
 import { Document } from "#pantry/qti/chardata.ts";
 import { namePattern } from "#pantry/qti/declarations.ts";
-import { EntryPath, keyText, PackageName } from "#pantry/qti/limits.ts";
+import { CopiedLexical, EntryPath, PackageName, QtiIdentifier } from "#pantry/qti/limits.ts";
 import { Node } from "#pantry/qti/node.ts";
 import { Instance, itemInstances } from "#pantry/qti/tests.ts";
 
@@ -156,6 +160,7 @@ import {
   referringRoots,
 } from "#pantry/vocab/terms/interactions.ts";
 import { itemKind } from "#pantry/vocab/terms/tests.ts";
+import { declared, entryOf, natural } from "#pantry/qti/law-entries.ts";
 
 /**
  * A `NodeKind` handle.
@@ -266,22 +271,30 @@ export const templateVariableKind = "qti-template-variable" satisfies Kind;
  * whatever the form: a value with whitespace inside is held as its type's whiteSpace reads it, and
  * is no value of its type, which its value domain refuses alone.
  *
- * Copied text is `keyText` (`#pantry/qti/limits.ts`): the lexical form and the value each sit in a
- * containment's index, and a longer value is refused under the schema's one limit law.
+ * The lexical form and its collapse are `CopiedLexical` (`#pantry/qti/limits.ts`), the bound of an
+ * attribute's form a key holds, so every index over `value` holds it as itself. A parse that reads
+ * a value bounds its own operand
+ * where it reads it ("Aria value range", `#pantry/qti/overlay-queries/interaction.ts`), so no
+ * identifier O3 reads is held to a decimal's bound.
  */
-export const InteractionAttribute = relation.generated(
-  "InteractionAttribute",
-  {
-    kind: closedId(NodeKind),
-    lexical: keyText,
-    name: closedId(AttributeName),
-    package: PackageName,
-    path: EntryPath,
-    rootKind: closedId(NodeKind),
-    start: natural,
-  },
-  ["package", "path", "start", "name"],
-  (v) => ({ value: generated(keyText, Compute.cast(Compute.collapse(v.lexical), keyText)) }),
+export const InteractionAttribute = law(
+  entryOf("E1 derived"),
+  relation.generated(
+    "InteractionAttribute",
+    {
+      kind: closedId(NodeKind),
+      lexical: CopiedLexical,
+      name: closedId(AttributeName),
+      package: PackageName,
+      path: EntryPath,
+      rootKind: closedId(NodeKind),
+      start: natural,
+    },
+    ["package", "path", "start", "name"],
+    (v) => ({
+      value: law(entryOf("E1 derived"), generated(CopiedLexical, Text.collapse(v.lexical))),
+    }),
+  ),
 );
 
 /**
@@ -292,16 +305,19 @@ export const InteractionAttribute = relation.generated(
  * writes a `response-identifier`, so its choices' family always has its owner and a missing
  * response identifier is AL3's alone.
  */
-export const Interaction = relation(
-  "Interaction",
-  {
-    choices: drawn(natural),
-    moduleForms: drawn(natural),
-    package: PackageName,
-    path: EntryPath,
-    start: natural,
-  },
-  ["package", "path", "start"],
+export const Interaction = law(
+  entryOf("E1 derived"),
+  relation(
+    "Interaction",
+    {
+      choices: drawn(natural),
+      moduleForms: drawn(natural),
+      package: PackageName,
+      path: EntryPath,
+      start: natural,
+    },
+    ["package", "path", "start"],
+  ),
 );
 
 /**
@@ -321,17 +337,20 @@ export const Interaction = relation(
  * The variable it binds is the item's response declaration of its name, which "Binding declared"
  * reads through a query (`#pantry/qti/overlay-queries/reference.ts`).
  */
-export const BoundVariable = relation(
-  "BoundVariable",
-  {
-    adaptive: pg.boolean,
-    attribute: closedId(AttributeName),
-    identifier: keyText,
-    package: PackageName,
-    path: EntryPath,
-    start: natural,
-  },
-  ["package", "path", "start", "attribute"],
+export const BoundVariable = law(
+  entryOf("E1 derived"),
+  relation(
+    "BoundVariable",
+    {
+      adaptive: pg.boolean,
+      attribute: closedId(AttributeName),
+      identifier: QtiIdentifier,
+      package: PackageName,
+      path: EntryPath,
+      start: natural,
+    },
+    ["package", "path", "start", "attribute"],
+  ),
 );
 
 /**
@@ -346,16 +365,19 @@ export const BoundVariable = relation(
  * `#pantry/import/names.ts`, which lists every such relation), until it is a query over
  * `Attribute`.
  */
-export const BindingName = relation(
-  "BindingName",
-  {
-    attribute: closedId(AttributeName),
-    identifier: keyText,
-    package: PackageName,
-    path: EntryPath,
-    start: natural,
-  },
-  ["package", "path", "start", "attribute"],
+export const BindingName = law(
+  entryOf("E1 derived"),
+  relation(
+    "BindingName",
+    {
+      attribute: closedId(AttributeName),
+      identifier: QtiIdentifier,
+      package: PackageName,
+      path: EntryPath,
+      start: natural,
+    },
+    ["package", "path", "start", "attribute"],
+  ),
 );
 
 /**
@@ -372,19 +394,22 @@ export const BindingName = relation(
  * `adaptive`, whether the item is adaptive. The variable it binds is the assembly's item's response
  * declaration of its name, read as an own binding's is.
  */
-export const PlacedBinding = relation(
-  "PlacedBinding",
-  {
-    adaptive: pg.boolean,
-    assembly: EntryPath,
-    attribute: closedId(AttributeName),
-    identifier: keyText,
-    instance: natural,
-    package: PackageName,
-    path: EntryPath,
-    start: natural,
-  },
-  ["package", "assembly", "instance", "start", "attribute"],
+export const PlacedBinding = law(
+  entryOf("E1 derived"),
+  relation(
+    "PlacedBinding",
+    {
+      adaptive: pg.boolean,
+      assembly: EntryPath,
+      attribute: closedId(AttributeName),
+      identifier: QtiIdentifier,
+      instance: natural,
+      package: PackageName,
+      path: EntryPath,
+      start: natural,
+    },
+    ["package", "assembly", "instance", "start", "attribute"],
+  ),
 );
 
 /**
@@ -396,34 +421,40 @@ export const PlacedBinding = relation(
  * `PlacedChoiceOrHottext`, `#pantry/qti/queries.ts`, holds a name to one of them), and a fragment
  * placed twice in one item holds its choices twice.
  */
-export const PlacedChoice = relation(
-  "PlacedChoice",
-  {
-    assembly: EntryPath,
-    identifier: keyText,
-    instance: natural,
-    package: PackageName,
-    path: EntryPath,
-    start: natural,
-  },
-  ["package", "assembly", "instance", "start"],
+export const PlacedChoice = law(
+  entryOf("E1 derived"),
+  relation(
+    "PlacedChoice",
+    {
+      assembly: EntryPath,
+      identifier: QtiIdentifier,
+      instance: natural,
+      package: PackageName,
+      path: EntryPath,
+      start: natural,
+    },
+    ["package", "assembly", "instance", "start"],
+  ),
 );
 
 /**
  * One hottext of an instance of an assembly, keyed by the instance and the hottext's `start`: a
  * {@link Hottext} of the instance's document, under the assembly, as {@link PlacedChoice} is.
  */
-export const PlacedHottext = relation(
-  "PlacedHottext",
-  {
-    assembly: EntryPath,
-    identifier: keyText,
-    instance: natural,
-    package: PackageName,
-    path: EntryPath,
-    start: natural,
-  },
-  ["package", "assembly", "instance", "start"],
+export const PlacedHottext = law(
+  entryOf("E1 derived"),
+  relation(
+    "PlacedHottext",
+    {
+      assembly: EntryPath,
+      identifier: QtiIdentifier,
+      instance: natural,
+      package: PackageName,
+      path: EntryPath,
+      start: natural,
+    },
+    ["package", "assembly", "instance", "start"],
+  ),
 );
 
 /**
@@ -444,15 +475,18 @@ const placedBindingFamily = counted(
  * interaction its {@link ChoiceInteraction}'s, the node's nearest, which the laws read through
  * `Node` (`#pantry/qti/overlay-queries/interaction.ts`). It owns no sequence (C15).
  */
-export const Choice = relation(
-  "Choice",
-  {
-    identifier: keyText,
-    package: PackageName,
-    path: EntryPath,
-    start: natural,
-  },
-  ["package", "path", "start"],
+export const Choice = law(
+  entryOf("E1 derived"),
+  relation(
+    "Choice",
+    {
+      identifier: QtiIdentifier,
+      package: PackageName,
+      path: EntryPath,
+      start: natural,
+    },
+    ["package", "path", "start"],
+  ),
 );
 
 /**
@@ -467,16 +501,19 @@ export const Choice = relation(
  * document's context (`Document.contextPath` and `contextNearest`), the interaction its fragment's
  * include stands in (spec reading 117).
  */
-export const ChoiceInteraction = relation(
-  "ChoiceInteraction",
-  {
-    interaction: natural,
-    interactionPath: EntryPath,
-    package: PackageName,
-    path: EntryPath,
-    start: natural,
-  },
-  ["package", "path", "start"],
+export const ChoiceInteraction = law(
+  entryOf("E1 derived"),
+  relation(
+    "ChoiceInteraction",
+    {
+      interaction: natural,
+      interactionPath: EntryPath,
+      package: PackageName,
+      path: EntryPath,
+      start: natural,
+    },
+    ["package", "path", "start"],
+  ),
 );
 
 /**
@@ -499,10 +536,13 @@ const choiceFamily = counted(
  * Its rows are copies of the tree, both ways: an attribute form of each `module` attribute of a
  * portable custom interaction, an element form of each `qti-interaction-modules` child of one.
  */
-export const PciModuleForm = relation(
-  "PciModuleForm",
-  { element: pg.boolean, package: PackageName, path: EntryPath, start: natural },
-  ["package", "path", "start", "element"],
+export const PciModuleForm = law(
+  entryOf("E1 derived"),
+  relation(
+    "PciModuleForm",
+    { element: pg.boolean, package: PackageName, path: EntryPath, start: natural },
+    ["package", "path", "start", "element"],
+  ),
 );
 
 /**
@@ -550,15 +590,18 @@ const elementForms = select(PciModuleForm, (f) => f.eq(f.element, true));
  * `nearestKind`, `nearestPath`), which the laws read through `Node`
  * (`#pantry/qti/overlay-queries/interaction.ts`).
  */
-export const Hottext = relation(
-  "Hottext",
-  {
-    identifier: keyText,
-    package: PackageName,
-    path: EntryPath,
-    start: natural,
-  },
-  ["package", "path", "start"],
+export const Hottext = law(
+  entryOf("E1 derived"),
+  relation(
+    "Hottext",
+    {
+      identifier: QtiIdentifier,
+      package: PackageName,
+      path: EntryPath,
+      start: natural,
+    },
+    ["package", "path", "start"],
+  ),
 );
 
 /**
@@ -598,18 +641,21 @@ const placedHottextFamily = counted(
  * A count with a value is a row of its own, its {@link LeastCount} or {@link MostCount}, and one
  * with none has no row (a missing value is a row of its own relation, never a sentinel).
  */
-export const CountBound = relation(
-  "CountBound",
-  {
-    maxName: closedId(AttributeName),
-    maxWritten: pg.boolean,
-    minName: closedId(AttributeName),
-    minWritten: pg.boolean,
-    package: PackageName,
-    path: EntryPath,
-    start: natural,
-  },
-  ["package", "path", "start"],
+export const CountBound = law(
+  entryOf("E1 derived"),
+  relation(
+    "CountBound",
+    {
+      maxName: closedId(AttributeName),
+      maxWritten: pg.boolean,
+      minName: closedId(AttributeName),
+      minWritten: pg.boolean,
+      package: PackageName,
+      path: EntryPath,
+      start: natural,
+    },
+    ["package", "path", "start"],
+  ),
 );
 
 /**
@@ -626,32 +672,38 @@ export const CountBound = relation(
  * `countAttribute`). A count is an `xs:nonNegativeInteger` held to the signed 64-bit range (reading
  * 46), so its value is in `lexicalForm(pg.bigint)`, which `E1_derived` requires.
  */
-export const LeastCount = relation(
-  "LeastCount",
-  {
-    least: keyText,
-    leastValue: pg.bigint,
-    package: PackageName,
-    path: EntryPath,
-    start: natural,
-  },
-  ["package", "path", "start"],
+export const LeastCount = law(
+  entryOf("E1 derived"),
+  relation(
+    "LeastCount",
+    {
+      least: anyText,
+      leastValue: pg.bigint,
+      package: PackageName,
+      path: EntryPath,
+      start: natural,
+    },
+    ["package", "path", "start"],
+  ),
 );
 
 /**
  * A bound's most count, where it has a value, keyed by its place, as {@link LeastCount} is the
  * least's: `most` and `mostValue`.
  */
-export const MostCount = relation(
-  "MostCount",
-  {
-    most: keyText,
-    mostValue: pg.bigint,
-    package: PackageName,
-    path: EntryPath,
-    start: natural,
-  },
-  ["package", "path", "start"],
+export const MostCount = law(
+  entryOf("E1 derived"),
+  relation(
+    "MostCount",
+    {
+      most: anyText,
+      mostValue: pg.bigint,
+      package: PackageName,
+      path: EntryPath,
+      start: natural,
+    },
+    ["package", "path", "start"],
+  ),
 );
 
 /**
@@ -659,10 +711,12 @@ export const MostCount = relation(
  * `adaptive` is true. Every adaptive item has its row, and so does every document a
  * {@link BoundVariable} names.
  */
-export const ItemMode = relation(
-  "ItemMode",
-  { adaptive: pg.boolean, package: PackageName, path: EntryPath },
-  ["package", "path"],
+export const ItemMode = law(
+  entryOf("E1 derived"),
+  relation("ItemMode", { adaptive: pg.boolean, package: PackageName, path: EntryPath }, [
+    "package",
+    "path",
+  ]),
 );
 
 /**
@@ -678,7 +732,7 @@ export const ItemMode = relation(
 const referenceFields = {
   assemblyKind: closedId(NodeKind),
   attribute: closedId(AttributeName),
-  identifier: keyText,
+  identifier: QtiIdentifier,
   kind: closedId(NodeKind),
   package: PackageName,
   path: EntryPath,
@@ -689,12 +743,10 @@ const referenceFields = {
  * A feedback element's outcome, keyed by its element's place and `outcome-identifier` (reading
  * 77).
  */
-export const FeedbackRef = relation("FeedbackRef", referenceFields, [
-  "package",
-  "path",
-  "start",
-  "attribute",
-]);
+export const FeedbackRef = law(
+  entryOf("E1 derived"),
+  relation("FeedbackRef", referenceFields, ["package", "path", "start", "attribute"]),
+);
 
 /**
  * A template element's or a choice's template variable, keyed by its element's place and
@@ -703,12 +755,10 @@ export const FeedbackRef = relation("FeedbackRef", referenceFields, [
  * identifier and of single or multiple cardinality (reading R15-l, "Template variable type"); a
  * portable custom interaction's `qti-template-variable` states no type.
  */
-export const TemplateRef = relation("TemplateRef", referenceFields, [
-  "package",
-  "path",
-  "start",
-  "attribute",
-]);
+export const TemplateRef = law(
+  entryOf("E1 derived"),
+  relation("TemplateRef", referenceFields, ["package", "path", "start", "attribute"]),
+);
 
 /**
  * The variable a printed variable prints, keyed by its element's place and `identifier` (§7.30.6:
@@ -716,24 +766,20 @@ export const TemplateRef = relation("TemplateRef", referenceFields, [
  * or `index` names where that value is a name, not an integer, keyed by its element's place and the
  * attribute.
  */
-export const PrintedVariableRef = relation("PrintedVariableRef", referenceFields, [
-  "package",
-  "path",
-  "start",
-  "attribute",
-]);
+export const PrintedVariableRef = law(
+  entryOf("E1 derived"),
+  relation("PrintedVariableRef", referenceFields, ["package", "path", "start", "attribute"]),
+);
 
 /**
  * The context variable a PCI's `qti-context-variable` binds, keyed by its element's place and
  * `identifier`
  * (reading 92: "the context variables are the declared ones and the built-in QTI_CONTEXT").
  */
-export const ContextRef = relation("ContextRef", referenceFields, [
-  "package",
-  "path",
-  "start",
-  "attribute",
-]);
+export const ContextRef = law(
+  entryOf("E1 derived"),
+  relation("ContextRef", referenceFields, ["package", "path", "start", "attribute"]),
+);
 
 /**
  * The fields of a reference an included fragment makes: its element's place and kind, the attribute
@@ -742,7 +788,7 @@ export const ContextRef = relation("ContextRef", referenceFields, [
  */
 const fragmentNameFields = {
   attribute: closedId(AttributeName),
-  identifier: keyText,
+  identifier: QtiIdentifier,
   kind: closedId(NodeKind),
   package: PackageName,
   path: EntryPath,
@@ -753,46 +799,38 @@ const fragmentNameFields = {
  * An included fragment's feedback outcome reference, a feedback element's `outcome-identifier`,
  * keyed by its element's place and attribute (spec reading 117).
  */
-export const FragmentFeedbackName = relation("FragmentFeedbackName", fragmentNameFields, [
-  "package",
-  "path",
-  "start",
-  "attribute",
-]);
+export const FragmentFeedbackName = law(
+  entryOf("E1 derived"),
+  relation("FragmentFeedbackName", fragmentNameFields, ["package", "path", "start", "attribute"]),
+);
 
 /**
  * An included fragment's printed variable reference, a printed variable's `identifier`, or its
  * `base` or `index` where it names a variable, keyed by its element's place and attribute (spec
  * reading 117).
  */
-export const FragmentPrintedName = relation("FragmentPrintedName", fragmentNameFields, [
-  "package",
-  "path",
-  "start",
-  "attribute",
-]);
+export const FragmentPrintedName = law(
+  entryOf("E1 derived"),
+  relation("FragmentPrintedName", fragmentNameFields, ["package", "path", "start", "attribute"]),
+);
 
 /**
  * An included fragment's template variable reference, a template element's or a choice's
  * `template-identifier`, keyed by its element's place and attribute (spec reading 117).
  */
-export const FragmentTemplateName = relation("FragmentTemplateName", fragmentNameFields, [
-  "package",
-  "path",
-  "start",
-  "attribute",
-]);
+export const FragmentTemplateName = law(
+  entryOf("E1 derived"),
+  relation("FragmentTemplateName", fragmentNameFields, ["package", "path", "start", "attribute"]),
+);
 
 /**
  * An included fragment's context variable reference, a `qti-context-variable`'s `identifier`,
  * keyed by its element's place and attribute (spec reading 117).
  */
-export const FragmentContextName = relation("FragmentContextName", fragmentNameFields, [
-  "package",
-  "path",
-  "start",
-  "attribute",
-]);
+export const FragmentContextName = law(
+  entryOf("E1 derived"),
+  relation("FragmentContextName", fragmentNameFields, ["package", "path", "start", "attribute"]),
+);
 
 /**
  * A document whose references resolve once per assembly that places it, keyed by the document
@@ -800,17 +838,20 @@ export const FragmentContextName = relation("FragmentContextName", fragmentNameF
  * {@link FragmentPrintedName}, {@link FragmentTemplateName} and {@link FragmentContextName} rows:
  * every document that is no item's has its row, its counts 0 where it makes none.
  */
-export const ReferringDocument = relation(
-  "ReferringDocument",
-  {
-    contexts: drawn(natural),
-    feedbacks: drawn(natural),
-    package: PackageName,
-    path: EntryPath,
-    prints: drawn(natural),
-    templates: drawn(natural),
-  },
-  ["package", "path"],
+export const ReferringDocument = law(
+  entryOf("E1 derived"),
+  relation(
+    "ReferringDocument",
+    {
+      contexts: drawn(natural),
+      feedbacks: drawn(natural),
+      package: PackageName,
+      path: EntryPath,
+      prints: drawn(natural),
+      templates: drawn(natural),
+    },
+    ["package", "path"],
+  ),
 );
 
 /**
@@ -848,26 +889,30 @@ const fragmentContextNameFamily = counted(
 );
 
 /**
- * One placement of an included fragment under an item (spec reading 117), keyed by its `Instance`
+ * One placement of an included fragment, or of a section document a test references, under an item
+ * or a test (spec readings 117 and 145), keyed by its `Instance`
  * (`package`, `assembly`, `instance`): the document it places, `document`, the instance's, and the
  * assembly's root kind, whose built-in variables its references read, and its counts
  * of {@link FragmentFeedbackRef}, {@link FragmentPrintedRef}, {@link FragmentTemplateRef} and
  * {@link FragmentContextRef} rows, which the families draw.
  */
-export const FragmentScope = relation(
-  "FragmentScope",
-  {
-    assembly: EntryPath,
-    assemblyKind: closedId(NodeKind),
-    contexts: drawn(natural),
-    document: EntryPath,
-    feedbacks: drawn(natural),
-    instance: natural,
-    package: PackageName,
-    prints: drawn(natural),
-    templates: drawn(natural),
-  },
-  ["package", "assembly", "instance"],
+export const FragmentScope = law(
+  entryOf("E1 derived"),
+  relation(
+    "FragmentScope",
+    {
+      assembly: EntryPath,
+      assemblyKind: closedId(NodeKind),
+      contexts: drawn(natural),
+      document: EntryPath,
+      feedbacks: drawn(natural),
+      instance: natural,
+      package: PackageName,
+      prints: drawn(natural),
+      templates: drawn(natural),
+    },
+    ["package", "assembly", "instance"],
+  ),
 );
 
 /**
@@ -882,7 +927,7 @@ const fragmentReferenceFields = {
   assembly: EntryPath,
   assemblyKind: closedId(NodeKind),
   attribute: closedId(AttributeName),
-  identifier: keyText,
+  identifier: QtiIdentifier,
   instance: natural,
   kind: closedId(NodeKind),
   package: PackageName,
@@ -896,49 +941,61 @@ const fragmentReferenceFields = {
  * {@link FragmentPrintedRef}, so each law that resolves one is a statement of its own, which a
  * refusal names by its relations and terms ("Feedback reference", "Printed variable reference").
  */
-export const FragmentFeedbackRef = relation("FragmentFeedbackRef", fragmentReferenceFields, [
-  "package",
-  "assembly",
-  "instance",
-  "start",
-  "attribute",
-]);
+export const FragmentFeedbackRef = law(
+  entryOf("E1 derived"),
+  relation("FragmentFeedbackRef", fragmentReferenceFields, [
+    "package",
+    "assembly",
+    "instance",
+    "start",
+    "attribute",
+  ]),
+);
 
 /**
  * A fragment's printed variable reference resolved under one placement, keyed as
  * {@link FragmentFeedbackRef} is.
  */
-export const FragmentPrintedRef = relation("FragmentPrintedRef", fragmentReferenceFields, [
-  "package",
-  "assembly",
-  "instance",
-  "start",
-  "attribute",
-]);
+export const FragmentPrintedRef = law(
+  entryOf("E1 derived"),
+  relation("FragmentPrintedRef", fragmentReferenceFields, [
+    "package",
+    "assembly",
+    "instance",
+    "start",
+    "attribute",
+  ]),
+);
 
 /**
  * A fragment's template variable reference resolved under one placement,
  * keyed as {@link FragmentFeedbackRef} is ("Template reference").
  */
-export const FragmentTemplateRef = relation("FragmentTemplateRef", fragmentReferenceFields, [
-  "package",
-  "assembly",
-  "instance",
-  "start",
-  "attribute",
-]);
+export const FragmentTemplateRef = law(
+  entryOf("E1 derived"),
+  relation("FragmentTemplateRef", fragmentReferenceFields, [
+    "package",
+    "assembly",
+    "instance",
+    "start",
+    "attribute",
+  ]),
+);
 
 /**
  * A fragment's context variable reference resolved under one placement,
  * keyed as {@link FragmentFeedbackRef} is ("Context variable reference").
  */
-export const FragmentContextRef = relation("FragmentContextRef", fragmentReferenceFields, [
-  "package",
-  "assembly",
-  "instance",
-  "start",
-  "attribute",
-]);
+export const FragmentContextRef = law(
+  entryOf("E1 derived"),
+  relation("FragmentContextRef", fragmentReferenceFields, [
+    "package",
+    "assembly",
+    "instance",
+    "start",
+    "attribute",
+  ]),
+);
 
 /**
  * Each placement's resolved feedback references, counted by `FragmentScope.feedbacks`, which equals
@@ -1059,7 +1116,7 @@ const namedBinding = (v: AttributeRow) =>
   v.and(
     v.in(v.name, bindingAttributes),
     v.in(v.kind, interactionKinds),
-    Compute.matches(v.value, namePattern),
+    Text.matches(v.value, namePattern),
   );
 
 /**
@@ -1076,7 +1133,7 @@ const itemBindings = select(InteractionAttribute, (v) =>
 
 /**
  * Select the read attributes of some names on some kinds that name a variable ({@link namePattern})
- * in the documents whose references resolve in their own declarations, items.
+ * in the documents whose references resolve in their own declarations, items and tests.
  *
  * @param names - The attributes' names.
  * @param kinds - Their elements' kinds.
@@ -1088,15 +1145,15 @@ const referenceReadOf = (names: readonly Name[], kinds: readonly Kind[]) =>
       v.in(v.name, names),
       v.in(v.kind, kinds),
       v.in(v.rootKind, referringRoots),
-      Compute.matches(v.value, namePattern),
+      Text.matches(v.value, namePattern),
     ),
   );
 
 /**
- * The lexical form of a count that `Compute.cast` reads exactly: `xs:integer`'s, within the signed
- * 64-bit range a count is held to (reading 46). A count's value is copied text, `keyText`, since
- * the form's leading zeros bound no length and a copied text sits in an index, so the cast is
- * guarded by the form and the form is required beside it.
+ * The lexical form of a count that `Type.cast` reads exactly: `xs:integer`'s, within the signed
+ * 64-bit range a count is held to (reading 46). A count's value is copied text, an
+ * {@link InteractionAttribute}'s `matchedText`, whose form's leading zeros bound no length, so the
+ * cast is guarded by the form and the form is required beside it.
  */
 const bigintForm = lexicalForm(pg.bigint);
 
@@ -1109,7 +1166,7 @@ const bigintForm = lexicalForm(pg.bigint);
  * its own map (`countValueOf` in `#pantry/import/overlays/interactions.ts`), and the law oracle by
  * its own (`integerOf` in `#pantry/test/oracle-view.ts`).
  */
-const countSign = Compute.pattern("^(?:[^-]|-0+$)");
+const countSign = Text.pattern("^(?:[^-]|-0+$)");
 
 /**
  * Select the read count attributes of some names, on the kinds whose counts `ChoiceBound` pairs,
@@ -1124,8 +1181,8 @@ export const integerReadOf = (names: readonly Name[]) =>
     v.and(
       v.in(v.name, names),
       v.in(v.kind, boundKinds),
-      Compute.matches(v.value, countSign),
-      Compute.matches(v.value, bigintForm),
+      Text.matches(v.value, countSign),
+      Text.matches(v.value, bigintForm),
     ),
   );
 
@@ -1145,7 +1202,7 @@ const responseIdentifiers = readOf(["response-identifier"], interactionKinds);
 const outsideFeedback = select(Node, (n) =>
   n.and(
     n.in(n.kind, interactionKinds),
-    n.eq(Compute.disjoint(n.ancestry, Enters.row(feedbackKind)), true),
+    n.eq(Bits.disjoint(n.ancestry, Enters.row(feedbackKind)), true),
   ),
 );
 
@@ -1165,7 +1222,7 @@ const adaptiveTrue = select(InteractionAttribute, (v) =>
  */
 const printedReference = (v: AttributeRow) =>
   v.and(
-    Compute.matches(v.value, namePattern),
+    Text.matches(v.value, namePattern),
     v.or(
       v.and(v.in(v.name, references.printed.attributes), v.in(v.kind, references.printed.kinds)),
       v.and(v.in(v.name, references.variable.attributes), v.in(v.kind, references.variable.kinds)),
@@ -1173,8 +1230,8 @@ const printedReference = (v: AttributeRow) =>
   );
 
 /**
- * The read attributes each content reference relation holds: those that name a variable, in items,
- * each resolving in its own document's declarations.
+ * The read attributes each content reference relation holds: those that name a variable, in items
+ * and tests, each resolving in its own document's declarations.
  */
 const referenceSources = {
   context: referenceReadOf(references.context.attributes, references.context.kinds),
@@ -1202,7 +1259,7 @@ const fragmentReferenceOf = (reference: {
       v.not(v.in(v.rootKind, referringRoots)),
       v.in(v.name, reference.attributes),
       v.in(v.kind, reference.kinds),
-      Compute.matches(v.value, namePattern),
+      Text.matches(v.value, namePattern),
     ),
   );
 
@@ -1221,9 +1278,10 @@ const fragmentSources = {
 
 /**
  * The placements `FragmentScope` holds: every instance of an assembly whose root's references
- * resolve in its own declarations, an item's ({@link referringRoots}), whose document's resolve in
- * no declarations of its own: an included fragment's, one per placement (spec reading 117). A bank
- * heads its own assembly, which resolves nothing.
+ * resolve in its own declarations, an item's or a test's ({@link referringRoots}), whose document's
+ * resolve in no declarations of its own: an included fragment's, and a section document's a test
+ * references, one per placement (spec readings 117 and 145). A bank heads its own assembly, which
+ * resolves nothing.
  */
 const fragmentPlacements = select(Instance, (i) =>
   i.and(i.in(i.assemblyKind, referringRoots), i.not(i.in(i.rootKind, referringRoots))),
@@ -1413,8 +1471,8 @@ const onContext = on(Document, "package", "path", "contextPath", "contextNearest
  *   place (spec reading 117), under each instance of each assembly, as many {@link PlacedChoice}
  *   and {@link PlacedHottext} rows as its document has choices and hottexts, each its document's,
  *   their identifiers distinct over the assembly. Across the classes, "Choice identifier key" holds
- *   each name to one choice or hottext, in the document and over its assembly, and "Choice not
- *   variable" each to no variable of its document, both rules over queries
+ *   a "choice"'s name to no other choice or hottext, in the document and over its assembly, and
+ *   "Choice not variable" each to no variable of its document, both rules over queries
  *   (`#pantry/qti/queries.ts`, reading 104).
  * - **the default hotspot** (reading 80): each hotspot's read shape, which
  *   `default_hotspot_last_slot` and `Graphic_gap_match_default_hotspot` read beside its node's rank
@@ -1427,13 +1485,15 @@ const onContext = on(Document, "package", "path", "contextPath", "contextNearest
  *   bounds, each value collapsed and read where it is in `xs:decimal`'s lexical space, grizzle's
  *   `decimalText`, the language pantry's own value domain admits (`decimalLexical` of
  *   `#pantry/grammar/domains.ts`): the decimal it names, exactly and of any digits, by grizzle's
- *   `Compute.parseDecimal` (XML Schema 1.1's decimalLexicalMap, Part 2 §3.3.3.1), so a value past
- *   256 integer or 255 fraction digits is ordered as any other. A pair with a value that is no
+ *   `Text.parseDecimal` (XML Schema 1.1's decimalLexicalMap, Part 2 §3.3.3.1), so a value past 256
+ *   integer or 255 fraction digits is ordered as any other. A pair with a value that is no
  *   `xs:decimal` holds the law by its own arm, since its value domain alone refuses it; each
- *   parse's otherwise is never read, since that arm holds wherever its guard fails. A value is a
- *   `keyText`, at most `keyTextBytes`, below the 16,384 bytes the parse reads
- *   (`decimalTextMaxBytes`), and a match guard keeps its subject's byte bound in its branch, so the
- *   parse needs no byte guard (grizzle's README, "Parsing text", `Compute.parseDecimal`).
+ *   parse's otherwise is never read, since that arm holds wherever its guard fails. The parse reads
+ *   a text of at most grizzle's `decimalTextMaxBytes`, 16,384 (grizzle's README, "Parsing text",
+ *   `Text.parseDecimal`), each value a `matchedText` of any length, so the parse stands under its
+ *   own byte guard, and an ARIA bound past it, which names a decimal PostgreSQL's numeric may not
+ *   hold, holds "Aria value range" by its own arm and is refused under "Key text bound", a stated
+ *   limit of the representation.
  * - **fragments' references:** each one's row, counted per document and class; one placement row per
  *   instance of an item's assembly whose document is no item, an included fragment's (spec reading
  *   117), counting as many resolutions of each class as its document has references; each
@@ -1451,8 +1511,11 @@ const onContext = on(Document, "package", "path", "contextPath", "contextNearest
  *   each a rule over a query (`#pantry/qti/overlay-queries/reference.ts`).
  */
 export const interactionLawsByName = {
-  ...pipe(contentReferences, Rec.map(contentReferenceLaws)),
-  "Adaptive feedback": [
+  ...pipe(
+    contentReferences,
+    Rec.map((reference, name) => declared(name, contentReferenceLaws(reference))),
+  ),
+  "Adaptive feedback": declared("Adaptive feedback", [
     contained(
       on(
         select(BoundVariable, (r) =>
@@ -1475,16 +1538,16 @@ export const interactionLawsByName = {
       ),
       on(outsideFeedback, "package", "path", "start"),
     ),
-  ],
-  "Binding unique": [
+  ]),
+  "Binding unique": declared("Binding unique", [
     key(on(BoundVariable, "package", "path", "identifier")),
     key(on(PlacedBinding, "package", "assembly", "identifier")),
-  ],
-  "Choice identifier key": [
+  ]),
+  "Choice identifier key": declared("Choice identifier key", [
     key(on(Hottext, "package", "path", "identifier")),
     key(on(PlacedHottext, "package", "assembly", "identifier")),
-  ],
-  "E1 derived": [
+  ]),
+  "E1 derived": declared("E1 derived", [
     contained(
       on(o3Attributes, "package", "path", "start", "name", "kind", "lexical"),
       on(InteractionAttribute, "package", "path", "start", "name", "kind", "lexical"),
@@ -1630,15 +1693,11 @@ export const interactionLawsByName = {
     ),
     check("E1_derived", LeastCount, (l) =>
       l.and(
-        Compute.matches(l.least, countSign),
-        Compute.matches(l.least, bigintForm),
+        Text.matches(l.least, countSign),
+        Text.matches(l.least, bigintForm),
         l.eq(
           l.leastValue,
-          Compute.when(
-            Compute.matches(l.least, bigintForm),
-            (least) => Compute.cast(least, pg.bigint),
-            0n,
-          ),
+          Logic.when(Text.matches(l.least, bigintForm), (least) => Type.cast(least, pg.bigint), 0n),
         ),
       ),
     ),
@@ -1648,15 +1707,11 @@ export const interactionLawsByName = {
     ),
     check("E1_derived", MostCount, (m) =>
       m.and(
-        Compute.matches(m.most, countSign),
-        Compute.matches(m.most, bigintForm),
+        Text.matches(m.most, countSign),
+        Text.matches(m.most, bigintForm),
         m.eq(
           m.mostValue,
-          Compute.when(
-            Compute.matches(m.most, bigintForm),
-            (most) => Compute.cast(most, pg.bigint),
-            0n,
-          ),
+          Logic.when(Text.matches(m.most, bigintForm), (most) => Type.cast(most, pg.bigint), 0n),
         ),
       ),
     ),
@@ -1773,8 +1828,8 @@ export const interactionLawsByName = {
       on(FragmentContextRef, "package", "assembly", "instance", "path", "assemblyKind"),
       on(FragmentScope, "package", "assembly", "instance", "document", "assemblyKind"),
     ),
-  ],
-  "N8 nearest": [
+  ]),
+  "N8 nearest": declared("N8 nearest", [
     contained(
       on(Choice, "package", "path", "start"),
       on(ChoiceInteraction, "package", "path", "start"),
@@ -1790,7 +1845,7 @@ export const interactionLawsByName = {
       onContext,
     ),
     choiceFamily,
-  ],
+  ]),
 } as const;
 
 /**

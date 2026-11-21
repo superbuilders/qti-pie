@@ -1,9 +1,9 @@
 /**
  * The import on the lease, PostgreSQL itself the judge (testing doctrine, rule 3): each accepted
  * package commits whole in one transaction, and each refused one is refused under the law its one
- * edit breaks (membership in the outcome's `refused.laws`, since one native object may discharge
- * several, C22). Written to run at N1 on the lease and restated in the network seat's probe, never
- * by a hand.
+ * edit breaks (membership in the laws the outcome's refusal names, `lawsOfRefusal`, since one
+ * native object may discharge several, C22). Written to run at N1 on the lease and restated in the
+ * network seat's probe, never by a hand.
  *
  * The cases over a whole package that the slices left to the importer (their reports, and the
  * orchestrator's lists of 2026-11-06) run through one helper: a valid package, one edit, the
@@ -20,7 +20,7 @@
 import type { CallError, Law } from "@bjornpagen/grizzle";
 import { NodeServices } from "@effect/platform-node";
 import { assert, layer } from "@effect/vitest";
-import { Effect, Formatter, Layer, Option, Ref, Result } from "effect";
+import { Effect, Formatter, Layer, Option, Result } from "effect";
 import { describe, inject } from "vitest";
 import { composed } from "#pantry/grammar/compose.ts";
 
@@ -47,6 +47,7 @@ import { hasLease } from "#pantry/test/settings.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
 import { AuthorAppLayer } from "#pantry/db/layer.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
+import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
 import {
   applyEdited,
   checkNamed,
@@ -354,9 +355,14 @@ const metadataVerdicts: readonly (readonly [FixtureName, readonly string[]])[] =
 ];
 
 describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () => {
-  layer(Layer.mergeAll(AuthorAppLayer, NodeServices.layer, memoryMediaStore), {
-    excludeTestServices: true,
-  })("one ChangeSet per package, judged by PostgreSQL", (it) => {
+  layer(
+    Layer.mergeAll(AuthorAppLayer, NodeServices.layer, memoryMediaStore).pipe(
+      Layer.provideMerge(fileDatabaseOf("oracle")),
+    ),
+    {
+      excludeTestServices: true,
+    },
+  )("one ChangeSet per package, judged by PostgreSQL", (it) => {
     it.effect(
       "accepts simple, sharedMedia and svg whole, each in one apply, logging the apply time",
       () =>
@@ -389,9 +395,9 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
 
     it.effect("leaves no row when a failure is injected in place of the apply", () =>
       // Oracle: the specification as a checker, `commitUnknown`'s resolution: the failure stands
-      // in for the apply, so nothing ran, and the import's read-back by the package's manifest
-      // identifier finds no package, so the import fails with the injected failure. A read-back
-      // that found one, or an apply run outside `WrapApply`, would answer the package instead.
+      // in for the apply, so nothing ran, and the importer runs nothing again, so the import
+      // fails with the injected failure. An apply run outside `WrapApply` would answer the
+      // package instead.
       // The package is a variant no other case imports, so no earlier case stored its identifier.
       Effect.gen(function* noRow() {
         const failed = yield* Effect.flip(
@@ -585,7 +591,7 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
             ]),
             (dir) => applyEdited(dir),
           ),
-        laws: [containedIn("ResourceHref", "ResourceFileTarget")],
+        laws: [containedIn("ResourceHrefPath", "ResourceFilePath")],
         name: "a resource href its own files do not list (href-listed, Q5.06)",
       },
       {
@@ -598,9 +604,9 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
             ]),
             (dir) => applyEdited(dir),
           ),
-        // "Document entry" over the query `TypedHref` (`qti/queries.ts`): the document a typed href
-        // names is one the package lists; and the listed file's own entry.
-        laws: [containedIn("TypedHref", "ResourceDocument"), containedIn("File", "Entry")],
+        // "Document entry" over the query `TypedPath` (`qti/queries.ts`): the document a typed href
+        // names in the package is one the package lists; and the listed file's own entry.
+        laws: [containedIn("TypedPath", "ResourceDocument"), containedIn("FilePath", "Entry")],
         name: "a document href no entry holds (entry-kind, Q5.06)",
       },
       {
@@ -761,40 +767,6 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
       {
         apply: () =>
           Effect.flatMap(
-            editedSimple("open-name-missing", [inBody(`<p data-note="x">See.</p>`)]),
-            (dir) =>
-              applyEdited(dir, (inputs) =>
-                editOpen(inputs, "data-*", (key, open) => ({
-                  ...inputs,
-                  // The open class written as a closed attribute's name, its open name gone.
-                  Attribute: new Map([
-                    ...inputs.Attribute,
-                    [
-                      key,
-                      {
-                        idrefs: [],
-                        lexical: open.lexical,
-                        name: open.class,
-                        package: open.package,
-                        path: open.path,
-                        prefix: open.prefix,
-                        slot: open.slot,
-                        start: open.start,
-                      },
-                    ],
-                  ]),
-                  OpenAttribute: new Map(
-                    [...inputs.OpenAttribute].filter(([held]) => held !== key),
-                  ),
-                })),
-              ),
-          ),
-        laws: [checkNamed("Attribute", "AL4_open_names")],
-        name: "an open-class attribute written as a closed name, without its open name (AL4, Q5.05)",
-      },
-      {
-        apply: () =>
-          Effect.flatMap(
             editedSimple("data-name-upper", [inBody(`<p data-note="x">See.</p>`)]),
             (dir) =>
               applyEdited(dir, (inputs) =>
@@ -892,7 +864,7 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
 
     for (const { apply, laws, name } of cases) {
       it.effect(`refuses ${name}`, () =>
-        // Oracle: PostgreSQL, the law the case's one edit breaks, named in the outcome's `refused.laws`.
+        // Oracle: PostgreSQL, the law the case's one edit breaks, among the laws its refusal names.
         Effect.gen(function* refused() {
           const { outcome, package: identifier } = yield* apply();
 
@@ -996,24 +968,5 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
         }),
       );
     }
-
-    it.effect("reads the package back when the commit's outcome is unknown", () =>
-      // Oracle: the specification as a checker, `commitUnknown`'s resolution: the first apply ran
-      // and committed but its COMMIT got no answer, so the import runs the write again, which
-      // reads the package back by its name and answers it unchanged.
-      Effect.gen(function* readsBack() {
-        const unanswered = yield* Ref.make(true);
-        const imported = yield* importDir(fixtures.simple).pipe(
-          Effect.provideService(WrapApply, (apply) =>
-            Effect.flatMap(Ref.getAndSet(unanswered, false), (first) =>
-              first ? Effect.andThen(apply, Effect.fail(commitUnknown)) : apply,
-            ),
-          ),
-        );
-
-        assert.isFalse(yield* Ref.get(unanswered), "the first apply ran");
-        assert.isTrue(yield* packageStored(imported.package), imported.package);
-      }),
-    );
   });
 });

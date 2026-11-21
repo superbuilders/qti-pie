@@ -9,17 +9,7 @@
  * a check reads, and under a foreign parent it is that parent's own {@link OpenElementName}, which a
  * query matches. So each law that reads it is stated twice, once over each.
  */
-import {
-  Bits,
-  check,
-  Compute,
-  contained,
-  derived,
-  on,
-  query,
-  select,
-  v,
-} from "@bjornpagen/grizzle";
+import { Bits, check, contained, derived, on, query, select, Text, v } from "@bjornpagen/grizzle";
 import {
   HeldRootsUnder,
   KindByNameUnder,
@@ -33,6 +23,7 @@ import {
 import { QtiBase } from "#pantry/qti/base.ts";
 import { OpenElementName, OpenElementType } from "#pantry/qti/chardata.ts";
 import { Node, typeGovernorOf } from "#pantry/qti/node.ts";
+import { declared } from "#pantry/qti/law-entries.ts";
 
 /**
  * Each foreign element's name, its namespace and its expanded spelling, beside its node's kind,
@@ -123,10 +114,10 @@ const OpenTypeUnderForeign = derived(
  *   there.
  */
 export const chardataOverlayLawsByName = {
-  "E1 derived": [
+  "E1 derived": declared("E1 derived", [
     check("E1_derived", OpenTypeNode, (t) => t.eq(t.governor, typeGovernorOf(t.kind, t.type))),
-  ],
-  "Foreign element class": [
+  ]),
+  "Foreign element class": declared("Foreign element class", [
     check("Foreign_element_class", OpenNameNode, (o) => {
       const parentNamespace = KindNamespace.at("namespace", o.parentKind);
 
@@ -160,13 +151,13 @@ export const chardataOverlayLawsByName = {
         ),
       ),
     ),
-  ],
-  "OpenElementName canonical": [
+  ]),
+  "OpenElementName canonical": declared("OpenElementName canonical", [
     check("OpenElementName_canonical", OpenNameNode, (o) =>
-      o.not(Compute.matches(o.expanded, KindByNameUnder.at("names", o.parentKind))),
+      o.not(Text.matches(o.expanded, KindByNameUnder.at("names", o.parentKind))),
     ),
-  ],
-  "Strictly held": [
+  ]),
+  "Strictly held": declared("Strictly held", [
     contained(
       on(
         select(OpenNameNode, (o) =>
@@ -176,13 +167,13 @@ export const chardataOverlayLawsByName = {
                 o.and(
                   o.eq(o.kind, kind),
                   o.eq(
-                    Compute.disjoint(StrictlyHeld.row(o.parentKind), Bits.of(NodeKind, [kind])),
+                    Bits.disjoint(StrictlyHeld.row(o.parentKind), Bits.of(NodeKind, [kind])),
                     false,
                   ),
                 ),
               ),
             ),
-            o.not(Compute.matches(o.expanded, HeldRootsUnder.at("names", o.parentKind))),
+            o.not(Text.matches(o.expanded, HeldRootsUnder.at("names", o.parentKind))),
           ),
         ),
         "package",
@@ -191,24 +182,24 @@ export const chardataOverlayLawsByName = {
       ),
       on(OpenElementType, "package", "path", "start"),
     ),
-  ],
-  "XsiType available": [
+  ]),
+  "XsiType available": declared("XsiType available", [
     check("XsiType_available", OpenTypeNode, (t) => {
       const parentNamespace = KindNamespace.at("namespace", t.parentKind);
 
       return t.or(
         t.in(t.parentKind, openElementClasses),
-        Compute.matches(parentNamespace, TypeAvailable.at("namespaces", t.type)),
+        Text.matches(parentNamespace, TypeAvailable.at("namespaces", t.type)),
         t.not(t.in(parentNamespace, vocabularyNamespaceNames)),
       );
     }),
     check("XsiType_available", OpenTypeUnderForeign, (t) =>
       t.or(
-        Compute.matches(t.parentNamespace, TypeAvailable.at("namespaces", t.type)),
+        Text.matches(t.parentNamespace, TypeAvailable.at("namespaces", t.type)),
         t.not(t.in(t.parentNamespace, vocabularyNamespaceNames)),
       ),
     ),
-  ],
+  ]),
 } as const;
 
 /**

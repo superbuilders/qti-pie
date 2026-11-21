@@ -2,7 +2,7 @@
  * The import's rows judged on the host: the laws `Qti` states that a package's rows can be held to
  * before any of them is written, over the rows the import's write stores (grizzle's insertion
  * preview, `#pantry/test/host-judge.ts` `previewOf`), each named by its law as a refusal names it
- * (`#pantry/test/law-namer.ts` `schemaLawNameOf`), each statement's laws as grizzle's
+ * (`#pantry/import/refusal.ts` `lawNameOf`), each statement's laws as grizzle's
  * `lawsByStatement` gives them.
  *
  * - Each key, containment and check the host judge reads (`#pantry/test/host-judge.ts` `judgedLaws`),
@@ -11,8 +11,8 @@
  * - A pattern: every value of a field whose type states it inside its domain, as grizzle's evaluator
  *   admits a row (`rowEvaluator`'s `admit`), a row its domain refuses breaking it;
  * - A generated field's law: every row's generated value no NULL, as the evaluator computes it;
- * - A bounded text's bound: no field of a bounded text type holds more UTF-8 bytes than its type's
- *   bound, a key text's `keyTextBytes` and an entry path's or a package name's `identityBytes`.
+ * - A bounded text's bound: no field of a key text type holds more UTF-8 bytes than its type's bound
+ *   (`#pantry/test/key-copies.ts` `keyTextBounds`), each declared in `#pantry/qti/limits.ts`.
  *
  * A write the preview refuses before any SQL breaks the law it names (a key's, a generated field's
  * or a counted family's), and leaves every other law unknown. A statement over a derived relation,
@@ -27,17 +27,10 @@
 import { Formatter, Option, Predicate, Result, Schema } from "effect";
 import { sameLaw } from "@bjornpagen/grizzle";
 import type { Law } from "@bjornpagen/grizzle";
-import { lawOfCheck } from "#pantry/import/refusal.ts";
+import { lawNameOf, lawOfCheck } from "#pantry/import/refusal.ts";
 import type { LawName } from "#pantry/import/refusal.ts";
 import type { PackageInputs } from "#pantry/import/write.ts";
-import {
-  EntryPath,
-  identityBytes,
-  keyText,
-  keyTextBytes,
-  PackageName,
-  utf8Length,
-} from "#pantry/qti/limits.ts";
+import { utf8Length } from "#pantry/qti/limits.ts";
 import { Qti } from "#pantry/qti/schema.ts";
 import {
   judge,
@@ -46,8 +39,8 @@ import {
   readingsOf,
 } from "#pantry/test/host-judge.ts";
 import type { RowReading } from "#pantry/test/host-judge.ts";
-import { identityOf } from "#pantry/test/key-copies.ts";
-import { schemaLawNameOf, statedLaws, statementLawsOf } from "#pantry/test/law-namer.ts";
+import { identityOf, keyTextBounds } from "#pantry/test/key-copies.ts";
+import { statedLaws, statementLawsOf } from "#pantry/test/law-namer.ts";
 
 /**
  * Each statement of `Qti` with its laws, as grizzle's `lawsByStatement` names them
@@ -81,9 +74,9 @@ const checkLaws: ReadonlyMap<Law, LawName> = new Map(
  * Every law a check of `Qti` states that the host does not judge, so its database verdict the host
  * never knows: each check over a derived relation, whose rows only the database evaluates. It is
  * judged per statement, never by the check's name: two checks of one law share a name, as
- * "Condition type" states one over `Expression`, which the host judges, and its placed twin over
- * the `PlacedReferenceType` query, which it does not, and the law is unread for the one it cannot
- * judge.
+ * "Reference type" states one over `PlacedVariableRef`, which the host judges, and one over the
+ * `PlacedVariableRefDeclaration` query, which it does not, and the law is unread for the one it
+ * cannot judge.
  */
 const unreadChecks: ReadonlySet<LawName> = new Set(
   Qti.statements.flatMap((statement) =>
@@ -94,7 +87,7 @@ const unreadChecks: ReadonlySet<LawName> = new Set(
 );
 
 /**
- * The laws no statement states, as grizzle's `lawsOf` lists them, each with the name `law-namer.ts`
+ * The laws no statement states, as grizzle's `lawsOf` lists them, each with the name its entry
  * gives it (`statedLaws`): the primary keys, the contracts, the patterns and the generated fields.
  */
 const writtenLaws = statedLaws().filter(
@@ -114,7 +107,7 @@ const namedLaws: readonly (readonly [Law, LawName])[] = [
     laws.flatMap((law) =>
       law.kind === "check"
         ? []
-        : Option.toArray(Option.map(schemaLawNameOf(law), (name) => [law, name] as const)),
+        : Option.toArray(Option.map(lawNameOf(law), (name) => [law, name] as const)),
     ),
   ),
   ...writtenLaws,
@@ -211,7 +204,13 @@ const patternFields: ReadonlyMap<PatternLaw, readonly (readonly [string, string]
       const law =
         kind === "relation" && patterns !== undefined
           ? patternLaws.find((stated) =>
-              sameLaw(stated, { field, kind: "pattern", patterns, relation: name }),
+              sameLaw(stated, {
+                entry: stated.entry,
+                field,
+                kind: "pattern",
+                patterns,
+                relation: name,
+              }),
             )
           : undefined;
       if (law !== undefined) {
@@ -224,16 +223,6 @@ const patternFields: ReadonlyMap<PatternLaw, readonly (readonly [string, string]
 })();
 
 /**
- * The UTF-8 byte bound of each bounded text type, the stated limit "Key text bound" (spec reading
- * 1): a key text's, `keyTextBytes`, and an entry path's and a package name's, `identityBytes`.
- */
-const textBounds: ReadonlyMap<unknown, number> = new Map<unknown, number>([
-  [EntryPath, identityBytes],
-  [keyText, keyTextBytes],
-  [PackageName, identityBytes],
-]);
-
-/**
  * A stored relation of the schema as grizzle keeps it, its fields' types as they are, so a type is
  * told by its identity.
  */
@@ -244,7 +233,7 @@ const TypedRelation = Schema.Struct({
 });
 
 /**
- * The bound of each stored field of a bounded text type ({@link textBounds}), by `Relation.field`.
+ * The bound of each stored field of a key text type (`keyTextBounds`), by `Relation.field`.
  */
 const fieldBounds: ReadonlyMap<string, number> = new Map(
   Object.values(Qti.relations).flatMap((member) =>
@@ -252,7 +241,7 @@ const fieldBounds: ReadonlyMap<string, number> = new Map(
       onNone: () => [],
       onSome: ({ fields, name }) =>
         Object.entries(fields).flatMap(([field, type]) =>
-          Option.toArray(Option.fromUndefinedOr(textBounds.get(type))).map(
+          Option.toArray(Option.fromUndefinedOr(keyTextBounds.get(type))).map(
             (bytes) => [`${name}.${field}`, bytes] as const,
           ),
         ),

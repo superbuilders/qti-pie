@@ -5,7 +5,7 @@
  * it closes and no instance repeats a document, whose placements would break the assembly's keys
  * (a binding per response, a hottext per identifier) before the cycle's law. A cycle no item
  * places, and a fragment only that cycle places, are in no assembly at all, which the containment
- * of every `TestDocument` into the query `InstanceDocument` refuses under the same law (spec
+ * of every `AssembledDocument` into the query `InstanceDocument` refuses under the same law (spec
  * readings 85 and 117), a rule over a query that the database alone judges.
  *
  * Oracle: the inclusion graph as each case writes it, a cycle or none, so no expected verdict is
@@ -31,7 +31,7 @@ import { previewRowsOf, judge as judgeRows, judgedLaws } from "#pantry/test/host
 import { keyBreachesOf } from "#pantry/test/key-breaches.ts";
 import { judge } from "#pantry/test/oracle.ts";
 import { scratchDirectory } from "#pantry/test/scratch.ts";
-import { schemaLawNameOf } from "#pantry/test/law-namer.ts";
+import { lawNameOf } from "#pantry/import/refusal.ts";
 import { grammar } from "#pantry/grammar/install.ts";
 import { laws } from "#pantry/test/installed-laws.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
@@ -105,8 +105,8 @@ const rowsOfCase = (files: readonly PackageFile[]) =>
           ({ fields, law, relation }) => `${law}: ${relation}(${fields.join(", ")})`,
         ),
         laws: broken.map(({ law }) => Formatter.format(law)),
-        rules: [...new Set(broken.flatMap(({ law }) => Option.toArray(schemaLawNameOf(law))))],
-        unplaced: rows.TestDocument.flatMap(({ path: entry }) =>
+        rules: [...new Set(broken.flatMap(({ law }) => Option.toArray(lawNameOf(law))))],
+        unplaced: rows.AssembledDocument.flatMap(({ path: entry }) =>
           placed.has(entry) ? [] : [entry],
         ),
       };

@@ -50,8 +50,8 @@ const resource = (identifier: string, type: string, href: string): Edit => ({
 /**
  * One case of the box: its edits of `simple`; the laws the law oracle finds broken; the verdict,
  * the specification's, which the oracle and PostgreSQL each give; the (target, type) pairs the
- * typed resources name, the query `TypedHref`'s; and `byQuery`, whether the one law the case breaks
- * is a rule over that query, which the host's judge leaves to the database
+ * typed resources name in the package, the query `TypedPath`'s; and `byQuery`, whether the one law
+ * the case breaks is a rule over that query, which the host's judge leaves to the database
  * (`#pantry/test/predicates.ts` `readsDerived`), so the import's rows judged on the host break
  * nothing.
  */
@@ -88,7 +88,7 @@ export const resourceTypeCases: readonly ResourceTypeCase[] = [
     byQuery: false,
     edits: [
       { _tag: "copyFile", from: "choice.xml", to: "choice2.xml" },
-      // A second item, under an identifier of its own ("Item key").
+      // A second item, under an identifier of its own.
       {
         _tag: "ReplaceText",
         file: "choice2.xml",

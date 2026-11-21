@@ -53,17 +53,18 @@
 import {
   check,
   closedId,
-  Compute,
   contained,
   counted,
   drawn,
   fin,
-  natural,
+  law,
   on,
   relation,
   select,
+  Text,
 } from "@bjornpagen/grizzle";
 import {
+  anyText,
   AttributeName,
   CnBase,
   CnBaseSpelling,
@@ -75,9 +76,10 @@ import {
   CnType,
   CnTypeSpelling,
 } from "#pantry/grammar/install.ts";
-import { EntryPath, keyText, PackageName } from "#pantry/qti/limits.ts";
+import { CopiedLexical, EntryPath, PackageName } from "#pantry/qti/limits.ts";
 import { Attribute } from "#pantry/qti/attributes.ts";
 import { Node } from "#pantry/qti/node.ts";
+import { entryOf, natural } from "#pantry/qti/law-entries.ts";
 
 /**
  * One judged `m:cn`, keyed by its node's `(package, path, start)`.
@@ -88,19 +90,22 @@ import { Node } from "#pantry/qti/node.ts";
  *   `E1_derived`;
  * - **drawn:** `parts`, the count of its {@link CnPartText} rows.
  */
-export const MathCn = relation(
-  "MathCn",
-  {
-    base: closedId(CnBase),
-    baseLexical: keyText,
-    package: PackageName,
-    parts: drawn(natural),
-    path: EntryPath,
-    start: natural,
-    type: closedId(CnType),
-    typeLexical: keyText,
-  },
-  ["package", "path", "start"],
+export const MathCn = law(
+  entryOf("E1 derived"),
+  relation(
+    "MathCn",
+    {
+      base: closedId(CnBase),
+      baseLexical: anyText,
+      package: PackageName,
+      parts: drawn(natural),
+      path: EntryPath,
+      start: natural,
+      type: closedId(CnType),
+      typeLexical: anyText,
+    },
+    ["package", "path", "start"],
+  ),
 );
 
 /**
@@ -108,19 +113,22 @@ export const MathCn = relation(
  * separates: the `type` and `base` of its `cn`, the part's collapsed `text` and the `form` of its
  * place. A part beyond its type's places sits at the place no type lists, so it is refused.
  */
-export const CnPartText = relation(
-  "CnPartText",
-  {
-    base: closedId(CnBase),
-    form: closedId(CnPartForm),
-    package: PackageName,
-    part: closedId(CnPart),
-    path: EntryPath,
-    start: natural,
-    text: keyText,
-    type: closedId(CnType),
-  },
-  ["package", "path", "start", "part"],
+export const CnPartText = law(
+  entryOf("E1 derived"),
+  relation(
+    "CnPartText",
+    {
+      base: closedId(CnBase),
+      form: closedId(CnPartForm),
+      package: PackageName,
+      part: closedId(CnPart),
+      path: EntryPath,
+      start: natural,
+      text: anyText,
+      type: closedId(CnType),
+    },
+    ["package", "path", "start", "part"],
+  ),
 );
 
 /**
@@ -129,17 +137,20 @@ export const CnPartText = relation(
  * (empty where unwritten, as on {@link MathCn}), and `parts`, the count of its {@link CnSlot} rows.
  * It carries the part count of a `cn` that {@link MathCn} does not judge.
  */
-export const CnCount = relation(
-  "CnCount",
-  {
-    package: PackageName,
-    parts: drawn(natural),
-    path: EntryPath,
-    start: natural,
-    type: closedId(CnType),
-    typeLexical: keyText,
-  },
-  ["package", "path", "start"],
+export const CnCount = law(
+  entryOf("E1 derived"),
+  relation(
+    "CnCount",
+    {
+      package: PackageName,
+      parts: drawn(natural),
+      path: EntryPath,
+      start: natural,
+      type: closedId(CnType),
+      typeLexical: anyText,
+    },
+    ["package", "path", "start"],
+  ),
 );
 
 /**
@@ -147,37 +158,40 @@ export const CnCount = relation(
  * parts `m:sep` separates, judged or not: the `type` of its `cn` and the `form` of its place. A
  * part beyond its type's places sits at the place no type lists, so it is refused.
  */
-export const CnSlot = relation(
-  "CnSlot",
-  {
-    form: closedId(CnPartForm),
-    package: PackageName,
-    part: closedId(CnPart),
-    path: EntryPath,
-    start: natural,
-    type: closedId(CnType),
-  },
-  ["package", "path", "start", "part"],
+export const CnSlot = law(
+  entryOf("E1 derived"),
+  relation(
+    "CnSlot",
+    {
+      form: closedId(CnPartForm),
+      package: PackageName,
+      part: closedId(CnPart),
+      path: EntryPath,
+      start: natural,
+      type: closedId(CnType),
+    },
+    ["package", "path", "start", "part"],
+  ),
 );
 
 /**
  * One `type` or `base` attribute of an `m:cn`, keyed by its node and its name: its lexical form as
- * written, whether or not the `cn` is judged, copied so that a law can compare it in a key. A value
- * over `keyText`'s bound is refused under "Key text bound", a stated limit, as the
- * `InteractionAttribute` copies are (`#pantry/qti/interactions.ts`); the schemas enumerate `type`
- * and `base` only for the values a `cn` is judged under, so a `cn` whose `type` is a word the bound
- * excludes is refused too.
+ * written, whether or not the `cn` is judged, copied so that a law can compare it in a key, which
+ * holds it as itself, a `CopiedLexical` (`#pantry/qti/limits.ts`).
  */
-export const CnAttribute = relation(
-  "CnAttribute",
-  {
-    lexical: keyText,
-    name: closedId(AttributeName),
-    package: PackageName,
-    path: EntryPath,
-    start: natural,
-  },
-  ["package", "path", "start", "name"],
+export const CnAttribute = law(
+  entryOf("E1 derived"),
+  relation(
+    "CnAttribute",
+    {
+      lexical: CopiedLexical,
+      name: closedId(AttributeName),
+      package: PackageName,
+      path: EntryPath,
+      start: natural,
+    },
+    ["package", "path", "start", "name"],
+  ),
 );
 
 /**
@@ -292,11 +306,11 @@ export const cnLaws = [
     c.and(
       c.or(
         c.and(c.eq(c.typeLexical, ""), c.eq(c.type, "real")),
-        Compute.matches(c.typeLexical, CnTypeSpelling.at("pattern", c.type)),
+        Text.matches(c.typeLexical, CnTypeSpelling.at("pattern", c.type)),
       ),
       c.or(
         c.and(c.eq(c.baseLexical, ""), c.eq(c.base, "10")),
-        Compute.matches(c.baseLexical, CnBaseSpelling.at("pattern", c.base)),
+        Text.matches(c.baseLexical, CnBaseSpelling.at("pattern", c.base)),
       ),
     ),
   ),
@@ -322,7 +336,7 @@ export const cnLaws = [
   check("E1_derived", CnCount, (c) =>
     c.or(
       c.and(c.eq(c.typeLexical, ""), c.eq(c.type, "real")),
-      Compute.matches(c.typeLexical, CnTypeSpelling.at("pattern", c.type)),
+      Text.matches(c.typeLexical, CnTypeSpelling.at("pattern", c.type)),
     ),
   ),
   slotFamily,
@@ -337,6 +351,6 @@ export const cnLaws = [
     on(CnCount, "package", "path", "start", "type"),
   ),
   check("MathML_cn_form", CnPartText, (p) =>
-    Compute.matches(p.text, CnPattern.at("pattern", p.form, p.base)),
+    Text.matches(p.text, CnPattern.at("pattern", p.form, p.base)),
   ),
 ];

@@ -5,7 +5,7 @@
  * listing's paths, one entry per path, each a document or media with the digest of its bytes.
  */
 import { NodeChildProcessSpawner, NodeFileSystem, NodePath } from "@effect/platform-node";
-import { ChangeSet, schema } from "@bjornpagen/grizzle";
+import { ChangeSet, schema, Sha256 } from "@bjornpagen/grizzle";
 import type { Addition } from "@bjornpagen/grizzle";
 import { assert, describe, it, layer } from "@effect/vitest";
 import { drawn, exhaust, explore } from "@bjornpagen/testing/explore";
@@ -257,13 +257,21 @@ const packagePath = Brand.nominal<PackagePath>();
 
 /**
  * The SHA-256 of bytes as lowercase hex, by Node's own hash: the second implementation the media
- * rows' digests are held to.
+ * rows' digests, written in hex ({@link hexOf}), are held to.
  *
  * @param content - The bytes.
  * @returns Their digest.
  */
 const sha256Of = (content: Uint8Array): string =>
   createHash("sha256").update(content).digest("hex");
+
+/**
+ * A digest's 32 octets as lowercase hex, the form {@link sha256Of} compares in.
+ *
+ * @param digest - The digest.
+ * @returns Its hex.
+ */
+const hexOf = (digest: Sha256): string => digest.toHex();
 
 /**
  * A listing as the record builder takes it: the manifest's path a document's, and every other file
@@ -280,7 +288,7 @@ const splitOf = (files: readonly PackageFile[]) => ({
       : [
           {
             bytes: content,
-            digest: sha256Of(content),
+            digest: Sha256.ofBytes(content),
             path: packagePath(path),
           } satisfies MediaFile,
         ],
@@ -423,7 +431,7 @@ describe("qti/package.ts", () => {
                 [...record.entries.values()].map(({ kind, path: at }) => [at, kind]),
               );
               const media = new Map(
-                [...record.media.values()].map(({ digest, path: at }) => [at, digest]),
+                [...record.media.values()].map(({ digest, path: at }) => [at, hexOf(digest)]),
               );
 
               c.note(sizeOf(files));
@@ -502,7 +510,7 @@ layer(TestLayer, { excludeTestServices: true })(
               fixture,
             );
             for (const { bytes: content, digest, path } of fromDirectory.media) {
-              assert.strictEqual(digest, sha256Of(content), `${fixture}: ${path}`);
+              assert.strictEqual(hexOf(digest), sha256Of(content), `${fixture}: ${path}`);
             }
           }
         }),
@@ -601,10 +609,12 @@ layer(TestLayer, { excludeTestServices: true })("qti/package.ts, text references
   );
 
   suite.effect(
-    "holds a digital material's file to nothing, and resolves a card file under the xml:base in scope",
+    "holds a digital material's file to the package as a card's, and resolves a card file under the xml:base in scope",
     () =>
-      // Oracle: the information model (§5.80.3: a digital material's file is not one the package must
-      // hold) and RFC 3986, §5.2, read by hand: `video/` merged with `clip.mp4` is `video/clip.mp4`.
+      // Oracle: the information model (§5.80.3: a digital material's file is "the URI for the
+      // associated content file", which spec reading R9-b reads as an href), IMS Content Packaging
+      // 1.2, InterchangePackage (d) (a path that resolves in the package names a file it holds),
+      // and RFC 3986, §5.2, read by hand: `video/` merged with `clip.mp4` is `video/clip.mp4`.
       // Bound: `card-files` with a digital material's file naming an absent path, and with a card file
       // `clip.mp4` under an `xml:base` of `video/` on its feedback block, and without it.
       Effect.gen(function* unbound() {
@@ -640,7 +650,7 @@ layer(TestLayer, { excludeTestServices: true })("qti/package.ts, text references
           },
         );
 
-        assert.notInclude(material.laws, "File exists");
+        assert.include(material.missing, "choice.xml images/absent.png");
         assert.deepStrictEqual(based, { laws: [], missing: [] });
         assert.include(unbased.missing, "choice.xml clip.mp4");
       }),

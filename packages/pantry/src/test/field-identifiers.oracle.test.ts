@@ -38,7 +38,7 @@ import { nodePlacesOf, placeKey } from "#pantry/test/places.ts";
 import { judge, ruleOf, shownBreach } from "#pantry/test/oracle.ts";
 import { lawTable } from "#pantry/vocab/laws.ts";
 import type { LawName } from "#pantry/test/oracle.ts";
-import { schemaLawNameOf, schemaRulesOf } from "#pantry/test/law-namer.ts";
+import { lawNameOf, rulesOf } from "#pantry/import/refusal.ts";
 import { laws } from "#pantry/test/installed-laws.ts";
 
 /**
@@ -128,7 +128,7 @@ const nameOf = (value: Written): Option.Option<string> =>
 /**
  * The laws a case breaks, by the specification:
  *
- * - **the varied field** (§8.16, CardinalityEnum, `record`: "a set of independent values each
+ * - **the varied field** (§8.17, CardinalityEnum, `record`: "a set of independent values each
  *   identified by its own identifier"; §7.46.1: its `field-identifier` is an `IdentifierDType`):
  *   one that names nothing breaks its value domain alone; one that names `b` breaks Record field
  *   key, which compares names collapsed; one unwritten breaks Value cardinality, since a record's
@@ -247,7 +247,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("a field-identifier", (
                 const queried = declarationQueryLawsOf(rows);
                 const brokenNames = [
                   ...broken.map(({ law }) =>
-                    Option.getOrElse(schemaLawNameOf(law), () => Formatter.format(law)),
+                    Option.getOrElse(lawNameOf(law), () => Formatter.format(law)),
                   ),
                   ...queried,
                 ];
@@ -260,7 +260,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("a field-identifier", (
 
                 const brokenLaws = broken.map(({ law }) => law);
                 const rule = Arr.isReadonlyArrayNonEmpty(brokenLaws)
-                  ? Arr.head(schemaRulesOf(brokenLaws))
+                  ? Arr.head(rulesOf(brokenLaws))
                   : Option.map(Arr.head(queried), (name) => lawTable[name].rule);
                 const rules = [...expected].map((law) => ruleOf(law));
                 assert.isTrue(

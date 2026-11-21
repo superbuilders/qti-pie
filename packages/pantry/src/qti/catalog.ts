@@ -40,34 +40,38 @@
  *
  * No row here copies a card's `support`, an entry's `default` or a reference's token: each is its
  * attribute's `value` or its `Idref` piece, selected by the queries of
- * `#pantry/qti/overlay-queries/catalog.ts` (C18).
- * Every copied text that takes part in a cross-row equality is `keyText`
- * (`#pantry/qti/limits.ts`). Every check is named by its oracle law (`#pantry/test/oracle.ts`
- * `LawName`) with spaces written as underscores; the overlays' agreement with what the tree holds
- * is "E1 derived" (rule `derived`).
+ * `#pantry/qti/overlay-queries/catalog.ts` (C18). Every copied text that takes part in a cross-row
+ * equality is of its type's bound in a key (`#pantry/qti/limits.ts`), so a key, a containment's
+ * target and a lookup hold it as itself. Every check is named by its oracle law
+ * (`#pantry/test/oracle.ts` `LawName`) with spaces written as underscores; the overlays' agreement
+ * with what the tree holds is "E1 derived" (rule `derived`).
  *
  * @see {@link https://www.imsglobal.org/spec/qti/v3p0/info#Data_Card | QTI 3.0 information model, §5.26 Card}
  * @see {@link https://www.imsglobal.org/spec/qti/v3p0/info#Data_CardEntry | QTI 3.0 information model, §5.27 CardEntry}
  */
-import { check, contained, key, natural, on, relation } from "@bjornpagen/grizzle";
+import { check, contained, key, law, on, relation } from "@bjornpagen/grizzle";
 import { attributesOf } from "#pantry/qti/attributes.ts";
-import { EntryPath, keyText, PackageName } from "#pantry/qti/limits.ts";
+import { EntryPath, PackageName, XmlId } from "#pantry/qti/limits.ts";
+import { declared, entryOf, natural } from "#pantry/qti/law-entries.ts";
 
 /**
  * One `qti-catalog` that carries an ID, keyed by its element: its `id`, the ID's value as `IdValue`
  * (`#pantry/qti/names.ts`) holds it (an `xs:ID` collapsed), with `owner` the element's own start,
  * an attribute ID's binding, so its copy shares the superkey `IdValue` reads.
  */
-export const CatalogId = relation(
-  "CatalogId",
-  {
-    id: keyText,
-    owner: natural,
-    package: PackageName,
-    path: EntryPath,
-    start: natural,
-  },
-  ["package", "path", "start"],
+export const CatalogId = law(
+  entryOf("E1 derived"),
+  relation(
+    "CatalogId",
+    {
+      id: XmlId,
+      owner: natural,
+      package: PackageName,
+      path: EntryPath,
+      start: natural,
+    },
+    ["package", "path", "start"],
+  ),
 );
 
 /**
@@ -75,16 +79,19 @@ export const CatalogId = relation(
  * the id: the query `AssembledId` of the assembly, its owner, `(path, owner)`, a {@link CatalogId}'s
  * element.
  */
-export const AssembledCatalog = relation(
-  "AssembledCatalog",
-  {
-    assembly: EntryPath,
-    id: keyText,
-    owner: natural,
-    package: PackageName,
-    path: EntryPath,
-  },
-  ["package", "assembly", "id"],
+export const AssembledCatalog = law(
+  entryOf("E1 derived"),
+  relation(
+    "AssembledCatalog",
+    {
+      assembly: EntryPath,
+      id: XmlId,
+      owner: natural,
+      package: PackageName,
+      path: EntryPath,
+    },
+    ["package", "assembly", "id"],
+  ),
 );
 
 /**
@@ -112,8 +119,8 @@ const catalogIdAttributes = attributesOf("id", ["qti-catalog"]);
  *   {@link AssembledCatalog} a binding of the query `AssembledId` owned by a catalog.
  */
 export const catalogLawsByName = {
-  "DocumentId key": [key(on(CatalogId, "package", "path", "id"))],
-  "E1 derived": [
+  "DocumentId key": declared("DocumentId key", [key(on(CatalogId, "package", "path", "id"))]),
+  "E1 derived": declared("E1 derived", [
     contained(
       on(catalogIdAttributes, "package", "path", "start"),
       on(CatalogId, "package", "path", "start"),
@@ -127,7 +134,7 @@ export const catalogLawsByName = {
       on(AssembledCatalog, "package", "path", "owner"),
       on(CatalogId, "package", "path", "start"),
     ),
-  ],
+  ]),
 } as const;
 
 /**

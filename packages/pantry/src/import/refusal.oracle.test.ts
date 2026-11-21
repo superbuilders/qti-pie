@@ -5,7 +5,6 @@ import {
   check,
   closed,
   closedId,
-  Compute,
   contained,
   counted,
   drawn,
@@ -13,8 +12,10 @@ import {
   fold,
   generated,
   key,
+  law as declaring,
   lawsByStatement,
   lexical,
+  Logic,
   Monoid,
   mirrors,
   natural,
@@ -27,18 +28,20 @@ import {
   schema,
   select,
   str,
+  Text,
   tree,
+  Type,
 } from "@bjornpagen/grizzle";
-import type { Law, LawSide, RegexText } from "@bjornpagen/grizzle";
+import type { Law, LawSide, RegexText, StatedLaw } from "@bjornpagen/grizzle";
 import { assert, describe, it } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { array, element } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Array as Arr, Duration, Effect, Formatter, Option, pipe, Schema } from "effect";
+import { Array as Arr, Duration, Effect, Formatter, Option, pipe, Schema, Struct } from "effect";
 import { ReaderRefusal, WellFormednessError } from "@qti-pie/crust/errors.ts";
-import { checkNameOf, refusalOf } from "#pantry/import/refusal.ts";
+import { checkNameOf, lawNameOf, refusalOf, ruleOfLaw, rulesOf } from "#pantry/import/refusal.ts";
 import type { LawName } from "#pantry/import/refusal.ts";
 import { readerOrigin } from "#pantry/package/refusal-origin.ts";
 import { Qti } from "#pantry/qti/schema.ts";
@@ -50,20 +53,8 @@ import { PackageReadError } from "#pantry/package/read.ts";
 import { ZipRefusal } from "#pantry/package/zip.ts";
 import { ImportRefused, ImportRule, limitRules, ruleOfError } from "#pantry/import/rules.ts";
 import type { ReadRefusal, Rule } from "#pantry/import/rules.ts";
-import {
-  contractNames,
-  generatedNames,
-  keyNames,
-  patternNameIn,
-  patternTypeOf,
-  schemaLawNameOf,
-  schemaLawsOf,
-  schemaRuleOfLaw,
-  schemaRulesOf,
-  statedLaws,
-  textLaws,
-} from "#pantry/test/law-namer.ts";
-import { refusedOf } from "#pantry/test/law-names.ts";
+import { plantedLaw, refusedOf, schemaLawsOf, statedLaws } from "#pantry/test/law-namer.ts";
+import { entryOf } from "#pantry/qti/law-entries.ts";
 import { searchWidth } from "#pantry/test/settings.ts";
 
 /**
@@ -193,7 +184,7 @@ const scratch = (() => {
     attributeFamily,
     Monoid.or,
     on(
-      select(Attribute, (a) => Compute.not(Compute.in(a.name, ["data-*"]))),
+      select(Attribute, (a) => Logic.not(Logic.in(a.name, ["data-*"]))),
       "path",
       "start",
       "slot",
@@ -355,12 +346,11 @@ const containedFrom =
     );
 
 /**
- * The rules of each tier of the spec's order, from what pantry stores through QTI's own rules to
- * the representation's (the plan's §1.3 to §1.7, reading 228): a refusal that names laws of several
- * tiers names one of the most specific tier's.
+ * The rules of each tier of the spec's order, from QTI's own rules to the representation's (the
+ * plan's §1.3 to §1.7): a refusal that names laws of several tiers names one of the most specific
+ * tier's.
  */
 const tiers: readonly (readonly Rule[])[] = [
-  ["test-structure", "bank-shape"],
   [
     "document-key",
     "idref-target",
@@ -388,6 +378,7 @@ const tiers: readonly (readonly Rule[])[] = [
     "slider-bounds",
     "max-strings-required",
     "aria-value-range",
+    "pattern-language",
     "adaptive-feedback",
     "P2",
     "P8",
@@ -400,16 +391,29 @@ const tiers: readonly (readonly Rule[])[] = [
     "P25",
     "P26",
     "P27",
+    "P29",
     "mapping-base-type",
     "lookup-cardinality",
     "lom-identifier",
     "lom-title",
     "structure-identifier",
-    "bank-key",
+    "test-name-key",
+    "selection-bounds",
+    "selection-required",
+    "branch-target",
+    "branch-forward",
+    "section-identifier-target",
+    "variable-mapping-source",
+    "variable-mapping-target",
+    "template-default-target",
+    "weight-key",
     "stimulus-ref-key",
     "item-ref-target",
     "item-ref-identifier",
+    "prefixed-ref",
+    "section-ref-target",
     "stimulus-ref-target",
+    "include-parse",
     "include-target",
     "include-root",
     "inclusion-cycle",
@@ -431,18 +435,8 @@ const tiers: readonly (readonly Rule[])[] = [
   ],
   ["ancestry-ban", "owner-copy", "ordering", "child-set", "union-count", "admission"],
   [
-    "media-data",
-    "media-path",
-    "media-type",
-    "media-style",
-    "media-entity",
-    "media-foreign",
-    "entry-used",
-  ],
-  [
     "key-text-bound",
     "href-form",
-    "fragment-context",
     "well-formedness",
     "unmodeled-vocabulary",
     "derived",
@@ -469,9 +463,7 @@ const tierOf = (rule: Rule): number => {
  * @returns Their rules, one per law the table owns, repeats and order kept.
  */
 const lawRules = (laws: readonly Law[]): readonly (typeof precedence)[number][] =>
-  laws.flatMap((law) =>
-    Option.toArray(Option.map(schemaLawNameOf(law), (name) => lawTable[name].rule)),
-  );
+  laws.flatMap((law) => Option.toArray(Option.map(lawNameOf(law), (name) => lawTable[name].rule)));
 
 /**
  * Write rules as one text, so two listings compare by a string's equality.
@@ -490,13 +482,13 @@ const listed = (named: readonly string[]): string => named.join(" ");
  * @param laws - The laws, in any order, with any repeats.
  */
 const assertRules = (laws: Arr.NonEmptyReadonlyArray<Law>): void => {
-  const rules = schemaRulesOf(laws);
+  const rules = rulesOf(laws);
   const expected = Arr.dedupe(lawRules(laws)).toSorted(
     (a, b) => precedence.indexOf(a) - precedence.indexOf(b),
   );
-  const reversed = schemaRulesOf(Arr.reverse(laws));
+  const reversed = rulesOf(Arr.reverse(laws));
   // A repeat is a drawn law again, the same value, so the set keeps each value once.
-  const once = schemaRulesOf(Arr.dedupeWith(laws, (a, b) => a === b));
+  const once = rulesOf(Arr.dedupeWith(laws, (a, b) => a === b));
   const [first] = rules;
   if (
     first !== undefined &&
@@ -641,9 +633,15 @@ const plannedAxes = nonEmpty("the planned axes", [
 const crossTier = nonEmpty("the cross-tier laws", [
   ...statedNamed("Binding declared", containedInto("Declaration")),
   ...statedNamed("Choice bounds"),
-  { kind: "check", name: checkNameOf("MathML arity"), relation: "Node" } satisfies Law,
+  plantedLaw(
+    { kind: "check", name: checkNameOf("MathML arity"), relation: "Node" },
+    "a check of the MathML tier, named by its own name",
+  ),
   ...statedNamed("AL1 owner", containedFrom("Attribute", "package", "path", "start", "kind")),
-  { kind: "check", name: checkNameOf("N5 Follow"), relation: "Node" } satisfies Law,
+  plantedLaw(
+    { kind: "check", name: checkNameOf("N5 Follow"), relation: "Node" },
+    "a check of the content-order tier, named by its own name",
+  ),
   ...statedNamed("N7 last slot"),
   ...statedNamed("N2 tree"),
   ...statedNamed("E1 derived", foldOver("Node", "children")),
@@ -717,11 +715,10 @@ describe("the merged axes and the laws no row states", () => {
   it("names no rule for laws no row states, and still carries each law as the outcome names it", () => {
     // Oracle: the outcome itself, read back field by field: its decision, the law's display text
     // with no name or rule, no source, the witness's kind, and no rule.
-    const law: Law = {
-      from: sideOf("Nowhere", "x"),
-      kind: "contained",
-      to: sideOf("Node", "path", "start"),
-    };
+    const law = plantedLaw(
+      { from: sideOf("Nowhere", "x"), kind: "contained", to: sideOf("Node", "path", "start") },
+      "a containment from a relation Qti does not hold",
+    );
     const refused = refusalOf({ kind: "every", laws: [refusedOf(law)] }, { kind: "unreported" });
 
     assert.deepStrictEqual(refused.rules, []);
@@ -738,7 +735,7 @@ describe("the merged axes and the laws no row states", () => {
       ),
       refused.message,
     );
-    assert.isTrue(Option.isNone(schemaRuleOfLaw(law)));
+    assert.isTrue(Option.isNone(ruleOfLaw(law)));
   });
 
   it("gives each law the installed name of the constraint or domain that refused it, whatever the law's kind, and none where a write statement or a generated column's NOT NULL did", () => {
@@ -746,14 +743,26 @@ describe("the merged axes and the laws no row states", () => {
     // vendored commit): a table's constraint and a domain's CHECK carry the name PostgreSQL holds
     // them under, and a write statement and a generated column's NOT NULL carry none, so the
     // refusal reads the name off the refusing object and nothing off the schema. Bound: a check Qti
-    // states (AL1's admission), a check it does not (a media install's media path), a primary key,
+    // states (AL1's admission), a check it does not (one a level an install stacks names), a primary key,
     // a contract and a generated field's law, each refused by each kind of object; exhausted.
     const laws: readonly Law[] = [
-      { kind: "check", name: checkNameOf("AL1 admission"), relation: "Attribute" },
-      { kind: "check", name: checkNameOf("Media path"), relation: "Attribute" },
-      { fields: ["identifier"], kind: "primaryKey", relation: "Package" },
-      { contract: "natural", kind: "contract" },
-      { field: "value", kind: "generated", relation: "DocumentLang" },
+      plantedLaw(
+        { kind: "check", name: checkNameOf("AL1 admission"), relation: "Attribute" },
+        "a check Qti states, named by its own name",
+      ),
+      plantedLaw(
+        { kind: "check", name: "Planted_level_check", relation: "Attribute" },
+        "a check a level an install stacks names",
+      ),
+      plantedLaw(
+        { fields: ["identifier"], kind: "primaryKey", relation: "Package" },
+        "a primary key, as a refusal by its index names it",
+      ),
+      plantedLaw({ contract: "natural", kind: "contract" }, "a contract, as its domain names it"),
+      plantedLaw(
+        { field: "value", kind: "generated", relation: "DocumentLang" },
+        "a generated field's law, as its NOT NULL names it",
+      ),
     ];
     const objects = [
       [{ kind: "constraint", name: "planted_constraint" }, Option.some("planted_constraint")],
@@ -826,24 +835,9 @@ const carriedText = ({ axis, laws }: Carried): string =>
  */
 const precedencePairs: readonly (readonly [Rule, Rule, string])[] = [
   [
-    "test-structure",
-    "bank-shape",
-    "spec reading 1's limits on what pantry stores: a test's structure outside a bank before a bank's own shape, since a test is refused whole (reading 228)",
-  ],
-  [
-    "bank-shape",
     "document-key",
-    "the tiers: what pantry stores before QTI's own rules, so a test or a section that is no bank is named for that first, whatever else its content breaks (reading 228)",
-  ],
-  [
-    "document-key",
-    "item-key",
-    "O1 (plan §1.7): a document's own IDs before the package's item identities, the narrower scope first",
-  ],
-  [
-    "item-key",
     "idref-target",
-    "O1 (plan §1.7): an item's identity in its package stands before every reference a document makes",
+    "O1 (plan §1.7): a document's own IDs stand before every reference a document makes",
   ],
   [
     "idref-target",
@@ -962,8 +956,13 @@ const precedencePairs: readonly (readonly [Rule, Rule, string])[] = [
   ["max-strings-required", "aria-value-range", "O3: QTI's counts before ARIA's range (reading 91)"],
   [
     "aria-value-range",
+    "pattern-language",
+    "O3: an attribute's own range, then its own language: readings 48, then 58",
+  ],
+  [
+    "pattern-language",
     "adaptive-feedback",
-    "O3: an attribute's own range (reading 48) before the item's adaptive flag (Q5.09)",
+    "O3: an attribute's own language (reading 58) before the item's adaptive flag (Q5.09)",
   ],
   ["adaptive-feedback", "source-srcset", "the tiers: O3 before the HTML content (plan §1.7)"],
   ["source-srcset", "source-src", "reading 124: a picture's source, then a media element's"],
@@ -986,7 +985,16 @@ const precedencePairs: readonly (readonly [Rule, Rule, string])[] = [
   ["P24", "P25", "the old processing checker's numbering (Q5.10)"],
   ["P25", "P26", "the old processing checker's numbering (Q5.10)"],
   ["P26", "P27", "the old processing checker's numbering (Q5.10)"],
-  ["P27", "mapping-base-type", "the tiers: O4 before O5 (plan §1.7)"],
+  [
+    "P27",
+    "P29",
+    "O4's rules in the old checker's order: P27, then P29 (reading 167's weighted base)",
+  ],
+  [
+    "P29",
+    "mapping-base-type",
+    "O4 before O5 (plan §1.7): an expression's typing before a mapping's",
+  ],
   [
     "mapping-base-type",
     "lookup-cardinality",
@@ -1002,14 +1010,51 @@ const precedencePairs: readonly (readonly [Rule, Rule, string])[] = [
   ],
   [
     "structure-identifier",
-    "bank-key",
-    "O7 (plan §1.7): a bank's names within its document before its identity across the package, the narrower scope first (reading 228)",
+    "test-name-key",
+    "reading 86: a name repeated within one document before the same name across the assembled test, the wider scope",
+  ],
+  ["test-name-key", "selection-bounds", "O7: a test's names before a section's selection (§5.129)"],
+  [
+    "selection-bounds",
+    "selection-required",
+    "§5.129.1's bound on select before §4.2.2's required parts, which reads the same select",
   ],
   [
-    "bank-key",
-    "stimulus-ref-key",
-    "O7 (plan §1.7): a bank's identity before an item's stimulus refs",
+    "selection-required",
+    "branch-target",
+    "O7: selection, the structure of a session, before branching over it (§2.8.1 before §2.8.3)",
   ],
+  [
+    "branch-target",
+    "branch-forward",
+    "reading 87: one fault, one rule: a target that names no element it may jump to before the order of one that does",
+  ],
+  [
+    "branch-forward",
+    "section-identifier-target",
+    "O7: the structure's navigation before outcome processing's section filters (§2.8 before §2.9)",
+  ],
+  [
+    "section-identifier-target",
+    "variable-mapping-source",
+    "O7: outcome processing's filters over sections before an item ref's mappings into its item",
+  ],
+  [
+    "variable-mapping-source",
+    "variable-mapping-target",
+    "§7.48.1 before §7.48.2: a mapping's source before its target, which reading 97 reads beside the source",
+  ],
+  [
+    "variable-mapping-target",
+    "template-default-target",
+    "O7: an item ref's references into its item, its mappings before its template defaults",
+  ],
+  [
+    "template-default-target",
+    "weight-key",
+    "O7: an item ref's references into its item before its own weights' key (§7.50.1)",
+  ],
+  ["weight-key", "stimulus-ref-key", "O7: a test's item refs before an item's stimulus refs"],
   [
     "stimulus-ref-key",
     "item-ref-target",
@@ -1022,10 +1067,25 @@ const precedencePairs: readonly (readonly [Rule, Rule, string])[] = [
   ],
   [
     "item-ref-identifier",
-    "stimulus-ref-target",
-    "O7 (plan §1.7): a bank member's identity before a stimulus ref's target, both what a reference names",
+    "prefixed-ref",
+    "QTI §4.1.1's identity of an item ref before the readings through it (readings 48 and 88)",
   ],
-  ["stimulus-ref-target", "include-target", "O7: refs before includes (reading 115)"],
+  [
+    "prefixed-ref",
+    "section-ref-target",
+    "the readings over the assembled test before the sites that place its documents (reading 85)",
+  ],
+  [
+    "section-ref-target",
+    "stimulus-ref-target",
+    "the sites: a section ref's target (§7.5) before a stimulus ref's (§7.6)",
+  ],
+  ["stimulus-ref-target", "include-parse", "O7: refs before includes (reading 115)"],
+  [
+    "include-parse",
+    "include-target",
+    "reading 85: whether an include is read as XML (XInclude 1.0 §3.1) before what it names (reading 115)",
+  ],
   [
     "include-target",
     "include-root",
@@ -1111,94 +1171,15 @@ const precedencePairs: readonly (readonly [Rule, Rule, string])[] = [
   ],
   [
     "admission",
-    "media-data",
-    "the tiers: the content model before a package-media install's policy, so content that is not valid QTI is named by the rule that says so",
-  ],
-  [
-    "media-data",
-    "media-path",
-    "the install's policy: a data: address is the cause its address outside the package follows from (media.ts)",
-  ],
-  [
-    "media-path",
-    "media-type",
-    "the install's policy: an address that names no file of the package before the type of the file it names, which only a path in the package has (media.ts)",
-  ],
-  [
-    "media-type",
-    "media-style",
-    "the install's policy: a file the player fetches before a style that fetches, which no fetched field is (media.ts)",
-  ],
-  [
-    "media-style",
-    "media-entity",
-    "the install's policy: what a value says it fetches before what an entity it keeps may make it fetch (media.ts)",
-  ],
-  [
-    "media-entity",
-    "media-foreign",
-    "the install's policy: markup it reads before markup pantry cannot read (media.ts)",
-  ],
-  [
-    "media-foreign",
-    "entry-used",
-    "the install's policy: what a document holds before a file no document names (media.ts)",
-  ],
-  [
-    "entry-used",
     "lom-vocabulary",
-    "the tiers: a package-media install's policy before an install's LOM policy (lom.ts), what a player fetches before what a package states of itself",
+    "the tiers: the content model before an install's LOM policy (lom.ts), so content that is not valid QTI is named by the rule that says so",
   ],
   [
     "lom-vocabulary",
     "lom-vcard",
-    "the LOM policy: a term of a record before the vCard a contribute names (IEEE 1484.12.1 §4.4, 2.3.2)",
+    "LOM's value spaces: a term of a record before the vCard a contribute names (IEEE 1484.12.1 §4.4, 2.3.2)",
   ],
-  [
-    "lom-vcard",
-    "package-identity",
-    "the LOM policy: what one row of a record writes before what the manifest's record states of the package (lom.ts)",
-  ],
-  [
-    "package-identity",
-    "package-classification",
-    "the LOM policy: the package's identity (QTI 3.0 Metadata §2.7.1.1) before what it is about (§2.7.9)",
-  ],
-  [
-    "package-classification",
-    "package-credit",
-    "the LOM policy: what the package is about before who made it (decisions 1 and 12)",
-  ],
-  [
-    "package-credit",
-    "source-pointer",
-    "the LOM policy: who made the package before what it was made from (decision 7)",
-  ],
-  [
-    "source-pointer",
-    "package-relation-target",
-    "the LOM policy: the package's own statements before the stored packages its relations name (decision 4)",
-  ],
-  [
-    "package-relation-target",
-    "version-lesson",
-    "the LOM policy: a named package that is stored before its being of the same lesson (decision 3), which only a stored one can be",
-  ],
-  [
-    "version-lesson",
-    "one-head",
-    "the LOM policy: each version a package names before the lesson's one head they leave (decision 5)",
-  ],
-  [
-    "one-head",
-    "deletion-version",
-    "the LOM policy: the lesson's head before what a head is, content or a deletion (decision 28)",
-  ],
-  [
-    "deletion-version",
-    "key-text-bound",
-    "the tiers: an install's policy before the document layer",
-  ],
+  ["lom-vcard", "key-text-bound", "the tiers: a level's laws above Qti before the document layer"],
   [
     "key-text-bound",
     "href-form",
@@ -1206,11 +1187,6 @@ const precedencePairs: readonly (readonly [Rule, Rule, string])[] = [
   ],
   [
     "href-form",
-    "fragment-context",
-    "limitRules' order: the href form (reading 102), then the fragment's one context (reading 117)",
-  ],
-  [
-    "fragment-context",
     "namespace-name",
     "the document layer: its stated limits before its laws, the first a namespace name (reading 131)",
   ],
@@ -1235,7 +1211,7 @@ const precedencePairs: readonly (readonly [Rule, Rule, string])[] = [
 describe("the rules of the laws one native object carries, in the precedence's order", () => {
   it("holds each adjacent pair of the precedence to the reading or source that orders it", () => {
     // Oracle: the readings and the plan's tiers, pair by pair (precedencePairs). Bound: every
-    // adjacent pair of the 111 rules, so a swap of any two neighbours, or a rule moved or added,
+    // adjacent pair of the 107 rules, so a swap of any two neighbours, or a rule moved or added,
     // breaks a pair, and the message names it.
     assert.deepStrictEqual(
       precedencePairs.map(([earlier, later]) => `${earlier} before ${later}`),
@@ -1248,7 +1224,7 @@ describe("the rules of the laws one native object carries, in the precedence's o
   it("lists each planned axis's rules with the one the spec's order names first", () => {
     for (const { label, laws, rule } of plannedAxes) {
       assert.isAbove(laws.length, 0, label);
-      assert.deepStrictEqual(Arr.head(schemaRulesOf(laws)), Option.some(rule), label);
+      assert.deepStrictEqual(Arr.head(rulesOf(laws)), Option.some(rule), label);
     }
   });
 
@@ -1384,7 +1360,7 @@ describe("the refusals made before the database", () => {
  * @param field - The field.
  * @returns Its law.
  */
-const clubLaw = (field: string): Extract<Law, { readonly kind: "pattern" }> => ({
+const clubLaw = (field: string): Extract<StatedLaw, { readonly kind: "pattern" }> => ({
   field,
   kind: "pattern",
   patterns: [{ flags: "u", source: "^[a-z]*$" }],
@@ -1411,49 +1387,45 @@ const statedPatternLaw = (
   );
 
 /**
- * The keys a table names more than once, for a census's message.
+ * The pattern laws of the small schema of the per-field test, each with its name: `Club`, whose
+ * `code` is of a text type that declares "Key text bound", whose `joined` is generated of that
+ * type, whose `alias` is of the type given, and whose `name` is of a tautology, which states no
+ * law.
  *
- * @param rows - The table's rows, each a key and its law's name.
- * @returns Each repeated key, once.
+ * @param alias - The type of `alias`, of `^[a-z]*$`.
+ * @returns Each pattern law, its entry left out, with its name.
  */
-const repeatedIn = (rows: readonly (readonly [string, LawName])[]): readonly string[] => {
-  const keys = rows.map(([named]) => named);
+const clubNamesOf = (alias: RegexText<string>) => {
+  const code = declaring(entryOf("Key text bound"), str.regex("^[a-z]*$"));
+  const Club = relation.generated(
+    "Club",
+    { alias, code, id: natural, name: str.regex("^.*$", "su") },
+    ["id"],
+    (r) => ({ joined: generated(code, Text.concat(r.code, r.alias)) }),
+  );
 
-  return Arr.dedupe(keys.filter((named, at) => keys.indexOf(named) !== at));
+  return schemaLawsOf(schema("Club", [Club], [])).flatMap((stated) =>
+    stated.kind === "pattern" ? [[Struct.omit(stated, ["entry"]), lawNameOf(stated)] as const] : [],
+  );
 };
 
 describe("the pattern laws, one per field", () => {
-  it("names each law grizzle states by its field's own type's row, a generated field's included, and none whose field's type no row holds", () => {
-    // Oracle: grizzle's pattern laws (`lawsOf`), one pattern law per stored field whose pattern states
-    // one, by relation name and declared field order, a tautology's field none. Live: two types of
-    // one pattern under two names, a generated field of one of them, a tautology's field, which
-    // states no law, so no row names it. Wild: a field whose type no row holds.
-    const code = str.regex("^[a-z]*$");
-    const alias = str.regex("^[a-z]*$");
-    const plain = str.regex("^.*$", "su");
-    const Club = relation.generated(
-      "Club",
-      { alias, code, id: natural, name: plain },
-      ["id"],
-      (r) => ({ joined: generated(code, Compute.concat(r.code, r.alias)) }),
-    );
-    const club = schema("Club", [Club], []);
-    const laws = schemaLawsOf(club).flatMap((law) => (law.kind === "pattern" ? [law] : []));
-    const namesBy = (rows: readonly (readonly [RegexText<string>, LawName])[]) =>
-      laws.map((law) => [law, patternNameIn(club.relations, new Map(rows), law)] as const);
-
+  it("names each law grizzle states by the entry its field's type declares, a generated field's included, and none whose type declares none", () => {
+    // Oracle: grizzle's pattern laws (`lawsOf`), one pattern law per stored field whose pattern
+    // states one, by relation name and declared field order, a tautology's field none, each
+    // carrying the entry its field's type declares (`law(entry, str.regex(...))`), the type's one
+    // entry at every field it types. Live: two types of one pattern, each declaring its own entry,
+    // and a generated field of one of them. Wild: a type that declares none, whose law carries the
+    // entry grizzle derives, which names no row.
     assert.deepStrictEqual(
-      namesBy([
-        [code, "Key text bound"],
-        [alias, "XML production"],
-      ]),
+      clubNamesOf(declaring(entryOf("XML production"), str.regex("^[a-z]*$"))),
       [
         [clubLaw("alias"), Option.some<LawName>("XML production")],
         [clubLaw("code"), Option.some<LawName>("Key text bound")],
         [clubLaw("joined"), Option.some<LawName>("Key text bound")],
       ],
     );
-    assert.deepStrictEqual(namesBy([[code, "Key text bound"]]), [
+    assert.deepStrictEqual(clubNamesOf(str.regex("^[a-z]*$")), [
       [clubLaw("alias"), Option.none<LawName>()],
       [clubLaw("code"), Option.some<LawName>("Key text bound")],
       [clubLaw("joined"), Option.some<LawName>("Key text bound")],
@@ -1464,9 +1436,10 @@ describe("the pattern laws, one per field", () => {
     "names two fields of one pattern apart: Node.chars an XML production, OpenElementName.namespace a key text's bound",
     () => {
       // Oracle: grizzle's per-field pattern law, its relation and field beside the patterns the
-      // field spells (changeset.ts's Law), and the classes of `textLaws`: a node's characters
-      // and a foreign namespace name are both `Char*`, but only the name is bounded, so a refusal
-      // of the one is crust's production and of the other the stated limit.
+      // field spells (changeset.ts's Law), and the entries their types declare
+      // (`#pantry/qti/law-entries.ts`): a node's characters and a foreign namespace name are both
+      // `Char*`, but only the name is bounded, so a refusal of the one is crust's production and
+      // of the other the stated limit.
       const chars = statedPatternLaw("Node", "chars");
       const namespace = statedPatternLaw("OpenElementName", "namespace");
 
@@ -1477,7 +1450,7 @@ describe("the pattern laws, one per field", () => {
       );
       assert.isFalse(sameLaw(chars, namespace));
       assert.deepStrictEqual(
-        [schemaLawNameOf(chars), schemaLawNameOf(namespace)],
+        [lawNameOf(chars), lawNameOf(namespace)],
         [Option.some("XML production"), Option.some("Key text bound")],
       );
     },
@@ -1494,7 +1467,7 @@ describe("the census of the composed Qti schema", () => {
       Effect.gen(function* census() {
         const laws = schemaLawsOf(Qti);
         const unowned = laws
-          .filter((law) => Option.isNone(schemaLawNameOf(law)))
+          .filter((law) => Option.isNone(lawNameOf(law)))
           .map((law) => Formatter.format(law));
 
         assert.deepStrictEqual(unowned, [], "laws Qti states that no row of the table owns");
@@ -1515,109 +1488,73 @@ describe("the census of the composed Qti schema", () => {
   );
 
   it(
-    "names in each table only what Qti states, each once: a stored relation, a generated field, a contract, a pattern law's field's type",
-    () => {
-      // Oracle: grizzle's laws (`lawsOf`): each primary key's relation, each generated field's
-      // relation and field, each contract's name, and each pattern law's field's type, read from
-      // the schema's own descriptor. A row the schema no longer states, a key named twice, and a
-      // text type that types no field with a pattern law each fail here.
-      const laws = schemaLawsOf(Qti);
-      const held = {
-        contract: new Set(laws.flatMap((law) => (law.kind === "contract" ? [law.contract] : []))),
-        generated: new Set(
-          laws.flatMap((law) => (law.kind === "generated" ? [`${law.relation}.${law.field}`] : [])),
-        ),
-        primaryKey: new Set(
-          laws.flatMap((law) => (law.kind === "primaryKey" ? [law.relation] : [])),
-        ),
-      };
-      const typed: ReadonlySet<unknown> = new Set(
-        laws.flatMap((law) =>
-          law.kind === "pattern" ? Option.toArray(patternTypeOf(Qti.relations, law)) : [],
-        ),
-      );
-
-      for (const [table, named, stated] of [
-        ["keyNames", keyNames, held.primaryKey],
-        ["generatedNames", generatedNames, held.generated],
-        ["contractNames", contractNames, held.contract],
-      ] as const) {
-        assert.deepStrictEqual(repeatedIn(named), [], `${table}: keys named twice`);
-        assert.deepStrictEqual(
-          named.flatMap(([row]) => (stated.has(row) ? [] : [row])),
-          [],
-          `${table}: rows that name no law Qti states`,
-        );
-      }
-      assert.deepStrictEqual(
-        textLaws
-          .keys()
-          .filter((type) => !typed.has(type))
-          .map((type) => Formatter.format(type.patterns))
-          .toArray(),
-        [],
-        "rows of textLaws that type no field with a pattern law",
-      );
-    },
-    testTimeoutMs,
-  );
-
-  it(
-    "refuses a site that names no document by its own law: an include under include-target, an absent file under file-exists",
+    "refuses a site that names no document by its own law: an include under include-target, a section ref under section-ref-target, an absent file under file-exists",
     () => {
       // Oracle: the specification as a checker, reading 115: an include whose path an entry holds
-      // but that names no document the manifest lists, or that writes no href that names a path of
-      // the package, breaks "Include target", the oracle's law for includes; and a site whose path
-      // no entry holds breaks "File exists", its SitePath's check, which gates it. Each is a law
-      // Qti states, under its own rule, so a dangling include is refused under one rule.
+      // but that names no document the manifest lists, and that holds no xi:fallback (XInclude 1.0
+      // §3.2 replaces one that does by its fallback), or that writes no href that names a path of
+      // the package, breaks "Include target", the oracle's law for includes; a section ref that
+      // does so breaks "Section ref target" (§7.5), its own; and a site whose path no entry holds
+      // breaks "File exists", its SitePath's check, which gates it. Each is a law Qti states, under
+      // its own rule, each containment of a site's kind stated once per kind, so a dangling site is
+      // refused under one rule.
       const stated = schemaLawsOf(Qti);
-      const kinds: readonly (readonly [LawSide, LawSide, Rule])[] = [
+      const kinds: readonly (readonly [LawSide, LawSide, readonly Rule[]])[] = [
         [
-          sideOf("SitePath", "package", "path", "start"),
+          sideOf("PlacedIncludePath", "package", "path", "start"),
           sideOf("SiteTarget", "package", "path", "start"),
-          "include-target",
+          ["include-target"],
         ],
         [
           sideOf("Site", "package", "path", "start", "kind"),
           sideOf("SitePath", "package", "path", "start", "kind"),
-          "include-target",
+          ["include-target", "section-ref-target"],
         ],
         [
           sideOf("SitePath", "package", "target"),
           sideOf("Entry", "package", "path"),
-          "file-exists",
+          ["file-exists"],
         ],
       ];
 
-      for (const [from, to, rule] of kinds) {
+      for (const [from, to, rules] of kinds) {
         const shown = Formatter.format({ from, to });
         const laws = stated.filter(
           (law) => law.kind === "contained" && readsAs(law.from, from) && readsAs(law.to, to),
         );
 
-        assert.isNotEmpty(laws, `${shown}: no containment Qti states`);
-        for (const law of laws) {
-          assert.deepStrictEqual(schemaRuleOfLaw(law), Option.some(rule), shown);
-        }
+        assert.deepStrictEqual(
+          laws.flatMap((law) => Option.toArray(ruleOfLaw(law))).toSorted(),
+          [...rules],
+          shown,
+        );
       }
     },
     testTimeoutMs,
   );
 
-  it("names no generated field no row owns, so a field Qti gains without one fails the census", () => {
-    // Oracle: grizzle's laws (`lawsOf`) of a schema of one generated field no row of
-    // `generatedNames` names: its law is listed, and named none, never another law's name.
+  it("names no generated field that declares no entry, so a field Qti gains without one fails the census", () => {
+    // Oracle: grizzle's laws (`lawsOf`) of a schema of one generated field that declares no entry
+    // (`law(entry, generated(...))`): its law is listed, with the entry grizzle derives, and named
+    // none, never another law's name.
     const Planted = relation.generated(
       "Planted",
       { form: lexical(pg.bigint), start: natural },
       ["start"],
-      (r) => ({ value: generated(pg.bigint, Compute.cast(r.form, pg.bigint)) }),
+      (r) => ({ value: generated(pg.bigint, Type.cast(r.form, pg.bigint)) }),
     );
     const raised = schemaLawsOf(schema("Planted", [Planted], [])).filter(
-      (law) => law.kind === "generated",
+      (law): law is Extract<Law, { readonly kind: "generated" }> => law.kind === "generated",
     );
 
-    assert.deepStrictEqual(raised, [{ field: "value", kind: "generated", relation: "Planted" }]);
-    assert.deepStrictEqual(raised.map(schemaLawNameOf), [Option.none()]);
+    assert.deepStrictEqual(
+      raised.map((law) => Struct.omit(law, ["entry"])),
+      [{ field: "value", kind: "generated", relation: "Planted" }],
+    );
+    assert.deepStrictEqual(
+      raised.map(({ entry }) => entry.kind),
+      ["derived"],
+    );
+    assert.deepStrictEqual(raised.map(lawNameOf), [Option.none()]);
   });
 });

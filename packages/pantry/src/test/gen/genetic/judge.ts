@@ -34,7 +34,7 @@ import type { Path, PlatformError } from "effect";
 import type { Element } from "@qti-pie/crust/tree.ts";
 import { XML_NAMESPACE } from "@qti-pie/crust/tree.ts";
 import { sameLaw } from "@bjornpagen/grizzle";
-import type { Law } from "@bjornpagen/grizzle";
+import type { Law, StatedLaw } from "@bjornpagen/grizzle";
 import { admissionOf } from "#pantry/grammar/attributes.ts";
 import type { ComposedGrammar } from "#pantry/grammar/compose.ts";
 import { readProgram } from "#pantry/import/program.ts";
@@ -61,7 +61,7 @@ import { filesOf } from "#pantry/test/oracle-complete/mutation.ts";
 import { boundBroken, judge, ruleOf } from "#pantry/test/oracle.ts";
 import type { Breach, LawName, Judgment as OracleJudgment, Laws } from "#pantry/test/oracle.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
-import { refusedOf } from "#pantry/test/law-names.ts";
+import { refusedOf } from "#pantry/test/law-namer.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
 
 /**
@@ -134,7 +134,6 @@ export type Limit =
   | "a record file whose root is a cp:manifest"
   | "a resource href the oracle reads unresolved (#65)"
   | "an inclusion cycle"
-  | "content outside xi:fallback (#66)"
   | "xml:base on a cp:resource";
 
 /**
@@ -146,11 +145,6 @@ const cpNamespace = "http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1";
  * The namespace of IEEE LOM's elements, a resource's metadata record's.
  */
 const lomNamespace = "http://ltsc.ieee.org/xsd/LOM";
-
-/**
- * The namespace of XInclude's elements, `xi:include` and `xi:fallback`.
- */
-const xincludeNamespace = "http://www.w3.org/2001/XInclude";
 
 /**
  * Tell whether an element is a Content Packaging element of a local name.
@@ -215,18 +209,15 @@ const lomTitled = (resource: Element): boolean =>
  *    holds a LOM `general` title has an href, its query and fragment aside, that is not in normal
  *    form (a `.` segment, or a percent-escape of an unreserved character or a space, RFC 3986
  *    §6.2.2) and whose normal form names a document of the package; the oracle's title law matches
- *    the raw href to a document's path, so it reads no object for the record (decision 469);
- * 6. `content outside xi:fallback (#66)`: an `xi:include` whose href, in normal form, names a document
- *    of the package holds an element child that is no `xi:fallback`, which reading 118 assesses
- *    laxly and the law oracle ignores (decision 469).
+ *    the raw href to a document's path, so it reads no object for the record (decision 469).
  *
  * A class under one of the first four is refused on both sides by the law that names it, so its
- * rows' laws decide no verdict. The last two are oracle defects their issues defer, so a fixed
- * cause they would hide stays keyed plain wherever neither holds.
+ * rows' laws decide no verdict. The last is an oracle defect its issue defers, so a fixed cause it
+ * would hide stays keyed plain wherever it does not hold.
  *
  * @param breaches - The oracle's breaches, none where it did not judge every law.
  * @param genome - The package.
- * @returns The limit, none where the package falls under none of the six.
+ * @returns The limit, none where the package falls under none of the five.
  */
 export const limitOf = (breaches: readonly Breach[], genome: Genome): Option.Option<Limit> => {
   const manifest = genome.find(({ path }) => path === manifestPath);
@@ -257,15 +248,6 @@ export const limitOf = (breaches: readonly Breach[], genome: Genome): Option.Opt
 
     return lomTitled(resource) && normalHref(href) !== href && names(manifestPath, href);
   };
-  const outsideFallback = (path: string, include: Element): boolean =>
-    include.namespace === xincludeNamespace &&
-    include.local === "include" &&
-    names(path, attributeValue(include, "href") ?? "") &&
-    include.children.some(
-      (child) =>
-        child.kind === "element" &&
-        !(child.namespace === xincludeNamespace && child.local === "fallback"),
-    );
   const tests: readonly (readonly [Limit, () => boolean])[] = [
     [
       "a record file whose root is a cp:manifest",
@@ -286,15 +268,6 @@ export const limitOf = (breaches: readonly Breach[], genome: Genome): Option.Opt
         ),
     ],
     ["a resource href the oracle reads unresolved (#65)", () => resources.some(unresolvedHref)],
-    [
-      "content outside xi:fallback (#66)",
-      () =>
-        genome.some(
-          ({ body, path }) =>
-            body.kind === "xml" &&
-            elementsOf(body.doc.root).some(({ element }) => outsideFallback(path, element)),
-        ),
-    ],
   ];
 
   return Option.map(Option.fromUndefinedOr(tests.find(([, holds]) => holds())), ([limit]) => limit);
@@ -329,7 +302,7 @@ export type Signature = (
   | { readonly importRule: string; readonly kind: "codec-import-only" }
   | { readonly importRule: string; readonly kind: "codec-rule"; readonly oracleRule: string }
   | { readonly kind: "codec-oracle-only"; readonly oracleRule: string }
-  | { readonly kind: "import-only-law"; readonly law: Law }
+  | { readonly kind: "import-only-law"; readonly law: Law | StatedLaw }
   | { readonly kind: "noise-moved"; readonly noise: Noise; readonly side: "import" | "oracle" }
   | { readonly kind: "oracle-only-law"; readonly law: LawName }
 ) & { readonly limit?: Limit };
@@ -404,10 +377,30 @@ export const signatureOf = (disagreement: Disagreement): Signature => {
 };
 
 /**
+ * The one catalog entry two signatures' laws are compared under: a class `known.ts` records is what
+ * its law states, which it writes with no entry, so a found law's entry, declared or derived, takes
+ * no part in which class it is.
+ */
+const classEntry = {
+  kind: "derived",
+  name: "a known class's law",
+  source: "#pantry/test/gen/genetic/known.ts",
+} as const;
+
+/**
+ * A signature's law as {@link sameSignature} compares it: what it states, under {@link classEntry}.
+ *
+ * @param law - The law, as a disagreement carries it or as `known.ts` records it.
+ * @returns The law under the one entry.
+ */
+export const classLawOf = (law: Law | StatedLaw): Law =>
+  law.kind === "above" ? law : { ...law, entry: classEntry };
+
+/**
  * Whether two signatures are one class: two of `import-only-law` when grizzle's `sameLaw` holds
- * them one law (as `#pantry/import/refusal.ts` `lawNameOf` matches a law to the one `Qti` states)
- * and they carry one stated limit or none, two of any other kind when their kind and every field,
- * the limit included, are the same.
+ * them one law under one entry ({@link classLawOf}), as `#pantry/import/refusal.ts` matches a law
+ * to the one `Qti` states, and they carry one stated limit or none, two of any other kind when
+ * their kind and every field, the limit included, are the same.
  *
  * @param left - A signature.
  * @param right - Another.
@@ -418,7 +411,7 @@ export const sameSignature: Equivalence.Equivalence<Signature> = (left, right) =
     ? left.kind === "import-only-law" &&
       right.kind === "import-only-law" &&
       left.limit === right.limit &&
-      (left.law === right.law || sameLaw(left.law, right.law))
+      (left.law === right.law || sameLaw(classLawOf(left.law), classLawOf(right.law)))
     : Equivalence.Record(Equivalence.strictEqual<unknown>())(left, right);
 
 /**
@@ -839,10 +832,12 @@ const codecDisagreements = (oracle: OracleSide, side: ImportSide): readonly Disa
 };
 
 /**
- * The `keyText` fields the database fills and the import never writes: an owner's end a fold of the
- * document tree computes, and every accumulator's or generated field's of type `keyText`, such as
- * `Attribute.idrefText`. A key text the oracle bounds there has no row of the import to be in, so
- * no field the database fills is held on the host.
+ * The key text fields the database fills and the import never writes: an owner's end a fold of the
+ * document tree computes, and every accumulator's or generated field's of a key text type, such as
+ * `Node.stringValue`. A key text the oracle bounds there has no row of the import to be in, so no
+ * field the database fills is held on the host; nor is a derived relation's text a "Key text
+ * bound" check holds (`DeclaredIdentifierText`, `ManifestIdText`, `LomKeyText` and the like),
+ * which no row the import writes holds.
  */
 const filledFields: ReadonlySet<string> = new Set([
   ...keyCopies.flatMap((copy) => (copy.by === "fold" ? [copy.field] : [])),
@@ -951,9 +946,11 @@ const loneRefusal = (breaches: readonly Breach[], host: HostVerdict): readonly D
   }
 
   const rule = ruleOf(lone);
+  const name = lone.replaceAll(" ", "_");
   const planted = {
+    entry: { kind: "derived", name, source: "a check planted by the oracle's lone breach" },
     kind: "check",
-    name: lone.replaceAll(" ", "_"),
+    name,
     relation: "Node",
   } satisfies Law;
   const laws = [planted, ...host.brokenLaws] as const;

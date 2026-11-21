@@ -25,7 +25,7 @@ import type {
   XdmText,
   XdmWhitespace,
 } from "#pantry/model/xdm.ts";
-import { keyTextBytes, utf8Length } from "#pantry/qti/limits.ts";
+import { copiedLexicalBytes, utf8Length } from "#pantry/qti/limits.ts";
 import { ownViewOf } from "#pantry/import/fold.ts";
 
 /**
@@ -375,9 +375,12 @@ describe("import/overlays/mathml-cn.ts, the cn rows (spec reading 2)", () => {
     assert.sameMembers(keysOf(rows.MathCn), [keyAt(2), keyAt(6)]);
   });
 
-  it("copies a type longer than the key-text bound unchanged, for the database to refuse under Key text bound", () => {
-    // The builder restates the tree; the stated limit (reading 2, findings row 24) is the schema's.
-    const long = "t".repeat(keyTextBytes + 1);
+  it("copies a type a byte past the bound a key holds it to unchanged, for the database to refuse", () => {
+    // The builder restates the tree whatever its length; `CnAttribute.lexical` is a
+    // `CopiedLexical`, which a key holds as itself, of at most `copiedLexicalBytes`
+    // (`#pantry/qti/limits.ts`), so the database refuses the copy under key-text-bound, a stated
+    // limit of the representation (reading 2 bounds no type's spelling).
+    const long = "t".repeat(copiedLexicalBytes + 1);
     const rows = rowsOf(
       ownViewOf(
         documentOf(
@@ -389,7 +392,11 @@ describe("import/overlays/mathml-cn.ts, the cn rows (spec reading 2)", () => {
 
     const copied = rows.CnAttribute.get(attributeKey(2, "type"));
     assert.strictEqual(copied?.lexical, long);
-    assert.isAbove(utf8Length(copied?.lexical ?? ""), keyTextBytes, "the copy is past the bound");
+    assert.isAbove(
+      utf8Length(copied?.lexical ?? ""),
+      copiedLexicalBytes,
+      "the copy is past the bound a key holds it to",
+    );
     assert.sameMembers(keysOf(rows.MathCn), []);
   });
 

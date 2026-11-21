@@ -27,25 +27,26 @@
  */
 import {
   accumulated,
-  Bits,
   bits,
+  Bits,
   check,
   closed,
   closedId,
-  Compute,
   contained,
   drawn,
   generated,
+  law,
   mirrors,
-  natural,
   on,
   pg,
   relation,
   select,
   str,
+  Text,
 } from "@bjornpagen/grizzle";
 import { uriReference } from "@qti-pie/crust/uri.ts";
 import {
+  Chars,
   DocumentType,
   Flag,
   interactionKinds,
@@ -55,15 +56,10 @@ import {
   openElementClasses,
   TypeName,
 } from "#pantry/grammar/install.ts";
-import {
-  EntryPath,
-  localNameBytes,
-  namespaceBytes,
-  PackageName,
-  prefixBytes,
-} from "#pantry/qti/limits.ts";
-import { Chars, Node } from "#pantry/qti/node.ts";
+import { EntryPath, foreignNameBytes, PackageName, xmlNameBytes } from "#pantry/qti/limits.ts";
+import { Node } from "#pantry/qti/node.ts";
 import { mathmlNamespace } from "#pantry/vocab/namespaces.ts";
+import { declared, entryOf, natural } from "#pantry/qti/law-entries.ts";
 
 /**
  * XML 1.0's `Char` as the body of a class: tab, line feed, carriage return and every scalar from
@@ -120,12 +116,12 @@ const ncName = `[${ncStart}][${ncChar}]*`;
  *
  * @see {@link https://www.w3.org/TR/xml/#syntax | XML 1.0, §2.4 Character Data and Markup}
  */
-export const textChars = Compute.pattern(`^[${xmlChar}]*[${xmlNonSpace}][${xmlChar}]*$`);
+export const textChars = Text.pattern(`^[${xmlChar}]*[${xmlNonSpace}][${xmlChar}]*$`);
 
 /**
  * The text of a node of kind `ws`: a non-empty run of XML whitespace (`XdmWhitespace`).
  */
-export const whitespaceChars = Compute.pattern("^[ \\t\\n\\r]+$");
+export const whitespaceChars = Text.pattern("^[ \\t\\n\\r]+$");
 
 /**
  * The characters of a node of kind `entityRef`: the reference as written, `&name;`, its name an
@@ -133,7 +129,7 @@ export const whitespaceChars = Compute.pattern("^[ \\t\\n\\r]+$");
  *
  * @see {@link https://www.w3.org/TR/xml/#NT-EntityRef | XML 1.0, EntityRef}
  */
-export const entityRefChars = Compute.pattern(`^&${ncName};$`);
+export const entityRefChars = Text.pattern(`^&${ncName};$`);
 
 /**
  * XML 1.0's `Char` less `-`: a comment's character that no `-` may precede within it.
@@ -148,7 +144,10 @@ const charNoDash =
  *
  * Exported for `src/import/refusal.ts`, which names its pattern law.
  */
-export const CommentText = str.regex(`^(?:[${charNoDash}]|-[${charNoDash}])*$`);
+export const CommentText = law(
+  entryOf("XML production"),
+  str.regex(`^(?:[${charNoDash}]|-[${charNoDash}])*$`),
+);
 
 /**
  * A processing instruction's target: an NCName other than `xml` in any letter case, which XML
@@ -161,8 +160,11 @@ export const CommentText = str.regex(`^(?:[${charNoDash}]|-[${charNoDash}])*$`);
  *
  * Exported for `src/import/refusal.ts`, which names its pattern law.
  */
-export const PiTarget = str.regex(
-  `^(?:[${ncStart}][${ncChar}]?|[A-WYZ_a-wyz${nameStartWide}][${ncChar}]{2}|[Xx](?:[\\-.0-9A-LN-Z_a-ln-z${nameStartWide}${nameCharWide}][${ncChar}]|[Mm][\\-.0-9A-KM-Z_a-km-z${nameStartWide}${nameCharWide}])|[${ncStart}][${ncChar}]{3}[${ncChar}]*)$`,
+export const PiTarget = law(
+  entryOf("XML production"),
+  str.regex(
+    `^(?:[${ncStart}][${ncChar}]?|[A-WYZ_a-wyz${nameStartWide}][${ncChar}]{2}|[Xx](?:[\\-.0-9A-LN-Z_a-ln-z${nameStartWide}${nameCharWide}][${ncChar}]|[Mm][\\-.0-9A-KM-Z_a-km-z${nameStartWide}${nameCharWide}])|[${ncStart}][${ncChar}]{3}[${ncChar}]*)$`,
+  ),
 );
 
 /**
@@ -195,8 +197,11 @@ const piDataRest = `(?:[${charNoQuestion}]|\\?+[${charNoClose}])*\\?*`;
  *
  * Exported for `src/import/refusal.ts`, which names its pattern law.
  */
-export const PiData = str.regex(
-  `^(?:[\\u{21}-\\u{3E}\\u{40}-\\u{D7FF}\\u{E000}-\\u{FFFD}\\u{10000}-\\u{10FFFF}]${piDataRest}|\\?+(?:[${charNoClose}]${piDataRest})?)?$`,
+export const PiData = law(
+  entryOf("XML production"),
+  str.regex(
+    `^(?:[\\u{21}-\\u{3E}\\u{40}-\\u{D7FF}\\u{E000}-\\u{FFFD}\\u{10000}-\\u{10FFFF}]${piDataRest}|\\?+(?:[${charNoClose}]${piDataRest})?)?$`,
+  ),
 );
 
 /**
@@ -207,7 +212,10 @@ export const PiData = str.regex(
  *
  * Exported for `src/import/refusal.ts`, which names its pattern law.
  */
-export const DoctypeText = str.regex(`^<!DOCTYPE[ \\t\\n\\r][${xmlChar}]*>$`);
+export const DoctypeText = law(
+  entryOf("XML production"),
+  str.regex(`^<!DOCTYPE[ \\t\\n\\r][${xmlChar}]*>$`),
+);
 
 /**
  * An encoding name, as an XML declaration's `encoding` and the reader's charset labels spell it.
@@ -216,7 +224,7 @@ export const DoctypeText = str.regex(`^<!DOCTYPE[ \\t\\n\\r][${xmlChar}]*>$`);
  *
  * Exported for `src/import/refusal.ts`, which names its pattern law.
  */
-export const EncName = str.regex("^[A-Za-z][A-Za-z0-9._\\-]*$");
+export const EncName = law(entryOf("XML production"), str.regex("^[A-Za-z][A-Za-z0-9._\\-]*$"));
 
 /**
  * The XML declaration's `version`, a `VersionNum`, as {@link XmlDecl} holds it.
@@ -228,7 +236,7 @@ export const EncName = str.regex("^[A-Za-z][A-Za-z0-9._\\-]*$");
  *
  * Exported for `src/import/refusal.ts`, which names its pattern law.
  */
-export const XmlVersion = str.regex("^1\\.[0-9]+$");
+export const XmlVersion = law(entryOf("XML production"), str.regex("^1\\.[0-9]+$"));
 
 /**
  * The values an XML declaration's `standalone` is written with, as {@link SdDecl} holds them.
@@ -240,14 +248,21 @@ export const XmlStandalone = closed.ordered("XmlStandalone", ["yes", "no"]);
 
 /**
  * A namespace declaration's prefix as written: an NCName, or empty for a default declaration
- * (`xmlns="…"`), of at most `prefixBytes` UTF-8 bytes (`#pantry/qti/limits.ts`), what the key
- * `Namespace(package, path, start, prefix)` leaves it beside its element's key.
+ * (`xmlns="…"`), of at most `xmlNameBytes` UTF-8 bytes (`#pantry/qti/limits.ts`), the bound of an
+ * XML name in a key, so the key `Namespace(package, path, start, prefix)` holds it as itself.
+ * Namespaces in XML 1.0 makes a prefix an NCName (§4), which XML puts no bound on (reading 94), so
+ * a longer one is refused at import under "Key text bound"; no ordered read orders by one: an
+ * element's declarations are a set, which the model orders by prefix on the host
+ * (`#pantry/model/assemble.ts`).
  *
  * @see {@link https://www.w3.org/TR/xml-names/#ns-decl | Namespaces in XML 1.0, §3 Declaring Namespaces}
  *
  * Exported for `src/import/refusal.ts`, which names its pattern law.
  */
-export const NamespacePrefix = str.bytes(prefixBytes, str.regex(`^(?:[${ncStart}][${ncChar}]*)?$`));
+export const NamespacePrefix = law(
+  entryOf("Key text bound"),
+  str.bytes(xmlNameBytes, str.regex(`^(?:[${ncStart}][${ncChar}]*)?$`)),
+);
 
 /**
  * A namespace declaration's value as read, after attribute-value normalization: an RFC 3986
@@ -270,64 +285,80 @@ export const NamespacePrefix = str.bytes(prefixBytes, str.regex(`^(?:[${ncStart}
  * @see {@link https://www.w3.org/TR/xml-names/#ns-decl | Namespaces in XML 1.0, §3 Declaring Namespaces}
  * @see {@link https://www.rfc-editor.org/rfc/rfc3986#section-4.1 | RFC 3986, §4.1 URI Reference}
  */
-export const NamespaceUri = str.regex(`^${uriReference}$`);
+export const NamespaceUri = law(entryOf("Namespace name"), str.regex(`^${uriReference}$`));
 
 /**
- * A foreign element's namespace name, empty for none, of XML `Char`s and at most `namespaceBytes`
- * UTF-8 bytes (`#pantry/qti/limits.ts`): the one bound every key a namespace name rides leaves it,
- * so a name one relation holds is never refused by another. A foreign parent's namespace is read
- * through a containment into `OpenElementName(package, path, start, namespace)`, and an open
- * attribute's element
- * namespace through another.
+ * A foreign element's namespace name, empty for none, of XML `Char`s and at most `foreignNameBytes`
+ * UTF-8 bytes (`#pantry/qti/limits.ts`): half of what the regex engine reads of its expanded name
+ * ({@link ExpandedName}), a stated limit of the representation. A foreign parent's namespace is
+ * read through a containment into `OpenElementName(package, path, start, namespace)`, and an open
+ * attribute's element namespace through another.
  *
  * Exported for `src/import/refusal.ts`, which names its pattern law.
  */
-export const ForeignNamespace = str.bytes(namespaceBytes, Chars);
+export const ForeignNamespace = law(entryOf("Key text bound"), str.bytes(foreignNameBytes, Chars));
 
 /**
- * A foreign element's local name: an NCName of at most `localNameBytes` UTF-8 bytes, as an open
- * attribute's local name is (`OpenLocal` of `#pantry/qti/attributes.ts`): XML puts no bound on a
- * name (reading 94), and its {@link OpenElementName}'s `expanded` spelling is matched in a query,
- * which grizzle reads only over a bounded text, so a longer one is refused as a stated limit of the
- * representation, "Key text bound".
+ * A foreign element's local name: an NCName of at most `foreignNameBytes` UTF-8 bytes
+ * (`#pantry/qti/limits.ts`): XML puts no bound on a name (reading 94), and its
+ * {@link OpenElementName}'s `expanded` spelling is matched in a query, which grizzle reads only
+ * over a text of at most the regex engine's bytes, so a longer one is refused as a stated limit of
+ * the representation, "Key text bound". An open attribute's local name is matched by no query and
+ * is of any length (`OpenLocal` of `#pantry/qti/attributes.ts`).
  *
  * Exported for `src/import/refusal.ts`, which names its pattern law.
  */
-export const ForeignLocal = str.bytes(localNameBytes, str.regex(`^${ncName}$`));
+export const ForeignLocal = law(
+  entryOf("Key text bound"),
+  str.bytes(foreignNameBytes, str.regex(`^${ncName}$`)),
+);
 
 /**
  * A foreign element's expanded name as `namespace}local`, its {@link OpenElementName}'s `expanded`:
- * a namespace name of at most `namespaceBytes` bytes, the brace and a {@link ForeignLocal}.
+ * a {@link ForeignNamespace}, the brace and a {@link ForeignLocal}, within the regex engine's bytes
+ * (`matchedTextBytes`), the subject a query matches its parent's name patterns against.
  *
  * Exported for `src/import/refusal.ts`, which names its pattern law.
  */
-export const ExpandedName = str.bytes(namespaceBytes + 1 + localNameBytes, Chars);
+export const ExpandedName = law(
+  entryOf("Key text bound"),
+  str.bytes(foreignNameBytes + 1 + foreignNameBytes, Chars),
+);
 
 /**
  * A comment node's text, keyed by its node (`XdmComment`).
  */
-export const Comment = relation(
-  "Comment",
-  { package: PackageName, path: EntryPath, start: natural, value: CommentText },
-  ["package", "path", "start"],
+export const Comment = law(
+  entryOf("comment arm"),
+  relation(
+    "Comment",
+    { package: PackageName, path: EntryPath, start: natural, value: CommentText },
+    ["package", "path", "start"],
+  ),
 );
 
 /**
  * A processing instruction node's target and data, keyed by its node (`XdmPi`).
  */
-export const Pi = relation(
-  "Pi",
-  { data: PiData, package: PackageName, path: EntryPath, start: natural, target: PiTarget },
-  ["package", "path", "start"],
+export const Pi = law(
+  entryOf("pi arm"),
+  relation(
+    "Pi",
+    { data: PiData, package: PackageName, path: EntryPath, start: natural, target: PiTarget },
+    ["package", "path", "start"],
+  ),
 );
 
 /**
  * The document node's doctype child, its declaration as written, keyed by its node (`XdmDoctype`).
  */
-export const Doctype = relation(
-  "Doctype",
-  { package: PackageName, path: EntryPath, start: natural, value: DoctypeText },
-  ["package", "path", "start"],
+export const Doctype = law(
+  entryOf("doctype arm"),
+  relation(
+    "Doctype",
+    { package: PackageName, path: EntryPath, start: natural, value: DoctypeText },
+    ["package", "path", "start"],
+  ),
 );
 
 /**
@@ -355,16 +386,16 @@ export const Doctype = relation(
  *   `Monoid.or`), empty where none does: a ban is a disjointness, so the union is exact for every
  *   placement. `contextPath`, `contextNearest` and `contextNearestKind` are the host's: its own
  *   path, its document node's position, 0, and `document`, or the document and position of the one
- *   interaction every site that names the document stands in, which Q5.13's "Fragment context"
- *   holds each site to.
+ *   interaction the first site that names the document stands in; a site that stands in another
+ *   places it unjudged, `UnplacedInclude`'s `context` (spec reading 117).
  * - **its assembly** (spec readings 85 and 117): `assembled`, the host's, whether the document is in
- *   an assembly (it has a Q5.13 `TestDocument` row: a test or a section, or a document that holds a
- *   site or that a site names), so its IDREFs resolve per instance of its assemblies rather than in
- *   it alone (Q5.07), and it heads an assembly of its own exactly where no include splices it in
- *   place (the query `HeadDocument` of `#pantry/qti/queries.ts`, spec reading 117); and the counts
- *   its instances copy, drawn: `bindings`, `choices` and `hottexts` (Q5.09's `BindingName`,
- *   `Choice` and `Hottext` rows), `ids` (Q5.07's `DocumentId` rows), `idrefTargets` (Q5.07's
- *   `IdrefTarget` rows) and `variables` (Q5.10's `VariableRef` rows).
+ *   an assembly (it has a Q5.13 `AssembledDocument` row: a test or a section, or a document that
+ *   holds a site or that a site names), so its IDREFs resolve per instance of its assemblies rather
+ *   than in it alone (Q5.07), and it heads an assembly of its own exactly where no include splices
+ *   it in place (the query `HeadDocument` of `#pantry/qti/queries.ts`, spec reading 117); and the
+ *   counts its instances copy, drawn: `bindings`, `choices` and `hottexts` (Q5.09's `BindingName`,
+ *   `Choice` and `Hottext` rows), `ids` (Q5.07's `DocumentId` rows) and `idrefTargets` (Q5.07's
+ *   `IdrefTarget` rows).
  * - **its document node's copies:** `nodeChildren`, the document node's own, so the row states the
  *   node's context. What every document node holds alike is no field: the containment's target is
  *   the document nodes, governed by and of kind `document` under a `document` parent, at start 0,
@@ -374,30 +405,32 @@ export const Doctype = relation(
  *   UNIQUE that holds a reference's column set in whatever order it lists the columns, so the
  *   containment shares that UNIQUE on `Node` and adds no index.
  */
-export const Document = relation(
-  "Document",
-  {
-    assembled: pg.boolean,
-    bindings: drawn(natural),
-    charset: EncName,
-    choices: drawn(natural),
-    context: accumulated(bits(Flag), Bits.of(Flag, [])),
-    contextNearest: natural,
-    contextNearestKind: closedId(NodeKind),
-    contextPath: EntryPath,
-    documentType: closedId(DocumentType),
-    exportCharset: EncName,
-    hottexts: drawn(natural),
-    idrefTargets: drawn(natural),
-    ids: drawn(natural),
-    nodeChildren: natural,
-    package: PackageName,
-    path: EntryPath,
-    rootKind: closedId(NodeKind),
-    targetedBy: drawn(natural),
-    variables: drawn(natural),
-  },
-  ["package", "path"],
+export const Document = law(
+  entryOf("Document"),
+  relation(
+    "Document",
+    {
+      assembled: pg.boolean,
+      bindings: drawn(natural),
+      charset: EncName,
+      choices: drawn(natural),
+      context: accumulated(bits(Flag), Bits.of(Flag, [])),
+      contextNearest: natural,
+      contextNearestKind: closedId(NodeKind),
+      contextPath: EntryPath,
+      documentType: closedId(DocumentType),
+      exportCharset: EncName,
+      hottexts: drawn(natural),
+      idrefTargets: drawn(natural),
+      ids: drawn(natural),
+      nodeChildren: natural,
+      package: PackageName,
+      path: EntryPath,
+      rootKind: closedId(NodeKind),
+      targetedBy: drawn(natural),
+    },
+    ["package", "path"],
+  ),
 );
 
 /**
@@ -407,10 +440,12 @@ export const Document = relation(
  *
  * @see {@link https://www.w3.org/TR/xml/#NT-XMLDecl | XML 1.0, XMLDecl}
  */
-export const XmlDecl = relation(
-  "XmlDecl",
-  { package: PackageName, path: EntryPath, version: XmlVersion },
-  ["package", "path"],
+export const XmlDecl = law(
+  entryOf("Document"),
+  relation("XmlDecl", { package: PackageName, path: EntryPath, version: XmlVersion }, [
+    "package",
+    "path",
+  ]),
 );
 
 /**
@@ -420,10 +455,12 @@ export const XmlDecl = relation(
  *
  * @see {@link https://www.w3.org/TR/xml/#NT-EncodingDecl | XML 1.0, EncodingDecl}
  */
-export const EncodingDecl = relation(
-  "EncodingDecl",
-  { encoding: EncName, package: PackageName, path: EntryPath },
-  ["package", "path"],
+export const EncodingDecl = law(
+  entryOf("Document"),
+  relation("EncodingDecl", { encoding: EncName, package: PackageName, path: EntryPath }, [
+    "package",
+    "path",
+  ]),
 );
 
 /**
@@ -432,10 +469,13 @@ export const EncodingDecl = relation(
  *
  * @see {@link https://www.w3.org/TR/xml/#NT-SDDecl | XML 1.0, SDDecl}
  */
-export const SdDecl = relation(
-  "SdDecl",
-  { package: PackageName, path: EntryPath, standalone: closedId(XmlStandalone) },
-  ["package", "path"],
+export const SdDecl = law(
+  entryOf("Document"),
+  relation(
+    "SdDecl",
+    { package: PackageName, path: EntryPath, standalone: closedId(XmlStandalone) },
+    ["package", "path"],
+  ),
 );
 
 /**
@@ -445,16 +485,19 @@ export const SdDecl = relation(
  * distinct by name). Its element is its node ("Namespace family"); no law reads how many an element
  * holds, so no count of them is stored.
  */
-export const Namespace = relation(
-  "Namespace",
-  {
-    package: PackageName,
-    path: EntryPath,
-    prefix: NamespacePrefix,
-    start: natural,
-    uri: NamespaceUri,
-  },
-  ["package", "path", "start", "prefix"],
+export const Namespace = law(
+  entryOf("Namespace family"),
+  relation(
+    "Namespace",
+    {
+      package: PackageName,
+      path: EntryPath,
+      prefix: NamespacePrefix,
+      start: natural,
+      uri: NamespaceUri,
+    },
+    ["package", "path", "start", "prefix"],
+  ),
 );
 
 /**
@@ -467,19 +510,25 @@ export const Namespace = relation(
  * foreign parent) are read where its laws need them, through `Node`
  * (`#pantry/qti/overlay-queries/chardata.ts`).
  */
-export const OpenElementName = relation.generated(
-  "OpenElementName",
-  {
-    local: ForeignLocal,
-    namespace: ForeignNamespace,
-    package: PackageName,
-    path: EntryPath,
-    start: natural,
-  },
-  ["package", "path", "start"],
-  (o) => ({
-    expanded: generated(ExpandedName, Compute.concat(Compute.concat(o.namespace, "}"), o.local)),
-  }),
+export const OpenElementName = law(
+  entryOf("OpenElementName"),
+  relation.generated(
+    "OpenElementName",
+    {
+      local: ForeignLocal,
+      namespace: ForeignNamespace,
+      package: PackageName,
+      path: EntryPath,
+      start: natural,
+    },
+    ["package", "path", "start"],
+    (o) => ({
+      expanded: law(
+        entryOf("E1 derived"),
+        generated(ExpandedName, Text.concat(Text.concat(o.namespace, "}"), o.local)),
+      ),
+    }),
+  ),
 );
 
 /**
@@ -493,10 +542,13 @@ export const OpenElementName = relation.generated(
  *   its parent's namespace, which `TypeAvailable` reads the type against, are read through `Node`
  *   (`#pantry/qti/overlay-queries/chardata.ts`).
  */
-export const OpenElementType = relation(
-  "OpenElementType",
-  { package: PackageName, path: EntryPath, start: natural, type: closedId(TypeName) },
-  ["package", "path", "start"],
+export const OpenElementType = law(
+  entryOf("E1 derived"),
+  relation(
+    "OpenElementType",
+    { package: PackageName, path: EntryPath, start: natural, type: closedId(TypeName) },
+    ["package", "path", "start"],
+  ),
 );
 
 /**
@@ -550,7 +602,7 @@ const documentNodes = select(Node, (n) => n.and(n.eq(n.kind, "document"), n.eq(n
  *   kind its parent admits there, since that name resolves to the kind (XML Schema 1.0 Part 1,
  *   §3.3.4 clauses 1.1.1.2 and 1.1.1.3.2, with §3.10.4 clause 2; shred reads it so).
  *   `KindByNameUnder` holds each parent's names as one pattern over `namespace}local`, the subject
- *   built by `Compute.concat`, since a closed relation's key is closed ids only.
+ *   built by `Text.concat`, since a closed relation's key is closed ids only.
  * - **"XsiType available"** (C15, C36; spec readings 60 and 81): a foreign element's governing type,
  *   its {@link OpenElementType} where it has one, is one its document's schema set holds or XML
  *   Schema's own, read from its parent's namespace through `TypeAvailable`; under a parent of no
@@ -572,7 +624,7 @@ const documentNodes = select(Node, (n) => n.and(n.eq(n.kind, "document"), n.eq(n
  * the name, "OpenElementName canonical", "XsiType available" and "Strictly held".
  */
 export const chardataLawsByName = {
-  Document: [
+  Document: declared("Document", [
     mirrors(on(Document, "package", "path"), on(documentNodes, "package", "path")),
     contained(
       on(rootElements, "package", "path", "kind"),
@@ -581,8 +633,8 @@ export const chardataLawsByName = {
     contained(on(XmlDecl, "package", "path"), on(Document, "package", "path")),
     contained(on(EncodingDecl, "package", "path"), on(XmlDecl, "package", "path")),
     contained(on(SdDecl, "package", "path"), on(XmlDecl, "package", "path")),
-  ],
-  "E1 derived": [
+  ]),
+  "E1 derived": declared("E1 derived", [
     contained(
       on(
         Document,
@@ -640,19 +692,19 @@ export const chardataLawsByName = {
       ),
       on(OpenElementType, "package", "path", "start"),
     ),
-  ],
-  "Foreign element class": [
+  ]),
+  "Foreign element class": declared("Foreign element class", [
     check("Foreign_element_class", Node, (n) =>
       n.or(n.ne(n.kind, "no-namespace-element"), n.eq(n.prefix, "")),
     ),
-  ],
-  "MathML foreign element": [
+  ]),
+  "MathML foreign element": declared("MathML foreign element", [
     check("MathML_foreign_element", OpenElementName, (o) => o.ne(o.namespace, mathmlNamespace)),
-  ],
-  "Namespace family": [
+  ]),
+  "Namespace family": declared("Namespace family", [
     contained(on(Namespace, "package", "path", "start"), on(Node, "package", "path", "start")),
-  ],
-  OpenElementName: [
+  ]),
+  OpenElementName: declared("OpenElementName", [
     contained(
       on(OpenElementName, "package", "path", "start"),
       on(Node, "package", "path", "start"),
@@ -666,8 +718,8 @@ export const chardataLawsByName = {
       ),
       on(OpenElementName, "package", "path", "start"),
     ),
-  ],
-  "comment arm": [
+  ]),
+  "comment arm": declared("comment arm", [
     mirrors(
       on(Comment, "package", "path", "start"),
       on(
@@ -677,8 +729,8 @@ export const chardataLawsByName = {
         "start",
       ),
     ),
-  ],
-  "doctype arm": [
+  ]),
+  "doctype arm": declared("doctype arm", [
     mirrors(
       on(Doctype, "package", "path", "start"),
       on(
@@ -688,13 +740,13 @@ export const chardataLawsByName = {
         "start",
       ),
     ),
-  ],
-  "entityRef arm": [
+  ]),
+  "entityRef arm": declared("entityRef arm", [
     check("entityRef_arm", Node, (n) =>
-      n.or(n.ne(n.kind, "entityRef"), Compute.matches(n.chars, entityRefChars)),
+      n.or(n.ne(n.kind, "entityRef"), Text.matches(n.chars, entityRefChars)),
     ),
-  ],
-  "pi arm": [
+  ]),
+  "pi arm": declared("pi arm", [
     mirrors(
       on(Pi, "package", "path", "start"),
       on(
@@ -704,15 +756,13 @@ export const chardataLawsByName = {
         "start",
       ),
     ),
-  ],
-  "text arm": [
-    check("text_arm", Node, (n) => n.or(n.ne(n.kind, "text"), Compute.matches(n.chars, textChars))),
-  ],
-  "ws arm": [
-    check("ws_arm", Node, (n) =>
-      n.or(n.ne(n.kind, "ws"), Compute.matches(n.chars, whitespaceChars)),
-    ),
-  ],
+  ]),
+  "text arm": declared("text arm", [
+    check("text_arm", Node, (n) => n.or(n.ne(n.kind, "text"), Text.matches(n.chars, textChars))),
+  ]),
+  "ws arm": declared("ws arm", [
+    check("ws_arm", Node, (n) => n.or(n.ne(n.kind, "ws"), Text.matches(n.chars, whitespaceChars))),
+  ]),
 } as const;
 
 /**

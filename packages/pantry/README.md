@@ -43,8 +43,8 @@ const db = yield* Db.open(AuthorServed.roles.author, {})
 const outcome = yield* db.workload.insertWrite.once({ facts: { insert }, params: {} })
 ```
 
-A package is stored under the name `readPackage` is given (an NCName of at most 425 UTF-8 bytes, refused as
-`BadPackageName` before anything is read), never under its manifest's identifier, which IMS Content Packaging makes
+A package is stored under the name `readPackage` is given (an NCName of any length, refused as `BadPackageName`
+before anything is read where it is no NCName), never under its manifest's identifier, which IMS Content Packaging makes
 unique within one manifest alone (spec reading 178). A name is one revision for as long as it stands: a package under a
 new name is `accepted`, the same package again under its name is `unchanged`, and another package under a stored name
 is refused on the keys the two share. A refusal is grizzle's `refused` call error; `rulesOf(error.refused.laws)` names
@@ -73,9 +73,10 @@ From the repository root, after the setup in [qti-pie's README](../../README.md#
 pnpm install --frozen-lockfile
 ```
 
-The database is pantry's own local cluster ([`pg.config.ts`](pg.config.ts)): grizzle's patched PostgreSQL 19rc2 on
-`localhost:5447`, with verify-full TLS only, which `scripts/db.sh` and the command line make and start the first time
-they need it. [`AGENTS.md`](../../AGENTS.md#local-database) describes how to build its server and how to choose another.
+The database is a database of your own on the machine's one shared PostgreSQL 19 (`localhost:5432`, verify-full TLS
+against `$PGSSLROOTCERT`), under an owner role of your own, which `scripts/db.sh` and the command line reach through the
+`QTI_PIE_PG_*` settings, every one required; pantry never starts or makes a server. [`AGENTS.md`](../../AGENTS.md#local-database)
+describes the settings, the owner role and the role prefix.
 
 ## Start
 
@@ -120,13 +121,33 @@ item-prefixed names that pass through it, because the package declares nothing t
 
 Package-media mode is no setting of pantry's: an application lists `QtiMedia` (or a level of its own over it) in its
 grizzle config and writes its policy as `MediaType` rows, one per entry of its `policy.json`. Write them through a
-role of their own, one that writes nothing a READ COMMITTED reader reads: the media laws read `MediaType`, so a role
-that writes it beside relations a reader reads makes grizzle's certifier lift that reader to SERIALIZABLE. The database alone
-judges its laws: every address a player fetches is a path to a file of the package, with an extension a `MediaType`
-row lists; no address is a `data:` one; no `style` holds `url(`, `@import`, `image-set(`, `src(` or a CSS escape; no
-foreign markup is kept; and every entry is used. Each media entry's `Media.digest`, the SHA-256 of its bytes that the
-import states and under which it put them in the application's content-addressed store, is what such an application
-serves the file by.
+role of their own, one that writes nothing a READ COMMITTED reader reads: `ServedFile` reads `MediaType`, so a role
+that writes it beside relations a reader reads makes grizzle's certifier lift that reader to SERIALIZABLE. The level
+refuses nothing `Qti` admits (QTI 3.0 Conformance §3: an application must "ignore or remove the unsupported data", never
+refuse a valid package); it says which files a player is given. `ServedFile` is each media file a document names, in
+the package, whose extension a `MediaType` row lists (in any ASCII case), with its digest and media type;
+`WithheldFile` is each one whose extension none lists, stored and never served. An address outside the package, a
+`data:` one among them, is stored unresolved and names no file. Each media entry's `Media.digest`, the SHA-256 of its
+bytes that the import states and under which it put them in the application's content-addressed store, is what such an
+application serves the file by.
+
+## Limits
+
+A key holds each of its texts as itself: grizzle hashes no key behind its author's back, and refuses a schema
+whose key, containment target or family axis a text could make outgrow PostgreSQL's B-tree entry (`BTMaxItemSize`,
+2,704 bytes). So each kind of text a key holds has one byte bound, what the widest key it stands in leaves it beside a
+package's name and the bounds before it, each derived by grizzle's `keyTextBytes` and documented where it is declared
+(`src/qti/limits.ts`): a package's name 255 bytes (`nameMaxBytes`, Linux's `NAME_MAX`, since every producer writes a
+package as a directory of its name), an entry's path 790, a QTI identifier 503, an `xs:ID` 795, a namespace name 792,
+an XML name 793, a LOM term's text and a reading's number 777, a base value's text 1,501, a `data-ssml` member's name
+1,592 and an attribute's lexical form an overlay copies into a key 1,601 (an interaction's attribute, an `m:cn`'s
+`type` or `base`, a rounding's `figures`, collapsed or not). A longer text is
+valid QTI the store cannot hold: the import is refused under `key-text-bound`, which names the field. A text a query
+reads by a pattern keeps PostgreSQL's regex limit (`matchedTextBytes`, grizzle's `regexTextMaxBytes`): a node's string
+value, a map key, a lookup value. A decimal a query parses keeps the parse's
+(`parsedDecimalBytes`, grizzle's `decimalTextMaxBytes`): an ARIA bound of a pair, which "Aria value range" parses under
+its own byte guard and "Key text bound" refuses past it. No ordered read orders by a name, a prefix or a path: the host
+orders them.
 
 ## Development
 
@@ -139,7 +160,7 @@ pnpm types
 pnpm --filter @qti-pie/pantry test
 ```
 
-Tests that need the database use the local cluster, under a lease ([`AGENTS.md`](../../AGENTS.md#local-database)). Agents start at [`AGENTS.md`](../../AGENTS.md).
+Tests that need the database run on your own database on the shared server, under a lease ([`AGENTS.md`](../../AGENTS.md#local-database)). Agents start at [`AGENTS.md`](../../AGENTS.md).
 
 The vocabulary's derivations and the XSD differentials read the 23 XSDs that
 [`src/vocab/derive/sources.ts`](src/vocab/derive/sources.ts) pins by URL and SHA-256, all published by 1EdTech under

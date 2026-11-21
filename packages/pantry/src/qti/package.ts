@@ -64,16 +64,18 @@ import {
   check,
   closed,
   closedId,
-  Compute,
   contained,
+  Crypto,
   drawn,
   generated,
+  law,
   mirrors,
-  natural,
   on,
   relation,
   select,
+  sha256,
   str,
+  Text,
 } from "@bjornpagen/grizzle";
 import type { RowScalars } from "@bjornpagen/grizzle";
 import {
@@ -89,16 +91,23 @@ import {
 import { textReferenceKinds } from "#pantry/grammar/references.ts";
 import { Attribute, attributesOf, namedOn } from "#pantry/qti/attributes.ts";
 import { Document } from "#pantry/qti/chardata.ts";
-import { EntryPath, keyText, keyTextBytes, PackageName } from "#pantry/qti/limits.ts";
+import { EntryPath, matchedTextBytes, PackageName } from "#pantry/qti/limits.ts";
 import { Node } from "#pantry/qti/node.ts";
-import { Space, tokenFields, tokenList } from "#pantry/qti/token-list.ts";
+import {
+  piecesDigests,
+  Space,
+  tokenFields,
+  tokenList,
+  tokenTextDigest,
+} from "#pantry/qti/token-list.ts";
 import { manifestPath } from "#pantry/vocab/terms/package.ts";
 import { includeKind } from "#pantry/vocab/terms/tests.ts";
+import { declared, entryOf, natural } from "#pantry/qti/law-entries.ts";
 
 /**
  * A `#` anywhere in a text: an `xi:include`'s parameters that hold a fragment identifier.
  */
-const fragmentMark = Compute.pattern("#");
+const fragmentMark = Text.pattern("#");
 
 /**
  * A package, keyed by its name (`PackageName`, `#pantry/qti/limits.ts`), the name its importer's
@@ -110,13 +119,10 @@ const fragmentMark = Compute.pattern("#");
  * (`#pantry/qti/overlay-queries/package.ts`), and no key: two packages that share one are two
  * names.
  */
-export const Package = relation("Package", { name: PackageName }, ["name"]);
-
-/**
- * A SHA-256 digest as text: 64 lowercase hex digits, the form a content-addressed store names a
- * file's bytes by (the media CDN's `sha256/<digest>`).
- */
-export const Sha256Hex = str.regex("^[0-9a-f]{64}$");
+export const Package = law(
+  entryOf("Package key"),
+  relation("Package", { name: PackageName }, ["name"]),
+);
 
 /**
  * What an entry is: a `document`, which the import shreds and the database holds as its tree alone
@@ -133,23 +139,25 @@ export const EntryKind = closed.ordered("EntryKind", ["document", "media"]);
  * bytes are the content-addressed store's, under its digest. Whether the entry is the manifest is a
  * function of `path`, so it is not stored (review R19).
  */
-export const Entry = relation(
-  "Entry",
-  { kind: closedId(EntryKind), package: PackageName, path: EntryPath },
-  ["package", "path"],
+export const Entry = law(
+  entryOf("Entry family"),
+  relation("Entry", { kind: closedId(EntryKind), package: PackageName, path: EntryPath }, [
+    "package",
+    "path",
+  ]),
 );
 
 /**
- * A media entry, keyed by its entry: `digest`, the SHA-256 of its bytes ({@link Sha256Hex}), which
- * the host that read the bytes states, and under which it put them in the content-addressed store
- * before it wrote the row (`#pantry/package/media.ts` `MediaStore`; the media CDN on the QTI
- * install). PostgreSQL holds no bytes to compute it from, and the store is content-addressed, so
- * the digest names exactly the bytes a player is served. A player fetches the file by it.
+ * A media entry, keyed by its entry: `digest`, the SHA-256 of its bytes, its 32 octets (grizzle's
+ * `sha256`), which the host that read the bytes states, and under which it put them in the
+ * content-addressed store before it wrote the row (`#pantry/package/media.ts` `MediaStore`; the
+ * media CDN on the QTI install). PostgreSQL holds no bytes to compute it from, and the store is
+ * content-addressed, so the digest names exactly the bytes a player is served. A player fetches the
+ * file by it.
  */
-export const Media = relation(
-  "Media",
-  { digest: Sha256Hex, package: PackageName, path: EntryPath },
-  ["package", "path"],
+export const Media = law(
+  entryOf("Entry kind"),
+  relation("Media", { digest: sha256, package: PackageName, path: EntryPath }, ["package", "path"]),
 );
 
 /**
@@ -164,30 +172,30 @@ export const hrefParamsPattern = "^(?:[?#].*)?$";
 /**
  * The pattern of an href's `path` piece: no `?` and no `#`, the characters that start `params`.
  */
-export const hrefPathPattern = Compute.pattern("^[^?#]*$");
+export const hrefPathPattern = Text.pattern("^[^?#]*$");
 
 /**
  * An href's `params` piece, its query or fragment (reading 102): text no key holds and no law
  * compares but "Include fragment identifier", written beside the reference's target it follows so
  * the pieces concatenate to the lexical form.
  */
-export const HrefParams = str.regex(hrefParamsPattern, "su");
+export const HrefParams = law(entryOf("E1 derived"), str.regex(hrefParamsPattern, "su"));
 
 /**
  * An external href, which names no package entry and is never resolved: a URI with a scheme
- * (reading 35's absolute href), or a reference that starts with `/`, a network path or an absolute
- * path, which resolves against the location a package is read from rather than within it (reading
- * 102). The pattern reads the start of the href alone.
+ * (reading 35's absolute href), an inline `data:` URI among them, or a reference that starts with
+ * `/`, a network path or an absolute path, which resolves against the location a package is read
+ * from rather than within it (reading 102). The pattern reads the start of the href alone.
  *
  * @see {@link https://www.rfc-editor.org/rfc/rfc3986#section-4.2 | RFC 3986, §4.2}
  */
-export const externalHrefPattern = Compute.pattern("^(?:[A-Za-z][A-Za-z0-9+.\\-]*:|/)");
+export const externalHrefPattern = Text.pattern("^(?:[A-Za-z][A-Za-z0-9+.\\-]*:|/)");
 
 /**
  * What a `srcset` holds before an image candidate's URL and after its last one: whitespace and
  * commas (HTML, "parse a srcset attribute", which skips both).
  */
-export const SrcsetGap = str.regex("^[\\t\\n\\r ,]*$");
+export const SrcsetGap = law(entryOf("E1 derived"), str.regex("^[\\t\\n\\r ,]*$"));
 
 /**
  * The pattern of an image candidate's URL as a `srcset` writes it: a run of non-whitespace
@@ -204,32 +212,41 @@ export const SrcsetUrl = str.regex(srcsetUrlPattern);
 
 /**
  * An image candidate's URL as `SrcsetCandidate.url` holds it: {@link SrcsetUrl}'s text, at most
- * `keyTextBytes` UTF-8 bytes, since the candidate's `piece`, a `keyText`, holds it (the `srcset`'s
- * stated limit).
+ * `matchedTextBytes` UTF-8 bytes, since a law matches it (`SrcsetCandidate`'s `E1_derived` check
+ * reads it by `Text.matches`), the bound of `#pantry/qti/limits.ts` (the `srcset`'s stated
+ * limit).
  */
-export const SrcsetCandidateUrl = str.bytes(keyTextBytes, SrcsetUrl);
+export const SrcsetCandidateUrl = law(
+  entryOf("Key text bound"),
+  str.bytes(matchedTextBytes, SrcsetUrl),
+);
 
 /**
  * What leads every image candidate after the first: whitespace and commas holding at least one
  * comma, the one that ended the candidate before it (HTML, "parse a srcset attribute": a
  * candidate's descriptors end at a comma, and a URL's trailing commas end it).
  */
-const srcsetSeparator = Compute.pattern("^[\\t\\n\\r ]*,[\\t\\n\\r ,]*$");
+const srcsetSeparator = Text.pattern("^[\\t\\n\\r ]*,[\\t\\n\\r ,]*$");
 
 /**
  * An image candidate's descriptors as written: empty, or whitespace and the rest of the candidate
  * up to the comma that ends it, which no law reads (spec reading 124).
  */
-export const SrcsetDescriptor = str.regex("^(?:[\\t\\n\\r ].*)?$", "su");
+export const SrcsetDescriptor = law(
+  entryOf("E1 derived"),
+  str.regex("^(?:[\\t\\n\\r ].*)?$", "su"),
+);
 
 /**
  * How an href resolves (readings 102 and 103), the outcome the importer writes on every href's row:
  *
  * - `entry`: a path in the package, which names the entry the row holds as its `path`;
- * - `external`: a location outside the package, admitted and never resolved: a URI with a scheme
- *   (reading 35), a network or absolute path (a leading `/`, reading 102), a path whose `..`
- *   segments climb above the package root, and any relative href in the scope of an `xml:base` that
- *   is one of those;
+ * - `external`: no reference into the package, whatever its scheme, admitted as written and never
+ *   resolved: a URI with a scheme (reading 35), an inline `data:` URI (RFC 2397) among them, a
+ *   network or absolute path (a leading `/`, reading 102), a path whose `..` segments climb above
+ *   the package root, and any relative href in the scope of an `xml:base` that is one of those. It
+ *   names no entry, so no file of the package is served for it, and nothing here reads it as a
+ *   remote location: an inline `data:` URI is its own content;
  * - `document`: its own document, admitted and never resolved: a path that is empty, as the empty
  *   reference, a query alone and a fragment alone have (RFC 3986, §4.4, a same-document reference,
  *   whose dereference "should not result in a new retrieval action");
@@ -249,29 +266,59 @@ export const HrefScope = closed.ordered("HrefScope", [
  * character allowed, since a decoded name may hold `?`, `#`, `%`, `:` or a space. A path that ends
  * with `/` names a directory, and the empty path the package root, which no entry is.
  */
-export const resolvedPathPattern = Compute.pattern(
+export const resolvedPathPattern = Text.pattern(
   "^(?:(?:[^/.][^/]*|\\.[^./][^/]*|\\.\\.[^/]+)(?:/(?:[^/.][^/]*|\\.[^./][^/]*|\\.\\.[^/]+)?)*)?$",
 );
 
 /**
  * A resource's `href`'s resolution, keyed by the resource's node, a row exactly where the resource
- * writes an `href` (an optional attribute is a row of its own): its {@link HrefScope}; and
- * `target`, what it is compared by: the entry path it resolves to in the package, and otherwise
- * its path as written, its launch parameters aside (CP 1.2 §6.6.2, reading 102), which is how an
- * external href is compared with its resource's files. The `href` as written is its `Attribute`
- * row's alone, which no row copies (C18). Beside its resource's type code (`resourceTypes` of
- * `#pantry/qti/queries.ts`) it is a typed href, the query `TypedHref`.
+ * writes an `href` (an optional attribute is a row of its own): its {@link HrefScope}, the header of
+ * the arm its scope names ("Manifest overlay", grizzle's `alternatives`): {@link ResourceHrefPath}
+ * for an href that resolves in the package, {@link ResourceHrefOutside} for one outside it; a
+ * same-document href is its scope alone, and an unresolved one is refused ("Href form"). The `href`
+ * as written is its `Attribute` row's alone, which no row copies (C18). Beside its resource's type
+ * code (`resourceTypes` of `#pantry/qti/queries.ts`) it is a typed href, the query `TypedHref`.
  */
-export const ResourceHref = relation(
-  "ResourceHref",
-  {
-    package: PackageName,
-    path: EntryPath,
-    scope: closedId(HrefScope),
-    start: natural,
-    target: keyText,
-  },
-  ["package", "path", "start"],
+export const ResourceHref = law(
+  entryOf("Manifest overlay"),
+  relation(
+    "ResourceHref",
+    { package: PackageName, path: EntryPath, scope: closedId(HrefScope), start: natural },
+    ["package", "path", "start"],
+  ),
+);
+
+/**
+ * A resource's `href` that resolves in the package, keyed by the resource's node: `target`, the
+ * entry path it resolves to (RFC 3986, §5.2; readings 102 and 103), what it is compared by with its
+ * resource's files and with an item ref's target, and the document a document-typed resource names.
+ */
+export const ResourceHrefPath = law(
+  entryOf("Manifest overlay"),
+  relation(
+    "ResourceHrefPath",
+    { package: PackageName, path: EntryPath, start: natural, target: EntryPath },
+    ["package", "path", "start"],
+  ),
+);
+
+/**
+ * A resource's `href` outside the package, keyed by the resource's node: `target`, its path as
+ * written, its launch parameters aside (CP 1.2 §6.6.2, reading 102), of no bound, which is how it
+ * is compared with its resource's files. `targetDigest`, its SHA-256, is what "Href listed" pays
+ * for: its outside comparison, of a text no key bound fits, finds a file by the digest first and
+ * the text after it.
+ */
+export const ResourceHrefOutside = law(
+  entryOf("Manifest overlay"),
+  relation.generated(
+    "ResourceHrefOutside",
+    { package: PackageName, path: EntryPath, start: natural, target: anyText },
+    ["package", "path", "start"],
+    (row) => ({
+      targetDigest: law(entryOf("E1 derived"), generated(sha256, Crypto.sha256(row.target))),
+    }),
+  ),
 );
 
 /**
@@ -286,40 +333,72 @@ export const ResourceHref = relation(
  * - **the database's:** `documentType`, its type's (`ResourceDocumentType`), which its `Document`
  *   holds.
  */
-export const ResourceDocument = relation.generated(
-  "ResourceDocument",
-  {
-    package: PackageName,
-    path: EntryPath,
-    rootKind: closedId(NodeKind),
-    type: closedId(ResourceType),
-  },
-  ["package", "path"],
-  (r) => ({
-    documentType: generated(
-      closedId(DocumentType),
-      ResourceDocumentType.at("documentType", r.type),
-    ),
-  }),
+export const ResourceDocument = law(
+  entryOf("E1 derived"),
+  relation.generated(
+    "ResourceDocument",
+    {
+      package: PackageName,
+      path: EntryPath,
+      rootKind: closedId(NodeKind),
+      type: closedId(ResourceType),
+    },
+    ["package", "path"],
+    (r) => ({
+      documentType: law(
+        entryOf("E1 derived"),
+        generated(closedId(DocumentType), ResourceDocumentType.at("documentType", r.type)),
+      ),
+    }),
+  ),
 );
 
 /**
  * A file's `href`'s resolution, keyed by the `cp:file` node, a row for each `cp:file` that writes
- * an `href`: its {@link HrefScope}, and `target`, what it is compared by as {@link ResourceHref}'s
- * is: the entry path it resolves to in the package, and otherwise its path as written. The `href`
- * as written is its `Attribute` row's alone, which no row copies (C18). Its resource is its node's
- * parent, which "Href listed" reads through `Node`.
+ * an `href`: its {@link HrefScope}, the header of the arm its scope names ("Manifest overlay",
+ * grizzle's `alternatives`), as {@link ResourceHref}'s: {@link FilePath} in the package,
+ * {@link FileOutside} outside it, and a same-document href its scope alone. The `href` as written is
+ * its `Attribute` row's alone, which no row copies (C18). Its resource is its node's parent, which
+ * "Href listed" reads through `Node`.
  */
-export const File = relation(
-  "File",
-  {
-    package: PackageName,
-    path: EntryPath,
-    scope: closedId(HrefScope),
-    start: natural,
-    target: keyText,
-  },
-  ["package", "path", "start"],
+export const File = law(
+  entryOf("Manifest overlay"),
+  relation(
+    "File",
+    { package: PackageName, path: EntryPath, scope: closedId(HrefScope), start: natural },
+    ["package", "path", "start"],
+  ),
+);
+
+/**
+ * A file's `href` that resolves in the package, keyed by the `cp:file` node: `target`, the entry
+ * path it resolves to, which names an entry ("File exists") and which every entry the manifest
+ * lists is ("File listed").
+ */
+export const FilePath = law(
+  entryOf("Manifest overlay"),
+  relation(
+    "FilePath",
+    { package: PackageName, path: EntryPath, start: natural, target: EntryPath },
+    ["package", "path", "start"],
+  ),
+);
+
+/**
+ * A file's `href` outside the package, keyed by the `cp:file` node: `target`, its path as written,
+ * its launch parameters aside, of no bound. `targetDigest`, its SHA-256, is what "Href listed" pays
+ * for, as {@link ResourceHrefOutside}'s.
+ */
+export const FileOutside = law(
+  entryOf("Manifest overlay"),
+  relation.generated(
+    "FileOutside",
+    { package: PackageName, path: EntryPath, start: natural, target: anyText },
+    ["package", "path", "start"],
+    (row) => ({
+      targetDigest: law(entryOf("E1 derived"), generated(sha256, Crypto.sha256(row.target))),
+    }),
+  ),
 );
 
 /**
@@ -340,21 +419,24 @@ export const File = relation(
  * `E1_derived` holds what the written form decides: a target with a scheme or a leading `/` is
  * external, and only an empty target names its own document.
  */
-export const Reference = relation(
-  "Reference",
-  {
-    kind: closedId(NodeKind),
-    lead: Space,
-    name: closedId(AttributeName),
-    package: PackageName,
-    params: HrefParams,
-    path: EntryPath,
-    scope: closedId(HrefScope),
-    start: natural,
-    target: anyText,
-    trail: Space,
-  },
-  ["package", "path", "start", "name"],
+export const Reference = law(
+  entryOf("Reference overlay"),
+  relation(
+    "Reference",
+    {
+      kind: closedId(NodeKind),
+      lead: Space,
+      name: closedId(AttributeName),
+      package: PackageName,
+      params: HrefParams,
+      path: EntryPath,
+      scope: closedId(HrefScope),
+      start: natural,
+      target: anyText,
+      trail: Space,
+    },
+    ["package", "path", "start", "name"],
+  ),
 );
 
 /**
@@ -366,17 +448,20 @@ export const Reference = relation(
  * 1.2, InterchangePackage (d)), and a law that reads what a reference names (an item ref's item,
  * Q5.13's) reads it here. `target` is an `EntryPath`: it rides the containment into `Entry`.
  */
-export const ReferencePath = relation(
-  "ReferencePath",
-  {
-    kind: closedId(NodeKind),
-    name: closedId(AttributeName),
-    package: PackageName,
-    path: EntryPath,
-    start: natural,
-    target: EntryPath,
-  },
-  ["package", "path", "start", "name"],
+export const ReferencePath = law(
+  entryOf("Reference overlay"),
+  relation(
+    "ReferencePath",
+    {
+      kind: closedId(NodeKind),
+      name: closedId(AttributeName),
+      package: PackageName,
+      path: EntryPath,
+      start: natural,
+      target: EntryPath,
+    },
+    ["package", "path", "start", "name"],
+  ),
 );
 
 /**
@@ -391,20 +476,23 @@ export const ReferencePath = relation(
  * Its {@link HrefScope} is the importer's resolution of its text (readings 102 and 103): a text
  * reference in the package has its {@link TextReferencePath}, and no other has one.
  */
-export const TextReference = relation(
-  "TextReference",
-  {
-    kind: closedId(NodeKind),
-    lead: Space,
-    package: PackageName,
-    params: HrefParams,
-    path: EntryPath,
-    scope: closedId(HrefScope),
-    start: natural,
-    target: keyText,
-    trail: Space,
-  },
-  ["package", "path", "start"],
+export const TextReference = law(
+  entryOf("Reference overlay"),
+  relation(
+    "TextReference",
+    {
+      kind: closedId(NodeKind),
+      lead: Space,
+      package: PackageName,
+      params: HrefParams,
+      path: EntryPath,
+      scope: closedId(HrefScope),
+      start: natural,
+      target: anyText,
+      trail: Space,
+    },
+    ["package", "path", "start"],
+  ),
 );
 
 /**
@@ -413,16 +501,19 @@ export const TextReference = relation(
  * (RFC 3986, §5.2 and §2.1; readings 102 and 103), which rides the containment into `Entry` as a
  * {@link ReferencePath}'s does.
  */
-export const TextReferencePath = relation(
-  "TextReferencePath",
-  {
-    kind: closedId(NodeKind),
-    package: PackageName,
-    path: EntryPath,
-    start: natural,
-    target: EntryPath,
-  },
-  ["package", "path", "start"],
+export const TextReferencePath = law(
+  entryOf("Reference overlay"),
+  relation(
+    "TextReferencePath",
+    {
+      kind: closedId(NodeKind),
+      package: PackageName,
+      path: EntryPath,
+      start: natural,
+      target: EntryPath,
+    },
+    ["package", "path", "start"],
+  ),
 );
 
 /**
@@ -438,55 +529,70 @@ export const TextReferencePath = relation(
  * - **the element's:** `package`, `path` and `start`;
  * - **the host's:** `trail`;
  * - **drawn:** `tokens`, its candidates;
- * - **accumulated:** `tokenText`, the end of its candidates' concatenation, a `keyText` the family's
- *   axis carries, so a `srcset` is at most `keyTextBytes` bytes, a stated limit.
+ * - **accumulated:** `tokenText`, the end of its candidates' concatenation, any text;
+ * - **generated:** `tokenTextDigest`, its digest, which the family's last axis carries in its place,
+ *   so a `srcset` has no byte bound of its own, only each candidate's URL
+ *   ({@link SrcsetCandidateUrl}).
  */
-export const Srcset = relation(
-  "Srcset",
-  {
-    package: PackageName,
-    path: EntryPath,
-    start: natural,
-    tokenText: tokenFields.piecesWas,
-    tokens: tokenFields.at,
-    trail: SrcsetGap,
-  },
-  ["package", "path", "start"],
+export const Srcset = law(
+  entryOf("Reference overlay"),
+  relation.generated(
+    "Srcset",
+    {
+      package: PackageName,
+      path: EntryPath,
+      start: natural,
+      tokenText: tokenFields.piecesWas,
+      tokens: tokenFields.at,
+      trail: SrcsetGap,
+    },
+    ["package", "path", "start"],
+    (s) => tokenTextDigest(s),
+  ),
 );
 
 /**
  * One image candidate of a `srcset`, in order (HTML, "parse a srcset attribute"; the host's split,
  * `srcsetCandidatesOf` of `#pantry/import/pieces.ts`): `lead`, the whitespace and commas before its
- * URL; `url`, at most `keyTextBytes` bytes, since its `piece` holds it and is a `keyText` (the
- * `srcset`'s stated limit), so a query reads it by `Compute.matches` (Media path); and
- * `descriptor`, the rest of the candidate. Its URL is resolved as an href is
+ * URL; `url`, at most `matchedTextBytes` UTF-8 bytes ({@link SrcsetCandidateUrl}), since its check
+ * reads it by `Text.matches` (the `srcset`'s stated limit); and `descriptor`, the rest of the
+ * candidate. Its URL is resolved as an href is
  * (readings 102 and 103), its outcome its {@link HrefScope}, and one resolved in the package has
  * its {@link CandidatePath}.
  *
  * - **the host's:** `lead`, `url`, `descriptor` and `scope`;
- * - **generated:** `piece`, `lead ‖ url ‖ descriptor`, the concatenation's step;
+ * - **generated:** `piece`, `lead ‖ url ‖ descriptor`, the concatenation's step, and
+ *   `piecesWasDigest` and `piecesAfterDigest`, its running texts' digests, which the family's axes
+ *   carry in their place;
  * - **the family's group:** `package`, `path` and `start`, its element's;
  * - **drawn:** `at`;
  * - **accumulated:** `piecesWas` and `piecesAfter`, the concatenation before and after it.
  */
-export const SrcsetCandidate = relation.generated(
-  "SrcsetCandidate",
-  {
-    at: drawn(natural),
-    descriptor: SrcsetDescriptor,
-    lead: SrcsetGap,
-    package: PackageName,
-    path: EntryPath,
-    piecesAfter: tokenFields.piecesAfter,
-    piecesWas: tokenFields.piecesWas,
-    scope: closedId(HrefScope),
-    start: natural,
-    url: SrcsetCandidateUrl,
-  },
-  ["package", "path", "start", "at"],
-  (c) => ({
-    piece: generated(keyText, Compute.concat(Compute.concat(c.lead, c.url), c.descriptor)),
-  }),
+export const SrcsetCandidate = law(
+  entryOf("Reference overlay"),
+  relation.generated(
+    "SrcsetCandidate",
+    {
+      at: drawn(natural),
+      descriptor: SrcsetDescriptor,
+      lead: SrcsetGap,
+      package: PackageName,
+      path: EntryPath,
+      piecesAfter: tokenFields.piecesAfter,
+      piecesWas: tokenFields.piecesWas,
+      scope: closedId(HrefScope),
+      start: natural,
+      url: SrcsetCandidateUrl,
+    },
+    ["package", "path", "start", "at"],
+    (c) => ({
+      piece: law(
+        entryOf("E1 derived"),
+        generated(anyText, Text.concat(Text.concat(c.lead, c.url), c.descriptor)),
+      ),
+      ...piecesDigests(c),
+    }),
+  ),
 );
 
 /**
@@ -494,16 +600,19 @@ export const SrcsetCandidate = relation.generated(
  * candidates: `target`, the entry path the importer resolved its URL to in the row's own package,
  * which rides the containment into `Entry` as a {@link ReferencePath}'s does.
  */
-export const CandidatePath = relation(
-  "CandidatePath",
-  {
-    at: natural,
-    package: PackageName,
-    path: EntryPath,
-    start: natural,
-    target: EntryPath,
-  },
-  ["package", "path", "start", "at"],
+export const CandidatePath = law(
+  entryOf("Reference overlay"),
+  relation(
+    "CandidatePath",
+    {
+      at: natural,
+      package: PackageName,
+      path: EntryPath,
+      start: natural,
+      target: EntryPath,
+    },
+    ["package", "path", "start", "at"],
+  ),
 );
 
 /**
@@ -558,12 +667,6 @@ const fileHrefs = manifestHrefs("cp:file");
  * @returns The selection.
  */
 const nodesOf = (kind: "cp:file" | "cp:resource") => select(Node, (n) => n.eq(n.kind, kind));
-
-/**
- * The files the importer resolved in the package: each names an entry (`file-exists`). An external
- * href is left out (reading 35), and so is one that names its own document, the manifest.
- */
-const entryFiles = select(File, (f) => f.eq(f.scope, "entry"));
 
 /**
  * The entries a `cp:file` lists: every one but the manifest. Exported for "File listed"
@@ -719,7 +822,7 @@ export const hrefPaths = select(ReferencePath, (p) => p.eq(p.name, "href"));
  *   query, in `#pantry/qti/overlay-queries/package.ts`.
  */
 export const packageLawsByName = {
-  "E1 derived": [
+  "E1 derived": declared("E1 derived", [
     contained(
       on(ResourceDocument, "package", "path", "rootKind", "documentType"),
       on(Document, "package", "path", "rootKind", "documentType"),
@@ -732,62 +835,65 @@ export const packageLawsByName = {
       ),
       on(ResourceDocument, "package", "path"),
     ),
-    check("E1_derived", ResourceHref, (h) =>
-      h.or(h.ne(h.scope, "entry"), Compute.matches(h.target, resolvedPathPattern)),
-    ),
-    check("E1_derived", File, (f) =>
-      f.or(f.ne(f.scope, "entry"), Compute.matches(f.target, resolvedPathPattern)),
-    ),
+    check("E1_derived", ResourceHrefPath, (h) => Text.matches(h.target, resolvedPathPattern)),
+    check("E1_derived", FilePath, (f) => Text.matches(f.target, resolvedPathPattern)),
     check("E1_derived", Reference, (r) =>
       r.and(
-        Compute.matches(r.target, hrefPathPattern),
-        r.or(r.not(Compute.matches(r.target, externalHrefPattern)), r.eq(r.scope, "external")),
+        Text.matches(r.target, hrefPathPattern),
+        r.or(r.not(Text.matches(r.target, externalHrefPattern)), r.eq(r.scope, "external")),
         r.or(r.ne(r.scope, "document"), r.eq(r.target, "")),
       ),
     ),
-    check("E1_derived", ReferencePath, (p) => Compute.matches(p.target, resolvedPathPattern)),
+    check("E1_derived", ReferencePath, (p) => Text.matches(p.target, resolvedPathPattern)),
     check("E1_derived", TextReference, (r) =>
       r.and(
-        Compute.matches(r.target, hrefPathPattern),
-        r.or(r.not(Compute.matches(r.target, externalHrefPattern)), r.eq(r.scope, "external")),
+        Text.matches(r.target, hrefPathPattern),
+        r.or(r.not(Text.matches(r.target, externalHrefPattern)), r.eq(r.scope, "external")),
         r.or(r.ne(r.scope, "document"), r.eq(r.target, "")),
       ),
     ),
-    check("E1_derived", TextReferencePath, (p) => Compute.matches(p.target, resolvedPathPattern)),
+    check("E1_derived", TextReferencePath, (p) => Text.matches(p.target, resolvedPathPattern)),
     ...tokenList(
       SrcsetCandidate,
       Srcset,
       check("E1_derived", SrcsetCandidate, (c) =>
         c.and(
-          c.or(c.eq(c.at, 0n), Compute.matches(c.lead, srcsetSeparator)),
-          c.or(c.not(Compute.matches(c.url, externalHrefPattern)), c.eq(c.scope, "external")),
+          c.or(c.eq(c.at, 0n), Text.matches(c.lead, srcsetSeparator)),
+          c.or(c.not(Text.matches(c.url, externalHrefPattern)), c.eq(c.scope, "external")),
           c.ne(c.scope, "document"),
         ),
       ),
     ),
-    check("E1_derived", CandidatePath, (p) => Compute.matches(p.target, resolvedPathPattern)),
-  ],
-  "Entry family": [contained(on(Entry, "package"), on(Package, "name"))],
-  "Entry kind": [alternatives(Entry, "kind", EntryKind, { document: Document, media: Media })],
-  "File exists": [
-    contained(on(entryFiles, "package", "target"), on(Entry, "package", "path")),
+    check("E1_derived", CandidatePath, (p) => Text.matches(p.target, resolvedPathPattern)),
+  ]),
+  "Entry family": declared("Entry family", [contained(on(Entry, "package"), on(Package, "name"))]),
+  "Entry kind": declared("Entry kind", [
+    alternatives(Entry, "kind", EntryKind, { document: Document, media: Media }),
+  ]),
+  "File exists": declared("File exists", [
+    contained(on(FilePath, "package", "target"), on(Entry, "package", "path")),
     contained(on(ReferencePath, "package", "target"), on(Entry, "package", "path")),
     contained(on(TextReferencePath, "package", "target"), on(Entry, "package", "path")),
     contained(on(CandidatePath, "package", "target"), on(Entry, "package", "path")),
-  ],
-  "Href form": [
+  ]),
+  "Href form": declared("Href form", [
     check("Href_form", ResourceHref, (h) => h.ne(h.scope, "unresolved")),
     check("Href_form", File, (f) => f.ne(f.scope, "unresolved")),
     check("Href_form", Reference, (r) => r.ne(r.scope, "unresolved")),
     check("Href_form", SrcsetCandidate, (c) => c.ne(c.scope, "unresolved")),
     check("Href_form", TextReference, (r) => r.ne(r.scope, "unresolved")),
-  ],
-  "Include fragment identifier": [
+  ]),
+  "Include fragment identifier": declared("Include fragment identifier", [
     check("Include_fragment_identifier", Reference, (r) =>
-      r.or(r.ne(r.kind, includeKind), r.not(Compute.matches(r.params, fragmentMark))),
+      r.or(r.ne(r.kind, includeKind), r.not(Text.matches(r.params, fragmentMark))),
     ),
-  ],
-  "Manifest overlay": [
+  ]),
+  "Manifest overlay": declared("Manifest overlay", [
+    alternatives(ResourceHref, "scope", HrefScope, {
+      entry: ResourceHrefPath,
+      external: ResourceHrefOutside,
+    }),
+    alternatives(File, "scope", HrefScope, { entry: FilePath, external: FileOutside }),
     mirrors(
       on(resourceHrefs, "package", "path", "start"),
       on(ResourceHref, "package", "path", "start"),
@@ -801,8 +907,8 @@ export const packageLawsByName = {
       on(nodesOf("cp:file"), "package", "path", "start"),
     ),
     contained(on(fileHrefs, "package", "path", "start"), on(File, "package", "path", "start")),
-  ],
-  "Reference overlay": [
+  ]),
+  "Reference overlay": declared("Reference overlay", [
     contained(
       on(censusAttributes, "package", "path", "start", "name", "kind"),
       on(Reference, "package", "path", "start", "name", "kind"),
@@ -843,8 +949,8 @@ export const packageLawsByName = {
       on(entryCandidates, "package", "path", "start", "at"),
       on(CandidatePath, "package", "path", "start", "at"),
     ),
-  ],
-  RootOfType: [
+  ]),
+  RootOfType: declared("RootOfType", [
     check("RootOfType", Document, (d) =>
       d.or(
         d.and(d.eq(d.documentType, "manifest"), d.eq(d.path, manifestPath)),
@@ -852,10 +958,10 @@ export const packageLawsByName = {
       ),
     ),
     contained(on(ResourceDocument, "type", "rootKind"), on(RootOfType, "type", "root")),
-  ],
-  "Stimulus ref target": [
+  ]),
+  "Stimulus ref target": declared("Stimulus ref target", [
     contained(on(stimulusPaths, "package", "target"), on(stimulusDocuments, "package", "path")),
-  ],
+  ]),
 } as const;
 
 /**
@@ -874,6 +980,8 @@ export const packageRelations = [
   Entry,
   EntryKind,
   File,
+  FileOutside,
+  FilePath,
   HrefScope,
   Media,
   Package,
@@ -881,6 +989,8 @@ export const packageRelations = [
   ReferencePath,
   ResourceDocument,
   ResourceHref,
+  ResourceHrefOutside,
+  ResourceHrefPath,
   Srcset,
   SrcsetCandidate,
   TextReference,
