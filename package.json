@@ -16,7 +16,9 @@
   "devDependencies": {
     "@bjornpagen/devtools": "workspace:*",
     "@bjornpagen/testing": "workspace:*",
+    "@effect/language-service": "catalog:",
     "@effect/platform-node": "catalog:",
+    "@effect/tsgo": "catalog:",
     "@effect/vitest": "catalog:",
     "@qti-pie/crust": "workspace:*",
     "@qti-pie/pantry": "workspace:*",

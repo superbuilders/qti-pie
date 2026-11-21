@@ -23,6 +23,7 @@ overrides:
 # the consumer's version. A second copy of the consumers' catalog entries, kept equal by hand: README.md, "Installing
 # qti-pie by itself", says how and why.
 catalog:
+  "@effect/language-service": 0.87.5
   "@effect/platform-node": 4.1.4
   "@effect/tsgo": 0.73.2
   "@effect/vitest": 4.1.4
