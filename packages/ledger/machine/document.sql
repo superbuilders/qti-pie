@@ -382,6 +382,7 @@ returns p3.doc_values language sql immutable as $$
   select row(
     array(select distinct row(v.base, (run).child, v.identifier, (run).package, (run).path, (run).stage)::doc_base from v where v.card <> 'record'),
     array(select row((run).child, holds, identifier, (run).package, (run).path, place, (run).stage, (x).b)::doc_boolean from s where card <> 'record' and (x).base = 'boolean'),
+    '{}'::doc_demand[],
     array(select row((run).child, holds, identifier, (run).package, (run).path, place, (x).t, (run).stage, (x).u)::doc_directed_pair from s where card <> 'record' and (x).base = 'directedPair'),
     array[row((run).child, st.drawn, st.flow, (run).package, (run).path, (run).stage)::doc_end],
     array(select row((run).child, (x).field, holds, identifier, (run).package, (run).path, (run).stage, (x).b)::doc_field_boolean from s where card = 'record' and (x).base = 'boolean'),
@@ -405,7 +406,7 @@ returns p3.doc_values language sql immutable as $$
 $$;
 -- Two results as one: each field's rows, the first's then the second's.
 create function p3.doc_values_joined(a p3.doc_values, b p3.doc_values) returns p3.doc_values language sql immutable as $$
-  select row(a.bases || b.bases, a.booleans || b.booleans, a.directed_pairs || b.directed_pairs, a.ends || b.ends, a.field_booleans || b.field_booleans,
+  select row(a.bases || b.bases, a.booleans || b.booleans, a.demands || b.demands, a.directed_pairs || b.directed_pairs, a.ends || b.ends, a.field_booleans || b.field_booleans,
     a.field_directed_pairs || b.field_directed_pairs, a.field_file_names || b.field_file_names, a.field_files || b.field_files, a.field_floats || b.field_floats, a.field_integers || b.field_integers,
     a.field_pairs || b.field_pairs, a.field_points || b.field_points, a.field_texts || b.field_texts,
     a.file_names || b.file_names, a.files || b.files, a.floats || b.floats,
@@ -414,7 +415,7 @@ create function p3.doc_values_joined(a p3.doc_values, b p3.doc_values) returns p
 $$;
 -- No document's values.
 create function p3.no_doc_values() returns p3.doc_values language sql immutable as $$
-  select row('{}'::doc_base[], '{}'::doc_boolean[], '{}'::doc_directed_pair[], '{}'::doc_end[], '{}'::doc_field_boolean[], '{}'::doc_field_directed_pair[],
+  select row('{}'::doc_base[], '{}'::doc_boolean[], '{}'::doc_demand[], '{}'::doc_directed_pair[], '{}'::doc_end[], '{}'::doc_field_boolean[], '{}'::doc_field_directed_pair[],
     '{}'::doc_field_file_name[], '{}'::doc_field_file[], '{}'::doc_field_float[], '{}'::doc_field_integer[], '{}'::doc_field_pair[],
     '{}'::doc_field_point[], '{}'::doc_field_text[], '{}'::doc_file_name[], '{}'::doc_file[],
     '{}'::doc_float[], '{}'::doc_integer[], '{}'::doc_pair[], '{}'::doc_point[],
@@ -541,7 +542,7 @@ end $$;
 -- replies, by its key, in one call; the registry's rows the same for every run.
 create function p3.response_processing_of(bases p3.doc_base[], booleans p3.doc_boolean[],
   declaration_attributes p3.document_attribute[], declaration_texts p3.document_text[], declarations p3.declaration_node[],
-  directed_pairs p3.doc_directed_pair[], field_booleans p3.doc_field_boolean[], field_directed_pairs p3.doc_field_directed_pair[], field_file_names p3.doc_field_file_name[], field_files p3.doc_field_file[],
+  directed_pairs p3.doc_directed_pair[], evaluations p3.doc_evaluation[], field_booleans p3.doc_field_boolean[], field_directed_pairs p3.doc_field_directed_pair[], field_file_names p3.doc_field_file_name[], field_files p3.doc_field_file[],
   field_floats p3.doc_field_float[], field_integers p3.doc_field_integer[], field_pairs p3.doc_field_pair[], field_points p3.doc_field_point[],
   field_texts p3.doc_field_text[], file_names p3.doc_file_name[], files p3.doc_file[], floats p3.doc_float[],
   integers p3.doc_integer[], pairs p3.doc_pair[], points p3.doc_point[],

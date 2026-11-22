@@ -56,9 +56,15 @@ create type p3.doc_field_file_name as (child text collate pg_catalog.pg_c_utf8, 
 -- How a run ended: exit or run (a template constraint's restart never ends one), and the draw stream's
 -- position after it.
 create type p3.doc_end as (child text collate pg_catalog.pg_c_utf8, drawn integer, flow text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, stage bigint);
+-- An attempt's recorded application that has its evaluation, replied or declined, by its run and its operator's
+-- document start: what response_processing_of reads as each run's evaluated starts (INTERFACE STUB, PRIM's to write).
+create type p3.doc_evaluation as (child text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, stage bigint, start bigint);
+-- A recorded application a run reached with a response and could not evaluate, by its run and its operator's document
+-- start: a run with demands returns them alone (INTERFACE STUB, PRIM's to write).
+create type p3.doc_demand as (child text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, stage bigint, start bigint);
 -- A call's result: every run's values after it, by base type, and how each run ended. A field of rows alone,
 -- so a statement reads each as a source (FNNEST, Compute.rowOf).
-create type p3.doc_values as (bases p3.doc_base[], booleans p3.doc_boolean[], directed_pairs p3.doc_directed_pair[], ends p3.doc_end[],
+create type p3.doc_values as (bases p3.doc_base[], booleans p3.doc_boolean[], demands p3.doc_demand[], directed_pairs p3.doc_directed_pair[], ends p3.doc_end[],
   field_booleans p3.doc_field_boolean[], field_directed_pairs p3.doc_field_directed_pair[], field_file_names p3.doc_field_file_name[], field_files p3.doc_field_file[],
   field_floats p3.doc_field_float[], field_integers p3.doc_field_integer[], field_pairs p3.doc_field_pair[], field_points p3.doc_field_point[],
   field_texts p3.doc_field_text[], file_names p3.doc_file_name[], files p3.doc_file[],

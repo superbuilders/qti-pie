@@ -1587,9 +1587,26 @@ export const DocEnd = rows({
   stage: pg.bigint,
 });
 
+export const DocEvaluation = rows({
+  child: LearnerId,
+  package: anyText,
+  path: anyText,
+  stage: pg.bigint,
+  start: natural,
+});
+
+export const DocDemand = rows({
+  child: LearnerId,
+  package: anyText,
+  path: anyText,
+  stage: pg.bigint,
+  start: natural,
+});
+
 export const DocValues = rows({
   bases: DocBase,
   booleans: DocBoolean,
+  demands: DocDemand,
   directed_pairs: DocDirectedPair,
   ends: DocEnd,
   field_booleans: DocFieldBoolean,
@@ -14758,6 +14775,7 @@ export const docValuesOf = fn("docValuesOf", {
   select row(
     array(select distinct row(v.base, (run).child, v.identifier, (run).package, (run).path, (run).stage)::${DocBase} from v where v.card <> 'record'),
     array(select row((run).child, holds, identifier, (run).package, (run).path, place, (run).stage, (x).b)::${DocBoolean} from s where card <> 'record' and (x).base = 'boolean'),
+    '{}'::${DocDemand}[],
     array(select row((run).child, holds, identifier, (run).package, (run).path, place, (x).t, (run).stage, (x).u)::${DocDirectedPair} from s where card <> 'record' and (x).base = 'directedPair'),
     array[row((run).child, st.drawn, st.flow, (run).package, (run).path, (run).stage)::${DocEnd}],
     array(select row((run).child, (x).field, holds, identifier, (run).package, (run).path, (run).stage, (x).b)::${DocFieldBoolean} from s where card = 'record' and (x).base = 'boolean'),
@@ -14789,7 +14807,7 @@ export const docValuesOf = fn("docValuesOf", {
 export const docValuesJoined = fn("docValuesJoined", {
   args: { a: row(DocValues), b: row(DocValues) },
   body: fn.body`
-  select row(a.bases || b.bases, a.booleans || b.booleans, a.directed_pairs || b.directed_pairs, a.ends || b.ends, a.field_booleans || b.field_booleans,
+  select row(a.bases || b.bases, a.booleans || b.booleans, a.demands || b.demands, a.directed_pairs || b.directed_pairs, a.ends || b.ends, a.field_booleans || b.field_booleans,
     a.field_directed_pairs || b.field_directed_pairs, a.field_file_names || b.field_file_names, a.field_files || b.field_files, a.field_floats || b.field_floats, a.field_integers || b.field_integers,
     a.field_pairs || b.field_pairs, a.field_points || b.field_points, a.field_texts || b.field_texts,
     a.file_names || b.file_names, a.files || b.files, a.floats || b.floats,
@@ -14806,7 +14824,7 @@ export const docValuesJoined = fn("docValuesJoined", {
 export const noDocValues = fn("noDocValues", {
   args: {},
   body: fn.body`
-  select row('{}'::${DocBase}[], '{}'::${DocBoolean}[], '{}'::${DocDirectedPair}[], '{}'::${DocEnd}[], '{}'::${DocFieldBoolean}[], '{}'::${DocFieldDirectedPair}[],
+  select row('{}'::${DocBase}[], '{}'::${DocBoolean}[], '{}'::${DocDemand}[], '{}'::${DocDirectedPair}[], '{}'::${DocEnd}[], '{}'::${DocFieldBoolean}[], '{}'::${DocFieldDirectedPair}[],
     '{}'::${DocFieldFileName}[], '{}'::${DocFieldFile}[], '{}'::${DocFieldFloat}[], '{}'::${DocFieldInteger}[], '{}'::${DocFieldPair}[],
     '{}'::${DocFieldPoint}[], '{}'::${DocFieldText}[], '{}'::${DocFileName}[], '{}'::${DocFile}[],
     '{}'::${DocFloat}[], '{}'::${DocInteger}[], '{}'::${DocPair}[], '{}'::${DocPoint}[],
@@ -15001,6 +15019,7 @@ export const responseProcessingOf = fn("responseProcessingOf", {
     declaration_texts: DocumentText,
     declarations: DeclarationNode,
     directed_pairs: DocDirectedPair,
+    evaluations: DocEvaluation,
     field_booleans: DocFieldBoolean,
     field_directed_pairs: DocFieldDirectedPair,
     field_file_names: DocFieldFileName,
