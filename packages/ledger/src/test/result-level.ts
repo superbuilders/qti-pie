@@ -938,6 +938,10 @@ export const ResultSuite = login(ResultLevel, "result_suite", [Suite], {
       }),
       floatsOf,
       grade: gradeAttemptOf(ResultLevel).bind({ sittings: sessionSitting }),
+      // PERF-COMMIT scratch (never lands): an answer and its grading in one write, as edullm's recordAttempt
+      perfRecord: ChangeSet.sequence(sittingPrograms.answerTestItem, gradeAttemptOf(ResultLevel)).bind({
+        sittings: namedSitting,
+      }),
       lastPresencesOf,
       maximaOf,
       operandsOf,
