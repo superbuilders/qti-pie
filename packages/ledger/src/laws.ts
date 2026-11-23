@@ -232,6 +232,9 @@ export const ledgerLaws = {
   "Nonempty text": {
     source: `${info}#OpIsNull (§2.11, qti-is-null: 'Note that empty containers and empty strings are both treated as NULL'): 'A text of one character or more' (src/keys.ts someText), and a feedback that is no empty string (src/evaluations.ts Feedback)`,
   },
+  "Offered choice": {
+    source: `${info}#ChoiceInt (§2.4.1.1: 'The choice interaction presents a set of choices to the candidate. The candidate's task is to select one or more of the choices'; ${info}#DataCharacteristic_SimpleChoice.Attr_template-identifier, Table 5.132.3: 'When a choice is hidden it is not selectable', and Table 5.132.4's show-hide): each identifier a response a choice-bearing interaction binds holds names a choice that interaction shows its session, by the session's start values (src/offered-choices.ts HeldChoice, ShownChoice)`,
+  },
   "One attempt": {
     source: `${info}#DataCharacteristic_TestPart.Attr_submission-mode (Table 5.159.5; the overview: 'By definition the candidate can take one and only one attempt at each item'), and a non-adaptive item's max-attempts, 1 by default (${info}#DerivedCharacteristic_ItemSessionControl.Attr_max-attempts, Table 7.19.1: 'A value of 0 indicates no limit'): at most one attempt per member's item session, but a member whose item ref, in an individual part, sets max-attempts 0 (src/test-laws.ts, src/member-controls.ts)`,
   },

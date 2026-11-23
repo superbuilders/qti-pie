@@ -110,6 +110,12 @@
  * order"), and in an individual one the one the candidate is on at a resumption ("In turn", moving
  * on submitting only there); a name of no member enters nothing; and a save of the member entered
  * at is accepted.
+ *
+ * And a save's choices (`saveTestItem`), held to their table ({@link offeredCases}): a response a
+ * choice-bearing interaction binds, an identifier's, a pair's or a directed pair's, is accepted
+ * where every identifier it holds names a choice that interaction shows the session, and refused
+ * by "Offered choice" where one names no choice of the item, another interaction's, or one the
+ * session's template values hide (information model §2.4.1.1; Tables 5.132.3 and 5.132.4).
  */
 import { Sha256 } from "@bjornpagen/grizzle";
 import { factsDecoder } from "@bjornpagen/grizzle/compile";
@@ -137,6 +143,7 @@ import { assert, describe, layer } from "@effect/vitest";
 import { loginConnection } from "@qti-pie/pantry/db/connection.ts";
 import { importRowsOf } from "@qti-pie/pantry/import/program.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
+import type { ResponseValue } from "@qti-pie/plate";
 import {
   Array as Arr,
   Clock,
@@ -248,6 +255,17 @@ const HUMAN = "items/human.xml";
  * The item ref the shown test names its human-scored essay by, and that item's own identifier.
  */
 const HUMAN_REF = "human";
+
+/**
+ * The choices item ({@link choicesXml}), of four choice-bearing interactions and two template
+ * variables that show and hide its choices; the test of it alone, one individual, nonlinear part;
+ * and its item ref, which the test's start presents, and the item's own identifier.
+ */
+const CHOICES = "items/choices.xml";
+
+const CHOICES_TEST = "choices-test.xml";
+
+const CHOICES_REF = "choices";
 
 /**
  * The item ref a test names its first member by, the one its start presents, and that item's own
@@ -562,6 +580,27 @@ const controlTests = [
 ] as const;
 
 /**
+ * The choices item: a choice interaction of RESPONSE, whose choice A writes no template variable, B
+ * and C show where SHOWN, a single of B, matches them, and D and E hide where HIDDEN, a multiple of
+ * E, contains them, so A, B and D show and C and E are hidden (information model Tables 5.132.3
+ * and 5.132.4); an inline choice interaction of WORD (W1, W2); an associate interaction of LINKS,
+ * pairs of L1 to L3; and a match interaction of PAIRS, directed pairs from S1 or S2 to T1 or T2.
+ * Its template variables hold their declared values: it has no template processing.
+ */
+const choicesXml = `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="${asi}" identifier="${CHOICES_REF}" title="${CHOICES_REF}" adaptive="false" time-dependent="false" xml:lang="en">
+<qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="identifier"/><qti-response-declaration identifier="WORD" cardinality="single" base-type="identifier"/><qti-response-declaration identifier="LINKS" cardinality="multiple" base-type="pair"/><qti-response-declaration identifier="PAIRS" cardinality="multiple" base-type="directedPair"/><qti-template-declaration identifier="SHOWN" cardinality="single" base-type="identifier"><qti-default-value><qti-value>B</qti-value></qti-default-value></qti-template-declaration><qti-template-declaration identifier="HIDDEN" cardinality="multiple" base-type="identifier"><qti-default-value><qti-value>E</qti-value></qti-default-value></qti-template-declaration><qti-item-body><qti-choice-interaction response-identifier="RESPONSE" max-choices="0"><qti-simple-choice identifier="A">A</qti-simple-choice><qti-simple-choice identifier="B" template-identifier="SHOWN" show-hide="show">B</qti-simple-choice><qti-simple-choice identifier="C" template-identifier="SHOWN" show-hide="show">C</qti-simple-choice><qti-simple-choice identifier="D" template-identifier="HIDDEN" show-hide="hide">D</qti-simple-choice><qti-simple-choice identifier="E" template-identifier="HIDDEN" show-hide="hide">E</qti-simple-choice></qti-choice-interaction><p>Pick <qti-inline-choice-interaction response-identifier="WORD"><qti-inline-choice identifier="W1">one</qti-inline-choice><qti-inline-choice identifier="W2">two</qti-inline-choice></qti-inline-choice-interaction>.</p><qti-associate-interaction response-identifier="LINKS" max-associations="0"><qti-simple-associable-choice identifier="L1" match-max="0">L1</qti-simple-associable-choice><qti-simple-associable-choice identifier="L2" match-max="0">L2</qti-simple-associable-choice><qti-simple-associable-choice identifier="L3" match-max="0">L3</qti-simple-associable-choice></qti-associate-interaction><qti-match-interaction response-identifier="PAIRS" max-associations="0"><qti-simple-match-set><qti-simple-associable-choice identifier="S1" match-max="0">S1</qti-simple-associable-choice><qti-simple-associable-choice identifier="S2" match-max="0">S2</qti-simple-associable-choice></qti-simple-match-set><qti-simple-match-set><qti-simple-associable-choice identifier="T1" match-max="0">T1</qti-simple-associable-choice><qti-simple-associable-choice identifier="T2" match-max="0">T2</qti-simple-associable-choice></qti-simple-match-set></qti-match-interaction></qti-item-body>
+</qti-assessment-item>`;
+
+/**
+ * The test of the choices item alone: one individual, nonlinear part, its one member
+ * {@link CHOICES_REF}, which its start presents.
+ */
+const choicesTestXml = `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="${asi}" identifier="choices-test" title="choices-test"><qti-test-part identifier="part" navigation-mode="nonlinear" submission-mode="individual"><qti-assessment-section identifier="section" title="section" visible="true"><qti-assessment-item-ref identifier="${CHOICES_REF}" href="${CHOICES}"/></qti-assessment-section></qti-test-part>
+</qti-assessment-test>`;
+
+/**
  * The test of inherited item-session controls: one individual, nonlinear part, whose own control
  * states max-attempts 1 and show-solution true; in it an outer section, whose control states
  * show-feedback true, holding {@link MEMBER}, whose own control states show-feedback and
@@ -632,7 +671,7 @@ const itemResource = (path: string) =>
   `<resource identifier="${path.replace("items/", "").replace(".xml", "")}" type="imsqti_item_xmlv3p0" href="${path}"><file href="${path}"/></resource>`;
 
 const manifest = `<?xml version="1.0" encoding="UTF-8"?>
-<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${PACKAGE}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="essay" type="imsqti_item_xmlv3p0" href="${ESSAY}"><file href="${ESSAY}"/></resource><resource identifier="wave" type="imsqti_item_xmlv3p0" href="${WAVE}"><file href="${WAVE}"/></resource><resource identifier="take" type="imsqti_item_xmlv3p0" href="${TAKE}"><file href="${TAKE}"/></resource><resource identifier="operators" type="imsqti_item_xmlv3p0" href="${OPERATORS}"><file href="${OPERATORS}"/></resource><resource identifier="draw-adaptive" type="imsqti_item_xmlv3p0" href="${drawPathOf(true)}"><file href="${drawPathOf(true)}"/></resource><resource identifier="draw" type="imsqti_item_xmlv3p0" href="${drawPathOf(false)}"><file href="${drawPathOf(false)}"/></resource><resource identifier="short" type="imsqti_item_xmlv3p0" href="${SHORT}"><file href="${SHORT}"/></resource><resource identifier="other" type="imsqti_item_xmlv3p0" href="${OTHER}"><file href="${OTHER}"/></resource>${[ESSAY_MIN, MEMBER_MIN, DRAFT_MIN, HUMAN].map(itemResource).join("")}${tests.map(([path]) => testResource(path, ["short", "other"])).join("")}${controlTests.map(([path]) => testResource(path, ["essay-min", "member-min", "draft-min", "other"])).join("")}${testResource(SHOWING_TEST, ["short", "other", "member-min", "draft-min"])}${testResource(SHOWN_TEST, ["short", HUMAN_REF])}${testResource(LINEAR_TEST, ["short", "other"])}${testResource(LINEAR_TOGETHER_TEST, ["short", "other"])}</resources></manifest>`;
+<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${PACKAGE}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="essay" type="imsqti_item_xmlv3p0" href="${ESSAY}"><file href="${ESSAY}"/></resource><resource identifier="wave" type="imsqti_item_xmlv3p0" href="${WAVE}"><file href="${WAVE}"/></resource><resource identifier="take" type="imsqti_item_xmlv3p0" href="${TAKE}"><file href="${TAKE}"/></resource><resource identifier="operators" type="imsqti_item_xmlv3p0" href="${OPERATORS}"><file href="${OPERATORS}"/></resource><resource identifier="draw-adaptive" type="imsqti_item_xmlv3p0" href="${drawPathOf(true)}"><file href="${drawPathOf(true)}"/></resource><resource identifier="draw" type="imsqti_item_xmlv3p0" href="${drawPathOf(false)}"><file href="${drawPathOf(false)}"/></resource><resource identifier="short" type="imsqti_item_xmlv3p0" href="${SHORT}"><file href="${SHORT}"/></resource><resource identifier="other" type="imsqti_item_xmlv3p0" href="${OTHER}"><file href="${OTHER}"/></resource>${[ESSAY_MIN, MEMBER_MIN, DRAFT_MIN, HUMAN].map(itemResource).join("")}${tests.map(([path]) => testResource(path, ["short", "other"])).join("")}${controlTests.map(([path]) => testResource(path, ["essay-min", "member-min", "draft-min", "other"])).join("")}${testResource(SHOWING_TEST, ["short", "other", "member-min", "draft-min"])}${testResource(SHOWN_TEST, ["short", HUMAN_REF])}${testResource(LINEAR_TEST, ["short", "other"])}${testResource(LINEAR_TOGETHER_TEST, ["short", "other"])}${itemResource(CHOICES)}${testResource(CHOICES_TEST, [CHOICES_REF])}</resources></manifest>`;
 
 /**
  * The response every answered case gives.
@@ -1308,6 +1347,8 @@ const published = Effect.gen(function* publish() {
     [SHOWN_TEST, shownTestXml],
     [LINEAR_TEST, linearTestXmlOf("linear", "individual")],
     [LINEAR_TOGETHER_TEST, linearTestXmlOf("linear-together", "simultaneous")],
+    [CHOICES, choicesXml],
+    [CHOICES_TEST, choicesTestXml],
   ]) {
     yield* fs.writeFileString(`${dir}/${path}`, xml);
   }
@@ -4217,6 +4258,213 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
   });
 
 /**
+ * The situations the offered-choices space must reach: each case's own.
+ */
+const offeredSituations = [
+  "a choice that writes no template variable",
+  "a choice its single template variable shows",
+  "a choice its multiple template variable leaves shown under hide",
+  "an inline choice",
+  "a pair of the associate interaction's choices",
+  "a directed pair of the match interaction's choices",
+  "an identifier no choice of the item carries",
+  "another interaction's choice",
+  "a choice its single template variable leaves hidden",
+  "a choice its multiple template variable hides",
+  "an inline choice that is the choice interaction's",
+  "a pair one of whose sides is another interaction's",
+  "a directed pair whose target is another interaction's",
+] as const;
+
+type OfferedSituation = (typeof offeredSituations)[number];
+
+/**
+ * An offered-choices case: one save of the choices item's response `response` with `value`, and
+ * what the law makes of it.
+ */
+type OfferedCase = Readonly<{
+  name: OfferedSituation;
+  response: string;
+  value: ResponseValue;
+  want: "accepted" | "refused";
+}>;
+
+/**
+ * A multiple of identifiers, as a post decodes it.
+ *
+ * @param values - Its values.
+ */
+const identifiers = (...values: readonly string[]): ResponseValue => ({
+  baseType: "identifier",
+  cardinality: "multiple",
+  values: values.map((value) => ({ baseType: "identifier", value })),
+});
+
+/**
+ * A single identifier, as a post decodes it.
+ *
+ * @param value - Its value.
+ */
+const word = (value: string): ResponseValue => ({
+  baseType: "identifier",
+  cardinality: "single",
+  values: [{ baseType: "identifier", value }],
+});
+
+/**
+ * A multiple of one pair or directed pair, as a post decodes it.
+ *
+ * @param baseType - The pair's base type.
+ * @param first - Its first identifier, a directed pair's source.
+ * @param second - Its second, a directed pair's target.
+ */
+const pairOf = (
+  baseType: "pair" | "directedPair",
+  first: string,
+  second: string,
+): ResponseValue => ({
+  baseType,
+  cardinality: "multiple",
+  values: [{ baseType, value: [first, second] }],
+});
+
+/**
+ * The offered-choices table: each save, accepted where every identifier it holds names a choice its
+ * response's interaction shows the session ({@link choicesXml}: A, B and D of RESPONSE, W1 and W2
+ * of WORD, L1 to L3 of LINKS, S1, S2, T1 and T2 of PAIRS), and refused by "Offered choice" where
+ * one does not, written from QTI 3.0.1's rule (§2.4.1.1, Tables 5.132.3 and 5.132.4), not the code.
+ */
+const offeredCases = [
+  {
+    name: "a choice that writes no template variable",
+    response: "RESPONSE",
+    value: identifiers("A"),
+    want: "accepted",
+  },
+  {
+    name: "a choice its single template variable shows",
+    response: "RESPONSE",
+    value: identifiers("A", "B"),
+    want: "accepted",
+  },
+  {
+    name: "a choice its multiple template variable leaves shown under hide",
+    response: "RESPONSE",
+    value: identifiers("D"),
+    want: "accepted",
+  },
+  { name: "an inline choice", response: "WORD", value: word("W2"), want: "accepted" },
+  {
+    name: "a pair of the associate interaction's choices",
+    response: "LINKS",
+    value: pairOf("pair", "L3", "L1"),
+    want: "accepted",
+  },
+  {
+    name: "a directed pair of the match interaction's choices",
+    response: "PAIRS",
+    value: pairOf("directedPair", "S2", "T1"),
+    want: "accepted",
+  },
+  {
+    name: "an identifier no choice of the item carries",
+    response: "RESPONSE",
+    value: identifiers("A", "Z"),
+    want: "refused",
+  },
+  {
+    name: "another interaction's choice",
+    response: "RESPONSE",
+    value: identifiers("W1"),
+    want: "refused",
+  },
+  {
+    name: "a choice its single template variable leaves hidden",
+    response: "RESPONSE",
+    value: identifiers("C"),
+    want: "refused",
+  },
+  {
+    name: "a choice its multiple template variable hides",
+    response: "RESPONSE",
+    value: identifiers("E"),
+    want: "refused",
+  },
+  {
+    name: "an inline choice that is the choice interaction's",
+    response: "WORD",
+    value: word("A"),
+    want: "refused",
+  },
+  {
+    name: "a pair one of whose sides is another interaction's",
+    response: "LINKS",
+    value: pairOf("pair", "L1", "S1"),
+    want: "refused",
+  },
+  {
+    name: "a directed pair whose target is another interaction's",
+    response: "PAIRS",
+    value: pairOf("directedPair", "S1", "L2"),
+    want: "refused",
+  },
+] as const satisfies readonly OfferedCase[];
+
+const offeredSpace: Gen<OfferedCase> = element(offeredCases);
+
+/**
+ * One offered-choices case: a fresh child's sitting of the choices test, taken by the test
+ * runtime's own take (`takeSitting`), whose start record holds SHOWN and HIDDEN at their declared
+ * values, and entered at its one member; then the case's save through the test runtime's own save (`saveTestItem`),
+ * accepted, or refused at its commit by "Offered choice", whose target is `ShownChoice`, as the
+ * table says.
+ *
+ * @param c - The case.
+ * @param child - The run's fresh child.
+ * @param note - Records the situation the case reaches.
+ */
+const holdOffered = (c: OfferedCase, child: string, note: (situation: OfferedSituation) => void) =>
+  Effect.gen(function* hold() {
+    note(c.name);
+
+    const { suite } = yield* SuiteLogin;
+    const db = yield* Db.open(suite.roles.result_runner, {});
+    const sitting = { child, stage: 1n };
+    const taken = yield* db.workload.takeSitting.once({
+      facts: {},
+      params: { ...sitting, package: PACKAGE, path: CHOICES_TEST, seed: DECISION },
+    });
+    assert.strictEqual(taken.kind, "accepted", `${c.name}: the sitting, as the take writes it`);
+
+    const entered = yield* db.workload.enterTest.once({
+      facts: {},
+      params: { ...sitting, item: CHOICES_REF },
+    });
+    assert.strictEqual(entered.kind, "accepted", `${c.name}: the entry`);
+
+    const began = Option.getOrThrow(Arr.head(Arr.fromIterable(entered.reads.entered))).at;
+    const values = yield* responseParamsOf({ [c.response]: c.value });
+    const saved = yield* Effect.result(
+      db.workload.saveTestItem.once({
+        facts: {},
+        params: { ...sitting, given: began, item: CHOICES_REF, ...values },
+      }),
+    );
+    if (c.want === "refused") {
+      assert.isTrue(
+        Result.isFailure(saved) &&
+          saved.failure.kind === "refused" &&
+          Formatter.format(refusedLawsOf(saved.failure.refused)).includes("ShownChoice"),
+        `${c.name}: refused by Offered choice, got ${Formatter.format(saved)}`,
+      );
+
+      return;
+    }
+
+    assert.strictEqual(Result.getOrThrow(saved).kind, "accepted", `${c.name}: the save`);
+  });
+
+/**
  * A fresh child's sitting of the untimed test, taken by the test runtime's own take
  * (`takeSitting`), and entered: its member {@link MEMBER} on screen from the instant its first
  * candidate session began, the entry's, which the case reads back.
@@ -5593,6 +5841,43 @@ describe.skipIf(Option.isNone(migrations))(
                 ),
               );
               yield* Effect.log(`the guarded takes held over ${String(exhausted.cases)} cases`);
+            }).pipe(Effect.orDie),
+        );
+
+        it.effect(
+          "holds every choice a save names to the choices its interaction shows the session",
+          (ctx) =>
+            Effect.gen(function* holdEveryOfferedCase() {
+              yield* Effect.scoped(published);
+
+              const runs = yield* Ref.make(0);
+              const exhausted = yield* searched(
+                ctx,
+                exhaust(
+                  {
+                    box: "each save of the choices item's responses, offered and forged, each on a fresh child",
+                    caseHang: Duration.minutes(2),
+                    coverage: requiredInSpace<OfferedSituation>(offeredSituations),
+                    generator: offeredSpace,
+                    literal: (c: OfferedCase) => c.name,
+                    oracle: {
+                      kind: "specification",
+                      name: "the offered-choices table: a choice-bound response names only choices its interaction presents (§2.4.1.1) and its session's template values show (Tables 5.132.3, 5.132.4)",
+                    },
+                    suite: "ledger/results/offered",
+                  },
+                  (row, c) =>
+                    Ref.getAndUpdate(runs, (k) => k + 1).pipe(
+                      Effect.flatMap((k) =>
+                        holdOffered(row, `user_ledgeroffer${String(k)}`, (situation) => {
+                          c.note(situation);
+                        }),
+                      ),
+                      Effect.orDie,
+                    ),
+                ),
+              );
+              yield* Effect.log(`the offered choices held over ${String(exhausted.cases)} cases`);
             }).pipe(Effect.orDie),
         );
       },

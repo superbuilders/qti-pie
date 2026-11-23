@@ -70,6 +70,7 @@ import { creditRelationsOf } from "#ledger/credit-relations.ts";
 import { named } from "#ledger/laws.ts";
 import type { ledgerOf } from "#ledger/ledger.ts";
 import { memberControlsOf } from "#ledger/member-controls.ts";
+import { offeredChoicesOf } from "#ledger/offered-choices.ts";
 import { applicationOperandRelationsOf } from "#ledger/operands.ts";
 import { resultRelationsOf } from "#ledger/results.ts";
 import { responseProgramsOf } from "#ledger/response-programs.ts";
@@ -283,6 +284,7 @@ export const deliveryOf = (ledger: LedgerLevel) => {
    * whether it takes another attempt (`#ledger/session-control.ts`).
    */
   const sessionControls = sessionControlsOf(ledger, controls);
+  const offeredChoices = offeredChoicesOf(ledger);
 
   /**
    * Each validated member, by its test and item ref: an answer to it is admitted under
@@ -1194,6 +1196,7 @@ export const deliveryOf = (ledger: LedgerLevel) => {
     ...results.relations,
     ...sessionAttemptsOf(ledger),
     ...sessionControls.relations,
+    ...offeredChoices.relations,
     ...operands.relations,
   ] as const;
   const deliveryLaws = [
@@ -1247,6 +1250,7 @@ export const deliveryOf = (ledger: LedgerLevel) => {
     ...servable.laws,
     ...results.laws,
     ...sessionControls.laws,
+    ...offeredChoices.laws,
     ...operands.laws,
   ] as const;
 
