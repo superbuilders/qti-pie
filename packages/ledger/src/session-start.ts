@@ -55,6 +55,7 @@ import { Fn, Num, param, query, Sha256, Type, v } from "@bjornpagen/grizzle";
 import type { deliveryOf } from "#ledger/delivery.ts";
 import {
   copies,
+  DocEvaluation,
   DocFieldBoolean,
   DocFieldDirectedPair,
   DocFieldFile,
@@ -3969,6 +3970,15 @@ const startReadsOf = (delivery: DeliveryLevel) => {
       stage: Type.literal(DocFieldFileName.fields.stage, 0n),
     }),
   );
+  const noEvaluations = query(delivery).rule((r) =>
+    r.where(r.or()).find({
+      child: Type.literal(DocEvaluation.fields.child, "x"),
+      package: Type.literal(DocEvaluation.fields.package, ""),
+      path: Type.literal(DocEvaluation.fields.path, ""),
+      stage: Type.literal(DocEvaluation.fields.stage, 0n),
+      start: Type.literal(DocEvaluation.fields.start, 0n),
+    }),
+  );
   const noReplyFloats = query(delivery).rule((r) =>
     r.where(r.or()).find({
       child: Type.literal(DocReplyFloat.fields.child, "x"),
@@ -4033,6 +4043,7 @@ const startReadsOf = (delivery: DeliveryLevel) => {
       declaration_texts: declarationTextsOf.bind(bound),
       declarations: declarationsOf.bind(bound),
       directed_pairs: directedPairsOf.bind(bound),
+      evaluations: noEvaluations,
       field_booleans: noFieldBooleans,
       field_directed_pairs: noFieldDirectedPairs,
       field_file_names: noFieldFileNames,

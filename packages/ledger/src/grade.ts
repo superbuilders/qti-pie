@@ -774,6 +774,24 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     });
 
   /**
+   * Each application of the graded attempt that has its evaluation (OperatorEvaluation), replied or
+   * declined, by the run key, at the start of the application's operator: what the machine reads as
+   * evaluated, so it demands no application twice and a declined one's value is NULL.
+   */
+  const evaluationsOf = (_session: GradedSession) =>
+    query(delivery).rule((r) => {
+      const boundGradable = boundGradableIn(r);
+      const attempt = boundGradable;
+      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
+      const { operator } = v(fields.OperatorEvaluation, "evaluation");
+
+      return r
+        .match(attempt, { at, child, n, package: pkg, path, stage })
+        .match(fields.OperatorEvaluation, { at, child, n, operator, package: pkg, path })
+        .find({ child, package: pkg, path, stage, start: operator });
+    });
+
+  /**
    * Each reply a machine gave an application of the graded attempt (OperatorReply), by the run key,
    * at the start of the application's operator: the score `rubric-score` reads, as the machine's
    * `score` field. A decline, or a request with no reply yet, gives none, and the gradable gate
@@ -7969,6 +7987,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     declaration_texts: declarationTextsOf(gradedSitting),
     declarations: declarationNodesOf(gradedSitting),
     directed_pairs: directedPairsOf(gradedSitting),
+    evaluations: evaluationsOf(gradedSitting),
     field_booleans: fieldBooleansOf(gradedSitting),
     field_directed_pairs: fieldDirectedPairsOf(gradedSitting),
     field_file_names: fieldFileNamesOf(gradedSitting),
@@ -28582,6 +28601,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
  * Every relation the grading statement writes, by name: what a role that composes it inserts into.
  */
 export const gradeAttemptTables = [
+  "ApplicationDemand",
   "ProcessedAttempt",
   "SnapshotSingleIdentifier",
   "SnapshotSingleBoolean",
@@ -28710,6 +28730,7 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
       declaration_texts: args.declaration_texts.bind(bySession(r)),
       declarations: args.declarations.bind(bySession(r)),
       directed_pairs: args.directed_pairs.bind(bySession(r)),
+      evaluations: args.evaluations.bind(bySession(r)),
       field_booleans: args.field_booleans.bind(bySession(r)),
       field_directed_pairs: args.field_directed_pairs.bind(bySession(r)),
       field_file_names: args.field_file_names.bind(bySession(r)),
@@ -31575,8 +31596,31 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         });
     });
 
+  /**
+   * What the run demanded of the attempt (ApplicationDemand): each recorded application it reached
+   * with a response and could not evaluate. A run that demands returns its demands alone, no value
+   * and no end, so none of the outcomes above is written for it and the attempt waits for its
+   * evaluations; a later run, once they are recorded, grades it or demands what only their values
+   * let the processing reach.
+   */
+  const demandedOf = (_session: GradedSession) =>
+    query(delivery).rule((r) => {
+      const boundGradable = boundGradableIn(r);
+      const run = runIn(r);
+      const out = run;
+      const attempt = boundGradable;
+      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
+      const { start } = v(out.demands, "demand");
+
+      return r
+        .match(attempt, { at, child, n, package: pkg, path, stage })
+        .match(out.demands, { child, package: pkg, path, stage, start })
+        .find({ at, child, n, operator: start, package: pkg, path });
+    });
+
   const processed = (session: GradedSession) =>
     ChangeSet.empty(delivery)
+      .insert(fields.ApplicationDemand, demandedOf(session))
       .insert(fields.ProcessedAttempt, statusOf(session, "completed"))
       .insert(fields.ProcessedAttempt, statusOf(session, "incomplete"))
       .insert(fields.ProcessedAttempt, statusOf(session, "not_attempted"))
@@ -34280,6 +34324,24 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         .match(fields.ItemSessionVariable, { baseType, identifier, package: pkg, path })
         .match(fields.BaseTypeToken, { baseType, token: base })
         .find({ base, child, identifier, package: pkg, path, stage });
+    });
+
+  /**
+   * Each application of the graded attempt that has its evaluation (OperatorEvaluation), replied or
+   * declined, by the run key, at the start of the application's operator: what the machine reads as
+   * evaluated, so it demands no application twice and a declined one's value is NULL.
+   */
+  const evaluationsOf = (_session: GradedSession) =>
+    query(delivery).rule((r) => {
+      const boundGradable = boundGradableIn(r);
+      const attempt = boundGradable;
+      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
+      const { operator } = v(fields.OperatorEvaluation, "evaluation");
+
+      return r
+        .match(attempt, { at, child, n, package: pkg, path, stage })
+        .match(fields.OperatorEvaluation, { at, child, n, operator, package: pkg, path })
+        .find({ child, package: pkg, path, stage, start: operator });
     });
 
   /**
@@ -39717,6 +39779,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     declaration_texts: declarationTextsOf(gradedSitting),
     declarations: declarationNodesOf(gradedSitting),
     directed_pairs: directedPairsOf(gradedSitting),
+    evaluations: evaluationsOf(gradedSitting),
     field_booleans: fieldBooleansOf(gradedSitting),
     field_directed_pairs: fieldDirectedPairsOf(gradedSitting),
     field_file_names: fieldFileNamesOf(gradedSitting),

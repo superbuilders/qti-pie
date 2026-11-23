@@ -483,6 +483,17 @@ const emptySources: readonly (readonly [string, string, readonly (readonly [stri
       ],
     ],
     [
+      "evaluations",
+      "DocEvaluation",
+      [
+        ["child", '"x"'],
+        ["package", '""'],
+        ["path", '""'],
+        ["stage", "0n"],
+        ["start", "0n"],
+      ],
+    ],
+    [
       "reply_floats",
       "DocReplyFloat",
       [
@@ -840,6 +851,7 @@ import { Fn, Num, param, query, Sha256, Type, v } from "@bjornpagen/grizzle";
 import type { deliveryOf } from "#ledger/delivery.ts";
 import {
   copies,
+  DocEvaluation,
   DocFieldBoolean,
   DocFieldDirectedPair,
   DocFieldFile,
