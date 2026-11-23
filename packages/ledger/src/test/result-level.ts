@@ -44,6 +44,7 @@ import { authorWrites, insertWrite } from "@qti-pie/pantry/qti/logins.ts";
 import { QtiLom } from "@qti-pie/pantry/qti/lom.ts";
 import { deliveryOf } from "#ledger/delivery.ts";
 import { evaluationProgramsOf, personValueOf } from "#ledger/evaluation-programs.ts";
+import { finishTestOf } from "#ledger/finish.ts";
 import {
   gradeAttemptOf,
   gradeAttemptTables,
@@ -755,6 +756,13 @@ export const ResultSuite = login(ResultLevel, "result_suite", [Suite], {
       snapshotIdentifiersOf,
       statusesOf,
       suspendTest: sittingPrograms.suspendTest.bind({ sittings: namedSitting }),
+      // PERF-COMMIT (scratch, never landed): metis's student writes at the ledger's level.
+      perfPresent: sittingPrograms.presentItem.bind({ sittings: namedSitting }),
+      perfAnswer: sittingPrograms.answerTestItem.bind({ sittings: namedSitting }),
+      perfSkip: sittingPrograms.skipTestItem.bind({ sittings: namedSitting }),
+      perfSubmit: ChangeSet.sequence(sittingPrograms.endTest, finishTestOf(ResultLevel)).bind({
+        sittings: namedSitting,
+      }),
       take: takeValuesOf(ResultLevel).bind({ sittings: sessionSitting }),
       takeRunIntegersOf,
       takenHeadersOf,
