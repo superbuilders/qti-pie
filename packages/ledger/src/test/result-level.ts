@@ -43,6 +43,7 @@ import {
   wholeEntriesOf,
   workload,
 } from "@bjornpagen/grizzle";
+import { sessionStartOf } from "#ledger/session-start.ts";
 import { PackageName } from "@qti-pie/pantry/qti/limits.ts";
 import { authorWrites, insertWrite } from "@qti-pie/pantry/qti/logins.ts";
 import { QtiLom } from "@qti-pie/pantry/qti/lom.ts";
@@ -789,54 +790,21 @@ const deliveredTestsOf = query(ResultLevel).rule((r) => {
 /**
  * The suite's login, `result_suite`, acting as its one role, `result_runner`.
  */
+/**
+ * P3/P4 PROXY (scratch, never committed): one child's item sessions, each with the record it begins
+ * with, attached as edullm's servedItem and metis's memberRead attach it (`begins`).
+ */
+const startRead = query(ResultLevel)
+  .rule((r) => {
+    const { child, n, package: pkg, path, stage } = v(ResultLevel.relations.ItemSession, "proxySession");
+
+    return r
+      .match(ResultLevel.relations.ItemSession, { child, n, package: pkg, path, stage })
+      .where(r.eq(child, r.param("child", LearnerId)))
+      .find({ child, n, package: pkg, path, stage });
+  })
+  .attach("begins", sessionStartOf(ResultLevel), "array");
+
 export const ResultSuite = login(ResultLevel, "result_suite", [Suite], {
-  workload: [
-    workload(Suite, {
-      answerTestItem: sittingPrograms.answerTestItem.bind({ sittings: namedSitting }),
-      applicationsOf,
-      attemptsOf,
-      awaitingOf,
-      beaconTest: sittingPrograms.beaconTest.bind({ sittings: namedSitting }),
-      budgetsOf,
-      completionsOf,
-      creditsOf,
-      deliveredTestsOf,
-      drawsOf,
-      durationsOf,
-      endTest: sittingPrograms.endTest.bind({ sittings: namedSitting }),
-      enterTest: sittingPrograms.enterTest.bind({ sittings: namedSitting }),
-      enterTimedTest: ChangeSet.union(sittingPrograms.enterTest, firstBudget).bind({
-        sittings: namedSitting,
-      }),
-      evaluate,
-      facts,
-      finishTest: ChangeSet.sequence(sittingPrograms.endTest, finishTestOf(ResultLevel)).bind({
-        sittings: namedSitting,
-      }),
-      floatsOf,
-      grade: gradeAttemptOf(ResultLevel).bind({ sittings: sessionSitting }),
-      maximaOf,
-      operandsOf,
-      pauseTest: ChangeSet.union(sittingPrograms.beaconTest, sittingPrograms.suspendTest).bind({
-        sittings: namedSitting,
-      }),
-      presentItem: sittingPrograms.presentItem.bind({ sittings: namedSitting }),
-      publish: ChangeSet.union(insertWrite, ChangeSet.empty(ResultLevel)),
-      recordEvaluations: ChangeSet.over(Suite, evaluations.recordEvaluations),
-      saveTestItem: sittingPrograms.saveTestItem.bind({ sittings: namedSitting }),
-      sittingFacts,
-      snapshotBooleansOf,
-      snapshotFloatsOf,
-      snapshotIdentifierBagsOf,
-      snapshotIdentifiersOf,
-      snapshotStringsOf,
-      statusesOf,
-      suspendTest: sittingPrograms.suspendTest.bind({ sittings: namedSitting }),
-      take: takeValuesOf(ResultLevel).bind({ sittings: sessionSitting }),
-      takeRunIntegersOf,
-      takenHeadersOf,
-      takenIdentifiersOf,
-      takenIntegersOf,
-    }),
-  ],
+  workload: [workload(Suite, { startRead })],
 });
