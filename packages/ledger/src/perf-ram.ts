@@ -372,7 +372,7 @@ const program = Effect.gen(function* () {
     const out = a2!;
     yield* Effect.promise(() => admin.connect());
     const stamp = Date.now().toString(36);
-    const childOf = (kind: Kind, r: number) => `perf_m_${label}_${stamp}_${kind}_${String(r)}`;
+    const childOf = (kind: Kind, r: number) => `perf_m_${stamp}_${kind}_${String(r)}`; // a learner key is short: the label stays in the records
     yield* Effect.scoped(
       Effect.gen(function* () {
         const prepCtx = yield* Layer.build(layer);
