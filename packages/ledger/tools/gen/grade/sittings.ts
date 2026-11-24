@@ -236,7 +236,7 @@ const literal = (text: string): string => text.replaceAll(/[\\^$.*+?()[\]{}|/]/g
  * Each key fragment and what it becomes: the graded sitting's (gradeArgumentsOf's,
  * attemptArgumentsOf's and gradeAttemptOf's, and the take's taken sessions), the test run's
  * sitting (testTreeOf's and memberValuesOf's), and a test member's answered key and its rule form
- * (admission's).
+ * (admission's), the rule form removed from its builder, which reads {@link ANSWER_KEY_IN} instead.
  *
  * @param fragment The generator's fragments.
  * @param name The builder's name.
@@ -280,35 +280,94 @@ const keyFragments = (
     new RegExp(
       literal(`  const answeredKey = {
     child: param("child", LearnerId),
-    item: param("item", fields.Named.fields.identifier),
+    item: param("item", QtiIdentifier),
     stage: param("stage", pg.bigint),
   } as const;
 `),
       "gu",
     ),
     `  const memberKeyIn = (r: Rule<DeliveryLevel>) => ({
-    item: r.param("item", fields.Named.fields.identifier),
+    item: r.param("item", QtiIdentifier),
     sittings: r.relation("sittings", sittingHeading),
   });
 `,
   ],
   [
     new RegExp(
-      literal(`  const keyIn = <S>(r: Rule<S>) => ({
+      literal(`  /**
+   * The call's parameters that name the answered item session, as a rule reads them.
+   */
+  const keyIn = <S>(r: Rule<S>) => ({
     child: r.param("child", LearnerId),
-    item: r.param("item", fields.Named.fields.identifier),
+    item: r.param("item", QtiIdentifier),
     stage: r.param("stage", pg.bigint),
   });
+
 `),
       "gu",
     ),
-    `  const keyIn = <S>(r: Rule<S>) => ({
-    item: r.param("item", fields.Named.fields.identifier),
-    sittings: r.relation("sittings", sittingHeading),
-  });
-`,
+    "",
   ],
 ];
+
+/**
+ * The builder whose rule form of the answered key reads nothing of its delivery once its key is
+ * the call's sittings, so the key is {@link ANSWER_KEY_IN}, at the module's scope.
+ */
+const ANSWER_BUILDER = "memberAnswerAdmissionOf";
+
+/**
+ * The answered key's rule form over the call's sittings, which {@link ANSWER_BUILDER} reads: the
+ * item ref that names the sitting's member and the sittings, as a rule reads them. It reads no
+ * value of a builder's scope, so it stands at the module's, before the builder's documentation.
+ */
+const ANSWER_KEY_IN = `/**
+ * The call's parameters that name the answered item session, as \`memberAnswerAdmissionOf\`'s rules
+ * read them: the item ref that names the sitting's member, and the call's sittings.
+ */
+const memberAnswerKeyIn = <S>(r: Rule<S>) => ({
+  item: r.param("item", QtiIdentifier),
+  sittings: r.relation("sittings", sittingHeading),
+});
+
+`;
+
+/**
+ * {@link ANSWER_BUILDER}'s text reading {@link ANSWER_KEY_IN} where it read its own `keyIn`, its
+ * returned `keyIn` among them.
+ *
+ * @param source The builder's text, its own `keyIn` removed.
+ * @returns The text rewritten.
+ */
+const withAnswerKeyIn = (source: string): string => {
+  must(count(source, "    keyIn,\n") === 1, `${ANSWER_BUILDER}: its one returned keyIn`);
+
+  const read = replaceFirst(source, "    keyIn,\n", "    keyIn: memberAnswerKeyIn,\n").replaceAll(
+    "keyIn(",
+    "memberAnswerKeyIn(",
+  );
+  must(
+    !read.replaceAll("keyIn: memberAnswerKeyIn,", "").includes("keyIn"),
+    `${ANSWER_BUILDER}: no keyIn of its own left`,
+  );
+
+  return read;
+};
+
+/**
+ * The text with {@link ANSWER_KEY_IN} before {@link ANSWER_BUILDER}'s documentation.
+ *
+ * @param text The stage's text.
+ * @returns The text with the key at the module's scope.
+ */
+const withModuleAnswerKeyIn = (text: string): string => {
+  const at = text.indexOf(`export const ${ANSWER_BUILDER} = `);
+  const doc = text.lastIndexOf("\n/**\n", at) + 1;
+  must(at > 0 && doc > 0, `${ANSWER_BUILDER}: its documentation`);
+  must(count(text.slice(doc, at), "*/") === 1, `${ANSWER_BUILDER}: one documentation block`);
+
+  return `${text.slice(0, doc)}${ANSWER_KEY_IN}${text.slice(doc)}`;
+};
 
 /**
  * An edit of a builder's text: the span it replaces and its replacement.
@@ -450,7 +509,7 @@ const sittingsField = (field: string, p: string): string => {
     return "sittingChild";
   }
 
-  return field === "stage" ? "sittingStage" : `${p}.param("item", fields.Named.fields.identifier)`;
+  return field === "stage" ? "sittingStage" : `${p}.param("item", QtiIdentifier)`;
 };
 
 /**
@@ -654,7 +713,9 @@ const transform = (source: string, name: string, fragment: Fragments): string =>
     settled = readerValues(unreadSessions(settled), name);
   }
 
-  return unreadAlias(settled);
+  const read = unreadAlias(settled);
+
+  return name === ANSWER_BUILDER ? withAnswerKeyIn(read) : read;
 };
 
 /**
@@ -697,7 +758,7 @@ export const sittingsStage = (src: string, fragment: Fragments): string => {
     `every target builder: ${[...seen].join(", ")}`,
   );
 
-  const text = parts.join("");
+  const text = withModuleAnswerKeyIn(parts.join(""));
   must(count(text, SCALARS_IMPORT) === 1, "the scalars' one import");
 
   return replaceFirst(

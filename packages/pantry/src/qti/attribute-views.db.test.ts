@@ -43,6 +43,7 @@ import {
   ToleranceToken,
 } from "#pantry/qti/overlay-queries/expression.ts";
 import { TableHeader } from "#pantry/qti/overlay-queries/html.ts";
+import { Named, StimulusRef } from "#pantry/qti/overlay-queries/tests.ts";
 import { UsageValueBaseType } from "#pantry/qti/queries.ts";
 import { Author } from "#pantry/qti/roles.ts";
 import { Qti } from "#pantry/qti/schema.ts";
@@ -100,6 +101,7 @@ const itemText = [
   "</qti-outcome-declaration>",
   '<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>',
   '<qti-outcome-declaration identifier="FLAG" cardinality="single" base-type="boolean"/>',
+  '<qti-assessment-stimulus-ref identifier=" S&#9;" href="stimulus.xml"/>',
   "<qti-item-body>",
   '<table><tbody><tr><th id=" h1 ">H</th><th id="h3">J</th><td headers="h1 h3">a</td></tr>',
   '<tr><td><table><tbody><tr><th id="h2">I</th><td headers=" h2&#9;">b</td></tr></tbody></table></td></tr>',
@@ -119,7 +121,8 @@ const itemText = [
 
 /**
  * A usage data file: a statistic of two values that write a `baseType`, one in a record (it writes
- * a `fieldIdentifier`) and one outside, which states no base type (spec reading 105).
+ * a `fieldIdentifier`) and one outside, which states no base type (spec reading
+ * `usage-statistic-value`).
  */
 const usageText = [
   '<usageData xmlns="http://www.imsglobal.org/xsd/imsqti_usagedata_v3p0">',
@@ -133,16 +136,19 @@ const usageText = [
 ].join("");
 
 /**
- * The package: the item, which depends on the fragment, the fragment, whose one paragraph names the
- * item's catalog `C`, and a usage data file.
+ * The package: the item, which depends on the fragment and the stimulus, the fragment, whose one
+ * paragraph names the item's catalog `C`, the stimulus, a bank whose section and item ref write
+ * their identifiers with whitespace around them, and a usage data file.
  */
 const entries: ReadonlyMap<string, Uint8Array> = new Map(
   Object.entries({
+    "bank.xml": `<qti-assessment-section xmlns="${asi}" identifier=" B " title="Bank" visible="true"><qti-assessment-item-ref identifier="item&#9;" href="item.xml"/></qti-assessment-section>`,
     "fragment.xml": `<div xmlns="${asi}"><p data-catalog-idref="C">x</p></div>`,
     "imsmanifest.xml": manifestOf(
-      '<resource identifier="R" type="imsqti_item_xmlv3p0" href="item.xml"><file href="item.xml"/><dependency identifierref="F"/></resource><resource identifier="F" type="imsqti_fragment_xmlv3p0" href="fragment.xml"><file href="fragment.xml"/></resource><resource identifier="U" type="qtiusagedata/xml" href="usage.xml"><file href="usage.xml"/></resource>',
+      '<resource identifier="R" type="imsqti_item_xmlv3p0" href="item.xml"><file href="item.xml"/><dependency identifierref="F"/><dependency identifierref="S"/></resource><resource identifier="F" type="imsqti_fragment_xmlv3p0" href="fragment.xml"><file href="fragment.xml"/></resource><resource identifier="B" type="imsqti_section_xmlv3p0" href="bank.xml"><file href="bank.xml"/></resource><resource identifier="U" type="qtiusagedata/xml" href="usage.xml"><file href="usage.xml"/></resource><resource identifier="S" type="imsqti_stimulus_xmlv3p0" href="stimulus.xml"><file href="stimulus.xml"/></resource>',
     ),
     "item.xml": itemText,
+    "stimulus.xml": `<qti-assessment-stimulus xmlns="${asi}" identifier="stimulus" title="Stimulus"><qti-stimulus-body><p>s</p></qti-stimulus-body></qti-assessment-stimulus>`,
     "usage.xml": usageText,
   }).map(([file, text]) => [file, new TextEncoder().encode(text)] as const),
 );
@@ -237,6 +243,15 @@ const packageRows = {
         .find({ key, path: at, start });
     }),
   ),
+  names: answered(
+    query(Qti).rule((r) => {
+      const { identifier, path: at, start } = v(Named, "name");
+
+      return r
+        .match(Named, { identifier, package: r.param("package", PackageName), path: at, start })
+        .find({ identifier, path: at, start });
+    }),
+  ),
   nodes: answered(
     query(Qti).rule((r) => {
       const { kind, parent, path: at, start } = v(Node, "node");
@@ -259,6 +274,20 @@ const packageRows = {
           start,
         })
         .find({ figures, mode, path: at, start });
+    }),
+  ),
+  stimulusRefs: answered(
+    query(Qti).rule((r) => {
+      const { identifier, path: at, start } = v(StimulusRef, "stimulus");
+
+      return r
+        .match(StimulusRef, {
+          identifier,
+          package: r.param("package", PackageName),
+          path: at,
+          start,
+        })
+        .find({ identifier, path: at, start });
     }),
   ),
   tableHeaders: answered(
@@ -389,9 +418,11 @@ const collapsed = (text: string): string => text.replaceAll(/[\t\n\r ]+/gu, " ")
 const viewsRead = Effect.gen(function* viewsRead() {
   const db = yield* Db.open((yield* ViewLogin).roles.author, {});
   const read = { facts: {}, params: { package: packageName } } as const;
-  const nodes = [...(yield* db.workload.nodes.once(read))].filter(
-    ({ path: at }) => at === "item.xml",
-  );
+  const everyNode = [...(yield* db.workload.nodes.once(read))];
+  const nodes = everyNode.filter(({ path: at }) => at === "item.xml");
+  const bankStart = (kind: string): bigint =>
+    everyNode.find((node) => node.path === "bank.xml" && node.kind === kind)?.start ??
+    assert.fail(`the bank's tree holds no ${kind}`);
   const startsOf = (kind: string): readonly bigint[] =>
     nodes.filter((node) => node.kind === kind).map(({ start }) => start);
   const byStart = new Map(nodes.map((node) => [node.start, node] as const));
@@ -542,6 +573,37 @@ const viewsRead = Effect.gen(function* viewsRead() {
       { parts: 2n, start: nth("m:cn", 3), type: "rational" },
     ],
     "CnCount: each cn of a listed type, real where it writes none, with one part more than its separators, whatever its base, by (path, start, type, parts)",
+  );
+  assert.deepStrictEqual(
+    [...(yield* db.workload.stimulusRefs.once(read))].map(({ identifier, path: at, start }) => ({
+      at,
+      identifier,
+      start,
+    })),
+    [
+      {
+        at: "item.xml",
+        identifier: collapsed(" S\t"),
+        start: nth("qti-assessment-stimulus-ref", 0),
+      },
+    ],
+    "StimulusRef: each stimulus ref's identifier, collapsed",
+  );
+  assert.sameDeepMembers(
+    [...(yield* db.workload.names.once(read))].map(({ identifier, path: at, start }) => ({
+      at,
+      identifier,
+      start,
+    })),
+    [
+      { at: "bank.xml", identifier: collapsed(" B "), start: bankStart("qti-assessment-section") },
+      {
+        at: "bank.xml",
+        identifier: collapsed("item\t"),
+        start: bankStart("qti-assessment-item-ref"),
+      },
+    ],
+    "Named: each name of an assembled document, its identifier collapsed",
   );
   assert.deepStrictEqual(
     [...(yield* db.workload.usageValues.once(read))].map(({ baseType, path: at, text }) => ({

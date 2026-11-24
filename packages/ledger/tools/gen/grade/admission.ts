@@ -584,6 +584,17 @@ const GRIZZLE_IMPORT =
   'import { ChangeSet, Fn, Num, param, pg, query, Text, Type, v } from "@bjornpagen/grizzle";\n';
 
 /**
+ * The grammar's import, as the stages before leave it, which the item key's type follows: a
+ * member key's `item` is a `QtiIdentifier`, its one type home.
+ */
+const GRAMMAR_IMPORT = 'import { BaseType } from "@qti-pie/pantry/grammar/install.ts";\n';
+
+/**
+ * The item key's type's import, which the admission builders' member keys read.
+ */
+const IDENTIFIER_IMPORT = 'import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";\n';
+
+/**
  * The admission stage: admission's builders before attemptArgumentsOf (any of a previous stage's
  * dropped first), and the imports they need.
  *
@@ -616,10 +627,16 @@ export const admissionStage = (stage: string, fragment: Fragments): string => {
         `${GRIZZLE_IMPORT}import type { Rule } from "@bjornpagen/grizzle";\n`,
       );
 
-  return withRule.includes("  admissionOf,\n")
+  must(count(withRule, GRAMMAR_IMPORT) === 1, "the grammar's one import");
+
+  const withIdentifier = withRule.includes(IDENTIFIER_IMPORT)
     ? withRule
+    : replaceFirst(withRule, GRAMMAR_IMPORT, `${GRAMMAR_IMPORT}${IDENTIFIER_IMPORT}`);
+
+  return withIdentifier.includes("  admissionOf,\n")
+    ? withIdentifier
     : replaceFirst(
-        withRule,
+        withIdentifier,
         "import {\n  DocGiven,\n",
         "import {\n  admissionOf,\n  AdmissionRun,\n  DocGiven,\n",
       );

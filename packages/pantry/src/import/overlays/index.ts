@@ -68,7 +68,7 @@ import {
   typedPathsOf,
 } from "#pantry/import/overlays/package.ts";
 import type { PackageRows, ReferenceRows } from "#pantry/import/overlays/package.ts";
-import { assembledRowsOf, rowsOf as testRowsOf } from "#pantry/import/overlays/tests.ts";
+import { assembledRowsOf, namesOf, rowsOf as testRowsOf } from "#pantry/import/overlays/tests.ts";
 import type { AssembledRows, TestRows } from "#pantry/import/overlays/tests.ts";
 import type { PlacedDocument } from "#pantry/import/write.ts";
 import { overlayRelations } from "#pantry/import/roster.ts";
@@ -285,7 +285,7 @@ export const overlayPartsOf = (
     readingDocumentOf({
       declared: documentNamesOf(document.view, document.ids).map(({ name }) => name),
       itemRefDocuments: referenced.ItemRefDocument.values(),
-      names: rows.tests.Named.values(),
+      names: namesOf(document.view, document.ids).values(),
       path: document.ids.path,
       references: rows.expressions.VariableRef.values(),
       view: document.view,
@@ -296,7 +296,7 @@ export const overlayPartsOf = (
     instances: assembled.Instance.values(),
   });
   // Every placement types its documents' expressions and resolves their references in its
-  // assembly (spec reading 117), a test's through its readings (spec reading 167).
+  // assembly (spec reading `fragment-placement`), a test's through its readings (spec reading `weighted-test-variables`).
   const placing = placingPackageOf(
     built.map(({ document, rows }) => ({
       ids: document.ids,

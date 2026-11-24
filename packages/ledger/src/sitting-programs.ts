@@ -75,6 +75,7 @@
  * database's stamp, is admitted, the latest save winning.
  */
 import { ChangeSet, Fn, Logic, Num, pg, query, Range, Type, v } from "@bjornpagen/grizzle";
+import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
 import { presenceGraceMicros } from "#ledger/delivery.ts";
 import type { deliveryOf } from "#ledger/delivery.ts";
 import { memberAnswerAdmissionOf, takeValuesOf } from "#ledger/grade.ts";
@@ -146,7 +147,7 @@ export type DeliveryLevel = ReturnType<typeof deliveryOf>;
  */
 export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   const f = delivery.relations;
-  const ItemRef = f.Named.fields.identifier;
+  const ItemRef = QtiIdentifier;
 
   /**
    * Response admission of the member an answer posts to (`#ledger/grade.ts`'s
