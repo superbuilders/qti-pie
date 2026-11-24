@@ -3,10 +3,12 @@
  * reads in each role, as relational rows every installation carries (the lead's ruling of
  * 2026-11-21, a hard cutover: the generic operators' facts are qti-pie's and live beside their
  * SQL). They describe and serve this registry's own classes (`#ledger/registry/operators.ts`): the
- * spellings of units, the units a single letter names, the spellings a mistyped unit is measured
- * against, the words a unit competes with or is glued to, English plurals, and the words
+ * spellings of units, the units a single letter names, the words a unit competes with or is glued
+ * to, the prefixes a run-together area or volume begins with, English plurals, and the words
  * `phrase-distance`'s noun typo reads; and the measure words a converter's asked-unit derivation
- * reads. A deployment's roster appends its own tables and bindings after these (`registryOf`),
+ * reads. The spellings a mistyped unit is measured against are no table of rows: they are the unit
+ * words but the run-together ones, derived (`TypoTarget` of `#ledger/delivery.ts`). A deployment's
+ * roster appends its own tables and bindings after these (`registryOf`),
  * never in place of them: an application's own vocabulary is its own (AlphaTest's capital-I
  * spellings of lb are metis's).
  *
@@ -18,35 +20,71 @@
  *
  * @module
  */
-import { Option } from "effect";
+import { Array as Arr, Option, pipe } from "effect";
 import type { SeedEntry, TableBinding } from "#ledger/registry/contract.ts";
 
 /**
- * A list table's entries: each its key, at its place in the table's order.
+ * The generic seed's tables, by name, in seed order (a later table appends, since codes are
+ * history): each holds its entries below, but `unit-typo-targets`, unit-near's typo targets, whose
+ * entries are the unit words but the run-together spellings of an area or a volume (`TypoTarget`
+ * of `#ledger/delivery.ts`).
+ */
+export const genericTableNames = [
+  "unit-table",
+  "number-review-unit-spellings",
+  "unit-typo-targets",
+  "unit-words",
+  "single-letter-units",
+  "glue-words",
+  "place-value-words",
+  "operation-words",
+  "irregular-plurals",
+  "ie-nouns",
+  "never-plural-words",
+  "stop-words",
+  "verbs",
+  "measure-words",
+  "glued-prefixes",
+] as const;
+
+/**
+ * A generic seed table's name.
+ */
+type GenericTableName = (typeof genericTableNames)[number];
+
+/**
+ * A list table's entries: each its key, at its place in the table's order; a table holds one at
+ * least.
  *
  * @param table - The table's name.
  * @param entries - Its places and keys, in order.
  * @returns Its entries.
  */
 const listTable = (
-  table: string,
-  entries: readonly (readonly [number, string])[],
-): readonly SeedEntry[] =>
-  entries.map(([place, key]) => ({ key, place, table, value: Option.none() }));
+  table: GenericTableName,
+  entries: Arr.NonEmptyReadonlyArray<readonly [number, string]>,
+): Arr.NonEmptyReadonlyArray<SeedEntry> =>
+  pipe(
+    entries,
+    Arr.map(([place, key]) => ({ key, place, table, value: Option.none() })),
+  );
 
 /**
  * A map table's entries: each its key and the value it maps it to, at its place in the table's
- * order.
+ * order; a table holds one at least.
  *
  * @param table - The table's name.
  * @param entries - Its places, keys and values, in order.
  * @returns Its entries.
  */
 const mapTable = (
-  table: string,
-  entries: readonly (readonly [number, string, string])[],
-): readonly SeedEntry[] =>
-  entries.map(([place, key, value]) => ({ key, place, table, value: Option.some(value) }));
+  table: GenericTableName,
+  entries: Arr.NonEmptyReadonlyArray<readonly [number, string, string]>,
+): Arr.NonEmptyReadonlyArray<SeedEntry> =>
+  pipe(
+    entries,
+    Arr.map(([place, key, value]) => ({ key, place, table, value: Option.some(value) })),
+  );
 
 /**
  * `unit-table`: quantity's and unit-near's unit table: English and SI/US unit spellings, their area
@@ -707,238 +745,6 @@ export const unitTable = mapTable("unit-table", [
 export const numberReviewUnitSpellings = mapTable("number-review-unit-spellings", [
   [1, "%", "pct"],
   [2, "m/s^2", "mps2"],
-]);
-
-/**
- * `unit-typo-targets`: unit-near's typo targets, derived from the unit words: generic as the unit
- * table is.
- */
-export const unitTypoTargets = listTable("unit-typo-targets", [
-  [1, "millimeter"],
-  [2, "millimeters"],
-  [3, "millimetre"],
-  [4, "millimetres"],
-  [5, "cms"],
-  [6, "centimeter"],
-  [7, "centimeters"],
-  [8, "centimetre"],
-  [9, "centimetres"],
-  [10, "meter"],
-  [11, "meters"],
-  [12, "metre"],
-  [13, "metres"],
-  [14, "kms"],
-  [15, "kilometer"],
-  [16, "kilometers"],
-  [17, "kilometre"],
-  [18, "kilometres"],
-  [19, "inch"],
-  [20, "inches"],
-  [21, "foot"],
-  [22, "feet"],
-  [23, "yds"],
-  [24, "yard"],
-  [25, "yards"],
-  [26, "mile"],
-  [27, "miles"],
-  [28, "milligram"],
-  [29, "milligrams"],
-  [30, "gram"],
-  [31, "grams"],
-  [32, "kgs"],
-  [33, "kilogram"],
-  [34, "kilograms"],
-  [35, "kilo"],
-  [36, "kilos"],
-  [37, "ounce"],
-  [38, "ounces"],
-  [39, "lbs"],
-  [40, "pound"],
-  [41, "pounds"],
-  [43, "ton"],
-  [44, "tons"],
-  [45, "milliliter"],
-  [46, "milliliters"],
-  [47, "millilitre"],
-  [48, "millilitres"],
-  [49, "liter"],
-  [50, "liters"],
-  [51, "litre"],
-  [52, "litres"],
-  [53, "cup"],
-  [54, "cups"],
-  [55, "pint"],
-  [56, "pints"],
-  [57, "qts"],
-  [58, "quart"],
-  [59, "quarts"],
-  [60, "gal"],
-  [61, "gals"],
-  [62, "gallon"],
-  [63, "gallons"],
-  [64, "fluid ounce"],
-  [65, "fluid ounces"],
-  [66, "tbsp"],
-  [67, "tablespoon"],
-  [68, "tablespoons"],
-  [69, "tsp"],
-  [70, "teaspoon"],
-  [71, "teaspoons"],
-  [72, "sec"],
-  [73, "secs"],
-  [74, "second"],
-  [75, "seconds"],
-  [76, "min"],
-  [77, "mins"],
-  [78, "minute"],
-  [79, "minutes"],
-  [80, "hrs"],
-  [81, "hour"],
-  [82, "hours"],
-  [83, "day"],
-  [84, "days"],
-  [85, "wks"],
-  [86, "week"],
-  [87, "weeks"],
-  [88, "month"],
-  [89, "months"],
-  [90, "yrs"],
-  [91, "year"],
-  [92, "years"],
-  [93, "deg"],
-  [94, "degree"],
-  [95, "degrees"],
-  [96, "degrees fahrenheit"],
-  [97, "fahrenheit"],
-  [98, "degrees celsius"],
-  [99, "celsius"],
-  [100, "dollar"],
-  [101, "dollars"],
-  [102, "cent"],
-  [103, "cents"],
-  [104, "unit"],
-  [105, "units"],
-  [106, "mph"],
-  [107, "kph"],
-  [108, "square millimeter"],
-  [109, "millimeter squared"],
-  [110, "cubic millimeter"],
-  [111, "millimeter cubed"],
-  [112, "square millimeters"],
-  [113, "millimeters squared"],
-  [114, "cubic millimeters"],
-  [115, "millimeters cubed"],
-  [116, "square millimetre"],
-  [117, "millimetre squared"],
-  [118, "cubic millimetre"],
-  [119, "millimetre cubed"],
-  [120, "square millimetres"],
-  [121, "millimetres squared"],
-  [122, "cubic millimetres"],
-  [123, "millimetres cubed"],
-  [124, "square cms"],
-  [125, "cms squared"],
-  [126, "cubic cms"],
-  [127, "cms cubed"],
-  [128, "square centimeter"],
-  [129, "centimeter squared"],
-  [130, "cubic centimeter"],
-  [131, "centimeter cubed"],
-  [132, "square centimeters"],
-  [133, "centimeters squared"],
-  [134, "cubic centimeters"],
-  [135, "centimeters cubed"],
-  [136, "square centimetre"],
-  [137, "centimetre squared"],
-  [138, "cubic centimetre"],
-  [139, "centimetre cubed"],
-  [140, "square centimetres"],
-  [141, "centimetres squared"],
-  [142, "cubic centimetres"],
-  [143, "centimetres cubed"],
-  [144, "sqm"],
-  [145, "squarem"],
-  [146, "cubicm"],
-  [147, "square meter"],
-  [148, "meter squared"],
-  [149, "cubic meter"],
-  [150, "meter cubed"],
-  [151, "square meters"],
-  [152, "meters squared"],
-  [153, "cubic meters"],
-  [154, "meters cubed"],
-  [155, "square metre"],
-  [156, "metre squared"],
-  [157, "cubic metre"],
-  [158, "metre cubed"],
-  [159, "square metres"],
-  [160, "metres squared"],
-  [161, "cubic metres"],
-  [162, "metres cubed"],
-  [163, "square kms"],
-  [164, "kms squared"],
-  [165, "cubic kms"],
-  [166, "kms cubed"],
-  [167, "square kilometer"],
-  [168, "kilometer squared"],
-  [169, "cubic kilometer"],
-  [170, "kilometer cubed"],
-  [171, "square kilometers"],
-  [172, "kilometers squared"],
-  [173, "cubic kilometers"],
-  [174, "kilometers cubed"],
-  [175, "square kilometre"],
-  [176, "kilometre squared"],
-  [177, "cubic kilometre"],
-  [178, "kilometre cubed"],
-  [179, "square kilometres"],
-  [180, "kilometres squared"],
-  [181, "cubic kilometres"],
-  [182, "kilometres cubed"],
-  [183, "square inch"],
-  [184, "inch squared"],
-  [185, "cubic inch"],
-  [186, "inch cubed"],
-  [187, "square inches"],
-  [188, "inches squared"],
-  [189, "cubic inches"],
-  [190, "inches cubed"],
-  [191, "square foot"],
-  [192, "foot squared"],
-  [193, "cubic foot"],
-  [194, "foot cubed"],
-  [195, "square feet"],
-  [196, "feet squared"],
-  [197, "cubic feet"],
-  [198, "feet cubed"],
-  [199, "square yds"],
-  [200, "yds squared"],
-  [201, "cubic yds"],
-  [202, "yds cubed"],
-  [203, "square yard"],
-  [204, "yard squared"],
-  [205, "cubic yard"],
-  [206, "yard cubed"],
-  [207, "square yards"],
-  [208, "yards squared"],
-  [209, "cubic yards"],
-  [210, "yards cubed"],
-  [211, "square mile"],
-  [212, "mile squared"],
-  [213, "cubic mile"],
-  [214, "mile cubed"],
-  [215, "square miles"],
-  [216, "miles squared"],
-  [217, "cubic miles"],
-  [218, "miles cubed"],
-  [219, "square unit"],
-  [220, "unit squared"],
-  [221, "cubic unit"],
-  [222, "unit cubed"],
-  [223, "square units"],
-  [224, "units squared"],
-  [225, "cubic units"],
-  [226, "units cubed"],
 ]);
 
 /**
@@ -1741,13 +1547,23 @@ export const measureWords = listTable("measure-words", [
 ]);
 
 /**
+ * `glued-prefixes`: the prefixes a run-together spelling of an area or a volume begins with
+ * (`squarefeet`, `cubicfoot`, `sqmm`), which unit-near's typo targets leave out of the unit words
+ * (`TypoTarget` of `#ledger/delivery.ts`): English, as the unit table's area and volume forms are.
+ */
+export const gluedPrefixes = listTable("glued-prefixes", [
+  [1, "square"],
+  [2, "cubic"],
+  [3, "sq"],
+]);
+
+/**
  * The generic seed tables, entry by entry, in seed order (a later table appends, since codes are
  * history).
  */
 export const genericTables: readonly SeedEntry[] = [
   ...unitTable,
   ...numberReviewUnitSpellings,
-  ...unitTypoTargets,
   ...unitWords,
   ...singleLetterUnits,
   ...glueWords,
@@ -1759,6 +1575,7 @@ export const genericTables: readonly SeedEntry[] = [
   ...stopWords,
   ...verbs,
   ...measureWords,
+  ...gluedPrefixes,
 ];
 
 /**

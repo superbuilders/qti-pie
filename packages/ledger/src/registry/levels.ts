@@ -25,7 +25,7 @@ import {
   tableRoles,
 } from "#ledger/registry/contract.ts";
 import type { GraderVersion, Roster } from "#ledger/registry/contract.ts";
-import { genericBindings, genericTables } from "#ledger/registry/seed.ts";
+import { genericBindings, genericTableNames, genericTables } from "#ledger/registry/seed.ts";
 
 /**
  * Any text: a closed relation's text, matched against a QTI value as the value is written.
@@ -457,11 +457,11 @@ export const registryOf = (qti: typeof QtiLom, roster: Roster) => {
   );
 
   /**
-   * The seed tables the primitives read, by their names.
+   * The seed tables the primitives read, by their names: the registry's own, then the deployment's.
    */
   const RegistryTable = closed.ordered(
     "RegistryTable",
-    Arr.dedupe(tables.map(({ table }) => table)),
+    Arr.dedupe([...genericTableNames, ...roster.tables.map(({ table }) => table)]),
   );
 
   /**

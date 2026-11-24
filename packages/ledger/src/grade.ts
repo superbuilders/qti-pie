@@ -2004,20 +2004,33 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
   });
 
   /**
-   * Every entry of the registry's tables (RegistryEntry), maps' and lists' alike, by its table's
-   * name and its key's text.
+   * Every entry of the registry's tables, by its table's name and its key's text: each seed table's
+   * (RegistryEntry), maps' and lists' alike, and unit-near's typo targets (TypoTarget), which are
+   * derived.
    */
-  const tableEntriesOf = query(delivery).rule((r) => {
-    const { key, place, table } = v(fields.RegistryEntry, "entry");
-    const { name: identifier } = v(fields.RegistryTableName, "entryTable");
-    const { text } = v(fields.RegistryWordText, "entryKey");
+  const tableEntriesOf = query(delivery)
+    .rule((r) => {
+      const { key, place, table } = v(fields.RegistryEntry, "entry");
+      const { name: identifier } = v(fields.RegistryTableName, "entryTable");
+      const { text } = v(fields.RegistryWordText, "entryKey");
 
-    return r
-      .match(fields.RegistryEntry, { key, place, table })
-      .match(fields.RegistryTableName, { name: identifier, table })
-      .match(fields.RegistryWordText, { key, text })
-      .find({ identifier, key: text, place });
-  });
+      return r
+        .match(fields.RegistryEntry, { key, place, table })
+        .match(fields.RegistryTableName, { name: identifier, table })
+        .match(fields.RegistryWordText, { key, text })
+        .find({ identifier, key: text, place });
+    })
+    .rule((r) => {
+      const { key, place, table } = v(fields.TypoTarget, "typoTarget");
+      const { name: identifier } = v(fields.RegistryTableName, "typoTargetTable");
+      const { text } = v(fields.RegistryWordText, "typoTargetKey");
+
+      return r
+        .match(fields.TypoTarget, { key, place, table })
+        .match(fields.RegistryTableName, { name: identifier, table })
+        .match(fields.RegistryWordText, { key, text })
+        .find({ identifier, key: text, place });
+    });
 
   /**
    * Each map table's value of each of its keys (RegistryValue), by its table's name and its key's
@@ -33887,20 +33900,33 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   });
 
   /**
-   * Every entry of the registry's tables (RegistryEntry), maps' and lists' alike, by its table's
-   * name and its key's text.
+   * Every entry of the registry's tables, by its table's name and its key's text: each seed table's
+   * (RegistryEntry), maps' and lists' alike, and unit-near's typo targets (TypoTarget), which are
+   * derived.
    */
-  const tableEntriesOf = query(delivery).rule((r) => {
-    const { key, place, table } = v(fields.RegistryEntry, "entry");
-    const { name: identifier } = v(fields.RegistryTableName, "entryTable");
-    const { text } = v(fields.RegistryWordText, "entryKey");
+  const tableEntriesOf = query(delivery)
+    .rule((r) => {
+      const { key, place, table } = v(fields.RegistryEntry, "entry");
+      const { name: identifier } = v(fields.RegistryTableName, "entryTable");
+      const { text } = v(fields.RegistryWordText, "entryKey");
 
-    return r
-      .match(fields.RegistryEntry, { key, place, table })
-      .match(fields.RegistryTableName, { name: identifier, table })
-      .match(fields.RegistryWordText, { key, text })
-      .find({ identifier, key: text, place });
-  });
+      return r
+        .match(fields.RegistryEntry, { key, place, table })
+        .match(fields.RegistryTableName, { name: identifier, table })
+        .match(fields.RegistryWordText, { key, text })
+        .find({ identifier, key: text, place });
+    })
+    .rule((r) => {
+      const { key, place, table } = v(fields.TypoTarget, "typoTarget");
+      const { name: identifier } = v(fields.RegistryTableName, "typoTargetTable");
+      const { text } = v(fields.RegistryWordText, "typoTargetKey");
+
+      return r
+        .match(fields.TypoTarget, { key, place, table })
+        .match(fields.RegistryTableName, { name: identifier, table })
+        .match(fields.RegistryWordText, { key, text })
+        .find({ identifier, key: text, place });
+    });
 
   /**
    * Each map table's value of each of its keys (RegistryValue), by its table's name and its key's

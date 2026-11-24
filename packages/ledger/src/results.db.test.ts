@@ -162,6 +162,7 @@ import {
 } from "effect";
 import { DeclineReason } from "#ledger/evaluations.ts";
 import { operatorTagPrefix } from "#ledger/registry/operators.ts";
+import { gluedPrefixes, unitTable, unitWords } from "#ledger/registry/seed.ts";
 import { reviewShowsOf, sessionFactsOf } from "#ledger/served-item.ts";
 import type { ReviewShows, SessionControl } from "#ledger/served-item.ts";
 import { judgedOfRows, responseParamsOf, responsesOfRows } from "#ledger/served-values.ts";
@@ -2039,6 +2040,72 @@ const holdOperators = (
       },
       { credit: want.credit, floats: want.floats, status: ["final"] },
       `${c.name}: graded through the ledger's own grading, its operators given the registry's tables`,
+    );
+  });
+
+/**
+ * A typo case: one unit word of the registry's seed.
+ */
+type TypoCase = (typeof unitWords)[number];
+
+/**
+ * Every unit word of the seed.
+ */
+const typoSpace: Gen<TypoCase> = (source) => source.draw(element(unitWords));
+
+/**
+ * The situations the typo space must reach: a typo target, a run-together area or volume, and a
+ * glued prefix before a spelling the unit table does not hold, which leaves the word a target.
+ */
+const typoSituations = [
+  "a typo target",
+  "a run-together area or volume",
+  "a glued prefix before no spelling of the unit table: a typo target",
+] as const;
+
+type TypoSituation = (typeof typoSituations)[number];
+
+/**
+ * The unit table's spellings.
+ */
+const unitSpellings = new Set(unitTable.map(({ key }) => key));
+
+/**
+ * Whether a unit word is one of unit-near's typo targets, the oracle: AlphaTest's rule (typo.util
+ * at beyond-masterytrack-be 3a2119e9, metis's `UNIT_TYPO_TARGETS`), restated over the seed's rows
+ * apart from the relation: a word is no target where one of the glued prefixes and a spelling of
+ * the unit table run together make it.
+ *
+ * @param word The unit word.
+ * @returns Whether it is a typo target.
+ */
+const typoTargetExpected = (word: string): boolean =>
+  !gluedPrefixes.some(
+    ({ key }) => word.startsWith(key) && unitSpellings.has(word.slice(key.length)),
+  );
+
+/**
+ * One typo case: the unit word is among the typo targets the grade reads exactly when the oracle
+ * makes it one, at its place among the unit words.
+ *
+ * @param c The case.
+ * @param note Records the situations the case reaches.
+ */
+const holdTypoTarget = (c: TypoCase, note: (situation: TypoSituation) => void) =>
+  Effect.gen(function* hold() {
+    const target = typoTargetExpected(c.key);
+    note(target ? "a typo target" : "a run-together area or volume");
+    if (target && gluedPrefixes.some(({ key }) => c.key.startsWith(key))) {
+      note("a glued prefix before no spelling of the unit table: a typo target");
+    }
+
+    const { suite } = yield* SuiteLogin;
+    const db = yield* Db.open(suite.roles.result_runner, {});
+    const targets = yield* db.workload.typoTargetsOf.once({ facts: {}, params: {} });
+    assert.deepStrictEqual(
+      Arr.fromIterable(targets).filter(({ text }) => text === c.key),
+      target ? [{ place: BigInt(c.place), text: c.key }] : [],
+      `${c.key}: ${target ? "a typo target at its place" : "no typo target"}`,
     );
   });
 
@@ -5998,6 +6065,35 @@ describe.skipIf(Option.isNone(migrations))(
                 ),
               );
               yield* Effect.log(`the operators item held over ${String(exhausted.cases)} cases`);
+            }).pipe(Effect.orDie),
+        );
+
+        it.effect(
+          "derives unit-near's typo targets: every unit word but a run-together area or volume, at its place",
+          (ctx) =>
+            Effect.gen(function* holdEveryTypoCase() {
+              const exhausted = yield* searched(
+                ctx,
+                exhaust(
+                  {
+                    box: "every unit word of the registry's seed",
+                    caseHang: Duration.minutes(2),
+                    coverage: requiredInSpace<TypoSituation>(typoSituations),
+                    generator: typoSpace,
+                    literal: (c: TypoCase) => c.key,
+                    oracle: {
+                      kind: "second-implementation",
+                      name: "typoTargetExpected: AlphaTest's typo.util at beyond-masterytrack-be 3a2119e9, restated over the seed's unit words, glued prefixes and unit table",
+                    },
+                    suite: "ledger/results/typo-targets",
+                  },
+                  (row, c) =>
+                    holdTypoTarget(row, (situation) => {
+                      c.note(situation);
+                    }).pipe(Effect.orDie),
+                ),
+              );
+              yield* Effect.log(`the typo targets held over ${String(exhausted.cases)} unit words`);
             }).pipe(Effect.orDie),
         );
 

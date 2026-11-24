@@ -8,7 +8,12 @@ import { QtiLom } from "@qti-pie/pantry/qti/lom.ts";
 import { Option } from "effect";
 import { registryOf } from "#ledger/registry/levels.ts";
 import { customOperators } from "#ledger/registry/operators.ts";
-import { genericBindings, genericTables, unitTable } from "#ledger/registry/seed.ts";
+import {
+  genericBindings,
+  genericTableNames,
+  genericTables,
+  unitTable,
+} from "#ledger/registry/seed.ts";
 
 /**
  * The registry of an installation that states no table and no binding of its own: edullm's
@@ -57,7 +62,7 @@ describe("registry/seed.ts, the generic seed", () => {
 
   it("names a table for every binding, and binds only the registry's own classes", () => {
     // Oracle: the seed's tables and the roster's classes, by hand.
-    const tableNames = new Set(genericTables.map((entry) => entry.table));
+    const tableNames = new Set<string>(genericTableNames);
     const classes = new Set<string>(customOperators.map((operator) => operator.class));
     for (const binding of genericBindings) {
       assert.isTrue(tableNames.has(binding.table), binding.table);

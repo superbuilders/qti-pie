@@ -143,6 +143,7 @@ const {
   Presence,
   PresentTime,
   ProcessedAttempt,
+  RegistryWordText,
   SessionSeed,
   SittingFinal,
   SnapshotMultipleIdentifier,
@@ -157,6 +158,7 @@ const {
   TestPresented,
   TestSession,
   TestVisit,
+  TypoTarget,
   UnendedSitting,
 } = ResultLevel.relations;
 
@@ -1004,6 +1006,20 @@ const deliveredTestsOf = query(ResultLevel).rule((r) => {
 });
 
 /**
+ * Unit-near's typo targets (`TypoTarget`), each by its text and its place among the unit words, as
+ * the grade reads them.
+ */
+const typoTargetsOf = query(ResultLevel).rule((r) => {
+  const { key, place } = v(TypoTarget, "typoTarget");
+  const { text } = v(RegistryWordText, "typoTargetText");
+
+  return r
+    .match(TypoTarget, { key, place })
+    .match(RegistryWordText, { key, text })
+    .find({ place, text });
+});
+
+/**
  * The suite's login, `result_suite`, acting as its one role, `result_runner`.
  */
 export const ResultSuite = login(ResultLevel, "result_suite", [Suite], {
@@ -1073,6 +1089,7 @@ export const ResultSuite = login(ResultLevel, "result_suite", [Suite], {
       takenIntegersOf,
       testOutcomeBooleansOf,
       testOutcomeFloatsOf,
+      typoTargetsOf,
       windowFacts,
       windowsOf,
     }),

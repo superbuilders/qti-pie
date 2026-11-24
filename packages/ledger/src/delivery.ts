@@ -61,6 +61,7 @@ import {
   query,
   Range,
   schema,
+  Text,
   Time,
   Type,
   v,
@@ -1134,6 +1135,47 @@ export const deliveryOf = (ledger: LedgerLevel) => {
    */
   const programs = responseProgramsOf(ledger);
 
+  const { RegistryEntry, RegistryTable, RegistryWordText } = ledger.relations;
+
+  /**
+   * The unit words run together from a glued prefix and a spelling of the unit table (`squarefeet`,
+   * `cubicfoot`, `sqmm`), by their keys: an area's or a volume's, never a typo of one. `sqm` is
+   * none, since `m` alone is a single letter's unit, which the unit table does not hold.
+   */
+  const gluedUnitWords = query(ledger).rule((r) => {
+    const { key: word, text: spelling } = v(RegistryWordText, "gluedWord");
+    const { key: prefix, text: lead } = v(RegistryWordText, "gluedPrefix");
+    const { key: unit, text: rest } = v(RegistryWordText, "gluedUnit");
+
+    return r
+      .match(RegistryEntry, { key: word, table: "unit-words" })
+      .match(RegistryWordText, { key: word, text: spelling })
+      .match(RegistryEntry, { key: prefix, table: "glued-prefixes" })
+      .match(RegistryWordText, { key: prefix, text: lead })
+      .match(RegistryEntry, { key: unit, table: "unit-table" })
+      .match(RegistryWordText, { key: unit, text: rest })
+      .where(r.eq(spelling, Text.concat(lead, rest)))
+      .find({ key: word });
+  });
+
+  /**
+   * Unit-near's typo targets, the entries of its `unit-typo-targets` table
+   * (`#ledger/registry/seed.ts`): every unit word but a run-together one ({@link gluedUnitWords}),
+   * at its place among the unit words, so a deployment's unit word is a typo target by the same
+   * rule.
+   */
+  const TypoTarget = derived(
+    "TypoTarget",
+    query(ledger).rule((r) => {
+      const { key, place } = v(RegistryEntry, "typoTarget");
+
+      return r
+        .match(RegistryEntry, { key, place, table: "unit-words" })
+        .where(r.not(gluedUnitWords, { key }))
+        .find({ key, place, table: RegistryTable.handle("unit-typo-targets") });
+    }),
+  );
+
   /**
    * The walk of every processing program a package holds, by the document that holds it
    * (COMPILE-AT-PUBLISH C2, the walk).
@@ -1156,6 +1198,7 @@ export const deliveryOf = (ledger: LedgerLevel) => {
     TimedResponse,
     PresentTime,
     LastPresence,
+    TypoTarget,
     ...testLaws.relations,
     ...assertions.relations,
     ...servable.relations,
