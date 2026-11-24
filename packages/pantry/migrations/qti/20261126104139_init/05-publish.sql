@@ -264,10 +264,6 @@ CREATE VIEW "__qti"."most_count" ("most", "most_value", "package", "path", "star
 SELECT "r1"."most", "r1"."most_value", "r1"."package", "r1"."path", "r1"."start"
 FROM "qti"."most_count" AS "r1";
 
-CREATE VIEW "__qti"."named" ("identifier", "package", "path", "start") AS
-SELECT "r1"."identifier", "r1"."package", "r1"."path", "r1"."start"
-FROM "qti"."named" AS "r1";
-
 CREATE VIEW "__qti"."namespace" ("at", "package", "path", "prefix", "start", "uri", "prefix_digest") AS
 SELECT "r1"."at", "r1"."package", "r1"."path", "r1"."prefix", "r1"."start", "r1"."uri", "r1"."prefix_digest"
 FROM "qti"."namespace" AS "r1";
@@ -415,10 +411,6 @@ FROM "qti"."srcset_candidate" AS "r1";
 CREATE VIEW "__qti"."ssml_scope" ("fragment", "package", "path", "start") AS
 SELECT "r1"."fragment", "r1"."package", "r1"."path", "r1"."start"
 FROM "qti"."ssml_scope" AS "r1";
-
-CREATE VIEW "__qti"."stimulus_ref" ("identifier", "package", "path", "start") AS
-SELECT "r1"."identifier", "r1"."package", "r1"."path", "r1"."start"
-FROM "qti"."stimulus_ref" AS "r1";
 
 CREATE VIEW "__qti"."template_ref" ("assembly_kind", "assembly_kind_name", "attribute", "attribute_name", "identifier", "kind", "kind_name", "package", "path", "start") AS
 SELECT "r1"."assembly_kind", ("qti"."__node_kind_names_ulbko553n7"())["r1"."assembly_kind" + 1]::"pg_catalog"."text", "r1"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["r1"."attribute" + 1]::"pg_catalog"."text", "r1"."identifier", "r1"."kind", ("qti"."__node_kind_names_ulbko553n7"())["r1"."kind" + 1]::"pg_catalog"."text", "r1"."package", "r1"."path", "r1"."start"
@@ -628,8 +620,8 @@ CREATE VIEW "__qti_queries"."forbidden_resource_type" ("package", "path", "type"
 SELECT "r1"."package", "r1"."path", "r1"."type"
 FROM "qti_queries"."forbidden_resource_type" AS "r1";
 
-CREATE VIEW "__qti_queries"."forward_branch_rule" ("assembly", "instance", "package", "path", "start") AS
-SELECT "r1"."assembly", "r1"."instance", "r1"."package", "r1"."path", "r1"."start"
+CREATE VIEW "__qti_queries"."forward_branch_rule" ("assembly", "instance", "package", "start") AS
+SELECT "r1"."assembly", "r1"."instance", "r1"."package", "r1"."start"
 FROM "qti_queries"."forward_branch_rule" AS "r1";
 
 CREATE VIEW "__qti_queries"."free_mapping_target" ("package", "path", "start") AS
@@ -847,6 +839,10 @@ FROM "qti_queries"."most_one_argument" AS "r1";
 CREATE VIEW "__qti_queries"."most_two_argument_pair" ("apply", "first", "package", "path", "second") AS
 SELECT "r1"."apply", "r1"."first", "r1"."package", "r1"."path", "r1"."second"
 FROM "qti_queries"."most_two_argument_pair" AS "r1";
+
+CREATE VIEW "__qti_queries"."named" ("identifier", "package", "path", "start") AS
+SELECT "r1"."identifier", "r1"."package", "r1"."path", "r1"."start"
+FROM "qti_queries"."named" AS "r1";
 
 CREATE VIEW "__qti_queries"."named_item_ref" ("identifier", "item", "package", "path", "start") AS
 SELECT "r1"."identifier", "r1"."item", "r1"."package", "r1"."path", "r1"."start"
@@ -1144,13 +1140,9 @@ CREATE VIEW "__qti_queries"."ssml_scope_node" ("fragment", "kind", "kind_name", 
 SELECT "r1"."fragment", "r1"."kind", ("qti"."__node_kind_names_ulbko553n7"())["r1"."kind" + 1]::"pg_catalog"."text", "r1"."package", "r1"."parent", "r1"."path", "r1"."start"
 FROM "qti_queries"."ssml_scope_node" AS "r1";
 
-CREATE VIEW "__qti_queries"."structure_naming" ("package", "path", "start") AS
-SELECT "r1"."package", "r1"."path", "r1"."start"
-FROM "qti_queries"."structure_naming" AS "r1";
-
-CREATE VIEW "__qti_queries"."structure_node" ("end", "identifier", "kind", "kind_name", "package", "parent", "path", "start") AS
-SELECT "r1"."end", "r1"."identifier", "r1"."kind", ("qti"."__node_kind_names_ulbko553n7"())["r1"."kind" + 1]::"pg_catalog"."text", "r1"."package", "r1"."parent", "r1"."path", "r1"."start"
-FROM "qti_queries"."structure_node" AS "r1";
+CREATE VIEW "__qti_queries"."stimulus_ref" ("identifier", "package", "path", "start") AS
+SELECT "r1"."identifier", "r1"."package", "r1"."path", "r1"."start"
+FROM "qti_queries"."stimulus_ref" AS "r1";
 
 CREATE VIEW "__qti_queries"."table_header" ("id", "id_digest", "package", "path", "start", "table") AS
 SELECT "r1"."id", "r1"."id_digest", "r1"."package", "r1"."path", "r1"."start", "r1"."table"
@@ -1167,10 +1159,6 @@ FROM "qti_queries"."template_ref_base_type" AS "r1";
 CREATE VIEW "__qti_queries"."template_ref_cardinality" ("attribute", "attribute_name", "cardinality", "cardinality_name", "kind", "kind_name", "package", "path", "start") AS
 SELECT "r1"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["r1"."attribute" + 1]::"pg_catalog"."text", "r1"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["r1"."cardinality" + 1]::"pg_catalog"."text", "r1"."kind", ("qti"."__node_kind_names_ulbko553n7"())["r1"."kind" + 1]::"pg_catalog"."text", "r1"."package", "r1"."path", "r1"."start"
 FROM "qti_queries"."template_ref_cardinality" AS "r1";
-
-CREATE VIEW "__qti_queries"."test_identifier" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "r1"."kind", ("qti"."__node_kind_names_ulbko553n7"())["r1"."kind" + 1]::"pg_catalog"."text", "r1"."package", "r1"."path", "r1"."start", "r1"."value", "r1"."value_digest"
-FROM "qti_queries"."test_identifier" AS "r1";
 
 CREATE VIEW "__qti_queries"."test_identifier_bytes" ("bytes", "package", "path", "start") AS
 SELECT "r1"."bytes", "r1"."package", "r1"."path", "r1"."start"
@@ -1369,7 +1357,7 @@ GRANT :"qti_queries__author" TO :"qti_queries__author_app" WITH INHERIT FALSE, S
 SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
 GRANT USAGE ON SCHEMA "qti", "qti_views", "qti_queries", "__qti_queries", "__qti", "__qti_views" TO :"qti_queries__author";
 
-GRANT SELECT ON TABLE "__qti_queries"."anchored_id", "__qti_queries"."anchored_name", "__qti_queries"."apply_argument", "__qti_queries"."apply_argument_pair", "__qti_queries"."area_mapping_base_type", "__qti_queries"."area_mapping_cardinality", "__qti_queries"."aria_bounds", "__qti_queries"."arity_floor", "__qti_queries"."assembled_catalog", "__qti"."assembled_document", "__qti_queries"."assembled_id", "__qti_queries"."assembled_name", "__qti_queries"."assembled_replaceable", "__qti"."attribute", "__qti"."attribute_entity", "__qti_queries"."bank_member", "__qti_queries"."base_type_cardinality", "__qti_queries"."binary_math_operator", "__qti_queries"."binding_base_type_node", "__qti_queries"."binding_cardinality_node", "__qti"."binding_name", "__qti_queries"."bound_range", "__qti"."bound_variable", "__qti_queries"."bounded_selection", "__qti_queries"."branch_resolution", "__qti"."candidate_path", "__qti_views"."catalog_id", "__qti"."catalog_scope", "__qti_queries"."catalog_scope_node", "__qti_queries"."cell_child", "__qti"."cell_leaf", "__qti_queries"."cell_leaf_node", "__qti_views"."cell_table", "__qti_queries"."cell_token", "__qti"."choice", "__qti"."choice_interaction", "__qti_queries"."choice_node", "__qti_queries"."choice_or_hottext", "__qti_queries"."choice_space_name", "__qti_queries"."cn_count", "__qti"."cn_part_text", "__qti"."comment", "__qti"."context_ref", "__qti_queries"."copied_id", "__qti"."count_bound", "__qti_queries"."count_bound_node", "__qti"."data_ssml", "__qti"."data_ssml_member", "__qti"."data_ssml_property", "__qti_views"."declaration_base_type", "__qti_views"."declaration_cardinality", "__qti_views"."declaration_name", "__qti_queries"."declaration_table", "__qti_views"."declared_identifier_text", "__qti_queries"."declared_placement", "__qti_queries"."deliverable_test", "__qti_queries"."dependency", "__qti_queries"."dependency_resolved", "__qti_queries"."described_assembled_lang", "__qti_queries"."described_lang", "__qti"."doctype", "__qti"."document", "__qti"."document_id", "__qti"."element_type", "__qti"."encoding_decl", "__qti"."entry", "__qti_queries"."entry_file_target", "__qti"."expression", "__qti_queries"."expression_attribute", "__qti_queries"."expression_node", "__qti_queries"."expression_operand", "__qti"."feedback_ref", "__qti_queries"."feedback_ref_base_type", "__qti_queries"."feedback_ref_cardinality", "__qti_queries"."field_value_text", "__qti"."file", "__qti"."file_outside", "__qti"."file_path", "__qti_queries"."filtered_section", "__qti_queries"."forbidden_resource_type", "__qti_queries"."forward_branch_rule", "__qti"."fragment_context_name", "__qti"."fragment_context_ref", "__qti"."fragment_feedback_name", "__qti"."fragment_feedback_ref", "__qti"."fragment_printed_name", "__qti"."fragment_printed_ref", "__qti"."fragment_scope", "__qti"."fragment_template_name", "__qti"."fragment_template_ref", "__qti_queries"."free_mapping_target", "__qti_queries"."head_document", "__qti_queries"."head_qualifier_pair", "__qti_views"."header_token", "__qti_queries"."held_type", "__qti_queries"."hotspot_node", "__qti"."hottext", "__qti_queries"."hottext_node", "__qti_queries"."id_binding", "__qti_views"."id_value", "__qti"."identity_text", "__qti_queries"."identity_text_node", "__qti"."idref", "__qti"."idref_target", "__qti"."inclusion", "__qti"."instance", "__qti_queries"."instance_document", "__qti_queries"."integer_aggregate", "__qti"."interaction", "__qti"."interaction_attribute", "__qti_queries"."interaction_node", "__qti_queries"."interpolated_lookup", "__qti_queries"."item_mapping", "__qti"."item_mode", "__qti_queries"."item_read", "__qti_queries"."item_ref_category", "__qti"."item_ref_document", "__qti"."item_ref_href", "__qti_queries"."item_ref_section", "__qti_queries"."item_ref_table", "__qti_queries"."item_ref_target", "__qti_queries"."item_scoped_reading", "__qti_queries"."item_template_default", "__qti_queries"."judged_placed_idref", "__qti_queries"."known_operand_base", "__qti_queries"."known_operand_cardinality", "__qti"."label_use", "__qti_views"."lang_value", "__qti_queries"."late_submission", "__qti_queries"."least_choice_bound", "__qti"."least_count", "__qti_queries"."least_count_node", "__qti_queries"."least_one_apply", "__qti_queries"."least_two_apply", "__qti"."link_reading", "__qti_queries"."link_scope", "__qti_queries"."link_spelling", "__qti_queries"."listed_identifier", "__qti_queries"."listed_lang", "__qti_queries"."listed_title", "__qti"."literal", "__qti"."literal_typed", "__qti_views"."located_template", "__qti_queries"."lookup_table_cardinality", "__qti_views"."lookup_value", "__qti_queries"."lookup_value_type", "__qti_views"."map_key", "__qti_queries"."map_key_type", "__qti_queries"."mapped_response_declaration", "__qti_queries"."mapping_base_type", "__qti_queries"."mapping_cardinality", "__qti_queries"."mastery_ceiling", "__qti_queries"."mastery_floor", "__qti_views"."mastery_value", "__qti_queries"."matched_identifier", "__qti_queries"."matched_title", "__qti"."math_action", "__qti_queries"."math_action_node", "__qti"."math_align_group", "__qti"."math_align_scope", "__qti"."math_cell", "__qti"."math_cn", "__qti_queries"."math_operand", "__qti"."math_rank", "__qti_queries"."math_rank_node", "__qti_queries"."math_rank_step", "__qti_queries"."max_attempts", "__qti_queries"."max_time", "__qti"."media", "__qti_queries"."min_time", "__qti_queries"."most_choice_bound", "__qti"."most_count", "__qti_queries"."most_count_node", "__qti_queries"."most_one_argument", "__qti_queries"."most_two_argument_pair", "__qti"."named", "__qti_views"."named_declaration", "__qti_queries"."named_item_ref", "__qti"."namespace", "__qti"."node", "__qti_queries"."non_container_strings", "__qti_views"."normal_maximum", "__qti_views"."normal_minimum", "__qti"."numbered_reading", "__qti_queries"."numbered_spelling", "__qti_queries"."numbered_target", "__qti_queries"."object_identifier", "__qti_queries"."one_tail_cardinality", "__qti"."open_attribute", "__qti"."open_attribute_entity", "__qti"."open_element_name", "__qti"."open_element_type", "__qti_queries"."open_name_node", "__qti_queries"."open_name_under_foreign", "__qti_queries"."open_type_node", "__qti_queries"."open_type_under_foreign", "__qti_queries"."operand_of", "__qti_queries"."other_vocabulary_type", "__qti"."package", "__qti_queries"."packaged_template_default", "__qti_queries"."pattern_text", "__qti"."pci_module_form", "__qti"."pi", "__qti"."placed_binding", "__qti_queries"."placed_binding_base_type_node", "__qti_queries"."placed_binding_cardinality_node", "__qti"."placed_choice", "__qti_queries"."placed_choice_or_hottext", "__qti_queries"."placed_choice_space_name", "__qti"."placed_expression", "__qti_queries"."placed_expression_node", "__qti_queries"."placed_expression_site", "__qti_queries"."placed_filter", "__qti"."placed_hottext", "__qti"."placed_id", "__qti"."placed_idref", "__qti_queries"."placed_include_path", "__qti"."placed_math_rank", "__qti_queries"."placed_math_rank_node", "__qti_queries"."placed_math_rank_step", "__qti_queries"."placed_reference", "__qti_queries"."placed_reference_site", "__qti_queries"."placed_share_ranks", "__qti"."placed_share_target", "__qti_queries"."placed_single_binding_most", "__qti_queries"."placed_single_response_gap", "__qti_queries"."placed_test_reference", "__qti_queries"."placed_variable_base", "__qti_queries"."placed_variable_cardinality", "__qti_queries"."placed_variable_declaration", "__qti"."placed_variable_ref", "__qti_queries"."placed_variable_ref_declaration", "__qti_views"."placed_variable_ref_node", "__qti_queries"."placed_weighted_variable", "__qti_queries"."pointer_parse", "__qti_queries"."prefixed_declaration", "__qti_queries"."prefixed_map_response", "__qti_queries"."prefixed_map_response_point", "__qti_queries"."printed_integer_base_type", "__qti_queries"."printed_integer_cardinality", "__qti"."printed_variable_ref", "__qti"."processing", "__qti_queries"."processing_node", "__qti_queries"."quotation_end", "__qti_queries"."read_include", "__qti_views"."record_node", "__qti_queries"."record_set_value", "__qti_queries"."referable_name", "__qti"."reference", "__qti_queries"."reference_lexical", "__qti"."reference_path", "__qti"."referring_document", "__qti_queries"."required_parts", "__qti_queries"."required_ssml_property", "__qti_queries"."requirement_met", "__qti_queries"."resolved_branch_rule", "__qti"."resource_document", "__qti_queries"."resource_file_document", "__qti_queries"."resource_file_outside", "__qti_queries"."resource_file_path", "__qti"."resource_href", "__qti"."resource_href_outside", "__qti"."resource_href_path", "__qti_queries"."rooted_declaration", "__qti_queries"."scope_duration_read", "__qti_queries"."scope_node", "__qti_queries"."scoped_dir", "__qti"."sd_decl", "__qti_queries"."section_replacement", "__qti_queries"."section_selection", "__qti_queries"."section_shuffle", "__qti_queries"."selection_without_replacement", "__qti_queries"."session_control", "__qti_queries"."set_cardinality", "__qti_queries"."set_field_name", "__qti"."share_fragment", "__qti_queries"."share_fragment_value", "__qti_queries"."share_ranks", "__qti_queries"."share_source", "__qti"."share_target", "__qti_queries"."single_binding_most", "__qti_queries"."single_response_gap", "__qti"."site", "__qti"."site_path", "__qti"."site_target", "__qti_queries"."slider_bounds", "__qti_queries"."sole_reading", "__qti"."srcset", "__qti"."srcset_candidate", "__qti_queries"."srcset_form", "__qti"."ssml_scope", "__qti_queries"."ssml_scope_node", "__qti_views"."ssml_value", "__qti"."stimulus_ref", "__qti_queries"."structure_naming", "__qti_queries"."structure_node", "__qti_queries"."table_header", "__qti_queries"."template_processing", "__qti"."template_ref", "__qti_queries"."template_ref_base_type", "__qti_queries"."template_ref_cardinality", "__qti_queries"."test_identifier", "__qti_queries"."test_identifier_bytes", "__qti_queries"."test_member", "__qti_queries"."test_part", "__qti_queries"."test_reading", "__qti_queries"."test_root", "__qti"."text_idref", "__qti"."text_reference", "__qti"."text_reference_path", "__qti_queries"."text_reference_string_value", "__qti_queries"."tolerance_token", "__qti_queries"."trimmed_mark", "__qti_views"."typed_declaration_name", "__qti_queries"."typed_href", "__qti_queries"."typed_path", "__qti_queries"."typed_value_text", "__qti_queries"."unassembled_reference", "__qti_queries"."unclaimed_name", "__qti_queries"."unknown_operand_base", "__qti_queries"."unknown_tail_base", "__qti_queries"."unplaced_include", "__qti_queries"."unread_type_href", "__qti_queries"."untargeted_item_ref", "__qti_queries"."untyped_unweighted", "__qti_queries"."untyped_weighted", "__qti_queries"."unweighted_read", "__qti_queries"."usage_value_base_type", "__qti_queries"."variable_mapping", "__qti"."variable_ref", "__qti_views"."variable_ref_node", "__qti_queries"."weight_value", "__qti_queries"."weighted_base_type", "__qti_queries"."weighted_read", "__qti_queries"."weighted_variable", "__qti"."xml_decl" TO :"qti_queries__author";
+GRANT SELECT ON TABLE "__qti_queries"."anchored_id", "__qti_queries"."anchored_name", "__qti_queries"."apply_argument", "__qti_queries"."apply_argument_pair", "__qti_queries"."area_mapping_base_type", "__qti_queries"."area_mapping_cardinality", "__qti_queries"."aria_bounds", "__qti_queries"."arity_floor", "__qti_queries"."assembled_catalog", "__qti"."assembled_document", "__qti_queries"."assembled_id", "__qti_queries"."assembled_name", "__qti_queries"."assembled_replaceable", "__qti"."attribute", "__qti"."attribute_entity", "__qti_queries"."bank_member", "__qti_queries"."base_type_cardinality", "__qti_queries"."binary_math_operator", "__qti_queries"."binding_base_type_node", "__qti_queries"."binding_cardinality_node", "__qti"."binding_name", "__qti_queries"."bound_range", "__qti"."bound_variable", "__qti_queries"."bounded_selection", "__qti_queries"."branch_resolution", "__qti"."candidate_path", "__qti_views"."catalog_id", "__qti"."catalog_scope", "__qti_queries"."catalog_scope_node", "__qti_queries"."cell_child", "__qti"."cell_leaf", "__qti_queries"."cell_leaf_node", "__qti_views"."cell_table", "__qti_queries"."cell_token", "__qti"."choice", "__qti"."choice_interaction", "__qti_queries"."choice_node", "__qti_queries"."choice_or_hottext", "__qti_queries"."choice_space_name", "__qti_queries"."cn_count", "__qti"."cn_part_text", "__qti"."comment", "__qti"."context_ref", "__qti_queries"."copied_id", "__qti"."count_bound", "__qti_queries"."count_bound_node", "__qti"."data_ssml", "__qti"."data_ssml_member", "__qti"."data_ssml_property", "__qti_views"."declaration_base_type", "__qti_views"."declaration_cardinality", "__qti_views"."declaration_name", "__qti_queries"."declaration_table", "__qti_views"."declared_identifier_text", "__qti_queries"."declared_placement", "__qti_queries"."deliverable_test", "__qti_queries"."dependency", "__qti_queries"."dependency_resolved", "__qti_queries"."described_assembled_lang", "__qti_queries"."described_lang", "__qti"."doctype", "__qti"."document", "__qti"."document_id", "__qti"."element_type", "__qti"."encoding_decl", "__qti"."entry", "__qti_queries"."entry_file_target", "__qti"."expression", "__qti_queries"."expression_attribute", "__qti_queries"."expression_node", "__qti_queries"."expression_operand", "__qti"."feedback_ref", "__qti_queries"."feedback_ref_base_type", "__qti_queries"."feedback_ref_cardinality", "__qti_queries"."field_value_text", "__qti"."file", "__qti"."file_outside", "__qti"."file_path", "__qti_queries"."filtered_section", "__qti_queries"."forbidden_resource_type", "__qti_queries"."forward_branch_rule", "__qti"."fragment_context_name", "__qti"."fragment_context_ref", "__qti"."fragment_feedback_name", "__qti"."fragment_feedback_ref", "__qti"."fragment_printed_name", "__qti"."fragment_printed_ref", "__qti"."fragment_scope", "__qti"."fragment_template_name", "__qti"."fragment_template_ref", "__qti_queries"."free_mapping_target", "__qti_queries"."head_document", "__qti_queries"."head_qualifier_pair", "__qti_views"."header_token", "__qti_queries"."held_type", "__qti_queries"."hotspot_node", "__qti"."hottext", "__qti_queries"."hottext_node", "__qti_queries"."id_binding", "__qti_views"."id_value", "__qti"."identity_text", "__qti_queries"."identity_text_node", "__qti"."idref", "__qti"."idref_target", "__qti"."inclusion", "__qti"."instance", "__qti_queries"."instance_document", "__qti_queries"."integer_aggregate", "__qti"."interaction", "__qti"."interaction_attribute", "__qti_queries"."interaction_node", "__qti_queries"."interpolated_lookup", "__qti_queries"."item_mapping", "__qti"."item_mode", "__qti_queries"."item_read", "__qti_queries"."item_ref_category", "__qti"."item_ref_document", "__qti"."item_ref_href", "__qti_queries"."item_ref_section", "__qti_queries"."item_ref_table", "__qti_queries"."item_ref_target", "__qti_queries"."item_scoped_reading", "__qti_queries"."item_template_default", "__qti_queries"."judged_placed_idref", "__qti_queries"."known_operand_base", "__qti_queries"."known_operand_cardinality", "__qti"."label_use", "__qti_views"."lang_value", "__qti_queries"."late_submission", "__qti_queries"."least_choice_bound", "__qti"."least_count", "__qti_queries"."least_count_node", "__qti_queries"."least_one_apply", "__qti_queries"."least_two_apply", "__qti"."link_reading", "__qti_queries"."link_scope", "__qti_queries"."link_spelling", "__qti_queries"."listed_identifier", "__qti_queries"."listed_lang", "__qti_queries"."listed_title", "__qti"."literal", "__qti"."literal_typed", "__qti_views"."located_template", "__qti_queries"."lookup_table_cardinality", "__qti_views"."lookup_value", "__qti_queries"."lookup_value_type", "__qti_views"."map_key", "__qti_queries"."map_key_type", "__qti_queries"."mapped_response_declaration", "__qti_queries"."mapping_base_type", "__qti_queries"."mapping_cardinality", "__qti_queries"."mastery_ceiling", "__qti_queries"."mastery_floor", "__qti_views"."mastery_value", "__qti_queries"."matched_identifier", "__qti_queries"."matched_title", "__qti"."math_action", "__qti_queries"."math_action_node", "__qti"."math_align_group", "__qti"."math_align_scope", "__qti"."math_cell", "__qti"."math_cn", "__qti_queries"."math_operand", "__qti"."math_rank", "__qti_queries"."math_rank_node", "__qti_queries"."math_rank_step", "__qti_queries"."max_attempts", "__qti_queries"."max_time", "__qti"."media", "__qti_queries"."min_time", "__qti_queries"."most_choice_bound", "__qti"."most_count", "__qti_queries"."most_count_node", "__qti_queries"."most_one_argument", "__qti_queries"."most_two_argument_pair", "__qti_queries"."named", "__qti_views"."named_declaration", "__qti_queries"."named_item_ref", "__qti"."namespace", "__qti"."node", "__qti_queries"."non_container_strings", "__qti_views"."normal_maximum", "__qti_views"."normal_minimum", "__qti"."numbered_reading", "__qti_queries"."numbered_spelling", "__qti_queries"."numbered_target", "__qti_queries"."object_identifier", "__qti_queries"."one_tail_cardinality", "__qti"."open_attribute", "__qti"."open_attribute_entity", "__qti"."open_element_name", "__qti"."open_element_type", "__qti_queries"."open_name_node", "__qti_queries"."open_name_under_foreign", "__qti_queries"."open_type_node", "__qti_queries"."open_type_under_foreign", "__qti_queries"."operand_of", "__qti_queries"."other_vocabulary_type", "__qti"."package", "__qti_queries"."packaged_template_default", "__qti_queries"."pattern_text", "__qti"."pci_module_form", "__qti"."pi", "__qti"."placed_binding", "__qti_queries"."placed_binding_base_type_node", "__qti_queries"."placed_binding_cardinality_node", "__qti"."placed_choice", "__qti_queries"."placed_choice_or_hottext", "__qti_queries"."placed_choice_space_name", "__qti"."placed_expression", "__qti_queries"."placed_expression_node", "__qti_queries"."placed_expression_site", "__qti_queries"."placed_filter", "__qti"."placed_hottext", "__qti"."placed_id", "__qti"."placed_idref", "__qti_queries"."placed_include_path", "__qti"."placed_math_rank", "__qti_queries"."placed_math_rank_node", "__qti_queries"."placed_math_rank_step", "__qti_queries"."placed_reference", "__qti_queries"."placed_reference_site", "__qti_queries"."placed_share_ranks", "__qti"."placed_share_target", "__qti_queries"."placed_single_binding_most", "__qti_queries"."placed_single_response_gap", "__qti_queries"."placed_test_reference", "__qti_queries"."placed_variable_base", "__qti_queries"."placed_variable_cardinality", "__qti_queries"."placed_variable_declaration", "__qti"."placed_variable_ref", "__qti_queries"."placed_variable_ref_declaration", "__qti_views"."placed_variable_ref_node", "__qti_queries"."placed_weighted_variable", "__qti_queries"."pointer_parse", "__qti_queries"."prefixed_declaration", "__qti_queries"."prefixed_map_response", "__qti_queries"."prefixed_map_response_point", "__qti_queries"."printed_integer_base_type", "__qti_queries"."printed_integer_cardinality", "__qti"."printed_variable_ref", "__qti"."processing", "__qti_queries"."processing_node", "__qti_queries"."quotation_end", "__qti_queries"."read_include", "__qti_views"."record_node", "__qti_queries"."record_set_value", "__qti_queries"."referable_name", "__qti"."reference", "__qti_queries"."reference_lexical", "__qti"."reference_path", "__qti"."referring_document", "__qti_queries"."required_parts", "__qti_queries"."required_ssml_property", "__qti_queries"."requirement_met", "__qti_queries"."resolved_branch_rule", "__qti"."resource_document", "__qti_queries"."resource_file_document", "__qti_queries"."resource_file_outside", "__qti_queries"."resource_file_path", "__qti"."resource_href", "__qti"."resource_href_outside", "__qti"."resource_href_path", "__qti_queries"."rooted_declaration", "__qti_queries"."scope_duration_read", "__qti_queries"."scope_node", "__qti_queries"."scoped_dir", "__qti"."sd_decl", "__qti_queries"."section_replacement", "__qti_queries"."section_selection", "__qti_queries"."section_shuffle", "__qti_queries"."selection_without_replacement", "__qti_queries"."session_control", "__qti_queries"."set_cardinality", "__qti_queries"."set_field_name", "__qti"."share_fragment", "__qti_queries"."share_fragment_value", "__qti_queries"."share_ranks", "__qti_queries"."share_source", "__qti"."share_target", "__qti_queries"."single_binding_most", "__qti_queries"."single_response_gap", "__qti"."site", "__qti"."site_path", "__qti"."site_target", "__qti_queries"."slider_bounds", "__qti_queries"."sole_reading", "__qti"."srcset", "__qti"."srcset_candidate", "__qti_queries"."srcset_form", "__qti"."ssml_scope", "__qti_queries"."ssml_scope_node", "__qti_views"."ssml_value", "__qti_queries"."stimulus_ref", "__qti_queries"."table_header", "__qti_queries"."template_processing", "__qti"."template_ref", "__qti_queries"."template_ref_base_type", "__qti_queries"."template_ref_cardinality", "__qti_queries"."test_identifier_bytes", "__qti_queries"."test_member", "__qti_queries"."test_part", "__qti_queries"."test_reading", "__qti_queries"."test_root", "__qti"."text_idref", "__qti"."text_reference", "__qti"."text_reference_path", "__qti_queries"."text_reference_string_value", "__qti_queries"."tolerance_token", "__qti_queries"."trimmed_mark", "__qti_views"."typed_declaration_name", "__qti_queries"."typed_href", "__qti_queries"."typed_path", "__qti_queries"."typed_value_text", "__qti_queries"."unassembled_reference", "__qti_queries"."unclaimed_name", "__qti_queries"."unknown_operand_base", "__qti_queries"."unknown_tail_base", "__qti_queries"."unplaced_include", "__qti_queries"."unread_type_href", "__qti_queries"."untargeted_item_ref", "__qti_queries"."untyped_unweighted", "__qti_queries"."untyped_weighted", "__qti_queries"."unweighted_read", "__qti_queries"."usage_value_base_type", "__qti_queries"."variable_mapping", "__qti"."variable_ref", "__qti_views"."variable_ref_node", "__qti_queries"."weight_value", "__qti_queries"."weighted_base_type", "__qti_queries"."weighted_read", "__qti_queries"."weighted_variable", "__qti"."xml_decl" TO :"qti_queries__author";
 
 GRANT SELECT, INSERT ON TABLE "qti"."assembled_document" TO :"qti_queries__author";
 
@@ -1493,8 +1481,6 @@ GRANT SELECT, INSERT ON TABLE "qti"."media" TO :"qti_queries__author";
 
 GRANT SELECT, INSERT ON TABLE "qti"."most_count" TO :"qti_queries__author";
 
-GRANT SELECT, INSERT ON TABLE "qti"."named" TO :"qti_queries__author";
-
 GRANT SELECT, INSERT ON TABLE "qti"."namespace" TO :"qti_queries__author";
 
 GRANT SELECT, INSERT ON TABLE "qti"."node" TO :"qti_queries__author";
@@ -1569,8 +1555,6 @@ GRANT SELECT, INSERT ON TABLE "qti"."srcset_candidate" TO :"qti_queries__author"
 
 GRANT SELECT, INSERT ON TABLE "qti"."ssml_scope" TO :"qti_queries__author";
 
-GRANT SELECT, INSERT ON TABLE "qti"."stimulus_ref" TO :"qti_queries__author";
-
 GRANT SELECT, INSERT ON TABLE "qti"."template_ref" TO :"qti_queries__author";
 
 GRANT SELECT, INSERT ON TABLE "qti"."text_idref" TO :"qti_queries__author";
@@ -1592,7 +1576,7 @@ GRANT EXECUTE ON FUNCTION "qti"."__constant_6tq4po7nw6"(), "qti"."__constant_gyc
 SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
 GRANT TEMPORARY ON DATABASE :"DBNAME" TO :"qti_queries__author";
 
-GRANT EXECUTE ON FUNCTION "qti"."__stand_assembled_document_hwwdv6cnpm"(), "qti"."__stand_attribute_ibvutlmrai"(), "qti"."__stand_binding_name_ye63gc6vro"(), "qti"."__stand_bound_variable_7vtgjbh6hv"(), "qti"."__stand_candidate_path_qhg7xli4wt"(), "qti"."__stand_catalog_scope_vudqbkxslz"(), "qti"."__stand_cell_leaf_ptjwgogbl7"(), "qti"."__stand_choice_xzzdvjuvsd"(), "qti"."__stand_choice_interaction_c645kfugmv"(), "qti"."__stand_comment_3l7okcxyxf"(), "qti"."__stand_context_ref_ujo5dooa7f"(), "qti"."__stand_count_bound_2z6orlcix6"(), "qti"."__stand_data_ssml_k52kzmf2vn"(), "qti"."__stand_data_ssml_member_2xkysqbugo"(), "qti"."__stand_data_ssml_property_6yi5in6iis"(), "qti"."__stand_doctype_gj2wct2uyg"(), "qti"."__stand_document_pondgr3rqo"(), "qti"."__stand_document_id_633p5hpydz"(), "qti"."__stand_element_type_7tgopoucgl"(), "qti"."__stand_entry_pmmpk3imf3"(), "qti"."__stand_expression_u7lcjyvsn7"(), "qti"."__stand_feedback_ref_d7224uniti"(), "qti"."__stand_file_tcw2ukyhyi"(), "qti"."__stand_file_outside_lhyrdnu5ai"(), "qti"."__stand_file_path_7r6oexjmsr"(), "qti"."__stand_fragment_context_ref_h4natgpneo"(), "qti"."__stand_fragment_feedback_ref_gojudisgmf"(), "qti"."__stand_fragment_printed_ref_g5dbleutzc"(), "qti"."__stand_fragment_scope_2oggx422cm"(), "qti"."__stand_fragment_template_ref_mqrpgto2fj"(), "qti"."__stand_hottext_apulsizq3w"(), "qti"."__stand_identity_text_b52n3op6xe"(), "qti"."__stand_idref_aho5h2elqy"(), "qti"."__stand_idref_target_jjhutks3nm"(), "qti"."__stand_inclusion_km3rxqqunr"(), "qti"."__stand_instance_fxskpasuzx"(), "qti"."__stand_interaction_3potcpsocf"(), "qti"."__stand_interaction_attribute_wmzckdz5tm"(), "qti"."__stand_item_ref_document_i66s3vh6ga"(), "qti"."__stand_item_ref_href_jrjueitx27"(), "qti"."__stand_label_use_o4brmrb7aq"(), "qti"."__stand_least_count_ya6wrr6a3v"(), "qti"."__stand_link_reading_uenjcz5dvs"(), "qti"."__stand_literal_tiziliumbt"(), "qti"."__stand_literal_typed_2ilx4mlegz"(), "qti"."__stand_math_action_f5wwzdrvm5"(), "qti"."__stand_math_align_group_6xltg6lxo2"(), "qti"."__stand_math_align_scope_u2bech2ml5"(), "qti"."__stand_math_cell_7pwv53nkxm"(), "qti"."__stand_math_cn_d6ecu3zp5g"(), "qti"."__stand_math_rank_nqeqnb4u7t"(), "qti"."__stand_media_5bf42f2xah"(), "qti"."__stand_most_count_2kgjd3owwn"(), "qti"."__stand_named_rt75iqktd4"(), "qti"."__stand_node_ufvsoeyzmq"(), "qti"."__stand_numbered_reading_em4eroit7v"(), "qti"."__stand_open_attribute_kus4ehgwz4"(), "qti"."__stand_open_element_name_yc423a5h3x"(), "qti"."__stand_open_element_type_ntz3lqtaqc"(), "qti"."__stand_pci_module_form_yzlgznmelb"(), "qti"."__stand_pi_xg74jk6xwy"(), "qti"."__stand_placed_binding_rbegxbfbcg"(), "qti"."__stand_placed_choice_54ymy46b3e"(), "qti"."__stand_placed_expression_eajdtujnrh"(), "qti"."__stand_placed_hottext_donabbhxss"(), "qti"."__stand_placed_id_kbkipg3veh"(), "qti"."__stand_placed_idref_64inmhwtyc"(), "qti"."__stand_placed_math_rank_5572svkpcq"(), "qti"."__stand_placed_share_target_bt6g4coqwv"(), "qti"."__stand_placed_variable_ref_m4ro6tg5kc"(), "qti"."__stand_printed_variable_ref_e7jd2rdh3z"(), "qti"."__stand_processing_fc2mn4yln3"(), "qti"."__stand_reference_5zvivb5s2f"(), "qti"."__stand_reference_path_wo5g5edty7"(), "qti"."__stand_resource_document_j6gjtwm5zs"(), "qti"."__stand_resource_href_m3jxi2ub6r"(), "qti"."__stand_resource_href_outside_h5ayb4ywy5"(), "qti"."__stand_resource_href_path_cetda5wlcb"(), "qti"."__stand_share_fragment_vlshgysorq"(), "qti"."__stand_share_target_uodbsrbtr7"(), "qti"."__stand_site_tjfl6cjoct"(), "qti"."__stand_site_path_5texh73t5e"(), "qti"."__stand_site_target_7dcfpspkwp"(), "qti"."__stand_srcset_rftu4ffapo"(), "qti"."__stand_srcset_candidate_rjuo7n5ahk"(), "qti"."__stand_ssml_scope_qlkcnlkody"(), "qti"."__stand_stimulus_ref_3r7jqd3al5"(), "qti"."__stand_template_ref_5rw7gnm6ga"(), "qti"."__stand_text_reference_xbgifadnt4"(), "qti"."__stand_text_reference_path_ijtliptx3w"(), "qti"."__stand_variable_ref_htgoqewgip"() TO :"qti_queries__author";
+GRANT EXECUTE ON FUNCTION "qti"."__stand_assembled_document_hwwdv6cnpm"(), "qti"."__stand_attribute_ibvutlmrai"(), "qti"."__stand_binding_name_ye63gc6vro"(), "qti"."__stand_bound_variable_7vtgjbh6hv"(), "qti"."__stand_candidate_path_qhg7xli4wt"(), "qti"."__stand_catalog_scope_vudqbkxslz"(), "qti"."__stand_cell_leaf_ptjwgogbl7"(), "qti"."__stand_choice_xzzdvjuvsd"(), "qti"."__stand_choice_interaction_c645kfugmv"(), "qti"."__stand_comment_3l7okcxyxf"(), "qti"."__stand_context_ref_ujo5dooa7f"(), "qti"."__stand_count_bound_2z6orlcix6"(), "qti"."__stand_data_ssml_k52kzmf2vn"(), "qti"."__stand_data_ssml_member_2xkysqbugo"(), "qti"."__stand_data_ssml_property_6yi5in6iis"(), "qti"."__stand_doctype_gj2wct2uyg"(), "qti"."__stand_document_pondgr3rqo"(), "qti"."__stand_document_id_633p5hpydz"(), "qti"."__stand_element_type_7tgopoucgl"(), "qti"."__stand_entry_pmmpk3imf3"(), "qti"."__stand_expression_u7lcjyvsn7"(), "qti"."__stand_feedback_ref_d7224uniti"(), "qti"."__stand_file_tcw2ukyhyi"(), "qti"."__stand_file_outside_lhyrdnu5ai"(), "qti"."__stand_file_path_7r6oexjmsr"(), "qti"."__stand_fragment_context_ref_h4natgpneo"(), "qti"."__stand_fragment_feedback_ref_gojudisgmf"(), "qti"."__stand_fragment_printed_ref_g5dbleutzc"(), "qti"."__stand_fragment_scope_2oggx422cm"(), "qti"."__stand_fragment_template_ref_mqrpgto2fj"(), "qti"."__stand_hottext_apulsizq3w"(), "qti"."__stand_identity_text_b52n3op6xe"(), "qti"."__stand_idref_aho5h2elqy"(), "qti"."__stand_idref_target_jjhutks3nm"(), "qti"."__stand_inclusion_km3rxqqunr"(), "qti"."__stand_instance_fxskpasuzx"(), "qti"."__stand_interaction_3potcpsocf"(), "qti"."__stand_interaction_attribute_wmzckdz5tm"(), "qti"."__stand_item_ref_document_i66s3vh6ga"(), "qti"."__stand_item_ref_href_jrjueitx27"(), "qti"."__stand_label_use_o4brmrb7aq"(), "qti"."__stand_least_count_ya6wrr6a3v"(), "qti"."__stand_link_reading_uenjcz5dvs"(), "qti"."__stand_literal_tiziliumbt"(), "qti"."__stand_literal_typed_2ilx4mlegz"(), "qti"."__stand_math_action_f5wwzdrvm5"(), "qti"."__stand_math_align_group_6xltg6lxo2"(), "qti"."__stand_math_align_scope_u2bech2ml5"(), "qti"."__stand_math_cell_7pwv53nkxm"(), "qti"."__stand_math_cn_d6ecu3zp5g"(), "qti"."__stand_math_rank_nqeqnb4u7t"(), "qti"."__stand_media_5bf42f2xah"(), "qti"."__stand_most_count_2kgjd3owwn"(), "qti"."__stand_node_ufvsoeyzmq"(), "qti"."__stand_numbered_reading_em4eroit7v"(), "qti"."__stand_open_attribute_kus4ehgwz4"(), "qti"."__stand_open_element_name_yc423a5h3x"(), "qti"."__stand_open_element_type_ntz3lqtaqc"(), "qti"."__stand_pci_module_form_yzlgznmelb"(), "qti"."__stand_pi_xg74jk6xwy"(), "qti"."__stand_placed_binding_rbegxbfbcg"(), "qti"."__stand_placed_choice_54ymy46b3e"(), "qti"."__stand_placed_expression_eajdtujnrh"(), "qti"."__stand_placed_hottext_donabbhxss"(), "qti"."__stand_placed_id_kbkipg3veh"(), "qti"."__stand_placed_idref_64inmhwtyc"(), "qti"."__stand_placed_math_rank_5572svkpcq"(), "qti"."__stand_placed_share_target_bt6g4coqwv"(), "qti"."__stand_placed_variable_ref_m4ro6tg5kc"(), "qti"."__stand_printed_variable_ref_e7jd2rdh3z"(), "qti"."__stand_processing_fc2mn4yln3"(), "qti"."__stand_reference_5zvivb5s2f"(), "qti"."__stand_reference_path_wo5g5edty7"(), "qti"."__stand_resource_document_j6gjtwm5zs"(), "qti"."__stand_resource_href_m3jxi2ub6r"(), "qti"."__stand_resource_href_outside_h5ayb4ywy5"(), "qti"."__stand_resource_href_path_cetda5wlcb"(), "qti"."__stand_share_fragment_vlshgysorq"(), "qti"."__stand_share_target_uodbsrbtr7"(), "qti"."__stand_site_tjfl6cjoct"(), "qti"."__stand_site_path_5texh73t5e"(), "qti"."__stand_site_target_7dcfpspkwp"(), "qti"."__stand_srcset_rftu4ffapo"(), "qti"."__stand_srcset_candidate_rjuo7n5ahk"(), "qti"."__stand_ssml_scope_qlkcnlkody"(), "qti"."__stand_template_ref_5rw7gnm6ga"(), "qti"."__stand_text_reference_xbgifadnt4"(), "qti"."__stand_text_reference_path_ijtliptx3w"(), "qti"."__stand_variable_ref_htgoqewgip"() TO :"qti_queries__author";
 
 SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
 GRANT USAGE ON SCHEMA "qti" TO :"qti_queries__author_app";
@@ -1625,7 +1609,7 @@ ALTER ROLE :"qti_queries__author_app" SET plan_cache_mode = 'force_generic_plan'
 SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
 REVOKE ALL ON SCHEMA "qti", "qti_views", "qti_queries", "__qti_queries", "__qti", "__qti_views" FROM PUBLIC;
 
-REVOKE ALL ON TABLE "qti"."assembled_document", "qti"."attribute", "qti"."attribute_entity", "qti"."binding_name", "qti"."bound_variable", "qti"."candidate_path", "qti"."catalog_scope", "qti"."cell_leaf", "qti"."choice", "qti"."choice_interaction", "qti"."cn_part_text", "qti"."comment", "qti"."context_ref", "qti"."count_bound", "qti"."data_ssml", "qti"."data_ssml_member", "qti"."data_ssml_property", "qti"."doctype", "qti"."document", "qti"."document_id", "qti"."element_type", "qti"."encoding_decl", "qti"."entry", "qti"."expression", "qti"."feedback_ref", "qti"."file", "qti"."file_outside", "qti"."file_path", "qti"."fragment_context_name", "qti"."fragment_context_ref", "qti"."fragment_feedback_name", "qti"."fragment_feedback_ref", "qti"."fragment_printed_name", "qti"."fragment_printed_ref", "qti"."fragment_scope", "qti"."fragment_template_name", "qti"."fragment_template_ref", "qti"."hottext", "qti"."identity_text", "qti"."idref", "qti"."idref_target", "qti"."inclusion", "qti"."instance", "qti"."interaction", "qti"."interaction_attribute", "qti"."item_mode", "qti"."item_ref_document", "qti"."item_ref_href", "qti"."label_use", "qti"."least_count", "qti"."link_reading", "qti"."literal", "qti"."literal_typed", "qti"."math_action", "qti"."math_align_group", "qti"."math_align_scope", "qti"."math_cell", "qti"."math_cn", "qti"."math_rank", "qti"."media", "qti"."most_count", "qti"."named", "qti"."namespace", "qti"."node", "qti"."numbered_reading", "qti"."open_attribute", "qti"."open_attribute_entity", "qti"."open_element_name", "qti"."open_element_type", "qti"."package", "qti"."pci_module_form", "qti"."pi", "qti"."placed_binding", "qti"."placed_choice", "qti"."placed_expression", "qti"."placed_hottext", "qti"."placed_id", "qti"."placed_idref", "qti"."placed_math_rank", "qti"."placed_share_target", "qti"."placed_variable_ref", "qti"."printed_variable_ref", "qti"."processing", "qti"."reference", "qti"."reference_path", "qti"."referring_document", "qti"."resource_document", "qti"."resource_href", "qti"."resource_href_outside", "qti"."resource_href_path", "qti"."sd_decl", "qti"."share_fragment", "qti"."share_target", "qti"."site", "qti"."site_path", "qti"."site_target", "qti"."srcset", "qti"."srcset_candidate", "qti"."ssml_scope", "qti"."stimulus_ref", "qti"."template_ref", "qti"."text_idref", "qti"."text_reference", "qti"."text_reference_path", "qti"."variable_ref", "qti"."xml_decl", "__qti_queries"."anchored_id", "__qti_queries"."anchored_name", "__qti_queries"."apply_argument", "__qti_queries"."apply_argument_pair", "__qti_queries"."area_mapping_base_type", "__qti_queries"."area_mapping_cardinality", "__qti_queries"."aria_bounds", "__qti_queries"."arity_floor", "__qti_queries"."assembled_catalog", "__qti"."assembled_document", "__qti_queries"."assembled_id", "__qti_queries"."assembled_name", "__qti_queries"."assembled_replaceable", "__qti"."attribute", "__qti"."attribute_entity", "__qti_queries"."bank_member", "__qti_queries"."base_type_cardinality", "__qti_queries"."binary_math_operator", "__qti_queries"."binding_base_type_node", "__qti_queries"."binding_cardinality_node", "__qti"."binding_name", "__qti_queries"."bound_range", "__qti"."bound_variable", "__qti_queries"."bounded_selection", "__qti_queries"."branch_resolution", "__qti"."candidate_path", "__qti_views"."catalog_id", "__qti"."catalog_scope", "__qti_queries"."catalog_scope_node", "__qti_queries"."cell_child", "__qti"."cell_leaf", "__qti_queries"."cell_leaf_node", "__qti_views"."cell_table", "__qti_queries"."cell_token", "__qti"."choice", "__qti"."choice_interaction", "__qti_queries"."choice_node", "__qti_queries"."choice_or_hottext", "__qti_queries"."choice_space_name", "__qti_queries"."cn_count", "__qti"."cn_part_text", "__qti"."comment", "__qti"."context_ref", "__qti_queries"."copied_id", "__qti"."count_bound", "__qti_queries"."count_bound_node", "__qti"."data_ssml", "__qti"."data_ssml_member", "__qti"."data_ssml_property", "__qti_views"."declaration_base_type", "__qti_views"."declaration_cardinality", "__qti_views"."declaration_name", "__qti_queries"."declaration_table", "__qti_views"."declared_identifier_text", "__qti_queries"."declared_placement", "__qti_queries"."deliverable_test", "__qti_queries"."dependency", "__qti_queries"."dependency_resolved", "__qti_queries"."described_assembled_lang", "__qti_queries"."described_lang", "__qti"."doctype", "__qti"."document", "__qti"."document_id", "__qti"."element_type", "__qti"."encoding_decl", "__qti"."entry", "__qti_queries"."entry_file_target", "__qti"."expression", "__qti_queries"."expression_attribute", "__qti_queries"."expression_node", "__qti_queries"."expression_operand", "__qti"."feedback_ref", "__qti_queries"."feedback_ref_base_type", "__qti_queries"."feedback_ref_cardinality", "__qti_queries"."field_value_text", "__qti"."file", "__qti"."file_outside", "__qti"."file_path", "__qti_queries"."filtered_section", "__qti_queries"."forbidden_resource_type", "__qti_queries"."forward_branch_rule", "__qti"."fragment_context_name", "__qti"."fragment_context_ref", "__qti"."fragment_feedback_name", "__qti"."fragment_feedback_ref", "__qti"."fragment_printed_name", "__qti"."fragment_printed_ref", "__qti"."fragment_scope", "__qti"."fragment_template_name", "__qti"."fragment_template_ref", "__qti_queries"."free_mapping_target", "__qti_queries"."head_document", "__qti_queries"."head_qualifier_pair", "__qti_views"."header_token", "__qti_queries"."held_type", "__qti_queries"."hotspot_node", "__qti"."hottext", "__qti_queries"."hottext_node", "__qti_queries"."id_binding", "__qti_views"."id_value", "__qti"."identity_text", "__qti_queries"."identity_text_node", "__qti"."idref", "__qti"."idref_target", "__qti"."inclusion", "__qti"."instance", "__qti_queries"."instance_document", "__qti_queries"."integer_aggregate", "__qti"."interaction", "__qti"."interaction_attribute", "__qti_queries"."interaction_node", "__qti_queries"."interpolated_lookup", "__qti_queries"."item_mapping", "__qti"."item_mode", "__qti_queries"."item_read", "__qti_queries"."item_ref_category", "__qti"."item_ref_document", "__qti"."item_ref_href", "__qti_queries"."item_ref_section", "__qti_queries"."item_ref_table", "__qti_queries"."item_ref_target", "__qti_queries"."item_scoped_reading", "__qti_queries"."item_template_default", "__qti_queries"."judged_placed_idref", "__qti_queries"."known_operand_base", "__qti_queries"."known_operand_cardinality", "__qti"."label_use", "__qti_views"."lang_value", "__qti_queries"."late_submission", "__qti_queries"."least_choice_bound", "__qti"."least_count", "__qti_queries"."least_count_node", "__qti_queries"."least_one_apply", "__qti_queries"."least_two_apply", "__qti"."link_reading", "__qti_queries"."link_scope", "__qti_queries"."link_spelling", "__qti_queries"."listed_identifier", "__qti_queries"."listed_lang", "__qti_queries"."listed_title", "__qti"."literal", "__qti"."literal_typed", "__qti_views"."located_template", "__qti_queries"."lookup_table_cardinality", "__qti_views"."lookup_value", "__qti_queries"."lookup_value_type", "__qti_views"."map_key", "__qti_queries"."map_key_type", "__qti_queries"."mapped_response_declaration", "__qti_queries"."mapping_base_type", "__qti_queries"."mapping_cardinality", "__qti_queries"."mastery_ceiling", "__qti_queries"."mastery_floor", "__qti_views"."mastery_value", "__qti_queries"."matched_identifier", "__qti_queries"."matched_title", "__qti"."math_action", "__qti_queries"."math_action_node", "__qti"."math_align_group", "__qti"."math_align_scope", "__qti"."math_cell", "__qti"."math_cn", "__qti_queries"."math_operand", "__qti"."math_rank", "__qti_queries"."math_rank_node", "__qti_queries"."math_rank_step", "__qti_queries"."max_attempts", "__qti_queries"."max_time", "__qti"."media", "__qti_queries"."min_time", "__qti_queries"."most_choice_bound", "__qti"."most_count", "__qti_queries"."most_count_node", "__qti_queries"."most_one_argument", "__qti_queries"."most_two_argument_pair", "__qti"."named", "__qti_views"."named_declaration", "__qti_queries"."named_item_ref", "__qti"."namespace", "__qti"."node", "__qti_queries"."non_container_strings", "__qti_views"."normal_maximum", "__qti_views"."normal_minimum", "__qti"."numbered_reading", "__qti_queries"."numbered_spelling", "__qti_queries"."numbered_target", "__qti_queries"."object_identifier", "__qti_queries"."one_tail_cardinality", "__qti"."open_attribute", "__qti"."open_attribute_entity", "__qti"."open_element_name", "__qti"."open_element_type", "__qti_queries"."open_name_node", "__qti_queries"."open_name_under_foreign", "__qti_queries"."open_type_node", "__qti_queries"."open_type_under_foreign", "__qti_queries"."operand_of", "__qti_queries"."other_vocabulary_type", "__qti"."package", "__qti_queries"."packaged_template_default", "__qti_queries"."pattern_text", "__qti"."pci_module_form", "__qti"."pi", "__qti"."placed_binding", "__qti_queries"."placed_binding_base_type_node", "__qti_queries"."placed_binding_cardinality_node", "__qti"."placed_choice", "__qti_queries"."placed_choice_or_hottext", "__qti_queries"."placed_choice_space_name", "__qti"."placed_expression", "__qti_queries"."placed_expression_node", "__qti_queries"."placed_expression_site", "__qti_queries"."placed_filter", "__qti"."placed_hottext", "__qti"."placed_id", "__qti"."placed_idref", "__qti_queries"."placed_include_path", "__qti"."placed_math_rank", "__qti_queries"."placed_math_rank_node", "__qti_queries"."placed_math_rank_step", "__qti_queries"."placed_reference", "__qti_queries"."placed_reference_site", "__qti_queries"."placed_share_ranks", "__qti"."placed_share_target", "__qti_queries"."placed_single_binding_most", "__qti_queries"."placed_single_response_gap", "__qti_queries"."placed_test_reference", "__qti_queries"."placed_variable_base", "__qti_queries"."placed_variable_cardinality", "__qti_queries"."placed_variable_declaration", "__qti"."placed_variable_ref", "__qti_queries"."placed_variable_ref_declaration", "__qti_views"."placed_variable_ref_node", "__qti_queries"."placed_weighted_variable", "__qti_queries"."pointer_parse", "__qti_queries"."prefixed_declaration", "__qti_queries"."prefixed_map_response", "__qti_queries"."prefixed_map_response_point", "__qti_queries"."printed_integer_base_type", "__qti_queries"."printed_integer_cardinality", "__qti"."printed_variable_ref", "__qti"."processing", "__qti_queries"."processing_node", "__qti_queries"."quotation_end", "__qti_queries"."read_include", "__qti_views"."record_node", "__qti_queries"."record_set_value", "__qti_queries"."referable_name", "__qti"."reference", "__qti_queries"."reference_lexical", "__qti"."reference_path", "__qti"."referring_document", "__qti_queries"."required_parts", "__qti_queries"."required_ssml_property", "__qti_queries"."requirement_met", "__qti_queries"."resolved_branch_rule", "__qti"."resource_document", "__qti_queries"."resource_file_document", "__qti_queries"."resource_file_outside", "__qti_queries"."resource_file_path", "__qti"."resource_href", "__qti"."resource_href_outside", "__qti"."resource_href_path", "__qti_queries"."rooted_declaration", "__qti_queries"."scope_duration_read", "__qti_queries"."scope_node", "__qti_queries"."scoped_dir", "__qti"."sd_decl", "__qti_queries"."section_replacement", "__qti_queries"."section_selection", "__qti_queries"."section_shuffle", "__qti_queries"."selection_without_replacement", "__qti_queries"."session_control", "__qti_queries"."set_cardinality", "__qti_queries"."set_field_name", "__qti"."share_fragment", "__qti_queries"."share_fragment_value", "__qti_queries"."share_ranks", "__qti_queries"."share_source", "__qti"."share_target", "__qti_queries"."single_binding_most", "__qti_queries"."single_response_gap", "__qti"."site", "__qti"."site_path", "__qti"."site_target", "__qti_queries"."slider_bounds", "__qti_queries"."sole_reading", "__qti"."srcset", "__qti"."srcset_candidate", "__qti_queries"."srcset_form", "__qti"."ssml_scope", "__qti_queries"."ssml_scope_node", "__qti_views"."ssml_value", "__qti"."stimulus_ref", "__qti_queries"."structure_naming", "__qti_queries"."structure_node", "__qti_queries"."table_header", "__qti_queries"."template_processing", "__qti"."template_ref", "__qti_queries"."template_ref_base_type", "__qti_queries"."template_ref_cardinality", "__qti_queries"."test_identifier", "__qti_queries"."test_identifier_bytes", "__qti_queries"."test_member", "__qti_queries"."test_part", "__qti_queries"."test_reading", "__qti_queries"."test_root", "__qti"."text_idref", "__qti"."text_reference", "__qti"."text_reference_path", "__qti_queries"."text_reference_string_value", "__qti_queries"."tolerance_token", "__qti_queries"."trimmed_mark", "__qti_views"."typed_declaration_name", "__qti_queries"."typed_href", "__qti_queries"."typed_path", "__qti_queries"."typed_value_text", "__qti_queries"."unassembled_reference", "__qti_queries"."unclaimed_name", "__qti_queries"."unknown_operand_base", "__qti_queries"."unknown_tail_base", "__qti_queries"."unplaced_include", "__qti_queries"."unread_type_href", "__qti_queries"."untargeted_item_ref", "__qti_queries"."untyped_unweighted", "__qti_queries"."untyped_weighted", "__qti_queries"."unweighted_read", "__qti_queries"."usage_value_base_type", "__qti_queries"."variable_mapping", "__qti"."variable_ref", "__qti_views"."variable_ref_node", "__qti_queries"."weight_value", "__qti_queries"."weighted_base_type", "__qti_queries"."weighted_read", "__qti_queries"."weighted_variable", "__qti"."xml_decl" FROM PUBLIC;
+REVOKE ALL ON TABLE "qti"."assembled_document", "qti"."attribute", "qti"."attribute_entity", "qti"."binding_name", "qti"."bound_variable", "qti"."candidate_path", "qti"."catalog_scope", "qti"."cell_leaf", "qti"."choice", "qti"."choice_interaction", "qti"."cn_part_text", "qti"."comment", "qti"."context_ref", "qti"."count_bound", "qti"."data_ssml", "qti"."data_ssml_member", "qti"."data_ssml_property", "qti"."doctype", "qti"."document", "qti"."document_id", "qti"."element_type", "qti"."encoding_decl", "qti"."entry", "qti"."expression", "qti"."feedback_ref", "qti"."file", "qti"."file_outside", "qti"."file_path", "qti"."fragment_context_name", "qti"."fragment_context_ref", "qti"."fragment_feedback_name", "qti"."fragment_feedback_ref", "qti"."fragment_printed_name", "qti"."fragment_printed_ref", "qti"."fragment_scope", "qti"."fragment_template_name", "qti"."fragment_template_ref", "qti"."hottext", "qti"."identity_text", "qti"."idref", "qti"."idref_target", "qti"."inclusion", "qti"."instance", "qti"."interaction", "qti"."interaction_attribute", "qti"."item_mode", "qti"."item_ref_document", "qti"."item_ref_href", "qti"."label_use", "qti"."least_count", "qti"."link_reading", "qti"."literal", "qti"."literal_typed", "qti"."math_action", "qti"."math_align_group", "qti"."math_align_scope", "qti"."math_cell", "qti"."math_cn", "qti"."math_rank", "qti"."media", "qti"."most_count", "qti"."namespace", "qti"."node", "qti"."numbered_reading", "qti"."open_attribute", "qti"."open_attribute_entity", "qti"."open_element_name", "qti"."open_element_type", "qti"."package", "qti"."pci_module_form", "qti"."pi", "qti"."placed_binding", "qti"."placed_choice", "qti"."placed_expression", "qti"."placed_hottext", "qti"."placed_id", "qti"."placed_idref", "qti"."placed_math_rank", "qti"."placed_share_target", "qti"."placed_variable_ref", "qti"."printed_variable_ref", "qti"."processing", "qti"."reference", "qti"."reference_path", "qti"."referring_document", "qti"."resource_document", "qti"."resource_href", "qti"."resource_href_outside", "qti"."resource_href_path", "qti"."sd_decl", "qti"."share_fragment", "qti"."share_target", "qti"."site", "qti"."site_path", "qti"."site_target", "qti"."srcset", "qti"."srcset_candidate", "qti"."ssml_scope", "qti"."template_ref", "qti"."text_idref", "qti"."text_reference", "qti"."text_reference_path", "qti"."variable_ref", "qti"."xml_decl", "__qti_queries"."anchored_id", "__qti_queries"."anchored_name", "__qti_queries"."apply_argument", "__qti_queries"."apply_argument_pair", "__qti_queries"."area_mapping_base_type", "__qti_queries"."area_mapping_cardinality", "__qti_queries"."aria_bounds", "__qti_queries"."arity_floor", "__qti_queries"."assembled_catalog", "__qti"."assembled_document", "__qti_queries"."assembled_id", "__qti_queries"."assembled_name", "__qti_queries"."assembled_replaceable", "__qti"."attribute", "__qti"."attribute_entity", "__qti_queries"."bank_member", "__qti_queries"."base_type_cardinality", "__qti_queries"."binary_math_operator", "__qti_queries"."binding_base_type_node", "__qti_queries"."binding_cardinality_node", "__qti"."binding_name", "__qti_queries"."bound_range", "__qti"."bound_variable", "__qti_queries"."bounded_selection", "__qti_queries"."branch_resolution", "__qti"."candidate_path", "__qti_views"."catalog_id", "__qti"."catalog_scope", "__qti_queries"."catalog_scope_node", "__qti_queries"."cell_child", "__qti"."cell_leaf", "__qti_queries"."cell_leaf_node", "__qti_views"."cell_table", "__qti_queries"."cell_token", "__qti"."choice", "__qti"."choice_interaction", "__qti_queries"."choice_node", "__qti_queries"."choice_or_hottext", "__qti_queries"."choice_space_name", "__qti_queries"."cn_count", "__qti"."cn_part_text", "__qti"."comment", "__qti"."context_ref", "__qti_queries"."copied_id", "__qti"."count_bound", "__qti_queries"."count_bound_node", "__qti"."data_ssml", "__qti"."data_ssml_member", "__qti"."data_ssml_property", "__qti_views"."declaration_base_type", "__qti_views"."declaration_cardinality", "__qti_views"."declaration_name", "__qti_queries"."declaration_table", "__qti_views"."declared_identifier_text", "__qti_queries"."declared_placement", "__qti_queries"."deliverable_test", "__qti_queries"."dependency", "__qti_queries"."dependency_resolved", "__qti_queries"."described_assembled_lang", "__qti_queries"."described_lang", "__qti"."doctype", "__qti"."document", "__qti"."document_id", "__qti"."element_type", "__qti"."encoding_decl", "__qti"."entry", "__qti_queries"."entry_file_target", "__qti"."expression", "__qti_queries"."expression_attribute", "__qti_queries"."expression_node", "__qti_queries"."expression_operand", "__qti"."feedback_ref", "__qti_queries"."feedback_ref_base_type", "__qti_queries"."feedback_ref_cardinality", "__qti_queries"."field_value_text", "__qti"."file", "__qti"."file_outside", "__qti"."file_path", "__qti_queries"."filtered_section", "__qti_queries"."forbidden_resource_type", "__qti_queries"."forward_branch_rule", "__qti"."fragment_context_name", "__qti"."fragment_context_ref", "__qti"."fragment_feedback_name", "__qti"."fragment_feedback_ref", "__qti"."fragment_printed_name", "__qti"."fragment_printed_ref", "__qti"."fragment_scope", "__qti"."fragment_template_name", "__qti"."fragment_template_ref", "__qti_queries"."free_mapping_target", "__qti_queries"."head_document", "__qti_queries"."head_qualifier_pair", "__qti_views"."header_token", "__qti_queries"."held_type", "__qti_queries"."hotspot_node", "__qti"."hottext", "__qti_queries"."hottext_node", "__qti_queries"."id_binding", "__qti_views"."id_value", "__qti"."identity_text", "__qti_queries"."identity_text_node", "__qti"."idref", "__qti"."idref_target", "__qti"."inclusion", "__qti"."instance", "__qti_queries"."instance_document", "__qti_queries"."integer_aggregate", "__qti"."interaction", "__qti"."interaction_attribute", "__qti_queries"."interaction_node", "__qti_queries"."interpolated_lookup", "__qti_queries"."item_mapping", "__qti"."item_mode", "__qti_queries"."item_read", "__qti_queries"."item_ref_category", "__qti"."item_ref_document", "__qti"."item_ref_href", "__qti_queries"."item_ref_section", "__qti_queries"."item_ref_table", "__qti_queries"."item_ref_target", "__qti_queries"."item_scoped_reading", "__qti_queries"."item_template_default", "__qti_queries"."judged_placed_idref", "__qti_queries"."known_operand_base", "__qti_queries"."known_operand_cardinality", "__qti"."label_use", "__qti_views"."lang_value", "__qti_queries"."late_submission", "__qti_queries"."least_choice_bound", "__qti"."least_count", "__qti_queries"."least_count_node", "__qti_queries"."least_one_apply", "__qti_queries"."least_two_apply", "__qti"."link_reading", "__qti_queries"."link_scope", "__qti_queries"."link_spelling", "__qti_queries"."listed_identifier", "__qti_queries"."listed_lang", "__qti_queries"."listed_title", "__qti"."literal", "__qti"."literal_typed", "__qti_views"."located_template", "__qti_queries"."lookup_table_cardinality", "__qti_views"."lookup_value", "__qti_queries"."lookup_value_type", "__qti_views"."map_key", "__qti_queries"."map_key_type", "__qti_queries"."mapped_response_declaration", "__qti_queries"."mapping_base_type", "__qti_queries"."mapping_cardinality", "__qti_queries"."mastery_ceiling", "__qti_queries"."mastery_floor", "__qti_views"."mastery_value", "__qti_queries"."matched_identifier", "__qti_queries"."matched_title", "__qti"."math_action", "__qti_queries"."math_action_node", "__qti"."math_align_group", "__qti"."math_align_scope", "__qti"."math_cell", "__qti"."math_cn", "__qti_queries"."math_operand", "__qti"."math_rank", "__qti_queries"."math_rank_node", "__qti_queries"."math_rank_step", "__qti_queries"."max_attempts", "__qti_queries"."max_time", "__qti"."media", "__qti_queries"."min_time", "__qti_queries"."most_choice_bound", "__qti"."most_count", "__qti_queries"."most_count_node", "__qti_queries"."most_one_argument", "__qti_queries"."most_two_argument_pair", "__qti_queries"."named", "__qti_views"."named_declaration", "__qti_queries"."named_item_ref", "__qti"."namespace", "__qti"."node", "__qti_queries"."non_container_strings", "__qti_views"."normal_maximum", "__qti_views"."normal_minimum", "__qti"."numbered_reading", "__qti_queries"."numbered_spelling", "__qti_queries"."numbered_target", "__qti_queries"."object_identifier", "__qti_queries"."one_tail_cardinality", "__qti"."open_attribute", "__qti"."open_attribute_entity", "__qti"."open_element_name", "__qti"."open_element_type", "__qti_queries"."open_name_node", "__qti_queries"."open_name_under_foreign", "__qti_queries"."open_type_node", "__qti_queries"."open_type_under_foreign", "__qti_queries"."operand_of", "__qti_queries"."other_vocabulary_type", "__qti"."package", "__qti_queries"."packaged_template_default", "__qti_queries"."pattern_text", "__qti"."pci_module_form", "__qti"."pi", "__qti"."placed_binding", "__qti_queries"."placed_binding_base_type_node", "__qti_queries"."placed_binding_cardinality_node", "__qti"."placed_choice", "__qti_queries"."placed_choice_or_hottext", "__qti_queries"."placed_choice_space_name", "__qti"."placed_expression", "__qti_queries"."placed_expression_node", "__qti_queries"."placed_expression_site", "__qti_queries"."placed_filter", "__qti"."placed_hottext", "__qti"."placed_id", "__qti"."placed_idref", "__qti_queries"."placed_include_path", "__qti"."placed_math_rank", "__qti_queries"."placed_math_rank_node", "__qti_queries"."placed_math_rank_step", "__qti_queries"."placed_reference", "__qti_queries"."placed_reference_site", "__qti_queries"."placed_share_ranks", "__qti"."placed_share_target", "__qti_queries"."placed_single_binding_most", "__qti_queries"."placed_single_response_gap", "__qti_queries"."placed_test_reference", "__qti_queries"."placed_variable_base", "__qti_queries"."placed_variable_cardinality", "__qti_queries"."placed_variable_declaration", "__qti"."placed_variable_ref", "__qti_queries"."placed_variable_ref_declaration", "__qti_views"."placed_variable_ref_node", "__qti_queries"."placed_weighted_variable", "__qti_queries"."pointer_parse", "__qti_queries"."prefixed_declaration", "__qti_queries"."prefixed_map_response", "__qti_queries"."prefixed_map_response_point", "__qti_queries"."printed_integer_base_type", "__qti_queries"."printed_integer_cardinality", "__qti"."printed_variable_ref", "__qti"."processing", "__qti_queries"."processing_node", "__qti_queries"."quotation_end", "__qti_queries"."read_include", "__qti_views"."record_node", "__qti_queries"."record_set_value", "__qti_queries"."referable_name", "__qti"."reference", "__qti_queries"."reference_lexical", "__qti"."reference_path", "__qti"."referring_document", "__qti_queries"."required_parts", "__qti_queries"."required_ssml_property", "__qti_queries"."requirement_met", "__qti_queries"."resolved_branch_rule", "__qti"."resource_document", "__qti_queries"."resource_file_document", "__qti_queries"."resource_file_outside", "__qti_queries"."resource_file_path", "__qti"."resource_href", "__qti"."resource_href_outside", "__qti"."resource_href_path", "__qti_queries"."rooted_declaration", "__qti_queries"."scope_duration_read", "__qti_queries"."scope_node", "__qti_queries"."scoped_dir", "__qti"."sd_decl", "__qti_queries"."section_replacement", "__qti_queries"."section_selection", "__qti_queries"."section_shuffle", "__qti_queries"."selection_without_replacement", "__qti_queries"."session_control", "__qti_queries"."set_cardinality", "__qti_queries"."set_field_name", "__qti"."share_fragment", "__qti_queries"."share_fragment_value", "__qti_queries"."share_ranks", "__qti_queries"."share_source", "__qti"."share_target", "__qti_queries"."single_binding_most", "__qti_queries"."single_response_gap", "__qti"."site", "__qti"."site_path", "__qti"."site_target", "__qti_queries"."slider_bounds", "__qti_queries"."sole_reading", "__qti"."srcset", "__qti"."srcset_candidate", "__qti_queries"."srcset_form", "__qti"."ssml_scope", "__qti_queries"."ssml_scope_node", "__qti_views"."ssml_value", "__qti_queries"."stimulus_ref", "__qti_queries"."table_header", "__qti_queries"."template_processing", "__qti"."template_ref", "__qti_queries"."template_ref_base_type", "__qti_queries"."template_ref_cardinality", "__qti_queries"."test_identifier_bytes", "__qti_queries"."test_member", "__qti_queries"."test_part", "__qti_queries"."test_reading", "__qti_queries"."test_root", "__qti"."text_idref", "__qti"."text_reference", "__qti"."text_reference_path", "__qti_queries"."text_reference_string_value", "__qti_queries"."tolerance_token", "__qti_queries"."trimmed_mark", "__qti_views"."typed_declaration_name", "__qti_queries"."typed_href", "__qti_queries"."typed_path", "__qti_queries"."typed_value_text", "__qti_queries"."unassembled_reference", "__qti_queries"."unclaimed_name", "__qti_queries"."unknown_operand_base", "__qti_queries"."unknown_tail_base", "__qti_queries"."unplaced_include", "__qti_queries"."unread_type_href", "__qti_queries"."untargeted_item_ref", "__qti_queries"."untyped_unweighted", "__qti_queries"."untyped_weighted", "__qti_queries"."unweighted_read", "__qti_queries"."usage_value_base_type", "__qti_queries"."variable_mapping", "__qti"."variable_ref", "__qti_views"."variable_ref_node", "__qti_queries"."weight_value", "__qti_queries"."weighted_base_type", "__qti_queries"."weighted_read", "__qti_queries"."weighted_variable", "__qti"."xml_decl" FROM PUBLIC;
 
 REVOKE ALL ON DOMAIN "qti"."__sha256", "qti"."admission_map", "qti"."align_direction", "qti"."align_state", "qti"."attribute_model", "qti"."attribute_name", "qti"."__attribute_name_bits_416_thr6i6sipt", "qti"."attribute_slot", "qti"."__attribute_slot_bits_112_aecznthxg5", "qti"."base_type", "qti"."bound_facet", "qti"."bound_zero", "qti"."built_in", "qti"."cardinality", "qti"."cn_base", "qti"."cn_part", "qti"."cn_part_form", "qti"."cn_type", "qti"."content_model", "qti"."declaration_kind", "qti"."document_type", "qti"."domain_primitive", "qti"."entry_kind", "qti"."flag", "qti"."__flag_bits_16_llpdtzgaon", "qti"."follow_set", "qti"."governor", "qti"."href_scope", "qti"."identity", "qti"."include_set", "qti"."language", "qti"."navigation_mode", "qti"."node_kind", "qti"."__node_kind_bits_648_lh43fw4nuo", "qti"."position", "qti"."__position_bits_312_cnr3fptmz4", "qti"."reference_form", "qti"."reference_resolution", "qti"."reference_spelling", "qti"."resource_type", "qti"."shared_model", "qti"."submission_mode", "qti"."symbol_set", "qti"."type_name", "qti"."unplaced_cause", "qti"."use", "qti"."value_base", "qti"."__value_base_bits_16_7t6pwwxbsh", "qti"."value_cardinality", "qti"."__value_cardinality_bits_8_mma4mwhphy", "qti"."value_domain", "qti"."white_space", "qti"."xml_standalone", "qti"."__text_aqc6inemva", "qti"."__text_tn2inwix7f", "qti"."__text_c6iptmtj2x", "qti"."__text_phcitidkqs", "qti"."__text_xj3zno7u3h", "qti"."__text_r2monji6i2", "qti"."__text_7j6kgluyjp", "qti"."__text_l7nqeazg5h", "qti"."__text_xey6ryorh5", "qti"."__text_7dfilirtp3", "qti"."__text_tfkvgtjblt", "qti"."__text_sac6h6c6eh", "qti"."__text_nhrekaddjj", "qti"."__text_zij47sgley", "qti"."__text_gke7uypkov", "qti"."__text_gysgx5gkhi", "qti"."__text_dtweupoh47", "qti"."__text_lecej62lgl", "qti"."__text_iyotu5swho", "qti"."__text_kgtzfmq7x6", "qti"."__text_23rzixl3a2", "qti"."__text_3adwbksayk", "qti"."__text_k5kwygzatl", "qti"."__text_b6ykamoeho", "qti"."__text_4s4od7s5or", "qti"."__text_netnsfkgs7", "qti"."__text_3dlgl63rv6", "qti"."__text_aezrarw5qb", "qti"."__text_mzulxrnk4x", "qti"."__text_7nkeqry66t", "qti"."__text_3yyv7z62gr", "qti"."__text_r2kdc4r77d", "qti"."__text_i4qty2ywff", "qti"."__domain_gfw43vigph", "qti"."__param_package_5kbmtohnug", "qti"."__param_path_bcrdrv5any" FROM PUBLIC;
 
@@ -2675,10 +2659,6 @@ COMMENT ON CONSTRAINT "__media_pk_scp4yymok4" ON "qti"."media" IS 'primary key o
 
 COMMENT ON CONSTRAINT "__most_count_pk_dueqkg2jsm" ON "qti"."most_count" IS 'primary key of MostCount';
 
-COMMENT ON CONSTRAINT "__named_pk_7cwq6zir4x" ON "qti"."named" IS 'primary key of Named';
-
-COMMENT ON CONSTRAINT "__named_key_package_path_identifier_sqdhzpunew" ON "qti"."named" IS 'key Named(package, path, identifier)';
-
 COMMENT ON CONSTRAINT "__namespace_pk_bossyr4mgg" ON "qti"."namespace" IS 'primary key of Namespace';
 
 COMMENT ON CONSTRAINT "__namespace_key_package_path_start_prefix_digest_yfyt5tqgoi" ON "qti"."namespace" IS 'key Namespace(package, path, start, prefixDigest)';
@@ -2820,10 +2800,6 @@ COMMENT ON CONSTRAINT "__srcset_candidate_key_package_path_start_at_pieces_pchzu
 COMMENT ON CONSTRAINT "__srcset_candidate_check_srcset_tokens_concat_fold_2rycw2f5op" ON "qti"."srcset_candidate" IS 'check of SrcsetCandidate for law concat fold over fin(Srcset, tokens) of SrcsetCandidate(package, path, start, piece, piecesWasDigest, piecesAfterDigest) into Srcset(package, path, start, tokenTextDigest)';
 
 COMMENT ON CONSTRAINT "__ssml_scope_pk_swy2jq3zvy" ON "qti"."ssml_scope" IS 'primary key of SsmlScope';
-
-COMMENT ON CONSTRAINT "__stimulus_ref_pk_kmzmekbnny" ON "qti"."stimulus_ref" IS 'primary key of StimulusRef';
-
-COMMENT ON CONSTRAINT "__stimulus_ref_key_package_path_identifier_vhtin76k3a" ON "qti"."stimulus_ref" IS 'key StimulusRef(package, path, identifier)';
 
 COMMENT ON CONSTRAINT "__template_ref_pk_by3fsxvspr" ON "qti"."template_ref" IS 'primary key of TemplateRef';
 
@@ -3657,8 +3633,6 @@ COMMENT ON CONSTRAINT "__math_rank_fk_package_path_start_z7fxfctmgv" ON "qti"."m
 
 COMMENT ON CONSTRAINT "__most_count_fk_package_path_start_nmmdsz5znz" ON "qti"."most_count" IS 'foreign key MostCount(package, path, start) to CountBound(package, path, start)';
 
-COMMENT ON CONSTRAINT "__named_fk_package_path_eca76rajwv" ON "qti"."named" IS 'foreign key Named(package, path) to AssembledDocument(package, path)';
-
 COMMENT ON CONSTRAINT "__namespace_fk_package_path_start_4tsm66w6qo" ON "qti"."namespace" IS 'foreign key Namespace(package, path, start) to Node(package, path, start)';
 
 COMMENT ON CONSTRAINT "__node_fk_package_path_start_pred_attributes_attrs_yuiaud4slh" ON "qti"."node" IS 'foreign key Node(package, path, start, pred(attributes), attrs) to Attribute(package, path, start, the index of the family Node.attributes, the accumulator after plane 0 of the fold __node_attributes_or_fold_qjtccpaklg over the family Node.attributes)';
@@ -3805,7 +3779,7 @@ COMMENT ON CONSTRAINT "__xml_decl_fk_package_path_ge2web3hon" ON "qti"."xml_decl
 
 COMMENT ON CONSTRAINT "__anchored_id_key_anchor_assembly_id_digest_instance_nguzv6uv3d" ON "qti_queries"."anchored_id" IS 'key AnchoredId(anchor, assembly, idDigest, instance, owner, package)';
 
-COMMENT ON CONSTRAINT "__anchored_name_key_anchor_anchor_document_assembly_wypl534kgx" ON "qti_queries"."anchored_name" IS 'key AnchoredName(anchor, anchorDocument, assembly, identifier, instance, package)';
+COMMENT ON CONSTRAINT "__anchored_name_key_anchor_anchor_document_assembly_5dyoy25avn" ON "qti_queries"."anchored_name" IS 'key AnchoredName(anchor, anchorDocument, assembly, instance, package, start)';
 
 COMMENT ON CONSTRAINT "__apply_argument_key_package_path_start_y725l5db53" ON "qti_queries"."apply_argument" IS 'key ApplyArgument(package, path, start)';
 
@@ -3821,7 +3795,7 @@ COMMENT ON CONSTRAINT "__assembled_name_key_anchor_document_assembly_mgrc5r46uk"
 
 COMMENT ON CONSTRAINT "__assembled_replaceable_key_assembly_instance_5kejusruuh" ON "qti_queries"."assembled_replaceable" IS 'key AssembledReplaceable(assembly, instance, package, path, start)';
 
-COMMENT ON CONSTRAINT "__bank_member_key_bank_identifier_package_wg674ilask" ON "qti_queries"."bank_member" IS 'key BankMember(bank, identifier, package)';
+COMMENT ON CONSTRAINT "__bank_member_key_bank_identifier_item_package_tq76ihx42e" ON "qti_queries"."bank_member" IS 'key BankMember(bank, identifier, item, package)';
 
 COMMENT ON CONSTRAINT "__binary_math_operator_key_package_path_start_k6loqxoxig" ON "qti_queries"."binary_math_operator" IS 'key BinaryMathOperator(package, path, start)';
 
@@ -3863,9 +3837,9 @@ COMMENT ON CONSTRAINT "__expression_node_key_package_path_start_cu66dviubk" ON "
 
 COMMENT ON CONSTRAINT "__expression_operand_key_package_path_start_3fr7qp3usv" ON "qti_queries"."expression_operand" IS 'key ExpressionOperand(package, path, start)';
 
-COMMENT ON CONSTRAINT "__filtered_section_key_assembly_instance_package_nwc7er2lsl" ON "qti_queries"."filtered_section" IS 'key FilteredSection(assembly, instance, package, path, start)';
+COMMENT ON CONSTRAINT "__filtered_section_key_assembly_instance_package_tz4issqggp" ON "qti_queries"."filtered_section" IS 'key FilteredSection(assembly, instance, package, path, section, start)';
 
-COMMENT ON CONSTRAINT "__forward_branch_rule_key_assembly_instance_package_ym7zxvg7jg" ON "qti_queries"."forward_branch_rule" IS 'key ForwardBranchRule(assembly, instance, package, path, start)';
+COMMENT ON CONSTRAINT "__forward_branch_rule_key_assembly_instance_package_rabxe6px4z" ON "qti_queries"."forward_branch_rule" IS 'key ForwardBranchRule(assembly, instance, package, start)';
 
 COMMENT ON CONSTRAINT "__head_document_key_package_path_b7zpp2j6lw" ON "qti_queries"."head_document" IS 'key HeadDocument(package, path)';
 
@@ -3887,7 +3861,7 @@ COMMENT ON CONSTRAINT "__item_mapping_key_package_path_start_u7acwynx4o" ON "qti
 
 COMMENT ON CONSTRAINT "__item_ref_category_key_category_package_path_start_e7norjoh2t" ON "qti_queries"."item_ref_category" IS 'key ItemRefCategory(category, package, path, start)';
 
-COMMENT ON CONSTRAINT "__item_ref_section_key_identifier_package_path_start_hcsz3oauez" ON "qti_queries"."item_ref_section" IS 'key ItemRefSection(identifier, package, path, start)';
+COMMENT ON CONSTRAINT "__item_ref_section_key_package_path_section_start_huuztaszsy" ON "qti_queries"."item_ref_section" IS 'key ItemRefSection(package, path, section, start)';
 
 COMMENT ON CONSTRAINT "__item_ref_target_key_package_path_start_target_type_gwu2piyafu" ON "qti_queries"."item_ref_target" IS 'key ItemRefTarget(package, path, start, target, type)';
 
@@ -3909,7 +3883,7 @@ COMMENT ON CONSTRAINT "__least_one_apply_key_apply_package_path_hg2ygg6vob" ON "
 
 COMMENT ON CONSTRAINT "__least_two_apply_key_apply_package_path_fxsk7ssaiw" ON "qti_queries"."least_two_apply" IS 'key LeastTwoApply(apply, package, path)';
 
-COMMENT ON CONSTRAINT "__link_scope_key_assembly_identifier_instance_ldhzqojp63" ON "qti_queries"."link_scope" IS 'key LinkScope(assembly, identifier, instance, package)';
+COMMENT ON CONSTRAINT "__link_scope_key_assembly_instance_package_start_4xwco3vulq" ON "qti_queries"."link_scope" IS 'key LinkScope(assembly, instance, package, start)';
 
 COMMENT ON CONSTRAINT "__link_spelling_key_assembly_attribute_package_path_ahfuzmjbgt" ON "qti_queries"."link_spelling" IS 'key LinkSpelling(assembly, attribute, package, path, scope, scopeInstance, start)';
 
@@ -3934,6 +3908,8 @@ COMMENT ON CONSTRAINT "__most_count_node_key_package_path_start_cneaysbpij" ON "
 COMMENT ON CONSTRAINT "__most_one_argument_key_package_path_start_yspnq5ijzi" ON "qti_queries"."most_one_argument" IS 'key MostOneArgument(package, path, start)';
 
 COMMENT ON CONSTRAINT "__most_two_argument_pair_key_first_package_path_qotmqqrgvh" ON "qti_queries"."most_two_argument_pair" IS 'key MostTwoArgumentPair(first, package, path, second)';
+
+COMMENT ON CONSTRAINT "__named_key_package_path_start_dvxpjoiqlk" ON "qti_queries"."named" IS 'key Named(package, path, start)';
 
 COMMENT ON CONSTRAINT "__named_item_ref_key_package_path_start_rpsvhtzzq6" ON "qti_queries"."named_item_ref" IS 'key NamedItemRef(package, path, start)';
 
@@ -4029,19 +4005,15 @@ COMMENT ON CONSTRAINT "__srcset_form_key_name_package_path_start_2ofpf7atot" ON 
 
 COMMENT ON CONSTRAINT "__ssml_scope_node_key_package_path_start_3i6utbm3sg" ON "qti_queries"."ssml_scope_node" IS 'key SsmlScopeNode(package, path, start)';
 
-COMMENT ON CONSTRAINT "__structure_naming_key_package_path_start_epsihmqqdp" ON "qti_queries"."structure_naming" IS 'key StructureNaming(package, path, start)';
-
-COMMENT ON CONSTRAINT "__structure_node_key_package_path_start_a32nvrdxyp" ON "qti_queries"."structure_node" IS 'key StructureNode(package, path, start)';
+COMMENT ON CONSTRAINT "__stimulus_ref_key_package_path_start_p7qfa6odb5" ON "qti_queries"."stimulus_ref" IS 'key StimulusRef(package, path, start)';
 
 COMMENT ON CONSTRAINT "__template_processing_key_package_path_value_j74ifurlje" ON "qti_queries"."template_processing" IS 'key TemplateProcessing(package, path, value)';
 
-COMMENT ON CONSTRAINT "__test_identifier_key_package_path_start_q4bvjcpuk7" ON "qti_queries"."test_identifier" IS 'key TestIdentifier(package, path, start)';
-
 COMMENT ON CONSTRAINT "__test_identifier_bytes_key_bytes_package_path_start_tf67is3ylc" ON "qti_queries"."test_identifier_bytes" IS 'key TestIdentifierBytes(bytes, package, path, start)';
 
-COMMENT ON CONSTRAINT "__test_member_key_item_package_part_path_test_i7o2tlxcvu" ON "qti_queries"."test_member" IS 'key TestMember(item, package, part, path, test)';
+COMMENT ON CONSTRAINT "__test_member_key_package_part_path_start_test_6ylsojpor3" ON "qti_queries"."test_member" IS 'key TestMember(package, part, path, start, test)';
 
-COMMENT ON CONSTRAINT "__test_part_key_package_part_path_test_uhgegnzdvp" ON "qti_queries"."test_part" IS 'key TestPart(package, part, path, test)';
+COMMENT ON CONSTRAINT "__test_part_key_package_path_start_test_yibfhzajwv" ON "qti_queries"."test_part" IS 'key TestPart(package, path, start, test)';
 
 COMMENT ON CONSTRAINT "__test_root_key_package_path_start_zzwg2is3f2" ON "qti_queries"."test_root" IS 'key TestRoot(package, path, start)';
 
@@ -4263,21 +4235,7 @@ COMMENT ON CONSTRAINT "__template_ref_base_type_key_attribute_base_type_yntfprkc
 
 COMMENT ON CONSTRAINT "__variable_ref_node_key_attribute_package_path_start_mi3vxa5s2g" ON "qti_views"."variable_ref_node" IS 'key VariableRefNode(attribute, package, path, start)';
 
-COMMENT ON INDEX "qti_queries"."__anchored_name_key_anchor_anchor_document_assembly_5dyoy25avn" IS 'key AnchoredName(anchor, anchorDocument, assembly, instance, package, start)';
-
 COMMENT ON INDEX "qti_queries"."__cell_leaf_node_key_at_cell_package_path_whape5yurb" IS 'key CellLeafNode(at, cell, package, path)';
-
-COMMENT ON INDEX "qti_queries"."__item_ref_section_key_package_path_section_start_huuztaszsy" IS 'key ItemRefSection(package, path, section, start)';
-
-COMMENT ON INDEX "qti_queries"."__link_scope_key_assembly_instance_package_start_4xwco3vulq" IS 'key LinkScope(assembly, instance, package, start)';
-
-COMMENT ON INDEX "qti_queries"."__named_item_ref_key_identifier_package_path_cjipyypodh" IS 'key NamedItemRef(identifier, package, path)';
-
-COMMENT ON INDEX "qti_queries"."__structure_node_key_identifier_package_path_h6erkakzcn" IS 'key StructureNode(identifier, package, path)';
-
-COMMENT ON INDEX "qti_queries"."__test_member_key_package_part_path_start_test_6ylsojpor3" IS 'key TestMember(package, part, path, start, test)';
-
-COMMENT ON INDEX "qti_queries"."__test_part_key_package_path_start_test_yibfhzajwv" IS 'key TestPart(package, path, start, test)';
 
 COMMENT ON INDEX "qti_queries"."__anchored_id_key_package_assembly_anchor_id_digest_ovxililkp7" IS 'key AnchoredId(package, assembly, anchor, idDigest)';
 
@@ -4297,17 +4255,25 @@ COMMENT ON INDEX "qti_queries"."__known_operand_base_key_package_assembly_instan
 
 COMMENT ON INDEX "qti_queries"."__known_operand_cardinality_key_package_assembly_cwegbcqnc3" IS 'key KnownOperandCardinality(package, assembly, instance, path, operator)';
 
+COMMENT ON INDEX "qti_queries"."__max_attempts_key_package_path_scope_y3ptb6lbpk" IS 'key MaxAttempts(package, path, scope)';
+
 COMMENT ON INDEX "qti_queries"."__most_one_argument_key_package_path_apply_4kx4kzif6g" IS 'key MostOneArgument(package, path, apply)';
 
 COMMENT ON INDEX "qti_queries"."__most_two_argument_pair_key_package_path_apply_hwcxt7n3hr" IS 'key MostTwoArgumentPair(package, path, apply)';
+
+COMMENT ON INDEX "qti_queries"."__named_key_package_path_identifier_sqdhzpunew" IS 'key Named(package, path, identifier)';
 
 COMMENT ON INDEX "qti_queries"."__placed_choice_space_name_key_package_assembly_mvkk3vga2a" IS 'key PlacedChoiceSpaceName(package, assembly, identifier)';
 
 COMMENT ON INDEX "qti_queries"."__placed_single_response_gap_key_package_assembly_gpbmkjxrmh" IS 'key PlacedSingleResponseGap(package, assembly, instance, start)';
 
+COMMENT ON INDEX "qti_queries"."__session_control_key_package_path_scope_setting_szrzgzfzys" IS 'key SessionControl(package, path, scope, setting)';
+
 COMMENT ON INDEX "qti_queries"."__set_field_name_key_package_path_set_identifier_t6ccnb7lt6" IS 'key SetFieldName(package, path, set, identifier)';
 
 COMMENT ON INDEX "qti_queries"."__single_response_gap_key_package_path_start_kinr3pw232" IS 'key SingleResponseGap(package, path, start)';
+
+COMMENT ON INDEX "qti_queries"."__stimulus_ref_key_package_path_identifier_vhtin76k3a" IS 'key StimulusRef(package, path, identifier)';
 
 COMMENT ON INDEX "qti_queries"."__table_header_key_package_path_table_id_digest_ll7spl6q4s" IS 'key TableHeader(package, path, table, idDigest)';
 
@@ -4427,11 +4393,9 @@ COMMENT ON INDEX "qti"."__item_ref_document_ix_package_target_path_start_ib4pwlp
 
 COMMENT ON INDEX "qti"."__label_use_ix_package_path_root_kind_gkglyfua6p" IS 'btree index LabelUse(package, path, rootKind)';
 
-COMMENT ON INDEX "qti"."__named_ix_package_identifier_poryqrycn2" IS 'btree index Named(package, identifier)';
-
 COMMENT ON INDEX "qti"."__node_ix_package_end_path_kind_parent_j4wpst3jjn" IS 'btree index Node(package, end, path, kind, parent)';
 
-COMMENT ON INDEX "qti"."__node_ix_package_kind_path_start_lmpqq2vqbz" IS 'btree index Node(package, kind, path, start)';
+COMMENT ON INDEX "qti"."__node_ix_package_kind_start_parent_edwlyi4oks" IS 'btree index Node(package, kind, start, parent)';
 
 COMMENT ON INDEX "qti"."__node_ix_package_parent_kind_kind_element_children_ilct6rhmkh" IS 'btree index Node(package, parentKind, kind, elementChildren, path)';
 
@@ -4445,9 +4409,11 @@ COMMENT ON INDEX "qti"."__node_ix_package_path_parent_at_3js7ucei5d" IS 'btree i
 
 COMMENT ON INDEX "qti"."__node_ix_package_path_parent_kind_kind_element_j4bvncolbi" IS 'btree index Node(package, path, parentKind, kind, elementChildren)';
 
-COMMENT ON INDEX "qti"."__node_ix_package_start_kind_path_wfqsgvcv6x" IS 'btree index Node(package, start, kind, path)';
+COMMENT ON INDEX "qti"."__node_ix_package_start_parent_kind_path_6fvamsy2ua" IS 'btree index Node(package, start, parentKind, path)';
 
-COMMENT ON INDEX "qti"."__numbered_reading_ix_package_assembly_scope_qxyrq3en3a" IS 'btree index NumberedReading(package, assembly, scopeInstance, scopePath, variable, scope)';
+COMMENT ON INDEX "qti"."__numbered_reading_ix_package_assembly_scope_scope_7yycpnglom" IS 'btree index NumberedReading(package, assembly, scope, scopeInstance, variable)';
+
+COMMENT ON INDEX "qti"."__numbered_reading_ix_package_assembly_scope_bnbqdanqao" IS 'btree index NumberedReading(package, assembly, scopeInstance, scopePath, variable)';
 
 COMMENT ON INDEX "qti"."__open_attribute_ix_element_namespace_kind_package_miiko3525k" IS 'btree index OpenAttribute(elementNamespace, kind, package, path, start)';
 
@@ -4515,10 +4481,6 @@ COMMENT ON INDEX "qti"."__variable_ref_ix_package_identifier_path_d6gyopiavl" IS
 
 COMMENT ON INDEX "qti"."__variable_ref_ix_package_path_root_kind_merm4oeh73" IS 'btree index VariableRef(package, path, rootKind)';
 
-COMMENT ON STATISTICS "qti_queries"."__anchored_name_dep_package_anchor_abe7k44tqa" IS 'dependencies AnchoredName(package, anchor)';
-
-COMMENT ON STATISTICS "qti_queries"."__link_scope_dep_package_assembly_55fsw5zrkr" IS 'dependencies LinkScope(package, assembly)';
-
 COMMENT ON FUNCTION "qti"."__reader_olds_apply_argument_4c24qjkfws"() IS 'the reader of the delta of olds of ApplyArgument';
 
 COMMENT ON FUNCTION "qti"."__reader_olds_apply_argument_pair_ogmwc5lqg3"() IS 'the reader of the delta of olds of ApplyArgumentPair';
@@ -4527,9 +4489,13 @@ COMMENT ON FUNCTION "qti"."__reader_news_arity_floor_xgdhtuqsca"() IS 'the reade
 
 COMMENT ON FUNCTION "qti"."__reader_olds_assembled_catalog_vz4pketix5"() IS 'the reader of the delta of olds of AssembledCatalog';
 
+COMMENT ON FUNCTION "qti"."__reader_news_assembled_document_vuyahngljj"() IS 'the reader of the delta of news of AssembledDocument';
+
 COMMENT ON FUNCTION "qti"."__reader_news_assembled_document_koz5se5v5l"() IS 'the reader of the delta of news of AssembledDocument';
 
 COMMENT ON FUNCTION "qti"."__reader_olds_assembled_document_62lj7pfbk2"() IS 'the reader of the delta of olds of AssembledDocument';
+
+COMMENT ON FUNCTION "qti"."__reader_olds_assembled_document_yq2osgc3gf"() IS 'the reader of the delta of olds of AssembledDocument';
 
 COMMENT ON FUNCTION "qti"."__reader_olds_assembled_document_et5zs2axyb"() IS 'the reader of the delta of olds of AssembledDocument';
 
@@ -4585,6 +4551,8 @@ COMMENT ON FUNCTION "qti"."__reader_news_attribute_z2d3s5vqs4"() IS 'the reader 
 
 COMMENT ON FUNCTION "qti"."__reader_news_attribute_6e4xmsnkwq"() IS 'the reader of the delta of news of Attribute';
 
+COMMENT ON FUNCTION "qti"."__reader_news_attribute_3wetp5zatb"() IS 'the reader of the delta of news of Attribute';
+
 COMMENT ON FUNCTION "qti"."__reader_news_attribute_rvqbrmh53s"() IS 'the reader of the delta of news of Attribute';
 
 COMMENT ON FUNCTION "qti"."__reader_news_attribute_odc53yxsu5"() IS 'the reader of the delta of news of Attribute';
@@ -4592,6 +4560,8 @@ COMMENT ON FUNCTION "qti"."__reader_news_attribute_odc53yxsu5"() IS 'the reader 
 COMMENT ON FUNCTION "qti"."__reader_news_attribute_i43inonaun"() IS 'the reader of the delta of news of Attribute';
 
 COMMENT ON FUNCTION "qti"."__reader_news_attribute_t76wbztyok"() IS 'the reader of the delta of news of Attribute';
+
+COMMENT ON FUNCTION "qti"."__reader_news_attribute_spkmcfdsvi"() IS 'the reader of the delta of news of Attribute';
 
 COMMENT ON FUNCTION "qti"."__reader_news_attribute_ssr744dqxz"() IS 'the reader of the delta of news of Attribute';
 
@@ -4693,8 +4663,6 @@ COMMENT ON FUNCTION "qti"."__reader_news_attribute_7wg3hrsmot"() IS 'the reader 
 
 COMMENT ON FUNCTION "qti"."__reader_news_attribute_2wlf5i4cpt"() IS 'the reader of the delta of news of Attribute';
 
-COMMENT ON FUNCTION "qti"."__reader_news_attribute_vktduodeod"() IS 'the reader of the delta of news of Attribute';
-
 COMMENT ON FUNCTION "qti"."__reader_news_attribute_h2pi4o22nf"() IS 'the reader of the delta of news of Attribute';
 
 COMMENT ON FUNCTION "qti"."__reader_news_attribute_7226qdt36g"() IS 'the reader of the delta of news of Attribute';
@@ -4795,6 +4763,8 @@ COMMENT ON FUNCTION "qti"."__reader_olds_attribute_auj7i67x4p"() IS 'the reader 
 
 COMMENT ON FUNCTION "qti"."__reader_olds_attribute_7hjsjgqo7p"() IS 'the reader of the delta of olds of Attribute';
 
+COMMENT ON FUNCTION "qti"."__reader_olds_attribute_hzotg52w6k"() IS 'the reader of the delta of olds of Attribute';
+
 COMMENT ON FUNCTION "qti"."__reader_olds_attribute_cqsjtpsibe"() IS 'the reader of the delta of olds of Attribute';
 
 COMMENT ON FUNCTION "qti"."__reader_olds_attribute_3ky7crl47p"() IS 'the reader of the delta of olds of Attribute';
@@ -4802,6 +4772,8 @@ COMMENT ON FUNCTION "qti"."__reader_olds_attribute_3ky7crl47p"() IS 'the reader 
 COMMENT ON FUNCTION "qti"."__reader_olds_attribute_h5kbg2m4u3"() IS 'the reader of the delta of olds of Attribute';
 
 COMMENT ON FUNCTION "qti"."__reader_olds_attribute_rrrgpjkszv"() IS 'the reader of the delta of olds of Attribute';
+
+COMMENT ON FUNCTION "qti"."__reader_olds_attribute_gpd32qlhpb"() IS 'the reader of the delta of olds of Attribute';
 
 COMMENT ON FUNCTION "qti"."__reader_olds_attribute_nz5fby6oer"() IS 'the reader of the delta of olds of Attribute';
 
@@ -5311,7 +5283,7 @@ COMMENT ON FUNCTION "qti"."__reader_olds_filtered_section_djlguxp3lm"() IS 'the 
 
 COMMENT ON FUNCTION "qti"."__reader_news_forbidden_resource_type_ygwomyzmjd"() IS 'the reader of the delta of news of ForbiddenResourceType';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_forward_branch_rule_5tzwqzv4lr"() IS 'the reader of the delta of olds of ForwardBranchRule';
+COMMENT ON FUNCTION "qti"."__reader_olds_forward_branch_rule_ujj46hssh3"() IS 'the reader of the delta of olds of ForwardBranchRule';
 
 COMMENT ON FUNCTION "qti"."__reader_news_fragment_context_ref_353nzeantj"() IS 'the reader of the delta of news of FragmentContextRef';
 
@@ -5678,18 +5650,6 @@ COMMENT ON FUNCTION "qti"."__reader_olds_most_count_lnobw5xali"() IS 'the reader
 COMMENT ON FUNCTION "qti"."__reader_news_most_count_node_i3tnnq2iot"() IS 'the reader of the delta of news of MostCountNode';
 
 COMMENT ON FUNCTION "qti"."__reader_olds_most_count_node_244f6dxov5"() IS 'the reader of the delta of olds of MostCountNode';
-
-COMMENT ON FUNCTION "qti"."__reader_news_named_aqb4fmthcf"() IS 'the reader of the delta of news of Named';
-
-COMMENT ON FUNCTION "qti"."__reader_news_named_6jryinuuwi"() IS 'the reader of the delta of news of Named';
-
-COMMENT ON FUNCTION "qti"."__reader_news_named_dxmkirjakb"() IS 'the reader of the delta of news of Named';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_named_tearo7t22q"() IS 'the reader of the delta of olds of Named';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_named_gac5cdpsi7"() IS 'the reader of the delta of olds of Named';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_named_jais7zr6ws"() IS 'the reader of the delta of olds of Named';
 
 COMMENT ON FUNCTION "qti"."__reader_news_named_declaration_spueizxrfb"() IS 'the reader of the delta of news of NamedDeclaration';
 
@@ -6087,8 +6047,6 @@ COMMENT ON FUNCTION "qti"."__reader_olds_node_zssgnca2rw"() IS 'the reader of th
 
 COMMENT ON FUNCTION "qti"."__reader_olds_node_dsrpoqdhx7"() IS 'the reader of the delta of olds of Node';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_node_qhjernhtr6"() IS 'the reader of the delta of olds of Node';
-
 COMMENT ON FUNCTION "qti"."__reader_olds_node_ija2iemrdc"() IS 'the reader of the delta of olds of Node';
 
 COMMENT ON FUNCTION "qti"."__reader_olds_node_yw6avboirx"() IS 'the reader of the delta of olds of Node';
@@ -6453,7 +6411,7 @@ COMMENT ON FUNCTION "qti"."__reader_news_required_ssml_property_qlbzknwa3n"() IS
 
 COMMENT ON FUNCTION "qti"."__reader_olds_requirement_met_65zlmk2nff"() IS 'the reader of the delta of olds of RequirementMet';
 
-COMMENT ON FUNCTION "qti"."__reader_news_resolved_branch_rule_5ldawf2ttc"() IS 'the reader of the delta of news of ResolvedBranchRule';
+COMMENT ON FUNCTION "qti"."__reader_news_resolved_branch_rule_gdbas2f3d2"() IS 'the reader of the delta of news of ResolvedBranchRule';
 
 COMMENT ON FUNCTION "qti"."__reader_olds_resolved_branch_rule_2k4pvtxsha"() IS 'the reader of the delta of olds of ResolvedBranchRule';
 
@@ -6613,12 +6571,6 @@ COMMENT ON FUNCTION "qti"."__reader_olds_ssml_value_r4gnt2qmtq"() IS 'the reader
 
 COMMENT ON FUNCTION "qti"."__reader_olds_ssml_value_yqhxzsygnp"() IS 'the reader of the delta of olds of SsmlValue';
 
-COMMENT ON FUNCTION "qti"."__reader_news_stimulus_ref_olzjajktzb"() IS 'the reader of the delta of news of StimulusRef';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_stimulus_ref_frysvlpywm"() IS 'the reader of the delta of olds of StimulusRef';
-
-COMMENT ON FUNCTION "qti"."__reader_news_structure_naming_y53srzxtio"() IS 'the reader of the delta of news of StructureNaming';
-
 COMMENT ON FUNCTION "qti"."__reader_olds_table_header_gwmayggnvk"() IS 'the reader of the delta of olds of TableHeader';
 
 COMMENT ON FUNCTION "qti"."__reader_news_template_processing_brfriqkb7i"() IS 'the reader of the delta of news of TemplateProcessing';
@@ -6636,8 +6588,6 @@ COMMENT ON FUNCTION "qti"."__reader_news_template_ref_nvdte55k3d"() IS 'the read
 COMMENT ON FUNCTION "qti"."__reader_news_template_ref_t75uidk5yp"() IS 'the reader of the delta of news of TemplateRef';
 
 COMMENT ON FUNCTION "qti"."__reader_olds_template_ref_kyi7yn6lun"() IS 'the reader of the delta of olds of TemplateRef';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_test_identifier_icggnjif7u"() IS 'the reader of the delta of olds of TestIdentifier';
 
 COMMENT ON FUNCTION "qti"."__reader_olds_test_reading_olva4fe6em"() IS 'the reader of the delta of olds of TestReading';
 
@@ -6738,10 +6688,6 @@ COMMENT ON FUNCTION "qti"."__judge_attribute_kind_name_path_in_file_3fiybeq3yt"(
 COMMENT ON FUNCTION "qti"."__judge_attribute_kind_name_path_in_resource_href_lqpsglpydj"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.eq(kind, "cp:resource") and Logic.eq(name, "href") and Logic.eq(path, "imsmanifest.xml") in ResourceHref(package, path, start) over the rows a write adds to Attribute';
 
 COMMENT ON FUNCTION "qti"."__judge_attribute_kind_name_path_in_resource_href_ds55o7lpdg"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.eq(kind, "cp:resource") and Logic.eq(name, "href") and Logic.eq(path, "imsmanifest.xml") in ResourceHref(package, path, start) over the rows a write removes from ResourceHref';
-
-COMMENT ON FUNCTION "qti"."__judge_attribute_kind_name_in_stimulus_ref_xw3wcg5tnr"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.eq(kind, "qti-assessment-stimulus-ref") and Logic.eq(name, "identifier") in StimulusRef(package, path, start) over the rows a write adds to Attribute';
-
-COMMENT ON FUNCTION "qti"."__judge_attribute_kind_name_in_stimulus_ref_gcbbze5ima"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.eq(kind, "qti-assessment-stimulus-ref") and Logic.eq(name, "identifier") in StimulusRef(package, path, start) over the rows a write removes from StimulusRef';
 
 COMMENT ON FUNCTION "qti"."__judge_attribute_in_tolerance_token_56oa46mawv"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.eq(kind, "qti-equal") and Logic.eq(name, "tolerance") in ToleranceToken(package, path, start) where Logic.eq(at, 0n) over its units';
 
@@ -7093,8 +7039,6 @@ COMMENT ON FUNCTION "qti"."__judge_media_in_entry_dzlxu3kyqq"() IS 'the rule jud
 
 COMMENT ON FUNCTION "qti"."__judge_most_count_node_in_interaction_attribute_pbdlblsprx"() IS 'the rule judge''s block of rule MostCountNode(package, path, start, maxName, most) where Logic.eq(maxWritten, true) in InteractionAttribute(package, path, start, name, value) where Logic.in(kind, ["qti-associable-hotspot", "qti-associate-interaction", "qti-choice-interaction", "qti-extended-text-interaction", "qti-gap-img", "qti-gap-match-interaction", "qti-gap-text", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-position-object-interaction", "qti-select-point-interaction", "qti-simple-associable-choice"]) and Logic.in(name, ["match-max", "max-associations", "max-choices", "max-plays", "max-strings"]) and Text.matches(value, Text.pattern(<language 5c9151c4e7e65fb8eb6a78468f4f1ac0a2aabe15b78b4265f0d3a3d9dede18b9>)) and Text.matches(value, Text.pattern(<language 7340417c049b8caba4cdc443c0a5a8c4b06b93ed6e1a6c08bfc55f6d4f36f88d>)) over its units';
 
-COMMENT ON FUNCTION "qti"."__judge_named_in_test_identifier_syehmpldfc"() IS 'the rule judge''s block of rule Named(package, path, start, identifier) in TestIdentifier(package, path, start, value) over its units';
-
 COMMENT ON FUNCTION "qti"."__judge_named_item_ref_in_object_identifier_62wj7qla5o"() IS 'the rule judge''s block of rule NamedItemRef(package, item, identifier) in ObjectIdentifier(package, path, value) over its units';
 
 COMMENT ON FUNCTION "qti"."__judge_node_kind_start_in_document_k6k5wpme62"() IS 'the rule judge''s block of rule Node(package, path) where Logic.eq(kind, "document") and Logic.eq(start, 0n) in Document(package, path) over the rows a write removes from Document';
@@ -7421,14 +7365,6 @@ COMMENT ON FUNCTION "qti"."__judge_ssml_value_in_ssml_value_swhdtslqux"() IS 'th
 
 COMMENT ON FUNCTION "qti"."__judge_ssml_value_in_trimmed_mark_cvhak5ppld"() IS 'the rule judge''s block of rule SsmlValue(package, path, start, valueDigest) where Logic.eq(kind, "ssml:speak") in TrimmedMark(package, path, fragment, valueDigest) over its units';
 
-COMMENT ON FUNCTION "qti"."__judge_stimulus_ref_in_node_poqx5ecim2"() IS 'the rule judge''s block of rule StimulusRef(package, path, start) in Node(package, path, start) where Logic.eq(kind, "qti-assessment-stimulus-ref") over the rows a write removes from Node';
-
-COMMENT ON FUNCTION "qti"."__judge_stimulus_ref_in_node_jsez6mfieg"() IS 'the rule judge''s block of rule StimulusRef(package, path, start) in Node(package, path, start) where Logic.eq(kind, "qti-assessment-stimulus-ref") over the rows a write adds to StimulusRef';
-
-COMMENT ON FUNCTION "qti"."__judge_stimulus_ref_in_test_identifier_qu6fc3vcub"() IS 'the rule judge''s block of rule StimulusRef(package, path, start, identifier) in TestIdentifier(package, path, start, value) over its units';
-
-COMMENT ON FUNCTION "qti"."__judge_structure_naming_in_named_i7g7ynxwbq"() IS 'the rule judge''s block of rule StructureNaming(package, path, start) in Named(package, path, start) over its units';
-
 COMMENT ON FUNCTION "qti"."__judge_template_processing_in_named_declaration_krafx4vntd"() IS 'the rule judge''s block of rule TemplateProcessing(package, path) where Logic.in(value, ["https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/CC2_map_response", "https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/CC2_map_response.xml", "https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/CC2_match", "https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/CC2_match.xml", "https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/CC2_match_basic", "https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/CC2_match_basic.xml", "https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/map_response", "https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/map_response.xml", "https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/map_response_point", "https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/map_response_point.xml", "https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct", "https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml", "https://www.imsglobal.org/question/qti_v3p0/rptemplates/CC2_map_response", "https://www.imsglobal.org/question/qti_v3p0/rptemplates/CC2_map_response.xml", "https://www.imsglobal.org/question/qti_v3p0/rptemplates/CC2_match", "https://www.imsglobal.org/question/qti_v3p0/rptemplates/CC2_match.xml", "https://www.imsglobal.org/question/qti_v3p0/rptemplates/CC2_match_basic", "https://www.imsglobal.org/question/qti_v3p0/rptemplates/CC2_match_basic.xml", "https://www.imsglobal.org/question/qti_v3p0/rptemplates/map_response", "https://www.imsglobal.org/question/qti_v3p0/rptemplates/map_response.xml", "https://www.imsglobal.org/question/qti_v3p0/rptemplates/map_response_point", "https://www.imsglobal.org/question/qti_v3p0/rptemplates/map_response_point.xml", "https://www.imsglobal.org/question/qti_v3p0/rptemplates/match_correct", "https://www.imsglobal.org/question/qti_v3p0/rptemplates/match_correct.xml"]) in NamedDeclaration(package, path) where Logic.eq(declarationKind, "qti-outcome-declaration") and Logic.eq(identifier, "SCORE") over its units';
 
 COMMENT ON FUNCTION "qti"."__judge_template_processing_in_named_declaration_ebldx6qrsv"() IS 'the rule judge''s block of rule TemplateProcessing(package, path) where Logic.in(value, ["https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/CC2_map_response", "https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/CC2_map_response.xml", "https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/CC2_match", "https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/CC2_match.xml", "https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/CC2_match_basic", "https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/CC2_match_basic.xml", "https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/map_response", "https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/map_response.xml", "https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/map_response_point", "https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/map_response_point.xml", "https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct", "https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml", "https://www.imsglobal.org/question/qti_v3p0/rptemplates/CC2_map_response", "https://www.imsglobal.org/question/qti_v3p0/rptemplates/CC2_map_response.xml", "https://www.imsglobal.org/question/qti_v3p0/rptemplates/CC2_match", "https://www.imsglobal.org/question/qti_v3p0/rptemplates/CC2_match.xml", "https://www.imsglobal.org/question/qti_v3p0/rptemplates/CC2_match_basic", "https://www.imsglobal.org/question/qti_v3p0/rptemplates/CC2_match_basic.xml", "https://www.imsglobal.org/question/qti_v3p0/rptemplates/map_response", "https://www.imsglobal.org/question/qti_v3p0/rptemplates/map_response.xml", "https://www.imsglobal.org/question/qti_v3p0/rptemplates/map_response_point", "https://www.imsglobal.org/question/qti_v3p0/rptemplates/map_response_point.xml", "https://www.imsglobal.org/question/qti_v3p0/rptemplates/match_correct", "https://www.imsglobal.org/question/qti_v3p0/rptemplates/match_correct.xml"]) in NamedDeclaration(package, path) where Logic.eq(declarationKind, "qti-response-declaration") and Logic.eq(identifier, "RESPONSE") over its units';
@@ -7627,8 +7563,6 @@ COMMENT ON FUNCTION "qti"."__judge_media_k7nuqbh2qv"("pg_catalog"."text"[]) IS '
 
 COMMENT ON FUNCTION "qti"."__judge_media_y34gnxkhjp"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Media and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_named_m6wfz42dmz"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Named and the relations its rules join it to';
-
 COMMENT ON FUNCTION "qti"."__judge_named_item_ref_bhqjfbtax2"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of NamedItemRef and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_node_hbjvmcsmt4"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Node and the relations its rules join it to';
@@ -7691,7 +7625,7 @@ COMMENT ON FUNCTION "qti"."__judge_required_parts_fvfdsrd5kg"("pg_catalog"."text
 
 COMMENT ON FUNCTION "qti"."__judge_required_ssml_property_bfx4ktqtdw"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of RequiredSsmlProperty and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_resolved_branch_rule_j7aijwhukg"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ResolvedBranchRule and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_resolved_branch_rule_cuyut7acii"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ResolvedBranchRule and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_resource_document_zf6habkcok"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ResourceDocument and the relations its rules join it to';
 
@@ -7734,10 +7668,6 @@ COMMENT ON FUNCTION "qti"."__judge_srcset_candidate_5kuns5ivoz"("pg_catalog"."te
 COMMENT ON FUNCTION "qti"."__judge_ssml_scope_node_wtm4tc2m3c"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of SsmlScopeNode and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_ssml_value_w5mfmrpgnk"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of SsmlValue and the relations its rules join it to';
-
-COMMENT ON FUNCTION "qti"."__judge_stimulus_ref_v26y2brjed"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of StimulusRef and the relations its rules join it to';
-
-COMMENT ON FUNCTION "qti"."__judge_structure_naming_7gobiqocta"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of StructureNaming and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_text_reference_ecxb2bxncg"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of TextReference and the relations its rules join it to';
 
@@ -7875,8 +7805,6 @@ COMMENT ON FUNCTION "qti"."__sealed_media_sby2i2ou7s"() IS 'seal guard of Media 
 
 COMMENT ON FUNCTION "qti"."__sealed_most_count_qo2f3nhkah"() IS 'seal guard of MostCount under unit Package';
 
-COMMENT ON FUNCTION "qti"."__sealed_named_jrrltfvfff"() IS 'seal guard of Named under unit Package';
-
 COMMENT ON FUNCTION "qti"."__sealed_namespace_j4ppngrae6"() IS 'seal guard of Namespace under unit Package';
 
 COMMENT ON FUNCTION "qti"."__sealed_node_jkox6puyzv"() IS 'seal guard of Node under unit Package';
@@ -7950,8 +7878,6 @@ COMMENT ON FUNCTION "qti"."__sealed_srcset_tv2c6xz7m2"() IS 'seal guard of Srcse
 COMMENT ON FUNCTION "qti"."__sealed_srcset_candidate_7c7a7pyhdu"() IS 'seal guard of SrcsetCandidate under unit Package';
 
 COMMENT ON FUNCTION "qti"."__sealed_ssml_scope_hsebupdiso"() IS 'seal guard of SsmlScope under unit Package';
-
-COMMENT ON FUNCTION "qti"."__sealed_stimulus_ref_3co743o3dl"() IS 'seal guard of StimulusRef under unit Package';
 
 COMMENT ON FUNCTION "qti"."__sealed_template_ref_6ydkgivfuv"() IS 'seal guard of TemplateRef under unit Package';
 
@@ -8199,6 +8125,8 @@ COMMENT ON FUNCTION "qti"."__upkeep_most_one_argument_wwafyxz6gr"() IS 'the rule
 
 COMMENT ON FUNCTION "qti"."__upkeep_most_two_argument_pair_wspxw7aut2"() IS 'the rule judge''s upkeep of stored relation MostTwoArgumentPair';
 
+COMMENT ON FUNCTION "qti"."__upkeep_named_2udsqoqrgf"() IS 'the rule judge''s upkeep of stored relation Named';
+
 COMMENT ON FUNCTION "qti"."__upkeep_named_declaration_dk2yfh3u6s"() IS 'the rule judge''s upkeep of stored relation NamedDeclaration';
 
 COMMENT ON FUNCTION "qti"."__upkeep_named_item_ref_6flthqy4kr"() IS 'the rule judge''s upkeep of stored relation NamedItemRef';
@@ -8361,9 +8289,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_ssml_scope_node_wjsiyc2yn2"() IS 'the rule j
 
 COMMENT ON FUNCTION "qti"."__upkeep_ssml_value_o3r7rbnlmz"() IS 'the rule judge''s upkeep of stored relation SsmlValue';
 
-COMMENT ON FUNCTION "qti"."__upkeep_structure_naming_ufjj7xqjup"() IS 'the rule judge''s upkeep of stored relation StructureNaming';
-
-COMMENT ON FUNCTION "qti"."__upkeep_structure_node_isww7ylxts"() IS 'the rule judge''s upkeep of stored relation StructureNode';
+COMMENT ON FUNCTION "qti"."__upkeep_stimulus_ref_w3kzfxzmyy"() IS 'the rule judge''s upkeep of stored relation StimulusRef';
 
 COMMENT ON FUNCTION "qti"."__upkeep_table_header_r3jscew7xb"() IS 'the rule judge''s upkeep of stored relation TableHeader';
 
@@ -8372,8 +8298,6 @@ COMMENT ON FUNCTION "qti"."__upkeep_template_processing_bfum5424ne"() IS 'the ru
 COMMENT ON FUNCTION "qti"."__upkeep_template_ref_base_type_drmznxxlax"() IS 'the rule judge''s upkeep of stored relation TemplateRefBaseType';
 
 COMMENT ON FUNCTION "qti"."__upkeep_template_ref_cardinality_io6bnw65is"() IS 'the rule judge''s upkeep of stored relation TemplateRefCardinality';
-
-COMMENT ON FUNCTION "qti"."__upkeep_test_identifier_xfxgbw2m7c"() IS 'the rule judge''s upkeep of stored relation TestIdentifier';
 
 COMMENT ON FUNCTION "qti"."__upkeep_test_identifier_bytes_aoxltju37m"() IS 'the rule judge''s upkeep of stored relation TestIdentifierBytes';
 
@@ -8433,11 +8357,11 @@ COMMENT ON FUNCTION "qti"."__upkeep_weighted_base_type_kvc62v7tqx"() IS 'the rul
 
 COMMENT ON FUNCTION "qti"."__upkeep_weighted_read_uwhsx7qvcr"() IS 'the rule judge''s upkeep of stored relation WeightedRead';
 
-COMMENT ON FUNCTION "qti"."__judge_attribute_vzmvvaghsz"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of Attribute and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_assembled_document_brrtmlgmvq"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of AssembledDocument and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_weighted_variable_k7dltya2ih"() IS 'the rule judge''s upkeep of stored relation WeightedVariable';
 
-COMMENT ON FUNCTION "qti"."__judge_assembled_document_y4eccdpmxv"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of AssembledDocument and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_assembled_document_jj27m65wxo"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of AssembledDocument and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__capture_apply_argument_ezp3gy6zxb"() IS 'rule capture of ApplyArgument';
 
@@ -8683,8 +8607,6 @@ COMMENT ON FUNCTION "qti"."__capture_most_count_ht5osomlyy"() IS 'rule capture o
 
 COMMENT ON FUNCTION "qti"."__capture_most_count_node_6s6kthvte7"() IS 'rule capture of MostCountNode';
 
-COMMENT ON FUNCTION "qti"."__capture_named_c3oe5awrnw"() IS 'rule capture of Named';
-
 COMMENT ON FUNCTION "qti"."__capture_named_declaration_3sgu235ug2"() IS 'rule capture of NamedDeclaration';
 
 COMMENT ON FUNCTION "qti"."__capture_named_item_ref_fazofuq7au"() IS 'rule capture of NamedItemRef';
@@ -8843,17 +8765,11 @@ COMMENT ON FUNCTION "qti"."__capture_ssml_scope_node_lv2uo24trn"() IS 'rule capt
 
 COMMENT ON FUNCTION "qti"."__capture_ssml_value_g2g5o4eicz"() IS 'rule capture of SsmlValue';
 
-COMMENT ON FUNCTION "qti"."__capture_stimulus_ref_ebosxnmexe"() IS 'rule capture of StimulusRef';
-
-COMMENT ON FUNCTION "qti"."__capture_structure_naming_ehfz6gfrtm"() IS 'rule capture of StructureNaming';
-
 COMMENT ON FUNCTION "qti"."__capture_table_header_tkmxq7wtew"() IS 'rule capture of TableHeader';
 
 COMMENT ON FUNCTION "qti"."__capture_template_processing_7nktduqzbw"() IS 'rule capture of TemplateProcessing';
 
 COMMENT ON FUNCTION "qti"."__capture_template_ref_dre62in37w"() IS 'rule capture of TemplateRef';
-
-COMMENT ON FUNCTION "qti"."__capture_test_identifier_75ccafnmns"() IS 'rule capture of TestIdentifier';
 
 COMMENT ON FUNCTION "qti"."__capture_test_reading_reh4vrs2hx"() IS 'rule capture of TestReading';
 
@@ -9131,8 +9047,6 @@ COMMENT ON FUNCTION "qti"."__stand_most_count_2kgjd3owwn"() IS 'the stand-up of 
 
 COMMENT ON FUNCTION "qti"."__stand_most_count_node_drfuysyv37"() IS 'the stand-up of the rule judge''s session tables a write of MostCountNode needs';
 
-COMMENT ON FUNCTION "qti"."__stand_named_rt75iqktd4"() IS 'the stand-up of the rule judge''s session tables a write of Named needs';
-
 COMMENT ON FUNCTION "qti"."__stand_named_declaration_zrl744e344"() IS 'the stand-up of the rule judge''s session tables a write of NamedDeclaration needs';
 
 COMMENT ON FUNCTION "qti"."__stand_named_item_ref_eygbgzwhfp"() IS 'the stand-up of the rule judge''s session tables a write of NamedItemRef needs';
@@ -9291,17 +9205,11 @@ COMMENT ON FUNCTION "qti"."__stand_ssml_scope_node_spqh3dx6jh"() IS 'the stand-u
 
 COMMENT ON FUNCTION "qti"."__stand_ssml_value_rehjllqdrn"() IS 'the stand-up of the rule judge''s session tables a write of SsmlValue needs';
 
-COMMENT ON FUNCTION "qti"."__stand_stimulus_ref_3r7jqd3al5"() IS 'the stand-up of the rule judge''s session tables a write of StimulusRef needs';
-
-COMMENT ON FUNCTION "qti"."__stand_structure_naming_e7qblltrz5"() IS 'the stand-up of the rule judge''s session tables a write of StructureNaming needs';
-
 COMMENT ON FUNCTION "qti"."__stand_table_header_yxurhvfvyx"() IS 'the stand-up of the rule judge''s session tables a write of TableHeader needs';
 
 COMMENT ON FUNCTION "qti"."__stand_template_processing_wyrpnafgc7"() IS 'the stand-up of the rule judge''s session tables a write of TemplateProcessing needs';
 
 COMMENT ON FUNCTION "qti"."__stand_template_ref_5rw7gnm6ga"() IS 'the stand-up of the rule judge''s session tables a write of TemplateRef needs';
-
-COMMENT ON FUNCTION "qti"."__stand_test_identifier_coa5bjtdf5"() IS 'the stand-up of the rule judge''s session tables a write of TestIdentifier needs';
 
 COMMENT ON FUNCTION "qti"."__stand_test_reading_kgnjtxa5dx"() IS 'the stand-up of the rule judge''s session tables a write of TestReading needs';
 
@@ -9457,8 +9365,6 @@ COMMENT ON FUNCTION "qti"."__immutable_media_mfd4zgeqo4"() IS 'immutability guar
 
 COMMENT ON FUNCTION "qti"."__immutable_most_count_pnbgbyo6vx"() IS 'immutability guard of MostCount';
 
-COMMENT ON FUNCTION "qti"."__immutable_named_fc3dyta4pi"() IS 'immutability guard of Named';
-
 COMMENT ON FUNCTION "qti"."__immutable_namespace_kfnkwuzi6f"() IS 'immutability guard of Namespace';
 
 COMMENT ON FUNCTION "qti"."__immutable_node_z6kbrp3cjh"() IS 'immutability guard of Node';
@@ -9532,8 +9438,6 @@ COMMENT ON FUNCTION "qti"."__immutable_srcset_chkghcgdgm"() IS 'immutability gua
 COMMENT ON FUNCTION "qti"."__immutable_srcset_candidate_lhrajb62s4"() IS 'immutability guard of SrcsetCandidate';
 
 COMMENT ON FUNCTION "qti"."__immutable_ssml_scope_gm2nztotr2"() IS 'immutability guard of SsmlScope';
-
-COMMENT ON FUNCTION "qti"."__immutable_stimulus_ref_l5ozxdx67u"() IS 'immutability guard of StimulusRef';
 
 COMMENT ON FUNCTION "qti"."__immutable_template_ref_txetw6uizh"() IS 'immutability guard of TemplateRef';
 

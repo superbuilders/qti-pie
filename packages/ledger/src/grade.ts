@@ -65,6 +65,7 @@
 import { ChangeSet, Fn, Num, param, query, Text, Type, v } from "@bjornpagen/grizzle";
 import type { Rule } from "@bjornpagen/grizzle";
 import { BaseType } from "@qti-pie/pantry/grammar/install.ts";
+import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
 import type { deliveryOf } from "#ledger/delivery.ts";
 import {
   admissionOf,
@@ -15120,7 +15121,7 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
    * The call's parameters that name the answered item session.
    */
   const memberKeyIn = (r: Rule<DeliveryLevel>) => ({
-    item: r.param("item", fields.Named.fields.identifier),
+    item: r.param("item", QtiIdentifier),
     sittings: r.relation("sittings", sittingHeading),
   });
 
@@ -15145,7 +15146,7 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       })
       .match(fields.TestMember, {
         document,
-        item: r.param("item", fields.Named.fields.identifier),
+        item: r.param("item", QtiIdentifier),
         package: pkg,
         path: test,
       })
@@ -15266,7 +15267,7 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.TestSession, { child, package: pkg, path: test, stage })
         .match(fields.ValidatedMember, {
-          item: r.param("item", fields.Named.fields.identifier),
+          item: r.param("item", QtiIdentifier),
           package: pkg,
           path: test,
         })
@@ -15291,7 +15292,7 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         .match(fields.TestSession, { child, package: pkg, path: test, stage })
         .where(
           r.not(fields.ValidatedMember, {
-            item: r.param("item", fields.Named.fields.identifier),
+            item: r.param("item", QtiIdentifier),
             package: pkg,
             path: test,
           }),
@@ -21507,6 +21508,15 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
 };
 
 /**
+ * The call's parameters that name the answered item session, as `memberAnswerAdmissionOf`'s rules
+ * read them: the item ref that names the sitting's member, and the call's sittings.
+ */
+const memberAnswerKeyIn = <S>(r: Rule<S>) => ({
+  item: r.param("item", QtiIdentifier),
+  sittings: r.relation("sittings", sittingHeading),
+});
+
+/**
  * Response admission of the answer a call posts, over a test member a call answers by its item ref,
  * `child`, `stage` and `item` (answerTestItem's parameters): admission_of at the call's arguments
  * ({@link memberAdmissionArgumentsOf}), each reader bound to the rule's own parameters, so every
@@ -21520,14 +21530,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
 export const memberAnswerAdmissionOf = (delivery: DeliveryLevel) => {
   const fields = delivery.relations;
   const args = memberAdmissionArgumentsOf(delivery);
-
-  /**
-   * The call's parameters that name the answered item session, as a rule reads them.
-   */
-  const keyIn = <S>(r: Rule<S>) => ({
-    item: r.param("item", fields.Named.fields.identifier),
-    sittings: r.relation("sittings", sittingHeading),
-  });
 
   /**
    * The posted values, one parameter list per value sidecar, as the answer's write names them.
@@ -21770,7 +21772,7 @@ export const memberAnswerAdmissionOf = (delivery: DeliveryLevel) => {
    * Admission_of at the call's answer.
    */
   const runIn = <S>(r: Rule<S>) => {
-    const key = keyIn(r);
+    const key = memberAnswerKeyIn(r);
     const posted = postedIn(r);
 
     return Fn.row(admissionOf, {
@@ -21898,12 +21900,12 @@ export const memberAnswerAdmissionOf = (delivery: DeliveryLevel) => {
   });
 
   return {
-    answeredIn: <S>(r: Rule<S>) => args.answered.bind(keyIn(r)),
-    hiddenIn: <S>(r: Rule<S>) => hiddenOf.bind({ ...keyIn(r), ...postedIn(r) }),
-    keyIn,
-    latestIn: <S>(r: Rule<S>) => args.latest.bind(keyIn(r)),
+    answeredIn: <S>(r: Rule<S>) => args.answered.bind(memberAnswerKeyIn(r)),
+    hiddenIn: <S>(r: Rule<S>) => hiddenOf.bind({ ...memberAnswerKeyIn(r), ...postedIn(r) }),
+    keyIn: memberAnswerKeyIn,
+    latestIn: <S>(r: Rule<S>) => args.latest.bind(memberAnswerKeyIn(r)),
     postedIn,
-    reasonsIn: <S>(r: Rule<S>) => reasonsOf.bind({ ...keyIn(r), ...postedIn(r) }),
+    reasonsIn: <S>(r: Rule<S>) => reasonsOf.bind({ ...memberAnswerKeyIn(r), ...postedIn(r) }),
     runIn,
   } as const;
 };
