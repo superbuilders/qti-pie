@@ -60,7 +60,7 @@ const knownLetters = "sSiIcCdDwWnrtpP";
  * @returns Whether they are equal.
  */
 const same = (a: CharSet, b: CharSet): boolean =>
-  a.length === b.length && a.every(([lo, hi], k) => b[k]?.[0] === lo && b[k]?.[1] === hi);
+  a.length === b.length && a.every(([lo, hi], k) => b[k]?.[0] === lo && b[k][1] === hi);
 
 /**
  * The one set grizzle-text's XSD reader reads a lone class into.
