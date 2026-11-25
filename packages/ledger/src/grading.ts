@@ -20,7 +20,7 @@ import {
 import { admissionCodes } from "@qti-pie/plate/admission-codes";
 import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
 import { CreditKind } from "#ledger/credit.ts";
-import { anyText, LearnerId, someText } from "#ledger/keys.ts";
+import { anyText, LearnerId } from "#ledger/keys.ts";
 import { QtiInteger, QtiValue } from "#ledger/scalars.ts";
 
 /**
@@ -962,58 +962,11 @@ export const DocWalkInteger = rows({
   value: QtiInteger,
 });
 
-export const DocWalkLiteralBoolean = rows({
+export const DocWalkLiteral = rows({
   package: anyText,
   path: anyText,
   start: natural,
-  value: pg.boolean,
-});
-
-export const DocWalkLiteralDirectedPair = rows({
-  package: anyText,
-  path: anyText,
-  source: anyText,
-  start: natural,
-  target: anyText,
-});
-
-export const DocWalkLiteralFloat = rows({
-  base: BaseType,
-  package: anyText,
-  path: anyText,
-  start: natural,
-  value: pg["double precision"],
-});
-
-export const DocWalkLiteralInteger = rows({
-  package: anyText,
-  path: anyText,
-  start: natural,
-  value: QtiInteger,
-});
-
-export const DocWalkLiteralPair = rows({
-  greatest: anyText,
-  least: anyText,
-  package: anyText,
-  path: anyText,
-  start: natural,
-});
-
-export const DocWalkLiteralPoint = rows({
-  package: anyText,
-  path: anyText,
-  start: natural,
-  x: QtiInteger,
-  y: QtiInteger,
-});
-
-export const DocWalkLiteralText = rows({
-  base: BaseType,
-  package: anyText,
-  path: anyText,
-  start: natural,
-  value: someText,
+  value: QtiValue,
 });
 
 export const DocWalkName = rows({
@@ -1114,58 +1067,11 @@ export const DocInterpolationEntry = rows({
   start: natural,
 });
 
-export const DocValueText = rows({
-  base: BaseType,
+export const DocDeclaredValue = rows({
   package: anyText,
   path: anyText,
   start: natural,
-  value: someText,
-});
-
-export const DocValueInteger = rows({
-  package: anyText,
-  path: anyText,
-  start: natural,
-  value: QtiInteger,
-});
-
-export const DocValueFloat = rows({
-  base: BaseType,
-  package: anyText,
-  path: anyText,
-  start: natural,
-  value: pg["double precision"],
-});
-
-export const DocValueBoolean = rows({
-  package: anyText,
-  path: anyText,
-  start: natural,
-  value: pg.boolean,
-});
-
-export const DocValuePair = rows({
-  greatest: anyText,
-  least: anyText,
-  package: anyText,
-  path: anyText,
-  start: natural,
-});
-
-export const DocValueDirectedPair = rows({
-  package: anyText,
-  path: anyText,
-  source: anyText,
-  start: natural,
-  target: anyText,
-});
-
-export const DocValuePoint = rows({
-  package: anyText,
-  path: anyText,
-  start: natural,
-  x: QtiInteger,
-  y: QtiInteger,
+  value: QtiValue,
 });
 
 export const DocVarKind = rows({
@@ -13963,13 +13869,7 @@ export const walkFrom = fn("walkFrom", {
     floats: DocWalkFloat,
     idents: DocWalkIdent,
     integers: DocWalkInteger,
-    literal_booleans: DocWalkLiteralBoolean,
-    literal_directed_pairs: DocWalkLiteralDirectedPair,
-    literal_floats: DocWalkLiteralFloat,
-    literal_integers: DocWalkLiteralInteger,
-    literal_pairs: DocWalkLiteralPair,
-    literal_points: DocWalkLiteralPoint,
-    literal_texts: DocWalkLiteralText,
+    literals: DocWalkLiteral,
     names: DocWalkName,
     nodes: ProgramNode,
     package: anyText,
@@ -14017,20 +13917,8 @@ export const walkFrom = fn("walkFrom", {
       from unnest(categories) y where y.package = walk_from.package and y.path = walk_from.path
     union all select y.start, 'filter', null, null, null, null, null, y.filter, null, null, null, null, null, null
       from unnest(filters) y where y.package = walk_from.package and y.path = walk_from.path
-    union all select y.start, 'literal', null, null, null, null, null, null, null, null, s_text(base => y.base, t => y.value), null, null, null
-      from unnest(literal_texts) y where y.package = walk_from.package and y.path = walk_from.path
-    union all select y.start, 'literal', null, null, null, null, null, null, null, null, s_int(n => y.value), null, null, null
-      from unnest(literal_integers) y where y.package = walk_from.package and y.path = walk_from.path
-    union all select y.start, 'literal', null, null, null, null, null, null, null, null, s_float(base => y.base, f => y.value), null, null, null
-      from unnest(literal_floats) y where y.package = walk_from.package and y.path = walk_from.path
-    union all select y.start, 'literal', null, null, null, null, null, null, null, null, s_bool(b => y.value), null, null, null
-      from unnest(literal_booleans) y where y.package = walk_from.package and y.path = walk_from.path
-    union all select y.start, 'literal', null, null, null, null, null, null, null, null, s_pair(a => y.least, b => y.greatest), null, null, null
-      from unnest(literal_pairs) y where y.package = walk_from.package and y.path = walk_from.path
-    union all select y.start, 'literal', null, null, null, null, null, null, null, null, s_dpair(a => y.source, b => y.target), null, null, null
-      from unnest(literal_directed_pairs) y where y.package = walk_from.package and y.path = walk_from.path
-    union all select y.start, 'literal', null, null, null, null, null, null, null, null, s_point(x => y.x, y => y.y), null, null, null
-      from unnest(literal_points) y where y.package = walk_from.package and y.path = walk_from.path
+    union all select y.start, 'literal', null, null, null, null, null, null, null, null, single_of(v => y.value), null, null, null
+      from unnest(literals) y where y.package = walk_from.package and y.path = walk_from.path
   ),
   g as (
     select t.start, max(t.kind) filter (where t.tag = 'node') as kind, max(t.e) filter (where t.tag = 'node') as e,
@@ -14103,7 +13991,7 @@ export const walkFrom = fn("walkFrom", {
         then array[row(p.place, p.nweight)::${PWeight}] else '{}' end)::${WalkNode}
     from p order by p.place))::${Walk}
 `,
-  calls: [sText, sInt, sFloat, sBool, sPair, sDpair, sPoint],
+  calls: [singleOf],
   language: "sql",
   nullInput: "called",
   returns: row(Walk),
@@ -14111,28 +13999,11 @@ export const walkFrom = fn("walkFrom", {
 });
 
 export const nodeValues = fn("nodeValues", {
-  args: {
-    package: anyText,
-    path: anyText,
-    value_booleans: DocValueBoolean,
-    value_directed_pairs: DocValueDirectedPair,
-    value_floats: DocValueFloat,
-    value_integers: DocValueInteger,
-    value_pairs: DocValuePair,
-    value_points: DocValuePoint,
-    value_texts: DocValueText,
-  },
+  args: { declared_values: DocDeclaredValue, package: anyText, path: anyText },
   body: fn.body`
-  select z.start, s_text(base => z.base, t => z.value) from unnest(value_texts) z where (z.package, z.path) = (node_values.package, node_values.path)
-  union all select z.start, s_int(n => z.value) from unnest(value_integers) z where (z.package, z.path) = (node_values.package, node_values.path)
-  union all select z.start, s_float(base => z.base, f => z.value) from unnest(value_floats) z where (z.package, z.path) = (node_values.package, node_values.path)
-  union all select z.start, s_bool(b => z.value) from unnest(value_booleans) z where (z.package, z.path) = (node_values.package, node_values.path)
-  union all select z.start, s_pair(a => z.least, b => z.greatest) from unnest(value_pairs) z where (z.package, z.path) = (node_values.package, node_values.path)
-  union all select z.start, s_dpair(a => z.source, b => z.target) from unnest(value_directed_pairs) z
-    where (z.package, z.path) = (node_values.package, node_values.path)
-  union all select z.start, s_point(x => z.x, y => z.y) from unnest(value_points) z where (z.package, z.path) = (node_values.package, node_values.path)
+  select z.start, single_of(v => z.value) from unnest(declared_values) z where (z.package, z.path) = (node_values.package, node_values.path)
 `,
-  calls: [sText, sInt, sFloat, sBool, sPair, sDpair, sPoint],
+  calls: [singleOf],
   language: "sql",
   nullInput: "called",
   returns: NodeValue,
@@ -14159,6 +14030,7 @@ export const inputsOf = fn("inputsOf", {
     area_coords: DocAreaCoord,
     area_entries: DocAreaEntry,
     area_mappings: DocMapping,
+    declared_values: DocDeclaredValue,
     interpolation_entries: DocInterpolationEntry,
     lookups: DocLookup,
     map_entries: DocMapEntry,
@@ -14166,19 +14038,10 @@ export const inputsOf = fn("inputsOf", {
     match_entries: DocMatchEntry,
     package: anyText,
     path: anyText,
-    value_booleans: DocValueBoolean,
-    value_directed_pairs: DocValueDirectedPair,
-    value_floats: DocValueFloat,
-    value_integers: DocValueInteger,
-    value_pairs: DocValuePair,
-    value_points: DocValuePoint,
-    value_texts: DocValueText,
   },
   body: fn.body`
   with v as materialized (
-    select x.* from node_values(package => inputs_of.package, path => inputs_of.path, value_booleans => value_booleans,
-      value_directed_pairs => value_directed_pairs, value_floats => value_floats, value_integers => value_integers,
-      value_pairs => value_pairs, value_points => value_points, value_texts => value_texts) x
+    select x.* from node_values(package => inputs_of.package, path => inputs_of.path, declared_values => declared_values) x
   )
   select row(
     array(select a from area_entries_of(area_coords => area_coords, area_entries => area_entries, package => inputs_of.package, path => inputs_of.path) a
@@ -14691,6 +14554,7 @@ export const responseProcessingOf = fn("responseProcessingOf", {
     declaration_attributes: DocumentAttribute,
     declaration_texts: DocumentText,
     declarations: DeclarationNode,
+    declared_values: DocDeclaredValue,
     evaluations: DocEvaluation,
     fields: DocField,
     human_feedbacks: DocHumanFeedback,
@@ -14710,13 +14574,6 @@ export const responseProcessingOf = fn("responseProcessingOf", {
     table_bindings: TableBinding,
     table_entries: TableEntry,
     table_values: TableValue,
-    value_booleans: DocValueBoolean,
-    value_directed_pairs: DocValueDirectedPair,
-    value_floats: DocValueFloat,
-    value_integers: DocValueInteger,
-    value_pairs: DocValuePair,
-    value_points: DocValuePoint,
-    value_texts: DocValueText,
     vars: DocGiven,
     walk_areas: DocWalkArea,
     walk_categories: DocWalkCategory,
@@ -14727,13 +14584,7 @@ export const responseProcessingOf = fn("responseProcessingOf", {
     walk_floats: DocWalkFloat,
     walk_idents: DocWalkIdent,
     walk_integers: DocWalkInteger,
-    walk_literal_booleans: DocWalkLiteralBoolean,
-    walk_literal_directed_pairs: DocWalkLiteralDirectedPair,
-    walk_literal_floats: DocWalkLiteralFloat,
-    walk_literal_integers: DocWalkLiteralInteger,
-    walk_literal_pairs: DocWalkLiteralPair,
-    walk_literal_points: DocWalkLiteralPoint,
-    walk_literal_texts: DocWalkLiteralText,
+    walk_literals: DocWalkLiteral,
     walk_names: DocWalkName,
     walk_patterns: DocWalkPattern,
     walk_refs: DocWalkRef,
@@ -14750,12 +14601,10 @@ begin
     da := array(select x from unnest(declaration_attributes) x where x.package = r.package and x.path = r.path);
     dt := array(select x from unnest(declaration_texts) x where x.package = r.package and x.path = r.path);
     st := response_state(
-      walk => case when cardinality(pn) > 0 then (walk_from(package => r.package, path => r.path, nodes => pn, areas => walk_areas, categories => walk_categories, coords => walk_coords, customs => walk_customs, equals => walk_equals, filters => walk_filters, floats => walk_floats, idents => walk_idents, integers => walk_integers, literal_booleans => walk_literal_booleans, literal_directed_pairs => walk_literal_directed_pairs, literal_floats => walk_literal_floats, literal_integers => walk_literal_integers, literal_pairs => walk_literal_pairs, literal_points => walk_literal_points, literal_texts => walk_literal_texts, names => walk_names, patterns => walk_patterns, refs => walk_refs, rounds => walk_rounds, texts => walk_texts)).nodes end,
+      walk => case when cardinality(pn) > 0 then (walk_from(package => r.package, path => r.path, nodes => pn, areas => walk_areas, categories => walk_categories, coords => walk_coords, customs => walk_customs, equals => walk_equals, filters => walk_filters, floats => walk_floats, idents => walk_idents, integers => walk_integers, literals => walk_literals, names => walk_names, patterns => walk_patterns, refs => walk_refs, rounds => walk_rounds, texts => walk_texts)).nodes end,
       inp => with_registry(inp => inputs_of(package => r.package, path => r.path, mappings => mappings,
         map_entries => map_entries, area_mappings => area_mappings, area_entries => area_entries, area_coords => area_coords, lookups => lookups,
-        match_entries => match_entries, interpolation_entries => interpolation_entries, value_texts => value_texts, value_integers => value_integers,
-        value_floats => value_floats, value_booleans => value_booleans, value_pairs => value_pairs, value_directed_pairs => value_directed_pairs,
-        value_points => value_points), table_bindings => table_bindings,
+        match_entries => match_entries, interpolation_entries => interpolation_entries, declared_values => declared_values), table_bindings => table_bindings,
         table_entries => table_entries, table_values => table_values,
         evaluated => array(select x from evaluated_of(run => r, nodes => pn, evaluations => evaluations) x),
         humans => array(select x from humans_of(run => r, humans => humans, human_feedbacks => human_feedbacks) x),
@@ -14795,6 +14644,7 @@ export const templateProcessingOf = fn("templateProcessingOf", {
     declaration_attributes: DocumentAttribute,
     declaration_texts: DocumentText,
     declarations: DeclarationNode,
+    declared_values: DocDeclaredValue,
     fields: DocField,
     interpolation_entries: DocInterpolationEntry,
     kinds: DocVarKind,
@@ -14811,13 +14661,6 @@ export const templateProcessingOf = fn("templateProcessingOf", {
     table_bindings: TableBinding,
     table_entries: TableEntry,
     table_values: TableValue,
-    value_booleans: DocValueBoolean,
-    value_directed_pairs: DocValueDirectedPair,
-    value_floats: DocValueFloat,
-    value_integers: DocValueInteger,
-    value_pairs: DocValuePair,
-    value_points: DocValuePoint,
-    value_texts: DocValueText,
     vars: DocGiven,
     walk_areas: DocWalkArea,
     walk_categories: DocWalkCategory,
@@ -14828,13 +14671,7 @@ export const templateProcessingOf = fn("templateProcessingOf", {
     walk_floats: DocWalkFloat,
     walk_idents: DocWalkIdent,
     walk_integers: DocWalkInteger,
-    walk_literal_booleans: DocWalkLiteralBoolean,
-    walk_literal_directed_pairs: DocWalkLiteralDirectedPair,
-    walk_literal_floats: DocWalkLiteralFloat,
-    walk_literal_integers: DocWalkLiteralInteger,
-    walk_literal_pairs: DocWalkLiteralPair,
-    walk_literal_points: DocWalkLiteralPoint,
-    walk_literal_texts: DocWalkLiteralText,
+    walk_literals: DocWalkLiteral,
     walk_names: DocWalkName,
     walk_patterns: DocWalkPattern,
     walk_refs: DocWalkRef,
@@ -14851,12 +14688,10 @@ begin
     da := array(select x from unnest(declaration_attributes) x where x.package = r.package and x.path = r.path);
     dt := array(select x from unnest(declaration_texts) x where x.package = r.package and x.path = r.path);
     st := template_state(
-      walk => case when cardinality(pn) > 0 then (walk_from(package => r.package, path => r.path, nodes => pn, areas => walk_areas, categories => walk_categories, coords => walk_coords, customs => walk_customs, equals => walk_equals, filters => walk_filters, floats => walk_floats, idents => walk_idents, integers => walk_integers, literal_booleans => walk_literal_booleans, literal_directed_pairs => walk_literal_directed_pairs, literal_floats => walk_literal_floats, literal_integers => walk_literal_integers, literal_pairs => walk_literal_pairs, literal_points => walk_literal_points, literal_texts => walk_literal_texts, names => walk_names, patterns => walk_patterns, refs => walk_refs, rounds => walk_rounds, texts => walk_texts)).nodes end,
+      walk => case when cardinality(pn) > 0 then (walk_from(package => r.package, path => r.path, nodes => pn, areas => walk_areas, categories => walk_categories, coords => walk_coords, customs => walk_customs, equals => walk_equals, filters => walk_filters, floats => walk_floats, idents => walk_idents, integers => walk_integers, literals => walk_literals, names => walk_names, patterns => walk_patterns, refs => walk_refs, rounds => walk_rounds, texts => walk_texts)).nodes end,
       inp => with_registry(inp => inputs_of(package => r.package, path => r.path, mappings => mappings,
         map_entries => map_entries, area_mappings => area_mappings, area_entries => area_entries, area_coords => area_coords, lookups => lookups,
-        match_entries => match_entries, interpolation_entries => interpolation_entries, value_texts => value_texts, value_integers => value_integers,
-        value_floats => value_floats, value_booleans => value_booleans, value_pairs => value_pairs, value_directed_pairs => value_directed_pairs,
-        value_points => value_points), table_bindings => table_bindings,
+        match_entries => match_entries, interpolation_entries => interpolation_entries, declared_values => declared_values), table_bindings => table_bindings,
         table_entries => table_entries, table_values => table_values, evaluated => '{}', humans => '{}',
         replies => array(select x from replies_of(run => r, nodes => pn, replies => replies) x)),
       declarations => dn, attributes => da, texts => dt,
@@ -15009,6 +14844,7 @@ export const testOutcomeProcessingOf = fn("testOutcomeProcessingOf", {
     declaration_attributes: DocumentAttribute,
     declaration_texts: DocumentText,
     declarations: DeclarationNode,
+    declared_values: DocDeclaredValue,
     fields: DocField,
     interpolation_entries: DocInterpolationEntry,
     kinds: DocVarKind,
@@ -15027,13 +14863,6 @@ export const testOutcomeProcessingOf = fn("testOutcomeProcessingOf", {
     ref_weights: TestRefWeight,
     runs: DocumentRun,
     singles: DocSingle,
-    value_booleans: DocValueBoolean,
-    value_directed_pairs: DocValueDirectedPair,
-    value_floats: DocValueFloat,
-    value_integers: DocValueInteger,
-    value_pairs: DocValuePair,
-    value_points: DocValuePoint,
-    value_texts: DocValueText,
     vars: DocGiven,
     walk_areas: DocWalkArea,
     walk_categories: DocWalkCategory,
@@ -15044,13 +14873,7 @@ export const testOutcomeProcessingOf = fn("testOutcomeProcessingOf", {
     walk_floats: DocWalkFloat,
     walk_idents: DocWalkIdent,
     walk_integers: DocWalkInteger,
-    walk_literal_booleans: DocWalkLiteralBoolean,
-    walk_literal_directed_pairs: DocWalkLiteralDirectedPair,
-    walk_literal_floats: DocWalkLiteralFloat,
-    walk_literal_integers: DocWalkLiteralInteger,
-    walk_literal_pairs: DocWalkLiteralPair,
-    walk_literal_points: DocWalkLiteralPoint,
-    walk_literal_texts: DocWalkLiteralText,
+    walk_literals: DocWalkLiteral,
     walk_names: DocWalkName,
     walk_patterns: DocWalkPattern,
     walk_refs: DocWalkRef,
@@ -15087,8 +14910,7 @@ begin
     tkinds := array(select k from kinds_of(kinds => kinds, package => r.package, path => r.path) k);
     inp := inputs_of(package => r.package, path => r.path, mappings => mappings, map_entries => map_entries, area_mappings => area_mappings,
       area_entries => area_entries, area_coords => area_coords, lookups => lookups, match_entries => match_entries,
-      interpolation_entries => interpolation_entries, value_texts => value_texts, value_integers => value_integers, value_floats => value_floats,
-      value_booleans => value_booleans, value_pairs => value_pairs, value_directed_pairs => value_directed_pairs, value_points => value_points);
+      interpolation_entries => interpolation_entries, declared_values => declared_values);
     inp.members := array(select row(x.place, x.ref)::${Member} from unnest(members) x where x.package = r.package and x.path = r.path);
     inp.ref_sections := array(select row(x.ref, x.section)::${RefSection} from unnest(ref_sections) x where x.package = r.package and x.path = r.path);
     inp.ref_categories := array(select row(x.category, x.ref)::${RefCategory} from unnest(ref_categories) x where x.package = r.package and x.path = r.path);
@@ -15103,7 +14925,7 @@ begin
     if cardinality(pn) = 0 then
       st.vars := array(select i from initial(declared => outcomes) i order by i.identifier); st.flow := 'run'; st.drawn := 0;
     else
-    st := outcome_processing(walk => (walk_from(package => r.package, path => r.path, nodes => pn, areas => walk_areas, categories => walk_categories, coords => walk_coords, customs => walk_customs, equals => walk_equals, filters => walk_filters, floats => walk_floats, idents => walk_idents, integers => walk_integers, literal_booleans => walk_literal_booleans, literal_directed_pairs => walk_literal_directed_pairs, literal_floats => walk_literal_floats, literal_integers => walk_literal_integers, literal_pairs => walk_literal_pairs, literal_points => walk_literal_points, literal_texts => walk_literal_texts, names => walk_names, patterns => walk_patterns, refs => walk_refs, rounds => walk_rounds, texts => walk_texts)).nodes, inp => inp, outcomes => outcomes,
+    st := outcome_processing(walk => (walk_from(package => r.package, path => r.path, nodes => pn, areas => walk_areas, categories => walk_categories, coords => walk_coords, customs => walk_customs, equals => walk_equals, filters => walk_filters, floats => walk_floats, idents => walk_idents, integers => walk_integers, literals => walk_literals, names => walk_names, patterns => walk_patterns, refs => walk_refs, rounds => walk_rounds, texts => walk_texts)).nodes, inp => inp, outcomes => outcomes,
       contexts => array(select y from declared(declarations => dn, attributes => da, texts => dt, kind => 'qti-context-declaration', holder => 'qti-default-value') y order by y.identifier),
       bound => array(select y from vars_in(i => given, h => 'value') y where exists (select 1 from unnest(vars) z
         where (z.child, z.package, z.path, z.stage) = (r.child, r.package, r.path, r.stage) and z.holds = 'value' and z.identifier = y.identifier

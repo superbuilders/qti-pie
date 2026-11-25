@@ -26,18 +26,16 @@
  *   table entry's float source and whether it includes the boundary (default true).
  * - **Each value of its declaration's base type they hold**, one an element: a map entry's `map-key`,
  *   its tabs, line feeds and carriage returns read as spaces (ValueDType, `xs:normalizedString`), a
- *   table entry's `target-value` and a table's `default-value`, each by its base type, by the
- *   element's place: `DeclaredValueText`, `DeclaredValueInteger`, `DeclaredValueFloat`,
- *   `DeclaredValueBoolean`, `DeclaredValuePair`, `DeclaredValueDirectedPair` and
- *   `DeclaredValuePoint`, the columns and the parse of the walk's base values (WALK-STORED's
- *   WalkLiteral relations): a text's, an identifier's and a URI's collapsed (XML Schema's
- *   whiteSpace collapse), a string's as written, an empty one NULL and no row; an integer's,
- *   collapsed, within QTI's integer; a float's and a duration's as XML Schema reads an `xs:double`
- *   (`Text.parseDouble`); a boolean's true where it reads `true` or `1`; a pair's, a directed
- *   pair's and a point's its first two tokens, a pair's least and greatest. A value of a base type
- *   none of them holds (a file) has no row, NULL. The parse's pattern, bound and guarded results
- *   are the walk's own (`#ledger/walks.ts`); its rules are the WalkLiteral relations' restated over
- *   an attribute's unbounded text, each match and decimal parse under the byte guard that text
+ *   table entry's `target-value` and a table's `default-value`, each its cell of its base type
+ *   (`#ledger/scalars.ts` QtiValue) by the element's place: `DeclaredValue`, the cell and the parse
+ *   of the walk's base values (WALK-STORED's WalkLiteral): a text's, an identifier's and a URI's
+ *   collapsed (XML Schema's whiteSpace collapse), a string's as written, an empty one NULL and no
+ *   row; an integer's, collapsed, within QTI's integer; a float's and a duration's as XML Schema
+ *   reads an `xs:double` (`Text.parseDouble`); a boolean's true where it reads `true` or `1`; a
+ *   pair's, a directed pair's and a point's its first two tokens, a pair's least and greatest. A
+ *   value of a base type no rule reads (a file) has no row, NULL. The parse's pattern, bound and
+ *   guarded results are the walk's own (`#ledger/walks.ts`); its rules are WalkLiteral's restated
+ *   over an attribute's unbounded text, each match and decimal parse under the byte guard that text
  *   takes, since grizzle refuses one rule generic over relations of different headings (TODO.md,
  *   TYPEWRITE G4 part 1, parked).
  *
@@ -61,18 +59,21 @@ import {
   v,
 } from "@bjornpagen/grizzle";
 import type { Rule } from "@bjornpagen/grizzle";
+import { BaseType } from "@qti-pie/pantry/grammar/install.ts";
 import type { AttributeName, NodeKind } from "@qti-pie/pantry/grammar/install.ts";
 import type { LedgerLevel } from "#ledger/delivery.ts";
+import { areaKindOf, coordsOf, DocAreaEntry, DocLookup, xsBoolean } from "#ledger/grading.ts";
+import { QtiFloat, QtiInteger, QtiValue } from "#ledger/scalars.ts";
 import {
-  areaKindOf,
-  coordsOf,
-  DocAreaEntry,
-  DocLookup,
-  Single,
-  xsBoolean,
-} from "#ledger/grading.ts";
-import { QtiFloat, QtiInteger } from "#ledger/scalars.ts";
-import { integerBound, integerText, no, noFloat, noInteger, yes } from "#ledger/walks.ts";
+  integerBound,
+  integerText,
+  no,
+  noFloat,
+  noInteger,
+  nonEmptyText,
+  noText,
+  yes,
+} from "#ledger/walks.ts";
 
 /**
  * An element kind, as pantry's roster names it.
@@ -748,105 +749,56 @@ export const storedContentOf = (ledger: LedgerLevel) => {
   });
 
   /**
-   * A text base type's values, by its base: an identifier's and a URI's collapsed (XML Schema's
-   * whiteSpace collapse, as every atomic type but string reads it), a string's as written; an empty
-   * one is NULL (information model, isNull), and has no row.
+   * An identifier's or a URI's cell, collapsed (XML Schema's whiteSpace collapse, as every atomic
+   * type but string reads it); an empty one is NULL (information model, isNull), and has no row.
    *
    * @param base - The base type.
    * @returns The rule.
    */
-  const textOf = (base: "identifier" | "string" | "uri") => (r: Rule<LedgerLevel>) => {
+  const textOf = (base: "identifier" | "uri") => (r: Rule<LedgerLevel>) => {
     const { package: pkg, path, start, text } = v(values, "text");
-    const read = base === "string" ? text : Text.collapse(text);
+    const read = Text.collapse(text);
 
     return r
       .match(values, { baseType: base, package: pkg, path, start, text })
-      .where(r.ne(read, ""))
+      .where(
+        r.eq(
+          Logic.when(
+            Num.within(Text.octetLength(read), 0, regexTextMaxBytes),
+            () => Logic.cond(Text.matches(read, nonEmptyText), yes, no),
+            no,
+          ),
+          true,
+        ),
+      )
       .find({
-        base: Type.literal(Single.fields.base, base),
+        baseType: BaseType.handle(base),
         package: pkg,
         path,
         start,
-        value: read,
-      });
-  };
-
-  const DeclaredValueText = derived(
-    "DeclaredValueText",
-    query(ledger).rule(textOf("identifier")).rule(textOf("uri")).rule(textOf("string")),
-  );
-
-  /**
-   * Each integer value, collapsed, as QTI's integer.
-   */
-  const DeclaredValueInteger = derived(
-    "DeclaredValueInteger",
-    query(ledger).rule((r) => {
-      const { package: pkg, path, start, text } = v(values, "integer");
-      const read = Text.collapse(text);
-
-      return r
-        .match(values, { baseType: "integer", package: pkg, path, start, text })
-        .where(
-          r.eq(
-            Logic.when(
-              Num.within(Text.octetLength(read), 0, regexTextMaxBytes),
-              () =>
-                Logic.when(
-                  Text.matches(read, integerText),
-                  (digits) =>
-                    Logic.when(
-                      Num.within(Text.octetLength(digits), 0, decimalTextMaxBytes),
-                      () =>
-                        Logic.cond(
-                          Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                          yes,
-                          no,
-                        ),
-                      no,
-                    ),
-                  no,
-                ),
-              no,
-            ),
-            true,
-          ),
-        )
-        .find({
-          package: pkg,
-          path,
-          start,
+        value: QtiValue.make(base, {
           value: Logic.when(
             Num.within(Text.octetLength(read), 0, regexTextMaxBytes),
             () =>
               Logic.when(
-                Text.matches(read, integerText),
-                (digits) =>
-                  Logic.when(
-                    Num.within(Text.octetLength(digits), 0, decimalTextMaxBytes),
-                    () =>
-                      Logic.when(
-                        Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                        (integer) => Type.cast(integer, QtiInteger),
-                        noInteger,
-                      ),
-                    noInteger,
-                  ),
-                noInteger,
+                Text.matches(read, nonEmptyText),
+                (nonEmpty) => Type.cast(nonEmpty, QtiValue.arms[base].value),
+                noText,
               ),
-            noInteger,
+            noText,
           ),
-        });
-    }),
-  );
+        }),
+      });
+  };
 
   /**
-   * A float or duration value's double, collapsed and read as XML Schema reads an `xs:double`.
+   * A float or duration value's cell: its double, collapsed and read as XML Schema reads an
+   * `xs:double`.
    *
    * @param base - The base type.
    * @returns The rule.
    */
-  const floatOf = (base: "duration" | "float") => (r: Rule<LedgerLevel>) => {
+  const doubleOf = (base: "duration" | "float") => (r: Rule<LedgerLevel>) => {
     const { package: pkg, path, start, text } = v(values, "double");
     const read = Text.collapse(text);
 
@@ -863,200 +815,302 @@ export const storedContentOf = (ledger: LedgerLevel) => {
         ),
       )
       .find({
-        base: Type.literal(Single.fields.base, base),
+        baseType: BaseType.handle(base),
         package: pkg,
         path,
         start,
-        value: Logic.when(
-          Num.within(Text.octetLength(read), 0, regexTextMaxBytes),
-          () =>
-            Logic.when(
-              Text.matches(read, doubleText),
-              (parsed) => Text.parseDouble(parsed),
-              noFloat,
-            ),
-          noFloat,
-        ),
+        value: QtiValue.make(base, {
+          value: Logic.when(
+            Num.within(Text.octetLength(read), 0, regexTextMaxBytes),
+            () =>
+              Logic.when(
+                Text.matches(read, doubleText),
+                (parsed) => Text.parseDouble(parsed),
+                noFloat,
+              ),
+            noFloat,
+          ),
+        }),
       });
   };
 
-  const DeclaredValueFloat = derived(
-    "DeclaredValueFloat",
-    query(ledger).rule(floatOf("float")).rule(floatOf("duration")),
-  );
-
   /**
-   * Each boolean value: true where it reads `true` or `1` collapsed, else false.
+   * Each value of its declaration's base type an element holds, its cell of that type
+   * (`#ledger/scalars.ts` QtiValue), by the element's place: an identifier and a URI as
+   * {@link textOf} reads it, a string as written, nonempty, an integer collapsed as QTI's integer
+   * within {@link integerBound}, a float or duration as {@link doubleOf} reads it, a boolean true
+   * where it reads `true` or `1` collapsed, else false, a pair's two identifiers its first two
+   * tokens, least and greatest (a pair is unordered), a directed pair's source and target its first
+   * two tokens, and a point's coordinates its first two tokens, each an integer. A value no rule
+   * reads, as an integer past the bound or a file, has no row. Each rule states its base type
+   * (`baseType`), a literal that tells the rules apart, so grizzle keys the relation by the
+   * element's place and base type, a key it stores, never by the cell, whose texts no byte bound
+   * holds.
    */
-  const DeclaredValueBoolean = derived(
-    "DeclaredValueBoolean",
-    query(ledger).rule((r) => {
-      const { package: pkg, path, start, text } = v(values, "boolean");
+  const DeclaredValue = derived(
+    "DeclaredValue",
+    query(ledger)
+      .rule(textOf("identifier"))
+      .rule(textOf("uri"))
+      .rule((r) => {
+        const { package: pkg, path, start, text } = v(values, "string");
 
-      return r.match(values, { baseType: "boolean", package: pkg, path, start, text }).find({
-        package: pkg,
-        path,
-        start,
-        value: Logic.cond(
-          Logic.or(Logic.eq(Text.collapse(text), "true"), Logic.eq(Text.collapse(text), "1")),
-          yes,
-          no,
-        ),
-      });
-    }),
-  );
-
-  /**
-   * Each pair value's two identifiers, its first two tokens, least and greatest: a pair is
-   * unordered.
-   */
-  const DeclaredValuePair = derived(
-    "DeclaredValuePair",
-    query(ledger).rule((r) => {
-      const { package: pkg, path, start, text } = v(values, "pair");
-      const { token: a } = v(r.tokens(text), "a");
-      const { token: b } = v(r.tokens(text), "b");
-
-      return r
-        .match(values, { baseType: "pair", package: pkg, path, start, text })
-        .match(r.tokens(text), { at: 0n, token: a })
-        .match(r.tokens(text), { at: 1n, token: b })
-        .find({
-          greatest: Logic.greatest(a, b),
-          least: Logic.least(a, b),
-          package: pkg,
-          path,
-          start,
-        });
-    }),
-  );
-
-  /**
-   * Each directed pair value's source and target, its first two tokens.
-   */
-  const DeclaredValueDirectedPair = derived(
-    "DeclaredValueDirectedPair",
-    query(ledger).rule((r) => {
-      const { package: pkg, path, start, text } = v(values, "directedPair");
-      const { token: source } = v(r.tokens(text), "source");
-      const { token: target } = v(r.tokens(text), "target");
-
-      return r
-        .match(values, { baseType: "directedPair", package: pkg, path, start, text })
-        .match(r.tokens(text), { at: 0n, token: source })
-        .match(r.tokens(text), { at: 1n, token: target })
-        .find({ package: pkg, path, source, start, target });
-    }),
-  );
-
-  /**
-   * Each point value's coordinates, its first two tokens, each an integer.
-   */
-  const DeclaredValuePoint = derived(
-    "DeclaredValuePoint",
-    query(ledger).rule((r) => {
-      const { package: pkg, path, start, text } = v(values, "point");
-      const { token: x } = v(r.tokens(text), "x");
-      const { token: y } = v(r.tokens(text), "y");
-
-      return r
-        .match(values, { baseType: "point", package: pkg, path, start, text })
-        .match(r.tokens(text), { at: 0n, token: x })
-        .match(r.tokens(text), { at: 1n, token: y })
-        .where(
-          r.eq(
-            Logic.when(
-              Num.within(Text.octetLength(x), 0, regexTextMaxBytes),
-              () =>
-                Logic.when(
-                  Text.matches(x, integerText),
-                  (digits) =>
-                    Logic.when(
-                      Num.within(Text.octetLength(digits), 0, decimalTextMaxBytes),
-                      () =>
-                        Logic.cond(
-                          Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                          yes,
-                          no,
-                        ),
-                      no,
-                    ),
-                  no,
-                ),
-              no,
-            ),
-            true,
-          ),
-          r.eq(
-            Logic.when(
-              Num.within(Text.octetLength(y), 0, regexTextMaxBytes),
-              () =>
-                Logic.when(
-                  Text.matches(y, integerText),
-                  (digits) =>
-                    Logic.when(
-                      Num.within(Text.octetLength(digits), 0, decimalTextMaxBytes),
-                      () =>
-                        Logic.cond(
-                          Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                          yes,
-                          no,
-                        ),
-                      no,
-                    ),
-                  no,
-                ),
-              no,
-            ),
-            true,
-          ),
-        )
-        .find({
-          package: pkg,
-          path,
-          start,
-          x: Logic.when(
-            Num.within(Text.octetLength(x), 0, regexTextMaxBytes),
-            () =>
+        return r
+          .match(values, { baseType: "string", package: pkg, path, start, text })
+          .where(
+            r.eq(
               Logic.when(
-                Text.matches(x, integerText),
-                (digits) =>
+                Num.within(Text.octetLength(text), 0, regexTextMaxBytes),
+                () => Logic.cond(Text.matches(text, nonEmptyText), yes, no),
+                no,
+              ),
+              true,
+            ),
+          )
+          .find({
+            baseType: BaseType.handle("string"),
+            package: pkg,
+            path,
+            start,
+            value: QtiValue.make("string", {
+              value: Logic.when(
+                Num.within(Text.octetLength(text), 0, regexTextMaxBytes),
+                () =>
                   Logic.when(
-                    Num.within(Text.octetLength(digits), 0, decimalTextMaxBytes),
-                    () =>
+                    Text.matches(text, nonEmptyText),
+                    (nonEmpty) => Type.cast(nonEmpty, QtiValue.arms.string.value),
+                    noText,
+                  ),
+                noText,
+              ),
+            }),
+          });
+      })
+      .rule((r) => {
+        const { package: pkg, path, start, text } = v(values, "integer");
+        const read = Text.collapse(text);
+
+        return r
+          .match(values, { baseType: "integer", package: pkg, path, start, text })
+          .where(
+            r.eq(
+              Logic.when(
+                Num.within(Text.octetLength(read), 0, regexTextMaxBytes),
+                () =>
+                  Logic.when(
+                    Text.matches(read, integerText),
+                    (digits) =>
                       Logic.when(
-                        Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                        (integer) => Type.cast(integer, QtiInteger),
+                        Num.within(Text.octetLength(digits), 0, decimalTextMaxBytes),
+                        () =>
+                          Logic.cond(
+                            Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
+                            yes,
+                            no,
+                          ),
+                        no,
+                      ),
+                    no,
+                  ),
+                no,
+              ),
+              true,
+            ),
+          )
+          .find({
+            baseType: BaseType.handle("integer"),
+            package: pkg,
+            path,
+            start,
+            value: QtiValue.make("integer", {
+              value: Logic.when(
+                Num.within(Text.octetLength(read), 0, regexTextMaxBytes),
+                () =>
+                  Logic.when(
+                    Text.matches(read, integerText),
+                    (digits) =>
+                      Logic.when(
+                        Num.within(Text.octetLength(digits), 0, decimalTextMaxBytes),
+                        () =>
+                          Logic.when(
+                            Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
+                            (integer) => Type.cast(integer, QtiInteger),
+                            noInteger,
+                          ),
                         noInteger,
                       ),
                     noInteger,
                   ),
                 noInteger,
               ),
-            noInteger,
-          ),
-          y: Logic.when(
-            Num.within(Text.octetLength(y), 0, regexTextMaxBytes),
-            () =>
+            }),
+          });
+      })
+      .rule(doubleOf("float"))
+      .rule(doubleOf("duration"))
+      .rule((r) => {
+        const { package: pkg, path, start, text } = v(values, "boolean");
+
+        return r.match(values, { baseType: "boolean", package: pkg, path, start, text }).find({
+          baseType: BaseType.handle("boolean"),
+          package: pkg,
+          path,
+          start,
+          value: QtiValue.make("boolean", {
+            value: Logic.cond(
+              Logic.or(Logic.eq(Text.collapse(text), "true"), Logic.eq(Text.collapse(text), "1")),
+              yes,
+              no,
+            ),
+          }),
+        });
+      })
+      .rule((r) => {
+        const { package: pkg, path, start, text } = v(values, "pair");
+        const { token: a } = v(r.tokens(text), "a");
+        const { token: b } = v(r.tokens(text), "b");
+
+        return r
+          .match(values, { baseType: "pair", package: pkg, path, start, text })
+          .match(r.tokens(text), { at: 0n, token: a })
+          .match(r.tokens(text), { at: 1n, token: b })
+          .find({
+            baseType: BaseType.handle("pair"),
+            package: pkg,
+            path,
+            start,
+            value: QtiValue.make("pair", {
+              greatest: Type.cast(Logic.greatest(a, b), QtiValue.arms.pair.greatest),
+              least: Type.cast(Logic.least(a, b), QtiValue.arms.pair.least),
+            }),
+          });
+      })
+      .rule((r) => {
+        const { package: pkg, path, start, text } = v(values, "directedPair");
+        const { token: source } = v(r.tokens(text), "source");
+        const { token: target } = v(r.tokens(text), "target");
+
+        return r
+          .match(values, { baseType: "directedPair", package: pkg, path, start, text })
+          .match(r.tokens(text), { at: 0n, token: source })
+          .match(r.tokens(text), { at: 1n, token: target })
+          .find({
+            baseType: BaseType.handle("directedPair"),
+            package: pkg,
+            path,
+            start,
+            value: QtiValue.make("directedPair", {
+              source: Type.cast(source, QtiValue.arms.directedPair.source),
+              target: Type.cast(target, QtiValue.arms.directedPair.target),
+            }),
+          });
+      })
+      .rule((r) => {
+        const { package: pkg, path, start, text } = v(values, "point");
+        const { token: x } = v(r.tokens(text), "x");
+        const { token: y } = v(r.tokens(text), "y");
+
+        return r
+          .match(values, { baseType: "point", package: pkg, path, start, text })
+          .match(r.tokens(text), { at: 0n, token: x })
+          .match(r.tokens(text), { at: 1n, token: y })
+          .where(
+            r.eq(
               Logic.when(
-                Text.matches(y, integerText),
-                (digits) =>
+                Num.within(Text.octetLength(x), 0, regexTextMaxBytes),
+                () =>
                   Logic.when(
-                    Num.within(Text.octetLength(digits), 0, decimalTextMaxBytes),
-                    () =>
+                    Text.matches(x, integerText),
+                    (digits) =>
                       Logic.when(
-                        Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                        (integer) => Type.cast(integer, QtiInteger),
+                        Num.within(Text.octetLength(digits), 0, decimalTextMaxBytes),
+                        () =>
+                          Logic.cond(
+                            Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
+                            yes,
+                            no,
+                          ),
+                        no,
+                      ),
+                    no,
+                  ),
+                no,
+              ),
+              true,
+            ),
+            r.eq(
+              Logic.when(
+                Num.within(Text.octetLength(y), 0, regexTextMaxBytes),
+                () =>
+                  Logic.when(
+                    Text.matches(y, integerText),
+                    (digits) =>
+                      Logic.when(
+                        Num.within(Text.octetLength(digits), 0, decimalTextMaxBytes),
+                        () =>
+                          Logic.cond(
+                            Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
+                            yes,
+                            no,
+                          ),
+                        no,
+                      ),
+                    no,
+                  ),
+                no,
+              ),
+              true,
+            ),
+          )
+          .find({
+            baseType: BaseType.handle("point"),
+            package: pkg,
+            path,
+            start,
+            value: QtiValue.make("point", {
+              x: Logic.when(
+                Num.within(Text.octetLength(x), 0, regexTextMaxBytes),
+                () =>
+                  Logic.when(
+                    Text.matches(x, integerText),
+                    (digits) =>
+                      Logic.when(
+                        Num.within(Text.octetLength(digits), 0, decimalTextMaxBytes),
+                        () =>
+                          Logic.when(
+                            Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
+                            (integer) => Type.cast(integer, QtiInteger),
+                            noInteger,
+                          ),
                         noInteger,
                       ),
                     noInteger,
                   ),
                 noInteger,
               ),
-            noInteger,
-          ),
-        });
-    }),
+              y: Logic.when(
+                Num.within(Text.octetLength(y), 0, regexTextMaxBytes),
+                () =>
+                  Logic.when(
+                    Text.matches(y, integerText),
+                    (digits) =>
+                      Logic.when(
+                        Num.within(Text.octetLength(digits), 0, decimalTextMaxBytes),
+                        () =>
+                          Logic.when(
+                            Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
+                            (integer) => Type.cast(integer, QtiInteger),
+                            noInteger,
+                          ),
+                        noInteger,
+                      ),
+                    noInteger,
+                  ),
+                noInteger,
+              ),
+            }),
+          });
+      }),
   );
 
   return {
@@ -1074,13 +1128,7 @@ export const storedContentOf = (ledger: LedgerLevel) => {
       DeclaredLookup,
       DeclaredMatchEntry,
       DeclaredInterpolationEntry,
-      DeclaredValueText,
-      DeclaredValueInteger,
-      DeclaredValueFloat,
-      DeclaredValueBoolean,
-      DeclaredValuePair,
-      DeclaredValueDirectedPair,
-      DeclaredValuePoint,
+      DeclaredValue,
     ],
   } as const;
 };

@@ -32,7 +32,7 @@ create type p3.document_text as (package text collate pg_catalog.pg_c_utf8, path
 -- variable's name (field, an IntegerOrVariableRef or FloatOrVariableRef by its parameter: any_n.max, any_n.min,
 -- equal.t0, equal.t1, frange.hi, frange.lo, int.value, range.hi, range.lo, range.step, round.figures, and a pattern's
 -- variable, pattern), a one-word parameter (field: base, constant, field, math, section, stat, weight), a base value's
--- literal by its base type, an area's kind and coordinates, a category or filter of a test-level expression, a bound
+-- literal, a cell (p3.qti_value), an area's kind and coordinates, a category or filter of a test-level expression, a bound
 -- custom operator's class and a pattern's compiled program.
 create type p3.doc_walk_area as (kind text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, start bigint);
 create type p3.doc_walk_category as (category text collate pg_catalog.pg_c_utf8, filter text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, place bigint, start bigint);
@@ -43,13 +43,7 @@ create type p3.doc_walk_filter as (filter text collate pg_catalog.pg_c_utf8, pac
 create type p3.doc_walk_float as (field text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, start bigint, value float8);
 create type p3.doc_walk_ident as (identifier text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, start bigint);
 create type p3.doc_walk_integer as (field text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, start bigint, value numeric(825, 0));
-create type p3.doc_walk_literal_boolean as (package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, start bigint, value boolean);
-create type p3.doc_walk_literal_directed_pair as (package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, source text collate pg_catalog.pg_c_utf8, start bigint, target text collate pg_catalog.pg_c_utf8);
-create type p3.doc_walk_literal_float as (base text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, start bigint, value float8);
-create type p3.doc_walk_literal_integer as (package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, start bigint, value numeric(825, 0));
-create type p3.doc_walk_literal_pair as (greatest text collate pg_catalog.pg_c_utf8, least text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, start bigint);
-create type p3.doc_walk_literal_point as (package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, start bigint, x numeric(825, 0), y numeric(825, 0));
-create type p3.doc_walk_literal_text as (base text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, start bigint, value text collate pg_catalog.pg_c_utf8);
+create type p3.doc_walk_literal as (package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, start bigint, value p3.qti_value);
 create type p3.doc_walk_name as (field text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, start bigint, value text collate pg_catalog.pg_c_utf8);
 create type p3.doc_walk_pattern as (package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, program text collate pg_catalog.pg_c_utf8, start bigint);
 create type p3.doc_walk_ref as (field text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, ref text collate pg_catalog.pg_c_utf8, start bigint);
@@ -76,20 +70,8 @@ create type p3.doc_match_entry as (identifier text collate pg_catalog.pg_c_utf8,
   path text collate pg_catalog.pg_c_utf8, source numeric(825, 0), start bigint);
 create type p3.doc_interpolation_entry as (boundary boolean, identifier text collate pg_catalog.pg_c_utf8,
   package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, source float8, start bigint);
-create type p3.doc_value_text as (base text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8,
-  path text collate pg_catalog.pg_c_utf8, start bigint, value text collate pg_catalog.pg_c_utf8);
-create type p3.doc_value_integer as (package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8,
-  start bigint, value numeric(825, 0));
-create type p3.doc_value_float as (base text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8,
-  path text collate pg_catalog.pg_c_utf8, start bigint, value float8);
-create type p3.doc_value_boolean as (package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8,
-  start bigint, value boolean);
-create type p3.doc_value_pair as (greatest text collate pg_catalog.pg_c_utf8, least text collate pg_catalog.pg_c_utf8,
-  package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, start bigint);
-create type p3.doc_value_directed_pair as (package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8,
-  source text collate pg_catalog.pg_c_utf8, start bigint, target text collate pg_catalog.pg_c_utf8);
-create type p3.doc_value_point as (package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8,
-  start bigint, x numeric(825, 0), y numeric(825, 0));
+create type p3.doc_declared_value as (package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8,
+  start bigint, value p3.qti_value);
 -- Each variable a document's run holds and the kind of declaration it is of, by the document: its declared variables
 -- and its built-ins, as the ledger's SessionVariableName stores them (QTI_CONTEXT the machine's own, kinds_of).
 create type p3.doc_var_kind as (identifier text collate pg_catalog.pg_c_utf8, kind text collate pg_catalog.pg_c_utf8,

@@ -220,8 +220,8 @@ export const RUN_INPUTS = [
 /**
  * A document's content its run reads beside its declarations, as the package's publication stores
  * it (`#ledger/stored-content.ts`), each argument by its reader in the readers' fragment: its
- * mappings, area mappings and lookup tables, parsed, each base-typed value they hold by its base
- * type, and its variables' kinds.
+ * mappings, area mappings and lookup tables, parsed, each base-typed value they hold as its cell,
+ * and its variables' kinds.
  */
 export const CONTENT_INPUTS = [
   ["mappings", "mappingsOf"],
@@ -232,13 +232,7 @@ export const CONTENT_INPUTS = [
   ["lookups", "lookupsOf"],
   ["match_entries", "matchEntriesOf"],
   ["interpolation_entries", "interpolationEntriesOf"],
-  ["value_texts", "valueTextsOf"],
-  ["value_integers", "valueIntegersOf"],
-  ["value_floats", "valueFloatsOf"],
-  ["value_booleans", "valueBooleansOf"],
-  ["value_pairs", "valuePairsOf"],
-  ["value_directed_pairs", "valueDirectedPairsOf"],
-  ["value_points", "valuePointsOf"],
+  ["declared_values", "declaredValuesOf"],
   ["kinds", "variableKindsOf"],
 ] as const;
 
