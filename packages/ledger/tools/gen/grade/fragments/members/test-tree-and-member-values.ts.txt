@@ -203,94 +203,16 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
   });
 
   /**
-   * Each base-typed value of their map entries and lookup tables of a text base type (DeclaredValueText).
+   * Each base-typed value of their map entries and lookup tables, its cell of its base type (DeclaredValue).
    */
-  const valueTexts = query(delivery).rule((r) => {
+  const declaredValues = query(delivery).rule((r) => {
     const { package: pkg, path } = v(documents, "document");
-    const { base, start, value } = v(fields.DeclaredValueText, "value");
+    const { start, value } = v(fields.DeclaredValue, "value");
 
     return r
       .match(documents, { package: pkg, path })
-      .match(fields.DeclaredValueText, { base, package: pkg, path, start, value })
-      .find({ base, package: pkg, path, start, value });
-  });
-
-  /**
-   * Each of an integer base type (DeclaredValueInteger).
-   */
-  const valueIntegers = query(delivery).rule((r) => {
-    const { package: pkg, path } = v(documents, "document");
-    const { start, value } = v(fields.DeclaredValueInteger, "value");
-
-    return r
-      .match(documents, { package: pkg, path })
-      .match(fields.DeclaredValueInteger, { package: pkg, path, start, value })
+      .match(fields.DeclaredValue, { package: pkg, path, start, value })
       .find({ package: pkg, path, start, value });
-  });
-
-  /**
-   * Each of a float or duration base type (DeclaredValueFloat).
-   */
-  const valueFloats = query(delivery).rule((r) => {
-    const { package: pkg, path } = v(documents, "document");
-    const { base, start, value } = v(fields.DeclaredValueFloat, "value");
-
-    return r
-      .match(documents, { package: pkg, path })
-      .match(fields.DeclaredValueFloat, { base, package: pkg, path, start, value })
-      .find({ base, package: pkg, path, start, value });
-  });
-
-  /**
-   * Each of the boolean base type (DeclaredValueBoolean).
-   */
-  const valueBooleans = query(delivery).rule((r) => {
-    const { package: pkg, path } = v(documents, "document");
-    const { start, value } = v(fields.DeclaredValueBoolean, "value");
-
-    return r
-      .match(documents, { package: pkg, path })
-      .match(fields.DeclaredValueBoolean, { package: pkg, path, start, value })
-      .find({ package: pkg, path, start, value });
-  });
-
-  /**
-   * Each of the pair base type (DeclaredValuePair).
-   */
-  const valuePairs = query(delivery).rule((r) => {
-    const { package: pkg, path } = v(documents, "document");
-    const { greatest, least, start } = v(fields.DeclaredValuePair, "value");
-
-    return r
-      .match(documents, { package: pkg, path })
-      .match(fields.DeclaredValuePair, { greatest, least, package: pkg, path, start })
-      .find({ greatest, least, package: pkg, path, start });
-  });
-
-  /**
-   * Each of the directed pair base type (DeclaredValueDirectedPair).
-   */
-  const valueDirectedPairs = query(delivery).rule((r) => {
-    const { package: pkg, path } = v(documents, "document");
-    const { source, start, target } = v(fields.DeclaredValueDirectedPair, "value");
-
-    return r
-      .match(documents, { package: pkg, path })
-      .match(fields.DeclaredValueDirectedPair, { package: pkg, path, source, start, target })
-      .find({ package: pkg, path, source, start, target });
-  });
-
-  /**
-   * Each of the point base type (DeclaredValuePoint).
-   */
-  const valuePoints = query(delivery).rule((r) => {
-    const { package: pkg, path } = v(documents, "document");
-    const { start, x, y } = v(fields.DeclaredValuePoint, "value");
-
-    return r
-      .match(documents, { package: pkg, path })
-      .match(fields.DeclaredValuePoint, { package: pkg, path, start, x, y })
-      .find({ package: pkg, path, start, x, y });
   });
 
   /**
@@ -354,19 +276,13 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
     declaration_attributes: declarationAttributes,
     declaration_texts: declarationTexts,
     declarations,
+    declared_values: declaredValues,
     interpolation_entries: interpolationEntries,
     kinds,
     lookups,
     map_entries: mapEntries,
     mappings,
     match_entries: matchEntries,
-    value_booleans: valueBooleans,
-    value_directed_pairs: valueDirectedPairs,
-    value_floats: valueFloats,
-    value_integers: valueIntegers,
-    value_pairs: valuePairs,
-    value_points: valuePoints,
-    value_texts: valueTexts,
   } as const;
 };
 

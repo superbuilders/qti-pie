@@ -183,88 +183,16 @@ const interpolationEntriesOf = (session: GradedSession) =>
 			.find({ package: pkg, path: item, start, identifier, source, boundary })
 	})
 
-/** Each map key, table entry's target and table's default of a text base type, typed (DeclaredValueText). */
-const valueTextsOf = (session: GradedSession) =>
+/** Each map key, table entry's target and table's default, its cell of its base type (DeclaredValue). */
+const declaredValuesOf = (session: GradedSession) =>
 	query(Installed).rule((r) => {
 		const graded = gradableOf(session).bind(bySession(session))
 		const { package: pkg, path: item } = v(graded, "graded")
-		const { start, base, value } = v(fields.DeclaredValueText, "value")
+		const { start, value } = v(fields.DeclaredValue, "value")
 		return r
 			.match(graded, { package: pkg, path: item })
-			.match(fields.DeclaredValueText, { package: pkg, path: item, start, base, value })
-			.find({ package: pkg, path: item, start, base, value })
-	})
-
-/** Each of an integer base type (DeclaredValueInteger). */
-const valueIntegersOf = (session: GradedSession) =>
-	query(Installed).rule((r) => {
-		const graded = gradableOf(session).bind(bySession(session))
-		const { package: pkg, path: item } = v(graded, "graded")
-		const { start, value } = v(fields.DeclaredValueInteger, "value")
-		return r
-			.match(graded, { package: pkg, path: item })
-			.match(fields.DeclaredValueInteger, { package: pkg, path: item, start, value })
+			.match(fields.DeclaredValue, { package: pkg, path: item, start, value })
 			.find({ package: pkg, path: item, start, value })
-	})
-
-/** Each of a float or duration base type (DeclaredValueFloat). */
-const valueFloatsOf = (session: GradedSession) =>
-	query(Installed).rule((r) => {
-		const graded = gradableOf(session).bind(bySession(session))
-		const { package: pkg, path: item } = v(graded, "graded")
-		const { start, base, value } = v(fields.DeclaredValueFloat, "value")
-		return r
-			.match(graded, { package: pkg, path: item })
-			.match(fields.DeclaredValueFloat, { package: pkg, path: item, start, base, value })
-			.find({ package: pkg, path: item, start, base, value })
-	})
-
-/** Each of the boolean base type (DeclaredValueBoolean). */
-const valueBooleansOf = (session: GradedSession) =>
-	query(Installed).rule((r) => {
-		const graded = gradableOf(session).bind(bySession(session))
-		const { package: pkg, path: item } = v(graded, "graded")
-		const { start, value } = v(fields.DeclaredValueBoolean, "value")
-		return r
-			.match(graded, { package: pkg, path: item })
-			.match(fields.DeclaredValueBoolean, { package: pkg, path: item, start, value })
-			.find({ package: pkg, path: item, start, value })
-	})
-
-/** Each of the pair base type (DeclaredValuePair). */
-const valuePairsOf = (session: GradedSession) =>
-	query(Installed).rule((r) => {
-		const graded = gradableOf(session).bind(bySession(session))
-		const { package: pkg, path: item } = v(graded, "graded")
-		const { start, least, greatest } = v(fields.DeclaredValuePair, "value")
-		return r
-			.match(graded, { package: pkg, path: item })
-			.match(fields.DeclaredValuePair, { package: pkg, path: item, start, least, greatest })
-			.find({ package: pkg, path: item, start, least, greatest })
-	})
-
-/** Each of the directed pair base type (DeclaredValueDirectedPair). */
-const valueDirectedPairsOf = (session: GradedSession) =>
-	query(Installed).rule((r) => {
-		const graded = gradableOf(session).bind(bySession(session))
-		const { package: pkg, path: item } = v(graded, "graded")
-		const { start, source, target } = v(fields.DeclaredValueDirectedPair, "value")
-		return r
-			.match(graded, { package: pkg, path: item })
-			.match(fields.DeclaredValueDirectedPair, { package: pkg, path: item, start, source, target })
-			.find({ package: pkg, path: item, start, source, target })
-	})
-
-/** Each of the point base type (DeclaredValuePoint). */
-const valuePointsOf = (session: GradedSession) =>
-	query(Installed).rule((r) => {
-		const graded = gradableOf(session).bind(bySession(session))
-		const { package: pkg, path: item } = v(graded, "graded")
-		const { start, x, y } = v(fields.DeclaredValuePoint, "value")
-		return r
-			.match(graded, { package: pkg, path: item })
-			.match(fields.DeclaredValuePoint, { package: pkg, path: item, start, x, y })
-			.find({ package: pkg, path: item, start, x, y })
 	})
 
 /** Each variable the graded items' runs hold and the kind of declaration it is of: its declared variables and its
