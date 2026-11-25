@@ -1,7 +1,7 @@
 /**
  * The import's rows as its write stores them, judged by every law of the schema the host can read
- * over them ({@link judgedLaws}): each containment and each half of a `mirrors` or an
- * `alternatives`, each key and each check.
+ * over them ({@link judgedLaws}): each containment and each half of a `mirrors`, each key and each
+ * check.
  *
  * Only tests read it, to judge the import's rows without a database: production judges no law and
  * reads no row of its own, since a refusal is what the database's outcome says
@@ -164,12 +164,10 @@ export const textOfField = (relation: string, field: string, value: unknown): st
 };
 
 /**
- * How a side selects its relation's rows: every row, a whole relation's; the rows grizzle's
- * evaluator finds its selection's predicate true of, the statement's own `select(R, φ)` its source;
- * or an `alternatives` arm's, the parent's rows whose discriminator holds the arm's handle.
+ * How a side selects its relation's rows: every row, a whole relation's; or the rows grizzle's
+ * evaluator finds its selection's predicate true of, the statement's own `select(R, φ)` its source.
  */
 type Selection =
-  | { readonly kind: "arm"; readonly discriminator: string; readonly handle: string }
   | { readonly kind: "selected"; readonly source: RowSource<typeof Qti> }
   | { readonly kind: "whole" };
 
@@ -190,8 +188,8 @@ interface JudgedSide {
 type CheckName = Extract<QtiStatement, { readonly kind: "check" }>["name"];
 
 /**
- * A law the schema states that the host judges over rows: a containment, each half of a `mirrors`
- * or an `alternatives`, its source rows' projection among its target rows'; a key, its rows'
+ * A law the schema states that the host judges over rows: a containment, each half of a `mirrors`,
+ * its source rows' projection among its target rows'; a key, its rows'
  * projection one tuple each; and a check, every row's verdict `holds`. Each is named as an outcome
  * names it ({@link statedAs}).
  */
@@ -346,75 +344,17 @@ const containedOf = (
   }));
 
 /**
- * Read an `alternatives` statement's containments from its laws: between the parent's rows of each
- * arm, the rows whose discriminator holds the arm's handle, and the arm's relation, each way.
- *
- * @param statement - The statement.
- * @param laws - Its laws, as grizzle's `lawsOf` names them.
- * @returns Its containments.
- */
-const alternativesOf = (
-  statement: Extract<QtiStatement, { readonly kind: "alternatives" }>,
-  laws: readonly Law[],
-): readonly JudgedLaw[] => {
-  const { discriminator, parent } = statement;
-  // oxlint-disable-next-line typescript/no-unsafe-assignment -- An alternatives' arms, by their handles, each a relation of the schema.
-  const arms: readonly (readonly [string, RelationOf<typeof Qti>])[] = Object.entries(
-    statement.arms,
-  );
-  const sideFor = (side: LawSide, other: LawSide): JudgedSide => {
-    if (side.relation !== parent.name) {
-      const own = arms.find(([, relation]) => relation.name === side.relation);
-      if (own === undefined) {
-        throw new Error(
-          `The alternatives over ${parent.name} states a law of ${side.relation}, which is none of its arms. Read an alternatives' laws as its arms state them.`,
-        );
-      }
-
-      return { law: side, relation: side.relation, selection: { kind: "whole" }, source: own[1] };
-    }
-
-    const arm = arms.find(([, relation]) => relation.name === other.relation);
-    if (arm === undefined) {
-      throw new Error(
-        `The alternatives over ${parent.name} states a law between it and ${other.relation}, which is none of its arms. Read an alternatives' laws as its arms state them.`,
-      );
-    }
-
-    return {
-      law: side,
-      relation: side.relation,
-      selection: { discriminator, handle: arm[0], kind: "arm" },
-      source: parent,
-    };
-  };
-
-  return laws.flatMap((law): readonly JudgedLaw[] => {
-    if (law.kind !== "contained") {
-      return [];
-    }
-
-    return [
-      { from: sideFor(law.from, law.to), kind: "contained", law, to: sideFor(law.to, law.from) },
-    ];
-  });
-};
-
-/**
  * Read one statement as the laws the host judges it by, each as this module reads it from the
  * statement and named as grizzle's `lawsOf` names it ({@link statedLawOf}).
  *
  * @param statement - The statement as the schema states it.
  * @param laws - Its laws, as grizzle's `lawsOf` names them.
- * @returns Its laws: two for a `mirrors`, one for a containment, a check or a key, each of its
- *   containments for an `alternatives`, none for a family, a tree or a fold, whose laws the
- *   preview's rows hold by their drawing, and none for a statement over a derived relation.
+ * @returns Its laws: two for a `mirrors`, one for a containment, a check or a key, none for a
+ *   family, a tree or a fold, whose laws the preview's rows hold by their drawing, and none for a
+ *   statement over a derived relation.
  */
 const judgedOf = (statement: QtiStatement, laws: readonly Law[]): readonly JudgedLaw[] => {
   switch (statement.kind) {
-    case "alternatives": {
-      return alternativesOf(statement, laws);
-    }
     case "check": {
       const { name, relation } = statement;
 
@@ -463,7 +403,7 @@ const judgedOf = (statement: QtiStatement, laws: readonly Law[]): readonly Judge
 
 /**
  * What a side's selection is keyed by among the interned sides: a selection's source itself, a
- * value of the schema; an arm's discriminator and handle; a whole relation's, one key.
+ * value of the schema; a whole relation's, one key.
  *
  * @param selection - The selection.
  * @returns Its key.
@@ -472,9 +412,6 @@ const selectionKeyOf = (selection: Selection): RowSource<typeof Qti> | string =>
   switch (selection.kind) {
     case "selected": {
       return selection.source;
-    }
-    case "arm": {
-      return `arm ${selection.discriminator} ${selection.handle}`;
     }
     case "whole": {
       return "whole";
@@ -489,7 +426,7 @@ const selectionKeyOf = (selection: Selection): RowSource<typeof Qti> | string =>
  * The one value of each side the laws read: sides of one relation, one selection and one list of
  * terms are one side, so a judgment projects each once, however many laws read it
  * ({@link projectionOf}). A selection's source is a value of the schema, keyed by itself; a whole
- * relation's and an arm's selection by what states it.
+ * relation's by what states it.
  *
  * @returns The side of a side's content, the first one met.
  */
@@ -636,9 +573,6 @@ const selects = (side: JudgedSide, row: Judged): Selected => {
   switch (selection.kind) {
     case "whole": {
       return { ok: true, value: true };
-    }
-    case "arm": {
-      return { ok: true, value: row.values[selection.discriminator] === selection.handle };
     }
     case "selected": {
       const { admitted } = row;
