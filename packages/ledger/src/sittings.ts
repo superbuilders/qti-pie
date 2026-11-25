@@ -67,7 +67,7 @@ import {
   Type,
 } from "@bjornpagen/grizzle";
 import type { Decimal, Facts, Term } from "@bjornpagen/grizzle";
-import { LearnerId } from "#ledger/keys.ts";
+import { LearnerId, SittingKey } from "#ledger/keys.ts";
 import { named } from "#ledger/laws.ts";
 import type { RegistryLevel } from "#ledger/registry/levels.ts";
 
@@ -248,7 +248,7 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
    */
   const DocumentPath = Document.fields.path;
 
-  const sitting = { child: LearnerId, stage: pg.bigint } as const;
+  const sitting = { child: LearnerId, stage: SittingKey } as const;
   const TestSession = named(
     "One test session a sitting",
     relation("TestSession", { ...sitting, package: PackageName, path: DocumentPath }, [

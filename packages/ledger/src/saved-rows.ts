@@ -16,6 +16,7 @@ import type { Facts, InstantDomain, NaturalDomain, Term } from "@bjornpagen/griz
 import { query, v } from "@bjornpagen/grizzle";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 import { latestSavesOf } from "#ledger/sitting-queries.ts";
+import type { SittingKey } from "#ledger/keys.ts";
 
 /**
  * A text field as a parent row carries it to the reads attached to it.
@@ -25,7 +26,15 @@ type TextTerm = Term<string, unknown, unknown, "text", unknown, Facts, unknown>;
 /**
  * A sitting's stage as a parent row carries it.
  */
-type BigintTerm = Term<bigint, unknown, unknown, "bigint", unknown, Facts, unknown>;
+type SittingKeyTerm = Term<
+  ReturnType<typeof SittingKey>,
+  unknown,
+  unknown,
+  "bigint",
+  unknown,
+  Facts,
+  unknown
+>;
 
 /**
  * An item session's place as a parent row carries it.
@@ -40,7 +49,7 @@ type InstantTerm = Term<InstantDomain, unknown, unknown, "bigint", unknown, Fact
 /**
  * A sitting's key as a parent row carries it: its child and its stage.
  */
-export type SittingKey = Readonly<{ child: TextTerm; stage: BigintTerm }>;
+export type SittingTerms = Readonly<{ child: TextTerm; stage: SittingKeyTerm }>;
 
 /**
  * A save's key as a parent row carries it: its item session's and its instant.
@@ -122,7 +131,7 @@ export const savedRowsOf = (delivery: DeliveryLevel) => {
     return r.match(ItemSession, { child, stage }).find({ child, stage });
   });
 
-  return (sitting: SittingKey) =>
+  return (sitting: SittingTerms) =>
     query(delivery)
       .rule((r) => {
         const savesAt = saves.bind({

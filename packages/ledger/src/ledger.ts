@@ -58,7 +58,7 @@ import {
   processingKinds,
   TableBinding,
 } from "#ledger/grading.ts";
-import { anyText, LearnerId, ScorerId } from "#ledger/keys.ts";
+import { anyText, LearnerId, ScorerId, SittingKey } from "#ledger/keys.ts";
 import { named } from "#ledger/laws.ts";
 import { memberControlsOf } from "#ledger/member-controls.ts";
 import type { RegistryLevel } from "#ledger/registry/levels.ts";
@@ -720,7 +720,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
     kind: closedId(SessionValueKind),
     package: PackageName,
     path: ItemPath,
-    stage: pg.bigint,
+    stage: SittingKey,
     variable: VariableName,
   } as const;
   const sessionValueKey = ["child", "stage", "package", "path", "kind", "variable"] as const;
@@ -729,7 +729,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
     "Item session place",
     relation(
       "ItemSession",
-      { ...sessionFields, n: place.by("stage"), stage: pg.bigint },
+      { ...sessionFields, n: place.by("stage"), stage: SittingKey },
       sessionKey,
     ),
   );
@@ -744,7 +744,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
     "One seed a session",
     relation(
       "SessionSeed",
-      { child: LearnerId, package: PackageName, path: ItemPath, seed: sha256, stage: pg.bigint },
+      { child: LearnerId, package: PackageName, path: ItemPath, seed: sha256, stage: SittingKey },
       ["child", "stage", "package", "path"],
     ),
   );
@@ -762,7 +762,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
         maxAttempts: natural,
         showFeedback: pg.boolean,
         showSolution: pg.boolean,
-        stage: pg.bigint,
+        stage: SittingKey,
         validateResponses: pg.boolean,
       },
       ["child", "stage"],
@@ -898,7 +898,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
    *   variables, by the test's declared identifier, in the relation of the variable's declared
    *   cardinality, each a cell (`QtiValue`) as a snapshot's is. NULL is no row.
    */
-  const runFields = { at: instant, child: LearnerId, stage: pg.bigint } as const;
+  const runFields = { at: instant, child: LearnerId, stage: SittingKey } as const;
   const runKey = ["child", "stage", "at"] as const;
   const runValue = { ...runFields, variable: VariableName } as const;
   const runValueKey = [...runKey, "variable"] as const;
@@ -917,7 +917,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * type its declaration states; no row is a context the engine does not bind, whose declared
    * default stands.
    */
-  const contextFields = { child: LearnerId, identifier: VariableName, stage: pg.bigint } as const;
+  const contextFields = { child: LearnerId, identifier: VariableName, stage: SittingKey } as const;
   const contextKey = ["child", "stage", "identifier"] as const;
   const SessionContext = named(
     "One context value",
@@ -1000,7 +1000,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
     child: LearnerId,
     package: PackageName,
     path: ItemPath,
-    stage: pg.bigint,
+    stage: SittingKey,
     variable: VariableName,
   } as const;
   const startValueKey = ["child", "stage", "package", "path", "variable"] as const;
