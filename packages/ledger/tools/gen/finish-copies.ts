@@ -11,10 +11,15 @@
  * that differs from it (`pnpm generate:check`).
  *
  * The level loads `src/grading.ts`, a generated file, which loads plate's `admission-codes.ts`,
- * another: so `generate` imports the level when it runs, after their generators (`reads`), never
- * statically, which would load them before any generator runs.
+ * another, and this generator imports it statically: a run loads both files as they stand when it
+ * starts, before their generators write them. Its output reads none of their relations (a sidecar
+ * is the level's own, `Snapshot…`), so it is the same however they stand, as long as they load.
  */
+import { QtiLom } from "@qti-pie/pantry/qti/lom.ts";
 import type { LedgerLevel } from "#ledger/delivery.ts";
+import { ledgerOf } from "#ledger/ledger.ts";
+import { registryOf } from "#ledger/registry/levels.ts";
+import { customOperators } from "#ledger/registry/operators.ts";
 import type { Generator } from "#tools/gen/generator.ts";
 
 /**
@@ -167,12 +172,6 @@ export const savedCopiesOf = (delivery: DeliveryLevel, reads: CloseReads) => {
  */
 export const generator: Generator = {
   generate: async (tools) => {
-    const [{ QtiLom }, { ledgerOf }, { registryOf }, { customOperators }] = await Promise.all([
-      import("@qti-pie/pantry/qti/lom.ts"),
-      import("#ledger/ledger.ts"),
-      import("#ledger/registry/levels.ts"),
-      import("#ledger/registry/operators.ts"),
-    ]);
     const ledger = ledgerOf(
       registryOf(QtiLom, {
         bindings: [],
