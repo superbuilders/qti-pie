@@ -8,7 +8,7 @@
  * default (kind `default`, `qti-set-default-value`), each row by the ledger's laws on ItemSessionValue (`settable`).
  * A value set to NULL over a non-NULL one is its header with no value row. Nothing declared is copied: a declared
  * value is the content's, and response processing layers the session's set values over it. Each value is in the
- * sidecar of its cardinality and base type. A record has no session sidecar, so nothing of a record is written.
+ * relation of its cardinality, a cell. A record has no session relation, so nothing of a record is written.
  * Beside them, in the same stratum, the record each session begins with (the Start family): the machine's run of its
  * start, given what the template run set as the take stores it, since no read of the stratum sees what it writes.
  */

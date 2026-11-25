@@ -10,7 +10,7 @@
 -- selection with replacement (SESSION-REF's pantry verdicts); delivering those would put QTI's instance number in the
 -- session's key, and so in the run key. The content, the document's tree, is keyed by the document, (package, path),
 -- and a run reads it by its document. A statement that grades one item passes a batch of one. Loads after
--- boundary.sql, whose in_* headings these are with the run key first.
+-- boundary.sql, whose in_* headings these fill, each with the run key first.
 --
 -- The document's grader tree crosses as pantry stores it: its nodes, each at its place in the document it is in, its
 -- kind the machine's token; their attributes, each by its name's token, as pantry's Attribute holds the value; and the
@@ -99,34 +99,25 @@ create type p3.doc_var_kind as (identifier text collate pg_catalog.pg_c_utf8, ki
 -- defaults (the ledger's DefaultSubmission, QTI 3.0.1 Table 7.19.6: its responses are given none, so each starts at its
 -- default in force); a take's, a start's, a test session's and a mark's run is not.
 create type p3.document_run as (child text collate pg_catalog.pg_c_utf8, defaulted boolean, label text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, seed text collate pg_catalog.pg_c_utf8, stage bigint);
--- A session's values, in and out, by base type: boundary.sql's in_* headings with the run key first, and each
+-- A session's values, in and out, each single a cell (p3.qti_value, the ledger's QtiValue: its tag the single's base
+-- type, its arm the single's fields), by cardinality as the ledger holds them, with the run key first, and each
 -- variable's kind of declaration (VariableKind, a built-in under its own kind's: numAttempts and duration a response's,
--- completionStatus an outcome's, QTI_CONTEXT a context's). A value row holds `count` copies of its value: in, a
--- multiple's value at place 0 with its count (values_of gives its copies places 0 to count - 1), a single's or an
--- ordered value's at its place with count 1; out, every row a copy, count 1. In, a variable a run is given is its
--- doc_given row, by the session's own rows alone, whatever it holds, so a given variable with no value row is NULL, and
--- values_of adds every declared response's, held `value`, and numAttempts' where it has a row; its cardinality, base
--- and kind are its document's declaration's (var_types). Out, a run's variables are its doc_var rows.
+-- completionStatus an outcome's, QTI_CONTEXT a context's). In, a single's value is its doc_single row, a multiple's
+-- distinct values each a doc_multiple row with its count (values_of gives its copies places 0 to count - 1), an
+-- ordered value's singles each a doc_placed row at its place, and a record's fields each a doc_field row; a variable a
+-- run is given is its doc_given row, by the session's own rows alone, whatever it holds, so a given variable with no
+-- value row is NULL, and values_of adds every declared response's, held `value`, and numAttempts' where a single holds
+-- it; its cardinality, base and kind are its document's declaration's (var_types). Out, a run's variables are its
+-- doc_var rows, every variable's singles but a record's each a doc_placed row at its place from 0 (a multiple's copies
+-- each at its own place), and a record's fields each a doc_field row.
 create type p3.doc_given as (child text collate pg_catalog.pg_c_utf8, holds text collate pg_catalog.pg_c_utf8, identifier text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8,
   path text collate pg_catalog.pg_c_utf8, stage bigint);
 create type p3.doc_var as (card text collate pg_catalog.pg_c_utf8, child text collate pg_catalog.pg_c_utf8, holds text collate pg_catalog.pg_c_utf8, identifier text collate pg_catalog.pg_c_utf8, kind text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, stage bigint);
 create type p3.doc_base as (base text collate pg_catalog.pg_c_utf8, child text collate pg_catalog.pg_c_utf8, identifier text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, stage bigint);
-create type p3.doc_text as (base text collate pg_catalog.pg_c_utf8, child text collate pg_catalog.pg_c_utf8, count bigint, holds text collate pg_catalog.pg_c_utf8, identifier text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, place bigint, stage bigint, value text collate pg_catalog.pg_c_utf8);
-create type p3.doc_integer as (child text collate pg_catalog.pg_c_utf8, count bigint, holds text collate pg_catalog.pg_c_utf8, identifier text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, place bigint, stage bigint, value numeric(825, 0));
-create type p3.doc_float as (base text collate pg_catalog.pg_c_utf8, child text collate pg_catalog.pg_c_utf8, count bigint, holds text collate pg_catalog.pg_c_utf8, identifier text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, place bigint, stage bigint, value float8);
-create type p3.doc_boolean as (child text collate pg_catalog.pg_c_utf8, count bigint, holds text collate pg_catalog.pg_c_utf8, identifier text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, place bigint, stage bigint, value boolean);
-create type p3.doc_pair as (child text collate pg_catalog.pg_c_utf8, count bigint, greatest text collate pg_catalog.pg_c_utf8, holds text collate pg_catalog.pg_c_utf8, identifier text collate pg_catalog.pg_c_utf8, least text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, place bigint, stage bigint);
-create type p3.doc_directed_pair as (child text collate pg_catalog.pg_c_utf8, count bigint, holds text collate pg_catalog.pg_c_utf8, identifier text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, place bigint, source text collate pg_catalog.pg_c_utf8, stage bigint, target text collate pg_catalog.pg_c_utf8);
-create type p3.doc_point as (child text collate pg_catalog.pg_c_utf8, count bigint, holds text collate pg_catalog.pg_c_utf8, identifier text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, place bigint, stage bigint, x numeric(825, 0), y numeric(825, 0));
-create type p3.doc_file as (child text collate pg_catalog.pg_c_utf8, content_type text collate pg_catalog.pg_c_utf8, count bigint, digest bytea, holds text collate pg_catalog.pg_c_utf8, identifier text collate pg_catalog.pg_c_utf8, name text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, place bigint, stage bigint);
-create type p3.doc_field_text as (base text collate pg_catalog.pg_c_utf8, child text collate pg_catalog.pg_c_utf8, field text collate pg_catalog.pg_c_utf8, holds text collate pg_catalog.pg_c_utf8, identifier text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, stage bigint, value text collate pg_catalog.pg_c_utf8);
-create type p3.doc_field_integer as (child text collate pg_catalog.pg_c_utf8, field text collate pg_catalog.pg_c_utf8, holds text collate pg_catalog.pg_c_utf8, identifier text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, stage bigint, value numeric(825, 0));
-create type p3.doc_field_float as (base text collate pg_catalog.pg_c_utf8, child text collate pg_catalog.pg_c_utf8, field text collate pg_catalog.pg_c_utf8, holds text collate pg_catalog.pg_c_utf8, identifier text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, stage bigint, value float8);
-create type p3.doc_field_boolean as (child text collate pg_catalog.pg_c_utf8, field text collate pg_catalog.pg_c_utf8, holds text collate pg_catalog.pg_c_utf8, identifier text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, stage bigint, value boolean);
-create type p3.doc_field_pair as (child text collate pg_catalog.pg_c_utf8, field text collate pg_catalog.pg_c_utf8, greatest text collate pg_catalog.pg_c_utf8, holds text collate pg_catalog.pg_c_utf8, identifier text collate pg_catalog.pg_c_utf8, least text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, stage bigint);
-create type p3.doc_field_directed_pair as (child text collate pg_catalog.pg_c_utf8, field text collate pg_catalog.pg_c_utf8, holds text collate pg_catalog.pg_c_utf8, identifier text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, source text collate pg_catalog.pg_c_utf8, stage bigint, target text collate pg_catalog.pg_c_utf8);
-create type p3.doc_field_point as (child text collate pg_catalog.pg_c_utf8, field text collate pg_catalog.pg_c_utf8, holds text collate pg_catalog.pg_c_utf8, identifier text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, stage bigint, x numeric(825, 0), y numeric(825, 0));
-create type p3.doc_field_file as (child text collate pg_catalog.pg_c_utf8, content_type text collate pg_catalog.pg_c_utf8, digest bytea, field text collate pg_catalog.pg_c_utf8, holds text collate pg_catalog.pg_c_utf8, identifier text collate pg_catalog.pg_c_utf8, name text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, stage bigint);
+create type p3.doc_single as (child text collate pg_catalog.pg_c_utf8, holds text collate pg_catalog.pg_c_utf8, identifier text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, stage bigint, value p3.qti_value);
+create type p3.doc_multiple as (child text collate pg_catalog.pg_c_utf8, count bigint, holds text collate pg_catalog.pg_c_utf8, identifier text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, stage bigint, value p3.qti_value);
+create type p3.doc_placed as (child text collate pg_catalog.pg_c_utf8, holds text collate pg_catalog.pg_c_utf8, identifier text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, place bigint, stage bigint, value p3.qti_value);
+create type p3.doc_field as (child text collate pg_catalog.pg_c_utf8, field text collate pg_catalog.pg_c_utf8, holds text collate pg_catalog.pg_c_utf8, identifier text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, stage bigint, value p3.qti_value);
 -- How a run ended: exit or run (a template constraint's restart never ends one), and the draw stream's
 -- position after it.
 create type p3.doc_end as (child text collate pg_catalog.pg_c_utf8, drawn integer, flow text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, stage bigint);
@@ -143,24 +134,21 @@ create type p3.doc_human_demand as (child text collate pg_catalog.pg_c_utf8, pac
 -- A human demand's maximum: the least value the maximum operands of the group's reached applications took, where any
 -- took one; none is no row.
 create type p3.doc_human_demand_maximum as (child text collate pg_catalog.pg_c_utf8, maximum float8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, rubric text collate pg_catalog.pg_c_utf8, stage bigint);
--- A call's result: every run's values after it, by base type, and how each run ended; a response processing run that
+-- A call's result: every run's values after it, by cardinality, and how each run ended; a response processing run that
 -- demanded recorded applications gives its demands alone, and one that asks a person its human demands alone. A field of rows alone, so a statement reads each as a source
 -- (FNNEST, Compute.rowOf).
-create type p3.doc_values as (bases p3.doc_base[], booleans p3.doc_boolean[], demand_maxima p3.doc_demand_maximum[], demands p3.doc_demand[], directed_pairs p3.doc_directed_pair[], ends p3.doc_end[],
-  field_booleans p3.doc_field_boolean[], field_directed_pairs p3.doc_field_directed_pair[], field_files p3.doc_field_file[],
-  field_floats p3.doc_field_float[], field_integers p3.doc_field_integer[], field_pairs p3.doc_field_pair[], field_points p3.doc_field_point[],
-  field_texts p3.doc_field_text[], files p3.doc_file[],
-  floats p3.doc_float[], human_demand_maxima p3.doc_human_demand_maximum[], human_demands p3.doc_human_demand[], integers p3.doc_integer[], pairs p3.doc_pair[],
-  points p3.doc_point[], texts p3.doc_text[], vars p3.doc_var[]);
+create type p3.doc_values as (bases p3.doc_base[], demand_maxima p3.doc_demand_maximum[], demands p3.doc_demand[], ends p3.doc_end[],
+  fields p3.doc_field[], human_demand_maxima p3.doc_human_demand_maximum[], human_demands p3.doc_human_demand[], "values" p3.doc_placed[],
+  vars p3.doc_var[]);
 -- A copy's place among a bag's copies of one value: a multiple held as (value, count) crosses as count rows of the
 -- value, each at its own place.
 create type p3.copy as (place bigint);
 
--- A recorded operator's reply field, as the statement passes the ledger's OperatorReply rows: the run its attempt is,
--- the qti-custom-operator element's start in the stored tree, the field and its value, a float's, or a text's with its base
--- type. A recorded decline, and a request with no reply yet, have no row (the statement's gate holds the latter pending).
-create type p3.doc_reply_float as (child text collate pg_catalog.pg_c_utf8, field text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, stage bigint, start bigint, value float8);
-create type p3.doc_reply_text as (base text collate pg_catalog.pg_c_utf8, child text collate pg_catalog.pg_c_utf8, field text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, stage bigint, start bigint, value text collate pg_catalog.pg_c_utf8);
+-- A recorded operator's reply field, as the statement passes the ledger's OperatorReply and OperatorFeedback rows: the run
+-- its attempt is, the qti-custom-operator element's start in the stored tree, the field and its value, a cell (a score's
+-- float, a feedback's string). A recorded decline, and a request with no reply yet, have no row (the statement's gate
+-- holds the latter pending).
+create type p3.doc_reply as (child text collate pg_catalog.pg_c_utf8, field text collate pg_catalog.pg_c_utf8, package text collate pg_catalog.pg_c_utf8, path text collate pg_catalog.pg_c_utf8, stage bigint, start bigint, value p3.qti_value);
 -- A recorded application of an attempt that has its evaluation, replied or declined (the ledger's OperatorEvaluation), by
 -- the run its attempt is and its operator element's start in the stored tree: what response processing reads as the
 -- run's evaluated applications, so it demands none twice and a declined one's value is NULL.

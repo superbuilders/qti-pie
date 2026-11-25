@@ -4,7 +4,7 @@
  * (`#ledger/test/result-level.ts`): what an attempt's response processing waits for
  * (`PendingApplication`, `AwaitingHumanEvaluation`), the operands its request is made of
  * (`ApplicationOperands`, `ApplicationMaximum`, `ApplicationDraw`), its Results Reporting status
- * (`ItemSessionStatus`), its values in force and its credit (`OutcomeInForceSingleFloat`,
+ * (`ItemSessionStatus`), its values in force and its credit (`OutcomeInForceSingle`,
  * `AttemptCredit`), and the laws that hold a machine's reply and a person's value to the
  * application's maximum ("Reply within maximum", "Human within maximum"). An application's own
  * suite proves the rest of the result seam on its own installation (edullm's `results.db.test.ts`,
@@ -164,6 +164,7 @@ import {
   Effect,
   FileSystem,
   Formatter,
+  Match,
   Option,
   Order,
   Ref,
@@ -174,7 +175,9 @@ import { operatorTagPrefix } from "#ledger/registry/operators.ts";
 import { reviewShowsOf, sessionFactsOf } from "#ledger/served-item.ts";
 import type { ReviewShows, SessionControl } from "#ledger/served-item.ts";
 import { judgedOfRows, responseParamsOf, responsesOfRows } from "#ledger/served-values.ts";
-import type { AttemptRows, MarkRows, ValueRows } from "#ledger/served-values.ts";
+import type { AttemptRows } from "#ledger/served-values.ts";
+import { QtiInteger } from "#ledger/scalars.ts";
+import type { QtiSingle } from "#ledger/scalars.ts";
 import { BrowserReading, Reading } from "#ledger/sittings.ts";
 import { inFlightGraceMicros, presenceGraceMicros } from "#ledger/delivery.ts";
 import type { LedgerLawName } from "#ledger/laws.ts";
@@ -1692,6 +1695,64 @@ const byVariableOf = (floats: readonly (readonly [string, number])[]) =>
   );
 
 /**
+ * A read's float singles, each `[variable, value]`: its rows whose cell is a float's, the outcomes
+ * the tables state as numbers.
+ *
+ * @param rows - The read's rows, each a variable and its cell.
+ * @returns Each float's variable and value.
+ */
+const floatsOf = (rows: Iterable<Readonly<{ value: QtiSingle; variable: string }>>) =>
+  Arr.fromIterable(rows).flatMap((row) =>
+    row.value.tag === "float" ? [[row.variable, row.value.value] as const] : [],
+  );
+
+/**
+ * A read's string singles, each row with its text for its cell: its rows whose cell is a string's.
+ *
+ * @param rows - The read's rows.
+ * @returns The string rows, each holding its text.
+ */
+const stringsOf = <R extends Readonly<{ value: QtiSingle }>>(rows: Iterable<R>) =>
+  Arr.fromIterable(rows).flatMap((row) =>
+    row.value.tag === "string" ? [{ ...row, value: row.value.value }] : [],
+  );
+
+/**
+ * A cell's value as the tables state it: an arm of one `value` field its value, any other arm the
+ * cell itself.
+ *
+ * @param cell - The cell.
+ * @returns Its value.
+ */
+const plainOf = (cell: QtiSingle): QtiSingle | Extract<QtiSingle, { value: unknown }>["value"] =>
+  "value" in cell ? cell.value : cell;
+
+/**
+ * A cell's value as text, the tables' spelling of it: an arm of one `value` field its value's
+ * text, a pair or a directed pair its two identifiers, a point its two coordinates and a file its
+ * name, each apart by a space.
+ *
+ * @param cell - The cell.
+ * @returns Its text.
+ */
+const cellTextOf = (cell: QtiSingle): string =>
+  Match.value(cell).pipe(
+    Match.discriminatorsExhaustive("tag")({
+      boolean: ({ value }) => String(value),
+      directedPair: ({ source, target }) => `${source} ${target}`,
+      duration: ({ value }) => String(value),
+      file: ({ name }) => name,
+      float: ({ value }) => String(value),
+      identifier: ({ value }) => value,
+      integer: ({ value }) => String(value),
+      pair: ({ greatest, least }) => `${least} ${greatest}`,
+      point: ({ x, y }) => `${x} ${y}`,
+      string: ({ value }) => value,
+      uri: ({ value }) => value,
+    }),
+  );
+
+/**
  * One run of a case: a fresh child's item session of the essay and its attempt with its response,
  * history's with its imported grading, graded as the write that records it grades it (`grade`);
  * then each of its writes in turn, a draw's evaluation through the ledger's evaluation writes or a
@@ -1731,21 +1792,18 @@ const holdCase = (c: Case, child: string, note: (situation: Situation) => void) 
             c.history ? [{ ...key, completionStatus: "completed" }] : [],
           ),
           ResponseSnapshot: rowsOf("ResponseSnapshot", [{ ...key, kind: "attempt" }]),
-          SnapshotMultipleIdentifier: rowsOf("SnapshotMultipleIdentifier", []),
-          SnapshotSingleBoolean: rowsOf("SnapshotSingleBoolean", []),
-          SnapshotSingleFloat: rowsOf(
-            "SnapshotSingleFloat",
-            c.history
+          SnapshotMultiple: rowsOf("SnapshotMultiple", []),
+          SnapshotSingle: rowsOf("SnapshotSingle", [
+            ...(c.history
               ? [
-                  { ...key, value: essayMaximum, variable: "SCORE" },
-                  { ...key, value: essayMaximum, variable: "MAXSCORE" },
+                  { ...key, value: { tag: "float", value: essayMaximum }, variable: "SCORE" },
+                  { ...key, value: { tag: "float", value: essayMaximum }, variable: "MAXSCORE" },
                 ]
-              : [],
-          ),
-          SnapshotSingleString: rowsOf(
-            "SnapshotSingleString",
-            c.answered ? [{ ...key, value: c.response, variable: "RESPONSE" }] : [],
-          ),
+              : []),
+            ...(c.answered
+              ? [{ ...key, value: { tag: "string", value: c.response }, variable: "RESPONSE" }]
+              : []),
+          ]),
         },
       },
       params: {},
@@ -1842,7 +1900,7 @@ const holdCase = (c: Case, child: string, note: (situation: Situation) => void) 
     const applicationRows = yield* db.workload.applicationsOf.once(atChild);
     const awaitingRows = yield* db.workload.awaitingOf.once(atChild);
     const operandRows = yield* db.workload.operandsOf.once(atChild);
-    const floatRows = yield* db.workload.floatsOf.once(atChild);
+    const floatRows = yield* db.workload.inForceSinglesOf.once(atChild);
     const creditRows = yield* db.workload.creditsOf.once({ facts: {}, params: key });
     const drawRows = yield* db.workload.drawsOf.once({ facts: {}, params: { package: PACKAGE } });
     const maximumOf = (operator: bigint) =>
@@ -1880,7 +1938,7 @@ const holdCase = (c: Case, child: string, note: (situation: Situation) => void) 
       `${c.name}: ApplicationDraw, the essay's two literal draws`,
     );
     assert.deepStrictEqual<unknown>(
-      byVariableOf(Arr.fromIterable(floatRows).map((row) => [row.variable, row.value] as const)),
+      byVariableOf(floatsOf(floatRows)),
       want.floats,
       `${c.name}: floats in force`,
     );
@@ -1916,12 +1974,11 @@ const takeSpace: Gen<TakeCase> = map(element(takeSeeds), (seed): TakeCase => ({
 
 /**
  * What a take stores of the templated item for a drawn T, each list ordered by kind and variable:
- * the headers (kind, variable), and the value rows by base type (kind, variable, value).
+ * the headers (kind, variable), and the single value rows (kind, variable, cell).
  */
 type TakeExpected = Readonly<{
   headers: readonly (readonly [string, string])[];
-  identifiers: readonly (readonly [string, string, string])[];
-  integers: readonly (readonly [string, string, bigint])[];
+  singles: readonly (readonly [string, string, QtiSingle])[];
 }>;
 
 /**
@@ -1947,11 +2004,12 @@ const takeExpectedOf = (t: bigint): TakeExpected => {
       ...(nulls ? [["default", "FEEDBACK"] as const] : []),
       ...(setsDefault ? [["default", "RESPONSE"] as const] : []),
     ],
-    identifiers: [],
-    integers: [
-      ["template", "T", t],
-      ["correct", "RESPONSE", t],
-      ...(setsDefault ? [["default", "RESPONSE", t] as const] : []),
+    singles: [
+      ["template", "T", { tag: "integer", value: QtiInteger(t) }],
+      ["correct", "RESPONSE", { tag: "integer", value: QtiInteger(t) }],
+      ...(setsDefault
+        ? [["default", "RESPONSE", { tag: "integer", value: QtiInteger(t) }] as const]
+        : []),
     ],
   };
 };
@@ -1994,13 +2052,15 @@ const holdTake = (c: TakeCase, child: string, note: (situation: TakeSituation) =
     assert.strictEqual(taken.kind, "accepted", `${c.name}: the take writes what its run set`);
 
     const atChild = { facts: {}, params: { child } };
-    const runRows = yield* db.workload.takeRunIntegersOf.once({
+    const runRows = yield* db.workload.takeRunValuesOf.once({
       facts: {},
       params: { sittings: [{ child, stage }] },
     });
-    const drawn = Arr.fromIterable(runRows)
-      .filter((row) => row.holds === "value" && row.identifier === "T")
-      .map((row) => row.value);
+    const drawn = Arr.fromIterable(runRows).flatMap((row) =>
+      row.holds === "value" && row.identifier === "T" && row.value.tag === "integer"
+        ? [row.value.value]
+        : [],
+    );
     assert.strictEqual(drawn.length, 1, `${c.name}: the machine's run ends with one T`);
 
     const t = Option.getOrThrow(Arr.head(drawn));
@@ -2018,17 +2078,11 @@ const holdTake = (c: TakeCase, child: string, note: (situation: TakeSituation) =
 
     const want = takeExpectedOf(t);
     const headerRows = yield* db.workload.takenHeadersOf.once(atChild);
-    const integerRows = yield* db.workload.takenIntegersOf.once(atChild);
-    const identifierRows = yield* db.workload.takenIdentifiersOf.once(atChild);
+    const singleRows = yield* db.workload.takenSinglesOf.once(atChild);
     assert.deepStrictEqual<unknown>(
       {
         headers: Arr.fromIterable(headerRows).map((row) => [row.kind, row.variable]),
-        identifiers: Arr.fromIterable(identifierRows).map((row) => [
-          row.kind,
-          row.variable,
-          row.value,
-        ]),
-        integers: Arr.fromIterable(integerRows).map((row) => [row.kind, row.variable, row.value]),
+        singles: Arr.fromIterable(singleRows).map((row) => [row.kind, row.variable, row.value]),
       },
       want,
       `${c.name}: the take stores exactly what template processing set, T the run's ${String(t)}`,
@@ -2152,12 +2206,14 @@ const holdOperators = (
           Attempt: rowsOf("Attempt", [key]),
           ProcessedAttempt: rowsOf("ProcessedAttempt", []),
           ResponseSnapshot: rowsOf("ResponseSnapshot", [{ ...key, kind: "attempt" }]),
-          SnapshotMultipleIdentifier: rowsOf("SnapshotMultipleIdentifier", []),
-          SnapshotSingleBoolean: rowsOf("SnapshotSingleBoolean", []),
-          SnapshotSingleFloat: rowsOf("SnapshotSingleFloat", []),
-          SnapshotSingleString: rowsOf("SnapshotSingleString", [
-            { ...key, value: mathAnswers[c.math], variable: "MATH" },
-            { ...key, value: phraseAnswers[c.phrase], variable: "PHRASE" },
+          SnapshotMultiple: rowsOf("SnapshotMultiple", []),
+          SnapshotSingle: rowsOf("SnapshotSingle", [
+            { ...key, value: { tag: "string", value: mathAnswers[c.math] }, variable: "MATH" },
+            {
+              ...key,
+              value: { tag: "string", value: phraseAnswers[c.phrase] },
+              variable: "PHRASE",
+            },
           ]),
         },
       },
@@ -2167,14 +2223,12 @@ const holdOperators = (
 
     const atChild = { facts: {}, params: { child } };
     const statusRows = yield* db.workload.statusesOf.once(atChild);
-    const floatRows = yield* db.workload.floatsOf.once(atChild);
+    const floatRows = yield* db.workload.inForceSinglesOf.once(atChild);
     const creditRows = yield* db.workload.creditsOf.once({ facts: {}, params: key });
     assert.deepStrictEqual<unknown>(
       {
         credit: Arr.fromIterable(creditRows).map((row) => [row.earned, row.maximum, row.kind]),
-        floats: byVariableOf(
-          Arr.fromIterable(floatRows).map((row) => [row.variable, row.value] as const),
-        ),
+        floats: byVariableOf(floatsOf(floatRows)),
         status: Arr.fromIterable(statusRows).map((row) => row.status),
       },
       { credit: want.credit, floats: want.floats, status: ["final"] },
@@ -2286,11 +2340,13 @@ const holdPatterns = (
           Attempt: rowsOf("Attempt", [key]),
           ProcessedAttempt: rowsOf("ProcessedAttempt", []),
           ResponseSnapshot: rowsOf("ResponseSnapshot", [{ ...key, kind: "attempt" }]),
-          SnapshotMultipleIdentifier: rowsOf("SnapshotMultipleIdentifier", []),
-          SnapshotSingleBoolean: rowsOf("SnapshotSingleBoolean", []),
-          SnapshotSingleFloat: rowsOf("SnapshotSingleFloat", []),
-          SnapshotSingleString: rowsOf("SnapshotSingleString", [
-            { ...key, value: patternAnswers[c.answer], variable: "RESPONSE" },
+          SnapshotMultiple: rowsOf("SnapshotMultiple", []),
+          SnapshotSingle: rowsOf("SnapshotSingle", [
+            {
+              ...key,
+              value: { tag: "string", value: patternAnswers[c.answer] },
+              variable: "RESPONSE",
+            },
           ]),
         },
       },
@@ -2300,12 +2356,10 @@ const holdPatterns = (
 
     const atChild = { facts: {}, params: { child } };
     const statusRows = yield* db.workload.statusesOf.once(atChild);
-    const floatRows = yield* db.workload.floatsOf.once(atChild);
+    const floatRows = yield* db.workload.inForceSinglesOf.once(atChild);
     assert.deepStrictEqual<unknown>(
       {
-        floats: byVariableOf(
-          Arr.fromIterable(floatRows).map((row) => [row.variable, row.value] as const),
-        ),
+        floats: byVariableOf(floatsOf(floatRows)),
         status: Arr.fromIterable(statusRows).map((row) => row.status),
       },
       { floats: patternsExpectedOf(c), status: ["final"] },
@@ -2321,11 +2375,12 @@ const holdPatterns = (
  * @param variable - The variable.
  * @returns Its values.
  */
-const valuesAt = <A>(
-  rows: readonly Readonly<{ at: bigint; variable: string; value: A }>[],
+const valuesAt = (
+  rows: readonly Readonly<{ at: bigint; variable: string; value: QtiSingle }>[],
   at: bigint,
   variable: string,
-) => rows.filter((row) => row.at === at && row.variable === variable).map((row) => row.value);
+) =>
+  rows.filter((row) => row.at === at && row.variable === variable).map((row) => plainOf(row.value));
 
 /**
  * One run of a draw case: a fresh child's item session of the draw item, and each of its attempts
@@ -2373,15 +2428,18 @@ const holdDrawCase = (c: DrawCase, child: string, note: (situation: DrawSituatio
             Attempt: rowsOf("Attempt", [key]),
             ProcessedAttempt: rowsOf("ProcessedAttempt", []),
             ResponseSnapshot: rowsOf("ResponseSnapshot", [{ ...key, kind: "attempt" }]),
-            SnapshotMultipleIdentifier: rowsOf(
-              "SnapshotMultipleIdentifier",
-              ticked.map((value) => ({ ...key, count: 1n, value, variable: "RESPONSE" })),
+            SnapshotMultiple: rowsOf(
+              "SnapshotMultiple",
+              ticked.map((value) => ({
+                ...key,
+                count: 1n,
+                value: { tag: "identifier", value },
+                variable: "RESPONSE",
+              })),
             ),
-            SnapshotSingleBoolean: rowsOf("SnapshotSingleBoolean", [
-              { ...key, value: drawn, variable: "DRAWN" },
+            SnapshotSingle: rowsOf("SnapshotSingle", [
+              { ...key, value: { tag: "boolean", value: drawn }, variable: "DRAWN" },
             ]),
-            SnapshotSingleFloat: rowsOf("SnapshotSingleFloat", []),
-            SnapshotSingleString: rowsOf("SnapshotSingleString", []),
           },
         },
         params: {},
@@ -2389,19 +2447,20 @@ const holdDrawCase = (c: DrawCase, child: string, note: (situation: DrawSituatio
       yield* db.workload.grade.once({ facts: {}, params: key });
 
       const completions = Arr.fromIterable(yield* db.workload.completionsOf.once(atChild));
-      const floats = Arr.fromIterable(yield* db.workload.snapshotFloatsOf.once(atChild));
-      const identifiers = Arr.fromIterable(yield* db.workload.snapshotIdentifiersOf.once(atChild));
-      const bags = Arr.fromIterable(yield* db.workload.snapshotIdentifierBagsOf.once(atChild));
-      const booleans = Arr.fromIterable(yield* db.workload.snapshotBooleansOf.once(atChild));
+      const singles = Arr.fromIterable(yield* db.workload.snapshotSinglesOf.once(atChild));
+      const bags = Arr.fromIterable(yield* db.workload.snapshotMultiplesOf.once(atChild));
       assert.deepStrictEqual<unknown>(
         completions.map(({ at, completionStatus }) => ({
-          feedback: bags
-            .filter((row) => row.at === at && row.variable === "FEEDBACK")
-            .flatMap((row) => Arr.replicate(row.value, Number(row.count))),
-          hint: valuesAt(identifiers, at, "HINT"),
-          hintNull: valuesAt(booleans, at, "HINT_NULL"),
-          maxScore: valuesAt(floats, at, "MAXSCORE"),
-          score: valuesAt(floats, at, "SCORE"),
+          feedback: Arr.sort(
+            bags
+              .filter((row) => row.at === at && row.variable === "FEEDBACK")
+              .flatMap((row) => Arr.replicate(cellTextOf(row.value), Number(row.count))),
+            Order.String,
+          ),
+          hint: valuesAt(singles, at, "HINT"),
+          hintNull: valuesAt(singles, at, "HINT_NULL"),
+          maxScore: valuesAt(singles, at, "MAXSCORE"),
+          score: valuesAt(singles, at, "SCORE"),
           status: completionStatus,
         })),
         expected.slice(0, k + 1),
@@ -2569,47 +2628,6 @@ const reviewSituationsOf = (expected: readonly ReviewRow[]): readonly ReviewSitu
 ];
 
 /**
- * How many values a cardinality's row of a snapshot holds, every base type's.
- *
- * @param group The row.
- * @returns Its values.
- */
-const valueCountOf = (
-  group:
-    | ValueRows["single"][number]
-    | ValueRows["multiple"][number]
-    | ValueRows["ordered"][number]
-    | ValueRows["record"][number],
-) =>
-  group.identifier.length +
-  group.boolean.length +
-  group.integer.length +
-  group.float.length +
-  group.string.length +
-  group.point.length +
-  group.pair.length +
-  group.directedPair.length +
-  group.duration.length +
-  group.uri.length +
-  group.file.length;
-
-/**
- * How many marks an attempt's marks row holds, every shape's.
- *
- * @param marks The row.
- * @returns Its marks.
- */
-const markCountOf = (marks: MarkRows) =>
-  marks.text.length +
-  marks.integer.length +
-  marks.float.length +
-  marks.boolean.length +
-  marks.pair.length +
-  marks.directedPair.length +
-  marks.point.length +
-  marks.file.length;
-
-/**
  * One run of a review case: the sitting's item sessions begun as an application's decision begins
  * them, each attempt recorded as host rows and graded as the write that records it grades it
  * (`grade`), the essay's draws each declined through the evaluator's own write
@@ -2661,24 +2679,27 @@ const holdReview = (c: ReviewCase, child: string, note: (situation: ReviewSituat
               Attempt: rowsOf("Attempt", [key]),
               ProcessedAttempt: rowsOf("ProcessedAttempt", []),
               ResponseSnapshot: rowsOf("ResponseSnapshot", [{ ...key, kind: "attempt" }]),
-              SnapshotMultipleIdentifier: rowsOf(
-                "SnapshotMultipleIdentifier",
+              SnapshotMultiple: rowsOf(
+                "SnapshotMultiple",
                 rows.identifiers.map((value) => ({
                   ...key,
                   count: 1n,
-                  value,
+                  value: { tag: "identifier", value },
                   variable: "RESPONSE",
                 })),
               ),
-              SnapshotSingleBoolean: rowsOf(
-                "SnapshotSingleBoolean",
-                rows.booleans.map((row) => ({ ...key, ...row })),
-              ),
-              SnapshotSingleFloat: rowsOf("SnapshotSingleFloat", []),
-              SnapshotSingleString: rowsOf(
-                "SnapshotSingleString",
-                rows.strings.map((row) => ({ ...key, ...row })),
-              ),
+              SnapshotSingle: rowsOf("SnapshotSingle", [
+                ...rows.booleans.map((row) => ({
+                  ...key,
+                  value: { tag: "boolean", value: row.value },
+                  variable: row.variable,
+                })),
+                ...rows.strings.map((row) => ({
+                  ...key,
+                  value: { tag: "string", value: row.value },
+                  variable: row.variable,
+                })),
+              ]),
             },
           },
           params: {},
@@ -2767,64 +2788,46 @@ const holdReview = (c: ReviewCase, child: string, note: (situation: ReviewSituat
     const read = yield* Effect.all(
       reviewed.attempts.map((row) =>
         Effect.map(judgedOfRows(row), (judged) => {
-          const [single] = row.single;
-          const [multiple] = row.multiple;
-          const [ordered] = row.ordered;
-          const [record] = row.record;
-          const [marked] = row.marks;
-          assert.isDefined(single, `${c.name}, ${row.path}: its singles' row`);
-          assert.isDefined(multiple, `${c.name}, ${row.path}: its multiples' row`);
-          assert.isDefined(ordered, `${c.name}, ${row.path}: its ordereds' row`);
-          assert.isDefined(record, `${c.name}, ${row.path}: its records' row`);
-          assert.isDefined(marked, `${c.name}, ${row.path}: its marks' row`);
           assert.strictEqual(
             row.at,
             latest.get(`${row.path} ${String(row.n)}`),
             `${c.name}, ${row.path}: read at its session's latest attempt`,
           );
 
-          const singles = [
-            ...single.boolean.map(({ value, variable }) => [variable, "boolean", value] as const),
-            ...single.float.map(({ value, variable }) => [variable, "float", value] as const),
-            ...single.identifier.map(
-              ({ value, variable }) => [variable, "identifier", value] as const,
+          const singles = row.single.map(
+            ({ value, variable }) => [variable, value.tag, plainOf(value)] as const,
+          );
+          const multiples = Arr.sort(
+            row.multiple.map(
+              ({ count, value, variable }) =>
+                [variable, value.tag, cellTextOf(value), count] as const,
             ),
-            ...single.string.map(({ value, variable }) => [variable, "string", value] as const),
-          ];
-          const multiples = multiple.identifier.map(
-            ({ count, value, variable }) => [variable, "identifier", value, count] as const,
+            Order.combine(
+              Order.mapInput(Order.String, (m: readonly [string, string, string, bigint]) => m[0]),
+              Order.mapInput(Order.String, (m: readonly [string, string, string, bigint]) => m[2]),
+            ),
           );
           assert.deepStrictEqual<unknown>(
             [
-              valueCountOf(single),
-              valueCountOf(multiple),
-              valueCountOf(ordered),
-              valueCountOf(record),
-              markCountOf(marked),
+              row.ordered.length,
+              row.record.length,
               judged.credit.pipe(Option.map((kind) => [kind])),
             ],
-            [
-              singles.length,
-              multiples.length,
-              0,
-              0,
-              marked.text.length,
-              Option.fromUndefinedOr(row.credit[0]).pipe(Option.map(({ kind }) => [kind])),
-            ],
-            `${c.name}, ${row.path}: no value or mark of a shape the table gives none of, and the credit judgedOfRows reads its row's`,
+            [0, 0, Option.fromUndefinedOr(row.credit[0]).pipe(Option.map(({ kind }) => [kind]))],
+            `${c.name}, ${row.path}: no ordered or record value, which the table gives none of, and the credit judgedOfRows reads its row's`,
           );
 
           return {
             credit: row.credit.map(({ earned, kind, maximum }) => [earned, maximum, kind] as const),
             marks: Arr.sort(
-              marked.text.map((mark) => {
+              row.marks.map((mark) => {
                 assert.deepStrictEqual<unknown>(
-                  [mark.baseType, mark.place, mark.copies],
+                  [mark.value.tag, mark.place, mark.copies],
                   ["identifier", 0n, 1n],
-                  `${c.name}, ${row.path}: a multiple's mark at place 0, one copy`,
+                  `${c.name}, ${row.path}: a multiple's mark of an identifier, at place 0, one copy`,
                 );
 
-                return [mark.variable, mark.value, mark.mark] as const;
+                return [mark.variable, cellTextOf(mark.value), mark.mark] as const;
               }),
               Order.mapInput(Order.String, (mark: readonly [string, string, string]) => mark[1]),
             ),
@@ -3565,8 +3568,8 @@ const holdControls = (
     const attempts = Arr.fromIterable(
       yield* db.workload.attemptsOf.once({ facts: {}, params: { child } }),
     );
-    const strings = Arr.fromIterable(
-      yield* db.workload.snapshotStringsOf.once({ facts: {}, params: { child } }),
+    const strings = stringsOf(
+      yield* db.workload.snapshotSinglesOf.once({ facts: {}, params: { child } }),
     );
     const textOf = (value: string): SubmittedText => {
       if (value === controlTexts.long) {
@@ -3835,8 +3838,8 @@ const holdShown = (c: ShownCase, child: string, note: (situation: ShownSituation
     const attempts = Arr.fromIterable(
       yield* db.workload.attemptsOf.once({ facts: {}, params: { child } }),
     );
-    const strings = Arr.fromIterable(
-      yield* db.workload.snapshotStringsOf.once({ facts: {}, params: { child } }),
+    const strings = stringsOf(
+      yield* db.workload.snapshotSinglesOf.once({ facts: {}, params: { child } }),
     );
     const statuses = Arr.fromIterable(
       yield* db.workload.statusesOf.once({ facts: {}, params: { child } }),
@@ -4399,8 +4402,8 @@ const holdSupersede = (
     const attempts = Arr.fromIterable(
       yield* db.workload.attemptsOf.once({ facts: {}, params: { child } }),
     ).filter((row) => row.package === PACKAGE && row.path === SHORT);
-    const strings = Arr.fromIterable(
-      yield* db.workload.snapshotStringsOf.once({ facts: {}, params: { child } }),
+    const strings = stringsOf(
+      yield* db.workload.snapshotSinglesOf.once({ facts: {}, params: { child } }),
     );
     assert.deepStrictEqual<unknown>(
       attempts.map((row) =>
@@ -4986,18 +4989,23 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
               Attempt: rowsOf("Attempt", [key]),
               ProcessedAttempt: rowsOf("ProcessedAttempt", []),
               ResponseSnapshot: rowsOf("ResponseSnapshot", [{ ...key, kind: "attempt" }]),
-              SnapshotMultipleIdentifier: rowsOf(
-                "SnapshotMultipleIdentifier",
+              SnapshotMultiple: rowsOf(
+                "SnapshotMultiple",
                 draws
-                  ? ticked.map((value) => ({ ...key, count: 1n, value, variable: "RESPONSE" }))
+                  ? ticked.map((value) => ({
+                      ...key,
+                      count: 1n,
+                      value: { tag: "identifier", value },
+                      variable: "RESPONSE",
+                    }))
                   : [],
               ),
-              SnapshotSingleBoolean: rowsOf(
-                "SnapshotSingleBoolean",
-                draws ? [{ ...key, value: drawn, variable: "DRAWN" }] : [],
+              SnapshotSingle: rowsOf(
+                "SnapshotSingle",
+                draws
+                  ? [{ ...key, value: { tag: "boolean", value: drawn }, variable: "DRAWN" }]
+                  : [],
               ),
-              SnapshotSingleFloat: rowsOf("SnapshotSingleFloat", []),
-              SnapshotSingleString: rowsOf("SnapshotSingleString", []),
             },
           },
           params: {},
@@ -6132,11 +6140,9 @@ const holdWave = (c: WaveCase, child: string, note: (situation: WaveSituation) =
           Attempt: rowsOf("Attempt", [key]),
           ProcessedAttempt: rowsOf("ProcessedAttempt", []),
           ResponseSnapshot: rowsOf("ResponseSnapshot", [{ ...key, kind: "attempt" }]),
-          SnapshotMultipleIdentifier: rowsOf("SnapshotMultipleIdentifier", []),
-          SnapshotSingleBoolean: rowsOf("SnapshotSingleBoolean", []),
-          SnapshotSingleFloat: rowsOf("SnapshotSingleFloat", []),
-          SnapshotSingleString: rowsOf("SnapshotSingleString", [
-            { ...key, value: RESPONSE, variable: "RESPONSE" },
+          SnapshotMultiple: rowsOf("SnapshotMultiple", []),
+          SnapshotSingle: rowsOf("SnapshotSingle", [
+            { ...key, value: { tag: "string", value: RESPONSE }, variable: "RESPONSE" },
           ]),
         },
       },
@@ -6196,9 +6202,9 @@ const holdWave = (c: WaveCase, child: string, note: (situation: WaveSituation) =
       assert.deepStrictEqual(yield* statuses, ["final"], `${c.name}: final after the second reply`);
     }
 
-    const scores = Arr.fromIterable(yield* db.workload.floatsOf.once(atChild))
-      .filter((row) => row.variable === "SCORE")
-      .map((row) => row.value);
+    const scores = floatsOf(yield* db.workload.inForceSinglesOf.once(atChild))
+      .filter(([variable]) => variable === "SCORE")
+      .map(([, value]) => value);
     assert.deepStrictEqual(scores, [reaches ? c.second : 0], `${c.name}: SCORE`);
   });
 
@@ -6282,8 +6288,7 @@ const latestOf = <A extends Readonly<{ at: bigint; variable: string }>>(rows: It
  * One outcome bounds case: a fresh child's sitting of the outcome bounds test, taken by the test
  * runtime's own take (`takeSitting`), entered at {@link BOUNDED_A_REF}, then ended with its finish
  * (`finishTest`), whose outcome processing runs over its members; the test's outcomes its run left
- * (`TestOutcomeSingleFloat`, `TestOutcomeSingleBoolean`), the latest run's of each, held to the
- * table.
+ * (`TestOutcomeSingle`, its float and boolean cells), the latest run's of each, held to the table.
  *
  * @param c - The case.
  * @param child - The run's fresh child.
@@ -6318,16 +6323,21 @@ const holdOutcomeBounds = (
     const ended = yield* db.workload.finishTest.once({ facts: {}, params: sitting });
     assert.strictEqual(ended.kind, "accepted", `${c.name}: the end and its finish`);
 
-    const floats = latestOf(
-      yield* db.workload.testOutcomeFloatsOf.once({ facts: {}, params: { child } }),
-    );
-    const booleans = latestOf(
-      yield* db.workload.testOutcomeBooleansOf.once({ facts: {}, params: { child } }),
+    const singles = latestOf(
+      yield* db.workload.testOutcomeSinglesOf.once({ facts: {}, params: { child } }),
     );
     assert.deepStrictEqual<OutcomeBoundsExpected>(
       {
-        booleans: Object.fromEntries(booleans.map(({ variable, value }) => [variable, value])),
-        floats: Object.fromEntries(floats.map(({ variable, value }) => [variable, value])),
+        booleans: Object.fromEntries(
+          singles.flatMap(({ value, variable }) =>
+            value.tag === "boolean" ? [[variable, value.value]] : [],
+          ),
+        ),
+        floats: Object.fromEntries(
+          singles.flatMap(({ value, variable }) =>
+            value.tag === "float" ? [[variable, value.value]] : [],
+          ),
+        ),
       },
       expected,
       `${c.name}: the test's outcomes after its run`,

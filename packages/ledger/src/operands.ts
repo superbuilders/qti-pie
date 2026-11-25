@@ -35,6 +35,7 @@
 import { check, derived, query, v } from "@bjornpagen/grizzle";
 import type { LedgerLevel } from "#ledger/delivery.ts";
 import { named } from "#ledger/laws.ts";
+import { QtiValue } from "#ledger/scalars.ts";
 
 /**
  * Each recorded application's request operands at an attempt, as a plain query: a relation of this
@@ -51,7 +52,7 @@ export const applicationOperandsOf = (ledger: LedgerLevel) => {
     ItemSession,
     RecordedApplication,
     RubricApplication,
-    SnapshotSingleString,
+    SnapshotSingle,
   } = ledger.relations;
 
   return query(ledger).rule((r) => {
@@ -59,7 +60,8 @@ export const applicationOperandsOf = (ledger: LedgerLevel) => {
     const { stage } = v(ItemSession, "requestedSession");
     const { class: operatorClass } = v(RecordedApplication, "requestedApplication");
     const { identifier } = v(ApplicationResponse, "requestedResponse");
-    const { value: response } = v(SnapshotSingleString, "requestedText");
+    const { value: cell } = v(SnapshotSingle, "requestedSingle");
+    const { value: response } = v(QtiValue.arm(cell, "string"), "requestedText");
     const { rubric } = v(RubricApplication, "requestedRubric");
     const { version: grader } = v(InForceGrader, "requestedGrader");
 
@@ -68,15 +70,16 @@ export const applicationOperandsOf = (ledger: LedgerLevel) => {
       .match(ItemSession, { child, n, package: pkg, path, stage })
       .match(RecordedApplication, { class: operatorClass, package: pkg, path, start: operator })
       .match(ApplicationResponse, { identifier, package: pkg, path, start: operator })
-      .match(SnapshotSingleString, {
+      .match(SnapshotSingle, {
         at,
         child,
         n,
         package: pkg,
         path,
-        value: response,
+        value: cell,
         variable: identifier,
       })
+      .match(QtiValue.arm(cell, "string"), { value: response })
       .match(RubricApplication, { package: pkg, path, rubric, start: operator })
       .match(InForceGrader, { class: operatorClass, version: grader })
       .find({ at, child, grader, n, operator, package: pkg, path, response, rubric, stage });

@@ -41,10 +41,6 @@ export const ledgerLaws = {
   "Assertion scoring": {
     source: `${info}#RootCharacteristic_OutcomeDeclaration.Attr_external-scored (Table 4.5.10, 'Enumerated value set of: { externalMachine | human }'): an assertion is of an outcome its declaration scores externally, and of the kind it names, one roster held equal by this law (src/ledger.ts ExternalScoring; src/assertion-views.ts ExternallyScored)`,
   },
-  "Bag image": {
-    source:
-      "src/ledger.ts Snapshot<Multiple><Float|Duration>: 'A multiple of float or duration keys each distinct value by its identity image, `bits`, grizzle's `Num.floatBits` of the value (its IEEE 754 bits, every NaN one), which the law BagImage holds it to'",
-  },
   "Browser reading": {
     source:
       "src/sittings.ts BrowserReading: 'The browser's reading of the database's clock when the candidate gave a response, in microseconds since the Unix epoch', a type of its own that no law relates to an instant",
@@ -61,7 +57,7 @@ export const ledgerLaws = {
     source: `${info}#Main2p2 (§2.2.1: 'During each attempt the candidate interacts with the item through one or more candidate sessions'): a sitting's candidate sessions by their place k, a visit, its suspension and its budget one a place (src/sittings.ts TestVisit, TestSuspension, TestBudget)`,
   },
   "Declared type": {
-    source: `${info}#RootCharacteristic_OutcomeDeclaration.Attr_cardinality (Table 4.5.2, and the response's, template's and context's: a variable's cardinality and base-type are its declaration's, ${info}#RootCharacteristic_OutcomeDeclaration.Attr_base-type): 'A value's base type and cardinality are its declaration's, so no row states them: the relation a value is in names them, and a law holds that relation to the declaration' (src/ledger.ts)`,
+    source: `${info}#RootCharacteristic_OutcomeDeclaration.Attr_cardinality (Table 4.5.2, and the response's, template's and context's: a variable's cardinality and base-type are its declaration's, ${info}#RootCharacteristic_OutcomeDeclaration.Attr_base-type): 'A value's cardinality is its declaration's, so the relation a value is in names it; its base type is its cell's tag, which PostgreSQL generates beside it as baseType, and one law per relation holds that pair to the declaration through a foreign key carrying the tag' (src/ledger.ts)`,
   },
   "Default submission": {
     source:
@@ -80,7 +76,7 @@ export const ledgerLaws = {
       "src/ledger.ts ApplicationDemand: 'a fact of the grader's run, which only the grade write stores', by the attempt's key",
   },
   "Distinct values": {
-    source: `${info}#Enumerated_CardinalityEnum (§8.17, CardinalityEnum: 'multiple' - 'containers may contain multiple occurrences of the same value'): 'a multiple's distinct values, each with how many times it occurs', each distinct value one row, a float's or a duration's by its identity image and a string's by its digest (src/ledger.ts)`,
+    source: `${info}#Enumerated_CardinalityEnum (§8.17, CardinalityEnum: 'multiple' - 'containers may contain multiple occurrences of the same value'): 'a multiple's distinct values, each with how many times it occurs', each distinct value one row, keyed by its cell's image (src/ledger.ts)`,
   },
   "End of a visit": {
     source:
@@ -108,6 +104,10 @@ export const ledgerLaws = {
   "Evaluation result": {
     source:
       "src/ledger.ts OperatorReply, OperatorDecline: an evaluation 'replied or declined', its arm",
+  },
+  "File value bound": {
+    source:
+      "src/scalars.ts FileName, FileType: a file value's name at most NAME_MAX bytes, as a file system bounds one (pantry's src/qti/limits.ts nameMaxBytes), and its MIME type at most RFC 6838's type and subtype of 127 characters each about a slash (pantry's src/qti/media.ts mediaTypeBytes)",
   },
   "Final after the end": {
     source:
@@ -171,10 +171,6 @@ export const ledgerLaws = {
     source:
       "src/session-control.ts ItemStageSession: every item session of a stage no test sitting holds is delivered under its stage's control, the one the application's decision writes beside it (src/ledger.ts StageControl)",
   },
-  "Key text bound": {
-    source:
-      "src/ledger.ts IdentifierValue, UriValue, FileName, FileType: each key text at most the UTF-8 bytes its kind holds (pantry's src/qti/limits.ts identifierBytes, uriBytes, nameMaxBytes, src/qti/media.ts mediaTypeBytes), so every key's entry fits PostgreSQL's B-tree budget; a stated limit of the representation, not a law of the specification",
-  },
   "Last beacon": {
     source:
       "src/delivery.ts LastBeacon: 'A sitting's last beacon: the last microsecond of a window, one before its end, so never past the last microsecond of the clock's top'",
@@ -184,7 +180,7 @@ export const ledgerLaws = {
       "src/keys.ts LearnerId: 'an opaque text of one byte or more the application assigns ... of at most learnerIdBytes UTF-8 bytes' (69, edullm's Clerk user ids)",
   },
   "Least first": {
-    source: `${info}#Enumerated_BaseTypeEnum (§8.14, BaseTypeEnum: 'pair' - 'The association is undirected so (A,B) and (B,A) are equivalent'): 'pair as its two identifiers in code-point order, least and greatest, so the two orders of one pair are one row' (src/ledger.ts)`,
+    source: `${info}#Enumerated_BaseTypeEnum (§8.14, BaseTypeEnum: 'pair' - 'The association is undirected so (A,B) and (B,A) are equivalent'): 'pair its two identifiers in code-point order, least and greatest, so the two orders of one pair are one value' (src/scalars.ts QtiValue)`,
   },
   "Linear in order": {
     source: `${info}#DataCharacteristic_TestPart.Attr_navigation-mode (Table 5.159.4: 'A testPart in linear mode restricts the candidate to attempt each item in turn'): in a linear part every member before a presented member was presented, so presentations run in member order from the first, a skip being a presentation submitted with no response (Table 7.19.6); member order is the sitting's (src/sittings.ts MemberPlace): TestMember's place, but among a shuffling section's members their sitting's ranks (§5.98.1, ShuffleRank), sound while a delivered test holds no qti-selection, qti-pre-condition or qti-branch-rule and shuffles only sections of item refs none of which is fixed (src/delivery.ts undeliveredKinds; §2.8.3, §5.23, §5.98) (src/test-laws.ts LinearPreceding: each presented member's predecessor in its part presented, which is every member before it in turn)`,
@@ -288,7 +284,7 @@ export const ledgerLaws = {
     source: `${info}#Main2p8 (§2.8: a test session is 'a group of assessment-items with an associated set of rules'): 'A stage that delivers a test holds one TestSession' (src/sittings.ts)`,
   },
   "One value a field": {
-    source: `${info}#Enumerated_CardinalityEnum (§8.17, CardinalityEnum: 'record' - 'a set of independent values each identified by its own identifier'): a record's field is its header, one a field (src/ledger.ts SnapshotRecord, TestOutcomeRecord)`,
+    source: `${info}#Enumerated_CardinalityEnum (§8.17, CardinalityEnum: 'record' - 'a set of independent values each identified by its own identifier'): a record's field holds one cell, one a field (src/ledger.ts SnapshotRecord, StartRecord, TestOutcomeRecord)`,
   },
   "One value a place": {
     source: `${info}#Enumerated_CardinalityEnum (§8.17, CardinalityEnum: 'ordered'): 'an ordered's values at their places from 0, gapless', one value a place (src/ledger.ts)`,
@@ -362,9 +358,6 @@ export const ledgerLaws = {
     source:
       "src/ledger.ts SnapshotRecord: 'a record response's fields in the snapshot', of a recorded variable its item declares of record cardinality",
   },
-  "Record field type": {
-    source: `${info}#Enumerated_CardinalityEnum (§8.17, CardinalityEnum: 'record' - 'a set of independent values each identified by its own identifier and having its own base-type'): 'the field is the header and its value the arm of its base type' (src/ledger.ts SnapshotRecord)`,
-  },
   "Registry value entry": {
     source:
       "src/registry/levels.ts RegistryValue: 'Each map table's value of each of its keys', a key its table holds",
@@ -420,7 +413,7 @@ export const ledgerLaws = {
     source: `${info}#Data_Ordering (§5.98.1, Ordering's shuffle: 'If 'true' causes the order of the child elements to be randomized'): every member of a sitting's shuffling section has its rank from the sitting's start, so its order is drawn once (src/sittings.ts ShuffleRank; src/test-laws.ts ShuffledMember)`,
   },
   "Single value": {
-    source: `${info}#Enumerated_CardinalityEnum (§8.17, CardinalityEnum: 'single' - 'a cardinality of single i.e. a single value'): a single variable's sidecar holds one row a variable, its value (src/ledger.ts: 'a single value')`,
+    source: `${info}#Enumerated_CardinalityEnum (§8.17, CardinalityEnum: 'single' - 'a cardinality of single i.e. a single value'): a single variable's relation holds one row a variable, its value (src/ledger.ts SnapshotSingle: 'one row a variable')`,
   },
   "Sitting control from its test": {
     source: `${info}#DataCharacteristic_ItemSessionControl (§7.19: 'a setting at qti-test-part level affects all items in that part unless the setting is overridden at the qti-assessment-section level or ultimately at the individual qti-assessment-item-ref'): a test sitting holds no stage control, its members' controls are its test's (src/session-control.ts SittingStageControl)`,
@@ -490,11 +483,11 @@ export const ledgerLaws = {
   },
   "Value digest": {
     source:
-      "src/ledger.ts: a multiple of strings keys each member by its digest, `valueDigest`, the SHA-256 of its UTF-8 bytes, which PostgreSQL computes from the value, so a value too wide for a B-tree entry is keyed by its 32 bytes",
+      "src/ledger.ts imaged: a multiple's member is keyed by `image`, the SHA-256 of its cell's identity (`QtiValue.digest`: its tag and each field's image, a float by its IEEE 754 bits with every NaN one, a text by its length-prefixed UTF-8), which PostgreSQL generates from the value, so a value too wide for a B-tree entry is keyed by its 32 bytes and two members are one exactly where the cell's equality holds them one",
   },
   "Value in its header": {
     source:
-      "src/ledger.ts: a value's row is in the sidecar of its declared cardinality and base type beside its header ('ItemSessionValue<Single|Multiple|Ordered><BaseType>', 'Snapshot<Single|Multiple|Ordered><BaseType>', TestOutcome's and an assertion's alike), so a sidecar's row has its header's",
+      "src/ledger.ts: a value's row is in the relation of its declared cardinality beside its header ('ItemSessionValue<Single|Multiple|Ordered>', 'Snapshot<Single|Multiple|Ordered|Record>', Start's, TestOutcome's and an assertion's alike), so a value's row has its header's",
   },
   "Value of a human demand": {
     source:

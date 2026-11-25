@@ -1,13 +1,12 @@
 import type { Fragments } from "#tools/gen/grade/fragments.ts";
 import {
   byCodeUnits,
-  camel,
   capitalized,
   count,
   endOf,
   groupOf,
-  indented,
   indexOf,
+  indented,
   lastIndexBefore,
   lastIndexOf,
   matchesOf,
@@ -18,155 +17,73 @@ import {
 import { walked, withWalkBinds, withWalkReturns } from "#tools/gen/grade/walk.ts";
 
 /**
- * The base stage of grade.ts: the item's grading statement over the
- * ledger's sidecars, one block per sidecar, from the one table of base types below.
+ * The base stage of grade.ts: the item's grading statement over the ledger's values, one block
+ * per cardinality, each value a cell (`QtiValue`) whatever its base type, from the one table of
+ * the machine's value headings below.
  */
 
 /**
- * QTI's base types, in the order every per-type block is written.
+ * A cardinality the ledger holds a value of, by its relations' name: `Snapshot<Cardinality>`,
+ * `ItemSessionValue<Cardinality>`, `Start<Cardinality>`; a record's is `Record`.
  */
-export const TYPES = [
-  "Identifier",
-  "Boolean",
-  "Integer",
-  "Float",
-  "String",
-  "Point",
-  "Pair",
-  "DirectedPair",
-  "Duration",
-  "Uri",
-  "File",
-] as const;
+type Cardinality = "Single" | "Multiple" | "Ordered" | "Record";
 
 /**
- * A base type, by its sidecars' name.
+ * One of the machine's value headings (grading.ts's `Doc*`), each fed by the ledger's relations of
+ * one cardinality: its argument, its reader (`<reader>Of`, named apart from `fields`, the level's
+ * relations every builder holds), the cardinality, and the columns a relation's row and the
+ * heading's hold past its key, its variable and its value.
  */
-export type BaseTypeName = (typeof TYPES)[number];
-
-/**
- * Each base type's token, as QTI spells it.
- */
-export const TOKEN: Readonly<Record<BaseTypeName, string>> = {
-  Boolean: "boolean",
-  DirectedPair: "directedPair",
-  Duration: "duration",
-  File: "file",
-  Float: "float",
-  Identifier: "identifier",
-  Integer: "integer",
-  Pair: "pair",
-  Point: "point",
-  String: "string",
-  Uri: "uri",
-};
-
-/**
- * How a base type's single crosses: its flat doc heading, whether the heading names a base, and
- * its value columns, each as the doc and the ledger name it.
- */
-interface Crossing {
-  readonly cols: readonly (readonly [doc: string, ledger: string])[];
-  readonly hasBase: boolean;
+interface ValueHead {
+  readonly cardinality: Cardinality;
+  readonly columns: string;
   readonly head: string;
+  readonly reader: string;
 }
 
 /**
- * Each base type's crossing.
+ * The machine's value headings, in the order their readers are written: a single, a multiple's
+ * distinct values with their counts, an ordered value's at their places, and a record's fields.
  */
-export const HEAD: Readonly<Record<BaseTypeName, Crossing>> = {
-  Boolean: { cols: [["value", "value"]], hasBase: false, head: "booleans" },
-  DirectedPair: {
-    cols: [
-      ["source", "source"],
-      ["target", "target"],
-    ],
-    hasBase: false,
-    head: "directed_pairs",
+export const VALUE_HEADS: readonly ValueHead[] = [
+  { cardinality: "Single", columns: "", head: "singles", reader: "singles" },
+  {
+    cardinality: "Multiple",
+    columns: ", count",
+    head: "multiples",
+    reader: "multiples",
   },
-  Duration: { cols: [["value", "value"]], hasBase: true, head: "floats" },
-  File: {
-    cols: [
-      ["digest", "digest"],
-      ["content_type", "type"],
-      ["name", "name"],
-    ],
-    hasBase: false,
-    head: "files",
+  {
+    cardinality: "Ordered",
+    columns: ", place",
+    head: "ordereds",
+    reader: "ordereds",
   },
-  Float: { cols: [["value", "value"]], hasBase: true, head: "floats" },
-  Identifier: { cols: [["value", "value"]], hasBase: true, head: "texts" },
-  Integer: { cols: [["value", "value"]], hasBase: false, head: "integers" },
-  Pair: {
-    cols: [
-      ["least", "least"],
-      ["greatest", "greatest"],
-    ],
-    hasBase: false,
-    head: "pairs",
+  {
+    cardinality: "Record",
+    columns: ", field",
+    head: "fields",
+    reader: "records",
   },
-  Point: {
-    cols: [
-      ["x", "x"],
-      ["y", "y"],
-    ],
-    hasBase: false,
-    head: "points",
-  },
-  String: { cols: [["value", "value"]], hasBase: true, head: "texts" },
-  Uri: { cols: [["value", "value"]], hasBase: true, head: "texts" },
+];
+
+/**
+ * The machine's value headings' arguments, in the order their readers are written.
+ */
+export const DOC_HEADS = VALUE_HEADS.map(({ head }) => head);
+
+/**
+ * A value heading, by its argument.
+ *
+ * @param head The argument.
+ * @returns Its heading.
+ */
+export const valueHead = (head: string): ValueHead => {
+  const found = VALUE_HEADS.find((each) => each.head === head);
+  must(found !== undefined, `a value heading ${head}`);
+
+  return found;
 };
-
-/**
- * The heading a record field of each flat heading crosses as.
- */
-const FIELD_HEAD: ReadonlyMap<string, string> = new Map([
-  ["texts", "field_texts"],
-  ["integers", "field_integers"],
-  ["floats", "field_floats"],
-  ["booleans", "field_booleans"],
-  ["pairs", "field_pairs"],
-  ["directed_pairs", "field_directed_pairs"],
-  ["points", "field_points"],
-  ["files", "field_files"],
-]);
-
-/**
- * The record fields' headings.
- */
-const FIELD_HEADS: ReadonlySet<string> = new Set(FIELD_HEAD.values());
-
-/**
- * A multiple's key columns beside its value columns: a float's bits, each as its column, the
- * function and the value column it is of (the ledger keys a text as itself).
- */
-const MULTI_KEY: ReadonlyMap<BaseTypeName, readonly (readonly [string, string, string])[]> =
-  new Map([
-    ["Float", [["bits", "Num.floatBits", "value"]]],
-    ["Duration", [["bits", "Num.floatBits", "value"]]],
-  ]);
-
-/**
- * The doc headings, in the order their readers are written.
- */
-export const DOC_HEADS = [
-  "texts",
-  "integers",
-  "floats",
-  "booleans",
-  "pairs",
-  "directed_pairs",
-  "points",
-  "files",
-  "field_texts",
-  "field_integers",
-  "field_floats",
-  "field_booleans",
-  "field_pairs",
-  "field_directed_pairs",
-  "field_points",
-  "field_files",
-] as const;
 
 /**
  * What a session value of each kind is held as, in the order their rules are written.
@@ -178,197 +95,83 @@ const HOLDS = [
 ] as const;
 
 /**
- * The cardinalities a sidecar holds beside a record's.
+ * The cardinalities the ledger holds beside a record's.
  */
 export const CARDINALITIES = ["Single", "Multiple", "Ordered"] as const;
 
 /**
- * What a reader of each cardinality reads beside the value and gives the machine, which expands a
- * multiple's copies itself (`values_of`, a row's `count`): its extra column, the place its find
- * gives, and its count, a multiple's stored count at place 0, every other value's 1.
+ * The holds a rule gives its rows.
+ *
+ * @param holds The holds.
+ * @returns The find's `holds`.
  */
-const CARDINALITY_READ: Readonly<
-  Record<
-    (typeof CARDINALITIES)[number],
-    { readonly count: string; readonly extra: string; readonly place: string }
-  >
-> = {
-  Multiple: {
-    count: "count: Type.cast(count, DocText.fields.count)",
-    extra: ", count",
-    place: "place: Type.literal(DocText.fields.place, 0n)",
-  },
-  Ordered: {
-    count: "count: Type.literal(DocText.fields.count, 1n)",
-    extra: ", place",
-    place: "place",
-  },
-  Single: {
-    count: "count: Type.literal(DocText.fields.count, 1n)",
-    extra: "",
-    place: "place: Type.literal(DocText.fields.place, 0n)",
-  },
-};
+const holdsAs = (holds: string): string => `holds: Type.literal(DocGiven.fields.holds, "${holds}")`;
 
 /**
- * A base type's ledger columns.
+ * The rules filling value heading `head` from the attempt's snapshot and the session's template
+ * values: each a cardinality's relation read as it stands, its value a cell.
  *
- * @param t The base type.
- * @returns Its columns.
- */
-const ledgerCols = (t: BaseTypeName): readonly string[] => HEAD[t].cols.map(([, ledger]) => ledger);
-
-/**
- * A base type's doc columns, each from its ledger column's variable.
- *
- * @param t The base type.
- * @returns The find's columns.
- */
-const docPairs = (t: BaseTypeName): string =>
-  HEAD[t].cols.map(([doc, ledger]) => (doc === ledger ? doc : `${doc}: ${ledger}`)).join(", ");
-
-/**
- * Whether a base type's single, multiple and ordered values cross as doc heading `head`.
- *
- * @param head The doc heading.
- * @param t The base type.
- * @returns Whether they do.
- */
-const crossesAs = (head: string, t: BaseTypeName): boolean =>
-  !FIELD_HEADS.has(head) && HEAD[t].head === head;
-
-/**
- * Whether a base type's record fields cross as doc heading `head`.
- *
- * @param head The doc heading.
- * @param t The base type.
- * @returns Whether they do.
- */
-const fieldsCrossAs = (head: string, t: BaseTypeName): boolean =>
-  FIELD_HEAD.get(HEAD[t].head) === head;
-
-/**
- * A doc row's base, where its heading names one.
- *
- * @param t The base type.
- * @param named Whether the heading names a base.
- * @returns The find's base column, or nothing.
- */
-const docBase = (t: BaseTypeName, named: boolean): string =>
-  named ? `, base: Type.literal(DocText.fields.base, "${TOKEN[t]}")` : "";
-
-/**
- * The rules filling doc heading `head` from the attempt's snapshot sidecars and the session's
- * template values.
- *
- * @param head The doc heading.
+ * @param head The value heading.
  * @returns Its rules.
  */
 export const valueRules = (head: string): string[] => {
-  const rules: string[] = [];
-  for (const t of TYPES.filter((type) => crossesAs(head, type))) {
-    const lvars = ledgerCols(t).join(", ");
-    const base = docBase(t, HEAD[t].hasBase);
-    const vals = docPairs(t);
-    // snapshot: single, multiple (with its count), ordered
-    for (const cardinality of CARDINALITIES) {
-      const rel = `fields.Snapshot${cardinality}${t}`;
-      const { count: counted, extra, place } = CARDINALITY_READ[cardinality];
+  const { cardinality, columns } = valueHead(head);
+  const rel = `fields.Snapshot${cardinality}`;
+  const rules = [
+    `\t\t.rule((r) => {
+\t\t\tconst attempt = gradableOf(session).bind(bySession(session))
+\t\t\tconst { child, package: pkg, path, n, stage, at } = v(attempt, "attempt")
+\t\t\tconst { variable, value${columns} } = v(${rel}, "value")
+\t\t\treturn r
+\t\t\t\t.match(attempt, { child, package: pkg, path, n, stage, at })
+\t\t\t\t.match(${rel}, { child, package: pkg, path, n, at, variable, value${columns} })
+\t\t\t\t.find({ child, package: pkg, path, stage, ${holdsAs("value")}, identifier: variable${columns}, value })
+\t\t})`,
+  ];
+  if (cardinality !== "Record") {
+    // the session's template values, correct responses and defaults
+    for (const [kind, holds] of HOLDS) {
       rules.push(`\t\t.rule((r) => {
 \t\t\tconst attempt = gradableOf(session).bind(bySession(session))
-\t\t\tconst { child, package: pkg, path, n, stage, at } = v(attempt, "attempt")
-\t\t\tconst { variable, ${lvars}${extra} } = v(${rel}, "value")
-\t\t\treturn r
-\t\t\t\t.match(attempt, { child, package: pkg, path, n, stage, at })
-\t\t\t\t.match(${rel}, { child, package: pkg, path, n, at, variable, ${lvars}${extra} })
-\t\t\t\t.find({ child, package: pkg, path, stage, holds: Type.literal(DocText.fields.holds, "value"), identifier: variable, ${place}, ${counted}${base}, ${vals} })
-\t\t})`);
-    }
-    // the session's template values, correct responses and defaults
-    for (const cardinality of CARDINALITIES) {
-      const rel = `fields.ItemSessionValue${cardinality}${t}`;
-      const { count: counted, extra, place } = CARDINALITY_READ[cardinality];
-      for (const [kind, holds] of HOLDS) {
-        rules.push(`\t\t.rule((r) => {
-\t\t\tconst attempt = gradableOf(session).bind(bySession(session))
 \t\t\tconst { child, package: pkg, path, stage } = v(attempt, "attempt")
-\t\t\tconst { variable, ${lvars}${extra} } = v(${rel}, "value")
+\t\t\tconst { variable, value${columns} } = v(fields.ItemSessionValue${cardinality}, "value")
 \t\t\treturn r
 \t\t\t\t.match(attempt, { child, package: pkg, path, stage })
-\t\t\t\t.match(${rel}, { child, stage, package: pkg, path, kind: "${kind}", variable, ${lvars}${extra} })
-\t\t\t\t.find({ child, package: pkg, path, stage, holds: Type.literal(DocText.fields.holds, "${holds}"), identifier: variable, ${place}, ${counted}${base}, ${vals} })
+\t\t\t\t.match(fields.ItemSessionValue${cardinality}, { child, stage, package: pkg, path, kind: "${kind}", variable, value${columns} })
+\t\t\t\t.find({ child, package: pkg, path, stage, ${holdsAs(holds)}, identifier: variable${columns}, value })
 \t\t})`);
-      }
     }
-  }
-  // records: the snapshot's record fields
-  for (const t of TYPES.filter((type) => fieldsCrossAs(head, type))) {
-    const lvars = ledgerCols(t).join(", ");
-    const base = docBase(t, HEAD[t].hasBase);
-    const rel = `fields.SnapshotRecord${t}`;
-    rules.push(`\t\t.rule((r) => {
-\t\t\tconst attempt = gradableOf(session).bind(bySession(session))
-\t\t\tconst { child, package: pkg, path, n, stage, at } = v(attempt, "attempt")
-\t\t\tconst { variable, field, ${lvars} } = v(${rel}, "value")
-\t\t\treturn r
-\t\t\t\t.match(attempt, { child, package: pkg, path, n, stage, at })
-\t\t\t\t.match(fields.SnapshotRecord, { child, package: pkg, path, n, at, variable, field })
-\t\t\t\t.match(${rel}, { child, package: pkg, path, n, at, variable, field, ${lvars} })
-\t\t\t\t.find({ child, package: pkg, path, stage, holds: Type.literal(DocText.fields.holds, "value"), identifier: variable, field${base}, ${docPairs(t)} })
-\t\t})`);
   }
 
   return rules;
 };
 
 /**
- * The rules filling doc heading `head` with an adaptive item's outcomes after its session's
+ * The rules filling value heading `head` with an adaptive item's outcomes after its session's
  * previous processed attempt (`retainedOf`, info §2.2.2.3): each declared outcome's values in that
- * attempt's snapshot sidecars, never a response of it, which the attempt graded gives itself.
+ * attempt's snapshot, never a response of it, which the attempt graded gives itself.
  * gradeArgumentsOf's alone: a review's marks run no response processing.
  *
- * @param head The doc heading.
+ * @param head The value heading.
  * @returns Its rules.
  */
 const retainedRules = (head: string): string[] => {
-  const rules: string[] = [];
-  for (const t of TYPES.filter((type) => crossesAs(head, type))) {
-    const lvars = ledgerCols(t).join(", ");
-    const base = docBase(t, HEAD[t].hasBase);
-    const vals = docPairs(t);
-    for (const cardinality of CARDINALITIES) {
-      const rel = `fields.Snapshot${cardinality}${t}`;
-      const { count: counted, extra, place } = CARDINALITY_READ[cardinality];
-      rules.push(`\t\t.rule((r) => {
-\t\t\tconst retained = retainedOf(session).bind(bySession(session))
-\t\t\tconst { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained")
-\t\t\tconst { variable, ${lvars}${extra} } = v(${rel}, "value")
-\t\t\treturn r
-\t\t\t\t.match(retained, { child, package: pkg, path, n, stage, previous: at })
-\t\t\t\t.match(fields.ItemVariable, { package: pkg, path, identifier: variable, declarationKind: "qti-outcome-declaration" })
-\t\t\t\t.match(${rel}, { child, package: pkg, path, n, at, variable, ${lvars}${extra} })
-\t\t\t\t.find({ child, package: pkg, path, stage, holds: Type.literal(DocText.fields.holds, "value"), identifier: variable, ${place}, ${counted}${base}, ${vals} })
-\t\t})`);
-    }
-  }
-  for (const t of TYPES.filter((type) => fieldsCrossAs(head, type))) {
-    const lvars = ledgerCols(t).join(", ");
-    const base = docBase(t, HEAD[t].hasBase);
-    const rel = `fields.SnapshotRecord${t}`;
-    rules.push(`\t\t.rule((r) => {
-\t\t\tconst retained = retainedOf(session).bind(bySession(session))
-\t\t\tconst { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained")
-\t\t\tconst { variable, field, ${lvars} } = v(${rel}, "value")
-\t\t\treturn r
-\t\t\t\t.match(retained, { child, package: pkg, path, n, stage, previous: at })
-\t\t\t\t.match(fields.ItemRecordVariable, { package: pkg, path, identifier: variable, declarationKind: "qti-outcome-declaration" })
-\t\t\t\t.match(fields.SnapshotRecord, { child, package: pkg, path, n, at, variable, field })
-\t\t\t\t.match(${rel}, { child, package: pkg, path, n, at, variable, field, ${lvars} })
-\t\t\t\t.find({ child, package: pkg, path, stage, holds: Type.literal(DocText.fields.holds, "value"), identifier: variable, field${base}, ${docPairs(t)} })
-\t\t})`);
-  }
+  const { cardinality, columns } = valueHead(head);
+  const rel = `fields.Snapshot${cardinality}`;
+  const declared = cardinality === "Record" ? "ItemRecordVariable" : "ItemVariable";
 
-  return rules;
+  return [
+    `\t\t.rule((r) => {
+\t\t\tconst retained = retainedOf(session).bind(bySession(session))
+\t\t\tconst { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained")
+\t\t\tconst { variable, value${columns} } = v(${rel}, "value")
+\t\t\treturn r
+\t\t\t\t.match(retained, { child, package: pkg, path, n, stage, previous: at })
+\t\t\t\t.match(fields.${declared}, { package: pkg, path, identifier: variable, declarationKind: "qti-outcome-declaration" })
+\t\t\t\t.match(${rel}, { child, package: pkg, path, n, at, variable, value${columns} })
+\t\t\t\t.find({ child, package: pkg, path, stage, ${holdsAs("value")}, identifier: variable${columns}, value })
+\t\t})`,
+  ];
 };
 
 /**
@@ -408,8 +211,7 @@ const gradedBody = (body: string, fragment: Fragments): string => {
  * tables, content the same for every run).
  */
 export const RUN_INPUTS = [
-  ["reply_floats", "replyFloatsOf", "attempts"],
-  ["reply_texts", "replyTextsOf", "attempts"],
+  ["replies", "repliesOf", "attempts"],
   ["table_bindings", "tableBindingsOf", "content"],
   ["table_entries", "tableEntriesOf", "content"],
   ["table_values", "tableValuesOf", "content"],
@@ -494,75 +296,54 @@ export const withRunInputs = (readersReturn: string): string => {
 };
 
 /**
- * The rules filling `doc_texts` with the previous attempt's completion status, one a status.
+ * The rule filling `singles` with the previous attempt's completion status, a single identifier
+ * cell, its token's (`CompletionStatusToken`).
  */
-export const STATUS = ["completed", "incomplete", "not_attempted", "unknown"]
-  .map(
-    (status) => `
+export const STATUS = `
 \t\t.rule((r) => {
 \t\t\tconst previous = previousOf(session).bind(bySession(session))
 \t\t\tconst { child, package: pkg, path, n, stage, previous: at } = v(previous, "previous")
+\t\t\tconst { completionStatus } = v(fields.ProcessedAttempt, "previousStatus")
+\t\t\tconst { token } = v(fields.CompletionStatusToken, "previousToken")
 \t\t\treturn r
 \t\t\t\t.match(previous, { child, package: pkg, path, n, stage, previous: at })
-\t\t\t\t.match(fields.ProcessedAttempt, { child, package: pkg, path, n, at, completionStatus: "${status}" })
+\t\t\t\t.match(fields.ProcessedAttempt, { child, package: pkg, path, n, at, completionStatus })
+\t\t\t\t.match(fields.CompletionStatusToken, { status: completionStatus, token })
 \t\t\t\t.find({
 \t\t\t\t\tchild,
 \t\t\t\t\tpackage: pkg,
 \t\t\t\t\tpath,
 \t\t\t\t\tstage,
-\t\t\t\t\tholds: Type.literal(DocText.fields.holds, "value"),
-\t\t\t\t\tidentifier: Type.literal(DocText.fields.identifier, "completionStatus"),
-\t\t\t\t\tcount: Type.literal(DocText.fields.count, 1n),
-\t\t\t\t\tplace: Type.literal(DocText.fields.place, 0n),
-\t\t\t\t\tbase: Type.literal(DocText.fields.base, "identifier"),
-\t\t\t\t\tvalue: Type.literal(DocText.fields.value, "${status}")
+\t\t\t\t\t${holdsAs("value")},
+\t\t\t\t\tidentifier: Type.literal(DocGiven.fields.identifier, "completionStatus"),
+\t\t\t\t\tvalue: QtiValue.make("identifier", { value: token })
 \t\t\t\t})
-\t\t})`,
-  )
-  .join("");
+\t\t})`;
 
 /**
- * A cardinality's token, and the place, the value columns and the find's key a
- * write of it reads.
+ * A cardinality's token, the machine heading its outcomes are read from, and the place or field a
+ * write of it reads and keys by.
  */
 const CARDINALITY_WRITE = {
-  Multiple: { card: "multiple", key: "", pos: "place", posv: ", place" },
-  Ordered: { card: "ordered", key: ", place", pos: "place", posv: ", place" },
-  Record: { card: "record", key: ", field", pos: "field", posv: ", field" },
-  Single: { card: "single", key: "", pos: "place: 0n", posv: "" },
+  Multiple: { card: "multiple", head: "values", key: "", pos: "place", posv: ", place" },
+  Ordered: { card: "ordered", head: "values", key: ", place", pos: "place", posv: ", place" },
+  Record: { card: "record", head: "fields", key: ", field", pos: "field", posv: ", field" },
+  Single: { card: "single", head: "values", key: "", pos: "place: 0n", posv: "" },
 } as const;
 
 /**
- * The insert of the run's outcomes of one cardinality and base type into their sidecar.
+ * The insert of the run's outcomes of one cardinality into its relation, each value a cell.
  *
  * @param cardinality The cardinality.
- * @param t The base type.
  * @returns The insert.
  */
-export const outcomeMember = (
-  cardinality: keyof typeof CARDINALITY_WRITE,
-  t: BaseTypeName,
-): string => {
-  const { cols, hasBase, head: flat } = HEAD[t];
-  const head = cardinality === "Record" ? (FIELD_HEAD.get(flat) ?? "") : flat;
-  const base = hasBase ? `, base: "${TOKEN[t]}"` : "";
-  const dvars = cols.map(([doc]) => doc);
-  const vmatch = dvars.join(", ");
-  const { card, pos, posv } = CARDINALITY_WRITE[cardinality];
-  // the ledger's columns from the run's
-  const columns =
-    t === "String"
-      ? "value"
-      : cols.map(([doc, ledger]) => (ledger === doc ? doc : `${ledger}: ${doc}`)).join(", ");
-  const key =
-    cardinality === "Multiple"
-      ? (MULTI_KEY.get(t) ?? []).map(([column, fn, src]) => `, ${column}: ${fn}(${src})`).join("")
-      : CARDINALITY_WRITE[cardinality].key;
-  const group = cardinality === "Multiple" ? ", count: r.count()" : "";
-  const rel = `mine.Snapshot${cardinality}${t}`;
+export const outcomeMember = (cardinality: keyof typeof CARDINALITY_WRITE): string => {
+  const { card, head, key, pos, posv } = CARDINALITY_WRITE[cardinality];
+  const rel = `mine.Snapshot${cardinality}`;
   if (cardinality === "Multiple") {
     // A bag's count is a fold, which reads each fact once by a key: the copies are a query of
-    // distinct rows, each copy at its place, and the fold counts them by value.
+    // distinct rows, each copy at its place, and the fold counts them by value, a cell grouped by
+    // its identity.
 
     return `\t.insert(
 \t\t${rel},
@@ -573,19 +354,19 @@ export const outcomeMember = (
 \t\t\t\t\tconst attempt = gradableOf(session).bind(bySession(session))
 \t\t\t\t\tconst { child, package: pkg, path, n, stage, at } = v(attempt, "attempt")
 \t\t\t\t\tconst { identifier } = v(out.vars, "outcome")
-\t\t\t\t\tconst { ${vmatch}, place } = v(out.${head}, "value")
+\t\t\t\t\tconst { value, place } = v(out.${head}, "value")
 \t\t\t\t\treturn q
 \t\t\t\t\t\t.match(attempt, { child, package: pkg, path, n, stage, at })
 \t\t\t\t\t\t.match(out.vars, { child, package: pkg, path, stage, holds: "value", kind: "outcome", identifier, card: "${card}" })
-\t\t\t\t\t\t.match(out.${head}, { child, package: pkg, path, stage, holds: "value", identifier, place${base}, ${vmatch} })
+\t\t\t\t\t\t.match(out.${head}, { child, package: pkg, path, stage, holds: "value", identifier, place, value })
 \t\t\t\t\t\t.where(q.ne(identifier, "completionStatus"))
-\t\t\t\t\t\t.find({ child, package: pkg, path, n, at, identifier, place, ${vmatch} })
+\t\t\t\t\t\t.find({ child, package: pkg, path, n, at, identifier, place, value })
 \t\t\t\t})
 \t\t\t\t.bind(bySession(session))
-\t\t\tconst { child, package: pkg, path, n, at, identifier, place, ${vmatch} } = v(bag, "copy")
+\t\t\tconst { child, package: pkg, path, n, at, identifier, place, value } = v(bag, "copy")
 \t\t\treturn r
-\t\t\t\t.match(bag, { child, package: pkg, path, n, at, identifier, place, ${vmatch} })
-\t\t\t\t.find({ child, package: pkg, path, n, at, variable: identifier${key}, ${columns}${group} })
+\t\t\t\t.match(bag, { child, package: pkg, path, n, at, identifier, place, value })
+\t\t\t\t.find({ child, package: pkg, path, n, at, variable: identifier, value, count: r.count() })
 \t\t})
 \t)`;
   }
@@ -597,40 +378,15 @@ export const outcomeMember = (
 \t\t\tconst attempt = gradableOf(session).bind(bySession(session))
 \t\t\tconst { child, package: pkg, path, n, stage, at } = v(attempt, "attempt")
 \t\t\tconst { identifier } = v(out.vars, "outcome")
-\t\t\tconst { ${vmatch}${posv} } = v(out.${head}, "value")
+\t\t\tconst { value${posv} } = v(out.${head}, "value")
 \t\t\treturn r
 \t\t\t\t.match(attempt, { child, package: pkg, path, n, stage, at })
 \t\t\t\t.match(out.vars, { child, package: pkg, path, stage, holds: "value", kind: "outcome", identifier, card: "${card}" })
-\t\t\t\t.match(out.${head}, { child, package: pkg, path, stage, holds: "value", identifier, ${pos}${base}, ${vmatch} })
+\t\t\t\t.match(out.${head}, { child, package: pkg, path, stage, holds: "value", identifier, ${pos}, value })
 \t\t\t\t.where(r.ne(identifier, "completionStatus"))
-\t\t\t\t.find({ child, package: pkg, path, n, at, variable: identifier${key}, ${columns}${group} })
+\t\t\t\t.find({ child, package: pkg, path, n, at, variable: identifier${key}, value })
 \t\t})
 \t)`;
-};
-
-/**
- * The rule writing a record outcome field's header, with its base type.
- *
- * @param t The base type.
- * @returns The rule.
- */
-export const recordHeaderMember = (t: BaseTypeName): string => {
-  const { hasBase, head: flat } = HEAD[t];
-  const head = FIELD_HEAD.get(flat) ?? "";
-  const base = hasBase ? `, base: "${TOKEN[t]}"` : "";
-
-  return `\t\t.rule((r) => {
-\t\t\tconst out = runOf(session)
-\t\t\tconst attempt = gradableOf(session).bind(bySession(session))
-\t\t\tconst { child, package: pkg, path, n, stage, at } = v(attempt, "attempt")
-\t\t\tconst { identifier } = v(out.vars, "outcome")
-\t\t\tconst { field } = v(out.${head}, "value")
-\t\t\treturn r
-\t\t\t\t.match(attempt, { child, package: pkg, path, n, stage, at })
-\t\t\t\t.match(out.vars, { child, package: pkg, path, stage, holds: "value", kind: "outcome", identifier, card: "record" })
-\t\t\t\t.match(out.${head}, { child, package: pkg, path, stage, holds: "value", identifier, field${base} })
-\t\t\t\t.find({ child, package: pkg, path, n, at, variable: identifier, field, baseType: BaseType.handle("${TOKEN[t]}") })
-\t\t})`;
 };
 
 /**
@@ -642,11 +398,10 @@ export const recordHeaderMember = (t: BaseTypeName): string => {
  * @returns The readers.
  */
 const valuesText = (retained: boolean, fragment: Fragments): string =>
-  DOC_HEADS.flatMap((head) => {
+  VALUE_HEADS.flatMap(({ head, reader }) => {
     const rules = [
       ...valueRules(head),
-      ...(head === "integers" ? [fragment("base/num-attempts")] : []),
-      ...(head === "texts" ? [STATUS.replace(/^\n+/u, "")] : []),
+      ...(head === "singles" ? [fragment("base/num-attempts"), STATUS.replace(/^\n+/u, "")] : []),
       ...(retained ? retainedRules(head) : []),
     ];
     const what = retained
@@ -655,7 +410,7 @@ const valuesText = (retained: boolean, fragment: Fragments): string =>
 
     return [
       `\n/** The attempt's values that cross as \`doc_${head}\` rows: ${what}. */`,
-      `const ${camel(head)}Of = (session: GradedSession) =>\n\tquery(Installed)`,
+      `const ${reader}Of = (session: GradedSession) =>\n\tquery(Installed)`,
       rules.join("\n"),
     ];
   }).join("\n");
@@ -859,28 +614,14 @@ export const baseStage = (fragment: Fragments): string => {
   );
   const tables = [
     '/** Every relation the grading statement writes, by name and by the mode a role that composes it writes each by: each is closed, so its insert list names it. */\nexport const gradeAttemptWrites = {\n\tinsert: [\n\t"ApplicationDemand",\n\t"ApplicationMaximum",\n\t"HumanDemand",\n\t"HumanDemandMaximum",\n\t"ProcessedAttempt",\n',
-    ...CARDINALITIES.flatMap((cardinality) =>
-      TYPES.map((t) => `\t"Snapshot${cardinality}${t}",\n`),
-    ),
-    '\t"SnapshotRecord",\n',
-    ...TYPES.map((t) => `\t"SnapshotRecord${t}",\n`),
+    ...[...CARDINALITIES, "Record"].map((cardinality) => `\t"Snapshot${cardinality}",\n`),
     fragment("base/grade-attempt-head"),
   ].join("");
-  const graded = CARDINALITIES.flatMap((cardinality) => [
-    `\n/** The run's ${cardinality.toLowerCase()} outcomes, one sidecar each. */`,
+  const graded = [...CARDINALITIES, "Record" as const].flatMap((cardinality) => [
+    `\n/** The run's ${cardinality.toLowerCase()} outcomes. */`,
     `const graded${cardinality}s = (session: GradedSession) =>\n\tChangeSet.empty(Learner)`,
-    TYPES.map((t) => outcomeMember(cardinality, t)).join("\n"),
+    outcomeMember(cardinality),
   ]);
-  const records = `
-/** The run's record outcomes: each field's header with its base type, then its arm. */
-const gradedRecords = (session: GradedSession) =>
-\tChangeSet.empty(Learner)
-\t.insert(
-\t\tmine.SnapshotRecord,
-\t\tquery(Learner)
-${TYPES.map(recordHeaderMember).join("\n")}
-\t)
-${TYPES.map((t) => outcomeMember("Record", t)).join("\n")}`;
   const out = [
     fragment("base/pre-ledger-head"),
     fragment("base/grade-arguments-head"),
@@ -900,7 +641,6 @@ ${TYPES.map((t) => outcomeMember("Record", t)).join("\n")}`;
       (arg) => `\t\t\t${arg}: args.${arg}.bind(bySession(session)),\n`,
     ),
     ...graded,
-    records,
     fragment("base/post-tail"),
   ];
 

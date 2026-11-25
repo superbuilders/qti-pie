@@ -53,32 +53,30 @@ const humanFeedbacksOf = (session: GradedSession) =>
 			.find({ child, package: pkg, path, stage, rubric, feedback })
 	})
 
-/** Each reply a machine gave an application of the graded attempt (OperatorReply), by the run key, at the start of the
- * application's operator: the score `rubric-score` reads, as the machine's `score` field. A decline, or a request with no
- * reply yet, gives none, and the gradable gate holds a pending one back. */
-const replyFloatsOf = (session: GradedSession) =>
-	query(Installed).rule((r) => {
-		const attempt = gradableOf(session).bind(bySession(session))
-		const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt")
-		const { operator, score } = v(fields.OperatorReply, "reply")
-		return r
-			.match(attempt, { child, package: pkg, path, n, stage, at })
-			.match(fields.OperatorReply, { child, package: pkg, path, n, at, operator, score })
-			.find({ child, package: pkg, path, stage, field: Type.literal(DocReplyFloat.fields.field, "score"), start: operator, value: score })
-	})
-
-/** Each feedback a machine's reply gave (OperatorFeedback, which holds none for an empty one), as the machine's
- * `feedback` field, a string. */
-const replyTextsOf = (session: GradedSession) =>
-	query(Installed).rule((r) => {
-		const attempt = gradableOf(session).bind(bySession(session))
-		const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt")
-		const { operator, feedback } = v(fields.OperatorFeedback, "feedback")
-		return r
-			.match(attempt, { child, package: pkg, path, n, stage, at })
-			.match(fields.OperatorFeedback, { child, package: pkg, path, n, at, operator, feedback })
-			.find({ child, package: pkg, path, stage, base: Type.literal(DocReplyText.fields.base, "string"), field: Type.literal(DocReplyText.fields.field, "feedback"), start: operator, value: feedback })
-	})
+/** Each reply field a machine gave an application of the graded attempt, by the run key, at the start of the
+ * application's operator, a cell of the field's base type: the score `rubric-score` reads (OperatorReply), a float, and
+ * the feedback its reply gave (OperatorFeedback, which holds none for an empty one), a string. A decline, or a request
+ * with no reply yet, gives none, and the gradable gate holds a pending one back. */
+const repliesOf = (session: GradedSession) =>
+	query(Installed)
+		.rule((r) => {
+			const attempt = gradableOf(session).bind(bySession(session))
+			const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt")
+			const { operator, score } = v(fields.OperatorReply, "reply")
+			return r
+				.match(attempt, { child, package: pkg, path, n, stage, at })
+				.match(fields.OperatorReply, { child, package: pkg, path, n, at, operator, score })
+				.find({ child, package: pkg, path, stage, field: Type.literal(DocReply.fields.field, "score"), start: operator, value: QtiValue.make("float", { value: score }) })
+		})
+		.rule((r) => {
+			const attempt = gradableOf(session).bind(bySession(session))
+			const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt")
+			const { operator, feedback } = v(fields.OperatorFeedback, "feedback")
+			return r
+				.match(attempt, { child, package: pkg, path, n, stage, at })
+				.match(fields.OperatorFeedback, { child, package: pkg, path, n, at, operator, feedback })
+				.find({ child, package: pkg, path, stage, field: Type.literal(DocReply.fields.field, "feedback"), start: operator, value: QtiValue.make("string", { value: feedback }) })
+		})
 
 /** The registry's table bindings (RegistryBinding): content, the same rows for every run, each closed id by its name
  * (OperatorClassToken, TableRoleToken, RegistryTableName). */
