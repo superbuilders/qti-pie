@@ -412,6 +412,10 @@ export const ledgerLaws = {
   "Sitting control from its test": {
     source: `${info}#DataCharacteristic_ItemSessionControl (§7.19: 'a setting at qti-test-part level affects all items in that part unless the setting is overridden at the qti-assessment-section level or ultimately at the individual qti-assessment-item-ref'): a test sitting holds no stage control, its members' controls are its test's (src/session-control.ts SittingStageControl)`,
   },
+  "Sitting key": {
+    source:
+      "src/keys.ts SittingKey: a sitting's key, the opaque nonnegative bigint the application assigns the sitting it serves a learner in, which every ledger relation of a sitting holds as stage",
+  },
   "Sitting order": {
     source:
       "src/delivery.ts SittingOrder: 'Two instants of a sitting, by what they are: `earlier` must come before `later`, or be the same instant where `strict` is false'",

@@ -6,9 +6,9 @@
  * (`ChangeSet.bind`): an application's own query, or the sitting of the item session a call names
  * ({@link sittingOfSessionOf}).
  */
-import { pg, query, uuid, v } from "@bjornpagen/grizzle";
+import { query, uuid, v } from "@bjornpagen/grizzle";
 import { EntryPath, PackageName } from "@qti-pie/pantry/qti/limits.ts";
-import { LearnerId } from "#ledger/keys.ts";
+import { LearnerId, SittingKey } from "#ledger/keys.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 
 /**
@@ -17,7 +17,7 @@ import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
  * ItemSession's for an item's stage). Each application binds it once per program to its own query;
  * a write that names an item session binds it to {@link sittingOfSessionOf}.
  */
-export const sittingHeading = { child: LearnerId, stage: pg.bigint } as const;
+export const sittingHeading = { child: LearnerId, stage: SittingKey } as const;
 
 /**
  * The take's sittings, the `taken` relation parameter its writes read

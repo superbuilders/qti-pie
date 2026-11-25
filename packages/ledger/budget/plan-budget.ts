@@ -66,6 +66,7 @@ import { copyUnits } from "@qti-pie/plan-budget/population.ts";
 import { measureActions } from "@qti-pie/plan-budget/run-actions.ts";
 import { Config, Effect, Layer } from "effect";
 import { Client } from "pg";
+import { SittingKey } from "#ledger/keys.ts";
 import { responseParamsOf } from "#ledger/served-values.ts";
 import { BrowserReading } from "#ledger/sittings.ts";
 import { resultMigrations } from "#ledger/test/result-database.ts";
@@ -135,7 +136,7 @@ const openDb = () => Db.open(suite.roles.result_runner, {});
 
 type SuiteDb = Effect.Success<ReturnType<typeof openDb>>;
 
-const sittingOf = (child: string) => ({ child, stage: 1n });
+const sittingOf = (child: string) => ({ child, stage: SittingKey(1n) });
 
 const choice = (value: string) =>
   responseParamsOf({

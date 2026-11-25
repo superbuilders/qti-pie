@@ -65,7 +65,7 @@
  * wrote: `pnpm generate` in packages/ledger regenerates this file byte for byte, and its
  * `generate:check`, which edullm's gate runs, fails on any edit made here by hand.
  */
-import { ChangeSet, Fn, param, pg, query, Text, Type, v } from "@bjornpagen/grizzle";
+import { ChangeSet, Fn, param, query, Text, Type, v } from "@bjornpagen/grizzle";
 import type { deliveryOf } from "#ledger/delivery.ts";
 import { EvaluationOutcome } from "#ledger/evaluations.ts";
 import {
@@ -76,7 +76,7 @@ import {
   responseProcessingOf,
   seedStreamKey,
 } from "#ledger/grading.ts";
-import { LearnerId } from "#ledger/keys.ts";
+import { LearnerId, SittingKey } from "#ledger/keys.ts";
 import { QtiInteger, QtiValue } from "#ledger/scalars.ts";
 
 /**

@@ -325,12 +325,12 @@ const declarationParts = [
 /**
  * The run key's sitting (document-types.sql): a field or parameter named `child` is the learner as
  * the ledger keys one (keys.ts's LearnerId), and one named `stage` the sitting's stage as the
- * ledger keys it (ItemSession, SessionSeed, TestSession and the `sittings` heading: pg.bigint), so
- * a statement's run key crosses as the ledger's own key.
+ * ledger keys it (keys.ts's SittingKey: ItemSession, SessionSeed, TestSession and the `sittings`
+ * heading), so a statement's run key crosses as the ledger's own key.
  */
 const sittingKey = new Map([
   ["child.text", "LearnerId"],
-  ["stage.bigint", "pg.bigint"],
+  ["stage.bigint", "SittingKey"],
 ]);
 
 /**
@@ -993,7 +993,7 @@ export const machineModules = (): MachineModules => {
     `import { admissionCodes } from "@qti-pie/plate/admission-codes"`,
     `import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts"`,
     `import { CreditKind } from "#ledger/credit.ts"`,
-    `import { anyText, LearnerId } from "#ledger/keys.ts"`,
+    `import { anyText, LearnerId, SittingKey } from "#ledger/keys.ts"`,
     `import { QtiInteger, QtiValue } from "#ledger/scalars.ts"`,
     ``,
     `/** A number's exact value, a float's rational one among them: a signature's numeric, which no typmod bounds. */

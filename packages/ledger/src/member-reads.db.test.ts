@@ -51,6 +51,7 @@ import {
   resultMigrations,
   resultSettingsOf,
 } from "#ledger/test/result-database.ts";
+import { SittingKey } from "#ledger/keys.ts";
 import { lease, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 
 /**
@@ -195,7 +196,7 @@ const measuredSitting = (test: string) =>
     const child = `member-reads-${run}-${test}`;
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
-      params: { child, package: choicePackage, path: test, seed: DECISION, stage: 1n },
+      params: { child, package: choicePackage, path: test, seed: DECISION, stage: SittingKey(1n) },
     });
 
     assert.strictEqual(taken.kind, "accepted", `${test}: taken`);

@@ -38,6 +38,7 @@
 import type { Facts, NaturalDomain, Term } from "@bjornpagen/grizzle";
 import { query, v } from "@bjornpagen/grizzle";
 import type { deliveryOf } from "#ledger/delivery.ts";
+import type { SittingKey } from "#ledger/keys.ts";
 
 /**
  * The Delivery level, whose relations the start reads.
@@ -57,7 +58,15 @@ type NaturalTerm = Term<NaturalDomain, unknown, unknown, "bigint", unknown, Fact
 /**
  * A stage's key as a parent row carries it.
  */
-type BigintTerm = Term<bigint, unknown, unknown, "bigint", unknown, Facts, unknown>;
+type SittingKeyTerm = Term<
+  ReturnType<typeof SittingKey>,
+  unknown,
+  unknown,
+  "bigint",
+  unknown,
+  Facts,
+  unknown
+>;
 
 /**
  * An item session's key as a parent row carries it: its child, its item, its place and its stage.
@@ -67,7 +76,7 @@ export type StartedKey = Readonly<{
   n: NaturalTerm;
   package: TextTerm;
   path: TextTerm;
-  stage: BigintTerm;
+  stage: SittingKeyTerm;
 }>;
 
 /**

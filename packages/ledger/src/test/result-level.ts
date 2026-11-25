@@ -70,7 +70,7 @@ import {
   takeValuesWrites,
 } from "#ledger/grade.ts";
 import { templateProcessingOf } from "#ledger/grading.ts";
-import { LearnerId } from "#ledger/keys.ts";
+import { LearnerId, SittingKey } from "#ledger/keys.ts";
 import { ledgerOf, sessionWrites } from "#ledger/ledger.ts";
 import { Moment } from "#ledger/sittings.ts";
 import type { GraderVersion } from "#ledger/registry/contract.ts";
@@ -214,7 +214,7 @@ const sittingPrograms = sittingProgramsOf(ResultLevel);
  * `sittings` is bound to.
  */
 const namedSitting = query(ResultLevel).rule((r) =>
-  r.find({ child: r.param("child", LearnerId), stage: r.param("stage", pg.bigint) }),
+  r.find({ child: r.param("child", LearnerId), stage: r.param("stage", SittingKey) }),
 );
 
 /**
@@ -838,7 +838,7 @@ const savesOf = query(ResultLevel)
  * application attaches under its own read of a sitting, as a review of it reads it).
  */
 const reviewOf = query(ResultLevel)
-  .rule((r) => r.find({ child: r.param("child", LearnerId), stage: r.param("stage", pg.bigint) }))
+  .rule((r) => r.find({ child: r.param("child", LearnerId), stage: r.param("stage", SittingKey) }))
   .attach("attempts", attemptRowsOf(ResultLevel).sitting, "array");
 
 /**
