@@ -14,7 +14,7 @@
  */
 import { Db } from "@bjornpagen/grizzle/runtime";
 import type { DbLayer, OpenError, CallError } from "@bjornpagen/grizzle/runtime";
-import { Effect, FileSystem, Path, Schema, Stream } from "effect";
+import { Effect, FileSystem, Option, Path, Schema, Stream } from "effect";
 import type { PlatformError } from "effect";
 import { AuthorLogin } from "#pantry/db/served.ts";
 
@@ -112,10 +112,10 @@ export const exportEntries = Effect.fn("export.exportEntries")(function* exportE
   const listed = [...(yield* db.workload.entriesOf.once({ facts: {}, params: { package: name } }))];
   const entries = yield* Effect.all(
     listed.map((entry): Effect.Effect<ZipEntry, EntriesError> => {
-      const { path } = entry;
+      const { media, path } = entry;
 
-      if (entry.kind === "media") {
-        return Effect.map(store.get(entry.media.value.digest), (bytes) => ({ bytes, path }));
+      if (Option.isSome(media)) {
+        return Effect.map(store.get(media.value.digest), (bytes) => ({ bytes, path }));
       }
 
       return Stream.runFold(

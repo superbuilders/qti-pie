@@ -382,7 +382,7 @@ export const lawTable = {
   "Entry kind": {
     rule: "reachability",
     source:
-      "IMS Content Packaging 1.2 (imscp_infov1p2pd2.txt:409, InterchangePackage (b)): every file of a package is an entry, and each is exactly one of a document, held as its tree alone, and a media file, held as the SHA-256 of its bytes, which a content-addressed store holds under it; the database holds no file's bytes (package.ts Entry, EntryKind, Media: alternatives(Entry, kind, EntryKind, { document: Document, media: Media }))",
+      "IMS Content Packaging 1.2 (imscp_infov1p2pd2.txt:409, InterchangePackage (b)): every file of a package is an entry, and each is exactly one of a document, held as its tree alone, and a media file, held as the SHA-256 of its bytes, which a content-addressed store holds under it; the database holds no file's bytes (package.ts Entry, EntryKind, Media: each arm's rows, Document's and Media's, mirror the entries of its kind, one mirror an arm, so the arms are disjoint by Entry's single kind)",
   },
   "Equal tolerance": {
     rule: "P36",
@@ -532,7 +532,7 @@ export const lawTable = {
   "Manifest overlay": {
     rule: "reachability",
     source:
-      "plan §1.6 and the W5 amendment's C18, under decision S3: each manifest overlay (ResourceHref, File) is its element's row, keyed by its node, and holds its own facts alone: it stands at a node of its kind (a constant pin) exactly where its href is written and holds its resolution, never its form, each header with exactly the arm its scope names (grizzle's alternatives: ResourceHrefPath and FilePath an entry path in the package, ResourceHrefOutside and FileOutside a path outside it, as written), and a file's resource is its node's parent, which its laws read through Node; the manifest's identifier is its attribute's value (overlay-queries/package.ts manifestIdentifiers), one per package by the single root N5 admits (Q5.06)",
+      "plan §1.6 and the W5 amendment's C18, under decision S3: each manifest overlay (ResourceHref, File) is its element's row, keyed by its node, and holds its own facts alone: it stands at a node of its kind (a constant pin) exactly where its href is written and holds its resolution, never its form, each header with exactly the arm its scope names, one mirror an arm (ResourceHrefPath and FilePath an entry path in the package, ResourceHrefOutside and FileOutside a path outside it, as written), and a file's resource is its node's parent, which its laws read through Node; the manifest's identifier is its attribute's value (overlay-queries/package.ts manifestIdentifiers), one per package by the single root N5 admits (Q5.06)",
   },
   MappableBaseType: {
     rule: "mapping-base-type",
