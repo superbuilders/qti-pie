@@ -223,10 +223,10 @@ export const servableOf = (ledger: LedgerLevel) => {
    * Information model Table 4.5.10 (`external-scored`): "This identifies whether or not the value
    * for this outcome is produced by human or by machine scoring", with no condition on the
    * outcome's cardinality, so pantry admits it on an outcome of any cardinality (SPEC-AUDIT J1,
-   * SV-ASSERT-01). The ledger's assertions hold one single value of each of the eleven base types
-   * (`AssertedSingle<BaseType>`), so a score of any other cardinality has no assertion to arrive
-   * in, and such an item is not served for credit: neither refused nor left waiting for a score
-   * nobody can record.
+   * SV-ASSERT-01). The ledger's assertions hold one single value, a cell of any base type
+   * (`AssertedSingle`), so a score of any other cardinality has no assertion to arrive in, and
+   * such an item is not served for credit: neither refused nor left waiting for a score nobody
+   * can record.
    */
   const unassertableOutcomes = query(ledger).rule((r) => {
     const { item, package: pkg, path } = v(itemDocuments, "document");

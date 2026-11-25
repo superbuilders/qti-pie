@@ -5,6 +5,8 @@
  * every SQL function has one. The oracle is the language's reading of the template, not the
  * generator's escaping.
  */
+import { regex } from "arkregex";
+
 /**
  * A PascalCase row type's SQL name.
  *
@@ -39,9 +41,58 @@ const single = new Map([
 ]);
 
 /**
+ * The end of a substitution that opens at `at` (its `${`), past the brace that closes it: an
+ * expression's own braces, and the text of its double-quoted strings, read through.
+ *
+ * @param source The template's source.
+ * @param at The index of the substitution's `$`.
+ * @returns The index just past its closing `}`.
+ */
+const substitutionEnd = (source: string, at: number): number => {
+  let depth = 0;
+  let quoted = false;
+  for (let i = at + 1; i < source.length; i += 1) {
+    const c = source.charAt(i);
+    if (quoted) {
+      quoted = c !== '"';
+    } else if (c === '"') {
+      quoted = true;
+    } else if (c === "{") {
+      depth += 1;
+    } else if (c === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        return i + 1;
+      }
+    }
+  }
+
+  return source.length;
+};
+
+/**
+ * A row type's substitution, `${Name}`, its name a word.
+ */
+const rowTypeSubstitution = regex("^\\$\\{(?<name>\\w+)\\}$", "u");
+
+/**
+ * A substitution's cooked text: a row type's `${Name}` its SQL name, any other its own text.
+ *
+ * @param text The substitution, `${` to its closing `}`.
+ * @returns Its text in the cooked template.
+ */
+const substituted = (text: string): string => {
+  const name = rowTypeSubstitution.exec(text)?.groups.name;
+
+  return name === undefined ? text : snake(name);
+};
+
+/**
  * A template's cooked text, from its source between the backticks: each escape sequence read (a
  * line continuation none, `\0`, `\x`, `\u` and `\u{}` their code points, a single escape its
- * character, any other character itself), each substitution `${Name}` its row type's SQL name.
+ * character, any other character itself), each substitution `${Name}` its row type's SQL name, and
+ * each other substitution, a spelling of the cell (`${QtiValue.of(…)}`), its own text, as the SQL
+ * states it.
  *
  * @param source The template's source.
  * @returns Its text.
@@ -52,9 +103,9 @@ const cooked = (source: string): string => {
   while (i < source.length) {
     const c = source.charAt(i);
     if (c === "$" && source.charAt(i + 1) === "{") {
-      const end = source.indexOf("}", i);
-      out += snake(source.slice(i + 2, end));
-      i = end + 1;
+      const end = substitutionEnd(source, i);
+      out += substituted(source.slice(i, end));
+      i = end;
     } else if (c === "\\") {
       const e = source.charAt(i + 1);
       if (e === "\r" && source.charAt(i + 2) === "\n") {

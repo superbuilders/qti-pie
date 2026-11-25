@@ -266,49 +266,13 @@ type ShownSaves = ReturnType<typeof shownSaveOf>;
 
 /**
  * The member on screen in each of the call's sittings ({@link shownSaveOf}), by its item session,
- * where its latest save holds a value: a row of any of the save's value sidecars at the save's key,
- * a record's field header among them. A save with none is an answer the candidate cleared. One rule
- * per sidecar, since grizzle's types admit no helper generic over a relation's heading, each bound
- * to the call's sittings through the member on screen before it reads its sidecar, so it reads that
- * save's rows alone.
+ * where its latest save holds a value: a row of any of the save's value relations at the save's
+ * key, one rule a cardinality. A save with none is an answer the candidate cleared. Each rule is
+ * bound to the call's sittings through the member on screen before it reads its relation, so it
+ * reads that save's rows alone.
  */
 const shownHeldOf = (delivery: DeliveryLevel, shownSave: ShownSaves) => {
-  const {
-    SnapshotMultipleBoolean,
-    SnapshotMultipleDirectedPair,
-    SnapshotMultipleDuration,
-    SnapshotMultipleFile,
-    SnapshotMultipleFloat,
-    SnapshotMultipleIdentifier,
-    SnapshotMultipleInteger,
-    SnapshotMultiplePair,
-    SnapshotMultiplePoint,
-    SnapshotMultipleString,
-    SnapshotMultipleUri,
-    SnapshotOrderedBoolean,
-    SnapshotOrderedDirectedPair,
-    SnapshotOrderedDuration,
-    SnapshotOrderedFile,
-    SnapshotOrderedFloat,
-    SnapshotOrderedIdentifier,
-    SnapshotOrderedInteger,
-    SnapshotOrderedPair,
-    SnapshotOrderedPoint,
-    SnapshotOrderedString,
-    SnapshotOrderedUri,
-    SnapshotRecord,
-    SnapshotSingleBoolean,
-    SnapshotSingleDirectedPair,
-    SnapshotSingleDuration,
-    SnapshotSingleFile,
-    SnapshotSingleFloat,
-    SnapshotSingleIdentifier,
-    SnapshotSingleInteger,
-    SnapshotSinglePair,
-    SnapshotSinglePoint,
-    SnapshotSingleString,
-    SnapshotSingleUri,
-  } = delivery.relations;
+  const { SnapshotMultiple, SnapshotOrdered, SnapshotRecord, SnapshotSingle } = delivery.relations;
 
   return query(delivery)
     .rule((r) => {
@@ -317,7 +281,7 @@ const shownHeldOf = (delivery: DeliveryLevel, shownSave: ShownSaves) => {
 
       return r
         .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotSingleIdentifier, { at, child, n, package: pkg, path })
+        .match(SnapshotSingle, { at, child, n, package: pkg, path })
         .find({ child, n, package: pkg, path, stage });
     })
     .rule((r) => {
@@ -326,7 +290,7 @@ const shownHeldOf = (delivery: DeliveryLevel, shownSave: ShownSaves) => {
 
       return r
         .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotSingleBoolean, { at, child, n, package: pkg, path })
+        .match(SnapshotMultiple, { at, child, n, package: pkg, path })
         .find({ child, n, package: pkg, path, stage });
     })
     .rule((r) => {
@@ -335,277 +299,7 @@ const shownHeldOf = (delivery: DeliveryLevel, shownSave: ShownSaves) => {
 
       return r
         .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotSingleInteger, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotSingleFloat, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotSingleString, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotSinglePoint, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotSinglePair, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotSingleDirectedPair, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotSingleDuration, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotSingleUri, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotSingleFile, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotMultipleIdentifier, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotMultipleBoolean, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotMultipleInteger, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotMultipleFloat, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotMultipleString, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotMultiplePoint, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotMultiplePair, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotMultipleDirectedPair, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotMultipleDuration, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotMultipleUri, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotMultipleFile, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotOrderedIdentifier, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotOrderedBoolean, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotOrderedInteger, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotOrderedFloat, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotOrderedString, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotOrderedPoint, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotOrderedPair, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotOrderedDirectedPair, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotOrderedDuration, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotOrderedUri, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
-    })
-    .rule((r) => {
-      const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = v(shownAt, "heldShown");
-
-      return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotOrderedFile, { at, child, n, package: pkg, path })
+        .match(SnapshotOrdered, { at, child, n, package: pkg, path })
         .find({ child, n, package: pkg, path, stage });
     })
     .rule((r) => {

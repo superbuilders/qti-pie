@@ -1,13 +1,9 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { generator as admissionCodes } from "#tools/gen/admission-codes.ts";
-import { generator as attemptRows } from "#tools/gen/attempt-rows.ts";
-import { generator as finishCopies } from "#tools/gen/finish-copies.ts";
 import type { Generator } from "#tools/gen/generator.ts";
 import { generator as grade } from "#tools/gen/grade.ts";
 import { generator as grading } from "#tools/gen/grading.ts";
-import { generator as savedRows } from "#tools/gen/saved-rows.ts";
-import { generator as sessionStart } from "#tools/gen/session-start.ts";
 import { generator as xsd } from "#tools/gen/xsd.ts";
 import { ledgerDirectory, scratchDirectory, toolsFor } from "#tools/gen/tools.ts";
 
@@ -18,16 +14,7 @@ import { ledgerDirectory, scratchDirectory, toolsFor } from "#tools/gen/tools.ts
  * (`pnpm generate src/grade.ts`) runs their generators alone. Their order is derived from what
  * each reads, never from this list's.
  */
-const GENERATORS: readonly Generator[] = [
-  admissionCodes,
-  attemptRows,
-  finishCopies,
-  grade,
-  grading,
-  savedRows,
-  sessionStart,
-  xsd,
-];
+const GENERATORS: readonly Generator[] = [admissionCodes, grade, grading, xsd];
 
 /**
  * The run's arguments: `--check`, and the targets it runs, every one when none is named.

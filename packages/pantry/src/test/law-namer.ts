@@ -54,6 +54,7 @@ export const relationsOf = (law: Law): readonly string[] =>
       primaryKey: ({ relation }) => [relation],
       sealed: ({ unit }) => [unit],
       tree: ({ member, slots }) => [member.relation, slots.owner],
+      variant: ({ relation }) => [relation],
     }),
   );
 

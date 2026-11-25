@@ -136,11 +136,10 @@ const {
   ItemSession,
   ItemSessionStatus,
   ItemSessionValue,
-  ItemSessionValueSingleIdentifier,
-  ItemSessionValueSingleInteger,
+  ItemSessionValueSingle,
   LastPresence,
   MemberPlace,
-  OutcomeInForceSingleFloat,
+  OutcomeInForceSingle,
   Package,
   PendingApplication,
   Presence,
@@ -149,15 +148,11 @@ const {
   RubricGrader,
   SessionSeed,
   SittingFinal,
-  SnapshotMultipleIdentifier,
-  SnapshotSingleBoolean,
-  SnapshotSingleFloat,
-  SnapshotSingleIdentifier,
-  SnapshotSingleString,
+  SnapshotMultiple,
+  SnapshotSingle,
   StartVariable,
   TestBudget,
-  TestOutcomeSingleBoolean,
-  TestOutcomeSingleFloat,
+  TestOutcomeSingle,
   TestPresented,
   TestSession,
   TestVisit,
@@ -177,10 +172,8 @@ const facts = ChangeSet.empty(ResultLevel).insertAll({
   Attempt: [],
   ProcessedAttempt: [],
   ResponseSnapshot: [],
-  SnapshotMultipleIdentifier: [],
-  SnapshotSingleBoolean: [],
-  SnapshotSingleFloat: [],
-  SnapshotSingleString: [],
+  SnapshotMultiple: [],
+  SnapshotSingle: [],
 });
 
 /**
@@ -379,48 +372,36 @@ const storedSessions = query(ResultLevel).rule((r) => {
 });
 
 /**
- * The run's integer values once it ends, by holder, each keyed to the call's sitting by its run key
- * (child and stage, with package and path): the template variable's drawn value among them.
+ * The run's values once it ends, by holder, each single at its place a cell, keyed to the call's
+ * sitting by its run key (child and stage, with package and path): the template variable's drawn
+ * value among them.
  */
-const takeRunIntegersOf = query(ResultLevel).rule((r) => {
+const takeRunValuesOf = query(ResultLevel).rule((r) => {
   const sittings = r.relation("sittings", sittingHeading);
   const sitting = { takenSessions: storedSessions.bind({ sittings }) };
   const run = Fn.row(templateProcessingOf, {
     area_coords: takeArguments.area_coords.bind(sitting),
     area_entries: takeArguments.area_entries.bind(sitting),
     area_mappings: takeArguments.area_mappings.bind(sitting),
-    booleans: takeArguments.booleans.bind(sitting),
     declaration_attributes: takeArguments.declaration_attributes.bind(sitting),
     declaration_texts: takeArguments.declaration_texts.bind(sitting),
     declarations: takeArguments.declarations.bind(sitting),
-    directed_pairs: takeArguments.directed_pairs.bind(sitting),
-    field_booleans: takeArguments.field_booleans.bind(sitting),
-    field_directed_pairs: takeArguments.field_directed_pairs.bind(sitting),
-    field_files: takeArguments.field_files.bind(sitting),
-    field_floats: takeArguments.field_floats.bind(sitting),
-    field_integers: takeArguments.field_integers.bind(sitting),
-    field_pairs: takeArguments.field_pairs.bind(sitting),
-    field_points: takeArguments.field_points.bind(sitting),
-    field_texts: takeArguments.field_texts.bind(sitting),
-    files: takeArguments.files.bind(sitting),
-    floats: takeArguments.floats.bind(sitting),
-    integers: takeArguments.integers.bind(sitting),
+    fields: takeArguments.fields.bind(sitting),
     interpolation_entries: takeArguments.interpolation_entries.bind(sitting),
     kinds: takeArguments.kinds.bind(sitting),
     lookups: takeArguments.lookups.bind(sitting),
     map_entries: takeArguments.map_entries.bind(sitting),
     mappings: takeArguments.mappings.bind(sitting),
     match_entries: takeArguments.match_entries.bind(sitting),
-    pairs: takeArguments.pairs.bind(sitting),
-    points: takeArguments.points.bind(sitting),
+    multiples: takeArguments.multiples.bind(sitting),
+    ordereds: takeArguments.ordereds.bind(sitting),
     programs: takeArguments.programs.bind(sitting),
-    reply_floats: takeArguments.reply_floats.bind(sitting),
-    reply_texts: takeArguments.reply_texts.bind(sitting),
+    replies: takeArguments.replies.bind(sitting),
     runs: takeArguments.runs.bind(sitting),
+    singles: takeArguments.singles.bind(sitting),
     table_bindings: takeArguments.table_bindings,
     table_entries: takeArguments.table_entries,
     table_values: takeArguments.table_values,
-    texts: takeArguments.texts.bind(sitting),
     value_booleans: takeArguments.value_booleans.bind(sitting),
     value_directed_pairs: takeArguments.value_directed_pairs.bind(sitting),
     value_floats: takeArguments.value_floats.bind(sitting),
@@ -452,11 +433,11 @@ const takeRunIntegersOf = query(ResultLevel).rule((r) => {
     walk_texts: takeArguments.walk_texts.bind(sitting),
   });
   const { child, stage } = v(sittings, "runSitting");
-  const { holds, identifier, package: pkg, path, place, value } = v(run.integers, "runInt");
+  const { holds, identifier, package: pkg, path, place, value } = v(run.values, "runValue");
 
   return r
     .match(sittings, { child, stage })
-    .match(run.integers, { child, holds, identifier, package: pkg, path, place, stage, value })
+    .match(run.values, { child, holds, identifier, package: pkg, path, place, stage, value })
     .find({ holds, identifier, path, place, value });
 });
 
@@ -479,9 +460,9 @@ const takenHeadersOf = query(ResultLevel).rule((r) => {
 });
 
 /**
- * Its integer singles.
+ * Its singles, each a cell.
  */
-const takenIntegersOf = query(ResultLevel).rule((r) => {
+const takenSinglesOf = query(ResultLevel).rule((r) => {
   const {
     package: pkg,
     path,
@@ -489,36 +470,10 @@ const takenIntegersOf = query(ResultLevel).rule((r) => {
     kind,
     variable,
     value,
-  } = v(ItemSessionValueSingleInteger, "takenInteger");
+  } = v(ItemSessionValueSingle, "takenSingle");
 
   return r
-    .match(ItemSessionValueSingleInteger, {
-      child: r.param("child", LearnerId),
-      kind,
-      package: pkg,
-      path,
-      stage,
-      value,
-      variable,
-    })
-    .find({ kind, path, value, variable });
-});
-
-/**
- * Its identifier singles.
- */
-const takenIdentifiersOf = query(ResultLevel).rule((r) => {
-  const {
-    package: pkg,
-    path,
-    stage,
-    kind,
-    variable,
-    value,
-  } = v(ItemSessionValueSingleIdentifier, "takenIdentifier");
-
-  return r
-    .match(ItemSessionValueSingleIdentifier, {
+    .match(ItemSessionValueSingle, {
       child: r.param("child", LearnerId),
       kind,
       package: pkg,
@@ -713,13 +668,13 @@ const drawsOf = query(ResultLevel).rule((r) => {
 });
 
 /**
- * The child's float outcomes in force.
+ * The child's single outcomes in force, each a cell.
  */
-const floatsOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, variable, value } = v(OutcomeInForceSingleFloat, "float");
+const inForceSinglesOf = query(ResultLevel).rule((r) => {
+  const { package: pkg, path, n, at, variable, value } = v(OutcomeInForceSingle, "inForce");
 
   return r
-    .match(OutcomeInForceSingleFloat, {
+    .match(OutcomeInForceSingle, {
       at,
       child: r.param("child", LearnerId),
       n,
@@ -771,13 +726,13 @@ const completionsOf = query(ResultLevel).rule((r) => {
 });
 
 /**
- * The child's attempts' single float values, as their snapshots hold them.
+ * The child's snapshots' single values, each a cell, as they hold them.
  */
-const snapshotFloatsOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, variable, value } = v(SnapshotSingleFloat, "float");
+const snapshotSinglesOf = query(ResultLevel).rule((r) => {
+  const { package: pkg, path, n, at, variable, value } = v(SnapshotSingle, "single");
 
   return r
-    .match(SnapshotSingleFloat, {
+    .match(SnapshotSingle, {
       at,
       child: r.param("child", LearnerId),
       n,
@@ -790,41 +745,14 @@ const snapshotFloatsOf = query(ResultLevel).rule((r) => {
 });
 
 /**
- * The child's attempts' single identifier values, as their snapshots hold them.
+ * The child's attempts' multiple values, each distinct value a cell with its count, as their
+ * snapshots hold them.
  */
-const snapshotIdentifiersOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, variable, value } = v(SnapshotSingleIdentifier, "identifier");
+const snapshotMultiplesOf = query(ResultLevel).rule((r) => {
+  const { package: pkg, path, n, at, variable, value, count } = v(SnapshotMultiple, "bag");
 
   return r
-    .match(SnapshotSingleIdentifier, {
-      at,
-      child: r.param("child", LearnerId),
-      n,
-      package: pkg,
-      path,
-      value,
-      variable,
-    })
-    .find({ at, n, package: pkg, path, value, variable });
-});
-
-/**
- * The child's attempts' multiple identifier values, each value with its count, as their snapshots
- * hold them.
- */
-const snapshotIdentifierBagsOf = query(ResultLevel).rule((r) => {
-  const {
-    package: pkg,
-    path,
-    n,
-    at,
-    variable,
-    value,
-    count,
-  } = v(SnapshotMultipleIdentifier, "bag");
-
-  return r
-    .match(SnapshotMultipleIdentifier, {
+    .match(SnapshotMultiple, {
       at,
       child: r.param("child", LearnerId),
       count,
@@ -838,51 +766,14 @@ const snapshotIdentifierBagsOf = query(ResultLevel).rule((r) => {
 });
 
 /**
- * The child's attempts' single boolean values, as their snapshots hold them.
- */
-const snapshotBooleansOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, variable, value } = v(SnapshotSingleBoolean, "boolean");
-
-  return r
-    .match(SnapshotSingleBoolean, {
-      at,
-      child: r.param("child", LearnerId),
-      n,
-      package: pkg,
-      path,
-      value,
-      variable,
-    })
-    .find({ at, n, package: pkg, path, value, variable });
-});
-
-/**
- * The child's test outcome runs' single float values (`TestOutcomeSingleFloat`), each by its
+ * The child's test outcome runs' single values (`TestOutcomeSingle`), each a cell, by its
  * sitting's stage, its run's instant and its variable.
  */
-const testOutcomeFloatsOf = query(ResultLevel).rule((r) => {
-  const { stage, at, variable, value } = v(TestOutcomeSingleFloat, "float");
+const testOutcomeSinglesOf = query(ResultLevel).rule((r) => {
+  const { stage, at, variable, value } = v(TestOutcomeSingle, "single");
 
   return r
-    .match(TestOutcomeSingleFloat, {
-      at,
-      child: r.param("child", LearnerId),
-      stage,
-      value,
-      variable,
-    })
-    .find({ at, stage, value, variable });
-});
-
-/**
- * The child's test outcome runs' single boolean values (`TestOutcomeSingleBoolean`), each by its
- * sitting's stage, its run's instant and its variable.
- */
-const testOutcomeBooleansOf = query(ResultLevel).rule((r) => {
-  const { stage, at, variable, value } = v(TestOutcomeSingleBoolean, "boolean");
-
-  return r
-    .match(TestOutcomeSingleBoolean, {
+    .match(TestOutcomeSingle, {
       at,
       child: r.param("child", LearnerId),
       stage,
@@ -901,25 +792,6 @@ const attemptsOf = query(ResultLevel).rule((r) => {
   return r
     .match(Attempt, { at, child: r.param("child", LearnerId), n, package: pkg, path })
     .find({ at, n, package: pkg, path });
-});
-
-/**
- * The child's snapshots' single string values, as they hold them.
- */
-const snapshotStringsOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, variable, value } = v(SnapshotSingleString, "string");
-
-  return r
-    .match(SnapshotSingleString, {
-      at,
-      child: r.param("child", LearnerId),
-      n,
-      package: pkg,
-      path,
-      value,
-      variable,
-    })
-    .find({ at, n, package: pkg, path, value, variable });
 });
 
 /**
@@ -1198,9 +1070,9 @@ export const ResultSuite = login(ResultLevel, "result_suite", [Suite, PresenceRu
       facts,
       finalsOf,
       finishTest,
-      floatsOf,
       grade: gradeAttemptOf(ResultLevel).bind({ sittings: sessionSitting }),
       gradersOf,
+      inForceSinglesOf,
       lastPresencesOf,
       maximaOf,
       operandsOf,
@@ -1217,22 +1089,17 @@ export const ResultSuite = login(ResultLevel, "result_suite", [Suite, PresenceRu
       servedItemOf,
       sessionsOf,
       sittingFacts,
-      snapshotBooleansOf,
-      snapshotFloatsOf,
-      snapshotIdentifierBagsOf,
-      snapshotIdentifiersOf,
-      snapshotStringsOf,
+      snapshotMultiplesOf,
+      snapshotSinglesOf,
       startsOf,
       statusesOf,
       suspendTest,
       takeGuarded: sittingPrograms.take.bind({ taken: guardedTaken }),
-      takeRunIntegersOf,
+      takeRunValuesOf,
       takeSitting,
       takenHeadersOf,
-      takenIdentifiersOf,
-      takenIntegersOf,
-      testOutcomeBooleansOf,
-      testOutcomeFloatsOf,
+      takenSinglesOf,
+      testOutcomeSinglesOf,
       windowsOf,
     }),
     presenceWorkload,

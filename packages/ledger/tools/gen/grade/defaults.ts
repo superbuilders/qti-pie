@@ -19,9 +19,9 @@ import {
  *   response variable and its start_of starts each response at its default in force, the attempt's
  *   numAttempts being > 0 (information model Table 5.115);
  * - GradeAttemptOf writes, beside every graded attempt's outcomes, such an attempt's responses as its
- *   run began them: each sidecar rule over the run's outcomes matches the run's variables of the
- *   kinds the attempt writes (`writtenOf`, by the run key), never a built-in (numAttempts,
- *   duration) or completionStatus, whose one home is ProcessedAttempt.
+ *   run began them: each rule over the run's outcomes matches the run's variables of the kinds the
+ *   attempt writes (`writtenOf`, by the run key), never a built-in (numAttempts, duration) or
+ *   completionStatus, whose one home is ProcessedAttempt.
  */
 
 /**
@@ -79,8 +79,8 @@ const withDefaultedRuns = (builder: string): string => {
 };
 
 /**
- * A gradeAttemptOf sidecar rule over the run's outcomes, rewritten to write the kinds its attempt
- * writes; any other rule as it is.
+ * A gradeAttemptOf rule over the run's outcomes, rewritten to write the kinds its attempt writes;
+ * any other rule as it is.
  *
  * @param rule The rule's text.
  * @returns The rule rewritten.
@@ -95,7 +95,7 @@ const writtenRule = (rule: string): string => {
     count(rule, "const out = run;\n") === 1 &&
       count(rule, 'kind: "outcome",') === 1 &&
       count(rule, attempt) === 1,
-    `a sidecar rule's run, kind and attempt in ${rule.slice(0, 300)}`,
+    `a rule's run, kind and attempt in ${rule.slice(0, 300)}`,
   );
 
   const read = replaceFirst(
@@ -120,7 +120,7 @@ const writtenRule = (rule: string): string => {
 };
 
 /**
- * GradeAttemptOf with `writtenOf` and every sidecar rule over the run's outcomes writing the kinds
+ * GradeAttemptOf with `writtenOf` and every rule over the run's outcomes writing the kinds
  * its attempt writes.
  *
  * @param builder GradeAttemptOf's text.
@@ -144,7 +144,10 @@ const writingDefaults = (builder: string, fragment: Fragments): string => {
     at = from + rule.length;
   }
   pieces.push(head.slice(at));
-  must(rewritten === 55, `55 sidecar rules over the run's outcomes, not ${String(rewritten)}`);
+  must(
+    rewritten === 4,
+    `4 rules over the run's outcomes, one a cardinality, not ${String(rewritten)}`,
+  );
 
   return pieces.join("");
 };
@@ -157,10 +160,10 @@ const writingDefaults = (builder: string, fragment: Fragments): string => {
  * @returns Grade.ts with DefaultSubmission graded from its defaults and written as submitted.
  */
 export const defaultsStage = (source: string, fragment: Fragments): string => {
-  const grading = "  DocText,\n  DocumentRun,\n";
+  const grading = "  DocReply,\n";
   must(count(source, grading) === 1, "the grading module's import");
 
-  const text = replaceFirst(source, grading, "  DocText,\n  DocVar,\n  DocumentRun,\n");
+  const text = replaceFirst(source, grading, "  DocReply,\n  DocVar,\n");
   const [argsFrom, argsTo] = exportOf(text, "gradeArgumentsOf");
   const args = withDefaultedRuns(text.slice(argsFrom, argsTo));
   const graded = text.slice(0, argsFrom) + args + text.slice(argsTo);

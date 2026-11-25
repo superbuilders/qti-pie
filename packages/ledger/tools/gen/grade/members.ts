@@ -5,6 +5,7 @@ import {
   count,
   indexOf,
   lastIndexBefore,
+  matchesOf,
   must,
   readerOf,
   replaceAll,
@@ -17,33 +18,22 @@ import { walkedTest } from "#tools/gen/grade/walk.ts";
  * `memberValuesOf` (P4-TEST's spec), appended to the base stage. The member values' doc readers
  * are attemptArgumentsOf's own snapshot readers, read out of the base stage's text and kept rule
  * by rule: a rule over a session's template values (ItemSessionValue*) or the previous attempt's
- * status is dropped, and a single's sidecar is read through its value in force over the latest
- * attempt's session alone (`valuesInForceOf`, the same heading). That definition is
+ * status is dropped, and a single is read through its value in force over the latest attempt's
+ * session alone (`valuesInForceOf`, SnapshotSingle's heading). That definition is
  * `#ledger/assertion-views.ts`'s `valuesInForceOf`, whose text this stage writes into grade.ts over
  * the Delivery level: a grizzle query is written over one level, and grade.ts's builders hold the
  * Delivery level alone.
  */
 
 /**
- * Each doc argument of the test run, with attemptArgumentsOf's reader and its doc relation.
+ * Each value argument of the test run, with attemptArgumentsOf's reader, its doc relation and the
+ * local memberValuesOf reads it as (a record's apart from `fields`, the level's relations).
  */
 const READERS = [
-  ["texts", "textsOf", "doc_texts"],
-  ["integers", "integersOf", "doc_integers"],
-  ["floats", "floatsOf", "doc_floats"],
-  ["booleans", "booleansOf", "doc_booleans"],
-  ["pairs", "pairsOf", "doc_pairs"],
-  ["directed_pairs", "directedPairsOf", "doc_directed_pairs"],
-  ["points", "pointsOf", "doc_points"],
-  ["files", "filesOf", "doc_files"],
-  ["field_texts", "fieldTextsOf", "doc_field_texts"],
-  ["field_integers", "fieldIntegersOf", "doc_field_integers"],
-  ["field_floats", "fieldFloatsOf", "doc_field_floats"],
-  ["field_booleans", "fieldBooleansOf", "doc_field_booleans"],
-  ["field_pairs", "fieldPairsOf", "doc_field_pairs"],
-  ["field_directed_pairs", "fieldDirectedPairsOf", "doc_field_directed_pairs"],
-  ["field_points", "fieldPointsOf", "doc_field_points"],
-  ["field_files", "fieldFilesOf", "doc_field_files"],
+  { doc: "doc_singles", key: "singles", local: "singles", name: "singlesOf" },
+  { doc: "doc_multiples", key: "multiples", local: "multiples", name: "multiplesOf" },
+  { doc: "doc_ordereds", key: "ordereds", local: "ordereds", name: "orderedsOf" },
+  { doc: "doc_fields", key: "fields", local: "records", name: "recordsOf" },
 ] as const;
 
 /**
@@ -57,34 +47,28 @@ const kept = (rule: string): boolean =>
   ["ItemSessionValue", "boundPrevious", "boundOrdinals"].every((name) => !rule.includes(name));
 
 /**
- * The rule with a single's snapshot sidecar read as its value in force, over the latest attempt's
- * item session alone (`latestSession`): the in-force query of its base type bound to it, matched in
- * the sidecar's place.
+ * The rule with a single's snapshot read as its value in force, over the latest attempt's item
+ * session alone (`latestSession`): the in-force query bound to it, matched in SnapshotSingle's
+ * place.
  *
  * @param rule The rule's text.
  * @returns The rule over the values in force.
  */
 const inForce = (rule: string): string => {
-  const types = [...rule.matchAll(/fields\.SnapshotSingle(?<type>[A-Z]\w*)/gu)].map(
-    (match) => match.groups?.["type"] ?? "",
-  );
-  if (types.length === 0) {
+  const reads = count(rule, "fields.SnapshotSingle,");
+  if (reads === 0) {
     return rule;
   }
 
-  const [type = ""] = types;
-  must(
-    types.length === 2 && types.every((each) => each === type),
-    `a single's rule reads its sidecar once: ${rule}`,
-  );
+  must(reads === 2, `a single's rule reads SnapshotSingle once: ${rule}`);
 
-  const read = `v(fields.SnapshotSingle${type}, "value")`;
+  const read = 'v(fields.SnapshotSingle, "value")';
   must(count(rule, read) === 1, `the single's read: ${rule}`);
 
   const statement = lastIndexBefore(rule, "const {", indexOf(rule, read));
   must(statement !== -1, `the single's destructuring: ${rule}`);
 
-  const bound = `const inForce = valuesInForce.${type}.bind({ sessions: latestSession });\n`;
+  const bound = "const inForce = valuesInForce.Single.bind({ sessions: latestSession });\n";
 
   return replaceFirst(
     replaceFirst(
@@ -92,7 +76,7 @@ const inForce = (rule: string): string => {
       read,
       'v(inForce, "value")',
     ),
-    `.match(fields.SnapshotSingle${type}, {`,
+    ".match(fields.SnapshotSingle, {",
     ".match(inForce, {",
   );
 };
@@ -109,10 +93,11 @@ const valuesInForceText = (views: string): string => {
   const start = indexOf(views, head);
   const end = indexOf(views, "\n};\n", start) + "\n};\n".length;
   const body = views.slice(start + head.length, end);
-  must(count(body, "} = ledger.relations;") === 1, "valuesInForceOf's one read of its level");
+  const level = /\}\s*=\s*ledger\.relations;/gu;
+  must(matchesOf(body, level).length === 1, "valuesInForceOf's one read of its level");
 
   const written = replaceAll(
-    replaceFirst(body, "} = ledger.relations;", "} = delivery.relations;"),
+    body.replaceAll(level, "} = delivery.relations;"),
     "query(ledger)",
     "query(delivery)",
   );
@@ -133,39 +118,35 @@ ${written}
 };
 
 /**
- * The rule giving a processed latest attempt's completion status of one value.
- *
- * @param status The completion status.
- * @returns The rule's arrow.
+ * The rule giving a processed latest attempt's completion status, a single identifier cell, its
+ * token's (`CompletionStatusToken`).
  */
-const statusText = (status: string): string => `(r) => {
+const STATUS = `(r) => {
         const attempt = boundLatest;
         const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
+        const { completionStatus } = v(fields.ProcessedAttempt, "latestStatus");
+        const { token } = v(fields.CompletionStatusToken, "latestToken");
 
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
-          .match(fields.ProcessedAttempt, { at, child, completionStatus: "${status}", n, package: pkg, path })
+          .match(fields.ProcessedAttempt, { at, child, completionStatus, n, package: pkg, path })
+          .match(fields.CompletionStatusToken, { status: completionStatus, token })
           .find({
-            base: Type.literal(DocText.fields.base, "identifier"),
             child,
-            holds: Type.literal(DocText.fields.holds, "value"),
-            identifier: Type.literal(DocText.fields.identifier, "completionStatus"),
+            holds: Type.literal(DocGiven.fields.holds, "value"),
+            identifier: Type.literal(DocGiven.fields.identifier, "completionStatus"),
             package: pkg,
             path,
-            count: Type.literal(DocText.fields.count, 1n),
-            place: Type.literal(DocText.fields.place, 0n),
             stage,
-            value: Type.literal(DocText.fields.value, "${status}"),
+            value: QtiValue.make("identifier", { value: token }),
           });
       }`;
 
 /**
- * The grading module's import as the base stage leaves it, and as the members stage needs it.
+ * The grading module's import's line the test tree's variable kinds' heading (`DocVarKind`) is
+ * added after, which the formatting that settles each stage sorts into place.
  */
-const GRADING_IMPORT = [
-  'import {\n  DocGiven,\n  DocReplyFloat,\n  DocReplyText,\n  DocText,\n  DocumentRun,\n  responseLabel,\n  responseProcessingOf,\n  seedStreamKey,\n} from "#ledger/grading.ts";',
-  'import {\n  DocGiven,\n  DocReplyFloat,\n  DocReplyText,\n  DocText,\n  DocumentRun,\n  responseLabel,\n  responseProcessingOf,\n  seedStreamKey,\n} from "#ledger/grading.ts";',
-] as const;
+const GRADING_ANCHOR = "  DocReply,\n";
 
 /**
  * The members stage: testTreeOf and memberValuesOf appended to the base stage's formatted text.
@@ -178,14 +159,12 @@ const GRADING_IMPORT = [
 export const membersStage = (src: string, fragment: Fragments, views: string): string => {
   const start = indexOf(src, "export const attemptArgumentsOf = ");
   const block = src.slice(start, indexOf(src, "\nexport const gradeAttemptOf = ", start));
-  const readers = READERS.map(([key, name, doc]) => {
+  const readers = READERS.map(({ doc, key, local, name }) => {
     const rules = [
       ...arrows(readerOf(block, `  const ${name} = (_session: GradedSession) =>\n`))
         .filter(kept)
         .map((rule) => replaceAll(inForce(rule), "boundGradable", "boundLatest")),
-      ...(key === "texts"
-        ? ["completed", "incomplete", "not_attempted", "unknown"].map(statusText)
-        : []),
+      ...(key === "singles" ? [STATUS] : []),
     ];
     must(rules.length > 0, `${name}'s kept rules`);
 
@@ -193,11 +172,11 @@ export const membersStage = (src: string, fragment: Fragments, views: string): s
   /**
    * The attempt's values that cross as \`${doc}\` rows.
    */
-  const ${name.slice(0, -"Of".length)} = query(delivery)${rules.map((rule) => `\n    .rule(${rule})`).join("")};\n`;
+  const ${local} = query(delivery)${rules.map((rule) => `\n    .rule(${rule})`).join("")};\n`;
   });
   const entries = [
     ["vars", "vars"],
-    ...READERS.map(([key, name]) => [key, name.slice(0, -"Of".length)] as const),
+    ...READERS.map(({ key, local }) => [key, local] as const),
   ].toSorted(([a], [b]) => byCodeUnits(a, b));
   const ret = entries.map(([key, local]) => (key === local ? key : `${key}: ${local}`)).join(", ");
   const builders = indexOf(src, "export const gradeArgumentsOf = ");
@@ -205,9 +184,9 @@ export const membersStage = (src: string, fragment: Fragments, views: string): s
   must(doc !== -1, "gradeArgumentsOf's doc comment");
 
   const withViews = `${src.slice(0, doc)}${valuesInForceText(views)}\n${src.slice(doc)}`;
-  const out = `${withViews.replace(/\n+$/u, "")}\n${walkedTest(fragment("members/test-tree-and-member-values"))}${readers.join("")}\n  return { ${ret} } as const;\n};\n`;
-  const [single, multiple] = GRADING_IMPORT;
-  must(count(out, single) === 1, "the grading module's one import");
 
-  return replaceAll(out, single, multiple);
+  const out = `${withViews.replace(/\n+$/u, "")}\n${walkedTest(fragment("members/test-tree-and-member-values"))}${readers.join("")}\n  return { ${ret} } as const;\n};\n`;
+  must(count(out, GRADING_ANCHOR) === 1, "the grading module's one import of DocReply");
+
+  return replaceFirst(out, GRADING_ANCHOR, `${GRADING_ANCHOR}  DocVarKind,\n`);
 };
