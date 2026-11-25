@@ -311,11 +311,11 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
    */
   const latestAtOf = query(delivery).rule((r) => {
     const { package: pkg, path, n } = v(fields.ItemSession, "session");
-    const { at } = v(fields.Attempt, "attempt");
+    const { at } = v(fields.ResponseSnapshot, "attempt");
 
     return r
       .match(fields.ItemSession, { child: sitting.child, n, package: pkg, path, stage: sitting.stage })
-      .match(fields.Attempt, { at, child: sitting.child, n, package: pkg, path })
+      .match(fields.ResponseSnapshot, { at, child: sitting.child, n, package: pkg, path, kind: "attempt" })
       .find({ child: sitting.child, latest: r.max(at), n, package: pkg, path, stage: sitting.stage });
   });
   const latestAt = latestAtOf.bind(sitting);

@@ -1,4 +1,4 @@
-import { closed, str } from "@bjornpagen/grizzle";
+import { closed, closedId, contract, Logic, pg, str, variant } from "@bjornpagen/grizzle";
 import { named } from "#ledger/laws.ts";
 
 /**
@@ -25,3 +25,27 @@ export const DeclineReason = closed.ordered("DeclineReason", ["refused", "unread
  * A reply's feedback: some text, since an empty string is QTI's NULL (ASI §2.11) and is no row.
  */
 export const Feedback = named("Nonempty text", str.regex("^.+$", "su"));
+
+/**
+ * A replied evaluation's score, `rubric-score`'s `score`: a finite float of zero or more, which the
+ * evaluator records as the model replied it once its class's contract admitted it (spec
+ * custom-operators.md §5.3: "A reply outside that range is a decline, never clamped"). NaN is no
+ * score: PostgreSQL orders it above every number, so it is no float below infinity.
+ */
+const ReplyScore = named(
+  "Reply score",
+  contract("ReplyScore", pg["double precision"], (score) =>
+    Logic.and(Logic.ge(score, 0), Logic.lt(score, Number.POSITIVE_INFINITY)),
+  ),
+);
+
+/**
+ * What a recorded evaluation came to, one arm per {@link EvaluationResult}: the model replied, with
+ * its score ({@link ReplyScore}), or declined, with its reason ({@link DeclineReason}). A replied
+ * evaluation's feedback may be missing, so it is no field of the arm: it is the ledger's
+ * `OperatorFeedback`, a row of its own.
+ */
+export const EvaluationOutcome = variant("EvaluationOutcome", EvaluationResult, {
+  declined: { reason: closedId(DeclineReason) },
+  replied: { score: ReplyScore },
+});

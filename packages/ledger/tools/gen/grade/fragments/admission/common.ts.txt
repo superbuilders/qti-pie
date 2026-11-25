@@ -6,11 +6,11 @@
    */
   const latestAtOf = query(delivery).rule((r) => {
     const { child, package: pkg, path, n, stage } = v(answered, "answered");
-    const { at } = v(fields.Attempt, "attempt");
+    const { at } = v(fields.ResponseSnapshot, "attempt");
 
     return r
       .match(answered, { child, n, package: pkg, path, stage })
-      .match(fields.Attempt, { at, child, n, package: pkg, path })
+      .match(fields.ResponseSnapshot, { at, child, n, package: pkg, path, kind: "attempt" })
       .find({ child, latest: r.max(at), n, package: pkg, path, stage });
   });
   const latestAt = latestAtOf.bind(answeredKey);

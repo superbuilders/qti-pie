@@ -67,6 +67,7 @@
  */
 import { ChangeSet, Fn, param, pg, query, Text, Type, v } from "@bjornpagen/grizzle";
 import type { deliveryOf } from "#ledger/delivery.ts";
+import { EvaluationOutcome } from "#ledger/evaluations.ts";
 import {
   DocGiven,
   DocReply,
