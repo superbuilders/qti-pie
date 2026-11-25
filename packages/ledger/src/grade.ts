@@ -68,6 +68,7 @@
 import { ChangeSet, Fn, param, query, Text, Type, v } from "@bjornpagen/grizzle";
 import type { Rule } from "@bjornpagen/grizzle";
 import type { deliveryOf } from "#ledger/delivery.ts";
+import { EvaluationOutcome } from "#ledger/evaluations.ts";
 import {
   admissionOf,
   AdmissionRun,
@@ -119,7 +120,7 @@ type DeliveryLevel = ReturnType<typeof deliveryOf>;
  * builders hold the Delivery level alone.
  */
 const valuesInForceOf = (delivery: DeliveryLevel) => {
-  const { AssertedSingle, Attempt, ItemSession, OutcomeAssertion, SnapshotSingle } =
+  const { AssertedSingle, ItemSession, OutcomeAssertion, ResponseSnapshot, SnapshotSingle } =
     delivery.relations;
 
   /**
@@ -160,7 +161,7 @@ const valuesInForceOf = (delivery: DeliveryLevel) => {
       return r
         .match(sessions, { child, n, package: pkg, path })
         .match(SnapshotSingle, { at, baseType, child, n, package: pkg, path, value, variable })
-        .match(Attempt, { at, child, n, package: pkg, path })
+        .match(ResponseSnapshot, { at, child, kind: "attempt", n, package: pkg, path })
         .where(r.not(OutcomeAssertion, { at, child, n, package: pkg, path, variable }))
         .find({ at, baseType, child, n, package: pkg, path, value, variable });
     })
@@ -227,7 +228,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const sittings = r.relation("sittings", sittingHeading);
     const { child: sittingChild, stage: sittingStage } = v(sittings, "subjectSitting");
     const { package: pkg, path, n } = v(fields.ItemSession, "session");
-    const { at } = v(fields.Attempt, "attempt");
+    const { at } = v(fields.ResponseSnapshot, "attempt");
 
     return r
       .match(sittings, { child: sittingChild, stage: sittingStage })
@@ -238,7 +239,14 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         path,
         stage: sittingStage,
       })
-      .match(fields.Attempt, { at, child: sittingChild, n, package: pkg, path })
+      .match(fields.ResponseSnapshot, {
+        at,
+        child: sittingChild,
+        kind: "attempt",
+        n,
+        package: pkg,
+        path,
+      })
       .where(r.not(fields.ProcessedAttempt, { at, child: sittingChild, n, package: pkg, path }))
       .find({
         child: sittingChild,
@@ -1085,11 +1093,18 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const boundGradable = boundGradableIn(r);
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-    const { at: earlier } = v(fields.Attempt, "earlier");
+    const { at: earlier } = v(fields.ResponseSnapshot, "earlier");
 
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
-      .match(fields.Attempt, { at: earlier, child, n, package: pkg, path })
+      .match(fields.ResponseSnapshot, {
+        at: earlier,
+        child,
+        kind: "attempt",
+        n,
+        package: pkg,
+        path,
+      })
       .where(r.le(earlier, at))
       .find({ attempts: r.count(), child, package: pkg, path, stage });
   });
@@ -1405,20 +1420,24 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * Each reply field a machine gave an application of the graded attempt, by the run key, at the
    * start of the application's operator, a cell of the field's base type: the score `rubric-score`
-   * reads (OperatorReply), a float, and the feedback its reply gave (OperatorFeedback, which holds
-   * none for an empty one), a string. A decline, or a request with no reply yet, gives none, and
-   * the gradable gate holds a pending one back.
+   * reads (its evaluation's outcome, the replied arm of EvaluationOutcome), a float, and the
+   * feedback its reply gave (OperatorFeedback, which holds none for an empty one), a string. A
+   * decline, or a request with no reply yet, gives none, and the gradable gate holds a pending one
+   * back.
    */
   const repliesOf = query(delivery)
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-      const { operator, score } = v(fields.OperatorReply, "reply");
+      const { operator, outcome } = v(fields.OperatorEvaluation, "reply");
+      const replied = EvaluationOutcome.arm(outcome, "replied");
+      const { score } = v(replied, "replied");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
-        .match(fields.OperatorReply, { at, child, n, operator, package: pkg, path, score })
+        .match(fields.OperatorEvaluation, { at, child, n, operator, outcome, package: pkg, path })
+        .match(replied, { score })
         .find({
           child,
           field: Type.literal(DocReply.fields.field, "score"),
@@ -1426,7 +1445,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
           path,
           stage,
           start: operator,
-          value: QtiValue.make("float", { value: score }),
+          value: QtiValue.make("float", { value: Type.base(score) }),
         });
     })
     .rule((r) => {
@@ -2119,7 +2138,7 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
    */
   const answeredKey = {
     child: param("child", LearnerId),
-    n: param("n", fields.Attempt.fields.n),
+    n: param("n", fields.ResponseSnapshot.fields.n),
     package: param("package", fields.ItemSession.fields.package),
     path: param("path", fields.ItemSession.fields.path),
   } as const;
@@ -2155,11 +2174,11 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
    */
   const latestAtOf = query(delivery).rule((r) => {
     const { child, package: pkg, path, n, stage } = v(answered, "answered");
-    const { at } = v(fields.Attempt, "attempt");
+    const { at } = v(fields.ResponseSnapshot, "attempt");
 
     return r
       .match(answered, { child, n, package: pkg, path, stage })
-      .match(fields.Attempt, { at, child, n, package: pkg, path })
+      .match(fields.ResponseSnapshot, { at, child, kind: "attempt", n, package: pkg, path })
       .find({ child, latest: r.max(at), n, package: pkg, path, stage });
   });
   const latestAt = latestAtOf.bind(answeredKey);
@@ -2950,7 +2969,7 @@ export const answerAdmissionOf = (delivery: DeliveryLevel) => {
    */
   const keyIn = <S>(r: Rule<S>) => ({
     child: r.param("child", LearnerId),
-    n: r.param("n", fields.Attempt.fields.n),
+    n: r.param("n", fields.ResponseSnapshot.fields.n),
     package: r.param("package", fields.ItemSession.fields.package),
     path: r.param("path", fields.ItemSession.fields.path),
   });
@@ -3100,11 +3119,11 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
   const latestAtOf = query(delivery).rule((r) => {
     const answered = answeredIn(r);
     const { child, package: pkg, path, n, stage } = v(answered, "answered");
-    const { at } = v(fields.Attempt, "attempt");
+    const { at } = v(fields.ResponseSnapshot, "attempt");
 
     return r
       .match(answered, { child, n, package: pkg, path, stage })
-      .match(fields.Attempt, { at, child, n, package: pkg, path })
+      .match(fields.ResponseSnapshot, { at, child, kind: "attempt", n, package: pkg, path })
       .find({ child, latest: r.max(at), n, package: pkg, path, stage });
   });
   const latestAtIn = (r: Rule<DeliveryLevel>) => latestAtOf.bind(memberKeyIn(r));
@@ -4905,11 +4924,18 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const boundGradable = boundGradableIn(r);
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-    const { at: earlier } = v(fields.Attempt, "earlier");
+    const { at: earlier } = v(fields.ResponseSnapshot, "earlier");
 
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
-      .match(fields.Attempt, { at: earlier, child, n, package: pkg, path })
+      .match(fields.ResponseSnapshot, {
+        at: earlier,
+        child,
+        kind: "attempt",
+        n,
+        package: pkg,
+        path,
+      })
       .where(r.le(earlier, at))
       .find({ attempts: r.count(), child, package: pkg, path, stage });
   });
@@ -6648,7 +6674,7 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
     const sittings = r.relation("sittings", sittingHeading);
     const { child: sittingChild, stage: sittingStage } = v(sittings, "subjectSitting");
     const { package: pkg, path, n } = v(fields.ItemSession, "session");
-    const { at } = v(fields.Attempt, "attempt");
+    const { at } = v(fields.ResponseSnapshot, "attempt");
 
     return r
       .match(sittings, { child: sittingChild, stage: sittingStage })
@@ -6659,7 +6685,14 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
         path,
         stage: sittingStage,
       })
-      .match(fields.Attempt, { at, child: sittingChild, n, package: pkg, path })
+      .match(fields.ResponseSnapshot, {
+        at,
+        child: sittingChild,
+        kind: "attempt",
+        n,
+        package: pkg,
+        path,
+      })
       .find({
         child: sittingChild,
         latest: r.max(at),
@@ -6972,12 +7005,12 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const taken = boundTaken;
     const { child, package: pkg, path, stage } = v(taken, "taken");
     const { n } = v(fields.ItemSession, "session");
-    const { at } = v(fields.Attempt, "attempt");
+    const { at } = v(fields.ResponseSnapshot, "attempt");
 
     return r
       .match(taken, { child, package: pkg, path, stage })
       .match(fields.ItemSession, { child, n, package: pkg, path, stage })
-      .match(fields.Attempt, { at, child, n, package: pkg, path })
+      .match(fields.ResponseSnapshot, { at, child, kind: "attempt", n, package: pkg, path })
       .find({ at, child, n, package: pkg, path, stage });
   });
   const boundGradableIn = (r: Rule<DeliveryLevel>) => gradableOf.bind(bySession(r));
@@ -7777,11 +7810,18 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const boundGradable = boundGradableIn(r);
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-    const { at: earlier } = v(fields.Attempt, "earlier");
+    const { at: earlier } = v(fields.ResponseSnapshot, "earlier");
 
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
-      .match(fields.Attempt, { at: earlier, child, n, package: pkg, path })
+      .match(fields.ResponseSnapshot, {
+        at: earlier,
+        child,
+        kind: "attempt",
+        n,
+        package: pkg,
+        path,
+      })
       .where(r.le(earlier, at))
       .find({ attempts: r.count(), child, package: pkg, path, stage });
   });
@@ -8020,20 +8060,24 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * Each reply field a machine gave an application of the graded attempt, by the run key, at the
    * start of the application's operator, a cell of the field's base type: the score `rubric-score`
-   * reads (OperatorReply), a float, and the feedback its reply gave (OperatorFeedback, which holds
-   * none for an empty one), a string. A decline, or a request with no reply yet, gives none, and
-   * the gradable gate holds a pending one back.
+   * reads (its evaluation's outcome, the replied arm of EvaluationOutcome), a float, and the
+   * feedback its reply gave (OperatorFeedback, which holds none for an empty one), a string. A
+   * decline, or a request with no reply yet, gives none, and the gradable gate holds a pending one
+   * back.
    */
   const repliesOf = query(delivery)
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-      const { operator, score } = v(fields.OperatorReply, "reply");
+      const { operator, outcome } = v(fields.OperatorEvaluation, "reply");
+      const replied = EvaluationOutcome.arm(outcome, "replied");
+      const { score } = v(replied, "replied");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
-        .match(fields.OperatorReply, { at, child, n, operator, package: pkg, path, score })
+        .match(fields.OperatorEvaluation, { at, child, n, operator, outcome, package: pkg, path })
+        .match(replied, { score })
         .find({
           child,
           field: Type.literal(DocReply.fields.field, "score"),
@@ -8041,7 +8085,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
           path,
           stage,
           start: operator,
-          value: QtiValue.make("float", { value: score }),
+          value: QtiValue.make("float", { value: Type.base(score) }),
         });
     })
     .rule((r) => {

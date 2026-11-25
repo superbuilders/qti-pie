@@ -3,7 +3,8 @@
  * over the ledger: which outcomes an item scores externally, which of an attempt's are still
  * waiting for their score, which assertion is in force, and every variable's value in force after
  * the attempt; and the two laws that read pantry's views beside the ledger's assertions. The stored
- * assertions are the ledger's (`#ledger.ts`, `OutcomeAssertion` and its arms and values).
+ * assertions are the ledger's (`#ledger.ts`, `OutcomeAssertion`, its assessor a cell, and its
+ * values).
  *
  * QTI 3.0.1 information model, Table 4.5.10, `external-scored`: "This identifies whether or not the
  * value for this outcome is produced by human or by machine scoring", of `ExternalScoredEnum`
@@ -189,7 +190,7 @@ const exactDoubleIntegers = 2n ** 53n;
  * @returns The single values in force and the assertions in force.
  */
 export const valuesInForceOf = (ledger: LedgerLevel) => {
-  const { AssertedSingle, Attempt, ItemSession, OutcomeAssertion, SnapshotSingle } =
+  const { AssertedSingle, ItemSession, OutcomeAssertion, ResponseSnapshot, SnapshotSingle } =
     ledger.relations;
 
   /**
@@ -230,7 +231,7 @@ export const valuesInForceOf = (ledger: LedgerLevel) => {
       return r
         .match(sessions, { child, n, package: pkg, path })
         .match(SnapshotSingle, { at, baseType, child, n, package: pkg, path, value, variable })
-        .match(Attempt, { at, child, n, package: pkg, path })
+        .match(ResponseSnapshot, { at, child, kind: "attempt", n, package: pkg, path })
         .where(r.not(OutcomeAssertion, { at, child, n, package: pkg, path, variable }))
         .find({ at, baseType, child, n, package: pkg, path, value, variable });
     })
@@ -268,7 +269,7 @@ export const valuesInForceOf = (ledger: LedgerLevel) => {
  * @returns The derived relations and the laws.
  */
 export const assertionViewsOf = (ledger: LedgerLevel) => {
-  const { Attempt, ItemSession, OutcomeAssertion } = ledger.relations;
+  const { ItemSession, OutcomeAssertion, ResponseSnapshot } = ledger.relations;
 
   const externallyScored = externallyScoredOf(ledger);
 
@@ -305,11 +306,11 @@ export const assertionViewsOf = (ledger: LedgerLevel) => {
    * it.
    */
   const pendingExternalScorings = query(ledger).rule((r) => {
-    const { child, package: pkg, path, n, at } = v(Attempt, "attempt");
+    const { child, package: pkg, path, n, at } = v(ResponseSnapshot, "attempt");
     const { identifier: variable, mode } = v(externallyScored, "scored");
 
     return r
-      .match(Attempt, { at, child, n, package: pkg, path })
+      .match(ResponseSnapshot, { at, child, kind: "attempt", n, package: pkg, path })
       .match(externallyScored, { identifier: variable, mode, package: pkg, path })
       .where(r.not(OutcomeAssertion, { at, child, n, package: pkg, path, variable }))
       .find({ at, child, mode, n, package: pkg, path, variable });
@@ -345,11 +346,12 @@ export const assertionViewsOf = (ledger: LedgerLevel) => {
     .rule((r) => {
       const floatInForce = inForce.Single.bind({ sessions: everySession });
       const { child, package: pkg, path, n, at, variable, value: cell } = v(floatInForce, "float");
-      const { value } = v(QtiValue.arm(cell, "float"), "number");
+      const float = QtiValue.arm(cell, "float");
+      const { value } = v(float, "number");
 
       return r
         .match(floatInForce, { at, child, n, package: pkg, path, value: cell, variable })
-        .match(QtiValue.arm(cell, "float"), { value })
+        .match(float, { value })
         .find({ at, child, n, package: pkg, path, value, variable });
     })
     .rule((r) => {
@@ -363,11 +365,12 @@ export const assertionViewsOf = (ledger: LedgerLevel) => {
         variable,
         value: cell,
       } = v(integerInForce, "integer");
-      const { value: integer } = v(QtiValue.arm(cell, "integer"), "number");
+      const integral = QtiValue.arm(cell, "integer");
+      const { value: integer } = v(integral, "number");
 
       return r
         .match(integerInForce, { at, child, n, package: pkg, path, value: cell, variable })
-        .match(QtiValue.arm(cell, "integer"), { value: integer })
+        .match(integral, { value: integer })
         .where(Num.within(integer, -exactDoubleIntegers, exactDoubleIntegers))
         .find({
           at,

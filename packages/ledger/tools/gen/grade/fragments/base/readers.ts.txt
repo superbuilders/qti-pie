@@ -4,10 +4,10 @@
 const unprocessedOf = (session: GradedSession) =>
 	query(Installed).rule((r) => {
 		const { package: pkg, path, n } = v(fields.ItemSession, "session")
-		const { at } = v(fields.Attempt, "attempt")
+		const { at } = v(fields.ResponseSnapshot, "attempt")
 		return r
 			.match(fields.ItemSession, { child: session.child, stage: session.stage, package: pkg, path, n })
-			.match(fields.Attempt, { child: session.child, package: pkg, path, n, at })
+			.match(fields.ResponseSnapshot, { child: session.child, package: pkg, path, n, at, kind: "attempt" })
 			.where(r.not(fields.ProcessedAttempt, { child: session.child, package: pkg, path, n, at }))
 			.find({ child: session.child, package: pkg, path, n, stage: session.stage, first: r.min(at) })
 	})
@@ -230,10 +230,10 @@ const ordinalsOf = (session: GradedSession) =>
 	query(Installed).rule((r) => {
 		const attempt = gradableOf(session).bind(bySession(session))
 		const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt")
-		const { at: earlier } = v(fields.Attempt, "earlier")
+		const { at: earlier } = v(fields.ResponseSnapshot, "earlier")
 		return r
 			.match(attempt, { child, package: pkg, path, n, stage, at })
-			.match(fields.Attempt, { child, package: pkg, path, n, at: earlier })
+			.match(fields.ResponseSnapshot, { child, package: pkg, path, n, at: earlier, kind: "attempt" })
 			.where(r.le(earlier, at))
 			.find({ child, package: pkg, path, stage, attempts: r.count() })
 	})

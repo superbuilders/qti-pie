@@ -124,9 +124,9 @@ export const resultRelationsOf = (
   assertions: Pick<ReturnType<typeof assertionViewsOf>, "pendingExternalScorings">,
 ) => {
   const {
-    Attempt,
     ItemSession,
     ProcessedAttempt,
+    ResponseSnapshot,
     SittingFinal,
     TestEnd,
     TestOutcomeRun,
@@ -142,11 +142,11 @@ export const resultRelationsOf = (
    * session's stage.
    */
   const unprocessedAttempts = query(ledger).rule((r) => {
-    const { child, package: pkg, path, n, at } = v(Attempt, "unprocessed");
+    const { child, package: pkg, path, n, at } = v(ResponseSnapshot, "unprocessed");
     const { stage } = v(ItemSession, "unprocessedSession");
 
     return r
-      .match(Attempt, { at, child, n, package: pkg, path })
+      .match(ResponseSnapshot, { at, child, kind: "attempt", n, package: pkg, path })
       .match(ItemSession, { child, n, package: pkg, path, stage })
       .where(r.not(ProcessedAttempt, { at, child, n, package: pkg, path }))
       .find({ at, child, n, package: pkg, path, stage });
@@ -154,24 +154,23 @@ export const resultRelationsOf = (
 
   /**
    * Each item session's latest attempt, processed or not, with its item session's stage: its
-   * greatest instant, an attempt's instant being a clock of its item session (`Attempt`'s key), so
-   * the latest is the last committed. The attempt a review of the session shows and the one a
-   * reader of a sitting's attempts as they stand reads, its values, credit and marks
+   * greatest instant, an attempt's instant being a clock of its item session (`ResponseSnapshot`'s
+   * key), so the latest is the last committed. The attempt a review of the session shows and the
+   * one a reader of a sitting's attempts as they stand reads, its values, credit and marks
    * (`#ledger/attempt-rows.ts`) and the attempts the marks read (`#ledger/grade.ts`
    * attemptArgumentsOf's `gradable`). A fold, which grizzle reads at the key set its reads restrict
    * it at; read at two in one statement, as the review's sitting and the marks' evaluation read it,
-   * it is derived whole for now (measured 2026-11-24: every attempt of the database for a
-   * three-row review), until grizzle keys a fold at the union of its reads' key sets (the ask in
-   * DECIDE6).
+   * it is derived whole for now (measured 2026-11-24: every attempt of the database for a three-row
+   * review), until grizzle keys a fold at the union of its reads' key sets (the ask in DECIDE6).
    */
   const LatestAttempt = derived(
     "LatestAttempt",
     query(ledger).rule((r) => {
-      const { child, package: pkg, path, n, at } = v(Attempt, "latest");
+      const { child, package: pkg, path, n, at } = v(ResponseSnapshot, "latest");
       const { stage } = v(ItemSession, "latestSession");
 
       return r
-        .match(Attempt, { at, child, n, package: pkg, path })
+        .match(ResponseSnapshot, { at, child, kind: "attempt", n, package: pkg, path })
         .match(ItemSession, { child, n, package: pkg, path, stage })
         .find({ at: r.max(at), child, n, package: pkg, path, stage });
     }),

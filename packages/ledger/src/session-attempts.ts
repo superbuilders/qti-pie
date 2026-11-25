@@ -74,15 +74,15 @@ export const uncountingResponsesOf = (ledger: LedgerLevel) => {
  * @returns The query.
  */
 export const countedAttemptsOf = (ledger: LedgerLevel) => {
-  const { Attempt, SnapshotSingle } = ledger.relations;
+  const { ResponseSnapshot, SnapshotSingle } = ledger.relations;
   const uncountingResponses = uncountingResponsesOf(ledger);
 
   const uncountedAttempts = query(ledger).rule((r) => {
-    const { child, package: pkg, path, n, at } = v(Attempt, "uncounted");
+    const { child, package: pkg, path, n, at } = v(ResponseSnapshot, "uncounted");
     const { identifier } = v(uncountingResponses, "uncounting");
 
     return r
-      .match(Attempt, { at, child, n, package: pkg, path })
+      .match(ResponseSnapshot, { at, child, kind: "attempt", n, package: pkg, path })
       .match(uncountingResponses, { identifier, package: pkg, path })
       .match(SnapshotSingle, {
         at,
@@ -97,10 +97,10 @@ export const countedAttemptsOf = (ledger: LedgerLevel) => {
   });
 
   return query(ledger).rule((r) => {
-    const { child, package: pkg, path, n, at } = v(Attempt, "counted");
+    const { child, package: pkg, path, n, at } = v(ResponseSnapshot, "counted");
 
     return r
-      .match(Attempt, { at, child, n, package: pkg, path })
+      .match(ResponseSnapshot, { at, child, kind: "attempt", n, package: pkg, path })
       .where(r.not(uncountedAttempts, { at, child, n, package: pkg, path }))
       .find({ at, child, n, package: pkg, path });
   });
