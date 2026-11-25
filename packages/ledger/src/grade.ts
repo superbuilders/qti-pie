@@ -88,13 +88,7 @@ import {
   DocWalkFloat,
   DocWalkIdent,
   DocWalkInteger,
-  DocWalkLiteralBoolean,
-  DocWalkLiteralDirectedPair,
-  DocWalkLiteralFloat,
-  DocWalkLiteralInteger,
-  DocWalkLiteralPair,
-  DocWalkLiteralPoint,
-  DocWalkLiteralText,
+  DocWalkLiteral,
   DocWalkName,
   DocWalkPattern,
   DocWalkRef,
@@ -557,10 +551,9 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
   });
 
   /**
-   * The walk's walk_literal_booleans of each run's program (WalkLiteralBoolean), by the run's
-   * document.
+   * The walk's walk_literals of each run's program (WalkLiteral), by the run's document.
    */
-  const walkLiteralBooleansOf = query(delivery).rule((r) => {
+  const walkLiteralsOf = query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -571,159 +564,13 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       start: first,
       end: last,
     } = v(roots, "root");
-    const { start, value } = v(fields.WalkLiteralBoolean, "walk");
+    const { start, value } = v(fields.WalkLiteral, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
-      .match(fields.WalkLiteralBoolean, { package: source, path: document, start, value })
+      .match(fields.WalkLiteral, { package: source, path: document, start, value })
       .where(r.ge(start, first), r.lt(start, last))
       .find({ package: pkg, path: item, start, value });
-  });
-
-  /**
-   * The walk's walk_literal_directed_pairs of each run's program (WalkLiteralDirectedPair), by the
-   * run's document.
-   */
-  const walkLiteralDirectedPairsOf = query(delivery).rule((r) => {
-    const boundResponseRoots = boundResponseRootsIn(r);
-    const roots = boundResponseRoots;
-    const {
-      package: pkg,
-      path: item,
-      source,
-      document,
-      start: first,
-      end: last,
-    } = v(roots, "root");
-    const { start, source: pairSource, target } = v(fields.WalkLiteralDirectedPair, "walk");
-
-    return r
-      .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
-      .match(fields.WalkLiteralDirectedPair, {
-        package: source,
-        path: document,
-        source: pairSource,
-        start,
-        target,
-      })
-      .where(r.ge(start, first), r.lt(start, last))
-      .find({ package: pkg, path: item, source: pairSource, start, target });
-  });
-
-  /**
-   * The walk's walk_literal_floats of each run's program (WalkLiteralFloat), by the run's document.
-   */
-  const walkLiteralFloatsOf = query(delivery).rule((r) => {
-    const boundResponseRoots = boundResponseRootsIn(r);
-    const roots = boundResponseRoots;
-    const {
-      package: pkg,
-      path: item,
-      source,
-      document,
-      start: first,
-      end: last,
-    } = v(roots, "root");
-    const { start, base, value } = v(fields.WalkLiteralFloat, "walk");
-
-    return r
-      .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
-      .match(fields.WalkLiteralFloat, { base, package: source, path: document, start, value })
-      .where(r.ge(start, first), r.lt(start, last))
-      .find({ base, package: pkg, path: item, start, value });
-  });
-
-  /**
-   * The walk's walk_literal_integers of each run's program (WalkLiteralInteger), by the run's
-   * document.
-   */
-  const walkLiteralIntegersOf = query(delivery).rule((r) => {
-    const boundResponseRoots = boundResponseRootsIn(r);
-    const roots = boundResponseRoots;
-    const {
-      package: pkg,
-      path: item,
-      source,
-      document,
-      start: first,
-      end: last,
-    } = v(roots, "root");
-    const { start, value } = v(fields.WalkLiteralInteger, "walk");
-
-    return r
-      .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
-      .match(fields.WalkLiteralInteger, { package: source, path: document, start, value })
-      .where(r.ge(start, first), r.lt(start, last))
-      .find({ package: pkg, path: item, start, value });
-  });
-
-  /**
-   * The walk's walk_literal_pairs of each run's program (WalkLiteralPair), by the run's document.
-   */
-  const walkLiteralPairsOf = query(delivery).rule((r) => {
-    const boundResponseRoots = boundResponseRootsIn(r);
-    const roots = boundResponseRoots;
-    const {
-      package: pkg,
-      path: item,
-      source,
-      document,
-      start: first,
-      end: last,
-    } = v(roots, "root");
-    const { start, greatest, least } = v(fields.WalkLiteralPair, "walk");
-
-    return r
-      .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
-      .match(fields.WalkLiteralPair, { greatest, least, package: source, path: document, start })
-      .where(r.ge(start, first), r.lt(start, last))
-      .find({ greatest, least, package: pkg, path: item, start });
-  });
-
-  /**
-   * The walk's walk_literal_points of each run's program (WalkLiteralPoint), by the run's document.
-   */
-  const walkLiteralPointsOf = query(delivery).rule((r) => {
-    const boundResponseRoots = boundResponseRootsIn(r);
-    const roots = boundResponseRoots;
-    const {
-      package: pkg,
-      path: item,
-      source,
-      document,
-      start: first,
-      end: last,
-    } = v(roots, "root");
-    const { start, x, y } = v(fields.WalkLiteralPoint, "walk");
-
-    return r
-      .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
-      .match(fields.WalkLiteralPoint, { package: source, path: document, start, x, y })
-      .where(r.ge(start, first), r.lt(start, last))
-      .find({ package: pkg, path: item, start, x, y });
-  });
-
-  /**
-   * The walk's walk_literal_texts of each run's program (WalkLiteralText), by the run's document.
-   */
-  const walkLiteralTextsOf = query(delivery).rule((r) => {
-    const boundResponseRoots = boundResponseRootsIn(r);
-    const roots = boundResponseRoots;
-    const {
-      package: pkg,
-      path: item,
-      source,
-      document,
-      start: first,
-      end: last,
-    } = v(roots, "root");
-    const { start, base, value } = v(fields.WalkLiteralText, "walk");
-
-    return r
-      .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
-      .match(fields.WalkLiteralText, { base, package: source, path: document, start, value })
-      .where(r.ge(start, first), r.lt(start, last))
-      .find({ base, package: pkg, path: item, start, value });
   });
 
   /**
@@ -1153,115 +1000,19 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
   });
 
   /**
-   * Each map key, table entry's target and table's default of a text base type, typed
-   * (DeclaredValueText).
+   * Each map key, table entry's target and table's default, its cell of its base type
+   * (DeclaredValue).
    */
-  const valueTextsOf = query(delivery).rule((r) => {
+  const declaredValuesOf = query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
-    const { start, base, value } = v(fields.DeclaredValueText, "value");
+    const { start, value } = v(fields.DeclaredValue, "value");
 
     return r
       .match(graded, { package: pkg, path: item })
-      .match(fields.DeclaredValueText, { base, package: pkg, path: item, start, value })
-      .find({ base, package: pkg, path: item, start, value });
-  });
-
-  /**
-   * Each of an integer base type (DeclaredValueInteger).
-   */
-  const valueIntegersOf = query(delivery).rule((r) => {
-    const boundGradable = boundGradableIn(r);
-    const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, value } = v(fields.DeclaredValueInteger, "value");
-
-    return r
-      .match(graded, { package: pkg, path: item })
-      .match(fields.DeclaredValueInteger, { package: pkg, path: item, start, value })
+      .match(fields.DeclaredValue, { package: pkg, path: item, start, value })
       .find({ package: pkg, path: item, start, value });
-  });
-
-  /**
-   * Each of a float or duration base type (DeclaredValueFloat).
-   */
-  const valueFloatsOf = query(delivery).rule((r) => {
-    const boundGradable = boundGradableIn(r);
-    const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, base, value } = v(fields.DeclaredValueFloat, "value");
-
-    return r
-      .match(graded, { package: pkg, path: item })
-      .match(fields.DeclaredValueFloat, { base, package: pkg, path: item, start, value })
-      .find({ base, package: pkg, path: item, start, value });
-  });
-
-  /**
-   * Each of the boolean base type (DeclaredValueBoolean).
-   */
-  const valueBooleansOf = query(delivery).rule((r) => {
-    const boundGradable = boundGradableIn(r);
-    const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, value } = v(fields.DeclaredValueBoolean, "value");
-
-    return r
-      .match(graded, { package: pkg, path: item })
-      .match(fields.DeclaredValueBoolean, { package: pkg, path: item, start, value })
-      .find({ package: pkg, path: item, start, value });
-  });
-
-  /**
-   * Each of the pair base type (DeclaredValuePair).
-   */
-  const valuePairsOf = query(delivery).rule((r) => {
-    const boundGradable = boundGradableIn(r);
-    const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, least, greatest } = v(fields.DeclaredValuePair, "value");
-
-    return r
-      .match(graded, { package: pkg, path: item })
-      .match(fields.DeclaredValuePair, { greatest, least, package: pkg, path: item, start })
-      .find({ greatest, least, package: pkg, path: item, start });
-  });
-
-  /**
-   * Each of the directed pair base type (DeclaredValueDirectedPair).
-   */
-  const valueDirectedPairsOf = query(delivery).rule((r) => {
-    const boundGradable = boundGradableIn(r);
-    const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, source, target } = v(fields.DeclaredValueDirectedPair, "value");
-
-    return r
-      .match(graded, { package: pkg, path: item })
-      .match(fields.DeclaredValueDirectedPair, {
-        package: pkg,
-        path: item,
-        source,
-        start,
-        target,
-      })
-      .find({ package: pkg, path: item, source, start, target });
-  });
-
-  /**
-   * Each of the point base type (DeclaredValuePoint).
-   */
-  const valuePointsOf = query(delivery).rule((r) => {
-    const boundGradable = boundGradableIn(r);
-    const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, x, y } = v(fields.DeclaredValuePoint, "value");
-
-    return r
-      .match(graded, { package: pkg, path: item })
-      .match(fields.DeclaredValuePoint, { package: pkg, path: item, start, x, y })
-      .find({ package: pkg, path: item, start, x, y });
   });
 
   /**
@@ -2306,6 +2057,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     declaration_attributes: declarationAttributesOf,
     declaration_texts: declarationTextsOf,
     declarations: declarationNodesOf,
+    declared_values: declaredValuesOf,
     evaluations: evaluationsOf,
     fields: recordsOf,
     gradable: gradableOf,
@@ -2326,13 +2078,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     table_bindings: tableBindingsOf,
     table_entries: tableEntriesOf,
     table_values: tableValuesOf,
-    value_booleans: valueBooleansOf,
-    value_directed_pairs: valueDirectedPairsOf,
-    value_floats: valueFloatsOf,
-    value_integers: valueIntegersOf,
-    value_pairs: valuePairsOf,
-    value_points: valuePointsOf,
-    value_texts: valueTextsOf,
     vars: varsOf,
     walk_areas: walkAreasOf,
     walk_categories: walkCategoriesOf,
@@ -2343,13 +2088,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     walk_floats: walkFloatsOf,
     walk_idents: walkIdentsOf,
     walk_integers: walkIntegersOf,
-    walk_literal_booleans: walkLiteralBooleansOf,
-    walk_literal_directed_pairs: walkLiteralDirectedPairsOf,
-    walk_literal_floats: walkLiteralFloatsOf,
-    walk_literal_integers: walkLiteralIntegersOf,
-    walk_literal_pairs: walkLiteralPairsOf,
-    walk_literal_points: walkLiteralPointsOf,
-    walk_literal_texts: walkLiteralTextsOf,
+    walk_literals: walkLiteralsOf,
     walk_names: walkNamesOf,
     walk_patterns: walkPatternsOf,
     walk_refs: walkRefsOf,
@@ -4651,10 +4390,9 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
   });
 
   /**
-   * The walk's walk_literal_booleans of each run's program (WalkLiteralBoolean), by the run's
-   * document.
+   * The walk's walk_literals of each run's program (WalkLiteral), by the run's document.
    */
-  const walkLiteralBooleansOf = query(delivery).rule((r) => {
+  const walkLiteralsOf = query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -4665,159 +4403,13 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       start: first,
       end: last,
     } = v(roots, "root");
-    const { start, value } = v(fields.WalkLiteralBoolean, "walk");
+    const { start, value } = v(fields.WalkLiteral, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
-      .match(fields.WalkLiteralBoolean, { package: source, path: document, start, value })
+      .match(fields.WalkLiteral, { package: source, path: document, start, value })
       .where(r.ge(start, first), r.lt(start, last))
       .find({ package: pkg, path: item, start, value });
-  });
-
-  /**
-   * The walk's walk_literal_directed_pairs of each run's program (WalkLiteralDirectedPair), by the
-   * run's document.
-   */
-  const walkLiteralDirectedPairsOf = query(delivery).rule((r) => {
-    const boundResponseRoots = boundResponseRootsIn(r);
-    const roots = boundResponseRoots;
-    const {
-      package: pkg,
-      path: item,
-      source,
-      document,
-      start: first,
-      end: last,
-    } = v(roots, "root");
-    const { start, source: pairSource, target } = v(fields.WalkLiteralDirectedPair, "walk");
-
-    return r
-      .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
-      .match(fields.WalkLiteralDirectedPair, {
-        package: source,
-        path: document,
-        source: pairSource,
-        start,
-        target,
-      })
-      .where(r.ge(start, first), r.lt(start, last))
-      .find({ package: pkg, path: item, source: pairSource, start, target });
-  });
-
-  /**
-   * The walk's walk_literal_floats of each run's program (WalkLiteralFloat), by the run's document.
-   */
-  const walkLiteralFloatsOf = query(delivery).rule((r) => {
-    const boundResponseRoots = boundResponseRootsIn(r);
-    const roots = boundResponseRoots;
-    const {
-      package: pkg,
-      path: item,
-      source,
-      document,
-      start: first,
-      end: last,
-    } = v(roots, "root");
-    const { start, base, value } = v(fields.WalkLiteralFloat, "walk");
-
-    return r
-      .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
-      .match(fields.WalkLiteralFloat, { base, package: source, path: document, start, value })
-      .where(r.ge(start, first), r.lt(start, last))
-      .find({ base, package: pkg, path: item, start, value });
-  });
-
-  /**
-   * The walk's walk_literal_integers of each run's program (WalkLiteralInteger), by the run's
-   * document.
-   */
-  const walkLiteralIntegersOf = query(delivery).rule((r) => {
-    const boundResponseRoots = boundResponseRootsIn(r);
-    const roots = boundResponseRoots;
-    const {
-      package: pkg,
-      path: item,
-      source,
-      document,
-      start: first,
-      end: last,
-    } = v(roots, "root");
-    const { start, value } = v(fields.WalkLiteralInteger, "walk");
-
-    return r
-      .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
-      .match(fields.WalkLiteralInteger, { package: source, path: document, start, value })
-      .where(r.ge(start, first), r.lt(start, last))
-      .find({ package: pkg, path: item, start, value });
-  });
-
-  /**
-   * The walk's walk_literal_pairs of each run's program (WalkLiteralPair), by the run's document.
-   */
-  const walkLiteralPairsOf = query(delivery).rule((r) => {
-    const boundResponseRoots = boundResponseRootsIn(r);
-    const roots = boundResponseRoots;
-    const {
-      package: pkg,
-      path: item,
-      source,
-      document,
-      start: first,
-      end: last,
-    } = v(roots, "root");
-    const { start, greatest, least } = v(fields.WalkLiteralPair, "walk");
-
-    return r
-      .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
-      .match(fields.WalkLiteralPair, { greatest, least, package: source, path: document, start })
-      .where(r.ge(start, first), r.lt(start, last))
-      .find({ greatest, least, package: pkg, path: item, start });
-  });
-
-  /**
-   * The walk's walk_literal_points of each run's program (WalkLiteralPoint), by the run's document.
-   */
-  const walkLiteralPointsOf = query(delivery).rule((r) => {
-    const boundResponseRoots = boundResponseRootsIn(r);
-    const roots = boundResponseRoots;
-    const {
-      package: pkg,
-      path: item,
-      source,
-      document,
-      start: first,
-      end: last,
-    } = v(roots, "root");
-    const { start, x, y } = v(fields.WalkLiteralPoint, "walk");
-
-    return r
-      .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
-      .match(fields.WalkLiteralPoint, { package: source, path: document, start, x, y })
-      .where(r.ge(start, first), r.lt(start, last))
-      .find({ package: pkg, path: item, start, x, y });
-  });
-
-  /**
-   * The walk's walk_literal_texts of each run's program (WalkLiteralText), by the run's document.
-   */
-  const walkLiteralTextsOf = query(delivery).rule((r) => {
-    const boundResponseRoots = boundResponseRootsIn(r);
-    const roots = boundResponseRoots;
-    const {
-      package: pkg,
-      path: item,
-      source,
-      document,
-      start: first,
-      end: last,
-    } = v(roots, "root");
-    const { start, base, value } = v(fields.WalkLiteralText, "walk");
-
-    return r
-      .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
-      .match(fields.WalkLiteralText, { base, package: source, path: document, start, value })
-      .where(r.ge(start, first), r.lt(start, last))
-      .find({ base, package: pkg, path: item, start, value });
   });
 
   /**
@@ -5247,115 +4839,19 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
   });
 
   /**
-   * Each map key, table entry's target and table's default of a text base type, typed
-   * (DeclaredValueText).
+   * Each map key, table entry's target and table's default, its cell of its base type
+   * (DeclaredValue).
    */
-  const valueTextsOf = query(delivery).rule((r) => {
+  const declaredValuesOf = query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
-    const { start, base, value } = v(fields.DeclaredValueText, "value");
+    const { start, value } = v(fields.DeclaredValue, "value");
 
     return r
       .match(graded, { package: pkg, path: item })
-      .match(fields.DeclaredValueText, { base, package: pkg, path: item, start, value })
-      .find({ base, package: pkg, path: item, start, value });
-  });
-
-  /**
-   * Each of an integer base type (DeclaredValueInteger).
-   */
-  const valueIntegersOf = query(delivery).rule((r) => {
-    const boundGradable = boundGradableIn(r);
-    const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, value } = v(fields.DeclaredValueInteger, "value");
-
-    return r
-      .match(graded, { package: pkg, path: item })
-      .match(fields.DeclaredValueInteger, { package: pkg, path: item, start, value })
+      .match(fields.DeclaredValue, { package: pkg, path: item, start, value })
       .find({ package: pkg, path: item, start, value });
-  });
-
-  /**
-   * Each of a float or duration base type (DeclaredValueFloat).
-   */
-  const valueFloatsOf = query(delivery).rule((r) => {
-    const boundGradable = boundGradableIn(r);
-    const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, base, value } = v(fields.DeclaredValueFloat, "value");
-
-    return r
-      .match(graded, { package: pkg, path: item })
-      .match(fields.DeclaredValueFloat, { base, package: pkg, path: item, start, value })
-      .find({ base, package: pkg, path: item, start, value });
-  });
-
-  /**
-   * Each of the boolean base type (DeclaredValueBoolean).
-   */
-  const valueBooleansOf = query(delivery).rule((r) => {
-    const boundGradable = boundGradableIn(r);
-    const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, value } = v(fields.DeclaredValueBoolean, "value");
-
-    return r
-      .match(graded, { package: pkg, path: item })
-      .match(fields.DeclaredValueBoolean, { package: pkg, path: item, start, value })
-      .find({ package: pkg, path: item, start, value });
-  });
-
-  /**
-   * Each of the pair base type (DeclaredValuePair).
-   */
-  const valuePairsOf = query(delivery).rule((r) => {
-    const boundGradable = boundGradableIn(r);
-    const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, least, greatest } = v(fields.DeclaredValuePair, "value");
-
-    return r
-      .match(graded, { package: pkg, path: item })
-      .match(fields.DeclaredValuePair, { greatest, least, package: pkg, path: item, start })
-      .find({ greatest, least, package: pkg, path: item, start });
-  });
-
-  /**
-   * Each of the directed pair base type (DeclaredValueDirectedPair).
-   */
-  const valueDirectedPairsOf = query(delivery).rule((r) => {
-    const boundGradable = boundGradableIn(r);
-    const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, source, target } = v(fields.DeclaredValueDirectedPair, "value");
-
-    return r
-      .match(graded, { package: pkg, path: item })
-      .match(fields.DeclaredValueDirectedPair, {
-        package: pkg,
-        path: item,
-        source,
-        start,
-        target,
-      })
-      .find({ package: pkg, path: item, source, start, target });
-  });
-
-  /**
-   * Each of the point base type (DeclaredValuePoint).
-   */
-  const valuePointsOf = query(delivery).rule((r) => {
-    const boundGradable = boundGradableIn(r);
-    const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, x, y } = v(fields.DeclaredValuePoint, "value");
-
-    return r
-      .match(graded, { package: pkg, path: item })
-      .match(fields.DeclaredValuePoint, { package: pkg, path: item, start, x, y })
-      .find({ package: pkg, path: item, start, x, y });
   });
 
   /**
@@ -5964,6 +5460,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     declaration_attributes: declarationAttributesOf,
     declaration_texts: declarationTextsOf,
     declarations: declarationNodesOf,
+    declared_values: declaredValuesOf,
     fields: recordsOf,
     gradable: gradableOf,
     interpolation_entries: interpolationEntriesOf,
@@ -5977,13 +5474,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     programs: programNodesOf,
     runs: runsOf,
     singles: singlesOf,
-    value_booleans: valueBooleansOf,
-    value_directed_pairs: valueDirectedPairsOf,
-    value_floats: valueFloatsOf,
-    value_integers: valueIntegersOf,
-    value_pairs: valuePairsOf,
-    value_points: valuePointsOf,
-    value_texts: valueTextsOf,
     vars: varsOf,
     walk_areas: walkAreasOf,
     walk_categories: walkCategoriesOf,
@@ -5994,13 +5484,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     walk_floats: walkFloatsOf,
     walk_idents: walkIdentsOf,
     walk_integers: walkIntegersOf,
-    walk_literal_booleans: walkLiteralBooleansOf,
-    walk_literal_directed_pairs: walkLiteralDirectedPairsOf,
-    walk_literal_floats: walkLiteralFloatsOf,
-    walk_literal_integers: walkLiteralIntegersOf,
-    walk_literal_pairs: walkLiteralPairsOf,
-    walk_literal_points: walkLiteralPointsOf,
-    walk_literal_texts: walkLiteralTextsOf,
+    walk_literals: walkLiteralsOf,
     walk_names: walkNamesOf,
     walk_patterns: walkPatternsOf,
     walk_refs: walkRefsOf,
@@ -6107,6 +5591,7 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
       declaration_attributes: args.declaration_attributes.bind(bySession(r)),
       declaration_texts: args.declaration_texts.bind(bySession(r)),
       declarations: args.declarations.bind(bySession(r)),
+      declared_values: args.declared_values.bind(bySession(r)),
       evaluations: args.evaluations.bind(bySession(r)),
       fields: args.fields.bind(bySession(r)),
       human_feedbacks: args.human_feedbacks.bind(bySession(r)),
@@ -6126,13 +5611,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
       table_bindings: args.table_bindings,
       table_entries: args.table_entries,
       table_values: args.table_values,
-      value_booleans: args.value_booleans.bind(bySession(r)),
-      value_directed_pairs: args.value_directed_pairs.bind(bySession(r)),
-      value_floats: args.value_floats.bind(bySession(r)),
-      value_integers: args.value_integers.bind(bySession(r)),
-      value_pairs: args.value_pairs.bind(bySession(r)),
-      value_points: args.value_points.bind(bySession(r)),
-      value_texts: args.value_texts.bind(bySession(r)),
       vars: args.vars.bind(bySession(r)),
       walk_areas: args.walk_areas.bind(bySession(r)),
       walk_categories: args.walk_categories.bind(bySession(r)),
@@ -6143,13 +5621,7 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
       walk_floats: args.walk_floats.bind(bySession(r)),
       walk_idents: args.walk_idents.bind(bySession(r)),
       walk_integers: args.walk_integers.bind(bySession(r)),
-      walk_literal_booleans: args.walk_literal_booleans.bind(bySession(r)),
-      walk_literal_directed_pairs: args.walk_literal_directed_pairs.bind(bySession(r)),
-      walk_literal_floats: args.walk_literal_floats.bind(bySession(r)),
-      walk_literal_integers: args.walk_literal_integers.bind(bySession(r)),
-      walk_literal_pairs: args.walk_literal_pairs.bind(bySession(r)),
-      walk_literal_points: args.walk_literal_points.bind(bySession(r)),
-      walk_literal_texts: args.walk_literal_texts.bind(bySession(r)),
+      walk_literals: args.walk_literals.bind(bySession(r)),
       walk_names: args.walk_names.bind(bySession(r)),
       walk_patterns: args.walk_patterns.bind(bySession(r)),
       walk_refs: args.walk_refs.bind(bySession(r)),
@@ -6719,115 +6191,18 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
   });
 
   /**
-   * The walk's walk_literal_booleans of the test's outcome processing (WalkLiteralBoolean).
+   * The walk's walk_literals of the test's outcome processing (WalkLiteral).
    */
-  const walkLiteralBooleans = query(delivery).rule((r) => {
+  const walkLiterals = query(delivery).rule((r) => {
     const roots = rootsIn(r);
     const { package: pkg, path, start: first, end: last } = v(roots, "root");
-    const { start, value } = v(fields.WalkLiteralBoolean, "walk");
+    const { start, value } = v(fields.WalkLiteral, "walk");
 
     return r
       .match(roots, { end: last, package: pkg, path, start: first })
-      .match(fields.WalkLiteralBoolean, { package: pkg, path, start, value })
+      .match(fields.WalkLiteral, { package: pkg, path, start, value })
       .where(r.ge(start, first), r.lt(start, last))
       .find({ package: pkg, path, start, value });
-  });
-
-  /**
-   * The walk's walk_literal_directed_pairs of the test's outcome processing
-   * (WalkLiteralDirectedPair).
-   */
-  const walkLiteralDirectedPairs = query(delivery).rule((r) => {
-    const roots = rootsIn(r);
-    const { package: pkg, path, start: first, end: last } = v(roots, "root");
-    const { start, source: pairSource, target } = v(fields.WalkLiteralDirectedPair, "walk");
-
-    return r
-      .match(roots, { end: last, package: pkg, path, start: first })
-      .match(fields.WalkLiteralDirectedPair, {
-        package: pkg,
-        path,
-        source: pairSource,
-        start,
-        target,
-      })
-      .where(r.ge(start, first), r.lt(start, last))
-      .find({ package: pkg, path, source: pairSource, start, target });
-  });
-
-  /**
-   * The walk's walk_literal_floats of the test's outcome processing (WalkLiteralFloat).
-   */
-  const walkLiteralFloats = query(delivery).rule((r) => {
-    const roots = rootsIn(r);
-    const { package: pkg, path, start: first, end: last } = v(roots, "root");
-    const { start, base, value } = v(fields.WalkLiteralFloat, "walk");
-
-    return r
-      .match(roots, { end: last, package: pkg, path, start: first })
-      .match(fields.WalkLiteralFloat, { base, package: pkg, path, start, value })
-      .where(r.ge(start, first), r.lt(start, last))
-      .find({ base, package: pkg, path, start, value });
-  });
-
-  /**
-   * The walk's walk_literal_integers of the test's outcome processing (WalkLiteralInteger).
-   */
-  const walkLiteralIntegers = query(delivery).rule((r) => {
-    const roots = rootsIn(r);
-    const { package: pkg, path, start: first, end: last } = v(roots, "root");
-    const { start, value } = v(fields.WalkLiteralInteger, "walk");
-
-    return r
-      .match(roots, { end: last, package: pkg, path, start: first })
-      .match(fields.WalkLiteralInteger, { package: pkg, path, start, value })
-      .where(r.ge(start, first), r.lt(start, last))
-      .find({ package: pkg, path, start, value });
-  });
-
-  /**
-   * The walk's walk_literal_pairs of the test's outcome processing (WalkLiteralPair).
-   */
-  const walkLiteralPairs = query(delivery).rule((r) => {
-    const roots = rootsIn(r);
-    const { package: pkg, path, start: first, end: last } = v(roots, "root");
-    const { start, greatest, least } = v(fields.WalkLiteralPair, "walk");
-
-    return r
-      .match(roots, { end: last, package: pkg, path, start: first })
-      .match(fields.WalkLiteralPair, { greatest, least, package: pkg, path, start })
-      .where(r.ge(start, first), r.lt(start, last))
-      .find({ greatest, least, package: pkg, path, start });
-  });
-
-  /**
-   * The walk's walk_literal_points of the test's outcome processing (WalkLiteralPoint).
-   */
-  const walkLiteralPoints = query(delivery).rule((r) => {
-    const roots = rootsIn(r);
-    const { package: pkg, path, start: first, end: last } = v(roots, "root");
-    const { start, x, y } = v(fields.WalkLiteralPoint, "walk");
-
-    return r
-      .match(roots, { end: last, package: pkg, path, start: first })
-      .match(fields.WalkLiteralPoint, { package: pkg, path, start, x, y })
-      .where(r.ge(start, first), r.lt(start, last))
-      .find({ package: pkg, path, start, x, y });
-  });
-
-  /**
-   * The walk's walk_literal_texts of the test's outcome processing (WalkLiteralText).
-   */
-  const walkLiteralTexts = query(delivery).rule((r) => {
-    const roots = rootsIn(r);
-    const { package: pkg, path, start: first, end: last } = v(roots, "root");
-    const { start, base, value } = v(fields.WalkLiteralText, "walk");
-
-    return r
-      .match(roots, { end: last, package: pkg, path, start: first })
-      .match(fields.WalkLiteralText, { base, package: pkg, path, start, value })
-      .where(r.ge(start, first), r.lt(start, last))
-      .find({ base, package: pkg, path, start, value });
   });
 
   /**
@@ -7138,102 +6513,18 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
   });
 
   /**
-   * Each base-typed value of their map entries and lookup tables of a text base type
-   * (DeclaredValueText).
+   * Each base-typed value of their map entries and lookup tables, its cell of its base type
+   * (DeclaredValue).
    */
-  const valueTexts = query(delivery).rule((r) => {
+  const declaredValues = query(delivery).rule((r) => {
     const documents = documentsIn(r);
     const { package: pkg, path } = v(documents, "document");
-    const { base, start, value } = v(fields.DeclaredValueText, "value");
+    const { start, value } = v(fields.DeclaredValue, "value");
 
     return r
       .match(documents, { package: pkg, path })
-      .match(fields.DeclaredValueText, { base, package: pkg, path, start, value })
-      .find({ base, package: pkg, path, start, value });
-  });
-
-  /**
-   * Each of an integer base type (DeclaredValueInteger).
-   */
-  const valueIntegers = query(delivery).rule((r) => {
-    const documents = documentsIn(r);
-    const { package: pkg, path } = v(documents, "document");
-    const { start, value } = v(fields.DeclaredValueInteger, "value");
-
-    return r
-      .match(documents, { package: pkg, path })
-      .match(fields.DeclaredValueInteger, { package: pkg, path, start, value })
+      .match(fields.DeclaredValue, { package: pkg, path, start, value })
       .find({ package: pkg, path, start, value });
-  });
-
-  /**
-   * Each of a float or duration base type (DeclaredValueFloat).
-   */
-  const valueFloats = query(delivery).rule((r) => {
-    const documents = documentsIn(r);
-    const { package: pkg, path } = v(documents, "document");
-    const { base, start, value } = v(fields.DeclaredValueFloat, "value");
-
-    return r
-      .match(documents, { package: pkg, path })
-      .match(fields.DeclaredValueFloat, { base, package: pkg, path, start, value })
-      .find({ base, package: pkg, path, start, value });
-  });
-
-  /**
-   * Each of the boolean base type (DeclaredValueBoolean).
-   */
-  const valueBooleans = query(delivery).rule((r) => {
-    const documents = documentsIn(r);
-    const { package: pkg, path } = v(documents, "document");
-    const { start, value } = v(fields.DeclaredValueBoolean, "value");
-
-    return r
-      .match(documents, { package: pkg, path })
-      .match(fields.DeclaredValueBoolean, { package: pkg, path, start, value })
-      .find({ package: pkg, path, start, value });
-  });
-
-  /**
-   * Each of the pair base type (DeclaredValuePair).
-   */
-  const valuePairs = query(delivery).rule((r) => {
-    const documents = documentsIn(r);
-    const { package: pkg, path } = v(documents, "document");
-    const { greatest, least, start } = v(fields.DeclaredValuePair, "value");
-
-    return r
-      .match(documents, { package: pkg, path })
-      .match(fields.DeclaredValuePair, { greatest, least, package: pkg, path, start })
-      .find({ greatest, least, package: pkg, path, start });
-  });
-
-  /**
-   * Each of the directed pair base type (DeclaredValueDirectedPair).
-   */
-  const valueDirectedPairs = query(delivery).rule((r) => {
-    const documents = documentsIn(r);
-    const { package: pkg, path } = v(documents, "document");
-    const { source, start, target } = v(fields.DeclaredValueDirectedPair, "value");
-
-    return r
-      .match(documents, { package: pkg, path })
-      .match(fields.DeclaredValueDirectedPair, { package: pkg, path, source, start, target })
-      .find({ package: pkg, path, source, start, target });
-  });
-
-  /**
-   * Each of the point base type (DeclaredValuePoint).
-   */
-  const valuePoints = query(delivery).rule((r) => {
-    const documents = documentsIn(r);
-    const { package: pkg, path } = v(documents, "document");
-    const { start, x, y } = v(fields.DeclaredValuePoint, "value");
-
-    return r
-      .match(documents, { package: pkg, path })
-      .match(fields.DeclaredValuePoint, { package: pkg, path, start, x, y })
-      .find({ package: pkg, path, start, x, y });
   });
 
   /**
@@ -7300,6 +6591,7 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
     declaration_attributes: declarationAttributes,
     declaration_texts: declarationTexts,
     declarations,
+    declared_values: declaredValues,
     interpolation_entries: interpolationEntries,
     kinds,
     lookups,
@@ -7307,13 +6599,6 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
     mappings,
     match_entries: matchEntries,
     programs: programNodes,
-    value_booleans: valueBooleans,
-    value_directed_pairs: valueDirectedPairs,
-    value_floats: valueFloats,
-    value_integers: valueIntegers,
-    value_pairs: valuePairs,
-    value_points: valuePoints,
-    value_texts: valueTexts,
     walk_areas: walkAreas,
     walk_categories: walkCategories,
     walk_coords: walkCoords,
@@ -7323,13 +6608,7 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
     walk_floats: walkFloats,
     walk_idents: walkIdents,
     walk_integers: walkIntegers,
-    walk_literal_booleans: walkLiteralBooleans,
-    walk_literal_directed_pairs: walkLiteralDirectedPairs,
-    walk_literal_floats: walkLiteralFloats,
-    walk_literal_integers: walkLiteralIntegers,
-    walk_literal_pairs: walkLiteralPairs,
-    walk_literal_points: walkLiteralPoints,
-    walk_literal_texts: walkLiteralTexts,
+    walk_literals: walkLiterals,
     walk_names: walkNames,
     walk_patterns: walkPatterns,
     walk_refs: walkRefs,
@@ -7983,10 +7262,9 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   });
 
   /**
-   * The walk's walk_literal_booleans of each run's program (WalkLiteralBoolean), by the run's
-   * document.
+   * The walk's walk_literals of each run's program (WalkLiteral), by the run's document.
    */
-  const walkLiteralBooleansOf = query(delivery).rule((r) => {
+  const walkLiteralsOf = query(delivery).rule((r) => {
     const boundTemplateRoots = boundTemplateRootsIn(r);
     const roots = boundTemplateRoots;
     const {
@@ -7997,159 +7275,13 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       start: first,
       end: last,
     } = v(roots, "root");
-    const { start, value } = v(fields.WalkLiteralBoolean, "walk");
+    const { start, value } = v(fields.WalkLiteral, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
-      .match(fields.WalkLiteralBoolean, { package: source, path: document, start, value })
+      .match(fields.WalkLiteral, { package: source, path: document, start, value })
       .where(r.ge(start, first), r.lt(start, last))
       .find({ package: pkg, path: item, start, value });
-  });
-
-  /**
-   * The walk's walk_literal_directed_pairs of each run's program (WalkLiteralDirectedPair), by the
-   * run's document.
-   */
-  const walkLiteralDirectedPairsOf = query(delivery).rule((r) => {
-    const boundTemplateRoots = boundTemplateRootsIn(r);
-    const roots = boundTemplateRoots;
-    const {
-      package: pkg,
-      path: item,
-      source,
-      document,
-      start: first,
-      end: last,
-    } = v(roots, "root");
-    const { start, source: pairSource, target } = v(fields.WalkLiteralDirectedPair, "walk");
-
-    return r
-      .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
-      .match(fields.WalkLiteralDirectedPair, {
-        package: source,
-        path: document,
-        source: pairSource,
-        start,
-        target,
-      })
-      .where(r.ge(start, first), r.lt(start, last))
-      .find({ package: pkg, path: item, source: pairSource, start, target });
-  });
-
-  /**
-   * The walk's walk_literal_floats of each run's program (WalkLiteralFloat), by the run's document.
-   */
-  const walkLiteralFloatsOf = query(delivery).rule((r) => {
-    const boundTemplateRoots = boundTemplateRootsIn(r);
-    const roots = boundTemplateRoots;
-    const {
-      package: pkg,
-      path: item,
-      source,
-      document,
-      start: first,
-      end: last,
-    } = v(roots, "root");
-    const { start, base, value } = v(fields.WalkLiteralFloat, "walk");
-
-    return r
-      .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
-      .match(fields.WalkLiteralFloat, { base, package: source, path: document, start, value })
-      .where(r.ge(start, first), r.lt(start, last))
-      .find({ base, package: pkg, path: item, start, value });
-  });
-
-  /**
-   * The walk's walk_literal_integers of each run's program (WalkLiteralInteger), by the run's
-   * document.
-   */
-  const walkLiteralIntegersOf = query(delivery).rule((r) => {
-    const boundTemplateRoots = boundTemplateRootsIn(r);
-    const roots = boundTemplateRoots;
-    const {
-      package: pkg,
-      path: item,
-      source,
-      document,
-      start: first,
-      end: last,
-    } = v(roots, "root");
-    const { start, value } = v(fields.WalkLiteralInteger, "walk");
-
-    return r
-      .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
-      .match(fields.WalkLiteralInteger, { package: source, path: document, start, value })
-      .where(r.ge(start, first), r.lt(start, last))
-      .find({ package: pkg, path: item, start, value });
-  });
-
-  /**
-   * The walk's walk_literal_pairs of each run's program (WalkLiteralPair), by the run's document.
-   */
-  const walkLiteralPairsOf = query(delivery).rule((r) => {
-    const boundTemplateRoots = boundTemplateRootsIn(r);
-    const roots = boundTemplateRoots;
-    const {
-      package: pkg,
-      path: item,
-      source,
-      document,
-      start: first,
-      end: last,
-    } = v(roots, "root");
-    const { start, greatest, least } = v(fields.WalkLiteralPair, "walk");
-
-    return r
-      .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
-      .match(fields.WalkLiteralPair, { greatest, least, package: source, path: document, start })
-      .where(r.ge(start, first), r.lt(start, last))
-      .find({ greatest, least, package: pkg, path: item, start });
-  });
-
-  /**
-   * The walk's walk_literal_points of each run's program (WalkLiteralPoint), by the run's document.
-   */
-  const walkLiteralPointsOf = query(delivery).rule((r) => {
-    const boundTemplateRoots = boundTemplateRootsIn(r);
-    const roots = boundTemplateRoots;
-    const {
-      package: pkg,
-      path: item,
-      source,
-      document,
-      start: first,
-      end: last,
-    } = v(roots, "root");
-    const { start, x, y } = v(fields.WalkLiteralPoint, "walk");
-
-    return r
-      .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
-      .match(fields.WalkLiteralPoint, { package: source, path: document, start, x, y })
-      .where(r.ge(start, first), r.lt(start, last))
-      .find({ package: pkg, path: item, start, x, y });
-  });
-
-  /**
-   * The walk's walk_literal_texts of each run's program (WalkLiteralText), by the run's document.
-   */
-  const walkLiteralTextsOf = query(delivery).rule((r) => {
-    const boundTemplateRoots = boundTemplateRootsIn(r);
-    const roots = boundTemplateRoots;
-    const {
-      package: pkg,
-      path: item,
-      source,
-      document,
-      start: first,
-      end: last,
-    } = v(roots, "root");
-    const { start, base, value } = v(fields.WalkLiteralText, "walk");
-
-    return r
-      .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
-      .match(fields.WalkLiteralText, { base, package: source, path: document, start, value })
-      .where(r.ge(start, first), r.lt(start, last))
-      .find({ base, package: pkg, path: item, start, value });
   });
 
   /**
@@ -8579,115 +7711,19 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   });
 
   /**
-   * Each map key, table entry's target and table's default of a text base type, typed
-   * (DeclaredValueText).
+   * Each map key, table entry's target and table's default, its cell of its base type
+   * (DeclaredValue).
    */
-  const valueTextsOf = query(delivery).rule((r) => {
+  const declaredValuesOf = query(delivery).rule((r) => {
     const boundTaken = boundTakenIn(r);
     const graded = boundTaken;
     const { package: pkg, path: item } = v(graded, "graded");
-    const { start, base, value } = v(fields.DeclaredValueText, "value");
+    const { start, value } = v(fields.DeclaredValue, "value");
 
     return r
       .match(graded, { package: pkg, path: item })
-      .match(fields.DeclaredValueText, { base, package: pkg, path: item, start, value })
-      .find({ base, package: pkg, path: item, start, value });
-  });
-
-  /**
-   * Each of an integer base type (DeclaredValueInteger).
-   */
-  const valueIntegersOf = query(delivery).rule((r) => {
-    const boundTaken = boundTakenIn(r);
-    const graded = boundTaken;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, value } = v(fields.DeclaredValueInteger, "value");
-
-    return r
-      .match(graded, { package: pkg, path: item })
-      .match(fields.DeclaredValueInteger, { package: pkg, path: item, start, value })
+      .match(fields.DeclaredValue, { package: pkg, path: item, start, value })
       .find({ package: pkg, path: item, start, value });
-  });
-
-  /**
-   * Each of a float or duration base type (DeclaredValueFloat).
-   */
-  const valueFloatsOf = query(delivery).rule((r) => {
-    const boundTaken = boundTakenIn(r);
-    const graded = boundTaken;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, base, value } = v(fields.DeclaredValueFloat, "value");
-
-    return r
-      .match(graded, { package: pkg, path: item })
-      .match(fields.DeclaredValueFloat, { base, package: pkg, path: item, start, value })
-      .find({ base, package: pkg, path: item, start, value });
-  });
-
-  /**
-   * Each of the boolean base type (DeclaredValueBoolean).
-   */
-  const valueBooleansOf = query(delivery).rule((r) => {
-    const boundTaken = boundTakenIn(r);
-    const graded = boundTaken;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, value } = v(fields.DeclaredValueBoolean, "value");
-
-    return r
-      .match(graded, { package: pkg, path: item })
-      .match(fields.DeclaredValueBoolean, { package: pkg, path: item, start, value })
-      .find({ package: pkg, path: item, start, value });
-  });
-
-  /**
-   * Each of the pair base type (DeclaredValuePair).
-   */
-  const valuePairsOf = query(delivery).rule((r) => {
-    const boundTaken = boundTakenIn(r);
-    const graded = boundTaken;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, least, greatest } = v(fields.DeclaredValuePair, "value");
-
-    return r
-      .match(graded, { package: pkg, path: item })
-      .match(fields.DeclaredValuePair, { greatest, least, package: pkg, path: item, start })
-      .find({ greatest, least, package: pkg, path: item, start });
-  });
-
-  /**
-   * Each of the directed pair base type (DeclaredValueDirectedPair).
-   */
-  const valueDirectedPairsOf = query(delivery).rule((r) => {
-    const boundTaken = boundTakenIn(r);
-    const graded = boundTaken;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, source, target } = v(fields.DeclaredValueDirectedPair, "value");
-
-    return r
-      .match(graded, { package: pkg, path: item })
-      .match(fields.DeclaredValueDirectedPair, {
-        package: pkg,
-        path: item,
-        source,
-        start,
-        target,
-      })
-      .find({ package: pkg, path: item, source, start, target });
-  });
-
-  /**
-   * Each of the point base type (DeclaredValuePoint).
-   */
-  const valuePointsOf = query(delivery).rule((r) => {
-    const boundTaken = boundTakenIn(r);
-    const graded = boundTaken;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, x, y } = v(fields.DeclaredValuePoint, "value");
-
-    return r
-      .match(graded, { package: pkg, path: item })
-      .match(fields.DeclaredValuePoint, { package: pkg, path: item, start, x, y })
-      .find({ package: pkg, path: item, start, x, y });
   });
 
   /**
@@ -9493,6 +8529,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     declaration_attributes: declarationAttributesOf,
     declaration_texts: declarationTextsOf,
     declarations: declarationNodesOf,
+    declared_values: declaredValuesOf,
     evaluations: evaluationsOf,
     fields: recordsOf,
     human_feedbacks: humanFeedbacksOf,
@@ -9513,13 +8550,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     table_entries: tableEntriesOf,
     table_values: tableValuesOf,
     taken: takenOf,
-    value_booleans: valueBooleansOf,
-    value_directed_pairs: valueDirectedPairsOf,
-    value_floats: valueFloatsOf,
-    value_integers: valueIntegersOf,
-    value_pairs: valuePairsOf,
-    value_points: valuePointsOf,
-    value_texts: valueTextsOf,
     vars: varsOf,
     walk_areas: walkAreasOf,
     walk_categories: walkCategoriesOf,
@@ -9530,13 +8560,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     walk_floats: walkFloatsOf,
     walk_idents: walkIdentsOf,
     walk_integers: walkIntegersOf,
-    walk_literal_booleans: walkLiteralBooleansOf,
-    walk_literal_directed_pairs: walkLiteralDirectedPairsOf,
-    walk_literal_floats: walkLiteralFloatsOf,
-    walk_literal_integers: walkLiteralIntegersOf,
-    walk_literal_pairs: walkLiteralPairsOf,
-    walk_literal_points: walkLiteralPointsOf,
-    walk_literal_texts: walkLiteralTextsOf,
+    walk_literals: walkLiteralsOf,
     walk_names: walkNamesOf,
     walk_patterns: walkPatternsOf,
     walk_refs: walkRefsOf,
@@ -9600,6 +8624,7 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
       declaration_attributes: args.declaration_attributes.bind(bySession(r)),
       declaration_texts: args.declaration_texts.bind(bySession(r)),
       declarations: args.declarations.bind(bySession(r)),
+      declared_values: args.declared_values.bind(bySession(r)),
       fields: args.fields.bind(bySession(r)),
       interpolation_entries: args.interpolation_entries.bind(bySession(r)),
       kinds: args.kinds.bind(bySession(r)),
@@ -9616,13 +8641,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
       table_bindings: args.table_bindings,
       table_entries: args.table_entries,
       table_values: args.table_values,
-      value_booleans: args.value_booleans.bind(bySession(r)),
-      value_directed_pairs: args.value_directed_pairs.bind(bySession(r)),
-      value_floats: args.value_floats.bind(bySession(r)),
-      value_integers: args.value_integers.bind(bySession(r)),
-      value_pairs: args.value_pairs.bind(bySession(r)),
-      value_points: args.value_points.bind(bySession(r)),
-      value_texts: args.value_texts.bind(bySession(r)),
       vars: args.vars.bind(bySession(r)),
       walk_areas: args.walk_areas.bind(bySession(r)),
       walk_categories: args.walk_categories.bind(bySession(r)),
@@ -9633,13 +8651,7 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
       walk_floats: args.walk_floats.bind(bySession(r)),
       walk_idents: args.walk_idents.bind(bySession(r)),
       walk_integers: args.walk_integers.bind(bySession(r)),
-      walk_literal_booleans: args.walk_literal_booleans.bind(bySession(r)),
-      walk_literal_directed_pairs: args.walk_literal_directed_pairs.bind(bySession(r)),
-      walk_literal_floats: args.walk_literal_floats.bind(bySession(r)),
-      walk_literal_integers: args.walk_literal_integers.bind(bySession(r)),
-      walk_literal_pairs: args.walk_literal_pairs.bind(bySession(r)),
-      walk_literal_points: args.walk_literal_points.bind(bySession(r)),
-      walk_literal_texts: args.walk_literal_texts.bind(bySession(r)),
+      walk_literals: args.walk_literals.bind(bySession(r)),
       walk_names: args.walk_names.bind(bySession(r)),
       walk_patterns: args.walk_patterns.bind(bySession(r)),
       walk_refs: args.walk_refs.bind(bySession(r)),
@@ -10328,65 +9340,12 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
       value: Type.literal(DocWalkInteger.fields.value, 0n),
     }),
   );
-  const noWalkLiteralBooleans = query(delivery).rule((r) =>
+  const noWalkLiterals = query(delivery).rule((r) =>
     r.where(r.or()).find({
-      package: Type.literal(DocWalkLiteralBoolean.fields.package, ""),
-      path: Type.literal(DocWalkLiteralBoolean.fields.path, ""),
-      start: Type.literal(DocWalkLiteralBoolean.fields.start, 0n),
-      value: Type.literal(DocWalkLiteralBoolean.fields.value, false),
-    }),
-  );
-  const noWalkLiteralDirectedPairs = query(delivery).rule((r) =>
-    r.where(r.or()).find({
-      package: Type.literal(DocWalkLiteralDirectedPair.fields.package, ""),
-      path: Type.literal(DocWalkLiteralDirectedPair.fields.path, ""),
-      source: Type.literal(DocWalkLiteralDirectedPair.fields.source, ""),
-      start: Type.literal(DocWalkLiteralDirectedPair.fields.start, 0n),
-      target: Type.literal(DocWalkLiteralDirectedPair.fields.target, ""),
-    }),
-  );
-  const noWalkLiteralFloats = query(delivery).rule((r) =>
-    r.where(r.or()).find({
-      base: Type.literal(DocWalkLiteralFloat.fields.base, "float"),
-      package: Type.literal(DocWalkLiteralFloat.fields.package, ""),
-      path: Type.literal(DocWalkLiteralFloat.fields.path, ""),
-      start: Type.literal(DocWalkLiteralFloat.fields.start, 0n),
-      value: Type.literal(DocWalkLiteralFloat.fields.value, 0),
-    }),
-  );
-  const noWalkLiteralIntegers = query(delivery).rule((r) =>
-    r.where(r.or()).find({
-      package: Type.literal(DocWalkLiteralInteger.fields.package, ""),
-      path: Type.literal(DocWalkLiteralInteger.fields.path, ""),
-      start: Type.literal(DocWalkLiteralInteger.fields.start, 0n),
-      value: Type.literal(DocWalkLiteralInteger.fields.value, 0n),
-    }),
-  );
-  const noWalkLiteralPairs = query(delivery).rule((r) =>
-    r.where(r.or()).find({
-      greatest: Type.literal(DocWalkLiteralPair.fields.greatest, ""),
-      least: Type.literal(DocWalkLiteralPair.fields.least, ""),
-      package: Type.literal(DocWalkLiteralPair.fields.package, ""),
-      path: Type.literal(DocWalkLiteralPair.fields.path, ""),
-      start: Type.literal(DocWalkLiteralPair.fields.start, 0n),
-    }),
-  );
-  const noWalkLiteralPoints = query(delivery).rule((r) =>
-    r.where(r.or()).find({
-      package: Type.literal(DocWalkLiteralPoint.fields.package, ""),
-      path: Type.literal(DocWalkLiteralPoint.fields.path, ""),
-      start: Type.literal(DocWalkLiteralPoint.fields.start, 0n),
-      x: Type.literal(DocWalkLiteralPoint.fields.x, 0n),
-      y: Type.literal(DocWalkLiteralPoint.fields.y, 0n),
-    }),
-  );
-  const noWalkLiteralTexts = query(delivery).rule((r) =>
-    r.where(r.or()).find({
-      base: Type.literal(DocWalkLiteralText.fields.base, "string"),
-      package: Type.literal(DocWalkLiteralText.fields.package, ""),
-      path: Type.literal(DocWalkLiteralText.fields.path, ""),
-      start: Type.literal(DocWalkLiteralText.fields.start, 0n),
-      value: Type.literal(DocWalkLiteralText.fields.value, "-"),
+      package: Type.literal(DocWalkLiteral.fields.package, ""),
+      path: Type.literal(DocWalkLiteral.fields.path, ""),
+      start: Type.literal(DocWalkLiteral.fields.start, 0n),
+      value: QtiValue.make("boolean", { value: false }),
     }),
   );
   const noWalkNames = query(delivery).rule((r) =>
@@ -10858,6 +9817,7 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
       declaration_attributes: args.declaration_attributes.bind(bySession(r)),
       declaration_texts: args.declaration_texts.bind(bySession(r)),
       declarations: args.declarations.bind(bySession(r)),
+      declared_values: args.declared_values.bind(bySession(r)),
       evaluations: noEvaluations,
       fields: args.fields.bind(bySession(r)),
       human_feedbacks: noHumanFeedbacks,
@@ -10877,13 +9837,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
       table_bindings: args.table_bindings,
       table_entries: args.table_entries,
       table_values: args.table_values,
-      value_booleans: args.value_booleans.bind(bySession(r)),
-      value_directed_pairs: args.value_directed_pairs.bind(bySession(r)),
-      value_floats: args.value_floats.bind(bySession(r)),
-      value_integers: args.value_integers.bind(bySession(r)),
-      value_pairs: args.value_pairs.bind(bySession(r)),
-      value_points: args.value_points.bind(bySession(r)),
-      value_texts: args.value_texts.bind(bySession(r)),
       vars: startVarsOf.bind(bySession(r)),
       walk_areas: noWalkAreas,
       walk_categories: noWalkCategories,
@@ -10894,13 +9847,7 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
       walk_floats: noWalkFloats,
       walk_idents: noWalkIdents,
       walk_integers: noWalkIntegers,
-      walk_literal_booleans: noWalkLiteralBooleans,
-      walk_literal_directed_pairs: noWalkLiteralDirectedPairs,
-      walk_literal_floats: noWalkLiteralFloats,
-      walk_literal_integers: noWalkLiteralIntegers,
-      walk_literal_pairs: noWalkLiteralPairs,
-      walk_literal_points: noWalkLiteralPoints,
-      walk_literal_texts: noWalkLiteralTexts,
+      walk_literals: noWalkLiterals,
       walk_names: noWalkNames,
       walk_patterns: noWalkPatterns,
       walk_refs: noWalkRefs,

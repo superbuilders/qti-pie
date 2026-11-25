@@ -314,7 +314,8 @@ const SESSION_EMPTIES = [
 
 /**
  * Every empty argument of the start run: the session's evaluations and people's values, which a
- * start has none of, and the walk's inputs, a start running no program.
+ * start has none of, and the walk's inputs, a start running no program. Each empty column is a
+ * literal of its heading's type, but a cell's, which no literal spells: its make (`QtiValue.make`).
  */
 const START_EMPTIES = [...SESSION_EMPTIES, ...walkEmpties()];
 
@@ -515,8 +516,10 @@ const startWrite = (binds: readonly string[]) => {
   ].join(",\n");
   const empties = START_EMPTIES.map(([name, heading, columns]) => {
     const literals = columns
-      .map(
-        ([column, literal]) => `${column}: Type.literal(${heading}.fields.${column}, ${literal})`,
+      .map(([column, literal]) =>
+        literal.startsWith("QtiValue.")
+          ? `${column}: ${literal}`
+          : `${column}: Type.literal(${heading}.fields.${column}, ${literal})`,
       )
       .join(", ");
 
