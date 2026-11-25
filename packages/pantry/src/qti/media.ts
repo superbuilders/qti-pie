@@ -239,22 +239,22 @@ const namedMedia = query(QtiMediaPolicy)
  * reads an extension. A path of any length is read so, by text comparisons alone, with no pattern
  * or length its size could outgrow.
  *
+ * GRIZZLE-PENDING: a boolean term as a predicate; until then each `Text.endsWith` is compared with
+ * `true` or `false`.
+ *
  * @see {@link https://nodejs.org/api/path.html#pathextnamepath | Node.js, path.extname}
  */
 const listedMedia = query(QtiMediaPolicy).rule((r) => {
   const { package: pkg, path } = v(Media, "media");
   const { segmentSuffix, suffix, type } = v(policySuffixes, "policy");
 
-  return (
-    r
-      .match(Media, { package: pkg, path })
-      .match(policySuffixes, { segmentSuffix, suffix, type })
-      // GRIZZLE-PENDING: a boolean term as a predicate
-      .where(Logic.eq(Text.endsWith(Text.lowerAscii(path), suffix), true))
-      .where(Logic.eq(Text.endsWith(Text.lowerAscii(path), segmentSuffix), false))
-      .where(r.ne(Text.lowerAscii(path), suffix))
-      .find({ package: pkg, path, type })
-  );
+  return r
+    .match(Media, { package: pkg, path })
+    .match(policySuffixes, { segmentSuffix, suffix, type })
+    .where(Logic.eq(Text.endsWith(Text.lowerAscii(path), suffix), true))
+    .where(Logic.eq(Text.endsWith(Text.lowerAscii(path), segmentSuffix), false))
+    .where(r.ne(Text.lowerAscii(path), suffix))
+    .find({ package: pkg, path, type });
 });
 
 /**
