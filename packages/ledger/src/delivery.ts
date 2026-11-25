@@ -215,6 +215,7 @@ export const deliveryOf = (ledger: LedgerLevel) => {
     MaxAttempts,
     MaxTime,
     MemberPlace,
+    NavigationMode,
     Node,
     ResponseSnapshot,
     SectionShuffle,
@@ -1159,7 +1160,7 @@ export const deliveryOf = (ledger: LedgerLevel) => {
       return r
         .match(TestSession, { child, package: pkg, path, stage })
         .match(TestRoot, { package: pkg, path })
-        .match(TestPart, { navigation: "linear", package: pkg, path })
+        .match(TestPart, { navigation: NavigationMode.handle("linear"), package: pkg, path })
         .match(TestPresented, { at: earlier.at, child, package: pkg, path: earlier.path, stage })
         .match(TestPresented, { at: later.at, child, package: pkg, path: later.path, stage })
         .match(MemberPlace, { child, package: pkg, path: earlier.path, place: from.place, stage })
