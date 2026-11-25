@@ -85,7 +85,6 @@ const read = (file: string): string => readFileSync(path.join(machineDirectory, 
 const typeFiles = [
   "machine-types.sql",
   "boundary.sql",
-  "test-outcome-boundary.sql",
   "credit.sql",
   "document-types.sql",
   "document.sql",
@@ -106,7 +105,6 @@ const functionFiles = [
   "machine-eval.sql",
   "test-outcome.sql",
   "boundary.sql",
-  "test-outcome-boundary.sql",
   "credit.sql",
   "document.sql",
   "test-document.sql",
@@ -161,7 +159,6 @@ const tokens = new Map([
   ["math_token.kind", "MathTokenKind"],
   ["math_node.kind", "MathNodeKind"],
   ["member_var.kind", "VariableKind"],
-  ["in_member_var.kind", "VariableKind"],
   ["member_bound.bound", "BoundKind"],
   ["p_filter.filter", "CategoryFilter"],
   ["p_category.filter", "CategoryFilter"],
@@ -194,30 +191,11 @@ const tokens = new Map([
   ["test_member_bound.bound", "BoundKind"],
   ["doc_var.identifier", "QtiIdentifier"],
   ["doc_base.identifier", "QtiIdentifier"],
-  ["doc_text.identifier", "QtiIdentifier"],
-  ["doc_integer.identifier", "QtiIdentifier"],
-  ["doc_float.identifier", "QtiIdentifier"],
-  ["doc_boolean.identifier", "QtiIdentifier"],
-  ["doc_pair.identifier", "QtiIdentifier"],
-  ["doc_directed_pair.identifier", "QtiIdentifier"],
-  ["doc_point.identifier", "QtiIdentifier"],
-  ["doc_file.identifier", "QtiIdentifier"],
-  ["doc_field_text.identifier", "QtiIdentifier"],
-  ["doc_field_integer.identifier", "QtiIdentifier"],
-  ["doc_field_float.identifier", "QtiIdentifier"],
-  ["doc_field_boolean.identifier", "QtiIdentifier"],
-  ["doc_field_pair.identifier", "QtiIdentifier"],
-  ["doc_field_directed_pair.identifier", "QtiIdentifier"],
-  ["doc_field_point.identifier", "QtiIdentifier"],
-  ["doc_field_file.identifier", "QtiIdentifier"],
-  ["mark_text.identifier", "QtiIdentifier"],
-  ["mark_integer.identifier", "QtiIdentifier"],
-  ["mark_float.identifier", "QtiIdentifier"],
-  ["mark_boolean.identifier", "QtiIdentifier"],
-  ["mark_pair.identifier", "QtiIdentifier"],
-  ["mark_directed_pair.identifier", "QtiIdentifier"],
-  ["mark_point.identifier", "QtiIdentifier"],
-  ["mark_file.identifier", "QtiIdentifier"],
+  ["doc_single.identifier", "QtiIdentifier"],
+  ["doc_multiple.identifier", "QtiIdentifier"],
+  ["doc_placed.identifier", "QtiIdentifier"],
+  ["doc_field.identifier", "QtiIdentifier"],
+  ["value_mark.identifier", "QtiIdentifier"],
   ["mark", "AnswerMark"],
   ["body_attribute.name", "AdmittedAttribute"],
   ["admission_reason.response", "QtiIdentifier"],
@@ -225,23 +203,10 @@ const tokens = new Map([
   ["admission_count.name", "AdmissionCountName"],
   ["admission_number.name", "AdmissionNumberName"],
   ["admission_hidden.response", "QtiIdentifier"],
-  // A text single's value: s_text refuses the empty text, which QTI reads as NULL (info, isNull), so every heading
-  // that carries one states it non-empty, as the ledger's leaves do.
-  ["out_text.value", "someText"],
-  ["out_field_text.value", "someText"],
-  ["in_text.value", "someText"],
-  ["in_field_text.value", "someText"],
-  ["in_member_text.value", "someText"],
-  ["in_member_field_text.value", "someText"],
-  ["doc_text.value", "someText"],
-  ["doc_field_text.value", "someText"],
+  // A text value's value: s_text refuses the empty text, which QTI reads as NULL (info, isNull), so every heading that
+  // carries one states it non-empty, as the cell's text arms do.
   ["doc_value_text.value", "someText"],
-  // A file's name: every file the machine holds is a stored row's, and a stored file is named (FileName).
-  ["doc_file.name", "someText"],
-  ["doc_field_file.name", "someText"],
-  ["mark_file.name", "someText"],
   ["doc_walk_literal_text.value", "someText"],
-  ["mark_text.value", "someText"],
 ]);
 
 /**
@@ -608,6 +573,13 @@ const rowTypes = (typesSql: string): RowType[] =>
   });
 
 /**
+ * The SQL type that names the cell, one single of a QTI value (`#ledger/scalars.ts` QtiValue): a
+ * field, argument or result of it is the variant's descriptor, which grizzle installs as its
+ * domain.
+ */
+const cellType = "p3.qti_value";
+
+/**
  * How FNROWS spells what FNTERMS lacks; settled when FNROWS A, B and C land.
  */
 const spelling = {
@@ -661,6 +633,10 @@ const scalar = (t: string): string => {
  */
 const fieldOf = (heading: string, field: string, sql: string): string => {
   const t = sql.replace(/ collate pg_catalog\.pg_c_utf8/u, "").trim();
+  if (t === cellType) {
+    return "QtiValue";
+  }
+
   const arr = /^p3\.(?<heading>\w+)\[\]$/u.exec(t);
   if (arr !== null) {
     return spelling.rowsField(pascal(arr.groups?.["heading"] ?? ""));
@@ -680,7 +656,13 @@ const fieldOf = (heading: string, field: string, sql: string): string => {
     return tokens.get(`${heading}.${field}`) ?? tokens.get(field) ?? "anyText";
   }
 
-  if (t === "bigint" && ["place", "start", "end", "parent"].includes(field)) {
+  // A place, a node's bounds, and a multiple's count of one distinct value (the ledger's natural
+  // `count`, at least one): naturals as the ledger holds them, so a statement passes them as they are.
+  if (
+    t === "bigint" &&
+    (["place", "start", "end", "parent"].includes(field) ||
+      (heading === "doc_multiple" && field === "count"))
+  ) {
     return "natural";
   }
 
@@ -719,7 +701,6 @@ const paramTokens = new Map([
   ["math_flat.op_kind", "MathNodeKind"],
   ["math_rational.kind", "MathNodeKind"],
   ["math_value.op", "MathOperator"],
-  ["member_vars_of.h", "Holds"],
   ["outcome_bounds.kind", "ProcessingKind"],
   ["rounded.mode", "RoundingMode"],
   ["s_float.base", "BaseType"],
@@ -743,6 +724,10 @@ const naturalParams = new Set(["copies.count", "response_label.attempts"]);
  */
 const sigType = (sql: string, at: string): string => {
   const t = sql.trim();
+  if (t === cellType) {
+    return "QtiValue";
+  }
+
   const [, param] = at.split(".");
   if (param !== undefined) {
     const keyed = sittingKey.get(`${param}.${t}`);
@@ -875,24 +860,94 @@ const schemaNamed = (body: string): string[] =>
   ].map((x) => x.groups?.["name"] ?? "");
 
 /**
- * A placeholder of a row type in a typed body.
+ * The end of a placeholder that opens at `at` (its `${`), past its closing brace: the braces of an
+ * object literal inside it, and any text inside a double-quoted string of it, read through.
+ *
+ * @param body The text.
+ * @param at The index of the placeholder's `$`.
+ * @returns The index just past its closing `}`.
  */
-const placeholder = /\$\{(?<heading>\w+)\}/gu;
+const placeholderEnd = (body: string, at: number): number => {
+  let depth = 0;
+  let inString = false;
+  for (let i = at + 1; i < body.length; i += 1) {
+    const c = body.charAt(i);
+    if (inString) {
+      inString = c !== '"';
+    } else if (c === '"') {
+      inString = true;
+    } else if (c === "{") {
+      depth += 1;
+    } else if (c === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        return i + 1;
+      }
+    }
+  }
+
+  throw new Error(`an unclosed placeholder at ${at}: ${body.slice(at, at + 60)}`);
+};
+
+/**
+ * How a spelling of the cell in a typed body opens: `${QtiValue.code(`, `${QtiValue.attribute(`
+ * and `${QtiValue.of(`, VALUECELL's fn.body spellings.
+ */
+const cellOpeners = ["code", "attribute", "of"].map((reader) => `\${QtiValue.${reader}(`);
+
+/**
+ * Whether a spelling of the cell opens at `at` in a typed body (see {@link cellOpeners}).
+ *
+ * @param body The typed body.
+ * @param at The index of a `$`.
+ * @returns Whether one opens there.
+ */
+const opensCell = (body: string, at: number): boolean =>
+  cellOpeners.some((opener) => body.startsWith(opener, at));
+
+/**
+ * A body's runs between its placeholders and the placeholders themselves, in order: a row type a
+ * typed body names (`${Heading}`) or a spelling of the cell (`${QtiValue.code(…)}`,
+ * `${QtiValue.attribute(…)}`, `${QtiValue.of(…)}`, VALUECELL's fn.body spellings), each a
+ * placeholder's whole text.
+ *
+ * @param body A typed body.
+ * @returns Its parts, a run then a placeholder, alternately, beginning and ending with a run.
+ */
+const bodyParts = (body: string): string[] => {
+  const parts: string[] = [];
+  let run = 0;
+  let i = body.indexOf("${");
+  while (i !== -1) {
+    const heading = /^\$\{\w+\}/u.exec(body.slice(i));
+    const cell = opensCell(body, i);
+    if (heading !== null || cell) {
+      const end = heading === null ? placeholderEnd(body, i) : i + heading[0].length;
+      parts.push(body.slice(run, i), body.slice(i, end));
+      run = end;
+      i = body.indexOf("${", end);
+    } else {
+      i = body.indexOf("${", i + 2);
+    }
+  }
+  parts.push(body.slice(run));
+
+  return parts;
+};
 
 /**
  * A body as the text of an fn.body template, which grizzle reads cooked: every backslash, backtick
  * and `${` of the SQL escaped, so the template reads back the SQL byte for byte, and each row type
- * it names a placeholder.
+ * it names and each spelling of the cell a placeholder.
  *
  * @param body A typed body.
  * @returns The template's text.
  */
 const raw = (body: string): string =>
-  body
-    .split(placeholder)
+  bodyParts(body)
     .map((part, i) =>
       i % 2 === 1
-        ? `\${${part}}`
+        ? part
         : part.replaceAll("\\", "\\\\").replaceAll("`", "\\`").replaceAll("${", "\\${"),
     )
     .join("");
@@ -943,7 +998,7 @@ export const machineModules = (): MachineModules => {
     `import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts"`,
     `import { CreditKind } from "#ledger/credit.ts"`,
     `import { anyText, LearnerId, someText } from "#ledger/keys.ts"`,
-    `import { QtiInteger } from "#ledger/scalars.ts"`,
+    `import { QtiInteger, QtiValue } from "#ledger/scalars.ts"`,
     ``,
     `/** A number's exact value, a float's rational one among them: a signature's numeric, which no typmod bounds. */
 const exactNumber = pg.numeric

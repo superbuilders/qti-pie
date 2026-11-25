@@ -21,7 +21,7 @@ import { admissionCodes } from "@qti-pie/plate/admission-codes";
 import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
 import { CreditKind } from "#ledger/credit.ts";
 import { anyText, LearnerId, someText } from "#ledger/keys.ts";
-import { QtiInteger } from "#ledger/scalars.ts";
+import { QtiInteger, QtiValue } from "#ledger/scalars.ts";
 
 /**
  * A number's exact value, a float's rational one among them: a signature's numeric, which no typmod
@@ -821,137 +821,6 @@ export const Edge = rows({
   y2: pg["double precision"],
 });
 
-export const OutText = rows({
-  base: BaseType,
-  identifier: anyText,
-  place: pg.integer,
-  value: someText,
-});
-
-export const OutInteger = rows({
-  identifier: anyText,
-  place: pg.integer,
-  value: QtiInteger,
-});
-
-export const OutFloat = rows({
-  base: BaseType,
-  identifier: anyText,
-  place: pg.integer,
-  value: pg["double precision"],
-});
-
-export const OutBoolean = rows({
-  identifier: anyText,
-  place: pg.integer,
-  value: pg.boolean,
-});
-
-export const OutPair = rows({
-  greatest: anyText,
-  identifier: anyText,
-  least: anyText,
-  place: pg.integer,
-});
-
-export const OutDirectedPair = rows({
-  identifier: anyText,
-  place: pg.integer,
-  source: anyText,
-  target: anyText,
-});
-
-export const OutPoint = rows({
-  identifier: anyText,
-  place: pg.integer,
-  x: QtiInteger,
-  y: QtiInteger,
-});
-
-export const OutFile = rows({
-  content_type: anyText,
-  digest: sha256,
-  identifier: anyText,
-  name: anyText,
-  place: pg.integer,
-});
-
-export const OutFieldText = rows({
-  base: BaseType,
-  field: anyText,
-  identifier: anyText,
-  value: someText,
-});
-
-export const OutFieldInteger = rows({
-  field: anyText,
-  identifier: anyText,
-  value: QtiInteger,
-});
-
-export const OutFieldFloat = rows({
-  base: BaseType,
-  field: anyText,
-  identifier: anyText,
-  value: pg["double precision"],
-});
-
-export const OutFieldBoolean = rows({
-  field: anyText,
-  identifier: anyText,
-  value: pg.boolean,
-});
-
-export const OutFieldPair = rows({
-  field: anyText,
-  greatest: anyText,
-  identifier: anyText,
-  least: anyText,
-});
-
-export const OutFieldDirectedPair = rows({
-  field: anyText,
-  identifier: anyText,
-  source: anyText,
-  target: anyText,
-});
-
-export const OutFieldPoint = rows({
-  field: anyText,
-  identifier: anyText,
-  x: QtiInteger,
-  y: QtiInteger,
-});
-
-export const OutFieldFile = rows({
-  content_type: anyText,
-  digest: sha256,
-  field: anyText,
-  identifier: anyText,
-  name: anyText,
-});
-
-export const OutValues = rows({
-  booleans: OutBoolean,
-  directed_pairs: OutDirectedPair,
-  drawn: pg.integer,
-  field_booleans: OutFieldBoolean,
-  field_directed_pairs: OutFieldDirectedPair,
-  field_files: OutFieldFile,
-  field_floats: OutFieldFloat,
-  field_integers: OutFieldInteger,
-  field_pairs: OutFieldPair,
-  field_points: OutFieldPoint,
-  field_texts: OutFieldText,
-  files: OutFile,
-  floats: OutFloat,
-  flow: Flow,
-  integers: OutInteger,
-  pairs: OutPair,
-  points: OutPoint,
-  texts: OutText,
-});
-
 export const InVar = rows({
   card: Cardinality,
   holds: Holds,
@@ -963,328 +832,25 @@ export const InBase = rows({
   identifier: anyText,
 });
 
-export const InText = rows({
-  base: BaseType,
+export const InPlaced = rows({
   holds: Holds,
   identifier: anyText,
   place: pg.integer,
-  value: someText,
+  value: QtiValue,
 });
 
-export const InInteger = rows({
-  holds: Holds,
-  identifier: anyText,
-  place: pg.integer,
-  value: QtiInteger,
-});
-
-export const InFloat = rows({
-  base: BaseType,
-  holds: Holds,
-  identifier: anyText,
-  place: pg.integer,
-  value: pg["double precision"],
-});
-
-export const InBoolean = rows({
-  holds: Holds,
-  identifier: anyText,
-  place: pg.integer,
-  value: pg.boolean,
-});
-
-export const InPair = rows({
-  greatest: anyText,
-  holds: Holds,
-  identifier: anyText,
-  least: anyText,
-  place: pg.integer,
-});
-
-export const InDirectedPair = rows({
-  holds: Holds,
-  identifier: anyText,
-  place: pg.integer,
-  source: anyText,
-  target: anyText,
-});
-
-export const InPoint = rows({
-  holds: Holds,
-  identifier: anyText,
-  place: pg.integer,
-  x: QtiInteger,
-  y: QtiInteger,
-});
-
-export const InFile = rows({
-  content_type: anyText,
-  digest: sha256,
-  holds: Holds,
-  identifier: anyText,
-  name: anyText,
-  place: pg.integer,
-});
-
-export const InFieldText = rows({
-  base: BaseType,
+export const InFielded = rows({
   field: anyText,
   holds: Holds,
   identifier: anyText,
-  value: someText,
-});
-
-export const InFieldInteger = rows({
-  field: anyText,
-  holds: Holds,
-  identifier: anyText,
-  value: QtiInteger,
-});
-
-export const InFieldFloat = rows({
-  base: BaseType,
-  field: anyText,
-  holds: Holds,
-  identifier: anyText,
-  value: pg["double precision"],
-});
-
-export const InFieldBoolean = rows({
-  field: anyText,
-  holds: Holds,
-  identifier: anyText,
-  value: pg.boolean,
-});
-
-export const InFieldPair = rows({
-  field: anyText,
-  greatest: anyText,
-  holds: Holds,
-  identifier: anyText,
-  least: anyText,
-});
-
-export const InFieldDirectedPair = rows({
-  field: anyText,
-  holds: Holds,
-  identifier: anyText,
-  source: anyText,
-  target: anyText,
-});
-
-export const InFieldPoint = rows({
-  field: anyText,
-  holds: Holds,
-  identifier: anyText,
-  x: QtiInteger,
-  y: QtiInteger,
-});
-
-export const InFieldFile = rows({
-  content_type: anyText,
-  digest: sha256,
-  field: anyText,
-  holds: Holds,
-  identifier: anyText,
-  name: anyText,
+  value: QtiValue,
 });
 
 export const InValues = rows({
   bases: InBase,
-  booleans: InBoolean,
-  directed_pairs: InDirectedPair,
-  field_booleans: InFieldBoolean,
-  field_directed_pairs: InFieldDirectedPair,
-  field_files: InFieldFile,
-  field_floats: InFieldFloat,
-  field_integers: InFieldInteger,
-  field_pairs: InFieldPair,
-  field_points: InFieldPoint,
-  field_texts: InFieldText,
-  files: InFile,
-  floats: InFloat,
-  integers: InInteger,
-  pairs: InPair,
-  points: InPoint,
-  texts: InText,
+  fields: InFielded,
+  placed: InPlaced,
   vars: InVar,
-});
-
-export const InMemberVar = rows({
-  card: Cardinality,
-  holds: Holds,
-  identifier: anyText,
-  kind: VariableKind,
-  ref: anyText,
-});
-
-export const InMemberBase = rows({
-  base: BaseType,
-  identifier: anyText,
-  ref: anyText,
-});
-
-export const InMemberText = rows({
-  base: BaseType,
-  holds: Holds,
-  identifier: anyText,
-  place: pg.integer,
-  ref: anyText,
-  value: someText,
-});
-
-export const InMemberInteger = rows({
-  holds: Holds,
-  identifier: anyText,
-  place: pg.integer,
-  ref: anyText,
-  value: QtiInteger,
-});
-
-export const InMemberFloat = rows({
-  base: BaseType,
-  holds: Holds,
-  identifier: anyText,
-  place: pg.integer,
-  ref: anyText,
-  value: pg["double precision"],
-});
-
-export const InMemberBoolean = rows({
-  holds: Holds,
-  identifier: anyText,
-  place: pg.integer,
-  ref: anyText,
-  value: pg.boolean,
-});
-
-export const InMemberPair = rows({
-  greatest: anyText,
-  holds: Holds,
-  identifier: anyText,
-  least: anyText,
-  place: pg.integer,
-  ref: anyText,
-});
-
-export const InMemberDirectedPair = rows({
-  holds: Holds,
-  identifier: anyText,
-  place: pg.integer,
-  ref: anyText,
-  source: anyText,
-  target: anyText,
-});
-
-export const InMemberPoint = rows({
-  holds: Holds,
-  identifier: anyText,
-  place: pg.integer,
-  ref: anyText,
-  x: QtiInteger,
-  y: QtiInteger,
-});
-
-export const InMemberFile = rows({
-  content_type: anyText,
-  digest: sha256,
-  holds: Holds,
-  identifier: anyText,
-  name: anyText,
-  place: pg.integer,
-  ref: anyText,
-});
-
-export const InMemberFieldText = rows({
-  base: BaseType,
-  field: anyText,
-  holds: Holds,
-  identifier: anyText,
-  ref: anyText,
-  value: someText,
-});
-
-export const InMemberFieldInteger = rows({
-  field: anyText,
-  holds: Holds,
-  identifier: anyText,
-  ref: anyText,
-  value: QtiInteger,
-});
-
-export const InMemberFieldFloat = rows({
-  base: BaseType,
-  field: anyText,
-  holds: Holds,
-  identifier: anyText,
-  ref: anyText,
-  value: pg["double precision"],
-});
-
-export const InMemberFieldBoolean = rows({
-  field: anyText,
-  holds: Holds,
-  identifier: anyText,
-  ref: anyText,
-  value: pg.boolean,
-});
-
-export const InMemberFieldPair = rows({
-  field: anyText,
-  greatest: anyText,
-  holds: Holds,
-  identifier: anyText,
-  least: anyText,
-  ref: anyText,
-});
-
-export const InMemberFieldDirectedPair = rows({
-  field: anyText,
-  holds: Holds,
-  identifier: anyText,
-  ref: anyText,
-  source: anyText,
-  target: anyText,
-});
-
-export const InMemberFieldPoint = rows({
-  field: anyText,
-  holds: Holds,
-  identifier: anyText,
-  ref: anyText,
-  x: QtiInteger,
-  y: QtiInteger,
-});
-
-export const InMemberFieldFile = rows({
-  content_type: anyText,
-  digest: sha256,
-  field: anyText,
-  holds: Holds,
-  identifier: anyText,
-  name: anyText,
-  ref: anyText,
-});
-
-export const InMembers = rows({
-  bases: InMemberBase,
-  booleans: InMemberBoolean,
-  directed_pairs: InMemberDirectedPair,
-  field_booleans: InMemberFieldBoolean,
-  field_directed_pairs: InMemberFieldDirectedPair,
-  field_files: InMemberFieldFile,
-  field_floats: InMemberFieldFloat,
-  field_integers: InMemberFieldInteger,
-  field_pairs: InMemberFieldPair,
-  field_points: InMemberFieldPoint,
-  field_texts: InMemberFieldText,
-  files: InMemberFile,
-  floats: InMemberFloat,
-  integers: InMemberInteger,
-  pairs: InMemberPair,
-  points: InMemberPoint,
-  texts: InMemberText,
-  vars: InMemberVar,
 });
 
 export const CreditValue = rows({
@@ -1648,111 +1214,39 @@ export const DocBase = rows({
   stage: pg.bigint,
 });
 
-export const DocText = rows({
-  base: BaseType,
+export const DocSingle = rows({
   child: LearnerId,
-  count: pg.bigint,
+  holds: Holds,
+  identifier: QtiIdentifier,
+  package: anyText,
+  path: anyText,
+  stage: pg.bigint,
+  value: QtiValue,
+});
+
+export const DocMultiple = rows({
+  child: LearnerId,
+  count: natural,
+  holds: Holds,
+  identifier: QtiIdentifier,
+  package: anyText,
+  path: anyText,
+  stage: pg.bigint,
+  value: QtiValue,
+});
+
+export const DocPlaced = rows({
+  child: LearnerId,
   holds: Holds,
   identifier: QtiIdentifier,
   package: anyText,
   path: anyText,
   place: natural,
   stage: pg.bigint,
-  value: someText,
+  value: QtiValue,
 });
 
-export const DocInteger = rows({
-  child: LearnerId,
-  count: pg.bigint,
-  holds: Holds,
-  identifier: QtiIdentifier,
-  package: anyText,
-  path: anyText,
-  place: natural,
-  stage: pg.bigint,
-  value: QtiInteger,
-});
-
-export const DocFloat = rows({
-  base: BaseType,
-  child: LearnerId,
-  count: pg.bigint,
-  holds: Holds,
-  identifier: QtiIdentifier,
-  package: anyText,
-  path: anyText,
-  place: natural,
-  stage: pg.bigint,
-  value: pg["double precision"],
-});
-
-export const DocBoolean = rows({
-  child: LearnerId,
-  count: pg.bigint,
-  holds: Holds,
-  identifier: QtiIdentifier,
-  package: anyText,
-  path: anyText,
-  place: natural,
-  stage: pg.bigint,
-  value: pg.boolean,
-});
-
-export const DocPair = rows({
-  child: LearnerId,
-  count: pg.bigint,
-  greatest: anyText,
-  holds: Holds,
-  identifier: QtiIdentifier,
-  least: anyText,
-  package: anyText,
-  path: anyText,
-  place: natural,
-  stage: pg.bigint,
-});
-
-export const DocDirectedPair = rows({
-  child: LearnerId,
-  count: pg.bigint,
-  holds: Holds,
-  identifier: QtiIdentifier,
-  package: anyText,
-  path: anyText,
-  place: natural,
-  source: anyText,
-  stage: pg.bigint,
-  target: anyText,
-});
-
-export const DocPoint = rows({
-  child: LearnerId,
-  count: pg.bigint,
-  holds: Holds,
-  identifier: QtiIdentifier,
-  package: anyText,
-  path: anyText,
-  place: natural,
-  stage: pg.bigint,
-  x: QtiInteger,
-  y: QtiInteger,
-});
-
-export const DocFile = rows({
-  child: LearnerId,
-  content_type: anyText,
-  count: pg.bigint,
-  digest: sha256,
-  holds: Holds,
-  identifier: QtiIdentifier,
-  name: someText,
-  package: anyText,
-  path: anyText,
-  place: natural,
-  stage: pg.bigint,
-});
-
-export const DocFieldText = rows({
-  base: BaseType,
+export const DocField = rows({
   child: LearnerId,
   field: anyText,
   holds: Holds,
@@ -1760,90 +1254,7 @@ export const DocFieldText = rows({
   package: anyText,
   path: anyText,
   stage: pg.bigint,
-  value: someText,
-});
-
-export const DocFieldInteger = rows({
-  child: LearnerId,
-  field: anyText,
-  holds: Holds,
-  identifier: QtiIdentifier,
-  package: anyText,
-  path: anyText,
-  stage: pg.bigint,
-  value: QtiInteger,
-});
-
-export const DocFieldFloat = rows({
-  base: BaseType,
-  child: LearnerId,
-  field: anyText,
-  holds: Holds,
-  identifier: QtiIdentifier,
-  package: anyText,
-  path: anyText,
-  stage: pg.bigint,
-  value: pg["double precision"],
-});
-
-export const DocFieldBoolean = rows({
-  child: LearnerId,
-  field: anyText,
-  holds: Holds,
-  identifier: QtiIdentifier,
-  package: anyText,
-  path: anyText,
-  stage: pg.bigint,
-  value: pg.boolean,
-});
-
-export const DocFieldPair = rows({
-  child: LearnerId,
-  field: anyText,
-  greatest: anyText,
-  holds: Holds,
-  identifier: QtiIdentifier,
-  least: anyText,
-  package: anyText,
-  path: anyText,
-  stage: pg.bigint,
-});
-
-export const DocFieldDirectedPair = rows({
-  child: LearnerId,
-  field: anyText,
-  holds: Holds,
-  identifier: QtiIdentifier,
-  package: anyText,
-  path: anyText,
-  source: anyText,
-  stage: pg.bigint,
-  target: anyText,
-});
-
-export const DocFieldPoint = rows({
-  child: LearnerId,
-  field: anyText,
-  holds: Holds,
-  identifier: QtiIdentifier,
-  package: anyText,
-  path: anyText,
-  stage: pg.bigint,
-  x: QtiInteger,
-  y: QtiInteger,
-});
-
-export const DocFieldFile = rows({
-  child: LearnerId,
-  content_type: anyText,
-  digest: sha256,
-  field: anyText,
-  holds: Holds,
-  identifier: QtiIdentifier,
-  name: someText,
-  package: anyText,
-  path: anyText,
-  stage: pg.bigint,
+  value: QtiValue,
 });
 
 export const DocEnd = rows({
@@ -1891,27 +1302,13 @@ export const DocHumanDemandMaximum = rows({
 
 export const DocValues = rows({
   bases: DocBase,
-  booleans: DocBoolean,
   demand_maxima: DocDemandMaximum,
   demands: DocDemand,
-  directed_pairs: DocDirectedPair,
   ends: DocEnd,
-  field_booleans: DocFieldBoolean,
-  field_directed_pairs: DocFieldDirectedPair,
-  field_files: DocFieldFile,
-  field_floats: DocFieldFloat,
-  field_integers: DocFieldInteger,
-  field_pairs: DocFieldPair,
-  field_points: DocFieldPoint,
-  field_texts: DocFieldText,
-  files: DocFile,
-  floats: DocFloat,
+  fields: DocField,
   human_demand_maxima: DocHumanDemandMaximum,
   human_demands: DocHumanDemand,
-  integers: DocInteger,
-  pairs: DocPair,
-  points: DocPoint,
-  texts: DocText,
+  values: DocPlaced,
   vars: DocVar,
 });
 
@@ -1919,25 +1316,14 @@ export const Copy = rows({
   place: natural,
 });
 
-export const DocReplyFloat = rows({
+export const DocReply = rows({
   child: LearnerId,
   field: anyText,
   package: anyText,
   path: anyText,
   stage: pg.bigint,
   start: natural,
-  value: pg["double precision"],
-});
-
-export const DocReplyText = rows({
-  base: BaseType,
-  child: LearnerId,
-  field: anyText,
-  package: anyText,
-  path: anyText,
-  stage: pg.bigint,
-  start: natural,
-  value: anyText,
+  value: QtiValue,
 });
 
 export const DocEvaluation = rows({
@@ -2036,8 +1422,7 @@ export const DocumentResponse = rows({
   path: anyText,
 });
 
-export const MarkText = rows({
-  base: BaseType,
+export const ValueMark = rows({
   child: LearnerId,
   copies: pg.bigint,
   identifier: QtiIdentifier,
@@ -2046,108 +1431,11 @@ export const MarkText = rows({
   path: anyText,
   place: natural,
   stage: pg.bigint,
-  value: someText,
-});
-
-export const MarkInteger = rows({
-  child: LearnerId,
-  copies: pg.bigint,
-  identifier: QtiIdentifier,
-  mark: AnswerMark,
-  package: anyText,
-  path: anyText,
-  place: natural,
-  stage: pg.bigint,
-  value: QtiInteger,
-});
-
-export const MarkFloat = rows({
-  base: BaseType,
-  child: LearnerId,
-  copies: pg.bigint,
-  identifier: QtiIdentifier,
-  mark: AnswerMark,
-  package: anyText,
-  path: anyText,
-  place: natural,
-  stage: pg.bigint,
-  value: pg["double precision"],
-});
-
-export const MarkBoolean = rows({
-  child: LearnerId,
-  copies: pg.bigint,
-  identifier: QtiIdentifier,
-  mark: AnswerMark,
-  package: anyText,
-  path: anyText,
-  place: natural,
-  stage: pg.bigint,
-  value: pg.boolean,
-});
-
-export const MarkPair = rows({
-  child: LearnerId,
-  copies: pg.bigint,
-  greatest: anyText,
-  identifier: QtiIdentifier,
-  least: anyText,
-  mark: AnswerMark,
-  package: anyText,
-  path: anyText,
-  place: natural,
-  stage: pg.bigint,
-});
-
-export const MarkDirectedPair = rows({
-  child: LearnerId,
-  copies: pg.bigint,
-  identifier: QtiIdentifier,
-  mark: AnswerMark,
-  package: anyText,
-  path: anyText,
-  place: natural,
-  source: anyText,
-  stage: pg.bigint,
-  target: anyText,
-});
-
-export const MarkPoint = rows({
-  child: LearnerId,
-  copies: pg.bigint,
-  identifier: QtiIdentifier,
-  mark: AnswerMark,
-  package: anyText,
-  path: anyText,
-  place: natural,
-  stage: pg.bigint,
-  x: QtiInteger,
-  y: QtiInteger,
-});
-
-export const MarkFile = rows({
-  child: LearnerId,
-  content_type: anyText,
-  copies: pg.bigint,
-  digest: sha256,
-  identifier: QtiIdentifier,
-  mark: AnswerMark,
-  name: someText,
-  package: anyText,
-  path: anyText,
-  place: natural,
-  stage: pg.bigint,
+  value: QtiValue,
 });
 
 export const MarkValues = rows({
-  booleans: MarkBoolean,
-  directed_pairs: MarkDirectedPair,
-  files: MarkFile,
-  floats: MarkFloat,
-  integers: MarkInteger,
-  pairs: MarkPair,
-  points: MarkPoint,
-  texts: MarkText,
+  marks: ValueMark,
 });
 
 export const Marked = rows({
@@ -14489,135 +13777,67 @@ export const outcomeProcessing = fn("outcomeProcessing", {
   volatility: "immutable",
 });
 
-export const outcomesOf = fn("outcomesOf", {
-  args: { st: row(RunState) },
+export const singleOf = fn("singleOf", {
+  args: { v: QtiValue },
   body: fn.body`
-  with s as (
-    select v.identifier, v.card, k - 1 as place, v.vals[k] as x
-    from unnest(st.vars) v, generate_subscripts(v.vals, 1) k
-  )
-  select row(
-    array(select row(identifier, place, (x).b)::${OutBoolean} from s where card <> 'record' and (x).base = 'boolean' order by identifier, place),
-    array(select row(identifier, place, (x).t, (x).u)::${OutDirectedPair} from s where card <> 'record' and (x).base = 'directedPair' order by identifier, place),
-    st.drawn,
-    array(select row((x).field, identifier, (x).b)::${OutFieldBoolean} from s where card = 'record' and (x).base = 'boolean' order by identifier, (x).field),
-    array(select row((x).field, identifier, (x).t, (x).u)::${OutFieldDirectedPair} from s where card = 'record' and (x).base = 'directedPair' order by identifier, (x).field),
-    array(select row((x).u, (x).d, (x).field, identifier, (x).w)::${OutFieldFile} from s where card = 'record' and (x).base = 'file' order by identifier, (x).field),
-    array(select row((x).base, (x).field, identifier, (x).f)::${OutFieldFloat} from s where card = 'record' and (x).base in ('float', 'duration') order by identifier, (x).field),
-    array(select row((x).field, identifier, (x).n)::${OutFieldInteger} from s where card = 'record' and (x).base = 'integer' order by identifier, (x).field),
-    array(select row((x).field, (x).u, identifier, (x).t)::${OutFieldPair} from s where card = 'record' and (x).base = 'pair' order by identifier, (x).field),
-    array(select row((x).field, identifier, (x).n, (x).m)::${OutFieldPoint} from s where card = 'record' and (x).base = 'point' order by identifier, (x).field),
-    array(select row((x).base, (x).field, identifier, (x).t)::${OutFieldText} from s where card = 'record' and (x).base in ('identifier', 'string', 'uri') order by identifier, (x).field),
-    array(select row((x).u, (x).d, identifier, (x).w, place)::${OutFile} from s where card <> 'record' and (x).base = 'file' order by identifier, place),
-    array(select row((x).base, identifier, place, (x).f)::${OutFloat} from s where card <> 'record' and (x).base in ('float', 'duration') order by identifier, place),
-    st.flow,
-    array(select row(identifier, place, (x).n)::${OutInteger} from s where card <> 'record' and (x).base = 'integer' order by identifier, place),
-    array(select row((x).u, identifier, (x).t, place)::${OutPair} from s where card <> 'record' and (x).base = 'pair' order by identifier, place),
-    array(select row(identifier, place, (x).n, (x).m)::${OutPoint} from s where card <> 'record' and (x).base = 'point' order by identifier, place), array(select row((x).base, identifier, place, (x).t)::${OutText} from s where card <> 'record' and (x).base in ('identifier', 'string', 'uri') order by identifier, place)
-  )::${OutValues} from (select 1) one
+  select case (v).tag
+    when ${QtiValue.code("boolean")} then s_bool(b => (v).${QtiValue.attribute("boolean", "value")})
+    when ${QtiValue.code("directedPair")} then s_dpair(a => (v).${QtiValue.attribute("directedPair", "source")}, b => (v).${QtiValue.attribute("directedPair", "target")})
+    when ${QtiValue.code("duration")} then s_float(base => 'duration', f => (v).${QtiValue.attribute("duration", "value")})
+    when ${QtiValue.code("file")} then s_file(content_type => (v).${QtiValue.attribute("file", "type")}, digest => (v).${QtiValue.attribute("file", "digest")}, filename => (v).${QtiValue.attribute("file", "name")})
+    when ${QtiValue.code("float")} then s_float(base => 'float', f => (v).${QtiValue.attribute("float", "value")})
+    when ${QtiValue.code("identifier")} then s_text(base => 'identifier', t => (v).${QtiValue.attribute("identifier", "value")})
+    when ${QtiValue.code("integer")} then s_int(n => (v).${QtiValue.attribute("integer", "value")})
+    when ${QtiValue.code("pair")} then s_pair(a => (v).${QtiValue.attribute("pair", "least")}, b => (v).${QtiValue.attribute("pair", "greatest")})
+    when ${QtiValue.code("point")} then s_point(x => (v).${QtiValue.attribute("point", "x")}, y => (v).${QtiValue.attribute("point", "y")})
+    when ${QtiValue.code("string")} then s_text(base => 'string', t => (v).${QtiValue.attribute("string", "value")})
+    when ${QtiValue.code("uri")} then s_text(base => 'uri', t => (v).${QtiValue.attribute("uri", "value")})
+  end
+`,
+  calls: [sText, sInt, sFloat, sBool, sPair, sDpair, sFile, sPoint],
+  language: "sql",
+  nullInput: "called",
+  returns: row(Single),
+  volatility: "immutable",
+});
+
+export const cellOf = fn("cellOf", {
+  args: { s: row(Single) },
+  body: fn.body`
+  select case (s).base
+    when 'boolean' then ${QtiValue.of("boolean", { value: "(s).b" })}
+    when 'directedPair' then ${QtiValue.of("directedPair", { source: "(s).t", target: "(s).u" })}
+    when 'duration' then ${QtiValue.of("duration", { value: "(s).f" })}
+    when 'file' then ${QtiValue.of("file", { digest: "(s).d", name: "(s).w", type: "(s).u" })}
+    when 'float' then ${QtiValue.of("float", { value: "(s).f" })}
+    when 'identifier' then ${QtiValue.of("identifier", { value: "(s).t" })}
+    when 'integer' then ${QtiValue.of("integer", { value: "(s).n" })}
+    when 'pair' then ${QtiValue.of("pair", { greatest: "(s).u", least: "(s).t" })}
+    when 'point' then ${QtiValue.of("point", { x: "(s).n", y: "(s).m" })}
+    when 'string' then ${QtiValue.of("string", { value: "(s).t" })}
+    when 'uri' then ${QtiValue.of("uri", { value: "(s).t" })}
+  end
 `,
   calls: [],
   language: "sql",
   nullInput: "called",
-  returns: row(OutValues),
+  returns: QtiValue,
   volatility: "immutable",
 });
 
 export const varsIn = fn("varsIn", {
   args: { h: Holds, i: row(InValues) },
   body: fn.body`
-  with placed as (
-    select v.identifier, v.place, s_text(base => v.base, t => v.value) as x from unnest(i.texts) v where v.holds = h
-    union all
-    select v.identifier, v.place, s_int(n => v.value) as x from unnest(i.integers) v where v.holds = h
-    union all
-    select v.identifier, v.place, s_float(base => v.base, f => v.value) as x from unnest(i.floats) v where v.holds = h
-    union all
-    select v.identifier, v.place, s_bool(b => v.value) as x from unnest(i.booleans) v where v.holds = h
-    union all
-    select v.identifier, v.place, s_pair(a => v.least, b => v.greatest) as x from unnest(i.pairs) v where v.holds = h
-    union all
-    select v.identifier, v.place, s_dpair(a => v.source, b => v.target) as x from unnest(i.directed_pairs) v where v.holds = h
-    union all
-    select v.identifier, v.place, s_point(x => v.x, y => v.y) as x from unnest(i.points) v where v.holds = h
-    union all
-    select v.identifier, v.place, s_file(digest => v.digest, content_type => v.content_type, filename => v.name) from unnest(i.files) v where v.holds = h
-  ), fielded as (
-    select v.identifier, v.field, s_text(base => v.base, t => v.value) as x from unnest(i.field_texts) v where v.holds = h
-    union all
-    select v.identifier, v.field, s_int(n => v.value) as x from unnest(i.field_integers) v where v.holds = h
-    union all
-    select v.identifier, v.field, s_float(base => v.base, f => v.value) as x from unnest(i.field_floats) v where v.holds = h
-    union all
-    select v.identifier, v.field, s_bool(b => v.value) as x from unnest(i.field_booleans) v where v.holds = h
-    union all
-    select v.identifier, v.field, s_pair(a => v.least, b => v.greatest) as x from unnest(i.field_pairs) v where v.holds = h
-    union all
-    select v.identifier, v.field, s_dpair(a => v.source, b => v.target) as x from unnest(i.field_directed_pairs) v where v.holds = h
-    union all
-    select v.identifier, v.field, s_point(x => v.x, y => v.y) as x from unnest(i.field_points) v where v.holds = h
-    union all
-    select v.identifier, v.field, s_file(digest => v.digest, content_type => v.content_type, filename => v.name) from unnest(i.field_files) v where v.holds = h
-  )
   select (select b.base from unnest(i.bases) b where b.identifier = d.identifier), d.card, d.identifier,
     case when d.card = 'record'
-      then array(select s_field(s => f.x, field => f.field) from fielded f where f.identifier = d.identifier order by f.field)
-      else array(select p.x from placed p where p.identifier = d.identifier order by p.place) end
+      then array(select s_field(s => single_of(v => f.value), field => f.field) from unnest(i.fields) f where f.holds = h and f.identifier = d.identifier order by f.field)
+      else array(select single_of(v => p.value) from unnest(i.placed) p where p.holds = h and p.identifier = d.identifier order by p.place) end
   from unnest(i.vars) d where d.holds = h
 `,
-  calls: [sText, sInt, sFloat, sBool, sPair, sDpair, sFile, sPoint, sField],
+  calls: [sField, singleOf],
   language: "sql",
   nullInput: "called",
   returns: Var,
-  volatility: "immutable",
-});
-
-export const memberVarsOf = fn("memberVarsOf", {
-  args: { h: Holds, m: row(InMembers) },
-  body: fn.body`
-  with placed as (
-    select v.ref, v.identifier, v.place, s_text(base => v.base, t => v.value) as x from unnest(m.texts) v where v.holds = h
-    union all
-    select v.ref, v.identifier, v.place, s_int(n => v.value) as x from unnest(m.integers) v where v.holds = h
-    union all
-    select v.ref, v.identifier, v.place, s_float(base => v.base, f => v.value) as x from unnest(m.floats) v where v.holds = h
-    union all
-    select v.ref, v.identifier, v.place, s_bool(b => v.value) as x from unnest(m.booleans) v where v.holds = h
-    union all
-    select v.ref, v.identifier, v.place, s_pair(a => v.least, b => v.greatest) as x from unnest(m.pairs) v where v.holds = h
-    union all
-    select v.ref, v.identifier, v.place, s_dpair(a => v.source, b => v.target) as x from unnest(m.directed_pairs) v where v.holds = h
-    union all
-    select v.ref, v.identifier, v.place, s_point(x => v.x, y => v.y) as x from unnest(m.points) v where v.holds = h
-    union all
-    select v.ref, v.identifier, v.place, s_file(digest => v.digest, content_type => v.content_type, filename => v.name) from unnest(m.files) v where v.holds = h
-  ), fielded as (
-    select v.ref, v.identifier, v.field, s_text(base => v.base, t => v.value) as x from unnest(m.field_texts) v where v.holds = h
-    union all
-    select v.ref, v.identifier, v.field, s_int(n => v.value) as x from unnest(m.field_integers) v where v.holds = h
-    union all
-    select v.ref, v.identifier, v.field, s_float(base => v.base, f => v.value) as x from unnest(m.field_floats) v where v.holds = h
-    union all
-    select v.ref, v.identifier, v.field, s_bool(b => v.value) as x from unnest(m.field_booleans) v where v.holds = h
-    union all
-    select v.ref, v.identifier, v.field, s_pair(a => v.least, b => v.greatest) as x from unnest(m.field_pairs) v where v.holds = h
-    union all
-    select v.ref, v.identifier, v.field, s_dpair(a => v.source, b => v.target) as x from unnest(m.field_directed_pairs) v where v.holds = h
-    union all
-    select v.ref, v.identifier, v.field, s_point(x => v.x, y => v.y) as x from unnest(m.field_points) v where v.holds = h
-    union all
-    select v.ref, v.identifier, v.field, s_file(digest => v.digest, content_type => v.content_type, filename => v.name) from unnest(m.field_files) v where v.holds = h
-  )
-  select (select b.base from unnest(m.bases) b where b.ref = d.ref and b.identifier = d.identifier), d.card, d.identifier, d.kind,
-    d.ref, case when d.card = 'record'
-      then array(select s_field(s => f.x, field => f.field) from fielded f where f.ref = d.ref and f.identifier = d.identifier order by f.field)
-      else array(select p.x from placed p where p.ref = d.ref and p.identifier = d.identifier order by p.place) end
-  from unnest(m.vars) d where d.holds = h
-`,
-  calls: [sText, sInt, sFloat, sBool, sPair, sDpair, sFile, sPoint, sField],
-  language: "sql",
-  nullInput: "called",
-  returns: MemberVar,
   volatility: "immutable",
 });
 
@@ -15116,29 +14336,17 @@ export const varTypes = fn("varTypes", {
 
 export const valuesOf = fn("valuesOf", {
   args: {
-    booleans: DocBoolean,
     child: LearnerId,
     declaration_attributes: DocumentAttribute,
     declarations: DeclarationNode,
     defaulted: pg.boolean,
-    directed_pairs: DocDirectedPair,
-    field_booleans: DocFieldBoolean,
-    field_directed_pairs: DocFieldDirectedPair,
-    field_files: DocFieldFile,
-    field_floats: DocFieldFloat,
-    field_integers: DocFieldInteger,
-    field_pairs: DocFieldPair,
-    field_points: DocFieldPoint,
-    field_texts: DocFieldText,
-    files: DocFile,
-    floats: DocFloat,
-    integers: DocInteger,
+    fields: DocField,
+    multiples: DocMultiple,
+    ordereds: DocPlaced,
     package: anyText,
-    pairs: DocPair,
     path: anyText,
-    points: DocPoint,
+    singles: DocSingle,
     stage: pg.bigint,
-    texts: DocText,
     vars: DocGiven,
   },
   body: fn.body`
@@ -15146,39 +14354,23 @@ export const valuesOf = fn("valuesOf", {
   given as (
     select x.holds, x.identifier from unnest(vars) x where (x.child, x.package, x.path, x.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)
     union select 'value', t.identifier from t where not defaulted and t.kind = 'response' and t.identifier not in (select b.identifier from builtin_responses() b)
-    union select 'value', 'numAttempts' where exists (select 1 from unnest(integers) x
+    union select 'value', 'numAttempts' where exists (select 1 from unnest(singles) x
       where (x.child, x.package, x.path, x.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage) and x.holds = 'value' and x.identifier = 'numAttempts')
+  ), bag as (
+    select y.holds, y.identifier, y.value, y.count, (sum(y.count) over (partition by y.holds, y.identifier
+        order by (y.s).t, (y.s).n, (y.s).m, (y.s).f, (y.s).b, (y.s).d, (y.s).u, (y.s).w rows between unbounded preceding and current row) - y.count)::integer as at
+    from (select z.*, single_of(v => z.value) as s from unnest(multiples) z where (z.child, z.package, z.path, z.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)) y
   )
   select row(
     array(select row(t.base, t.identifier)::${InBase} from t where t.base is not null),
-    array(select row(x.holds, x.identifier, x.at + c, x.value)::${InBoolean} from (select y.*, (sum(y.count) over (partition by y.holds, y.identifier order by y.place, y.value rows between unbounded preceding and current row) - y.count)::integer as at
-      from unnest(booleans) y where (y.child, y.package, y.path, y.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)) x, generate_series(0, x.count - 1) c),
-    array(select row(x.holds, x.identifier, x.at + c, x.source, x.target)::${InDirectedPair} from (select y.*, (sum(y.count) over (partition by y.holds, y.identifier order by y.place, y.source, y.target rows between unbounded preceding and current row) - y.count)::integer as at
-      from unnest(directed_pairs) y where (y.child, y.package, y.path, y.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)) x, generate_series(0, x.count - 1) c),
-    array(select row(x.field, x.holds, x.identifier, x.value)::${InFieldBoolean} from unnest(field_booleans) x where (x.child, x.package, x.path, x.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)),
-    array(select row(x.field, x.holds, x.identifier, x.source, x.target)::${InFieldDirectedPair} from unnest(field_directed_pairs) x where (x.child, x.package, x.path, x.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)),
-    array(select row(x.content_type, x.digest, x.field, x.holds, x.identifier, x.name)::${InFieldFile} from unnest(field_files) x where (x.child, x.package, x.path, x.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)),
-    array(select row(x.base, x.field, x.holds, x.identifier, x.value)::${InFieldFloat} from unnest(field_floats) x where (x.child, x.package, x.path, x.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)),
-    array(select row(x.field, x.holds, x.identifier, x.value)::${InFieldInteger} from unnest(field_integers) x where (x.child, x.package, x.path, x.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)),
-    array(select row(x.field, x.greatest, x.holds, x.identifier, x.least)::${InFieldPair} from unnest(field_pairs) x where (x.child, x.package, x.path, x.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)),
-    array(select row(x.field, x.holds, x.identifier, x.x, x.y)::${InFieldPoint} from unnest(field_points) x where (x.child, x.package, x.path, x.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)),
-    array(select row(x.base, x.field, x.holds, x.identifier, x.value)::${InFieldText} from unnest(field_texts) x where (x.child, x.package, x.path, x.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)),
-    array(select row(x.content_type, x.digest, x.holds, x.identifier, x.name, x.at + c)::${InFile} from (select y.*, (sum(y.count) over (partition by y.holds, y.identifier order by y.place, y.digest, y.content_type, y.name rows between unbounded preceding and current row) - y.count)::integer as at
-      from unnest(files) y where (y.child, y.package, y.path, y.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)) x, generate_series(0, x.count - 1) c),
-    array(select row(x.base, x.holds, x.identifier, x.at + c, x.value)::${InFloat} from (select y.*, (sum(y.count) over (partition by y.holds, y.identifier order by y.place, y.base, y.value rows between unbounded preceding and current row) - y.count)::integer as at
-      from unnest(floats) y where (y.child, y.package, y.path, y.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)) x, generate_series(0, x.count - 1) c),
-    array(select row(x.holds, x.identifier, x.at + c, x.value)::${InInteger} from (select y.*, (sum(y.count) over (partition by y.holds, y.identifier order by y.place, y.value rows between unbounded preceding and current row) - y.count)::integer as at
-      from unnest(integers) y where (y.child, y.package, y.path, y.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)) x, generate_series(0, x.count - 1) c),
-    array(select row(x.greatest, x.holds, x.identifier, x.least, x.at + c)::${InPair} from (select y.*, (sum(y.count) over (partition by y.holds, y.identifier order by y.place, y.least, y.greatest rows between unbounded preceding and current row) - y.count)::integer as at
-      from unnest(pairs) y where (y.child, y.package, y.path, y.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)) x, generate_series(0, x.count - 1) c),
-    array(select row(x.holds, x.identifier, x.at + c, x.x, x.y)::${InPoint} from (select y.*, (sum(y.count) over (partition by y.holds, y.identifier order by y.place, y.x, y.y rows between unbounded preceding and current row) - y.count)::integer as at
-      from unnest(points) y where (y.child, y.package, y.path, y.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)) x, generate_series(0, x.count - 1) c),
-    array(select row(x.base, x.holds, x.identifier, x.at + c, x.value)::${InText} from (select y.*, (sum(y.count) over (partition by y.holds, y.identifier order by y.place, y.base, y.value rows between unbounded preceding and current row) - y.count)::integer as at
-      from unnest(texts) y where (y.child, y.package, y.path, y.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)) x, generate_series(0, x.count - 1) c),
+    array(select row(x.field, x.holds, x.identifier, x.value)::${InFielded} from unnest(fields) x where (x.child, x.package, x.path, x.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)),
+    array(select row(x.holds, x.identifier, 0, x.value)::${InPlaced} from unnest(singles) x where (x.child, x.package, x.path, x.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage))
+      || array(select row(x.holds, x.identifier, x.place, x.value)::${InPlaced} from unnest(ordereds) x where (x.child, x.package, x.path, x.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage))
+      || array(select row(x.holds, x.identifier, x.at + c, x.value)::${InPlaced} from bag x, generate_series(0, x.count - 1) c),
     array(select row(t.card, g.holds, g.identifier)::${InVar} from given g left join t on t.identifier = g.identifier)
   )::${InValues}
 `,
-  calls: [builtinResponses, varTypes],
+  calls: [singleOf, builtinResponses, varTypes],
   language: "sql",
   nullInput: "called",
   returns: row(InValues),
@@ -15225,29 +14417,15 @@ export const docValuesOf = fn("docValuesOf", {
   select row(
     array(select d.b from (select distinct row(v.base, (run).child, v.identifier, (run).package, (run).path, (run).stage)::${DocBase} as b from v where v.card <> 'record') d
       order by (d.b).identifier),
-    array(select row((run).child, 1, holds, identifier, (run).package, (run).path, place, (run).stage, (x).b)::${DocBoolean} from s where card <> 'record' and (x).base = 'boolean'),
     '{}'::${DocDemandMaximum}[], '{}'::${DocDemand}[],
-    array(select row((run).child, 1, holds, identifier, (run).package, (run).path, place, (x).t, (run).stage, (x).u)::${DocDirectedPair} from s where card <> 'record' and (x).base = 'directedPair'),
     array[row((run).child, st.drawn, st.flow, (run).package, (run).path, (run).stage)::${DocEnd}],
-    array(select row((run).child, (x).field, holds, identifier, (run).package, (run).path, (run).stage, (x).b)::${DocFieldBoolean} from s where card = 'record' and (x).base = 'boolean'),
-    array(select row((run).child, (x).field, holds, identifier, (run).package, (run).path, (x).t, (run).stage, (x).u)::${DocFieldDirectedPair} from s where card = 'record' and (x).base = 'directedPair'),
-    array(select row((run).child, (x).u, (x).d, (x).field, holds, identifier, (x).w, (run).package, (run).path, (run).stage)::${DocFieldFile} from s where card = 'record' and (x).base = 'file'),
-    array(select row((x).base, (run).child, (x).field, holds, identifier, (run).package, (run).path, (run).stage, (x).f)::${DocFieldFloat} from s where card = 'record' and (x).base in ('float', 'duration')),
-    array(select row((run).child, (x).field, holds, identifier, (run).package, (run).path, (run).stage, (x).n)::${DocFieldInteger} from s where card = 'record' and (x).base = 'integer'),
-    array(select row((run).child, (x).field, (x).u, holds, identifier, (x).t, (run).package, (run).path, (run).stage)::${DocFieldPair} from s where card = 'record' and (x).base = 'pair'),
-    array(select row((run).child, (x).field, holds, identifier, (run).package, (run).path, (run).stage, (x).n, (x).m)::${DocFieldPoint} from s where card = 'record' and (x).base = 'point'),
-    array(select row((x).base, (run).child, (x).field, holds, identifier, (run).package, (run).path, (run).stage, (x).t)::${DocFieldText} from s where card = 'record' and (x).base in ('identifier', 'string', 'uri')),
-    array(select row((run).child, (x).u, 1, (x).d, holds, identifier, (x).w, (run).package, (run).path, place, (run).stage)::${DocFile} from s where card <> 'record' and (x).base = 'file'),
-    array(select row((x).base, (run).child, 1, holds, identifier, (run).package, (run).path, place, (run).stage, (x).f)::${DocFloat} from s where card <> 'record' and (x).base in ('float', 'duration')),
+    array(select row((run).child, (x).field, holds, identifier, (run).package, (run).path, (run).stage, cell_of(s => x))::${DocField} from s where card = 'record'),
     '{}'::${DocHumanDemandMaximum}[], '{}'::${DocHumanDemand}[],
-    array(select row((run).child, 1, holds, identifier, (run).package, (run).path, place, (run).stage, (x).n)::${DocInteger} from s where card <> 'record' and (x).base = 'integer'),
-    array(select row((run).child, 1, (x).u, holds, identifier, (x).t, (run).package, (run).path, place, (run).stage)::${DocPair} from s where card <> 'record' and (x).base = 'pair'),
-    array(select row((run).child, 1, holds, identifier, (run).package, (run).path, place, (run).stage, (x).n, (x).m)::${DocPoint} from s where card <> 'record' and (x).base = 'point'),
-    array(select row((x).base, (run).child, 1, holds, identifier, (run).package, (run).path, place, (run).stage, (x).t)::${DocText} from s where card <> 'record' and (x).base in ('identifier', 'string', 'uri')),
+    array(select row((run).child, holds, identifier, (run).package, (run).path, place, (run).stage, cell_of(s => x))::${DocPlaced} from s where card <> 'record'),
     array(select row(v.card, (run).child, v.holds, v.identifier, (select k.kind from unnest(kinds) k where k.identifier = v.identifier), (run).package, (run).path, (run).stage)::${DocVar} from v)
   )::${DocValues}
 `,
-  calls: [heldIdentical],
+  calls: [cellOf, heldIdentical],
   language: "sql",
   nullInput: "called",
   returns: row(DocValues),
@@ -15257,12 +14435,8 @@ export const docValuesOf = fn("docValuesOf", {
 export const docValuesJoined = fn("docValuesJoined", {
   args: { a: row(DocValues), b: row(DocValues) },
   body: fn.body`
-  select row(a.bases || b.bases, a.booleans || b.booleans, a.demand_maxima || b.demand_maxima, a.demands || b.demands, a.directed_pairs || b.directed_pairs, a.ends || b.ends, a.field_booleans || b.field_booleans,
-    a.field_directed_pairs || b.field_directed_pairs, a.field_files || b.field_files, a.field_floats || b.field_floats, a.field_integers || b.field_integers,
-    a.field_pairs || b.field_pairs, a.field_points || b.field_points, a.field_texts || b.field_texts,
-    a.files || b.files, a.floats || b.floats, a.human_demand_maxima || b.human_demand_maxima, a.human_demands || b.human_demands,
-    a.integers || b.integers, a.pairs || b.pairs, a.points || b.points,
-    a.texts || b.texts, a.vars || b.vars)::${DocValues}
+  select row(a.bases || b.bases, a.demand_maxima || b.demand_maxima, a.demands || b.demands, a.ends || b.ends, a.fields || b.fields,
+    a.human_demand_maxima || b.human_demand_maxima, a.human_demands || b.human_demands, a.values || b.values, a.vars || b.vars)::${DocValues}
 `,
   calls: [],
   language: "sql",
@@ -15274,11 +14448,8 @@ export const docValuesJoined = fn("docValuesJoined", {
 export const noDocValues = fn("noDocValues", {
   args: {},
   body: fn.body`
-  select row('{}'::${DocBase}[], '{}'::${DocBoolean}[], '{}'::${DocDemandMaximum}[], '{}'::${DocDemand}[], '{}'::${DocDirectedPair}[], '{}'::${DocEnd}[], '{}'::${DocFieldBoolean}[], '{}'::${DocFieldDirectedPair}[],
-    '{}'::${DocFieldFile}[], '{}'::${DocFieldFloat}[], '{}'::${DocFieldInteger}[], '{}'::${DocFieldPair}[],
-    '{}'::${DocFieldPoint}[], '{}'::${DocFieldText}[], '{}'::${DocFile}[],
-    '{}'::${DocFloat}[], '{}'::${DocHumanDemandMaximum}[], '{}'::${DocHumanDemand}[], '{}'::${DocInteger}[], '{}'::${DocPair}[], '{}'::${DocPoint}[],
-    '{}'::${DocText}[], '{}'::${DocVar}[])::${DocValues}
+  select row('{}'::${DocBase}[], '{}'::${DocDemandMaximum}[], '{}'::${DocDemand}[], '{}'::${DocEnd}[], '{}'::${DocField}[],
+    '{}'::${DocHumanDemandMaximum}[], '{}'::${DocHumanDemand}[], '{}'::${DocPlaced}[], '{}'::${DocVar}[])::${DocValues}
 `,
   calls: [],
   language: "sql",
@@ -15420,21 +14591,13 @@ end `,
 });
 
 export const repliesOf = fn("repliesOf", {
-  args: {
-    nodes: ProgramNode,
-    reply_floats: DocReplyFloat,
-    reply_texts: DocReplyText,
-    run: row(DocumentRun),
-  },
+  args: { nodes: ProgramNode, replies: DocReply, run: row(DocumentRun) },
   body: fn.body`
   with o as (select array_agg(x.start order by x.start) as starts from unnest(nodes) x)
-  select f.field, width_bucket(f.start, (select o.starts from o)), s_float(base => 'float', f => f.value) from unnest(reply_floats) f
-  where (f.child, f.package, f.path, f.stage) = ((run).child, (run).package, (run).path, (run).stage)
-  union all
-  select t.field, width_bucket(t.start, (select o.starts from o)), s_text(base => t.base, t => t.value) from unnest(reply_texts) t
-  where (t.child, t.package, t.path, t.stage) = ((run).child, (run).package, (run).path, (run).stage)
+  select r.field, width_bucket(r.start, (select o.starts from o)), single_of(v => r.value) from unnest(replies) r
+  where (r.child, r.package, r.path, r.stage) = ((run).child, (run).package, (run).path, (run).stage)
 `,
-  calls: [sText, sFloat],
+  calls: [singleOf],
   language: "sql",
   nullInput: "called",
   returns: Reply,
@@ -15525,41 +14688,28 @@ export const responseProcessingOf = fn("responseProcessingOf", {
     area_coords: DocAreaCoord,
     area_entries: DocAreaEntry,
     area_mappings: DocMapping,
-    booleans: DocBoolean,
     declaration_attributes: DocumentAttribute,
     declaration_texts: DocumentText,
     declarations: DeclarationNode,
-    directed_pairs: DocDirectedPair,
     evaluations: DocEvaluation,
-    field_booleans: DocFieldBoolean,
-    field_directed_pairs: DocFieldDirectedPair,
-    field_files: DocFieldFile,
-    field_floats: DocFieldFloat,
-    field_integers: DocFieldInteger,
-    field_pairs: DocFieldPair,
-    field_points: DocFieldPoint,
-    field_texts: DocFieldText,
-    files: DocFile,
-    floats: DocFloat,
+    fields: DocField,
     human_feedbacks: DocHumanFeedback,
     humans: DocHuman,
-    integers: DocInteger,
     interpolation_entries: DocInterpolationEntry,
     kinds: DocVarKind,
     lookups: DocLookup,
     map_entries: DocMapEntry,
     mappings: DocMapping,
     match_entries: DocMatchEntry,
-    pairs: DocPair,
-    points: DocPoint,
+    multiples: DocMultiple,
+    ordereds: DocPlaced,
     programs: ProgramNode,
-    reply_floats: DocReplyFloat,
-    reply_texts: DocReplyText,
+    replies: DocReply,
     runs: DocumentRun,
+    singles: DocSingle,
     table_bindings: TableBinding,
     table_entries: TableEntry,
     table_values: TableValue,
-    texts: DocText,
     value_booleans: DocValueBoolean,
     value_directed_pairs: DocValueDirectedPair,
     value_floats: DocValueFloat,
@@ -15609,11 +14759,9 @@ begin
         table_entries => table_entries, table_values => table_values,
         evaluated => array(select x from evaluated_of(run => r, nodes => pn, evaluations => evaluations) x),
         humans => array(select x from humans_of(run => r, humans => humans, human_feedbacks => human_feedbacks) x),
-        replies => array(select x from replies_of(run => r, nodes => pn, reply_floats => reply_floats, reply_texts => reply_texts) x)),
+        replies => array(select x from replies_of(run => r, nodes => pn, replies => replies) x)),
       declarations => dn, attributes => da, texts => dt,
-      given => values_of(child => r.child, package => r.package, path => r.path, stage => r.stage, vars => vars, declarations => dn, declaration_attributes => da, defaulted => r.defaulted, texts => texts, integers => integers, floats => floats, booleans => booleans, pairs => pairs, directed_pairs => directed_pairs, points => points, files => files,
-        field_texts => field_texts, field_integers => field_integers, field_floats => field_floats, field_booleans => field_booleans, field_pairs => field_pairs, field_directed_pairs => field_directed_pairs, field_points => field_points,
-        field_files => field_files),
+      given => values_of(child => r.child, package => r.package, path => r.path, stage => r.stage, vars => vars, declarations => dn, declaration_attributes => da, defaulted => r.defaulted, singles => singles, multiples => multiples, ordereds => ordereds, fields => fields),
       seed => r.seed, label => r.label);
     result := doc_values_joined(a => result, b => response_values_of(run => r, st => st, nodes => pn, kinds => array(select k from kinds_of(kinds => kinds, package => r.package, path => r.path) k)));
   end loop;
@@ -15644,38 +14792,25 @@ export const templateProcessingOf = fn("templateProcessingOf", {
     area_coords: DocAreaCoord,
     area_entries: DocAreaEntry,
     area_mappings: DocMapping,
-    booleans: DocBoolean,
     declaration_attributes: DocumentAttribute,
     declaration_texts: DocumentText,
     declarations: DeclarationNode,
-    directed_pairs: DocDirectedPair,
-    field_booleans: DocFieldBoolean,
-    field_directed_pairs: DocFieldDirectedPair,
-    field_files: DocFieldFile,
-    field_floats: DocFieldFloat,
-    field_integers: DocFieldInteger,
-    field_pairs: DocFieldPair,
-    field_points: DocFieldPoint,
-    field_texts: DocFieldText,
-    files: DocFile,
-    floats: DocFloat,
-    integers: DocInteger,
+    fields: DocField,
     interpolation_entries: DocInterpolationEntry,
     kinds: DocVarKind,
     lookups: DocLookup,
     map_entries: DocMapEntry,
     mappings: DocMapping,
     match_entries: DocMatchEntry,
-    pairs: DocPair,
-    points: DocPoint,
+    multiples: DocMultiple,
+    ordereds: DocPlaced,
     programs: ProgramNode,
-    reply_floats: DocReplyFloat,
-    reply_texts: DocReplyText,
+    replies: DocReply,
     runs: DocumentRun,
+    singles: DocSingle,
     table_bindings: TableBinding,
     table_entries: TableEntry,
     table_values: TableValue,
-    texts: DocText,
     value_booleans: DocValueBoolean,
     value_directed_pairs: DocValueDirectedPair,
     value_floats: DocValueFloat,
@@ -15723,11 +14858,9 @@ begin
         value_floats => value_floats, value_booleans => value_booleans, value_pairs => value_pairs, value_directed_pairs => value_directed_pairs,
         value_points => value_points), table_bindings => table_bindings,
         table_entries => table_entries, table_values => table_values, evaluated => '{}', humans => '{}',
-        replies => array(select x from replies_of(run => r, nodes => pn, reply_floats => reply_floats, reply_texts => reply_texts) x)),
+        replies => array(select x from replies_of(run => r, nodes => pn, replies => replies) x)),
       declarations => dn, attributes => da, texts => dt,
-      given => values_of(child => r.child, package => r.package, path => r.path, stage => r.stage, vars => vars, declarations => dn, declaration_attributes => da, defaulted => r.defaulted, texts => texts, integers => integers, floats => floats, booleans => booleans, pairs => pairs, directed_pairs => directed_pairs, points => points, files => files,
-        field_texts => field_texts, field_integers => field_integers, field_floats => field_floats, field_booleans => field_booleans, field_pairs => field_pairs, field_directed_pairs => field_directed_pairs, field_points => field_points,
-        field_files => field_files),
+      given => values_of(child => r.child, package => r.package, path => r.path, stage => r.stage, vars => vars, declarations => dn, declaration_attributes => da, defaulted => r.defaulted, singles => singles, multiples => multiples, ordereds => ordereds, fields => fields),
       seed => r.seed, label => r.label);
     result := doc_values_joined(a => result, b => doc_values_of(run => r, st => st, kinds => array(select k from kinds_of(kinds => kinds, package => r.package, path => r.path) k), delta => true));
   end loop;
@@ -15873,22 +15006,10 @@ export const testOutcomeProcessingOf = fn("testOutcomeProcessingOf", {
     area_coords: DocAreaCoord,
     area_entries: DocAreaEntry,
     area_mappings: DocMapping,
-    booleans: DocBoolean,
     declaration_attributes: DocumentAttribute,
     declaration_texts: DocumentText,
     declarations: DeclarationNode,
-    directed_pairs: DocDirectedPair,
-    field_booleans: DocFieldBoolean,
-    field_directed_pairs: DocFieldDirectedPair,
-    field_files: DocFieldFile,
-    field_floats: DocFieldFloat,
-    field_integers: DocFieldInteger,
-    field_pairs: DocFieldPair,
-    field_points: DocFieldPoint,
-    field_texts: DocFieldText,
-    files: DocFile,
-    floats: DocFloat,
-    integers: DocInteger,
+    fields: DocField,
     interpolation_entries: DocInterpolationEntry,
     kinds: DocVarKind,
     lookups: DocLookup,
@@ -15897,15 +15018,15 @@ export const testOutcomeProcessingOf = fn("testOutcomeProcessingOf", {
     match_entries: DocMatchEntry,
     member_bounds: TestMemberBound,
     members: TestMember,
-    pairs: DocPair,
-    points: DocPoint,
+    multiples: DocMultiple,
+    ordereds: DocPlaced,
     programs: ProgramNode,
     ref_categories: TestRefCategory,
     ref_mappings: TestRefMapping,
     ref_sections: TestRefSection,
     ref_weights: TestRefWeight,
     runs: DocumentRun,
-    texts: DocText,
+    singles: DocSingle,
     value_booleans: DocValueBoolean,
     value_directed_pairs: DocValueDirectedPair,
     value_floats: DocValueFloat,
@@ -15947,9 +15068,7 @@ begin
       dn := array(select x from unnest(declarations) x where x.package = m.package and x.path = m.item);
       da := array(select x from unnest(declaration_attributes) x where x.package = m.package and x.path = m.item);
       dt := array(select x from unnest(declaration_texts) x where x.package = m.package and x.path = m.item);
-      given := values_of(child => r.child, package => m.package, path => m.item, stage => r.stage, vars => vars, declarations => dn, declaration_attributes => da, defaulted => r.defaulted, texts => texts, integers => integers, floats => floats, booleans => booleans, pairs => pairs, directed_pairs => directed_pairs, points => points,
-        files => files, field_texts => field_texts, field_integers => field_integers, field_floats => field_floats, field_booleans => field_booleans, field_pairs => field_pairs, field_directed_pairs => field_directed_pairs,
-        field_points => field_points, field_files => field_files);
+      given := values_of(child => r.child, package => m.package, path => m.item, stage => r.stage, vars => vars, declarations => dn, declaration_attributes => da, defaulted => r.defaulted, singles => singles, multiples => multiples, ordereds => ordereds, fields => fields);
       mkinds := array(select k from kinds_of(kinds => kinds, package => m.package, path => m.item) k);
       -- Every declared response, NULL unless start_of gives it: a member never attempted keeps its responses NULL, "the
       -- default value is never used" (Table 5.115); start_of gives the default in force once numAttempts > 0.
@@ -15963,9 +15082,7 @@ begin
     dn := array(select x from unnest(declarations) x where x.package = r.package and x.path = r.path);
     da := array(select x from unnest(declaration_attributes) x where x.package = r.package and x.path = r.path);
     dt := array(select x from unnest(declaration_texts) x where x.package = r.package and x.path = r.path);
-    given := values_of(child => r.child, package => r.package, path => r.path, stage => r.stage, vars => vars, declarations => dn, declaration_attributes => da, defaulted => r.defaulted, texts => texts, integers => integers, floats => floats, booleans => booleans, pairs => pairs, directed_pairs => directed_pairs, points => points,
-      files => files, field_texts => field_texts, field_integers => field_integers, field_floats => field_floats, field_booleans => field_booleans, field_pairs => field_pairs, field_directed_pairs => field_directed_pairs,
-      field_points => field_points, field_files => field_files);
+    given := values_of(child => r.child, package => r.package, path => r.path, stage => r.stage, vars => vars, declarations => dn, declaration_attributes => da, defaulted => r.defaulted, singles => singles, multiples => multiples, ordereds => ordereds, fields => fields);
     pn := array(select x from unnest(programs) x where x.package = r.package and x.path = r.path);
     tkinds := array(select k from kinds_of(kinds => kinds, package => r.package, path => r.path) k);
     inp := inputs_of(package => r.package, path => r.path, mappings => mappings, map_entries => map_entries, area_mappings => area_mappings,
@@ -16096,18 +15213,13 @@ export const attemptMarksOf = fn("attemptMarksOf", {
     area_coords: DocAreaCoord,
     area_entries: DocAreaEntry,
     area_mappings: DocMapping,
-    booleans: DocBoolean,
     declaration_attributes: DocumentAttribute,
     declaration_texts: DocumentText,
     declarations: DeclarationNode,
-    directed_pairs: DocDirectedPair,
-    files: DocFile,
-    floats: DocFloat,
-    integers: DocInteger,
-    pairs: DocPair,
-    points: DocPoint,
+    multiples: DocMultiple,
+    ordereds: DocPlaced,
     runs: DocumentRun,
-    texts: DocText,
+    singles: DocSingle,
     vars: DocGiven,
   },
   body: fn.body`
@@ -16115,8 +15227,7 @@ export const attemptMarksOf = fn("attemptMarksOf", {
     select r.child, r.package, r.path, r.stage, t.ds, t.das, t.dts,
       array(select a from area_entries_of(area_coords => area_coords, area_entries => area_entries, package => r.package, path => r.path) a
         order by a.identifier, a.place) as entries,
-      values_of(child => r.child, package => r.package, path => r.path, stage => r.stage, vars => vars, declarations => t.ds, declaration_attributes => t.das, defaulted => r.defaulted, texts => texts, integers => integers, floats => floats, booleans => booleans, pairs => pairs, directed_pairs => directed_pairs, points => points, files => files,
-        field_texts => '{}', field_integers => '{}', field_floats => '{}', field_booleans => '{}', field_pairs => '{}', field_directed_pairs => '{}', field_points => '{}', field_files => '{}') as iv
+      values_of(child => r.child, package => r.package, path => r.path, stage => r.stage, vars => vars, declarations => t.ds, declaration_attributes => t.das, defaulted => r.defaulted, singles => singles, multiples => multiples, ordereds => ordereds, fields => '{}') as iv
     from unnest(runs) r cross join lateral (select
       array(select d from unnest(declarations) d where (d.package, d.path) = (r.package, r.path)) as ds,
       array(select a from unnest(declaration_attributes) a where (a.package, a.path) = (r.package, r.path)) as das,
@@ -16139,25 +15250,10 @@ export const attemptMarksOf = fn("attemptMarksOf", {
     where not r.by_area and cardinality(r.correct) > 0
   )
   select row(
-    array(select row(m.child, m.copies, m.identifier, m.mark, m.package, m.path, m.place, m.stage, (m.value).b)::${MarkBoolean}
-      from m where (m.value).base = 'boolean'),
-    array(select row(m.child, m.copies, m.identifier, m.mark, m.package, m.path, m.place, (m.value).t, m.stage, (m.value).u)::${MarkDirectedPair}
-      from m where (m.value).base = 'directedPair'),
-    array(select row(m.child, (m.value).u, m.copies, (m.value).d, m.identifier, m.mark, (m.value).w, m.package, m.path, m.place, m.stage)::${MarkFile}
-      from m where (m.value).base = 'file'),
-    array(select row((m.value).base, m.child, m.copies, m.identifier, m.mark, m.package, m.path, m.place, m.stage, (m.value).f)::${MarkFloat}
-      from m where (m.value).base in ('float', 'duration')),
-    array(select row(m.child, m.copies, m.identifier, m.mark, m.package, m.path, m.place, m.stage, (m.value).n)::${MarkInteger}
-      from m where (m.value).base = 'integer'),
-    array(select row(m.child, m.copies, (m.value).u, m.identifier, (m.value).t, m.mark, m.package, m.path, m.place, m.stage)::${MarkPair}
-      from m where (m.value).base = 'pair'),
-    array(select row(m.child, m.copies, m.identifier, m.mark, m.package, m.path, m.place, m.stage, (m.value).n, (m.value).m)::${MarkPoint}
-      from m where (m.value).base = 'point'),
-    array(select row((m.value).base, m.child, m.copies, m.identifier, m.mark, m.package, m.path, m.place, m.stage, (m.value).t)::${MarkText}
-      from m where (m.value).base in ('identifier', 'string', 'uri'))
+    array(select row(m.child, m.copies, m.identifier, m.mark, m.package, m.path, m.place, m.stage, cell_of(s => m.value))::${ValueMark} from m)
   )::${MarkValues}
 `,
-  calls: [varsIn, areaEntriesOf, declared, overridden, valuesOf, bagMarks, areaMarks],
+  calls: [cellOf, varsIn, areaEntriesOf, declared, overridden, valuesOf, bagMarks, areaMarks],
   language: "sql",
   nullInput: "called",
   returns: row(MarkValues),
@@ -17215,27 +16311,15 @@ export const admissionOf = fn("admissionOf", {
   args: {
     body: BodyNode,
     body_attributes: BodyAttribute,
-    booleans: DocBoolean,
     declaration_attributes: DocumentAttribute,
     declaration_texts: DocumentText,
     declarations: DeclarationNode,
-    directed_pairs: DocDirectedPair,
-    field_booleans: DocFieldBoolean,
-    field_directed_pairs: DocFieldDirectedPair,
-    field_files: DocFieldFile,
-    field_floats: DocFieldFloat,
-    field_integers: DocFieldInteger,
-    field_pairs: DocFieldPair,
-    field_points: DocFieldPoint,
-    field_texts: DocFieldText,
-    files: DocFile,
-    floats: DocFloat,
-    integers: DocInteger,
+    fields: DocField,
     kinds: DocVarKind,
-    pairs: DocPair,
-    points: DocPoint,
+    multiples: DocMultiple,
+    ordereds: DocPlaced,
     runs: AdmissionRun,
-    texts: DocText,
+    singles: DocSingle,
     vars: DocGiven,
   },
   body: fn.body`
@@ -17252,9 +16336,7 @@ export const admissionOf = fn("admissionOf", {
         given => g.given) v order by v.identifier)) as x
     from unnest(runs) r cross join lateral (select values_of(child => r.child, package => r.package, path => r.path, stage => r.stage, vars => vars, defaulted => false,
       declarations => array(select x from unnest(declarations) x where x.package = r.package and x.path = r.path),
-      declaration_attributes => array(select x from unnest(declaration_attributes) x where x.package = r.package and x.path = r.path), texts => texts, integers => integers, floats => floats, booleans => booleans, pairs => pairs,
-      directed_pairs => directed_pairs, points => points, files => files, field_texts => field_texts, field_integers => field_integers, field_floats => field_floats, field_booleans => field_booleans, field_pairs => field_pairs,
-      field_directed_pairs => field_directed_pairs, field_points => field_points, field_files => field_files) as given) g
+      declaration_attributes => array(select x from unnest(declaration_attributes) x where x.package = r.package and x.path = r.path), singles => singles, multiples => multiples, ordereds => ordereds, fields => fields) as given) g
   )
   select row(
     array(select r from one, unnest((one.x).counts) r),
@@ -17461,9 +16543,9 @@ export const gradingFunctions = [
   initial,
   boundContexts,
   outcomeProcessing,
-  outcomesOf,
+  singleOf,
+  cellOf,
   varsIn,
-  memberVarsOf,
   credit,
   trimXml,
   parse,

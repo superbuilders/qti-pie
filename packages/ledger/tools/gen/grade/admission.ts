@@ -18,9 +18,9 @@ import {
  * The admission stage of grade.ts (P4 item v6): response admission's
  * arguments, generated beside gradeArgumentsOf from the same readers, rule by rule:
  *
- * - The posted responses: gradeArgumentsOf's snapshot rules, each sidecar read from the call's
- *   parameter list of its name (`<shape><T>`, the snapshot write's own) instead of the stored
- *   attempt;
+ * - The posted responses: gradeArgumentsOf's snapshot rules, each cardinality's relation read from
+ *   the call's parameter list of its name (`singles`, `multiples`, `ordereds`, `fields`, the
+ *   snapshot write's own) instead of the stored attempt;
  * - The values in force (QTI 3.0.1 §7.19.7, the record the attempt starts from): memberValuesOf's
  *   rules over the session's latest attempt, each a value of an outcome the item declares, singles
  *   in force, and its completion status once its response processing ran; and gradeArgumentsOf's
@@ -84,8 +84,21 @@ const matchObject = (rule: string, source: string) => {
 };
 
 /**
+ * Each cardinality's posted parameter list, by its relations' name: the machine's argument it
+ * feeds.
+ */
+const POSTED: ReadonlyMap<string, string> = new Map([
+  ["Single", "singles"],
+  ["Multiple", "multiples"],
+  ["Ordered", "ordereds"],
+  ["Record", "fields"],
+]);
+
+/**
  * A snapshot rule of gradeArgumentsOf, read from the call's posted parameter list instead of the
- * stored attempt.
+ * stored attempt: the list of its cardinality, named as the machine's argument it feeds
+ * (`singles`, `multiples`, `ordereds`, `fields`, the snapshot write's own), of its relation's
+ * heading past the attempt's key.
  *
  * @param source The rule's text.
  * @returns The posted list's name and the rule over it.
@@ -93,27 +106,19 @@ const matchObject = (rule: string, source: string) => {
 const posted = (source: string): readonly [string, string] => {
   const found = matchOf(
     source,
-    /v\(fields\.(?<rel>Snapshot(?<cardinality>Single|Multiple|Ordered|Record)(?<base>\w+)), "value"\)/u,
+    /v\(fields\.(?<rel>Snapshot(?<cardinality>Single|Multiple|Ordered|Record)), "value"\)/u,
   );
   const rel = groupOf(found, "rel");
-  const cardinality = groupOf(found, "cardinality");
-  const base = groupOf(found, "base");
-  const name = cardinality.toLowerCase() + base;
+  const name = POSTED.get(groupOf(found, "cardinality")) ?? "";
+  must(name !== "", `a posted list of ${rel}`);
+
   const { keys, match } = matchObject(source, `fields.${rel}`);
-  const fields = keys.filter((key) => !KEYS.has(key.split(":")[0] ?? ""));
-  // A float's or a duration's multiple names each distinct value by its bits beside it (the
-  // snapshot write's heading, values.ts); the run reads the value alone.
-  const head = [
-    ...fields,
-    ...(cardinality === "Multiple" && (base === "Float" || base === "Duration") ? ["bits"] : []),
-  ].toSorted(byCodeUnits);
-  const heading = head
-    .map((key) => `${key}: fields.${key === "field" ? "SnapshotRecord" : rel}.fields.${key}`)
-    .join(", ");
-  const given = `${source.slice(0, match.index)}.match(given, { ${fields.toSorted(byCodeUnits).join(", ")} })${source.slice(endOf(match))}`;
+  const fields = keys.filter((key) => !KEYS.has(key.split(":")[0] ?? "")).toSorted(byCodeUnits);
+  const heading = fields.map((key) => `${key}: fields.${rel}.fields.${key}`).join(", ");
+  const given = `${source.slice(0, match.index)}.match(given, { ${fields.join(", ")} })${source.slice(endOf(match))}`;
   const answered = 'const { child, package: pkg, path, stage } = v(answered, "answered");';
   const keyed = replaceMatch(
-    given.replaceAll(/\s*\.match\(fields\.SnapshotRecord, \{[^}]*\}\)/gu, ""),
+    given,
     /const attempt = boundGradable;\s*const \{ child, package: pkg, path, n, stage, at \} = v\(attempt, "attempt"\);/u,
     () => answered,
     "posted key",
@@ -177,13 +182,12 @@ const inForce = (rule: string): string => {
   const source = groupOf(
     matchOf(
       rule,
-      /v\((?<source>inForce|fields\.(?:SnapshotMultiple|SnapshotOrdered|SnapshotRecord)\w+), "value"\)/u,
+      /v\((?<source>inForce|fields\.(?:SnapshotMultiple|SnapshotOrdered|SnapshotRecord)), "value"\)/u,
     ),
     "source",
   );
-  const declared = source.startsWith("fields.SnapshotRecord")
-    ? "ItemRecordVariable"
-    : "ItemSessionVariable";
+  const declared =
+    source === "fields.SnapshotRecord" ? "ItemRecordVariable" : "ItemSessionVariable";
   const end = endOf(matchObject(rule, source).match);
 
   return `${rule.slice(0, end)}.match(fields.${declared}, { declarationKind: "qti-outcome-declaration", identifier: variable, package: pkg, path })${rule.slice(end)}`;
@@ -211,26 +215,20 @@ const onAnswered = (source: string, scope: string): string =>
   );
 
 /**
- * Each value argument, with gradeArgumentsOf's reader and memberValuesOf's.
+ * Each value argument, with gradeArgumentsOf's reader, memberValuesOf's and the local each variant
+ * reads it as (a record's apart from `fields`, the level's relations).
  */
 const READERS = [
-  ["texts", "textsOf", "texts"],
-  ["integers", "integersOf", "integers"],
-  ["floats", "floatsOf", "floats"],
-  ["booleans", "booleansOf", "booleans"],
-  ["pairs", "pairsOf", "pairs"],
-  ["directed_pairs", "directedPairsOf", "directedPairs"],
-  ["points", "pointsOf", "points"],
-  ["files", "filesOf", "files"],
-  ["field_texts", "fieldTextsOf", "fieldTexts"],
-  ["field_integers", "fieldIntegersOf", "fieldIntegers"],
-  ["field_floats", "fieldFloatsOf", "fieldFloats"],
-  ["field_booleans", "fieldBooleansOf", "fieldBooleans"],
-  ["field_pairs", "fieldPairsOf", "fieldPairs"],
-  ["field_directed_pairs", "fieldDirectedPairsOf", "fieldDirectedPairs"],
-  ["field_points", "fieldPointsOf", "fieldPoints"],
-  ["field_files", "fieldFilesOf", "fieldFiles"],
+  { arg: "singles", gname: "singlesOf", local: "singles", mname: "singles" },
+  { arg: "multiples", gname: "multiplesOf", local: "multiples", mname: "multiples" },
+  { arg: "ordereds", gname: "orderedsOf", local: "ordereds", mname: "ordereds" },
+  { arg: "fields", gname: "recordsOf", local: "records", mname: "records" },
 ] as const;
+
+/**
+ * Each value argument's local, by its argument.
+ */
+const LOCALS: ReadonlyMap<string, string> = new Map(READERS.map(({ arg, local }) => [arg, local]));
 
 /**
  * A query of the given rules.
@@ -284,7 +282,7 @@ const readersText = (ga: string, mv: string) => {
   must(varRules.length === 6, "six variable rules");
 
   const uses = new Map<string, string[]>();
-  const values = READERS.map(([arg, gname, mname]) => {
+  const values = READERS.map(({ arg, gname, local, mname }) => {
     const own = gaRules(ga, gname);
     const postedRules = own.filter((rule) => !unposted(rule)).map(posted);
     uses.set(
@@ -302,7 +300,7 @@ const readersText = (ga: string, mv: string) => {
    * The values that cross as \`doc_${arg}\` rows: the posted responses, the latest attempt's
    * outcomes in force and the session's template values.
    */
-  const ${camel(arg)} = ${queryOf(rules)};
+  const ${local} = ${queryOf(rules)};
 `;
   });
   const out = [
@@ -331,27 +329,15 @@ ${declarations.join("\n")}`,
 const ARGS = [
   "body",
   "body_attributes",
-  "booleans",
   "declaration_attributes",
   "declaration_texts",
   "declarations",
-  "directed_pairs",
-  "field_booleans",
-  "field_directed_pairs",
-  "field_files",
-  "field_floats",
-  "field_integers",
-  "field_pairs",
-  "field_points",
-  "field_texts",
-  "files",
-  "floats",
-  "integers",
+  "fields",
   "kinds",
-  "pairs",
-  "points",
+  "multiples",
+  "ordereds",
   "runs",
-  "texts",
+  "singles",
   "vars",
 ] as const;
 
@@ -363,7 +349,7 @@ const ARGS = [
  */
 const postedHeadings = (ga: string): Map<string, string> =>
   new Map(
-    READERS.flatMap(([, gname]) =>
+    READERS.flatMap(({ gname }) =>
       gaRules(ga, gname)
         .filter((rule) => !unposted(rule))
         .map(posted)
@@ -440,7 +426,9 @@ const returned = (arg: (typeof ARGS)[number]): string => {
     return "    runs: runsOf";
   }
 
-  return camel(arg) === arg ? `    ${arg}` : `    ${arg}: ${camel(arg)}`;
+  const local = LOCALS.get(arg) ?? camel(arg);
+
+  return local === arg ? `    ${arg}` : `    ${arg}: ${local}`;
 };
 
 /**
@@ -460,8 +448,8 @@ const variantText = (variant: Variant, ga: string, mv: string, common: string): 
  * The arguments of response admission (\`#ledger/grading.ts\` admissionOf, canonical admission.sql's
  * \`admission_of\`, every argument bound by name) over ${variant.what}: the item's body as pantry stores it,
  * its element nodes and the attributes admission reads; its declarations; and the values, as
- * gradeArgumentsOf's readers read them: the posted responses, each sidecar's rows from the call's
- * parameter list of its name (\`<shape><T>\`, the snapshot write's own), every declared response a
+ * gradeArgumentsOf's readers read them: the posted responses, each cardinality's rows from the call's
+ * parameter list of its name (\`singles\`, \`multiples\`, \`ordereds\`, \`fields\`), every declared response a
  * variable, NULL where none is posted; and the values in force (QTI 3.0.1 §7.19.7: the record the
  * attempt starts from), the latest attempt's outcomes, singles in force, and its completion status,
  * once its response processing ran, adaptive or not, and the session's template values, correct
@@ -530,7 +518,7 @@ export const ${variant.call} = (delivery: DeliveryLevel) => {
    */
 ${variant.keyIn}
   /**
-   * The posted values, one parameter list per value sidecar, as the answer's write names them.
+   * The posted values, one parameter list per cardinality, as the answer's write names them.
    */
   const postedIn = <S>(r: Rule<S>) => ({
 ${postedIn},
@@ -581,7 +569,7 @@ const END_MARK =
  * Grizzle's import, as the stages before leave it.
  */
 const GRIZZLE_IMPORT =
-  'import { ChangeSet, Fn, Num, param, pg, query, Text, Type, v } from "@bjornpagen/grizzle";\n';
+  'import { ChangeSet, Fn, param, pg, query, Text, Type, v } from "@bjornpagen/grizzle";\n';
 
 /**
  * The admission stage: admission's builders before attemptArgumentsOf (any of a previous stage's

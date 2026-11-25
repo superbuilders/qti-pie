@@ -54,18 +54,13 @@ $$;
 -- The flat entry of a test's outcome processing: every test session a call names, each by itself, in one call; each
 -- run's result the test's outcome variables after it, held `value`, of kind `outcome`, keyed by the run.
 create function p3.test_outcome_processing_of(area_coords p3.doc_area_coord[], area_entries p3.doc_area_entry[],
-  area_mappings p3.doc_mapping[], booleans p3.doc_boolean[],
-  declaration_attributes p3.document_attribute[], declaration_texts p3.document_text[],
-  declarations p3.declaration_node[], directed_pairs p3.doc_directed_pair[], field_booleans p3.doc_field_boolean[],
-  field_directed_pairs p3.doc_field_directed_pair[],
-  field_files p3.doc_field_file[], field_floats p3.doc_field_float[], field_integers p3.doc_field_integer[],
-  field_pairs p3.doc_field_pair[], field_points p3.doc_field_point[], field_texts p3.doc_field_text[],
-  files p3.doc_file[], floats p3.doc_float[], integers p3.doc_integer[],
+  area_mappings p3.doc_mapping[], declaration_attributes p3.document_attribute[],
+  declaration_texts p3.document_text[], declarations p3.declaration_node[], fields p3.doc_field[],
   interpolation_entries p3.doc_interpolation_entry[], kinds p3.doc_var_kind[], lookups p3.doc_lookup[],
   map_entries p3.doc_map_entry[], mappings p3.doc_mapping[], match_entries p3.doc_match_entry[],
-  member_bounds p3.test_member_bound[], members p3.test_member[], pairs p3.doc_pair[], points p3.doc_point[],
+  member_bounds p3.test_member_bound[], members p3.test_member[], multiples p3.doc_multiple[], ordereds p3.doc_placed[],
   programs p3.program_node[], ref_categories p3.test_ref_category[], ref_mappings p3.test_ref_mapping[],
-  ref_sections p3.test_ref_section[], ref_weights p3.test_ref_weight[], runs p3.document_run[], texts p3.doc_text[],
+  ref_sections p3.test_ref_section[], ref_weights p3.test_ref_weight[], runs p3.document_run[], singles p3.doc_single[],
   value_booleans p3.doc_value_boolean[], value_directed_pairs p3.doc_value_directed_pair[], value_floats p3.doc_value_float[],
   value_integers p3.doc_value_integer[], value_pairs p3.doc_value_pair[], value_points p3.doc_value_point[],
   value_texts p3.doc_value_text[], vars p3.doc_given[], walk_areas p3.doc_walk_area[], walk_categories p3.doc_walk_category[],
@@ -88,9 +83,7 @@ begin
       dn := array(select x from unnest(declarations) x where x.package = m.package and x.path = m.item);
       da := array(select x from unnest(declaration_attributes) x where x.package = m.package and x.path = m.item);
       dt := array(select x from unnest(declaration_texts) x where x.package = m.package and x.path = m.item);
-      given := values_of(child => r.child, package => m.package, path => m.item, stage => r.stage, vars => vars, declarations => dn, declaration_attributes => da, defaulted => r.defaulted, texts => texts, integers => integers, floats => floats, booleans => booleans, pairs => pairs, directed_pairs => directed_pairs, points => points,
-        files => files, field_texts => field_texts, field_integers => field_integers, field_floats => field_floats, field_booleans => field_booleans, field_pairs => field_pairs, field_directed_pairs => field_directed_pairs,
-        field_points => field_points, field_files => field_files);
+      given := values_of(child => r.child, package => m.package, path => m.item, stage => r.stage, vars => vars, declarations => dn, declaration_attributes => da, defaulted => r.defaulted, singles => singles, multiples => multiples, ordereds => ordereds, fields => fields);
       mkinds := array(select k from kinds_of(kinds => kinds, package => m.package, path => m.item) k);
       -- Every declared response, NULL unless start_of gives it: a member never attempted keeps its responses NULL, "the
       -- default value is never used" (Table 5.115); start_of gives the default in force once numAttempts > 0.
@@ -104,9 +97,7 @@ begin
     dn := array(select x from unnest(declarations) x where x.package = r.package and x.path = r.path);
     da := array(select x from unnest(declaration_attributes) x where x.package = r.package and x.path = r.path);
     dt := array(select x from unnest(declaration_texts) x where x.package = r.package and x.path = r.path);
-    given := values_of(child => r.child, package => r.package, path => r.path, stage => r.stage, vars => vars, declarations => dn, declaration_attributes => da, defaulted => r.defaulted, texts => texts, integers => integers, floats => floats, booleans => booleans, pairs => pairs, directed_pairs => directed_pairs, points => points,
-      files => files, field_texts => field_texts, field_integers => field_integers, field_floats => field_floats, field_booleans => field_booleans, field_pairs => field_pairs, field_directed_pairs => field_directed_pairs,
-      field_points => field_points, field_files => field_files);
+    given := values_of(child => r.child, package => r.package, path => r.path, stage => r.stage, vars => vars, declarations => dn, declaration_attributes => da, defaulted => r.defaulted, singles => singles, multiples => multiples, ordereds => ordereds, fields => fields);
     pn := array(select x from unnest(programs) x where x.package = r.package and x.path = r.path);
     tkinds := array(select k from kinds_of(kinds => kinds, package => r.package, path => r.path) k);
     inp := inputs_of(package => r.package, path => r.path, mappings => mappings, map_entries => map_entries, area_mappings => area_mappings,
