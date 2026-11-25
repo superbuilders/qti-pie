@@ -203,10 +203,6 @@ const tokens = new Map([
   ["admission_count.name", "AdmissionCountName"],
   ["admission_number.name", "AdmissionNumberName"],
   ["admission_hidden.response", "QtiIdentifier"],
-  // A text value's value: s_text refuses the empty text, which QTI reads as NULL (info, isNull), so every heading that
-  // carries one states it non-empty, as the cell's text arms do.
-  ["doc_value_text.value", "someText"],
-  ["doc_walk_literal_text.value", "someText"],
 ]);
 
 /**
@@ -997,7 +993,7 @@ export const machineModules = (): MachineModules => {
     `import { admissionCodes } from "@qti-pie/plate/admission-codes"`,
     `import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts"`,
     `import { CreditKind } from "#ledger/credit.ts"`,
-    `import { anyText, LearnerId, someText } from "#ledger/keys.ts"`,
+    `import { anyText, LearnerId } from "#ledger/keys.ts"`,
     `import { QtiInteger, QtiValue } from "#ledger/scalars.ts"`,
     ``,
     `/** A number's exact value, a float's rational one among them: a signature's numeric, which no typmod bounds. */

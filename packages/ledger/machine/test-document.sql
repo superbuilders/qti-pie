@@ -55,21 +55,16 @@ $$;
 -- run's result the test's outcome variables after it, held `value`, of kind `outcome`, keyed by the run.
 create function p3.test_outcome_processing_of(area_coords p3.doc_area_coord[], area_entries p3.doc_area_entry[],
   area_mappings p3.doc_mapping[], declaration_attributes p3.document_attribute[],
-  declaration_texts p3.document_text[], declarations p3.declaration_node[], fields p3.doc_field[],
+  declaration_texts p3.document_text[], declarations p3.declaration_node[], declared_values p3.doc_declared_value[], fields p3.doc_field[],
   interpolation_entries p3.doc_interpolation_entry[], kinds p3.doc_var_kind[], lookups p3.doc_lookup[],
   map_entries p3.doc_map_entry[], mappings p3.doc_mapping[], match_entries p3.doc_match_entry[],
   member_bounds p3.test_member_bound[], members p3.test_member[], multiples p3.doc_multiple[], ordereds p3.doc_placed[],
   programs p3.program_node[], ref_categories p3.test_ref_category[], ref_mappings p3.test_ref_mapping[],
   ref_sections p3.test_ref_section[], ref_weights p3.test_ref_weight[], runs p3.document_run[], singles p3.doc_single[],
-  value_booleans p3.doc_value_boolean[], value_directed_pairs p3.doc_value_directed_pair[], value_floats p3.doc_value_float[],
-  value_integers p3.doc_value_integer[], value_pairs p3.doc_value_pair[], value_points p3.doc_value_point[],
-  value_texts p3.doc_value_text[], vars p3.doc_given[], walk_areas p3.doc_walk_area[], walk_categories p3.doc_walk_category[],
+  vars p3.doc_given[], walk_areas p3.doc_walk_area[], walk_categories p3.doc_walk_category[],
   walk_coords p3.doc_walk_coord[], walk_customs p3.doc_walk_custom[], walk_equals p3.doc_walk_equal[],
   walk_filters p3.doc_walk_filter[], walk_floats p3.doc_walk_float[], walk_idents p3.doc_walk_ident[],
-  walk_integers p3.doc_walk_integer[], walk_literal_booleans p3.doc_walk_literal_boolean[],
-  walk_literal_directed_pairs p3.doc_walk_literal_directed_pair[], walk_literal_floats p3.doc_walk_literal_float[],
-  walk_literal_integers p3.doc_walk_literal_integer[], walk_literal_pairs p3.doc_walk_literal_pair[],
-  walk_literal_points p3.doc_walk_literal_point[], walk_literal_texts p3.doc_walk_literal_text[],
+  walk_integers p3.doc_walk_integer[], walk_literals p3.doc_walk_literal[],
   walk_names p3.doc_walk_name[], walk_patterns p3.doc_walk_pattern[], walk_refs p3.doc_walk_ref[],
   walk_rounds p3.doc_walk_round[], walk_texts p3.doc_walk_text[])
 returns p3.doc_values language plpgsql immutable as $$
@@ -102,8 +97,7 @@ begin
     tkinds := array(select k from kinds_of(kinds => kinds, package => r.package, path => r.path) k);
     inp := inputs_of(package => r.package, path => r.path, mappings => mappings, map_entries => map_entries, area_mappings => area_mappings,
       area_entries => area_entries, area_coords => area_coords, lookups => lookups, match_entries => match_entries,
-      interpolation_entries => interpolation_entries, value_texts => value_texts, value_integers => value_integers, value_floats => value_floats,
-      value_booleans => value_booleans, value_pairs => value_pairs, value_directed_pairs => value_directed_pairs, value_points => value_points);
+      interpolation_entries => interpolation_entries, declared_values => declared_values);
     inp.members := array(select row(x.place, x.ref)::member from unnest(members) x where x.package = r.package and x.path = r.path);
     inp.ref_sections := array(select row(x.ref, x.section)::ref_section from unnest(ref_sections) x where x.package = r.package and x.path = r.path);
     inp.ref_categories := array(select row(x.category, x.ref)::ref_category from unnest(ref_categories) x where x.package = r.package and x.path = r.path);
@@ -118,7 +112,7 @@ begin
     if cardinality(pn) = 0 then
       st.vars := array(select i from initial(declared => outcomes) i order by i.identifier); st.flow := 'run'; st.drawn := 0;
     else
-    st := outcome_processing(walk => (walk_from(package => r.package, path => r.path, nodes => pn, areas => walk_areas, categories => walk_categories, coords => walk_coords, customs => walk_customs, equals => walk_equals, filters => walk_filters, floats => walk_floats, idents => walk_idents, integers => walk_integers, literal_booleans => walk_literal_booleans, literal_directed_pairs => walk_literal_directed_pairs, literal_floats => walk_literal_floats, literal_integers => walk_literal_integers, literal_pairs => walk_literal_pairs, literal_points => walk_literal_points, literal_texts => walk_literal_texts, names => walk_names, patterns => walk_patterns, refs => walk_refs, rounds => walk_rounds, texts => walk_texts)).nodes, inp => inp, outcomes => outcomes,
+    st := outcome_processing(walk => (walk_from(package => r.package, path => r.path, nodes => pn, areas => walk_areas, categories => walk_categories, coords => walk_coords, customs => walk_customs, equals => walk_equals, filters => walk_filters, floats => walk_floats, idents => walk_idents, integers => walk_integers, literals => walk_literals, names => walk_names, patterns => walk_patterns, refs => walk_refs, rounds => walk_rounds, texts => walk_texts)).nodes, inp => inp, outcomes => outcomes,
       contexts => array(select y from declared(declarations => dn, attributes => da, texts => dt, kind => 'qti-context-declaration', holder => 'qti-default-value') y order by y.identifier),
       bound => array(select y from vars_in(i => given, h => 'value') y where exists (select 1 from unnest(vars) z
         where (z.child, z.package, z.path, z.stage) = (r.child, r.package, r.path, r.stage) and z.holds = 'value' and z.identifier = y.identifier

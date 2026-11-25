@@ -66,10 +66,10 @@ end $$;
 -- parent it is, and each parameter at its node's place, a node of each kind given its kind's parameters, QTI's
 -- documented defaults applied where its document omits them (the stored rows'): an IntegerOrVariableRef or
 -- FloatOrVariableRef its literal row or its reference row, neither where it has no row; an equal's tolerance token
--- NULL where the tolerance has no 1 or 2 tokens; a base value's literal its typed row. Every row of the program, its
+-- NULL where the tolerance has no 1 or 2 tokens; a base value's literal its cell's single (single_of). Every row of the program, its
 -- nodes', its kids' (keyed by the parent's start) and each parameter's, is one tagged row of one grouping by start, so
 -- the walk is read in one pass whatever the rows' counts.
-create function p3.walk_from(areas p3.doc_walk_area[], categories p3.doc_walk_category[], coords p3.doc_walk_coord[], customs p3.doc_walk_custom[], equals p3.doc_walk_equal[], filters p3.doc_walk_filter[], floats p3.doc_walk_float[], idents p3.doc_walk_ident[], integers p3.doc_walk_integer[], literal_booleans p3.doc_walk_literal_boolean[], literal_directed_pairs p3.doc_walk_literal_directed_pair[], literal_floats p3.doc_walk_literal_float[], literal_integers p3.doc_walk_literal_integer[], literal_pairs p3.doc_walk_literal_pair[], literal_points p3.doc_walk_literal_point[], literal_texts p3.doc_walk_literal_text[], names p3.doc_walk_name[], nodes p3.program_node[], package text, path text, patterns p3.doc_walk_pattern[], refs p3.doc_walk_ref[], rounds p3.doc_walk_round[], texts p3.doc_walk_text[]) returns p3.walk language sql immutable as $$
+create function p3.walk_from(areas p3.doc_walk_area[], categories p3.doc_walk_category[], coords p3.doc_walk_coord[], customs p3.doc_walk_custom[], equals p3.doc_walk_equal[], filters p3.doc_walk_filter[], floats p3.doc_walk_float[], idents p3.doc_walk_ident[], integers p3.doc_walk_integer[], literals p3.doc_walk_literal[], names p3.doc_walk_name[], nodes p3.program_node[], package text, path text, patterns p3.doc_walk_pattern[], refs p3.doc_walk_ref[], rounds p3.doc_walk_round[], texts p3.doc_walk_text[]) returns p3.walk language sql immutable as $$
   with x as (select y.* from unnest(nodes) y where y.package = walk_from.package and y.path = walk_from.path),
   o as (select array_agg(x.start order by x.start) as starts from x),
   t as (
@@ -107,20 +107,8 @@ create function p3.walk_from(areas p3.doc_walk_area[], categories p3.doc_walk_ca
       from unnest(categories) y where y.package = walk_from.package and y.path = walk_from.path
     union all select y.start, 'filter', null, null, null, null, null, y.filter, null, null, null, null, null, null
       from unnest(filters) y where y.package = walk_from.package and y.path = walk_from.path
-    union all select y.start, 'literal', null, null, null, null, null, null, null, null, s_text(base => y.base, t => y.value), null, null, null
-      from unnest(literal_texts) y where y.package = walk_from.package and y.path = walk_from.path
-    union all select y.start, 'literal', null, null, null, null, null, null, null, null, s_int(n => y.value), null, null, null
-      from unnest(literal_integers) y where y.package = walk_from.package and y.path = walk_from.path
-    union all select y.start, 'literal', null, null, null, null, null, null, null, null, s_float(base => y.base, f => y.value), null, null, null
-      from unnest(literal_floats) y where y.package = walk_from.package and y.path = walk_from.path
-    union all select y.start, 'literal', null, null, null, null, null, null, null, null, s_bool(b => y.value), null, null, null
-      from unnest(literal_booleans) y where y.package = walk_from.package and y.path = walk_from.path
-    union all select y.start, 'literal', null, null, null, null, null, null, null, null, s_pair(a => y.least, b => y.greatest), null, null, null
-      from unnest(literal_pairs) y where y.package = walk_from.package and y.path = walk_from.path
-    union all select y.start, 'literal', null, null, null, null, null, null, null, null, s_dpair(a => y.source, b => y.target), null, null, null
-      from unnest(literal_directed_pairs) y where y.package = walk_from.package and y.path = walk_from.path
-    union all select y.start, 'literal', null, null, null, null, null, null, null, null, s_point(x => y.x, y => y.y), null, null, null
-      from unnest(literal_points) y where y.package = walk_from.package and y.path = walk_from.path
+    union all select y.start, 'literal', null, null, null, null, null, null, null, null, single_of(v => y.value), null, null, null
+      from unnest(literals) y where y.package = walk_from.package and y.path = walk_from.path
   ),
   g as (
     select t.start, max(t.kind) filter (where t.tag = 'node') as kind, max(t.e) filter (where t.tag = 'node') as e,
@@ -197,21 +185,12 @@ $$;
 
 
 -- A document's values of its declarations' base types, each at the start of the element that holds it (a map entry's
--- key, a table entry's target, a table's default), from their stored rows, typed by their base type at the package's
--- publication (packages/ledger/src/stored-content.ts, the DeclaredValue relations): one single each.
+-- key, a table entry's target, a table's default), from their stored rows, each a cell of its base type at the
+-- package's publication (packages/ledger/src/stored-content.ts DeclaredValue): one single each (single_of).
 create type p3.node_value as (start bigint, value p3.single);
-create function p3.node_values(package text, path text, value_booleans p3.doc_value_boolean[],
-  value_directed_pairs p3.doc_value_directed_pair[], value_floats p3.doc_value_float[], value_integers p3.doc_value_integer[],
-  value_pairs p3.doc_value_pair[], value_points p3.doc_value_point[], value_texts p3.doc_value_text[])
+create function p3.node_values(declared_values p3.doc_declared_value[], package text, path text)
 returns setof p3.node_value language sql immutable as $$
-  select z.start, s_text(base => z.base, t => z.value) from unnest(value_texts) z where (z.package, z.path) = (node_values.package, node_values.path)
-  union all select z.start, s_int(n => z.value) from unnest(value_integers) z where (z.package, z.path) = (node_values.package, node_values.path)
-  union all select z.start, s_float(base => z.base, f => z.value) from unnest(value_floats) z where (z.package, z.path) = (node_values.package, node_values.path)
-  union all select z.start, s_bool(b => z.value) from unnest(value_booleans) z where (z.package, z.path) = (node_values.package, node_values.path)
-  union all select z.start, s_pair(a => z.least, b => z.greatest) from unnest(value_pairs) z where (z.package, z.path) = (node_values.package, node_values.path)
-  union all select z.start, s_dpair(a => z.source, b => z.target) from unnest(value_directed_pairs) z
-    where (z.package, z.path) = (node_values.package, node_values.path)
-  union all select z.start, s_point(x => z.x, y => z.y) from unnest(value_points) z where (z.package, z.path) = (node_values.package, node_values.path)
+  select z.start, single_of(v => z.value) from unnest(declared_values) z where (z.package, z.path) = (node_values.package, node_values.path)
 $$;
 -- A document's area map entries from their stored rows: each its area, its stored kind and coordinates in order, at its
 -- place among its declaration's entries (its start's rank).
@@ -227,15 +206,11 @@ $$;
 -- start's rank), a map entry with no key and a table entry with no target, and a table with no default, as the value
 -- at its start gives them.
 create function p3.inputs_of(area_coords p3.doc_area_coord[], area_entries p3.doc_area_entry[], area_mappings p3.doc_mapping[],
-  interpolation_entries p3.doc_interpolation_entry[], lookups p3.doc_lookup[], map_entries p3.doc_map_entry[], mappings p3.doc_mapping[],
-  match_entries p3.doc_match_entry[], package text, path text, value_booleans p3.doc_value_boolean[],
-  value_directed_pairs p3.doc_value_directed_pair[], value_floats p3.doc_value_float[], value_integers p3.doc_value_integer[],
-  value_pairs p3.doc_value_pair[], value_points p3.doc_value_point[], value_texts p3.doc_value_text[])
+  declared_values p3.doc_declared_value[], interpolation_entries p3.doc_interpolation_entry[], lookups p3.doc_lookup[],
+  map_entries p3.doc_map_entry[], mappings p3.doc_mapping[], match_entries p3.doc_match_entry[], package text, path text)
 returns p3.inputs language sql immutable as $$
   with v as materialized (
-    select x.* from node_values(package => inputs_of.package, path => inputs_of.path, value_booleans => value_booleans,
-      value_directed_pairs => value_directed_pairs, value_floats => value_floats, value_integers => value_integers,
-      value_pairs => value_pairs, value_points => value_points, value_texts => value_texts) x
+    select x.* from node_values(package => inputs_of.package, path => inputs_of.path, declared_values => declared_values) x
   )
   select row(
     array(select a from area_entries_of(area_coords => area_coords, area_entries => area_entries, package => inputs_of.package, path => inputs_of.path) a
@@ -598,22 +573,17 @@ end $$;
 -- that asks a person its human demands alone (response_values_of).
 create function p3.response_processing_of(area_coords p3.doc_area_coord[], area_entries p3.doc_area_entry[],
   area_mappings p3.doc_mapping[], declaration_attributes p3.document_attribute[],
-  declaration_texts p3.document_text[], declarations p3.declaration_node[], evaluations p3.doc_evaluation[],
+  declaration_texts p3.document_text[], declarations p3.declaration_node[], declared_values p3.doc_declared_value[], evaluations p3.doc_evaluation[],
   fields p3.doc_field[], human_feedbacks p3.doc_human_feedback[], humans p3.doc_human[],
   interpolation_entries p3.doc_interpolation_entry[], kinds p3.doc_var_kind[], lookups p3.doc_lookup[], map_entries p3.doc_map_entry[],
   mappings p3.doc_mapping[], match_entries p3.doc_match_entry[], multiples p3.doc_multiple[],
   ordereds p3.doc_placed[], programs p3.program_node[], replies p3.doc_reply[], runs p3.document_run[],
   singles p3.doc_single[], table_bindings p3.table_binding[], table_entries p3.table_entry[], table_values p3.table_value[],
-  value_booleans p3.doc_value_boolean[], value_directed_pairs p3.doc_value_directed_pair[],
-  value_floats p3.doc_value_float[], value_integers p3.doc_value_integer[], value_pairs p3.doc_value_pair[],
-  value_points p3.doc_value_point[], value_texts p3.doc_value_text[], vars p3.doc_given[], walk_areas p3.doc_walk_area[],
+  vars p3.doc_given[], walk_areas p3.doc_walk_area[],
   walk_categories p3.doc_walk_category[],
   walk_coords p3.doc_walk_coord[], walk_customs p3.doc_walk_custom[], walk_equals p3.doc_walk_equal[],
   walk_filters p3.doc_walk_filter[], walk_floats p3.doc_walk_float[], walk_idents p3.doc_walk_ident[],
-  walk_integers p3.doc_walk_integer[], walk_literal_booleans p3.doc_walk_literal_boolean[],
-  walk_literal_directed_pairs p3.doc_walk_literal_directed_pair[], walk_literal_floats p3.doc_walk_literal_float[],
-  walk_literal_integers p3.doc_walk_literal_integer[], walk_literal_pairs p3.doc_walk_literal_pair[],
-  walk_literal_points p3.doc_walk_literal_point[], walk_literal_texts p3.doc_walk_literal_text[],
+  walk_integers p3.doc_walk_integer[], walk_literals p3.doc_walk_literal[],
   walk_names p3.doc_walk_name[], walk_patterns p3.doc_walk_pattern[], walk_refs p3.doc_walk_ref[],
   walk_rounds p3.doc_walk_round[], walk_texts p3.doc_walk_text[])
 returns p3.doc_values language plpgsql immutable as $$
@@ -626,12 +596,10 @@ begin
     da := array(select x from unnest(declaration_attributes) x where x.package = r.package and x.path = r.path);
     dt := array(select x from unnest(declaration_texts) x where x.package = r.package and x.path = r.path);
     st := response_state(
-      walk => case when cardinality(pn) > 0 then (walk_from(package => r.package, path => r.path, nodes => pn, areas => walk_areas, categories => walk_categories, coords => walk_coords, customs => walk_customs, equals => walk_equals, filters => walk_filters, floats => walk_floats, idents => walk_idents, integers => walk_integers, literal_booleans => walk_literal_booleans, literal_directed_pairs => walk_literal_directed_pairs, literal_floats => walk_literal_floats, literal_integers => walk_literal_integers, literal_pairs => walk_literal_pairs, literal_points => walk_literal_points, literal_texts => walk_literal_texts, names => walk_names, patterns => walk_patterns, refs => walk_refs, rounds => walk_rounds, texts => walk_texts)).nodes end,
+      walk => case when cardinality(pn) > 0 then (walk_from(package => r.package, path => r.path, nodes => pn, areas => walk_areas, categories => walk_categories, coords => walk_coords, customs => walk_customs, equals => walk_equals, filters => walk_filters, floats => walk_floats, idents => walk_idents, integers => walk_integers, literals => walk_literals, names => walk_names, patterns => walk_patterns, refs => walk_refs, rounds => walk_rounds, texts => walk_texts)).nodes end,
       inp => with_registry(inp => inputs_of(package => r.package, path => r.path, mappings => mappings,
         map_entries => map_entries, area_mappings => area_mappings, area_entries => area_entries, area_coords => area_coords, lookups => lookups,
-        match_entries => match_entries, interpolation_entries => interpolation_entries, value_texts => value_texts, value_integers => value_integers,
-        value_floats => value_floats, value_booleans => value_booleans, value_pairs => value_pairs, value_directed_pairs => value_directed_pairs,
-        value_points => value_points), table_bindings => table_bindings,
+        match_entries => match_entries, interpolation_entries => interpolation_entries, declared_values => declared_values), table_bindings => table_bindings,
         table_entries => table_entries, table_values => table_values,
         evaluated => array(select x from evaluated_of(run => r, nodes => pn, evaluations => evaluations) x),
         humans => array(select x from humans_of(run => r, humans => humans, human_feedbacks => human_feedbacks) x),
@@ -649,21 +617,16 @@ end $$;
 -- began with (doc_values_of's `delta`): the session's facts, never the declared values, which are the item's content.
 create function p3.template_processing_of(area_coords p3.doc_area_coord[], area_entries p3.doc_area_entry[],
   area_mappings p3.doc_mapping[], declaration_attributes p3.document_attribute[],
-  declaration_texts p3.document_text[], declarations p3.declaration_node[], fields p3.doc_field[],
+  declaration_texts p3.document_text[], declarations p3.declaration_node[], declared_values p3.doc_declared_value[], fields p3.doc_field[],
   interpolation_entries p3.doc_interpolation_entry[], kinds p3.doc_var_kind[], lookups p3.doc_lookup[],
   map_entries p3.doc_map_entry[], mappings p3.doc_mapping[], match_entries p3.doc_match_entry[],
   multiples p3.doc_multiple[], ordereds p3.doc_placed[], programs p3.program_node[], replies p3.doc_reply[],
   runs p3.document_run[], singles p3.doc_single[], table_bindings p3.table_binding[], table_entries p3.table_entry[],
-  table_values p3.table_value[], value_booleans p3.doc_value_boolean[], value_directed_pairs p3.doc_value_directed_pair[],
-  value_floats p3.doc_value_float[], value_integers p3.doc_value_integer[], value_pairs p3.doc_value_pair[],
-  value_points p3.doc_value_point[], value_texts p3.doc_value_text[], vars p3.doc_given[], walk_areas p3.doc_walk_area[],
+  table_values p3.table_value[], vars p3.doc_given[], walk_areas p3.doc_walk_area[],
   walk_categories p3.doc_walk_category[],
   walk_coords p3.doc_walk_coord[], walk_customs p3.doc_walk_custom[], walk_equals p3.doc_walk_equal[],
   walk_filters p3.doc_walk_filter[], walk_floats p3.doc_walk_float[], walk_idents p3.doc_walk_ident[],
-  walk_integers p3.doc_walk_integer[], walk_literal_booleans p3.doc_walk_literal_boolean[],
-  walk_literal_directed_pairs p3.doc_walk_literal_directed_pair[], walk_literal_floats p3.doc_walk_literal_float[],
-  walk_literal_integers p3.doc_walk_literal_integer[], walk_literal_pairs p3.doc_walk_literal_pair[],
-  walk_literal_points p3.doc_walk_literal_point[], walk_literal_texts p3.doc_walk_literal_text[],
+  walk_integers p3.doc_walk_integer[], walk_literals p3.doc_walk_literal[],
   walk_names p3.doc_walk_name[], walk_patterns p3.doc_walk_pattern[], walk_refs p3.doc_walk_ref[],
   walk_rounds p3.doc_walk_round[], walk_texts p3.doc_walk_text[])
 returns p3.doc_values language plpgsql immutable as $$
@@ -676,12 +639,10 @@ begin
     da := array(select x from unnest(declaration_attributes) x where x.package = r.package and x.path = r.path);
     dt := array(select x from unnest(declaration_texts) x where x.package = r.package and x.path = r.path);
     st := template_state(
-      walk => case when cardinality(pn) > 0 then (walk_from(package => r.package, path => r.path, nodes => pn, areas => walk_areas, categories => walk_categories, coords => walk_coords, customs => walk_customs, equals => walk_equals, filters => walk_filters, floats => walk_floats, idents => walk_idents, integers => walk_integers, literal_booleans => walk_literal_booleans, literal_directed_pairs => walk_literal_directed_pairs, literal_floats => walk_literal_floats, literal_integers => walk_literal_integers, literal_pairs => walk_literal_pairs, literal_points => walk_literal_points, literal_texts => walk_literal_texts, names => walk_names, patterns => walk_patterns, refs => walk_refs, rounds => walk_rounds, texts => walk_texts)).nodes end,
+      walk => case when cardinality(pn) > 0 then (walk_from(package => r.package, path => r.path, nodes => pn, areas => walk_areas, categories => walk_categories, coords => walk_coords, customs => walk_customs, equals => walk_equals, filters => walk_filters, floats => walk_floats, idents => walk_idents, integers => walk_integers, literals => walk_literals, names => walk_names, patterns => walk_patterns, refs => walk_refs, rounds => walk_rounds, texts => walk_texts)).nodes end,
       inp => with_registry(inp => inputs_of(package => r.package, path => r.path, mappings => mappings,
         map_entries => map_entries, area_mappings => area_mappings, area_entries => area_entries, area_coords => area_coords, lookups => lookups,
-        match_entries => match_entries, interpolation_entries => interpolation_entries, value_texts => value_texts, value_integers => value_integers,
-        value_floats => value_floats, value_booleans => value_booleans, value_pairs => value_pairs, value_directed_pairs => value_directed_pairs,
-        value_points => value_points), table_bindings => table_bindings,
+        match_entries => match_entries, interpolation_entries => interpolation_entries, declared_values => declared_values), table_bindings => table_bindings,
         table_entries => table_entries, table_values => table_values, evaluated => '{}', humans => '{}',
         replies => array(select x from replies_of(run => r, nodes => pn, replies => replies) x)),
       declarations => dn, attributes => da, texts => dt,
