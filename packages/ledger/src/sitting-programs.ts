@@ -94,9 +94,10 @@ import { BrowserReading, Moment, Reading } from "#ledger/sittings.ts";
 /**
  * The relations the test runtime's programs write of a sitting beside its item sessions, by name
  * and by the mode a role writes each by: its test session, its moments, candidate sessions,
- * suspensions, budgets, presentations and end, a save's rows and its snapshot's given reading, the
- * close's `DefaultSubmission` of a presented member with no save, and its take's ranks of a
- * shuffling section's members, each closed, so a role's insert list names it.
+ * suspensions, budgets, presentations and end, a snapshot's given reading, the close's
+ * `DefaultSubmission` of a presented member with no save, and its take's ranks of a shuffling
+ * section's members, each closed, so a role's insert list names it. A save is its snapshot alone,
+ * of kind `save` (the ledger's `sessionWrites`).
  */
 export const sittingWrites = {
   insert: [
@@ -107,7 +108,6 @@ export const sittingWrites = {
     "TestBudget",
     "TestPresented",
     "TestEnd",
-    "Save",
     "SnapshotGiven",
     "DefaultSubmission",
     "ShuffleRank",
@@ -230,7 +230,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
 
       return r
         .match(member, { child, n, package: pkg, path, stage })
-        .where(r.not(f.Attempt, { child, n, package: pkg, path }))
+        .where(r.not(f.ResponseSnapshot, { child, kind: "attempt", n, package: pkg, path }))
         .find({ child, n, package: pkg, path, stage });
     })
     .rule((r) => {
@@ -1246,23 +1246,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * its responses now: what a reopened item restores and what the end of a simultaneous part
    * submits. A save with no value is an answer the candidate cleared.
    */
-  const saveTestItem = ChangeSet.union(
-    saveSnapshot.insert(
-      f.Save,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "saved");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .find({ child, n, package: pkg, path });
-      }),
-    ),
-    snapshotValues,
-  );
+  const saveTestItem = ChangeSet.union(saveSnapshot, snapshotValues);
 
   /**
    * The attempt an answer and a skip in an individual part record, which the delivery level's laws
@@ -1275,21 +1259,6 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * are no candidate's submission, and no admission holds them back (§2.2.4).
    */
   const attemptAndMove = answerSnapshot
-    .insert(
-      f.Attempt,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "attempted");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .where(r.not(admission.reasonsIn(r), {}))
-          .find({ child, n, package: pkg, path });
-      }),
-    )
     .insert(
       f.TestMoment,
       query(delivery).rule((r) => {

@@ -1,5 +1,4 @@
 import {
-  alternatives,
   check,
   closed,
   closedId,
@@ -22,6 +21,7 @@ import {
   Type,
   unit,
   v,
+  variant,
 } from "@bjornpagen/grizzle";
 import type { Rule } from "@bjornpagen/grizzle";
 import type { BuiltIn } from "@qti-pie/pantry/grammar/install.ts";
@@ -36,7 +36,12 @@ import { QtiIdentifier, TemplateUri } from "@qti-pie/pantry/qti/limits.ts";
 import { publishedTemplates, urisOf } from "@qti-pie/pantry/qti/templates.ts";
 import { Option } from "effect";
 import { CreditKind } from "#ledger/credit.ts";
-import { DeclineReason, EvaluationResult, Feedback } from "#ledger/evaluations.ts";
+import {
+  DeclineReason,
+  EvaluationOutcome,
+  EvaluationResult,
+  Feedback,
+} from "#ledger/evaluations.ts";
 import {
   AdmissionCode,
   admittedAttributes,
@@ -181,15 +186,16 @@ const RegistryText = str.bytes(registryTextBytes, anyText);
  *   what each session takes and shows from it (`#ledger/session-control.ts`); a test sitting holds
  *   none, its members' controls being its test's.
  * - **ResponseSnapshot**: the response and outcome values an item session held at an instant, the one
- *   header of its values, of a kind (`SnapshotKind`): an **Attempt**, its arm, or a **Save**, the
- *   response values pending or suspended, no response processing run. An attempt whose response
- *   processing ran is a **ProcessedAttempt**, with QTI's built-in completion status after it; its
- *   outcomes are the SQL grader's, written beside its responses. An attempt that submitted every
- *   response at its default, posting none (a skip, or a presented member its test's end submits
- *   unsaved), is a **DefaultSubmission**: the grader starts its responses at their defaults and
- *   writes them. A snapshot's instant is its clock, stamped by the insert that adds it, greater
- *   than every instant of its session, so a session's snapshots are ordered as they were committed;
- *   its arm and its values hold that instant.
+ *   header of its values, of a kind (`SnapshotKind`): an attempt, or a save, the response values
+ *   pending or suspended, no response processing run; an attempt is a snapshot of kind `attempt`, a
+ *   save one of kind `save`, no relation of their own, since neither holds a field. An attempt
+ *   whose response processing ran is a **ProcessedAttempt**, with QTI's built-in completion status
+ *   after it; its outcomes are the SQL grader's, written beside its responses. An attempt that
+ *   submitted every response at its default, posting none (a skip, or a presented member its test's
+ *   end submits unsaved), is a **DefaultSubmission**: the grader starts its responses at their
+ *   defaults and writes them. A snapshot's instant is its clock, stamped by the insert that adds
+ *   it, greater than every instant of its session, so a session's snapshots are ordered as they
+ *   were committed; its values hold that instant.
  * - **Snapshot**`<Single|Multiple|Ordered>`: the values the snapshot's response and outcome variables
  *   held, by the item's declared identifier, in the relation of the variable's declared
  *   cardinality, each a cell: a single value; a multiple's distinct values, each with how many
@@ -215,13 +221,15 @@ const RegistryText = str.bytes(registryTextBytes, anyText);
  *   per application and attempt; the operator's class, the grader version that produced it (the
  *   registry's `Grader`, of that class), `request`, the SHA-256 of the exact request body it sent,
  *   32 raw bytes (grizzle's `sha256`), which pins the model, its parameters, the prompt with its
- *   rubric, passage and question, the response and the maximum, and whether the model replied or
- *   declined. It answers a demand: a demanded application with no evaluation is pending (QTI 3.0.1
- *   RR Table 2.7.7, `pendingResponseProcessing`), derived and never stored.
- * - **OperatorReply**, **OperatorFeedback** and **OperatorDecline**: a replied evaluation's record,
- *   `rubric-score`'s fields, its `score` a finite float of zero or more and its `feedback` where
- *   the reply's is no empty string, which is QTI's NULL; a declined one's reason. A declined
- *   evaluation's value is NULL.
+ *   rubric, passage and question, the response and the maximum, and its `outcome`, a cell
+ *   (`EvaluationOutcome`, `#ledger/evaluations.ts`): the model replied, with `rubric-score`'s
+ *   score, a finite float of zero or more, or declined, with its reason; its `result` is the cell's
+ *   tag, generated beside it. It answers a demand: a demanded application with no evaluation is
+ *   pending (QTI 3.0.1 RR Table 2.7.7, `pendingResponseProcessing`), derived and never stored. A
+ *   declined evaluation's value is NULL.
+ * - **OperatorFeedback**: a replied evaluation's `feedback`, where the reply's is no empty string,
+ *   which is QTI's NULL: a row of its own, since a value that may be missing is never an arm's
+ *   field.
  * - **HumanDemand**: a rubric group of an attempt (the registry's `RubricGrader`, every
  *   `rubric-score` application of an item that names one scorer rubric block) whose every
  *   application the attempt's response processing reached declined, with no person's value: a fact
@@ -258,7 +266,7 @@ const RegistryText = str.bytes(registryTextBytes, anyText);
  * a role's insert list names it.
  */
 export const sessionWrites = {
-  insert: ["ItemSession", "SessionSeed", "StageControl", "ResponseSnapshot", "Attempt"],
+  insert: ["ItemSession", "SessionSeed", "StageControl", "ResponseSnapshot"],
   write: [],
 } as const;
 
@@ -273,24 +281,11 @@ export const sessionContextWrites = {
 } as const;
 
 /**
- * The relations a person's assertion of an outcome writes, by name, for a role's insert list: its
- * header, the person who asserted it, and its value.
+ * The relations an assertion of an outcome writes, a person's and a machine's alike, by name, for a
+ * role's insert list: its header, whose `assessor` names the person or the grader version that
+ * asserted it, and its value.
  */
-export const humanAssertionTables = [
-  "OutcomeAssertion",
-  "HumanAssertion",
-  "AssertedSingle",
-] as const;
-
-/**
- * The relations a machine's assertion of an outcome writes, by name, for a role's insert list: its
- * header, the grader version that asserted it, and its value.
- */
-export const machineAssertionTables = [
-  "OutcomeAssertion",
-  "MachineAssertion",
-  "AssertedSingle",
-] as const;
+export const assertionTables = ["OutcomeAssertion", "AssertedSingle"] as const;
 
 export const ledgerOf = (qti: RegistryLevel) => {
   const {
@@ -776,7 +771,19 @@ export const ledgerOf = (qti: RegistryLevel) => {
     "Snapshot instant",
     relation("ResponseSnapshot", { ...snapshotFields, kind: closedId(SnapshotKind) }, snapshotKey),
   );
-  const Attempt = named("Snapshot instant", relation("Attempt", snapshotFields, snapshotKey));
+  /**
+   * A snapshot's key over the snapshots of one kind: an attempt's (`attempt`), which every fact of
+   * an attempt is contained in, or a save's.
+   */
+  const snapshotOf = (kind: (typeof SnapshotKind.handles)[number]) =>
+    on(
+      select(ResponseSnapshot, (s) => s.eq(s.kind, kind)),
+      "child",
+      "package",
+      "path",
+      "n",
+      "at",
+    );
   /**
    * An attempt whose response processing ran, with QTI's built-in completion status after it
    * (§2.2.2.3): the one home of `completionStatus`, which no value relation holds. An attempt with
@@ -806,14 +813,6 @@ export const ledgerOf = (qti: RegistryLevel) => {
     "Snapshot instant",
     relation("DefaultSubmission", snapshotFields, snapshotKey),
   );
-  /**
-   * A response given and not submitted, every one kept: the latest is what a session's responses
-   * are now (what the end submits and a reopened item restores), and the ones before it are
-   * evidence of how the child worked, which dropping cannot undo. A relation of the current save
-   * alone was rejected (2026-11-22): its case was row counts, and load is grizzle's and disk never
-   * a concern.
-   */
-  const Save = named("Snapshot instant", relation("Save", snapshotFields, snapshotKey));
   /**
    * A sitting's response snapshot with `given`, the browser's reading of the database's clock when
    * the candidate gave it ({@link BrowserReading}): a response the candidate gave carries it, and
@@ -1072,7 +1071,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
   );
   const OperatorEvaluation = named(
     "Evaluation instant",
-    relation(
+    relation.generated(
       "OperatorEvaluation",
       {
         ...snapshotFields,
@@ -1080,18 +1079,13 @@ export const ledgerOf = (qti: RegistryLevel) => {
         evaluated: instant,
         grader: closedId(GraderVersion),
         operator: natural,
+        outcome: EvaluationOutcome,
         request: sha256,
-        result: closedId(EvaluationResult),
       },
       evaluationKey,
-    ),
-  );
-  const OperatorReply = named(
-    "Evaluation instant",
-    relation(
-      "OperatorReply",
-      { ...snapshotFields, evaluated: instant, operator: natural, score: pg["double precision"] },
-      evaluationKey,
+      (row) => ({
+        result: generated(closedId(EvaluationResult), EvaluationOutcome.tag(row.outcome)),
+      }),
     ),
   );
   const OperatorFeedback = named(
@@ -1099,14 +1093,6 @@ export const ledgerOf = (qti: RegistryLevel) => {
     relation(
       "OperatorFeedback",
       { ...snapshotFields, evaluated: instant, feedback: Feedback, operator: natural },
-      evaluationKey,
-    ),
-  );
-  const OperatorDecline = named(
-    "Evaluation instant",
-    relation(
-      "OperatorDecline",
-      { ...snapshotFields, evaluated: instant, operator: natural, reason: closedId(DeclineReason) },
       evaluationKey,
     ),
   );
@@ -1272,16 +1258,16 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * instance of an item ... each item result must have a different datestamp" (Results Reporting,
    * Table 2.4.5) reads each as one dated fact.
    *
-   * - **OutcomeAssertion**: the header, with its kind, `by`, the declaration's own token, so a law
-   *   holds it to the declaration's (the Delivery level's `ExternallyScored`, one containment).
-   * - **HumanAssertion**: a `human` assertion's arm, its `scorer`, the person who scored
-   *   ({@link ScorerId}: "a human must score the Item", Table 8.21).
-   * - **MachineAssertion**: an `externalMachine` assertion's arm, its `grader`, a machine grader at a
-   *   version, a handle of the Registry's one roster of machine graders (`GraderVersion`, whose
-   *   facts its `Grader` holds), the roster an operator's evaluation names its grader by too ("an
-   *   external scoring system will be used to score the Item", Table 8.21). A handle is one grader
-   *   at one version, so a new model, prompt or setting is a new handle, and its answers are later
-   *   assertions.
+   * - **OutcomeAssertion**: the header, with its `assessor`, a cell ({@link Assessor}) of one of the
+   *   two kinds: a `human` assertion's `scorer`, the person who scored ({@link ScorerId}: "a human
+   *   must score the Item", Table 8.21), or an `externalMachine` assertion's `grader`, a machine
+   *   grader at a version, a handle of the Registry's one roster of machine graders
+   *   (`GraderVersion`, whose facts its `Grader` holds), the roster an operator's evaluation names
+   *   its grader by too ("an external scoring system will be used to score the Item", Table 8.21).
+   *   A handle is one grader at one version, so a new model, prompt or setting is a new handle, and
+   *   its answers are later assertions. Its kind, `by`, the cell's tag, generated beside it, is the
+   *   declaration's own token, so a law holds it to the declaration's (the Delivery level's
+   *   `ExternallyScored`, one containment).
    * - **AssertedSingle**: the asserted value, a cell whose tag is the outcome's base type, typed as
    *   an attempt's single is (one cell, `QtiValue`, for both), named by the attempt's value's law
    *   ({@link recordedOf}). No value row asserts NULL ("An item variable may have no value at all,
@@ -1297,20 +1283,22 @@ export const ledgerOf = (qti: RegistryLevel) => {
    */
   const assertedKey = ["child", "package", "path", "n", "at", "variable", "asserted"] as const;
 
+  /**
+   * Who asserted an outcome: a person (`human`, their {@link ScorerId}) or a machine grader at a
+   * version (`externalMachine`, a handle of the Registry's `GraderVersion`), one arm per kind of
+   * {@link ExternalScoring}.
+   */
+  const Assessor = variant("Assessor", ExternalScoring, {
+    externalMachine: { grader: closedId(GraderVersion) },
+    human: { scorer: ScorerId },
+  });
   const OutcomeAssertion = named(
     "Assertion instant",
-    relation("OutcomeAssertion", { ...assertedFields, by: closedId(ExternalScoring) }, assertedKey),
-  );
-  const HumanAssertion = named(
-    "Assertion instant",
-    relation("HumanAssertion", { ...assertedFields, scorer: ScorerId }, assertedKey),
-  );
-  const MachineAssertion = named(
-    "Assertion instant",
-    relation(
-      "MachineAssertion",
-      { ...assertedFields, grader: closedId(GraderVersion) },
+    relation.generated(
+      "OutcomeAssertion",
+      { ...assertedFields, assessor: Assessor },
       assertedKey,
+      (row) => ({ by: generated(closedId(ExternalScoring), Assessor.tag(row.assessor)) }),
     ),
   );
 
@@ -1327,13 +1315,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
   /**
    * The relations of outcomes' assertions, in the order the level lists them.
    */
-  const assertions = [
-    ExternalScoring,
-    OutcomeAssertion,
-    HumanAssertion,
-    MachineAssertion,
-    AssertedSingle,
-  ] as const;
+  const assertions = [ExternalScoring, OutcomeAssertion, AssertedSingle] as const;
 
   /**
    * The laws of outcomes' assertions that read the ledger alone; the one that holds an assertion to
@@ -1341,26 +1323,13 @@ export const ledgerOf = (qti: RegistryLevel) => {
    *
    * - An assertion scores a recorded attempt: "the response processing rules are processed" (Results
    *   Reporting, Table 2.7.7) before an external score is given.
-   * - Each assertion has its kind's arm, and only its kind's: a `human` one its Clerk user (Table
-   *   8.21, "a human must score the Item"); an `externalMachine` one its grader at a version, the
-   *   Registry's (`MachineAssertion`).
    * - Each value belongs to its assertion, and is of its outcome's declared cardinality and base
    *   type, the law an attempt's single is held to ({@link recordedOf}).
    */
   const assertionLaws = [
     named(
       "Assertion of its attempt",
-      contained(
-        on(OutcomeAssertion, "child", "package", "path", "n", "at"),
-        on(Attempt, "child", "package", "path", "n", "at"),
-      ),
-    ),
-    named(
-      "Assertion kind",
-      alternatives(OutcomeAssertion, "by", ExternalScoring, {
-        externalMachine: MachineAssertion,
-        human: HumanAssertion,
-      }),
+      contained(on(OutcomeAssertion, "child", "package", "path", "n", "at"), snapshotOf("attempt")),
     ),
     named(
       "Value in its header",
@@ -1638,10 +1607,8 @@ export const ledgerOf = (qti: RegistryLevel) => {
       StartOrdered,
       StartRecord,
       ResponseSnapshot,
-      Attempt,
       ProcessedAttempt,
       DefaultSubmission,
-      Save,
       SnapshotGiven,
       SnapshotSingle,
       SnapshotMultiple,
@@ -1657,9 +1624,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
       DeclineReason,
       ApplicationDemand,
       OperatorEvaluation,
-      OperatorReply,
       OperatorFeedback,
-      OperatorDecline,
       HumanDemand,
       ApplicationMaximum,
       HumanDemandMaximum,
@@ -1798,10 +1763,6 @@ export const ledgerOf = (qti: RegistryLevel) => {
         ),
       ),
       named(
-        "Snapshot kind",
-        alternatives(ResponseSnapshot, "kind", SnapshotKind, { attempt: Attempt, save: Save }),
-      ),
-      named(
         "Given snapshot",
         contained(
           on(SnapshotGiven, "child", "package", "path", "n", "at"),
@@ -1812,14 +1773,14 @@ export const ledgerOf = (qti: RegistryLevel) => {
         "Processed attempt",
         contained(
           on(ProcessedAttempt, "child", "package", "path", "n", "at"),
-          on(Attempt, "child", "package", "path", "n", "at"),
+          snapshotOf("attempt"),
         ),
       ),
       named(
         "Default submission",
         contained(
           on(DefaultSubmission, "child", "package", "path", "n", "at"),
-          on(Attempt, "child", "package", "path", "n", "at"),
+          snapshotOf("attempt"),
         ),
       ),
       named(
@@ -1983,7 +1944,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
         "Demand of its attempt",
         contained(
           on(ApplicationDemand, "child", "package", "path", "n", "at"),
-          on(Attempt, "child", "package", "path", "n", "at"),
+          snapshotOf("attempt"),
         ),
       ),
       named(
@@ -2018,31 +1979,24 @@ export const ledgerOf = (qti: RegistryLevel) => {
         ),
       ),
       named(
-        "Evaluation result",
-        alternatives(OperatorEvaluation, "result", EvaluationResult, {
-          declined: OperatorDecline,
-          replied: OperatorReply,
-        }),
-      ),
-      named(
-        "Reply score",
-        check("Reply_score", OperatorReply, (r) =>
-          r.and(r.ge(r.score, 0), r.lt(r.score, Number.POSITIVE_INFINITY)),
-        ),
-      ),
-      named(
         "Reply feedback",
         contained(
           on(OperatorFeedback, "child", "package", "path", "n", "at", "operator", "evaluated"),
-          on(OperatorReply, "child", "package", "path", "n", "at", "operator", "evaluated"),
+          on(
+            select(OperatorEvaluation, (e) => e.eq(e.result, "replied")),
+            "child",
+            "package",
+            "path",
+            "n",
+            "at",
+            "operator",
+            "evaluated",
+          ),
         ),
       ),
       named(
         "Human demand of its attempt",
-        contained(
-          on(HumanDemand, "child", "package", "path", "n", "at"),
-          on(Attempt, "child", "package", "path", "n", "at"),
-        ),
+        contained(on(HumanDemand, "child", "package", "path", "n", "at"), snapshotOf("attempt")),
       ),
       named(
         "Human demand rubric",

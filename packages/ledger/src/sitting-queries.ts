@@ -116,7 +116,7 @@ export const sittingStandingOf = (delivery: DeliveryLevel) => {
  * parameter.
  */
 export const sittingOfSessionOf = (delivery: DeliveryLevel) => {
-  const { Attempt, ItemSession } = delivery.relations;
+  const { ItemSession, ResponseSnapshot } = delivery.relations;
 
   return query(delivery).rule((r) => {
     const { child, stage } = v(ItemSession, "session");
@@ -124,9 +124,9 @@ export const sittingOfSessionOf = (delivery: DeliveryLevel) => {
     return r
       .match(ItemSession, {
         child,
-        n: r.param("n", Attempt.fields.n),
-        package: r.param("package", Attempt.fields.package),
-        path: r.param("path", Attempt.fields.path),
+        n: r.param("n", ResponseSnapshot.fields.n),
+        package: r.param("package", ResponseSnapshot.fields.package),
+        path: r.param("path", ResponseSnapshot.fields.path),
         stage,
       })
       .where(r.eq(child, r.param("child", LearnerId)))
@@ -178,18 +178,18 @@ export const endedSittingOf = (delivery: DeliveryLevel) => {
  * Each item session of the call's sittings that has a save, with its latest save's instant.
  */
 export const latestSavesOf = (delivery: DeliveryLevel) => {
-  const { ItemSession, Save } = delivery.relations;
+  const { ItemSession, ResponseSnapshot } = delivery.relations;
 
   return query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
     const { child, stage } = v(sittings, "savedSitting");
     const { package: pkg, path, n } = v(ItemSession, "savedSession");
-    const { at } = v(Save, "save");
+    const { at } = v(ResponseSnapshot, "save");
 
     return r
       .match(sittings, { child, stage })
       .match(ItemSession, { child, n, package: pkg, path, stage })
-      .match(Save, { at, child, n, package: pkg, path })
+      .match(ResponseSnapshot, { at, child, kind: "save", n, package: pkg, path })
       .find({ at: r.max(at), child, n, package: pkg, path });
   });
 };
@@ -373,18 +373,19 @@ const partsOf = (delivery: DeliveryLevel) => {
  * attempt (Table 7.19.1, §2.2.1); an unlimited member's next attempt begins when its last ends.
  */
 const inProgressOf = (delivery: DeliveryLevel, saves: LatestSaves) => {
-  const { Attempt, ItemSession, TestMember, TestSession, UnlimitedMember } = delivery.relations;
+  const { ItemSession, ResponseSnapshot, TestMember, TestSession, UnlimitedMember } =
+    delivery.relations;
   /**
    * Each item session of the call's sittings with an attempt at or after its latest save.
    */
   const attemptedSince = query(delivery).rule((r) => {
     const savesAt = saves.bind({ sittings: r.relation("sittings", sittingHeading) });
     const { child, package: pkg, path, n, at: saved } = v(savesAt, "sinceSave");
-    const { at } = v(Attempt, "attemptSince");
+    const { at } = v(ResponseSnapshot, "attemptSince");
 
     return r
       .match(savesAt, { at: saved, child, n, package: pkg, path })
-      .match(Attempt, { at, child, n, package: pkg, path })
+      .match(ResponseSnapshot, { at, child, kind: "attempt", n, package: pkg, path })
       .where(r.ge(at, saved))
       .find({ child, n, package: pkg, path });
   });
@@ -398,7 +399,7 @@ const inProgressOf = (delivery: DeliveryLevel, saves: LatestSaves) => {
       return r
         .match(sittings, { child, stage })
         .match(ItemSession, { child, n, package: pkg, path, stage })
-        .where(r.not(Attempt, { child, n, package: pkg, path }))
+        .where(r.not(ResponseSnapshot, { child, kind: "attempt", n, package: pkg, path }))
         .find({ child, n, package: pkg, path, stage });
     })
     .rule((r) => {

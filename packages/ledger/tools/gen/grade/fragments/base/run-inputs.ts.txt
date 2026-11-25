@@ -54,19 +54,23 @@ const humanFeedbacksOf = (session: GradedSession) =>
 	})
 
 /** Each reply field a machine gave an application of the graded attempt, by the run key, at the start of the
- * application's operator, a cell of the field's base type: the score `rubric-score` reads (OperatorReply), a float, and
- * the feedback its reply gave (OperatorFeedback, which holds none for an empty one), a string. A decline, or a request
- * with no reply yet, gives none, and the gradable gate holds a pending one back. */
+ * application's operator, a cell of the field's base type: the score `rubric-score` reads (its evaluation's outcome, the
+ * replied arm of EvaluationOutcome), a float, and the feedback its reply gave (OperatorFeedback, which holds none for an
+ * empty one), a string. A decline, or a request with no reply yet, gives none, and the gradable gate holds a pending one
+ * back. */
 const repliesOf = (session: GradedSession) =>
 	query(Installed)
 		.rule((r) => {
 			const attempt = gradableOf(session).bind(bySession(session))
 			const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt")
-			const { operator, score } = v(fields.OperatorReply, "reply")
+			const { operator, outcome } = v(fields.OperatorEvaluation, "reply")
+			const replied = EvaluationOutcome.arm(outcome, "replied")
+			const { score } = v(replied, "replied")
 			return r
 				.match(attempt, { child, package: pkg, path, n, stage, at })
-				.match(fields.OperatorReply, { child, package: pkg, path, n, at, operator, score })
-				.find({ child, package: pkg, path, stage, field: Type.literal(DocReply.fields.field, "score"), start: operator, value: QtiValue.make("float", { value: score }) })
+				.match(fields.OperatorEvaluation, { child, package: pkg, path, n, at, operator, outcome })
+				.match(replied, { score })
+				.find({ child, package: pkg, path, stage, field: Type.literal(DocReply.fields.field, "score"), start: operator, value: QtiValue.make("float", { value: Type.base(score) }) })
 		})
 		.rule((r) => {
 			const attempt = gradableOf(session).bind(bySession(session))

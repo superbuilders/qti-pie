@@ -126,7 +126,7 @@ create type p3.doc_values as (bases p3.doc_base[], demand_maxima p3.doc_demand_m
 -- value, each at its own place.
 create type p3.copy as (place bigint);
 
--- A recorded operator's reply field, as the statement passes the ledger's OperatorReply and OperatorFeedback rows: the run
+-- A recorded operator's reply field, as the statement passes a replied OperatorEvaluation's score and its OperatorFeedback: the run
 -- its attempt is, the qti-custom-operator element's start in the stored tree, the field and its value, a cell (a score's
 -- float, a feedback's string). A recorded decline, and a request with no reply yet, have no row (the statement's gate
 -- holds the latter pending).
