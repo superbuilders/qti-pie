@@ -12,8 +12,10 @@ export default defineConfig(async () => ({
      */
     hookTimeout: 0,
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
-    // One tag per cache under ~/.cache/qti-pie. A missing cache fails the tests that carry its tag,
-    // with a message naming the missing path and how to fetch it (`src/test/setup.ts`).
+    /**
+     * One tag per cache under ~/.cache/qti-pie. A missing cache fails the tests that carry its tag,
+     * with a message naming the missing path and how to fetch it (`src/test/setup.ts`).
+     */
     setupFiles: ["src/test/setup.ts"],
     tags: [...(await Effect.runPromise(cacheTags))],
     testTimeout: 0,
