@@ -20,7 +20,7 @@ import {
 import { admissionCodes } from "@qti-pie/plate/admission-codes";
 import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
 import { CreditKind } from "#ledger/credit.ts";
-import { anyText, LearnerId } from "#ledger/keys.ts";
+import { anyText, LearnerId, SittingKey } from "#ledger/keys.ts";
 import { QtiInteger, QtiValue } from "#ledger/scalars.ts";
 
 /**
@@ -1088,7 +1088,7 @@ export const DocumentRun = rows({
   package: anyText,
   path: anyText,
   seed: anyText,
-  stage: pg.bigint,
+  stage: SittingKey,
 });
 
 export const DocGiven = rows({
@@ -1097,7 +1097,7 @@ export const DocGiven = rows({
   identifier: anyText,
   package: anyText,
   path: anyText,
-  stage: pg.bigint,
+  stage: SittingKey,
 });
 
 export const DocVar = rows({
@@ -1108,7 +1108,7 @@ export const DocVar = rows({
   kind: VariableKind,
   package: anyText,
   path: anyText,
-  stage: pg.bigint,
+  stage: SittingKey,
 });
 
 export const DocBase = rows({
@@ -1117,7 +1117,7 @@ export const DocBase = rows({
   identifier: QtiIdentifier,
   package: anyText,
   path: anyText,
-  stage: pg.bigint,
+  stage: SittingKey,
 });
 
 export const DocSingle = rows({
@@ -1126,7 +1126,7 @@ export const DocSingle = rows({
   identifier: QtiIdentifier,
   package: anyText,
   path: anyText,
-  stage: pg.bigint,
+  stage: SittingKey,
   value: QtiValue,
 });
 
@@ -1137,7 +1137,7 @@ export const DocMultiple = rows({
   identifier: QtiIdentifier,
   package: anyText,
   path: anyText,
-  stage: pg.bigint,
+  stage: SittingKey,
   value: QtiValue,
 });
 
@@ -1148,7 +1148,7 @@ export const DocPlaced = rows({
   package: anyText,
   path: anyText,
   place: natural,
-  stage: pg.bigint,
+  stage: SittingKey,
   value: QtiValue,
 });
 
@@ -1159,7 +1159,7 @@ export const DocField = rows({
   identifier: QtiIdentifier,
   package: anyText,
   path: anyText,
-  stage: pg.bigint,
+  stage: SittingKey,
   value: QtiValue,
 });
 
@@ -1169,14 +1169,14 @@ export const DocEnd = rows({
   flow: Flow,
   package: anyText,
   path: anyText,
-  stage: pg.bigint,
+  stage: SittingKey,
 });
 
 export const DocDemand = rows({
   child: LearnerId,
   package: anyText,
   path: anyText,
-  stage: pg.bigint,
+  stage: SittingKey,
   start: natural,
 });
 
@@ -1185,7 +1185,7 @@ export const DocDemandMaximum = rows({
   maximum: pg["double precision"],
   package: anyText,
   path: anyText,
-  stage: pg.bigint,
+  stage: SittingKey,
   start: natural,
 });
 
@@ -1194,7 +1194,7 @@ export const DocHumanDemand = rows({
   package: anyText,
   path: anyText,
   rubric: anyText,
-  stage: pg.bigint,
+  stage: SittingKey,
 });
 
 export const DocHumanDemandMaximum = rows({
@@ -1203,7 +1203,7 @@ export const DocHumanDemandMaximum = rows({
   package: anyText,
   path: anyText,
   rubric: anyText,
-  stage: pg.bigint,
+  stage: SittingKey,
 });
 
 export const DocValues = rows({
@@ -1227,7 +1227,7 @@ export const DocReply = rows({
   field: anyText,
   package: anyText,
   path: anyText,
-  stage: pg.bigint,
+  stage: SittingKey,
   start: natural,
   value: QtiValue,
 });
@@ -1236,7 +1236,7 @@ export const DocEvaluation = rows({
   child: LearnerId,
   package: anyText,
   path: anyText,
-  stage: pg.bigint,
+  stage: SittingKey,
   start: natural,
 });
 
@@ -1246,7 +1246,7 @@ export const DocHuman = rows({
   path: anyText,
   rubric: anyText,
   score: pg["double precision"],
-  stage: pg.bigint,
+  stage: SittingKey,
 });
 
 export const DocHumanFeedback = rows({
@@ -1255,7 +1255,7 @@ export const DocHumanFeedback = rows({
   package: anyText,
   path: anyText,
   rubric: anyText,
-  stage: pg.bigint,
+  stage: SittingKey,
 });
 
 export const NodeValue = rows({
@@ -1336,7 +1336,7 @@ export const ValueMark = rows({
   package: anyText,
   path: anyText,
   place: natural,
-  stage: pg.bigint,
+  stage: SittingKey,
   value: QtiValue,
 });
 
@@ -1373,7 +1373,7 @@ export const AdmissionRun = rows({
   child: LearnerId,
   package: anyText,
   path: anyText,
-  stage: pg.bigint,
+  stage: SittingKey,
   validate: pg.boolean,
 });
 
@@ -1385,7 +1385,7 @@ export const AdmissionReason = rows({
   package: anyText,
   path: anyText,
   response: QtiIdentifier,
-  stage: pg.bigint,
+  stage: SittingKey,
 });
 
 export const AdmissionWord = rows({
@@ -1395,7 +1395,7 @@ export const AdmissionWord = rows({
   package: anyText,
   path: anyText,
   place: natural,
-  stage: pg.bigint,
+  stage: SittingKey,
   value: anyText,
 });
 
@@ -1405,7 +1405,7 @@ export const AdmissionCount = rows({
   ord: pg.bigint,
   package: anyText,
   path: anyText,
-  stage: pg.bigint,
+  stage: SittingKey,
   value: QtiInteger,
 });
 
@@ -1415,7 +1415,7 @@ export const AdmissionNumber = rows({
   ord: pg.bigint,
   package: anyText,
   path: anyText,
-  stage: pg.bigint,
+  stage: SittingKey,
   value: pg["double precision"],
 });
 
@@ -1424,7 +1424,7 @@ export const AdmissionHidden = rows({
   package: anyText,
   path: anyText,
   response: QtiIdentifier,
-  stage: pg.bigint,
+  stage: SittingKey,
 });
 
 export const Admission = rows({
@@ -14209,7 +14209,7 @@ export const valuesOf = fn("valuesOf", {
     package: anyText,
     path: anyText,
     singles: DocSingle,
-    stage: pg.bigint,
+    stage: SittingKey,
     vars: DocGiven,
   },
   body: fn.body`
@@ -14812,7 +14812,7 @@ export const templateLabel = fn("templateLabel", {
 });
 
 export const sittingSeed = fn("sittingSeed", {
-  args: { child: LearnerId, stage: pg.bigint },
+  args: { child: LearnerId, stage: SittingKey },
   body: fn.body`
   select child || chr(9247) || stage::text
 `,

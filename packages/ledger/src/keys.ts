@@ -1,8 +1,8 @@
 /**
- * The ledger's texts its writers brand their values with, which load no schema: a learner's id, a
- * scorer's id and any text.
+ * The ledger's keys and texts its writers brand their values with, which load no schema: a
+ * learner's id, a sitting's key, a scorer's id and any text.
  */
-import { str } from "@bjornpagen/grizzle";
+import { contract, Num, pg, str } from "@bjornpagen/grizzle";
 import { named } from "#ledger/laws.ts";
 
 /**
@@ -31,6 +31,19 @@ export const someText = named("Nonempty text", str.regex("^.+$", "su"));
  * An application's own level states what it is (edullm's Identity level: a Clerk user).
  */
 export const LearnerId = named("Learner id", str.bytes(learnerIdBytes, someText));
+
+/**
+ * A sitting's key: the opaque key the application assigns the sitting it serves a learner in (its
+ * stage), one of the learner's, which every ledger relation of a sitting and of its item sessions
+ * holds as `stage` beside the learner (`child`), and which QTI names nowhere. An application keys
+ * its own facts of a sitting by this same scalar, so a join of its sittings and the ledger's is one
+ * variable: edullm's is its decision's instant, in microseconds since the Unix epoch, a nonnegative
+ * bigint; any nonnegative bigint is one.
+ */
+export const SittingKey = named(
+  "Sitting key",
+  contract("SittingKey", pg.bigint, (k) => Num.within(k, 0n, 2n ** 63n - 1n)),
+);
 
 /**
  * The most UTF-8 bytes of a scorer's id: the widest id an installation names a person who scores
