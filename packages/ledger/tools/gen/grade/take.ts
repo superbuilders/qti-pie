@@ -1,30 +1,18 @@
-import type { BaseTypeName } from "#tools/gen/grade/base.ts";
 import {
   CARDINALITIES,
   CONTENT_INPUTS,
-  DOC_HEADS,
-  HEAD,
   hoist,
   outcomeMember,
   overDelivery,
-  recordHeaderMember,
   RUN_INPUTS,
   STATUS,
-  TYPES,
+  VALUE_HEADS,
   valueRules,
   withContentInputs,
   withRunInputs,
 } from "#tools/gen/grade/base.ts";
 import type { Fragments } from "#tools/gen/grade/fragments.ts";
-import {
-  camel,
-  count,
-  indented,
-  indexOf,
-  must,
-  replaceAll,
-  replaceFirst,
-} from "#tools/gen/grade/text.ts";
+import { count, indented, indexOf, must, replaceAll, replaceFirst } from "#tools/gen/grade/text.ts";
 import { WALK_INPUTS, walkEmpties, walked, withWalkReturns } from "#tools/gen/grade/walk.ts";
 
 /**
@@ -48,9 +36,9 @@ import { WALK_INPUTS, walkEmpties, walked, withWalkReturns } from "#tools/gen/gr
  *   ledger's laws on ItemSessionValue (`settable`), as the run reports what it set (grading v16's
  *   templateProcessingOf: an entry only where its value is not identical to the one the run began
  *   with): each template variable's value (kind template), each response's correct response (kind
- *   correct), each response's and outcome's default (kind default), each in the sidecar of its
- *   cardinality and base type; nothing declared is copied; a record has no session sidecar, so none
- *   of it is written. Beside those, the record each session begins with (COMPILE-AT-PUBLISH S): the
+ *   correct), each response's and outcome's default (kind default), each in the relation of its
+ *   cardinality, a cell; nothing declared is copied; a record has no session relation, so none of
+ *   it is written. Beside those, the record each session begins with (COMPILE-AT-PUBLISH S): the
  *   machine's response processing run of the sessions with no program, given what the template run
  *   set as the take stores it, its every variable that is no context in the Start family, from the
  *   base stage's outcome writes, so a read of a session's start is a read by its key.
@@ -134,13 +122,12 @@ const takeArguments = (fragment: Fragments): string => {
     "/** The variables the attempt's run is given",
     () => fragment("take/runs"),
   );
-  const readers = DOC_HEADS.flatMap((head) => [
+  const readers = VALUE_HEADS.flatMap(({ head, reader }) => [
     `\n/** The values the run is given that cross as \`doc_${head}\` rows: the session's, none at its take. */`,
-    `const ${camel(head)}Of = (session: GradedSession) =>\n\tquery(Installed)`,
+    `const ${reader}Of = (session: GradedSession) =>\n\tquery(Installed)`,
     [
       ...valueRules(head),
-      ...(head === "integers" ? [fragment("base/num-attempts")] : []),
-      ...(head === "texts" ? [STATUS.replace(/^\n+/u, "")] : []),
+      ...(head === "singles" ? [fragment("base/num-attempts"), STATUS.replace(/^\n+/u, "")] : []),
     ].join("\n"),
   ]);
   const out = [
@@ -180,25 +167,23 @@ const SETS = [
 type SetKind = (typeof SETS)[number];
 
 /**
- * The insert of what the run set of one kind, cardinality and base type into its session sidecar,
- * from the base stage's outcome write.
+ * The insert of what the run set of one kind and cardinality into its session relation, from the
+ * base stage's outcome write.
  *
  * @param cardinality The cardinality.
- * @param t The base type.
  * @param set The kind of value set.
  * @returns The insert.
  */
 const setMember = (
-  cardinality: "Single" | "Multiple" | "Ordered",
-  t: (typeof TYPES)[number],
+  cardinality: (typeof CARDINALITIES)[number],
   [kind, holds, kinds]: SetKind,
 ): string => {
   const one = kinds.length === 1;
   const keyed = replaceAll(
     replaceAll(
-      outcomeMember(cardinality, t),
-      `mine.Snapshot${cardinality}${t}`,
-      `mine.ItemSessionValue${cardinality}${t}`,
+      outcomeMember(cardinality),
+      `mine.Snapshot${cardinality}`,
+      `mine.ItemSessionValue${cardinality}`,
     ),
     "const out = runOf(session)",
     "const out = run",
@@ -334,25 +319,8 @@ const SESSION_EMPTIES = [
 const START_EMPTIES = [...SESSION_EMPTIES, ...walkEmpties()];
 
 /**
- * The value headings the start run is given, each with the base types that cross as it.
- */
-const START_HEADINGS: readonly (readonly [string, readonly BaseTypeName[]])[] = [
-  "texts",
-  "integers",
-  "floats",
-  "booleans",
-  "pairs",
-  "directed_pairs",
-  "points",
-  "files",
-].map((head): readonly [string, readonly BaseTypeName[]] => [
-  head,
-  TYPES.filter((t) => HEAD[t].head === head),
-]);
-
-/**
  * The filter on the run's DocVar rows to those of one kind of set value, as the take's set inserts
- * write them: what the run holds it as, of the kinds SETS lists, no record.
+ * write them: what the run holds it as, of the kinds SETS lists.
  *
  * @param set The kind of value set.
  * @returns The predicates' text.
@@ -361,38 +329,34 @@ const setWhere = ([, holds, kinds]: SetKind): string => {
   const [only, ...more] = kinds;
   const kind = more.length === 0 ? `r.eq(kind, ${only})` : `r.in(kind, [${kinds.join(", ")}])`;
 
-  return `r.ne(card, "record"), r.eq(holds, "${holds}"), ${kind}`;
+  return `r.eq(holds, "${holds}"), ${kind}`;
 };
 
 /**
- * The columns of a value heading the start run is given, past its key, and whether it holds a
- * base type, each as a rule reads it: its value's, by the base stage's crossing table (`HEAD`), of
- * which every base type that crosses as the heading has one.
- *
- * @param head The heading.
- * @param types The base types that cross as it.
- * @returns Its value's columns, each read as `doc: column`, and whether it holds a base type.
+ * The value headings the start run is given of what the template run set, each from the run's
+ * `values` of one cardinality's variables: a single's value at place 0, an ordered value's at their
+ * places, and a multiple's copies counted, each distinct value once with its count, as the take
+ * stores it (a cell grouped by its identity). A record has no session relation, so its fields are
+ * the take's arguments', none at a take.
  */
-const startColumns = (head: string, types: readonly BaseTypeName[]) => {
-  const [t] = types;
-  must(t !== undefined, `a base type that crosses as ${head}`);
-
-  const { cols, hasBase } = HEAD[t];
-
-  return {
-    base: hasBase,
-    values: cols.map(([doc, column]) => (doc === column ? doc : `${doc}: ${column}`)).join(", "),
-  };
-};
+const START_HEADS = [
+  { card: "single", columns: "", head: "singles", name: "startSinglesOf", place: "place: 0n, " },
+  {
+    card: "ordered",
+    columns: ", place",
+    head: "ordereds",
+    name: "startOrderedsOf",
+    place: "place, ",
+  },
+] as const;
 
 /**
  * The start run's own readers, over what the template run set, as the take stores it: each value
  * the run set, a header held as the rule that set it says, of the kinds and cardinalities the
- * take's set inserts write (SETS, no record), and the values themselves, by heading, each row as
- * the run gives it, one copy at its own place (`count` 1), which `values_of` reads as it reads a
- * stored one. Every read of the take's stratum sees the state before it, so the start reads the
- * run, never the values the stratum writes; the take's own readers read an attempt's values, of
- * which a session has none at its take.
+ * take's set inserts write (SETS, no record), and the values themselves, by cardinality, as
+ * `values_of` reads a stored one. Every read of the take's stratum sees the state before it, so
+ * the start reads the run, never the values the stratum writes; the take's own readers read an
+ * attempt's values, of which a session has none at its take.
  *
  * @returns The readers' text and the start run's binds of them.
  */
@@ -405,40 +369,61 @@ ${SETS.map(
 \t\t\tconst { card, child, holds, identifier, kind, package: pkg, path, stage } = v(run.vars, "startSet")
 \t\t\treturn r
 \t\t\t\t.match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
-\t\t\t\t.where(${setWhere(set)})
+\t\t\t\t.where(r.ne(card, "record"), ${setWhere(set)})
 \t\t\t\t.find({ child, holds, identifier: Type.cast(identifier, DocGiven.fields.identifier), package: pkg, path, stage })
 \t\t})`,
 ).join("\n")}`;
-  const sources = START_HEADINGS.map(([head, types]) => {
-    const name = `start${camel(head).charAt(0).toUpperCase()}${camel(head).slice(1)}Of`;
-    const { base, values } = startColumns(head, types);
-    const row = `${base ? "base, " : ""}child, count, holds, identifier, package: pkg, path, place, stage, ${values}`;
+  const placed = START_HEADS.map(({ card, columns, head, name, place }) => {
     const rules = SETS.map(
       (set) => `\t\t.rule((r) => {
-\t\t\tconst { card, child, holds, identifier, kind, package: pkg, path, stage } = v(run.vars, "startSet")
-\t\t\tconst { ${base ? "base, " : ""}count, place, ${values} } = v(run.${head}, "startSetValue")
+\t\t\tconst { child, holds, identifier, kind, package: pkg, path, stage } = v(run.vars, "startSet")
+\t\t\tconst { ${place.startsWith("place,") ? "place, " : ""}value } = v(run.values, "startSetValue")
 \t\t\treturn r
-\t\t\t\t.match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
-\t\t\t\t.match(run.${head}, { ${row} })
+\t\t\t\t.match(run.vars, { card: "${card}", child, holds, identifier, kind, package: pkg, path, stage })
+\t\t\t\t.match(run.values, { child, holds, identifier, package: pkg, path, ${place}stage, value })
 \t\t\t\t.where(${setWhere(set)})
-\t\t\t\t.find({ ${row} })
+\t\t\t\t.find({ child, holds, identifier${columns}, package: pkg, path, stage, value })
 \t\t})`,
     );
 
     return {
       bind: `\t\t${head}: ${name}.bind(bySession(gradedSitting))`,
-      text: `\t/** The template run's values that cross as \`doc_${head}\`, of what it set. */
+      text: `\t/** The template run's ${card} values, of what it set. */
 \tconst ${name} = query(delivery)
 ${rules.join("\n")}`,
     };
   });
+  const multiples = SETS.map(
+    (set) => `\t\t.rule((r) => {
+\t\t\tconst copies = query(delivery).rule((q) => {
+\t\t\t\tconst { child, holds, identifier, kind, package: pkg, path, stage } = v(run.vars, "startSet")
+\t\t\t\tconst { place, value } = v(run.values, "startSetValue")
+\t\t\t\treturn q
+\t\t\t\t\t.match(run.vars, { card: "multiple", child, holds, identifier, kind, package: pkg, path, stage })
+\t\t\t\t\t.match(run.values, { child, holds, identifier, package: pkg, path, place, stage, value })
+\t\t\t\t\t.where(${setWhere(set).replaceAll("r.", "q.")})
+\t\t\t\t\t.find({ child, holds, identifier, package: pkg, path, place, stage, value })
+\t\t\t}).bind(bySession(gradedSitting))
+\t\t\tconst { child, holds, identifier, package: pkg, path, place, stage, value } = v(copies, "startCopy")
+\t\t\treturn r
+\t\t\t\t.match(copies, { child, holds, identifier, package: pkg, path, place, stage, value })
+\t\t\t\t.find({ child, count: r.count(), holds, identifier, package: pkg, path, stage, value })
+\t\t})`,
+  );
 
   return {
     binds: [
       "\t\tvars: startVarsOf.bind(bySession(gradedSitting))",
-      ...sources.map(({ bind }) => bind),
+      ...placed.map(({ bind }) => bind),
+      "\t\tmultiples: startMultiplesOf.bind(bySession(gradedSitting))",
     ],
-    text: [vars, ...sources.map(({ text }) => text)].join("\n\n"),
+    text: [
+      vars,
+      ...placed.map(({ text }) => text),
+      `\t/** The template run's multiple values, of what it set: each distinct value with how many copies it holds. */
+\tconst startMultiplesOf = query(delivery)
+${multiples.join("\n")}`,
+    ].join("\n\n"),
   };
 };
 
@@ -537,12 +522,12 @@ const startWrite = (binds: readonly string[]) => {
 
     return `\tconst ${emptyName(name)} = query(delivery).rule((r) => r.where(r.or()).find({ ${literals} }))`;
   }).join("\n");
-  const values = CARDINALITIES.map((cardinality) => ({
+  const values = [...CARDINALITIES, "Record" as const].map((cardinality) => ({
     name: `start${cardinality}s`,
     text: [
-      `\n\t/** The start's ${cardinality.toLowerCase()} values, one sidecar each. */`,
+      `\n\t/** The start's ${cardinality.toLowerCase()} values. */`,
       `\tconst start${cardinality}s = ChangeSet.empty(delivery)`,
-      indented(TYPES.map((t) => startOf(outcomeMember(cardinality, t))).join("\n"), "\t"),
+      indented(startOf(outcomeMember(cardinality)), "\t"),
     ].join("\n"),
   }));
   const text = `
@@ -560,7 +545,7 @@ ${readers.text}
 ${startBinds}
 \t})
 
-\t/** Each variable of the start that is no context, a NULL one's among them, whose value rows its sidecars hold. */
+\t/** Each variable of the start that is no context, a NULL one's among them, whose value rows its relations hold. */
 \tconst startHeaders = ChangeSet.empty(delivery).insert(
 \t\tfields.StartVariable,
 \t\tquery(delivery).rule((r) => {
@@ -576,24 +561,15 @@ ${startBinds}
 \t\t})
 \t)
 ${values.map(({ text: value }) => value).join("\n")}
-
-\t/** The start's record fields: each field's header with its base type, then its arm. */
-\tconst startRecords = ChangeSet.empty(delivery)
-\t.insert(
-\t\tfields.StartRecord,
-\t\tquery(delivery)
-${TYPES.map((t) => startOf(recordHeaderMember(t))).join("\n")}
-\t)
-${indented(TYPES.map((t) => startOf(outcomeMember("Record", t))).join("\n"), "\t")}
 `;
 
-  return { names: ["startHeaders", ...values.map(({ name }) => name), "startRecords"], text };
+  return { names: ["startHeaders", ...values.map(({ name }) => name)], text };
 };
 
 /**
  * The list of every relation the take's write inserts into, by name, as grade.ts exports it: each
- * value template processing set, its header and the sidecar of its cardinality and base type, and
- * the session's start, its header, its sidecars and its record fields.
+ * value template processing set, its header and the relation of its cardinality, and the session's
+ * start, its header and its relations, its record fields among them.
  *
  * @returns The list's text.
  */
@@ -603,13 +579,9 @@ const takeTables = (): string =>
     "export const takeValuesWrites = {",
     "\tinsert: [",
     '\t"ItemSessionValue",',
-    ...CARDINALITIES.flatMap((cardinality) =>
-      TYPES.map((t) => `\t"ItemSessionValue${cardinality}${t}",`),
-    ),
+    ...CARDINALITIES.map((cardinality) => `\t"ItemSessionValue${cardinality}",`),
     '\t"StartVariable",',
-    ...CARDINALITIES.flatMap((cardinality) => TYPES.map((t) => `\t"Start${cardinality}${t}",`)),
-    '\t"StartRecord",',
-    ...TYPES.map((t) => `\t"StartRecord${t}",`),
+    ...[...CARDINALITIES, "Record"].map((cardinality) => `\t"Start${cardinality}",`),
     "\t],",
     "\twrite: [],",
     "} as const\n",
@@ -626,22 +598,7 @@ const RUN_ARGUMENTS = [
   ...CONTENT_INPUTS.map(([arg]) => arg),
   "runs",
   "vars",
-  "texts",
-  "integers",
-  "floats",
-  "booleans",
-  "pairs",
-  "directed_pairs",
-  "points",
-  "files",
-  "field_texts",
-  "field_integers",
-  "field_floats",
-  "field_booleans",
-  "field_pairs",
-  "field_directed_pairs",
-  "field_points",
-  "field_files",
+  ...VALUE_HEADS.map(({ head }) => head),
 ];
 
 /**
@@ -698,9 +655,9 @@ const takeValues = (fragment: Fragments): string => {
       return {
         name: `${kind}${cardinality}s`,
         text: [
-          `\n\t/** The run's ${cardinality.toLowerCase()} values of kind \`${kind}\`, one sidecar each. */`,
+          `\n\t/** The run's ${cardinality.toLowerCase()} values of kind \`${kind}\`. */`,
           `\tconst ${kind}${cardinality}s = ChangeSet.empty(delivery)`,
-          indented(TYPES.map((t) => setMember(cardinality, t, set)).join("\n"), "\t"),
+          indented(setMember(cardinality, set), "\t"),
         ],
       };
     }),
@@ -718,7 +675,7 @@ const takeValues = (fragment: Fragments): string => {
 ${binds}
 \t})
 
-\t/** What the run set of each variable, by item and kind, whose value rows its sidecars hold. */
+\t/** What the run set of each variable, by item and kind, whose value rows its relations hold. */
 \tconst set = ChangeSet.empty(delivery).insert(
 \t\tfields.ItemSessionValue,
 \t\tquery(delivery)
@@ -772,7 +729,7 @@ const withGradingNames = (src: string, added: readonly string[]): string => {
  * The scalars module's import, as the stages before leave it, which the ledger module's comes
  * before.
  */
-const SCALARS_IMPORT = 'import { QtiInteger } from "#ledger/scalars.ts";\n';
+const SCALARS_IMPORT = 'import { QtiInteger, QtiValue } from "#ledger/scalars.ts";\n';
 
 /**
  * The take stage: takeArgumentsOf, hoisted, and takeValuesOf appended to the admission stage, and

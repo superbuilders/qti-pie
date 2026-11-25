@@ -3,10 +3,10 @@
  * over the ledger: which recorded applications an attempt's response processing still waits for,
  * the Results Reporting status of each attempt, which sittings are final, and which of a sitting's
  * outcome processing runs is in force. The values themselves are the ledger's and the assertion
- * views' (`#assertion-views.ts`): an attempt's single in force is `OutcomeInForceSingle<BaseType>`,
- * its credit `AttemptCredit` (`#credit-relations.ts`), and a sitting's outcomes are its run's own
- * rows (`TestOutcomeSingle<BaseType>` and the other sidecars of `TestOutcomeRun`, `#sittings.ts`),
- * matched on the run this module names in force, so no value is restated here.
+ * views' (`#assertion-views.ts`): an attempt's singles in force are theirs, its credit
+ * `AttemptCredit` (`#credit-relations.ts`), and a sitting's outcomes are its run's own rows
+ * (`TestOutcome<Single|Multiple|Ordered|Record>` beside `TestOutcomeRun`), matched on the run this
+ * module names in force, so no value is restated here.
  *
  * Results Reporting, Table 2.7.7 (SessionStatusEnum), the three statuses of the item variables at
  * the end of an attempt:

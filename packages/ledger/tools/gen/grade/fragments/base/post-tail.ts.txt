@@ -5,11 +5,12 @@ const statusesOf = (session: GradedSession) =>
 		const out = runOf(session)
 		const attempt = gradableOf(session).bind(bySession(session))
 		const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt")
-		const { value } = v(out.texts, "status")
+		const { value } = v(out.values, "status")
+		const { value: token } = v(QtiValue.arm(value, "identifier"), "statusText")
 		const { status } = v(fields.CompletionStatusToken, "statusToken")
 		return r
 			.match(attempt, { child, package: pkg, path, n, stage, at })
-			.match(out.texts, {
+			.match(out.values, {
 				child,
 				package: pkg,
 				path,
@@ -17,10 +18,10 @@ const statusesOf = (session: GradedSession) =>
 				holds: "value",
 				identifier: "completionStatus",
 				place: 0n,
-				base: "identifier",
 				value
 			})
-			.match(fields.CompletionStatusToken, { status, token: value })
+			.match(QtiValue.arm(value, "identifier"), { value: token })
+			.match(fields.CompletionStatusToken, { status, token })
 			.find({ child, package: pkg, path, n, at, completionStatus: status })
 	})
 

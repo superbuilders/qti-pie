@@ -4,7 +4,7 @@
 -- Compute.rowOf: every argument rows of a heading of values, every field of its result rows, no NULL either way. The
 -- readers are the oracle's (the golden gate's harness calls the same functions over its stored tree), so the program, the inputs and
 -- the declared values a statement's run starts from are read exactly as the golden proof reads them. Loads after
--- machine-eval.sql, boundary.sql and test-outcome-boundary.sql.
+-- machine-eval.sql and boundary.sql.
 
 -- XML's white space (S: space, tab, line feed, carriage return) stripped at both ends.
 create function p3.trim_xml(t text) returns text language sql immutable as $$ select btrim(t, E' \t\n\r') $$;
@@ -341,51 +341,34 @@ language sql immutable as $$
   union all select q.base, q.card, q.identifier, 'context' from (select (qti_context()).*) q
 $$;
 -- One session's values, as boundary.sql's in_values: the rows of its key, (child, package, path, stage): a run's, or a
--- test member's item session in the run's sitting. Each value row is its count's copies, at places from its own; each
--- variable given is a doc_given row, every declared response (held `value`, NULL where no row holds a value of it) but
--- in a run submitted at its defaults, or numAttempts where an integer row holds it; each typed by its document's
--- declaration (var_types).
-create function p3.values_of(booleans p3.doc_boolean[], child text, declaration_attributes p3.document_attribute[],
-  declarations p3.declaration_node[], defaulted boolean, directed_pairs p3.doc_directed_pair[], field_booleans p3.doc_field_boolean[], field_directed_pairs p3.doc_field_directed_pair[],
-  field_files p3.doc_field_file[], field_floats p3.doc_field_float[], field_integers p3.doc_field_integer[],
-  field_pairs p3.doc_field_pair[], field_points p3.doc_field_point[], field_texts p3.doc_field_text[],
-  files p3.doc_file[], floats p3.doc_float[], integers p3.doc_integer[],
-  package text, pairs p3.doc_pair[], path text,
-  points p3.doc_point[], stage bigint, texts p3.doc_text[], vars p3.doc_given[])
+-- test member's item session in the run's sitting. A single is at place 0, an ordered value's singles at their places,
+-- a multiple's distinct values each its count's copies, at places from 0 in the order of the singles' own fields (each
+-- distinct value's copies together, the least first, as each base type's own order reads them: a text's, an integer's,
+-- a float's, a boolean's, a pair's least then greatest, a directed pair's source then target, a point's x then y, a
+-- file's digest, content type and name), and a record's fields at their names; each variable given is a doc_given row,
+-- every declared response (held `value`, NULL where no row holds a value of it) but in a run submitted at its
+-- defaults, or numAttempts where a single holds it; each typed by its document's declaration (var_types).
+create function p3.values_of(child text, declaration_attributes p3.document_attribute[], declarations p3.declaration_node[],
+  defaulted boolean, fields p3.doc_field[], multiples p3.doc_multiple[], ordereds p3.doc_placed[], package text, path text,
+  singles p3.doc_single[], stage bigint, vars p3.doc_given[])
 returns p3.in_values language sql immutable as $$
   with t as (select x.* from var_types(attributes => declaration_attributes, declarations => declarations) x),
   given as (
     select x.holds, x.identifier from unnest(vars) x where (x.child, x.package, x.path, x.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)
     union select 'value', t.identifier from t where not defaulted and t.kind = 'response' and t.identifier not in (select b.identifier from builtin_responses() b)
-    union select 'value', 'numAttempts' where exists (select 1 from unnest(integers) x
+    union select 'value', 'numAttempts' where exists (select 1 from unnest(singles) x
       where (x.child, x.package, x.path, x.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage) and x.holds = 'value' and x.identifier = 'numAttempts')
+  ), bag as (
+    select y.holds, y.identifier, y.value, y.count, (sum(y.count) over (partition by y.holds, y.identifier
+        order by (y.s).t, (y.s).n, (y.s).m, (y.s).f, (y.s).b, (y.s).d, (y.s).u, (y.s).w rows between unbounded preceding and current row) - y.count)::integer as at
+    from (select z.*, single_of(v => z.value) as s from unnest(multiples) z where (z.child, z.package, z.path, z.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)) y
   )
   select row(
     array(select row(t.base, t.identifier)::in_base from t where t.base is not null),
-    array(select row(x.holds, x.identifier, x.at + c, x.value)::in_boolean from (select y.*, (sum(y.count) over (partition by y.holds, y.identifier order by y.place, y.value rows between unbounded preceding and current row) - y.count)::integer as at
-      from unnest(booleans) y where (y.child, y.package, y.path, y.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)) x, generate_series(0, x.count - 1) c),
-    array(select row(x.holds, x.identifier, x.at + c, x.source, x.target)::in_directed_pair from (select y.*, (sum(y.count) over (partition by y.holds, y.identifier order by y.place, y.source, y.target rows between unbounded preceding and current row) - y.count)::integer as at
-      from unnest(directed_pairs) y where (y.child, y.package, y.path, y.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)) x, generate_series(0, x.count - 1) c),
-    array(select row(x.field, x.holds, x.identifier, x.value)::in_field_boolean from unnest(field_booleans) x where (x.child, x.package, x.path, x.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)),
-    array(select row(x.field, x.holds, x.identifier, x.source, x.target)::in_field_directed_pair from unnest(field_directed_pairs) x where (x.child, x.package, x.path, x.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)),
-    array(select row(x.content_type, x.digest, x.field, x.holds, x.identifier, x.name)::in_field_file from unnest(field_files) x where (x.child, x.package, x.path, x.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)),
-    array(select row(x.base, x.field, x.holds, x.identifier, x.value)::in_field_float from unnest(field_floats) x where (x.child, x.package, x.path, x.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)),
-    array(select row(x.field, x.holds, x.identifier, x.value)::in_field_integer from unnest(field_integers) x where (x.child, x.package, x.path, x.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)),
-    array(select row(x.field, x.greatest, x.holds, x.identifier, x.least)::in_field_pair from unnest(field_pairs) x where (x.child, x.package, x.path, x.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)),
-    array(select row(x.field, x.holds, x.identifier, x.x, x.y)::in_field_point from unnest(field_points) x where (x.child, x.package, x.path, x.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)),
-    array(select row(x.base, x.field, x.holds, x.identifier, x.value)::in_field_text from unnest(field_texts) x where (x.child, x.package, x.path, x.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)),
-    array(select row(x.content_type, x.digest, x.holds, x.identifier, x.name, x.at + c)::in_file from (select y.*, (sum(y.count) over (partition by y.holds, y.identifier order by y.place, y.digest, y.content_type, y.name rows between unbounded preceding and current row) - y.count)::integer as at
-      from unnest(files) y where (y.child, y.package, y.path, y.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)) x, generate_series(0, x.count - 1) c),
-    array(select row(x.base, x.holds, x.identifier, x.at + c, x.value)::in_float from (select y.*, (sum(y.count) over (partition by y.holds, y.identifier order by y.place, y.base, y.value rows between unbounded preceding and current row) - y.count)::integer as at
-      from unnest(floats) y where (y.child, y.package, y.path, y.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)) x, generate_series(0, x.count - 1) c),
-    array(select row(x.holds, x.identifier, x.at + c, x.value)::in_integer from (select y.*, (sum(y.count) over (partition by y.holds, y.identifier order by y.place, y.value rows between unbounded preceding and current row) - y.count)::integer as at
-      from unnest(integers) y where (y.child, y.package, y.path, y.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)) x, generate_series(0, x.count - 1) c),
-    array(select row(x.greatest, x.holds, x.identifier, x.least, x.at + c)::in_pair from (select y.*, (sum(y.count) over (partition by y.holds, y.identifier order by y.place, y.least, y.greatest rows between unbounded preceding and current row) - y.count)::integer as at
-      from unnest(pairs) y where (y.child, y.package, y.path, y.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)) x, generate_series(0, x.count - 1) c),
-    array(select row(x.holds, x.identifier, x.at + c, x.x, x.y)::in_point from (select y.*, (sum(y.count) over (partition by y.holds, y.identifier order by y.place, y.x, y.y rows between unbounded preceding and current row) - y.count)::integer as at
-      from unnest(points) y where (y.child, y.package, y.path, y.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)) x, generate_series(0, x.count - 1) c),
-    array(select row(x.base, x.holds, x.identifier, x.at + c, x.value)::in_text from (select y.*, (sum(y.count) over (partition by y.holds, y.identifier order by y.place, y.base, y.value rows between unbounded preceding and current row) - y.count)::integer as at
-      from unnest(texts) y where (y.child, y.package, y.path, y.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)) x, generate_series(0, x.count - 1) c),
+    array(select row(x.field, x.holds, x.identifier, x.value)::in_fielded from unnest(fields) x where (x.child, x.package, x.path, x.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)),
+    array(select row(x.holds, x.identifier, 0, x.value)::in_placed from unnest(singles) x where (x.child, x.package, x.path, x.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage))
+      || array(select row(x.holds, x.identifier, x.place, x.value)::in_placed from unnest(ordereds) x where (x.child, x.package, x.path, x.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage))
+      || array(select row(x.holds, x.identifier, x.at + c, x.value)::in_placed from bag x, generate_series(0, x.count - 1) c),
     array(select row(t.card, g.holds, g.identifier)::in_var from given g left join t on t.identifier = g.identifier)
   )::in_values
 $$;
@@ -413,7 +396,7 @@ $$;
 -- `declared_correct` and `declared_defaults`, a variable the run began without beginning NULL), so a rule that sets a
 -- value to itself sets nothing, one that sets NULL over a value gives the variable with no single, and the contexts,
 -- QTI_CONTEXT and the built-ins appear only where a rule set them; each variable with its kind; and how it ended. Each
--- value's singles at their places from 0, each a copy (count 1), a record's at its fields, as outcomes_of gives them.
+-- value's singles, each a cell (cell_of), at their places from 0, a multiple's each a copy, a record's at its fields.
 create function p3.doc_values_of(delta boolean, kinds p3.var_kind[], run p3.document_run, st p3.run_state)
 returns p3.doc_values language sql immutable as $$
   with v as (
@@ -432,44 +415,23 @@ returns p3.doc_values language sql immutable as $$
   select row(
     array(select d.b from (select distinct row(v.base, (run).child, v.identifier, (run).package, (run).path, (run).stage)::doc_base as b from v where v.card <> 'record') d
       order by (d.b).identifier),
-    array(select row((run).child, 1, holds, identifier, (run).package, (run).path, place, (run).stage, (x).b)::doc_boolean from s where card <> 'record' and (x).base = 'boolean'),
     '{}'::doc_demand_maximum[], '{}'::doc_demand[],
-    array(select row((run).child, 1, holds, identifier, (run).package, (run).path, place, (x).t, (run).stage, (x).u)::doc_directed_pair from s where card <> 'record' and (x).base = 'directedPair'),
     array[row((run).child, st.drawn, st.flow, (run).package, (run).path, (run).stage)::doc_end],
-    array(select row((run).child, (x).field, holds, identifier, (run).package, (run).path, (run).stage, (x).b)::doc_field_boolean from s where card = 'record' and (x).base = 'boolean'),
-    array(select row((run).child, (x).field, holds, identifier, (run).package, (run).path, (x).t, (run).stage, (x).u)::doc_field_directed_pair from s where card = 'record' and (x).base = 'directedPair'),
-    array(select row((run).child, (x).u, (x).d, (x).field, holds, identifier, (x).w, (run).package, (run).path, (run).stage)::doc_field_file from s where card = 'record' and (x).base = 'file'),
-    array(select row((x).base, (run).child, (x).field, holds, identifier, (run).package, (run).path, (run).stage, (x).f)::doc_field_float from s where card = 'record' and (x).base in ('float', 'duration')),
-    array(select row((run).child, (x).field, holds, identifier, (run).package, (run).path, (run).stage, (x).n)::doc_field_integer from s where card = 'record' and (x).base = 'integer'),
-    array(select row((run).child, (x).field, (x).u, holds, identifier, (x).t, (run).package, (run).path, (run).stage)::doc_field_pair from s where card = 'record' and (x).base = 'pair'),
-    array(select row((run).child, (x).field, holds, identifier, (run).package, (run).path, (run).stage, (x).n, (x).m)::doc_field_point from s where card = 'record' and (x).base = 'point'),
-    array(select row((x).base, (run).child, (x).field, holds, identifier, (run).package, (run).path, (run).stage, (x).t)::doc_field_text from s where card = 'record' and (x).base in ('identifier', 'string', 'uri')),
-    array(select row((run).child, (x).u, 1, (x).d, holds, identifier, (x).w, (run).package, (run).path, place, (run).stage)::doc_file from s where card <> 'record' and (x).base = 'file'),
-    array(select row((x).base, (run).child, 1, holds, identifier, (run).package, (run).path, place, (run).stage, (x).f)::doc_float from s where card <> 'record' and (x).base in ('float', 'duration')),
+    array(select row((run).child, (x).field, holds, identifier, (run).package, (run).path, (run).stage, cell_of(s => x))::doc_field from s where card = 'record'),
     '{}'::doc_human_demand_maximum[], '{}'::doc_human_demand[],
-    array(select row((run).child, 1, holds, identifier, (run).package, (run).path, place, (run).stage, (x).n)::doc_integer from s where card <> 'record' and (x).base = 'integer'),
-    array(select row((run).child, 1, (x).u, holds, identifier, (x).t, (run).package, (run).path, place, (run).stage)::doc_pair from s where card <> 'record' and (x).base = 'pair'),
-    array(select row((run).child, 1, holds, identifier, (run).package, (run).path, place, (run).stage, (x).n, (x).m)::doc_point from s where card <> 'record' and (x).base = 'point'),
-    array(select row((x).base, (run).child, 1, holds, identifier, (run).package, (run).path, place, (run).stage, (x).t)::doc_text from s where card <> 'record' and (x).base in ('identifier', 'string', 'uri')),
+    array(select row((run).child, holds, identifier, (run).package, (run).path, place, (run).stage, cell_of(s => x))::doc_placed from s where card <> 'record'),
     array(select row(v.card, (run).child, v.holds, v.identifier, (select k.kind from unnest(kinds) k where k.identifier = v.identifier), (run).package, (run).path, (run).stage)::doc_var from v)
   )::doc_values
 $$;
 -- Two results as one: each field's rows, the first's then the second's.
 create function p3.doc_values_joined(a p3.doc_values, b p3.doc_values) returns p3.doc_values language sql immutable as $$
-  select row(a.bases || b.bases, a.booleans || b.booleans, a.demand_maxima || b.demand_maxima, a.demands || b.demands, a.directed_pairs || b.directed_pairs, a.ends || b.ends, a.field_booleans || b.field_booleans,
-    a.field_directed_pairs || b.field_directed_pairs, a.field_files || b.field_files, a.field_floats || b.field_floats, a.field_integers || b.field_integers,
-    a.field_pairs || b.field_pairs, a.field_points || b.field_points, a.field_texts || b.field_texts,
-    a.files || b.files, a.floats || b.floats, a.human_demand_maxima || b.human_demand_maxima, a.human_demands || b.human_demands,
-    a.integers || b.integers, a.pairs || b.pairs, a.points || b.points,
-    a.texts || b.texts, a.vars || b.vars)::doc_values
+  select row(a.bases || b.bases, a.demand_maxima || b.demand_maxima, a.demands || b.demands, a.ends || b.ends, a.fields || b.fields,
+    a.human_demand_maxima || b.human_demand_maxima, a.human_demands || b.human_demands, a.values || b.values, a.vars || b.vars)::doc_values
 $$;
 -- No document's values.
 create function p3.no_doc_values() returns p3.doc_values language sql immutable as $$
-  select row('{}'::doc_base[], '{}'::doc_boolean[], '{}'::doc_demand_maximum[], '{}'::doc_demand[], '{}'::doc_directed_pair[], '{}'::doc_end[], '{}'::doc_field_boolean[], '{}'::doc_field_directed_pair[],
-    '{}'::doc_field_file[], '{}'::doc_field_float[], '{}'::doc_field_integer[], '{}'::doc_field_pair[],
-    '{}'::doc_field_point[], '{}'::doc_field_text[], '{}'::doc_file[],
-    '{}'::doc_float[], '{}'::doc_human_demand_maximum[], '{}'::doc_human_demand[], '{}'::doc_integer[], '{}'::doc_pair[], '{}'::doc_point[],
-    '{}'::doc_text[], '{}'::doc_var[])::doc_values
+  select row('{}'::doc_base[], '{}'::doc_demand_maximum[], '{}'::doc_demand[], '{}'::doc_end[], '{}'::doc_field[],
+    '{}'::doc_human_demand_maximum[], '{}'::doc_human_demand[], '{}'::doc_placed[], '{}'::doc_var[])::doc_values
 $$;
 
 -- A document's defaults in force: its responses', outcomes' and template variables' declared ones and the built-ins',
@@ -566,15 +528,11 @@ end $$;
 
 -- A run's recorded replies as the machine reads them: each keyed by its operator element's place in the program, the
 -- stored start numbered as walk_from numbers the program's nodes (width_bucket over their stored starts).
-create function p3.replies_of(nodes p3.program_node[], reply_floats p3.doc_reply_float[], reply_texts p3.doc_reply_text[],
-  run p3.document_run)
+create function p3.replies_of(nodes p3.program_node[], replies p3.doc_reply[], run p3.document_run)
 returns setof p3.reply language sql immutable as $$
   with o as (select array_agg(x.start order by x.start) as starts from unnest(nodes) x)
-  select f.field, width_bucket(f.start, (select o.starts from o)), s_float(base => 'float', f => f.value) from unnest(reply_floats) f
-  where (f.child, f.package, f.path, f.stage) = ((run).child, (run).package, (run).path, (run).stage)
-  union all
-  select t.field, width_bucket(t.start, (select o.starts from o)), s_text(base => t.base, t => t.value) from unnest(reply_texts) t
-  where (t.child, t.package, t.path, t.stage) = ((run).child, (run).package, (run).path, (run).stage)
+  select r.field, width_bucket(r.start, (select o.starts from o)), single_of(v => r.value) from unnest(replies) r
+  where (r.child, r.package, r.path, r.stage) = ((run).child, (run).package, (run).path, (run).stage)
 $$;
 -- A run's evaluated applications as the machine reads them: each recorded application its attempt's evaluator evaluated,
 -- replied or declined, by its operator element's place in the program, the stored start numbered as replies_of numbers it.
@@ -639,19 +597,14 @@ end $$;
 -- registry's rows the same for every run. A run that demanded a recorded application gives its demands alone, and one
 -- that asks a person its human demands alone (response_values_of).
 create function p3.response_processing_of(area_coords p3.doc_area_coord[], area_entries p3.doc_area_entry[],
-  area_mappings p3.doc_mapping[], booleans p3.doc_boolean[], declaration_attributes p3.document_attribute[],
-  declaration_texts p3.document_text[], declarations p3.declaration_node[], directed_pairs p3.doc_directed_pair[],
-  evaluations p3.doc_evaluation[], field_booleans p3.doc_field_boolean[], field_directed_pairs p3.doc_field_directed_pair[],
-  field_files p3.doc_field_file[], field_floats p3.doc_field_float[],
-  field_integers p3.doc_field_integer[], field_pairs p3.doc_field_pair[], field_points p3.doc_field_point[],
-  field_texts p3.doc_field_text[], files p3.doc_file[], floats p3.doc_float[],
-  human_feedbacks p3.doc_human_feedback[], humans p3.doc_human[], integers p3.doc_integer[],
+  area_mappings p3.doc_mapping[], declaration_attributes p3.document_attribute[],
+  declaration_texts p3.document_text[], declarations p3.declaration_node[], evaluations p3.doc_evaluation[],
+  fields p3.doc_field[], human_feedbacks p3.doc_human_feedback[], humans p3.doc_human[],
   interpolation_entries p3.doc_interpolation_entry[], kinds p3.doc_var_kind[], lookups p3.doc_lookup[], map_entries p3.doc_map_entry[],
-  mappings p3.doc_mapping[], match_entries p3.doc_match_entry[], pairs p3.doc_pair[],
-  points p3.doc_point[], programs p3.program_node[],
-  reply_floats p3.doc_reply_float[], reply_texts p3.doc_reply_text[], runs p3.document_run[],
-  table_bindings p3.table_binding[], table_entries p3.table_entry[], table_values p3.table_value[],
-  texts p3.doc_text[], value_booleans p3.doc_value_boolean[], value_directed_pairs p3.doc_value_directed_pair[],
+  mappings p3.doc_mapping[], match_entries p3.doc_match_entry[], multiples p3.doc_multiple[],
+  ordereds p3.doc_placed[], programs p3.program_node[], replies p3.doc_reply[], runs p3.document_run[],
+  singles p3.doc_single[], table_bindings p3.table_binding[], table_entries p3.table_entry[], table_values p3.table_value[],
+  value_booleans p3.doc_value_boolean[], value_directed_pairs p3.doc_value_directed_pair[],
   value_floats p3.doc_value_float[], value_integers p3.doc_value_integer[], value_pairs p3.doc_value_pair[],
   value_points p3.doc_value_point[], value_texts p3.doc_value_text[], vars p3.doc_given[], walk_areas p3.doc_walk_area[],
   walk_categories p3.doc_walk_category[],
@@ -682,11 +635,9 @@ begin
         table_entries => table_entries, table_values => table_values,
         evaluated => array(select x from evaluated_of(run => r, nodes => pn, evaluations => evaluations) x),
         humans => array(select x from humans_of(run => r, humans => humans, human_feedbacks => human_feedbacks) x),
-        replies => array(select x from replies_of(run => r, nodes => pn, reply_floats => reply_floats, reply_texts => reply_texts) x)),
+        replies => array(select x from replies_of(run => r, nodes => pn, replies => replies) x)),
       declarations => dn, attributes => da, texts => dt,
-      given => values_of(child => r.child, package => r.package, path => r.path, stage => r.stage, vars => vars, declarations => dn, declaration_attributes => da, defaulted => r.defaulted, texts => texts, integers => integers, floats => floats, booleans => booleans, pairs => pairs, directed_pairs => directed_pairs, points => points, files => files,
-        field_texts => field_texts, field_integers => field_integers, field_floats => field_floats, field_booleans => field_booleans, field_pairs => field_pairs, field_directed_pairs => field_directed_pairs, field_points => field_points,
-        field_files => field_files),
+      given => values_of(child => r.child, package => r.package, path => r.path, stage => r.stage, vars => vars, declarations => dn, declaration_attributes => da, defaulted => r.defaulted, singles => singles, multiples => multiples, ordereds => ordereds, fields => fields),
       seed => r.seed, label => r.label);
     result := doc_values_joined(a => result, b => response_values_of(run => r, st => st, nodes => pn, kinds => array(select k from kinds_of(kinds => kinds, package => r.package, path => r.path) k)));
   end loop;
@@ -697,18 +648,13 @@ end $$;
 -- template values, correct responses and defaults (held `value`, `correct` and `default`) that differ from those it
 -- began with (doc_values_of's `delta`): the session's facts, never the declared values, which are the item's content.
 create function p3.template_processing_of(area_coords p3.doc_area_coord[], area_entries p3.doc_area_entry[],
-  area_mappings p3.doc_mapping[], booleans p3.doc_boolean[], declaration_attributes p3.document_attribute[],
-  declaration_texts p3.document_text[], declarations p3.declaration_node[], directed_pairs p3.doc_directed_pair[],
-  field_booleans p3.doc_field_boolean[], field_directed_pairs p3.doc_field_directed_pair[],
-  field_files p3.doc_field_file[], field_floats p3.doc_field_float[],
-  field_integers p3.doc_field_integer[], field_pairs p3.doc_field_pair[], field_points p3.doc_field_point[],
-  field_texts p3.doc_field_text[], files p3.doc_file[], floats p3.doc_float[],
-  integers p3.doc_integer[], interpolation_entries p3.doc_interpolation_entry[], kinds p3.doc_var_kind[], lookups p3.doc_lookup[],
-  map_entries p3.doc_map_entry[], mappings p3.doc_mapping[], match_entries p3.doc_match_entry[], pairs p3.doc_pair[],
-  points p3.doc_point[], programs p3.program_node[],
-  reply_floats p3.doc_reply_float[], reply_texts p3.doc_reply_text[], runs p3.document_run[],
-  table_bindings p3.table_binding[], table_entries p3.table_entry[], table_values p3.table_value[],
-  texts p3.doc_text[], value_booleans p3.doc_value_boolean[], value_directed_pairs p3.doc_value_directed_pair[],
+  area_mappings p3.doc_mapping[], declaration_attributes p3.document_attribute[],
+  declaration_texts p3.document_text[], declarations p3.declaration_node[], fields p3.doc_field[],
+  interpolation_entries p3.doc_interpolation_entry[], kinds p3.doc_var_kind[], lookups p3.doc_lookup[],
+  map_entries p3.doc_map_entry[], mappings p3.doc_mapping[], match_entries p3.doc_match_entry[],
+  multiples p3.doc_multiple[], ordereds p3.doc_placed[], programs p3.program_node[], replies p3.doc_reply[],
+  runs p3.document_run[], singles p3.doc_single[], table_bindings p3.table_binding[], table_entries p3.table_entry[],
+  table_values p3.table_value[], value_booleans p3.doc_value_boolean[], value_directed_pairs p3.doc_value_directed_pair[],
   value_floats p3.doc_value_float[], value_integers p3.doc_value_integer[], value_pairs p3.doc_value_pair[],
   value_points p3.doc_value_point[], value_texts p3.doc_value_text[], vars p3.doc_given[], walk_areas p3.doc_walk_area[],
   walk_categories p3.doc_walk_category[],
@@ -737,11 +683,9 @@ begin
         value_floats => value_floats, value_booleans => value_booleans, value_pairs => value_pairs, value_directed_pairs => value_directed_pairs,
         value_points => value_points), table_bindings => table_bindings,
         table_entries => table_entries, table_values => table_values, evaluated => '{}', humans => '{}',
-        replies => array(select x from replies_of(run => r, nodes => pn, reply_floats => reply_floats, reply_texts => reply_texts) x)),
+        replies => array(select x from replies_of(run => r, nodes => pn, replies => replies) x)),
       declarations => dn, attributes => da, texts => dt,
-      given => values_of(child => r.child, package => r.package, path => r.path, stage => r.stage, vars => vars, declarations => dn, declaration_attributes => da, defaulted => r.defaulted, texts => texts, integers => integers, floats => floats, booleans => booleans, pairs => pairs, directed_pairs => directed_pairs, points => points, files => files,
-        field_texts => field_texts, field_integers => field_integers, field_floats => field_floats, field_booleans => field_booleans, field_pairs => field_pairs, field_directed_pairs => field_directed_pairs, field_points => field_points,
-        field_files => field_files),
+      given => values_of(child => r.child, package => r.package, path => r.path, stage => r.stage, vars => vars, declarations => dn, declaration_attributes => da, defaulted => r.defaulted, singles => singles, multiples => multiples, ordereds => ordereds, fields => fields),
       seed => r.seed, label => r.label);
     result := doc_values_joined(a => result, b => doc_values_of(run => r, st => st, kinds => array(select k from kinds_of(kinds => kinds, package => r.package, path => r.path) k), delta => true));
   end loop;

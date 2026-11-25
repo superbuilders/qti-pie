@@ -2,8 +2,8 @@
  * A test session's outcome processing (QTI 3.0.1 information model, Table 5.102,
  * OutcomeProcessing), as a composable write over the Delivery level: one run of the SQL machine's
  * flat test entry (`testOutcomeProcessingOf`, out/grading-sql/p4/test/test-document.sql) over every
- * member's item session as it stands, its result stored as a `TestOutcomeRun` and its sidecars
- * (`#ledger/test-run-writes.ts`), in the transaction of the write that composes it. "Outcome
+ * member's item session as it stands, its result stored as a `TestOutcomeRun` and its values beside
+ * it (`#ledger/test-run-writes.ts`), in the transaction of the write that composes it. "Outcome
  * processing takes place each time the candidate submits the responses for an item (when in
  * individual submission mode) or a group of items (when in simultaneous submission mode). It
  * happens after any (item level) response processing triggered by the submission. The values of the
@@ -32,11 +32,11 @@
  *   presented (§2.2.2.3: "The value of completionStatus is set to not_attempted at the start of the
  *   session");
  * - The test's own values, by the test session: each context value the application bound for the
- *   sitting, `SessionContextFloat`, `SessionContextInteger` and `SessionContextBoolean` (child,
- *   stage, identifier, value), a value only it knows (TIME_LIMIT's applied limit, an assignment's
- *   grade facts), each read only where the test declares the context single and of that base type;
- *   and the test's `duration`, its candidate sessions' time (§2.8.5: "the durations of all the item
- *   sessions plus any other time spent navigating that part of the test");
+ *   sitting, `SessionContext` (child, stage, identifier, value, a cell), a value only it knows
+ *   (TIME_LIMIT's applied limit, an assignment's grade facts), each read only where the test
+ *   declares the context single and of the base type its cell's tag is; and the test's `duration`,
+ *   its candidate sessions' time (§2.8.5: "the durations of all the item sessions plus any other
+ *   time spent navigating that part of the test");
  * - The test's content per item ref: its members in document order, the sections that hold each at
  *   any depth, its categories, weights and variable mappings, and its outcomes' normal bounds.
  */
@@ -46,15 +46,14 @@ import { sittingHeading } from "#ledger/sitting-queries.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 import { memberValuesOf, testTreeOf } from "#ledger/grade.ts";
 import {
-  DocFloat,
   DocGiven,
-  DocInteger,
-  DocText,
+  DocSingle,
   DocumentRun,
   sittingSeed,
   TestMemberBound,
   testOutcomeProcessingOf,
 } from "#ledger/grading.ts";
+import { QtiValue } from "#ledger/scalars.ts";
 
 /**
  * The microseconds of a second, the instants' resolution.
@@ -191,15 +190,13 @@ export const dueOf = (delivery: DeliveryLevel) => {
 export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>) => {
   const {
     DeclarationName,
-    SessionContextBoolean,
-    SessionContextFloat,
-    SessionContextInteger,
     ItemDuration,
     ItemRefCategory,
     ItemRefSection,
     NamedDeclaration,
     NormalMaximum,
     NormalMinimum,
+    SessionContext,
     TestEnd,
     TestMember,
     TestPresented,
@@ -457,7 +454,7 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
   /**
    * Each member's built-in `duration`, its presented time in seconds (ItemDuration's microseconds,
    * the nearest double), 0 for a member never presented; and the test's own, its candidate
-   * sessions' time.
+   * sessions' time: each a float single.
    */
   const durations = query(delivery)
     .rule((r) => {
@@ -473,16 +470,15 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
         .match(membersAt, { item, package: pkg, path: test })
         .match(ItemDuration, { child, micros, package: pkg, path: item, stage })
         .find({
-          base: Type.literal(DocText.fields.base, "float"),
           child,
-          count: Type.literal(DocText.fields.count, 1n),
-          holds: Type.literal(DocText.fields.holds, "value"),
-          identifier: Type.literal(DocText.fields.identifier, "duration"),
+          holds: Type.literal(DocSingle.fields.holds, "value"),
+          identifier: Type.literal(DocSingle.fields.identifier, "duration"),
           package: pkg,
           path: item,
-          place: Type.literal(DocText.fields.place, 0n),
           stage,
-          value: Type.cast(Num.div(micros, second), pg["double precision"]),
+          value: QtiValue.make("float", {
+            value: Type.cast(Num.div(micros, second), pg["double precision"]),
+          }),
         });
     })
     .rule((r) => {
@@ -497,16 +493,13 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
         .match(membersAt, { item, package: pkg, path: test })
         .where(r.not(ItemDuration, { child, package: pkg, path: item, stage }))
         .find({
-          base: Type.literal(DocText.fields.base, "float"),
           child,
-          count: Type.literal(DocText.fields.count, 1n),
-          holds: Type.literal(DocText.fields.holds, "value"),
-          identifier: Type.literal(DocText.fields.identifier, "duration"),
+          holds: Type.literal(DocSingle.fields.holds, "value"),
+          identifier: Type.literal(DocSingle.fields.identifier, "duration"),
           package: pkg,
           path: item,
-          place: Type.literal(DocText.fields.place, 0n),
           stage,
-          value: Type.literal(DocFloat.fields.value, 0),
+          value: QtiValue.make("float", { value: 0 }),
         });
     })
     .rule((r) => {
@@ -520,16 +513,15 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
         .match(sittingAt, { child, package: pkg, path, stage })
         .match(testTimeAt, { child, micros, stage })
         .find({
-          base: Type.literal(DocText.fields.base, "float"),
           child,
-          count: Type.literal(DocText.fields.count, 1n),
-          holds: Type.literal(DocText.fields.holds, "value"),
-          identifier: Type.literal(DocText.fields.identifier, "duration"),
+          holds: Type.literal(DocSingle.fields.holds, "value"),
+          identifier: Type.literal(DocSingle.fields.identifier, "duration"),
           package: pkg,
           path,
-          place: Type.literal(DocText.fields.place, 0n),
           stage,
-          value: Type.cast(Num.div(micros, second), pg["double precision"]),
+          value: QtiValue.make("float", {
+            value: Type.cast(Num.div(micros, second), pg["double precision"]),
+          }),
         });
     });
 
@@ -549,32 +541,29 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
       .match(membersAt, { item, package: pkg, path: test })
       .where(r.not(presentedAt, { child, package: pkg, path: item, stage }))
       .find({
-        base: Type.literal(DocText.fields.base, "identifier"),
         child,
-        count: Type.literal(DocText.fields.count, 1n),
-        holds: Type.literal(DocText.fields.holds, "value"),
-        identifier: Type.literal(DocText.fields.identifier, "completionStatus"),
+        holds: Type.literal(DocSingle.fields.holds, "value"),
+        identifier: Type.literal(DocSingle.fields.identifier, "completionStatus"),
         package: pkg,
         path: item,
-        place: Type.literal(DocText.fields.place, 0n),
         stage,
-        value: Type.literal(DocText.fields.value, "not_attempted"),
+        value: QtiValue.make("identifier", { value: "not_attempted" }),
       });
   });
 
   /**
-   * Each context the application binds for the sitting, where the test declares it single and of
-   * the value's base type, by the test's document.
+   * Each context the application binds for the sitting (`SessionContext`), where the test declares
+   * it single and of the base type its cell's tag is, by the test's document.
    */
-  const boundFloats = query(delivery).rule((r) => {
+  const bound = query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
     const sittingAt = sitting.bind({ sittings });
-    const { child, stage, package: pkg, path } = v(sittingAt, "floatSitting");
-    const { identifier, value } = v(SessionContextFloat, "boundFloat");
+    const { child, stage, package: pkg, path } = v(sittingAt, "contextSitting");
+    const { baseType, identifier, value } = v(SessionContext, "boundContext");
 
     return r
       .match(sittingAt, { child, package: pkg, path, stage })
-      .match(SessionContextFloat, { child, identifier, stage, value })
+      .match(SessionContext, { baseType, child, identifier, stage, value })
       .match(DeclarationName, {
         cardinality: "single",
         declarationKind: "qti-context-declaration",
@@ -583,43 +572,7 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
         path,
       })
       .match(TypedDeclarationName, {
-        baseType: "float",
-        declarationKind: "qti-context-declaration",
-        identifier,
-        package: pkg,
-        path,
-      })
-      .find({
-        base: Type.literal(DocText.fields.base, "float"),
-        child,
-        count: Type.literal(DocText.fields.count, 1n),
-        holds: Type.literal(DocText.fields.holds, "value"),
-        identifier,
-        package: pkg,
-        path,
-        place: Type.literal(DocText.fields.place, 0n),
-        stage,
-        value,
-      });
-  });
-  const boundIntegers = query(delivery).rule((r) => {
-    const sittings = r.relation("sittings", sittingHeading);
-    const sittingAt = sitting.bind({ sittings });
-    const { child, stage, package: pkg, path } = v(sittingAt, "integerSitting");
-    const { identifier, value } = v(SessionContextInteger, "boundInteger");
-
-    return r
-      .match(sittingAt, { child, package: pkg, path, stage })
-      .match(SessionContextInteger, { child, identifier, stage, value })
-      .match(DeclarationName, {
-        cardinality: "single",
-        declarationKind: "qti-context-declaration",
-        identifier,
-        package: pkg,
-        path,
-      })
-      .match(TypedDeclarationName, {
-        baseType: "integer",
+        baseType,
         declarationKind: "qti-context-declaration",
         identifier,
         package: pkg,
@@ -627,47 +580,10 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
       })
       .find({
         child,
-        count: Type.literal(DocText.fields.count, 1n),
-        holds: Type.literal(DocText.fields.holds, "value"),
+        holds: Type.literal(DocSingle.fields.holds, "value"),
         identifier,
         package: pkg,
         path,
-        place: Type.literal(DocText.fields.place, 0n),
-        stage,
-        value,
-      });
-  });
-  const boundBooleans = query(delivery).rule((r) => {
-    const sittings = r.relation("sittings", sittingHeading);
-    const sittingAt = sitting.bind({ sittings });
-    const { child, stage, package: pkg, path } = v(sittingAt, "booleanSitting");
-    const { identifier, value } = v(SessionContextBoolean, "boundBoolean");
-
-    return r
-      .match(sittingAt, { child, package: pkg, path, stage })
-      .match(SessionContextBoolean, { child, identifier, stage, value })
-      .match(DeclarationName, {
-        cardinality: "single",
-        declarationKind: "qti-context-declaration",
-        identifier,
-        package: pkg,
-        path,
-      })
-      .match(TypedDeclarationName, {
-        baseType: "boolean",
-        declarationKind: "qti-context-declaration",
-        identifier,
-        package: pkg,
-        path,
-      })
-      .find({
-        child,
-        count: Type.literal(DocText.fields.count, 1n),
-        holds: Type.literal(DocText.fields.holds, "value"),
-        identifier,
-        package: pkg,
-        path,
-        place: Type.literal(DocText.fields.place, 0n),
         stage,
         value,
       });
@@ -699,14 +615,12 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
         .match(presentedAt, { child, package: pkg, path: item, stage })
         .find({
           child,
-          count: Type.literal(DocText.fields.count, 1n),
-          holds: Type.literal(DocText.fields.holds, "value"),
-          identifier: Type.literal(DocText.fields.identifier, "numAttempts"),
+          holds: Type.literal(DocSingle.fields.holds, "value"),
+          identifier: Type.literal(DocSingle.fields.identifier, "numAttempts"),
           package: pkg,
           path: item,
-          place: Type.literal(DocText.fields.place, 0n),
           stage,
-          value: Type.literal(DocInteger.fields.value, 1n),
+          value: QtiValue.make("integer", { value: 1n }),
         });
     })
     .rule((r) => {
@@ -723,337 +637,104 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
         .where(r.not(presentedAt, { child, package: pkg, path: item, stage }))
         .find({
           child,
-          count: Type.literal(DocText.fields.count, 1n),
-          holds: Type.literal(DocText.fields.holds, "value"),
-          identifier: Type.literal(DocText.fields.identifier, "numAttempts"),
+          holds: Type.literal(DocSingle.fields.holds, "value"),
+          identifier: Type.literal(DocSingle.fields.identifier, "numAttempts"),
           package: pkg,
           path: item,
-          place: Type.literal(DocText.fields.place, 0n),
           stage,
-          value: Type.literal(DocInteger.fields.value, 0n),
+          value: QtiValue.make("integer", { value: 0n }),
         });
     });
 
   /**
-   * Each boolean value: each member's snapshot's, and each bound context's.
+   * Each single value: each member's snapshot's, each built-in duration, each unpresented member's
+   * completionStatus, each member's numAttempts, and each bound context's.
    */
-  const booleans = query(delivery)
+  const singles = query(delivery)
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const snapshotsBooleansAt = snapshots.booleans.bind({ sittings });
+      const sourceAt = snapshots.singles.bind({ sittings });
       const {
         child,
-        count,
-        package: pkg,
-        path,
         holds,
         identifier,
-        place,
-        value,
+        package: pkg,
+        path,
         stage,
-      } = v(snapshotsBooleansAt, "snapshotBoolean");
+        value,
+      } = v(sourceAt, "snapshotSingle");
 
       return r
-        .match(snapshotsBooleansAt, {
-          child,
-          count,
-          holds,
-          identifier,
-          package: pkg,
-          path,
-          place,
-          stage,
-          value,
-        })
-        .find({ child, count, holds, identifier, package: pkg, path, place, stage, value });
+        .match(sourceAt, { child, holds, identifier, package: pkg, path, stage, value })
+        .find({ child, holds, identifier, package: pkg, path, stage, value });
     })
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const boundBooleansAt = boundBooleans.bind({ sittings });
+      const sourceAt = durations.bind({ sittings });
       const {
         child,
-        count,
-        package: pkg,
-        path,
         holds,
         identifier,
-        place,
-        value,
-        stage,
-      } = v(boundBooleansAt, "contextBoolean");
-
-      return r
-        .match(boundBooleansAt, {
-          child,
-          count,
-          holds,
-          identifier,
-          package: pkg,
-          path,
-          place,
-          stage,
-          value,
-        })
-        .find({ child, count, holds, identifier, package: pkg, path, place, stage, value });
-    });
-
-  /**
-   * Each float and duration value: each member's snapshot's, each built-in duration, and each
-   * bound context's.
-   */
-  const floats = query(delivery)
-    .rule((r) => {
-      const sittings = r.relation("sittings", sittingHeading);
-      const snapshotsFloatsAt = snapshots.floats.bind({ sittings });
-      const {
-        child,
-        count,
         package: pkg,
         path,
-        holds,
-        identifier,
-        place,
-        base,
-        value,
         stage,
-      } = v(snapshotsFloatsAt, "snapshotFloat");
+        value,
+      } = v(sourceAt, "durationSingle");
 
       return r
-        .match(snapshotsFloatsAt, {
-          base,
-          child,
-          count,
-          holds,
-          identifier,
-          package: pkg,
-          path,
-          place,
-          stage,
-          value,
-        })
-        .find({ base, child, count, holds, identifier, package: pkg, path, place, stage, value });
+        .match(sourceAt, { child, holds, identifier, package: pkg, path, stage, value })
+        .find({ child, holds, identifier, package: pkg, path, stage, value });
     })
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const durationsAt = durations.bind({ sittings });
+      const sourceAt = unpresentedStatus.bind({ sittings });
       const {
         child,
-        count,
-        package: pkg,
-        path,
         holds,
         identifier,
-        place,
-        base,
-        value,
+        package: pkg,
+        path,
         stage,
-      } = v(durationsAt, "durationFloat");
+        value,
+      } = v(sourceAt, "statusSingle");
 
       return r
-        .match(durationsAt, {
-          base,
-          child,
-          count,
-          holds,
-          identifier,
-          package: pkg,
-          path,
-          place,
-          stage,
-          value,
-        })
-        .find({ base, child, count, holds, identifier, package: pkg, path, place, stage, value });
+        .match(sourceAt, { child, holds, identifier, package: pkg, path, stage, value })
+        .find({ child, holds, identifier, package: pkg, path, stage, value });
     })
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const boundFloatsAt = boundFloats.bind({ sittings });
+      const sourceAt = attemptsStarted.bind({ sittings });
       const {
         child,
-        count,
-        package: pkg,
-        path,
         holds,
         identifier,
-        place,
-        base,
-        value,
-        stage,
-      } = v(boundFloatsAt, "contextFloat");
-
-      return r
-        .match(boundFloatsAt, {
-          base,
-          child,
-          count,
-          holds,
-          identifier,
-          package: pkg,
-          path,
-          place,
-          stage,
-          value,
-        })
-        .find({ base, child, count, holds, identifier, package: pkg, path, place, stage, value });
-    });
-
-  /**
-   * Each integer value: each member's snapshot's, each member's numAttempts, and each bound
-   * context's.
-   */
-  const integers = query(delivery)
-    .rule((r) => {
-      const sittings = r.relation("sittings", sittingHeading);
-      const snapshotsIntegersAt = snapshots.integers.bind({ sittings });
-      const {
-        child,
-        count,
         package: pkg,
         path,
-        holds,
-        identifier,
-        place,
-        value,
         stage,
-      } = v(snapshotsIntegersAt, "snapshotInteger");
+        value,
+      } = v(sourceAt, "startedSingle");
 
       return r
-        .match(snapshotsIntegersAt, {
-          child,
-          count,
-          holds,
-          identifier,
-          package: pkg,
-          path,
-          place,
-          stage,
-          value,
-        })
-        .find({ child, count, holds, identifier, package: pkg, path, place, stage, value });
+        .match(sourceAt, { child, holds, identifier, package: pkg, path, stage, value })
+        .find({ child, holds, identifier, package: pkg, path, stage, value });
     })
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const attemptsStartedAt = attemptsStarted.bind({ sittings });
+      const sourceAt = bound.bind({ sittings });
       const {
         child,
-        count,
-        package: pkg,
-        path,
         holds,
         identifier,
-        place,
-        value,
-        stage,
-      } = v(attemptsStartedAt, "startedInteger");
-
-      return r
-        .match(attemptsStartedAt, {
-          child,
-          count,
-          holds,
-          identifier,
-          package: pkg,
-          path,
-          place,
-          stage,
-          value,
-        })
-        .find({ child, count, holds, identifier, package: pkg, path, place, stage, value });
-    })
-    .rule((r) => {
-      const sittings = r.relation("sittings", sittingHeading);
-      const boundIntegersAt = boundIntegers.bind({ sittings });
-      const {
-        child,
-        count,
         package: pkg,
         path,
-        holds,
-        identifier,
-        place,
-        value,
         stage,
-      } = v(boundIntegersAt, "contextInteger");
+        value,
+      } = v(sourceAt, "contextSingle");
 
       return r
-        .match(boundIntegersAt, {
-          child,
-          count,
-          holds,
-          identifier,
-          package: pkg,
-          path,
-          place,
-          stage,
-          value,
-        })
-        .find({ child, count, holds, identifier, package: pkg, path, place, stage, value });
-    });
-
-  /**
-   * Each text value: each member's snapshot's, and each unpresented member's completionStatus.
-   */
-  const texts = query(delivery)
-    .rule((r) => {
-      const sittings = r.relation("sittings", sittingHeading);
-      const snapshotsTextsAt = snapshots.texts.bind({ sittings });
-      const {
-        child,
-        count,
-        package: pkg,
-        path,
-        holds,
-        identifier,
-        place,
-        base,
-        value,
-        stage,
-      } = v(snapshotsTextsAt, "snapshotText");
-
-      return r
-        .match(snapshotsTextsAt, {
-          base,
-          child,
-          count,
-          holds,
-          identifier,
-          package: pkg,
-          path,
-          place,
-          stage,
-          value,
-        })
-        .find({ base, child, count, holds, identifier, package: pkg, path, place, stage, value });
-    })
-    .rule((r) => {
-      const sittings = r.relation("sittings", sittingHeading);
-      const unpresentedStatusAt = unpresentedStatus.bind({ sittings });
-      const {
-        child,
-        count,
-        package: pkg,
-        path,
-        holds,
-        identifier,
-        place,
-        base,
-        value,
-        stage,
-      } = v(unpresentedStatusAt, "statusText");
-
-      return r
-        .match(unpresentedStatusAt, {
-          base,
-          child,
-          count,
-          holds,
-          identifier,
-          package: pkg,
-          path,
-          place,
-          stage,
-          value,
-        })
-        .find({ base, child, count, holds, identifier, package: pkg, path, place, stage, value });
+        .match(sourceAt, { child, holds, identifier, package: pkg, path, stage, value })
+        .find({ child, holds, identifier, package: pkg, path, stage, value });
     });
 
   /**
@@ -1081,10 +762,10 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
     })
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const durationsAt = durations.bind({ sittings });
-      const { child, package: pkg, path, identifier, stage } = v(durationsAt, "durationVar");
+      const sourceAt = durations.bind({ sittings });
+      const { child, package: pkg, path, identifier, stage } = v(sourceAt, "durationVar");
 
-      return r.match(durationsAt, { child, identifier, package: pkg, path, stage }).find({
+      return r.match(sourceAt, { child, identifier, package: pkg, path, stage }).find({
         child,
         holds: Type.literal(DocGiven.fields.holds, "value"),
         identifier,
@@ -1095,10 +776,10 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
     })
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const unpresentedStatusAt = unpresentedStatus.bind({ sittings });
-      const { child, package: pkg, path, identifier, stage } = v(unpresentedStatusAt, "statusVar");
+      const sourceAt = unpresentedStatus.bind({ sittings });
+      const { child, package: pkg, path, identifier, stage } = v(sourceAt, "statusVar");
 
-      return r.match(unpresentedStatusAt, { child, identifier, package: pkg, path, stage }).find({
+      return r.match(sourceAt, { child, identifier, package: pkg, path, stage }).find({
         child,
         holds: Type.literal(DocGiven.fields.holds, "value"),
         identifier,
@@ -1109,50 +790,10 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
     })
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const boundFloatsAt = boundFloats.bind({ sittings });
-      const { child, package: pkg, path, identifier, stage } = v(boundFloatsAt, "contextFloatVar");
+      const sourceAt = bound.bind({ sittings });
+      const { child, package: pkg, path, identifier, stage } = v(sourceAt, "contextVar");
 
-      return r.match(boundFloatsAt, { child, identifier, package: pkg, path, stage }).find({
-        child,
-        holds: Type.literal(DocGiven.fields.holds, "value"),
-        identifier,
-        package: pkg,
-        path,
-        stage,
-      });
-    })
-    .rule((r) => {
-      const sittings = r.relation("sittings", sittingHeading);
-      const boundIntegersAt = boundIntegers.bind({ sittings });
-      const {
-        child,
-        package: pkg,
-        path,
-        identifier,
-        stage,
-      } = v(boundIntegersAt, "contextIntegerVar");
-
-      return r.match(boundIntegersAt, { child, identifier, package: pkg, path, stage }).find({
-        child,
-        holds: Type.literal(DocGiven.fields.holds, "value"),
-        identifier,
-        package: pkg,
-        path,
-        stage,
-      });
-    })
-    .rule((r) => {
-      const sittings = r.relation("sittings", sittingHeading);
-      const boundBooleansAt = boundBooleans.bind({ sittings });
-      const {
-        child,
-        package: pkg,
-        path,
-        identifier,
-        stage,
-      } = v(boundBooleansAt, "contextBooleanVar");
-
-      return r.match(boundBooleansAt, { child, identifier, package: pkg, path, stage }).find({
+      return r.match(sourceAt, { child, identifier, package: pkg, path, stage }).find({
         child,
         holds: Type.literal(DocGiven.fields.holds, "value"),
         identifier,
@@ -1169,22 +810,10 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
       area_coords: tree.area_coords.bind({ sittings }),
       area_entries: tree.area_entries.bind({ sittings }),
       area_mappings: tree.area_mappings.bind({ sittings }),
-      booleans: booleans.bind({ sittings }),
       declaration_attributes: tree.declaration_attributes.bind({ sittings }),
       declaration_texts: tree.declaration_texts.bind({ sittings }),
       declarations: tree.declarations.bind({ sittings }),
-      directed_pairs: snapshots.directed_pairs.bind({ sittings }),
-      field_booleans: snapshots.field_booleans.bind({ sittings }),
-      field_directed_pairs: snapshots.field_directed_pairs.bind({ sittings }),
-      field_files: snapshots.field_files.bind({ sittings }),
-      field_floats: snapshots.field_floats.bind({ sittings }),
-      field_integers: snapshots.field_integers.bind({ sittings }),
-      field_pairs: snapshots.field_pairs.bind({ sittings }),
-      field_points: snapshots.field_points.bind({ sittings }),
-      field_texts: snapshots.field_texts.bind({ sittings }),
-      files: snapshots.files.bind({ sittings }),
-      floats: floats.bind({ sittings }),
-      integers: integers.bind({ sittings }),
+      fields: snapshots.fields.bind({ sittings }),
       interpolation_entries: tree.interpolation_entries.bind({ sittings }),
       kinds: tree.kinds.bind({ sittings }),
       lookups: tree.lookups.bind({ sittings }),
@@ -1193,15 +822,15 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
       match_entries: tree.match_entries.bind({ sittings }),
       member_bounds: memberBounds.bind({ sittings }),
       members: members.bind({ sittings }),
-      pairs: snapshots.pairs.bind({ sittings }),
-      points: snapshots.points.bind({ sittings }),
+      multiples: snapshots.multiples.bind({ sittings }),
+      ordereds: snapshots.ordereds.bind({ sittings }),
       programs: tree.programs.bind({ sittings }),
       ref_categories: refCategories.bind({ sittings }),
       ref_mappings: refMappings.bind({ sittings }),
       ref_sections: refSections.bind({ sittings }),
       ref_weights: refWeights.bind({ sittings }),
       runs: runs.bind({ sittings }),
-      texts: texts.bind({ sittings }),
+      singles: singles.bind({ sittings }),
       value_booleans: tree.value_booleans.bind({ sittings }),
       value_directed_pairs: tree.value_directed_pairs.bind({ sittings }),
       value_floats: tree.value_floats.bind({ sittings }),

@@ -23,6 +23,7 @@
 import { derived, query, v } from "@bjornpagen/grizzle";
 import { booleanFalse } from "@qti-pie/pantry/grammar/domains.ts";
 import type { LedgerLevel } from "#ledger/delivery.ts";
+import { QtiValue } from "#ledger/scalars.ts";
 
 /**
  * The responses an End Attempt binds whose `count-attempt` is false, by their item's package and
@@ -73,7 +74,7 @@ export const uncountingResponsesOf = (ledger: LedgerLevel) => {
  * @returns The query.
  */
 export const countedAttemptsOf = (ledger: LedgerLevel) => {
-  const { Attempt, SnapshotSingleBoolean } = ledger.relations;
+  const { Attempt, SnapshotSingle } = ledger.relations;
   const uncountingResponses = uncountingResponsesOf(ledger);
 
   const uncountedAttempts = query(ledger).rule((r) => {
@@ -83,13 +84,13 @@ export const countedAttemptsOf = (ledger: LedgerLevel) => {
     return r
       .match(Attempt, { at, child, n, package: pkg, path })
       .match(uncountingResponses, { identifier, package: pkg, path })
-      .match(SnapshotSingleBoolean, {
+      .match(SnapshotSingle, {
         at,
         child,
         n,
         package: pkg,
         path,
-        value: true,
+        value: QtiValue.make("boolean", { value: true }),
         variable: identifier,
       })
       .find({ at, child, n, package: pkg, path });
