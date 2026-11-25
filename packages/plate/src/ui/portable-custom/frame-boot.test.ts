@@ -9,12 +9,19 @@
  * written by hand: a stated wait is never dropped, and HTML's `setTimeout` takes its delay as a
  * WebIDL `long`, milliseconds in a 32-bit signed integer, so a wait past 2,147,483.647 seconds is
  * longer than any session and no timer can hold it. The frame runs against a document of the test's
- * own, its timers vitest's fake ones, and a script that never loads, so only the wait can fail the
- * load.
+ * own, a `setTimeout` of the test's own that notes the timers the frame arms, and a script that
+ * never loads, so only the wait's timer can fail the load.
  *
  * @module
  */
-import { Brand } from "effect";
+import { afterEach, assert, describe, it, vi } from "@effect/vitest";
+import { exhaust } from "@bjornpagen/testing/explore";
+import { awaitFact } from "@bjornpagen/testing/fact";
+import { requiredInSpace } from "@bjornpagen/testing/features";
+import { int, map, oneOf } from "@bjornpagen/testing/gen";
+import type { Gen } from "@bjornpagen/testing/gen";
+import { searched } from "@bjornpagen/testing/vitest";
+import { Brand, Duration, Effect, Option } from "effect";
 import { parseSync, Visitor } from "oxc-parser/src-js";
 import type {
   ArrowFunctionExpression,
@@ -24,8 +31,8 @@ import type {
   Node,
   ParamPattern,
 } from "oxc-parser/src-js";
-import { afterEach, assert, describe, it, vi } from "vitest";
 import type { FrameToPage } from "#plate/pci/frame-protocol.ts";
+import { boxHolds } from "#plate/test/box.ts";
 import { bootFrame } from "#plate/ui/portable-custom/frame-boot.ts";
 import type { FrameNonce, PageMessage } from "#plate/ui/portable-custom/protocol.ts";
 
@@ -136,34 +143,141 @@ const loaded = (waitSeconds: number): Island => {
  */
 const failed = (island: Island): boolean => island.posted.some(({ kind }) => kind === "failed");
 
+/**
+ * The longest delay HTML's `setTimeout` holds, in milliseconds: a WebIDL `long`, 2^31 - 1.
+ */
+const LONGEST_TIMER_MS = 2 ** 31 - 1;
+
+/**
+ * Milliseconds in an eighth of a second: a wait of whole eighths is a double, and so are its
+ * milliseconds, so the wait the frame is handed and the time it runs out are exact.
+ */
+const EIGHTH_MS = 125;
+
+/**
+ * The longest timer's delay in whole eighths of a second, rounded down.
+ */
+const LONGEST_EIGHTHS = Math.floor(LONGEST_TIMER_MS / EIGHTH_MS);
+
+/**
+ * Draw a wait of the wait box, in milliseconds: every wait of whole eighths of a second from 0 to
+ * 2 seconds, within a second of the longest a timer holds on either side and within a quarter
+ * second of 10^9 seconds; and every whole millisecond from the one below the longest to the one
+ * above it, the bound itself.
+ */
+const waitMs: Gen<number> = oneOf([
+  map(int(0, 16), (count) => count * EIGHTH_MS),
+  map(int(LONGEST_EIGHTHS - 7, LONGEST_EIGHTHS + 8), (count) => count * EIGHTH_MS),
+  int(LONGEST_TIMER_MS - 1, LONGEST_TIMER_MS + 1),
+  map(int(8e9 - 2, 8e9 + 2), (count) => count * EIGHTH_MS),
+]);
+
+/**
+ * How many waits {@link waitMs} draws.
+ */
+const WAITS = 17 + 16 + 3 + 5;
+
+/**
+ * A timer the frame arms through the test's own `setTimeout`: what it runs and the delay it was
+ * handed.
+ */
+interface Armed {
+  readonly callback: () => void;
+  readonly delay: number;
+}
+
+/**
+ * A delay as HTML's `setTimeout` reads it, a WebIDL `long` (WebIDL section 3.2.4.7,
+ * ConvertToInt): truncated toward zero, then taken modulo 2^32 into a 32-bit signed integer.
+ *
+ * @param delay The delay the frame handed the timer.
+ * @returns The milliseconds a browser's timer waits.
+ */
+const asLong = (delay: number): number => {
+  const truncated = BigInt(Math.trunc(delay));
+  const wrapped = ((truncated % 2n ** 32n) + 2n ** 32n) % 2n ** 32n;
+
+  return Number(wrapped >= 2n ** 31n ? wrapped - 2n ** 32n : wrapped);
+};
+
+/**
+ * Hold one wait to the oracle. The frame boots in the test's document with the test's own
+ * `setTimeout`, which only notes what it is asked to arm, and the global `setTimeout` is the
+ * runtime's again as soon as the frame has read the load, so nothing else runs on the test's
+ * timer; the globals are restored after. A wait of more than 0 that a timer holds arms one timer
+ * whose delay, read as HTML reads it, is the wait, so the load fails once the wait runs out and
+ * not a millisecond before, and its firing fails the load; 0, or a wait past the longest a timer
+ * holds, arms none, so nothing fails the load.
+ *
+ * @param wait The wait, in milliseconds.
+ * @returns Whether the wait is a limit, which the case notes.
+ */
+const heldToTheWait = (wait: number) =>
+  Effect.ensuring(
+    Effect.gen(function* holdsTheWait() {
+      const armed: Armed[] = [];
+      const runtimeTimer = globalThis.setTimeout;
+      vi.stubGlobal("setTimeout", (callback: () => void, delay: number) => {
+        armed.push({ callback, delay });
+
+        return armed.length;
+      });
+      const island = loaded(wait / 1000);
+      vi.stubGlobal("setTimeout", runtimeTimer);
+
+      assert.isFalse(failed(island), `not failed before a timer fires, for ${String(wait)} ms`);
+      if (wait === 0 || wait > LONGEST_TIMER_MS) {
+        assert.deepStrictEqual(armed, [], `no timer armed for ${String(wait)} ms`);
+
+        return "no limit" as const;
+      }
+
+      assert.deepStrictEqual(
+        armed.map(({ delay }) => asLong(delay)),
+        [wait],
+        `one timer of ${String(wait)} ms`,
+      );
+      for (const { callback } of armed) {
+        callback();
+      }
+      yield* awaitFact(Effect.sync(() => (failed(island) ? Option.some(true) : Option.none())));
+
+      return "a limit" as const;
+    }),
+    Effect.sync(() => {
+      vi.unstubAllGlobals();
+    }),
+  );
+
 describe("a PCI frame's wait for a module script", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-  });
-
-  // Bound: a second, and the longest wait a timer holds, 2,147,483.647 seconds.
-  it.each([1, 2_147_483.647])("fails a load once a wait of %d s runs out", async (waitSeconds) => {
-    vi.useFakeTimers();
-
-    const island = loaded(waitSeconds);
-
-    await vi.advanceTimersByTimeAsync(waitSeconds * 1000 - 1);
-    assert.isFalse(failed(island), "not yet failed");
-    await vi.advanceTimersByTimeAsync(1);
-    assert.isTrue(failed(island), "failed once it ran out");
-  });
-
-  // Bound: 0, the first millisecond past a timer's longest delay, and 1e9 seconds, each waited out
-  // ten times over.
-  it.each([0, 2_147_483.648, 1e9])("never fails a load for a wait of %d s", async (waitSeconds) => {
-    vi.useFakeTimers();
-
-    const island = loaded(waitSeconds);
-
-    await vi.advanceTimersByTimeAsync(Math.max(waitSeconds, 1) * 10_000);
-    assert.isFalse(failed(island), "no limit");
-  });
+  it.effect(
+    `fails a load once a wait a timer holds runs out, and never for 0 or a longer one, over every wait of whole eighths of a second near 0, the longest timer and 10^9 seconds, and every millisecond at the longest timer's: ${String(WAITS)} waits`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(waitMs, WAITS),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "every wait of whole eighths of a second from 0 to 2 seconds, within a second of 2^31 - 1 ms on either side and within a quarter second of 10^9 seconds, and 2^31 - 1 ms and the milliseconds beside it",
+              caseHang: Duration.seconds(30),
+              coverage: requiredInSpace<"a limit" | "no limit">(["a limit", "no limit"]),
+              generator: waitMs,
+              literal: (wait) => `${String(wait)} ms`,
+              oracle: {
+                kind: "specification",
+                name: "reading 246 and the implementation guide's waitSeconds (section 3.7.12.2: 0 is no timeout), a stated wait never dropped, and HTML's setTimeout, whose delay is a WebIDL long of milliseconds, so a wait past 2^31 - 1 ms no timer holds and is no limit",
+              },
+              suite: "plate/pci-frame/wait",
+            },
+            (wait, c) =>
+              Effect.map(heldToTheWait(wait), (limit) => {
+                c.note(limit);
+              }),
+          ),
+        ),
+      ),
+  );
 });
 
 /**
