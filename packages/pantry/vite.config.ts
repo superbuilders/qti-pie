@@ -17,7 +17,10 @@ const databaseFiles = globSync("src/**/*.test.ts", { cwd: import.meta.dirname })
 
 export default defineConfig({
   test: {
-    // @bjornpagen/testing's setup draws the run seed every searched() test reads, or replays a given one.
+    /**
+     * @bjornpagen/testing's setup draws the run seed every searched() test reads, or replays a
+     * given one.
+     */
     globalSetup: ["@bjornpagen/testing/vitest/global-setup", "./src/test/global-setup.ts"],
     /**
      * No test or hook of pantry is bounded by the wall clock, Vitest's none: a verdict never rests
