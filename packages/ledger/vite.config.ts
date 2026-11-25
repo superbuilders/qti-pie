@@ -2,9 +2,11 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    // @bjornpagen/testing's setup draws the run seed every searched() test reads, or replays a given
-    // one; the ledger's generates and installs the result suite's composition where a lane names its
-    // lease.
+    /**
+     * @bjornpagen/testing's setup draws the run seed every searched() test reads, or replays a
+     * given one; the ledger's generates and installs the result suite's composition where a lane
+     * names its lease.
+     */
     globalSetup: ["@bjornpagen/testing/vitest/global-setup", "./src/test/result-install.ts"],
     /**
      * No test or hook here is bounded by the wall clock, Vitest's none: a verdict never rests on
