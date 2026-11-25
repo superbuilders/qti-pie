@@ -59,13 +59,11 @@ const functionsOf = (text: string, heads: ReadonlyMap<string, readonly string[]>
   ].map((m) => {
     const body = m.groups?.["body"] ?? "";
     const rest = (m.groups?.["descriptor"] ?? "").replace(body, "");
-    const calls = regex("\\bcalls: \\[(?<calls>[^\\]]*)\\]", "u").exec(rest)?.groups["calls"] ?? "";
-    const args =
-      regex("\\bargs: \\{(?<args>[\\s\\S]*?)\\},?\n", "u").exec(rest)?.groups["args"] ?? "";
+    const calls = regex("\\bcalls: \\[(?<calls>[^\\]]*)\\]", "u").exec(rest)?.groups.calls ?? "";
+    const args = regex("\\bargs: \\{(?<args>[\\s\\S]*?)\\},?\n", "u").exec(rest)?.groups.args ?? "";
     const returns =
-      regex("\\breturns: (?<returns>[\\s\\S]*?),?\n\\s*(?:volatility|\\})", "u").exec(rest)?.groups[
-        "returns"
-      ] ?? "";
+      regex("\\breturns: (?<returns>[\\s\\S]*?),?\n\\s*(?:volatility|\\})", "u").exec(rest)?.groups
+        .returns ?? "";
 
     return {
       calls: calls
