@@ -96,7 +96,7 @@ create type p3.near as (distance integer, unit text collate pg_catalog.pg_c_utf8
 -- A bound custom operator (the program's sidecar): the qti-custom-operator element at `start` names the registered
 -- class `class`, bound by its definition URI at admission.
 create type p3.p_custom as (class text collate pg_catalog.pg_c_utf8, start integer);
--- A recorded operator's reply field (the ledger's OperatorReply<Base>): the operator element's start, the field, and
+-- A recorded operator's reply field (a replied OperatorEvaluation's score, its OperatorFeedback): the operator element's start, the field, and
 -- its typed value. A recorded operator with no reply (none yet, or a decline) has no row.
 create type p3.reply as (field text collate pg_catalog.pg_c_utf8, start integer, value p3.single);
 -- A recorded operator's application (rubric-score's), by its operator element's place in the program: one its attempt's

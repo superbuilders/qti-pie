@@ -145,7 +145,7 @@ const savedCopiesOf = (delivery: DeliveryLevel, reads: CloseReads) => {
  * are its response processing's, written by the grading in the next stratum.
  */
 const closeOf = (delivery: DeliveryLevel) => {
-  const { Attempt, DefaultSubmission, ResponseSnapshot, Save } = delivery.relations;
+  const { DefaultSubmission, ResponseSnapshot } = delivery.relations;
   const reads = closeReadsOf(delivery);
   const { closing } = reads;
   const submitted = ChangeSet.empty(delivery)
@@ -161,17 +161,6 @@ const closeOf = (delivery: DeliveryLevel) => {
       }),
     )
     .insert(
-      Attempt,
-      query(delivery).rule((r) => {
-        const closingAt = closing.bind({ sittings: r.relation("sittings", sittingHeading) });
-        const { child, package: pkg, path, n } = v(closingAt, "attempted");
-
-        return r
-          .match(closingAt, { child, n, package: pkg, path })
-          .find({ child, n, package: pkg, path });
-      }),
-    )
-    .insert(
       DefaultSubmission,
       query(delivery).rule((r) => {
         const closingAt = closing.bind({ sittings: r.relation("sittings", sittingHeading) });
@@ -179,7 +168,7 @@ const closeOf = (delivery: DeliveryLevel) => {
 
         return r
           .match(closingAt, { child, n, package: pkg, path })
-          .where(r.not(Save, { child, n, package: pkg, path }))
+          .where(r.not(ResponseSnapshot, { child, kind: "save", n, package: pkg, path }))
           .find({ child, n, package: pkg, path });
       }),
     );

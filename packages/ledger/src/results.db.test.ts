@@ -170,7 +170,7 @@ import {
   Ref,
   Result,
 } from "effect";
-import { DeclineReason } from "#ledger/evaluations.ts";
+import { DeclineReason, EvaluationOutcome } from "#ledger/evaluations.ts";
 import { operatorTagPrefix } from "#ledger/registry/operators.ts";
 import { reviewShowsOf, sessionFactsOf } from "#ledger/served-item.ts";
 import type { ReviewShows, SessionControl } from "#ledger/served-item.ts";
@@ -1786,7 +1786,6 @@ const holdCase = (c: Case, child: string, note: (situation: Situation) => void) 
     yield* db.workload.facts.once({
       facts: {
         insert: {
-          Attempt: rowsOf("Attempt", [key]),
           ProcessedAttempt: rowsOf(
             "ProcessedAttempt",
             c.history ? [{ ...key, completionStatus: "completed" }] : [],
@@ -1861,7 +1860,12 @@ const holdCase = (c: Case, child: string, note: (situation: Situation) => void) 
                     ? {
                         declines: [],
                         feedbacks: [],
-                        replies: [{ ...application, score: step.evaluation.score }],
+                        replies: [
+                          {
+                            ...application,
+                            score: EvaluationOutcome.arms.replied.score(step.evaluation.score),
+                          },
+                        ],
                       }
                     : {
                         declines: [{ ...application, reason: step.evaluation.reason }],
@@ -2203,7 +2207,6 @@ const holdOperators = (
     yield* db.workload.facts.once({
       facts: {
         insert: {
-          Attempt: rowsOf("Attempt", [key]),
           ProcessedAttempt: rowsOf("ProcessedAttempt", []),
           ResponseSnapshot: rowsOf("ResponseSnapshot", [{ ...key, kind: "attempt" }]),
           SnapshotMultiple: rowsOf("SnapshotMultiple", []),
@@ -2337,7 +2340,6 @@ const holdPatterns = (
     yield* db.workload.facts.once({
       facts: {
         insert: {
-          Attempt: rowsOf("Attempt", [key]),
           ProcessedAttempt: rowsOf("ProcessedAttempt", []),
           ResponseSnapshot: rowsOf("ResponseSnapshot", [{ ...key, kind: "attempt" }]),
           SnapshotMultiple: rowsOf("SnapshotMultiple", []),
@@ -2425,7 +2427,6 @@ const holdDrawCase = (c: DrawCase, child: string, note: (situation: DrawSituatio
       yield* db.workload.facts.once({
         facts: {
           insert: {
-            Attempt: rowsOf("Attempt", [key]),
             ProcessedAttempt: rowsOf("ProcessedAttempt", []),
             ResponseSnapshot: rowsOf("ResponseSnapshot", [{ ...key, kind: "attempt" }]),
             SnapshotMultiple: rowsOf(
@@ -2676,7 +2677,6 @@ const holdReview = (c: ReviewCase, child: string, note: (situation: ReviewSituat
         db.workload.facts.once({
           facts: {
             insert: {
-              Attempt: rowsOf("Attempt", [key]),
               ProcessedAttempt: rowsOf("ProcessedAttempt", []),
               ResponseSnapshot: rowsOf("ResponseSnapshot", [{ ...key, kind: "attempt" }]),
               SnapshotMultiple: rowsOf(
@@ -3088,7 +3088,6 @@ const holdResponse = (
       const attempted = yield* db.workload.sittingFacts.once({
         facts: {
           insert: {
-            Attempt: rowsOf("Attempt", [attempt]),
             ResponseSnapshot: rowsOf("ResponseSnapshot", [{ ...attempt, kind: "attempt" }]),
           },
         },
@@ -4986,7 +4985,6 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
         yield* db.workload.facts.once({
           facts: {
             insert: {
-              Attempt: rowsOf("Attempt", [key]),
               ProcessedAttempt: rowsOf("ProcessedAttempt", []),
               ResponseSnapshot: rowsOf("ResponseSnapshot", [{ ...key, kind: "attempt" }]),
               SnapshotMultiple: rowsOf(
@@ -5056,7 +5054,6 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
       const attempted = yield* db.workload.sittingFacts.once({
         facts: {
           insert: {
-            Attempt: rowsOf("Attempt", [attempt]),
             ResponseSnapshot: rowsOf("ResponseSnapshot", [{ ...attempt, kind: "attempt" }]),
           },
         },
@@ -6137,7 +6134,6 @@ const holdWave = (c: WaveCase, child: string, note: (situation: WaveSituation) =
     yield* db.workload.facts.once({
       facts: {
         insert: {
-          Attempt: rowsOf("Attempt", [key]),
           ProcessedAttempt: rowsOf("ProcessedAttempt", []),
           ResponseSnapshot: rowsOf("ResponseSnapshot", [{ ...key, kind: "attempt" }]),
           SnapshotMultiple: rowsOf("SnapshotMultiple", []),
@@ -6181,7 +6177,13 @@ const holdWave = (c: WaveCase, child: string, note: (situation: WaveSituation) =
           declines: [],
           feedbacks: [],
           replies: [
-            { ...attempt, grader: grader.version, operator, request: requestOf(operator), score },
+            {
+              ...attempt,
+              grader: grader.version,
+              operator,
+              request: requestOf(operator),
+              score: EvaluationOutcome.arms.replied.score(score),
+            },
           ],
         },
       });

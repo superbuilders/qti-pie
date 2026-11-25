@@ -31,9 +31,6 @@ export const ledgerLaws = {
     source:
       "src/ledger.ts OutcomeAssertion: 'An assertion's key: its attempt's value's, `(child, package, path, n, at, variable)`, and its own instant'",
   },
-  "Assertion kind": {
-    source: `${info}#Enumerated_ExternalScoredEnum (§8.21, ExternalScoredEnum: 'externalMachine', 'an external scoring system will be used to score the Item', and 'human', 'a human must score the Item'): an outcome's assertion is of one kind, its arm (src/ledger.ts ExternalScoring, OutcomeAssertion)`,
-  },
   "Assertion of its attempt": {
     source:
       "src/ledger.ts OutcomeAssertion: an outcome value an external scorer asserts of an attempt, by the attempt's key",
@@ -61,7 +58,7 @@ export const ledgerLaws = {
   },
   "Default submission": {
     source:
-      "src/ledger.ts DefaultSubmission: 'An attempt that submitted every response at its default, posting none (a skip, or a presented member its test's end submits unsaved)', an attempt's arm",
+      "src/ledger.ts DefaultSubmission: 'An attempt that submitted every response at its default, posting none (a skip, or a presented member its test's end submits unsaved)', a snapshot of kind attempt",
   },
   "Delivered shape": {
     source:
@@ -100,10 +97,6 @@ export const ledgerLaws = {
   },
   "Evaluation of a demand": {
     source: `${info}#Main2p11 (§2.11.3: 'Operators never effect the values of itemVariables directly'): an operator's recorded value answers the demand of the attempt whose response processing reached it (src/ledger.ts OperatorEvaluation, ApplicationDemand)`,
-  },
-  "Evaluation result": {
-    source:
-      "src/ledger.ts OperatorReply, OperatorDecline: an evaluation 'replied or declined', its arm",
   },
   "File value bound": {
     source:
@@ -364,10 +357,11 @@ export const ledgerLaws = {
   },
   "Reply feedback": {
     source:
-      "src/ledger.ts OperatorFeedback: a replied evaluation's 'feedback where the reply's is no empty string, which is QTI's NULL'",
+      "src/ledger.ts OperatorFeedback: a replied evaluation's 'feedback, where the reply's is no empty string, which is QTI's NULL', of an evaluation whose outcome is the replied arm",
   },
   "Reply score": {
-    source: "src/ledger.ts OperatorReply: 'its `score` a finite float of zero or more'",
+    source:
+      "src/evaluations.ts ReplyScore: a replied evaluation's `score`, 'a finite float of zero or more', the contract of EvaluationOutcome's replied arm",
   },
   "Reply within maximum": {
     source:
@@ -424,11 +418,7 @@ export const ledgerLaws = {
   },
   "Snapshot instant": {
     source:
-      "src/ledger.ts ResponseSnapshot: 'A snapshot's instant is its clock, stamped by the insert that adds it, greater than every instant of its session'; its arm and its values hold that instant",
-  },
-  "Snapshot kind": {
-    source:
-      "src/ledger.ts ResponseSnapshot: 'of a kind (`SnapshotKind`): an Attempt, its arm, or a Save, the response values pending or suspended'",
+      "src/ledger.ts ResponseSnapshot: 'A snapshot's instant is its clock, stamped by the insert that adds it, greater than every instant of its session'; its facts and its values hold that instant",
   },
   "Snapshot of its session": {
     source:

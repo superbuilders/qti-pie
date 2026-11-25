@@ -66,11 +66,10 @@ import { named } from "#ledger/laws.ts";
 
 export const testLawsOf = (ledger: LedgerLevel) => {
   const {
-    Attempt,
     ItemSession,
     MemberPlace,
     NavigationMode,
-    Save,
+    ResponseSnapshot,
     SectionShuffle,
     ShuffleRank,
     SubmissionMode,
@@ -134,11 +133,11 @@ export const testLawsOf = (ledger: LedgerLevel) => {
    * Each attempt of a sitting's item session, with its stage.
    */
   const testAttempts = query(ledger).rule((r) => {
-    const { child, package: pkg, path, n, at } = v(Attempt, "attempt");
+    const { child, package: pkg, path, n, at } = v(ResponseSnapshot, "attempt");
     const { stage } = v(ItemSession, "session");
 
     return r
-      .match(Attempt, { at, child, n, package: pkg, path })
+      .match(ResponseSnapshot, { at, child, kind: "attempt", n, package: pkg, path })
       .match(ItemSession, { child, n, package: pkg, path, stage })
       .match(TestSession, { child, stage })
       .find({ at, child, n, package: pkg, path, stage });
@@ -192,11 +191,11 @@ export const testLawsOf = (ledger: LedgerLevel) => {
    * Each sitting's member with a save.
    */
   const savedMembers = query(ledger).rule((r) => {
-    const { child, package: pkg, path, n } = v(Save, "save");
+    const { child, package: pkg, path, n } = v(ResponseSnapshot, "save");
     const { stage } = v(ItemSession, "savedSession");
 
     return r
-      .match(Save, { child, n, package: pkg, path })
+      .match(ResponseSnapshot, { child, kind: "save", n, package: pkg, path })
       .match(ItemSession, { child, n, package: pkg, path, stage })
       .match(TestSession, { child, stage })
       .find({ child, package: pkg, path, stage });

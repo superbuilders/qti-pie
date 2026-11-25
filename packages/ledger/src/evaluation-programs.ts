@@ -15,14 +15,15 @@
  *   each row one application of an attempt:
  *
  *   - `replies` { child, package, path, n, at, operator, grader, request, score }: a replied evaluation
- *     and its `score` (`Reply_score`: at least 0; a reply past the maximum is the worker's decoding's
- *     decline, never clamped);
+ *     and its `score`, its outcome's `replied` arm (`EvaluationOutcome`, whose score's contract,
+ *     "Reply score", holds it at least 0 and finite; a reply past the maximum is the worker's
+ *     decoding's decline, never clamped);
  *   - `feedbacks` { child, package, path, n, at, operator, feedback }: the model's feedback of a reply
  *     the call records, one row per reply that has one; an empty feedback is QTI's NULL and has no
  *     row;
  *   - `declines` { child, package, path, n, at, operator, grader, request, reason }: a declined
- *     evaluation, with why: `refused` or `unreadable`, each a person's to score once every draw of
- *     the group declined.
+ *     evaluation, with why, its outcome's `declined` arm: `refused` or `unreadable`, each a person's
+ *     to score once every draw of the group declined.
  *
  *   Its read-back is `awaiting` { replies, declines } → [{ child, package, path, n, at, rubric }]:
  *   each rubric group of an attempt the call's rows name that still waits for a person once the call
@@ -51,7 +52,7 @@
  */
 import { ChangeSet, pg, query, Type, v } from "@bjornpagen/grizzle";
 import type { Rule } from "@bjornpagen/grizzle";
-import { EvaluationResult } from "#ledger/evaluations.ts";
+import { EvaluationOutcome } from "#ledger/evaluations.ts";
 import { settleSittingOf } from "#ledger/finish.ts";
 import { gradeAttemptOf } from "#ledger/grade.ts";
 import { LearnerId } from "#ledger/keys.ts";
@@ -60,11 +61,12 @@ import { sittingOfSessionOf } from "#ledger/sitting-queries.ts";
 
 /**
  * The relations the evaluator's write records, by name and by the mode a role writes each by: each
- * application's evaluation and its reply, feedback or decline (`recordEvaluations`), beside what
- * its grading and settling write, each closed, so a role's insert list names it.
+ * application's evaluation, its outcome a reply or a decline, and a reply's feedback
+ * (`recordEvaluations`), beside what its grading and settling write, each closed, so a role's
+ * insert list names it.
  */
 export const evaluationWrites = {
-  insert: ["OperatorEvaluation", "OperatorReply", "OperatorFeedback", "OperatorDecline"],
+  insert: ["OperatorEvaluation", "OperatorFeedback"],
   write: [],
 } as const;
 
@@ -104,16 +106,16 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
   const application = {
     at: pg.bigint,
     child: LearnerId,
-    n: f.Attempt.fields.n,
+    n: f.ResponseSnapshot.fields.n,
     operator: f.OperatorEvaluation.fields.operator,
-    package: f.Attempt.fields.package,
-    path: f.Attempt.fields.path,
+    package: f.ResponseSnapshot.fields.package,
+    path: f.ResponseSnapshot.fields.path,
   } as const;
   const replyHeading = {
     ...application,
     grader: f.OperatorEvaluation.fields.grader,
     request: f.OperatorEvaluation.fields.request,
-    score: f.OperatorReply.fields.score,
+    score: EvaluationOutcome.arms.replied.score,
   } as const;
   const feedbackHeading = {
     ...application,
@@ -122,7 +124,7 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
   const declineHeading = {
     ...application,
     grader: f.OperatorEvaluation.fields.grader,
-    reason: f.OperatorDecline.fields.reason,
+    reason: EvaluationOutcome.arms.declined.reason,
     request: f.OperatorEvaluation.fields.request,
   } as const;
 
@@ -215,8 +217,8 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
   });
 
   /**
-   * Each evaluation's header: a replied one of each pending reply, a declined one of each pending
-   * decline.
+   * Each evaluation, its outcome a cell: a replied one of each pending reply, with its score, a
+   * declined one of each pending decline, with its reason.
    */
   const evaluations = query(delivery)
     .rule((r) => {
@@ -231,6 +233,7 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
         package: pkg,
         path,
         request,
+        score,
       } = v(replied, "repliedEvaluation");
 
       return r
@@ -244,6 +247,7 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
           package: pkg,
           path,
           request,
+          score,
         })
         .find({
           at,
@@ -252,10 +256,10 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
           grader,
           n,
           operator,
+          outcome: EvaluationOutcome.make("replied", { score }),
           package: pkg,
           path,
           request,
-          result: EvaluationResult.handle("replied"),
         });
     })
     .rule((r) => {
@@ -269,6 +273,7 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
         operator,
         package: pkg,
         path,
+        reason,
         request,
       } = v(declined, "declinedEvaluation");
 
@@ -282,6 +287,7 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
           operator,
           package: pkg,
           path,
+          reason,
           request,
         })
         .find({
@@ -291,10 +297,10 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
           grader,
           n,
           operator,
+          outcome: EvaluationOutcome.make("declined", { reason }),
           package: pkg,
           path,
           request,
-          result: EvaluationResult.handle("declined"),
         });
     });
 
@@ -355,22 +361,11 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
     });
 
   /**
-   * The call's evaluations: each pending application's header and its arm, a replied one's feedback
-   * where it has one, with what of the attempts still waits for a person after the call.
+   * The call's evaluations: each pending application's evaluation with its outcome, a replied one's
+   * feedback where it has one, with what of the attempts still waits for a person after the call.
    */
   const write = ChangeSet.empty(delivery)
     .insert(f.OperatorEvaluation, evaluations)
-    .insert(
-      f.OperatorReply,
-      query(delivery).rule((r) => {
-        const replied = pendingReplies.bind({ replies: r.relation("replies", replyHeading) });
-        const { at, child, n, operator, package: pkg, path, score } = v(replied, "repliedScore");
-
-        return r
-          .match(replied, { at, child, n, operator, package: pkg, path, score })
-          .find({ at, child, n, operator, package: pkg, path, score });
-      }),
-    )
     .insert(
       f.OperatorFeedback,
       query(delivery).rule((r) => {
@@ -391,25 +386,6 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
           .match(f.PendingApplication, { at, child, n, operator, package: pkg, path })
           .where(r.eq(Type.base(at), named))
           .find({ at, child, feedback, n, operator, package: pkg, path });
-      }),
-    )
-    .insert(
-      f.OperatorDecline,
-      query(delivery).rule((r) => {
-        const declined = pendingDeclines.bind({ declines: r.relation("declines", declineHeading) });
-        const {
-          at,
-          child,
-          n,
-          operator,
-          package: pkg,
-          path,
-          reason,
-        } = v(declined, "declinedReason");
-
-        return r
-          .match(declined, { at, child, n, operator, package: pkg, path, reason })
-          .find({ at, child, n, operator, package: pkg, path, reason });
       }),
     )
     .read("awaiting", () => awaiting);
@@ -464,9 +440,9 @@ export const personValueOf = (delivery: DeliveryLevel) => {
       .match(f.AwaitingHumanEvaluation, { at, child, n, package: pkg, path, rubric })
       .where(
         r.eq(child, r.param("child", LearnerId)),
-        r.eq(pkg, r.param("package", f.Attempt.fields.package)),
-        r.eq(path, r.param("path", f.Attempt.fields.path)),
-        r.eq(n, r.param("n", f.Attempt.fields.n)),
+        r.eq(pkg, r.param("package", f.ResponseSnapshot.fields.package)),
+        r.eq(path, r.param("path", f.ResponseSnapshot.fields.path)),
+        r.eq(n, r.param("n", f.ResponseSnapshot.fields.n)),
         r.eq(Type.base(at), r.param("at", pg.bigint)),
         r.eq(rubric, r.param("rubric", f.HumanOperatorValue.fields.rubric)),
       )
@@ -481,9 +457,9 @@ export const personValueOf = (delivery: DeliveryLevel) => {
     waitingGroup.bind({
       at: r.param("at", pg.bigint),
       child: r.param("child", LearnerId),
-      n: r.param("n", f.Attempt.fields.n),
-      package: r.param("package", f.Attempt.fields.package),
-      path: r.param("path", f.Attempt.fields.path),
+      n: r.param("n", f.ResponseSnapshot.fields.n),
+      package: r.param("package", f.ResponseSnapshot.fields.package),
+      path: r.param("path", f.ResponseSnapshot.fields.path),
       rubric: r.param("rubric", f.HumanOperatorValue.fields.rubric),
       scorers: r.relation("scorers", scorerHeading),
     });
@@ -506,9 +482,9 @@ export const personValueOf = (delivery: DeliveryLevel) => {
       .match(f.AwaitingHumanEvaluation, { at, child, n, package: pkg, path, rubric })
       .where(
         r.eq(child, r.param("child", LearnerId)),
-        r.eq(pkg, r.param("package", f.Attempt.fields.package)),
-        r.eq(path, r.param("path", f.Attempt.fields.path)),
-        r.eq(n, r.param("n", f.Attempt.fields.n)),
+        r.eq(pkg, r.param("package", f.ResponseSnapshot.fields.package)),
+        r.eq(path, r.param("path", f.ResponseSnapshot.fields.path)),
+        r.eq(n, r.param("n", f.ResponseSnapshot.fields.n)),
         r.eq(Type.base(at), r.param("at", pg.bigint)),
       )
       .find({ rubric });

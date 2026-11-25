@@ -23,17 +23,19 @@
  * stand beside ApplicationOperands rather than in it, and an application with a NULL operand still
  * has its operands' row.
  *
- * Laws: **Reply within maximum** and **Human within maximum**: a machine's reply (`OperatorReply`)
- * never exceeds its application's maximum (`ApplicationMaximum`), and a person's value
- * (`HumanOperatorValue`) never the least maximum of its group's applications the run reached
+ * Laws: **Reply within maximum** and **Human within maximum**: a machine's reply (an
+ * `OperatorEvaluation` whose outcome is the replied arm, `#ledger/evaluations.ts`
+ * EvaluationOutcome) never exceeds its application's maximum (`ApplicationMaximum`), and a person's
+ * value (`HumanOperatorValue`) never the least maximum of its group's applications the run reached
  * (`HumanDemandMaximum`), where they have one (`rubric-score`'s contract: "`score` is in [0,
  * maximum]. A reply outside that range is a decline, never clamped"), refused at the write. Each
  * reads stored facts of the attempt alone, never the content, so no publish judges them. A Ledger
- * law cannot state them: each reads a join of two of its relations, and a level states a law over
- * a join as a rule over a query of the level above.
+ * law cannot state them: each reads a join of two of its relations, and a level states a law over a
+ * join as a rule over a query of the level above.
  */
-import { check, derived, query, v } from "@bjornpagen/grizzle";
+import { check, derived, query, Type, v } from "@bjornpagen/grizzle";
 import type { LedgerLevel } from "#ledger/delivery.ts";
+import { EvaluationOutcome } from "#ledger/evaluations.ts";
 import { named } from "#ledger/laws.ts";
 import { QtiValue } from "#ledger/scalars.ts";
 
@@ -61,7 +63,8 @@ export const applicationOperandsOf = (ledger: LedgerLevel) => {
     const { class: operatorClass } = v(RecordedApplication, "requestedApplication");
     const { identifier } = v(ApplicationResponse, "requestedResponse");
     const { value: cell } = v(SnapshotSingle, "requestedSingle");
-    const { value: response } = v(QtiValue.arm(cell, "string"), "requestedText");
+    const text = QtiValue.arm(cell, "string");
+    const { value: response } = v(text, "requestedText");
     const { rubric } = v(RubricApplication, "requestedRubric");
     const { version: grader } = v(InForceGrader, "requestedGrader");
 
@@ -79,7 +82,7 @@ export const applicationOperandsOf = (ledger: LedgerLevel) => {
         value: cell,
         variable: identifier,
       })
-      .match(QtiValue.arm(cell, "string"), { value: response })
+      .match(text, { value: response })
       .match(RubricApplication, { package: pkg, path, rubric, start: operator })
       .match(InForceGrader, { class: operatorClass, version: grader })
       .find({ at, child, grader, n, operator, package: pkg, path, response, rubric, stage });
@@ -99,8 +102,8 @@ export const applicationOperandRelationsOf = (ledger: LedgerLevel) => {
     ApplicationMaximum,
     HumanDemandMaximum,
     HumanOperatorValue,
+    OperatorEvaluation,
     OperatorOperand,
-    OperatorReply,
     RecordedApplication,
   } = ledger.relations;
 
@@ -127,7 +130,8 @@ export const applicationOperandRelationsOf = (ledger: LedgerLevel) => {
   );
 
   /**
-   * Each machine's reply beside its application's maximum at the attempt.
+   * Each machine's reply, an evaluation whose outcome is the replied arm, its score beside its
+   * application's maximum at the attempt.
    */
   const ReplyBound = derived(
     "ReplyBound",
@@ -140,14 +144,36 @@ export const applicationOperandRelationsOf = (ledger: LedgerLevel) => {
         at,
         operator,
         evaluated,
-        score,
-      } = v(OperatorReply, "reply");
+        outcome,
+      } = v(OperatorEvaluation, "reply");
+      const replied = EvaluationOutcome.arm(outcome, "replied");
+      const { score } = v(replied, "replyScore");
       const { maximum } = v(ApplicationMaximum, "replyMaximum");
 
       return r
-        .match(OperatorReply, { at, child, evaluated, n, operator, package: pkg, path, score })
+        .match(OperatorEvaluation, {
+          at,
+          child,
+          evaluated,
+          n,
+          operator,
+          outcome,
+          package: pkg,
+          path,
+        })
+        .match(replied, { score })
         .match(ApplicationMaximum, { at, child, maximum, n, operator, package: pkg, path })
-        .find({ at, child, evaluated, maximum, n, operator, package: pkg, path, score });
+        .find({
+          at,
+          child,
+          evaluated,
+          maximum,
+          n,
+          operator,
+          package: pkg,
+          path,
+          score: Type.base(score),
+        });
     }),
   );
 

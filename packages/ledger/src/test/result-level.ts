@@ -126,7 +126,6 @@ const {
   ApplicationDraw,
   ApplicationMaximum,
   ApplicationOperands,
-  Attempt,
   AttemptCredit,
   AwaitingHumanEvaluation,
   DeliveredTest,
@@ -144,6 +143,7 @@ const {
   Presence,
   PresentTime,
   ProcessedAttempt,
+  ResponseSnapshot,
   SessionSeed,
   SittingFinal,
   SnapshotMultiple,
@@ -167,7 +167,6 @@ const {
  * {@link begin} or a sitting's take, so the machine writes its start ("Start of every session").
  */
 const facts = ChangeSet.empty(ResultLevel).insertAll({
-  Attempt: [],
   ProcessedAttempt: [],
   ResponseSnapshot: [],
   SnapshotMultiple: [],
@@ -219,11 +218,10 @@ const namedSitting = query(ResultLevel).rule((r) =>
 );
 
 /**
- * An attempt of a sitting's member as host rows: the attempt with its snapshot, every instant the
+ * An attempt of a sitting's member as host rows: its snapshot, of kind `attempt`, every instant the
  * insert's own.
  */
 const sittingFacts = ChangeSet.empty(ResultLevel).insertAll({
-  Attempt: [],
   ResponseSnapshot: [],
 });
 
@@ -727,10 +725,17 @@ const testOutcomeSinglesOf = query(ResultLevel).rule((r) => {
  * The child's attempts, each by its item session and its instant.
  */
 const attemptsOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at } = v(Attempt, "attempt");
+  const { package: pkg, path, n, at } = v(ResponseSnapshot, "attempt");
 
   return r
-    .match(Attempt, { at, child: r.param("child", LearnerId), n, package: pkg, path })
+    .match(ResponseSnapshot, {
+      at,
+      child: r.param("child", LearnerId),
+      kind: "attempt",
+      n,
+      package: pkg,
+      path,
+    })
     .find({ at, n, package: pkg, path });
 });
 
