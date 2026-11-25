@@ -319,10 +319,12 @@ describe("assetPaths", () => {
 
 describe("a PCI's module locations", () => {
   it("are paths from the package root for an item in a subfolder, by reading 201", () => {
-    // Implementation guide §3.7.12.2: "Otherwise it should be assumed to be a QTI content package
-    // relative path", the default configuration read from "<content package base
-    // href>/modules/module_resolution.js". Information model §5.77.1: "Relative URLs indicate
-    // relative paths in the QTI content package".
+    /**
+     * Implementation guide §3.7.12.2: "Otherwise it should be assumed to be a QTI content package
+     * relative path", the default configuration read from "<content package base
+     * href>/modules/module_resolution.js". Information model §5.77.1: "Relative URLs indicate
+     * relative paths in the QTI content package".
+     */
     const item = "items/counter.xml";
 
     assert.deepStrictEqual(
@@ -512,8 +514,10 @@ const fileByRfc3986 = (location: string, reference: string): readonly string[] =
 
 describe("resolution against the item's location, by RFC 3986", () => {
   it("names, for every path of up to four segments in items at four depths, the file RFC 3986 resolves it to", () => {
-    // The names include the item's own folders and short names a resolver could mistake for its
-    // own, so a climb back into the folder it left is told apart from a path that never left.
+    /**
+     * The names include the item's own folders and short names a resolver could mistake for its
+     * own, so a climb back into the folder it left is told apart from a path that never left.
+     */
     const segments = [".", "..", "%2e%2E", "a", "b", "root", "items", "c%20d.png"];
     const locations = ["q1.xml", "items/q1.xml", "items/deep/q1.xml", "a/b/q1.xml"];
     let paths: readonly string[] = [""];
