@@ -6,6 +6,7 @@
  * exactly plate's elements, in plate's order, so the database's text and plate's part an essay's
  * lines at the same tags.
  */
+import { regex } from "arkregex";
 import { readFileSync } from "node:fs";
 import { assert, describe, it } from "@effect/vitest";
 import { blockElements } from "@qti-pie/plate";
@@ -23,8 +24,8 @@ const blocksSql = ((): string => {
 
 describe("the block elements of an xhtml value's lines", () => {
   it("are plate's list wherever the machine names them", () => {
-    const named = [...blocksSql.matchAll(/<\/?\(\?:(?<names>[a-z0-9|]+)\)/gu)].map((match) =>
-      (match.groups?.["names"] ?? "").split("|"),
+    const named = [...blocksSql.matchAll(regex("</?\\(\\?:(?<names>[a-z0-9|]+)\\)", "gu"))].map(
+      (match) => (match.groups?.["names"] ?? "").split("|"),
     );
     assert.isAbove(named.length, 0, "the machine names its block elements");
     for (const names of named) {
