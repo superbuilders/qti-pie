@@ -806,6 +806,82 @@ const isUiModule = (module: string): boolean =>
   module.startsWith("src/ui/") || (module.startsWith("src/alpha/") && module.endsWith(".tsx"));
 
 /**
+ * One entry of plate's harness entry of its islands (`src/test/islands.ts`): the key its `islands`
+ * object holds a module's exports under, and the module the namespace import there names.
+ */
+export interface IslandEntry {
+  readonly key: string;
+  readonly specifier: string;
+}
+
+/**
+ * What {@link islandEntriesOf} reads from the entry: its entries, and the lines it could not read.
+ */
+export interface IslandEntries {
+  readonly entries: readonly IslandEntry[];
+  readonly unreadable: readonly number[];
+}
+
+/**
+ * Read plate's harness entry of its islands: each property of its exported `islands` object, a key
+ * written as text whose value is a namespace import's binding (`import * as x from "…"`), with that
+ * import's specifier, in the object's order. A property of any other shape, and an entry with no
+ * `islands` object, are unreadable, so a check of the entry fails on a form it does not know.
+ *
+ * @param source The entry's source.
+ * @returns The entries, and the lines it could not read.
+ */
+export const islandEntriesOf = (source: string): IslandEntries => {
+  const { program } = parseSync("islands.ts", source, { lang: "ts" });
+  const namespaces = new Map(
+    program.body.flatMap((statement) => {
+      const [only] = statement.type === "ImportDeclaration" ? statement.specifiers : [];
+
+      return statement.type === "ImportDeclaration" && only?.type === "ImportNamespaceSpecifier"
+        ? [[only.local.name, statement.source.value] as const]
+        : [];
+    }),
+  );
+  const objects = program.body.flatMap((statement) => {
+    const declaration = statement.type === "ExportNamedDeclaration" ? statement.declaration : null;
+    const [declarator] =
+      declaration?.type === "VariableDeclaration" ? declaration.declarations : [];
+    const init =
+      declarator?.init?.type === "TSAsExpression" ? declarator.init.expression : declarator?.init;
+
+    return declarator?.id.type === "Identifier" &&
+      declarator.id.name === "islands" &&
+      init?.type === "ObjectExpression"
+      ? [init]
+      : [];
+  });
+  const [islands] = objects;
+
+  if (islands === undefined) {
+    return { entries: [], unreadable: [1] };
+  }
+
+  const read = islands.properties.map((property) => {
+    const specifier =
+      property.type === "Property" && property.value.type === "Identifier"
+        ? namespaces.get(property.value.name)
+        : undefined;
+
+    return property.type === "Property" &&
+      property.key.type === "Literal" &&
+      isText(property.key.value) &&
+      specifier !== undefined
+      ? { entry: { key: property.key.value, specifier }, kind: "entry" as const }
+      : { kind: "unreadable" as const, line: lineOf(source, property.start) };
+  });
+
+  return {
+    entries: read.flatMap((each) => (each.kind === "entry" ? [each.entry] : [])),
+    unreadable: read.flatMap((each) => (each.kind === "unreadable" ? [each.line] : [])),
+  };
+};
+
+/**
  * Plate's modules outside the UI that a `"use client"` module loads, and so a page: what the
  * islands import from the core, and what that imports in turn, by path from the repository's root
  * ({@link clientModules}, {@link valueClosure}), less the UI's own ({@link isUiModule}), in path
