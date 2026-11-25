@@ -1,4 +1,4 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 /**
  * No test or hook here is bounded by the wall clock, Vitest's none: a verdict never rests on how
@@ -8,8 +8,14 @@ import { defineConfig } from "vitest/config";
  */
 const unbounded = 0;
 
+/**
+ * `test`: specimen's own suites. The UI suite (`src/ui/*.test.ts`) and the Alpha interactions'
+ * suite (`src/alpha/*.test.ts`) are `test:ui`'s alone (`vitest.ui.config.ts`), which runs them
+ * under the testing library's hardened flags, so each runs once, hardened.
+ */
 export default defineConfig({
   test: {
+    exclude: [...configDefaults.exclude, "src/ui/**", "src/alpha/**"],
     // @bjornpagen/testing's setup draws the run seed every searched() test reads, or replays a given one.
     globalSetup: ["@bjornpagen/testing/vitest/global-setup"],
     hookTimeout: unbounded,
