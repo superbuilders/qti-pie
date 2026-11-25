@@ -60,7 +60,6 @@
  * @see {@link https://www.imsglobal.org/content/packaging/ | IMS Content Packaging 1.2}
  */
 import {
-  alternatives,
   check,
   closed,
   closedId,
@@ -296,11 +295,11 @@ export const resolvedPathPattern = Text.pattern(
 /**
  * A resource's `href`'s resolution, keyed by the resource's node, a row exactly where the resource
  * writes an `href` (an optional attribute is a row of its own): its {@link HrefScope}, the header of
- * the arm its scope names ("Manifest overlay", grizzle's `alternatives`): {@link ResourceHrefPath}
- * for an href that resolves in the package, {@link ResourceHrefOutside} for one outside it; a
- * same-document href is its scope alone, and an unresolved one is refused ("Href form"). The `href`
- * as written is its `Attribute` row's alone, which no row copies (C18). Beside its resource's type
- * code (`resourceTypes` of `#pantry/qti/queries.ts`) it is a typed href, the query `TypedHref`.
+ * the arm its scope names ("Manifest overlay", one mirror an arm): {@link ResourceHrefPath} for an
+ * href that resolves in the package, {@link ResourceHrefOutside} for one outside it; a same-document
+ * href is its scope alone, and an unresolved one is refused ("Href form"). The `href` as written is
+ * its `Attribute` row's alone, which no row copies (C18). Beside its resource's type code
+ * (`resourceTypes` of `#pantry/qti/queries.ts`) it is a typed href, the query `TypedHref`.
  */
 export const ResourceHref = law(
   entryOf("Manifest overlay"),
@@ -378,8 +377,8 @@ export const ResourceDocument = law(
 
 /**
  * A file's `href`'s resolution, keyed by the `cp:file` node, a row for each `cp:file` that writes
- * an `href`: its {@link HrefScope}, the header of the arm its scope names ("Manifest overlay",
- * grizzle's `alternatives`), as {@link ResourceHref}'s: {@link FilePath} in the package,
+ * an `href`: its {@link HrefScope}, the header of the arm its scope names ("Manifest overlay", two
+ * containments an arm), as {@link ResourceHref}'s: {@link FilePath} in the package,
  * {@link FileOutside} outside it, and a same-document href its scope alone. The `href` as written is
  * its `Attribute` row's alone, which no row copies (C18). Its resource is its node's parent, which
  * "Href listed" reads through `Node`.
@@ -778,7 +777,7 @@ export const hrefPaths = select(ReferencePath, (p) => p.eq(p.name, "href"));
  *
  * - **the entries:** the package's files, one per path, each its package's, and each exactly one of a
  *   document, its `Document`, and media, its {@link Media} with the digest of its bytes ("Entry
- *   kind", grizzle's `alternatives` over {@link EntryKind}).
+ *   kind": each arm's rows mirror the entries of its {@link EntryKind}, one mirror an arm).
  * - **the overlays:** each names a node of its kind by its key alone; a {@link File} and a
  *   {@link ResourceHref} stand exactly where their `href` is written, holding its resolution and no
  *   copy of it; and a file's resource is its node's parent, which `Node` holds. The manifest's
@@ -893,7 +892,22 @@ export const packageLawsByName = {
     contained(on(Entry, "package"), on(Package, "package")),
   ]),
   "Entry kind": declared("Entry kind", [
-    alternatives(Entry, "kind", EntryKind, { document: Document, media: Media }),
+    mirrors(
+      on(Document, "package", "path"),
+      on(
+        select(Entry, (e) => e.eq(e.kind, "document")),
+        "package",
+        "path",
+      ),
+    ),
+    mirrors(
+      on(Media, "package", "path"),
+      on(
+        select(Entry, (e) => e.eq(e.kind, "media")),
+        "package",
+        "path",
+      ),
+    ),
   ]),
   "File exists": declared("File exists", [
     contained(on(FilePath, "package", "target"), on(Entry, "package", "path")),
@@ -914,11 +928,42 @@ export const packageLawsByName = {
     ),
   ]),
   "Manifest overlay": declared("Manifest overlay", [
-    alternatives(ResourceHref, "scope", HrefScope, {
-      entry: ResourceHrefPath,
-      external: ResourceHrefOutside,
-    }),
-    alternatives(File, "scope", HrefScope, { entry: FilePath, external: FileOutside }),
+    mirrors(
+      on(ResourceHrefPath, "package", "path", "start"),
+      on(
+        select(ResourceHref, (h) => h.eq(h.scope, "entry")),
+        "package",
+        "path",
+        "start",
+      ),
+    ),
+    mirrors(
+      on(ResourceHrefOutside, "package", "path", "start"),
+      on(
+        select(ResourceHref, (h) => h.eq(h.scope, "external")),
+        "package",
+        "path",
+        "start",
+      ),
+    ),
+    mirrors(
+      on(FilePath, "package", "path", "start"),
+      on(
+        select(File, (f) => f.eq(f.scope, "entry")),
+        "package",
+        "path",
+        "start",
+      ),
+    ),
+    mirrors(
+      on(FileOutside, "package", "path", "start"),
+      on(
+        select(File, (f) => f.eq(f.scope, "external")),
+        "package",
+        "path",
+        "start",
+      ),
+    ),
     mirrors(
       on(resourceHrefs, "package", "path", "start"),
       on(ResourceHref, "package", "path", "start"),
