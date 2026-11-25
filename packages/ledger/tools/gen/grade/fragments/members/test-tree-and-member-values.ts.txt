@@ -14,7 +14,7 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
   const fields = delivery.relations;
   const sitting = {
     child: param("child", LearnerId),
-    stage: param("stage", pg.bigint),
+    stage: param("stage", SittingKey),
   } as const;
 
   /**
@@ -303,7 +303,7 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
   const fields = delivery.relations;
   const sitting = {
     child: param("child", LearnerId),
-    stage: param("stage", pg.bigint),
+    stage: param("stage", SittingKey),
   } as const;
 
   /**

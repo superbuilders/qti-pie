@@ -251,7 +251,7 @@ const keyFragments = (
       `${literal("  /**\n   * The graded sitting: the call's `child` and `stage`")}[\\s\\S]*?\\*/${literal(`
   const gradedSitting = {
     child: param("child", LearnerId),
-    stage: param("stage", pg.bigint),
+    stage: param("stage", SittingKey),
   } as const;
   type GradedSession = typeof gradedSitting;
 
@@ -269,7 +269,7 @@ const keyFragments = (
     new RegExp(
       literal(`  const sitting = {
     child: param("child", LearnerId),
-    stage: param("stage", pg.bigint),
+    stage: param("stage", SittingKey),
   } as const;
 `),
       "gu",
@@ -281,7 +281,7 @@ const keyFragments = (
       literal(`  const answeredKey = {
     child: param("child", LearnerId),
     item: param("item", fields.Named.fields.identifier),
-    stage: param("stage", pg.bigint),
+    stage: param("stage", SittingKey),
   } as const;
 `),
       "gu",
@@ -297,7 +297,7 @@ const keyFragments = (
       literal(`  const keyIn = <S>(r: Rule<S>) => ({
     child: r.param("child", LearnerId),
     item: r.param("item", fields.Named.fields.identifier),
-    stage: r.param("stage", pg.bigint),
+    stage: r.param("stage", SittingKey),
   });
 `),
       "gu",

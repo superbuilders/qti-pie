@@ -30,8 +30,9 @@
 import type { Facts, InputOrigin, InstantDomain, NaturalDomain, Term } from "@bjornpagen/grizzle";
 import { query, v } from "@bjornpagen/grizzle";
 import { markReadsOf } from "#ledger/mark-reads.ts";
-import type { SittingKey } from "#ledger/saved-rows.ts";
+import type { SittingTerms } from "#ledger/saved-rows.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
+import type { SittingKey } from "#ledger/keys.ts";
 
 /**
  * A text field as a parent row carries it to the reads attached to it, an input of theirs: a read
@@ -43,7 +44,15 @@ type TextTerm = Term<string, unknown, InputOrigin, "text", unknown, Facts, unkno
 /**
  * A sitting's stage as a parent row carries it.
  */
-type BigintTerm = Term<bigint, unknown, InputOrigin, "bigint", unknown, Facts, unknown>;
+type SittingKeyTerm = Term<
+  ReturnType<typeof SittingKey>,
+  unknown,
+  InputOrigin,
+  "bigint",
+  unknown,
+  Facts,
+  unknown
+>;
 
 /**
  * An item session's place as a parent row carries it.
@@ -69,7 +78,7 @@ type AttemptKey = Readonly<{
 /**
  * An attempt's key with its sitting's stage, as the attempt's row carries it to its marks.
  */
-type MarkedKey = AttemptKey & Readonly<{ stage: BigintTerm }>;
+type MarkedKey = AttemptKey & Readonly<{ stage: SittingKeyTerm }>;
 
 /**
  * An attempt's key alone, out of a row that carries it.
@@ -198,7 +207,7 @@ export const attemptRowsOf = (delivery: DeliveryLevel) => {
 
   return {
     attempt,
-    sitting: (sitting: SittingKey) =>
+    sitting: (sitting: SittingTerms) =>
       query(delivery)
         .rule((r) => {
           const { at, child, n, package: pkg, path, stage } = v(LatestAttempt, "latest");
