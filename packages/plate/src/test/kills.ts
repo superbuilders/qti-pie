@@ -17,8 +17,9 @@ import path from "node:path";
 import { scratchFolder } from "#plate/test/scratch.ts";
 
 /**
- * A bug a property must catch: `original` stands once in `file`, a path from plate's package root,
- * and `replacement` takes its place.
+ * A bug a property must catch: `original` stands once in `file`, a path from the checkout's root
+ * (qti-pie's, where the toolchain's mutator and its stale-kill lint read a kill's file), and
+ * `replacement` takes its place.
  */
 export interface Kill {
   readonly file: string;
@@ -37,9 +38,15 @@ export interface Ran {
 }
 
 /**
- * The package's root, which a kill's `file` is a path from.
+ * The package's root, whose sources a mutant copies.
  */
 const packageRoot = path.resolve(import.meta.dirname, "..", "..");
+
+/**
+ * The checkout's root, qti-pie's, two folders above the package's, which a kill's `file` is a path
+ * from.
+ */
+const checkoutRoot = path.resolve(packageRoot, "..", "..");
 
 /**
  * Run a script in a mutant copy of plate with a kill's bug planted.
@@ -51,7 +58,7 @@ const packageRoot = path.resolve(import.meta.dirname, "..", "..");
  *   plant nothing or the wrong thing.
  */
 export const runKilled = (kill: Kill, script: string): Ran => {
-  const source = readFileSync(path.join(packageRoot, kill.file), "utf-8");
+  const source = readFileSync(path.join(checkoutRoot, kill.file), "utf-8");
 
   if (source.split(kill.original).length !== 2) {
     throw new Error(`${kill.file} does not hold "${kill.original}" exactly once`);
@@ -65,7 +72,10 @@ export const runKilled = (kill: Kill, script: string): Ran => {
       path.join(copy, "package.json"),
       JSON.stringify({ imports: { "#plate/*": "./src/*" }, type: "module" }),
     );
-    writeFileSync(path.join(copy, kill.file), source.replace(kill.original, kill.replacement));
+    writeFileSync(
+      path.join(copy, path.relative(packageRoot, path.join(checkoutRoot, kill.file))),
+      source.replace(kill.original, kill.replacement),
+    );
     writeFileSync(path.join(copy, "run.ts"), script);
 
     const run = spawnSync(process.execPath, [path.join(copy, "run.ts")], { encoding: "utf-8" });
