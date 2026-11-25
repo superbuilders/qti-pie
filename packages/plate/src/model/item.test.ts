@@ -500,7 +500,9 @@ describe("buildItem", () => {
     const views = ["author", "candidate", "proctor", "scorer", "testConstructor", "tutor"];
     const sets: (readonly string[])[] = [[]];
     for (const view of views) {
-      sets.push(...sets.map((set) => [...set, view]));
+      for (const each of sets.map((set) => [...set, view])) {
+        sets.push(each);
+      }
     }
     // Every nonempty set of the XSD's six views (View.Type), each written as a list: the
     // block is the Rubric Block module's content node, holding its content, when the set holds
