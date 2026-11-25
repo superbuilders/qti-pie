@@ -264,7 +264,9 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     stimulus: Option.none(),
   },
   {
-    // Reading `pci-module-locations`: ".js" is assumed where the path writes none.
+    /**
+     * Reading `pci-module-locations`: ".js" is assumed where the path writes none.
+     */
     expected: accepted,
     files: [fileOf(marks)],
     name: "held at its primary path, .js assumed",
@@ -285,8 +287,10 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     stimulus: Option.none(),
   },
   {
-    // §3.7.12.1: "a primary location (typically used to reference CDN hosted files) and a fallback
-    // location (typically referencing content package provided files)".
+    /**
+     * §3.7.12.1: "a primary location (typically used to reference CDN hosted files) and a fallback
+     * location (typically referencing content package provided files)".
+     */
     expected: accepted,
     files: [fileOf(counter)],
     name: "a remote primary, held at its fallback path",
@@ -300,7 +304,9 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     stimulus: Option.none(),
   },
   {
-    // Reading `typed-value-whitespace`: `module` and `id` are xs:NCName, read collapsed.
+    /**
+     * Reading `typed-value-whitespace`: `module` and `id` are xs:NCName, read collapsed.
+     */
     expected: accepted,
     files: [fileOf(counter)],
     name: "its module and id written with outer whitespace",
@@ -314,7 +320,9 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     stimulus: Option.none(),
   },
   {
-    // Reading `pci-module-locations`: the query is no part of the file.
+    /**
+     * Reading `pci-module-locations`: the query is no part of the file.
+     */
     expected: accepted,
     files: [fileOf(counter)],
     name: "held at a primary path with a query",
@@ -322,7 +330,9 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     stimulus: Option.none(),
   },
   {
-    // Reading `pci-module-locations`: the fragment is no part of the file.
+    /**
+     * Reading `pci-module-locations`: the fragment is no part of the file.
+     */
     expected: accepted,
     files: [fileOf(counter)],
     name: "a remote primary, held at a fallback path with a fragment",
@@ -336,7 +346,9 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     stimulus: Option.none(),
   },
   {
-    // RFC 3986 §2.1: `%2E` is `.`, so the path's file already ends in `.js`.
+    /**
+     * RFC 3986 §2.1: `%2E` is `.`, so the path's file already ends in `.js`.
+     */
     expected: accepted,
     files: [fileOf(counter)],
     name: "held at a primary path whose .js is percent-encoded",
@@ -351,10 +363,12 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     stimulus: Option.none(),
   },
   {
-    // §3.7.12.2: a primary configuration's `paths` locate a module with no primary path; the
-    // delivery's rule loads a module from its own locations alone, so a configuration mapping it to
-    // another module's file routes nothing, and it loads from its own fallback; reading `pci-configuration-waits`: its
-    // `waitSeconds` is the module's primary wait.
+    /**
+     * §3.7.12.2: a primary configuration's `paths` locate a module with no primary path; the
+     * delivery's rule loads a module from its own locations alone, so a configuration mapping it to
+     * another module's file routes nothing, and it loads from its own fallback; reading
+     * `pci-configuration-waits`: its `waitSeconds` is the module's primary wait.
+     */
     expected: accepted,
     files: [
       fileOf(counter),
@@ -383,8 +397,10 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     stimulus: Option.none(),
   },
   {
-    // Reading `pci-configuration-waits`: a stated wait is never dropped, however long; the frame holds one longer than a
-    // timer can as no limit.
+    /**
+     * Reading `pci-configuration-waits`: a stated wait is never dropped, however long; the frame
+     * holds one longer than a timer can as no limit.
+     */
     expected: accepted,
     files: [fileOf(counter), ["modules/cfg.js", JSON.stringify({ waitSeconds: 1e9 })]],
     name: "a configuration stating a wait longer than a timer holds",
@@ -402,7 +418,9 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     stimulus: Option.none(),
   },
   {
-    // A stimulus's interaction is never run, so its module is never loaded.
+    /**
+     * A stimulus's interaction is never run, so its module is never loaded.
+     */
     expected: accepted,
     files: [fileOf(counter)],
     name: "a stimulus whose PCI is located only outside the package",
@@ -414,8 +432,10 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     ),
   },
   {
-    // Reading `pci-configuration-waits`: a configuration the PCI writes gives a wait the delivery reads, so it is a file
-    // the delivery serves; one outside the package is not.
+    /**
+     * Reading `pci-configuration-waits`: a configuration the PCI writes gives a wait the delivery
+     * reads, so it is a file the delivery serves; one outside the package is not.
+     */
     expected: refused("Module held"),
     files: [fileOf(counter)],
     name: "a configuration it writes outside the package",
@@ -423,8 +443,10 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     stimulus: Option.none(),
   },
   {
-    // Reading `pci-configuration-waits` and pantry's `ServedFile`: a file of an extension the policy does not list is
-    // stored and served to no player.
+    /**
+     * Reading `pci-configuration-waits` and pantry's `ServedFile`: a file of an extension the
+     * policy does not list is stored and served to no player.
+     */
     expected: refused("Module held"),
     files: [fileOf(counter), ["modules/cfg.json", JSON.stringify({ waitSeconds: 30 })]],
     name: "a configuration it writes of an extension the media policy withholds",
@@ -434,8 +456,10 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     stimulus: Option.none(),
   },
   {
-    // Reading `pci-configuration-waits`: an empty configuration, a valid xs:anyURI, names no file the item's media is
-    // served as.
+    /**
+     * Reading `pci-configuration-waits`: an empty configuration, a valid xs:anyURI, names no file
+     * the item's media is served as.
+     */
     expected: refused("Module held"),
     files: [fileOf(counter)],
     name: "an empty configuration",
@@ -443,7 +467,9 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     stimulus: Option.none(),
   },
   {
-    // IMS Content Packaging 1.2, InterchangePackage (d), and reading `pci-configuration-waits`.
+    /**
+     * IMS Content Packaging 1.2, InterchangePackage (d), and reading `pci-configuration-waits`.
+     */
     expected: refused("File exists", "Module held"),
     files: [fileOf(counter)],
     name: "a configuration it writes that the package lacks",
@@ -453,7 +479,10 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     stimulus: Option.none(),
   },
   {
-    // §5.106.2 lets the modules child name what loads without `module`; the delivery's rule does not.
+    /**
+     * §5.106.2 lets the modules child name what loads without `module`; the delivery's rule does
+     * not.
+     */
     expected: refused("Module held"),
     files: [fileOf(counter)],
     name: "no module attribute",
@@ -479,7 +508,9 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     stimulus: Option.none(),
   },
   {
-    // §3.7.12.1: the default configuration names the module's file; no listed module locates it.
+    /**
+     * §3.7.12.1: the default configuration names the module's file; no listed module locates it.
+     */
     expected: refused("Module held"),
     files: [fileOf(counter), configurationOf(counter)],
     name: "its module resolved by a configuration file alone",
@@ -487,7 +518,9 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     stimulus: Option.none(),
   },
   {
-    // §5.77.3: a listed module with no path "will be resolved via the module configuration files".
+    /**
+     * §5.77.3: a listed module with no path "will be resolved via the module configuration files".
+     */
     expected: refused("Module held"),
     files: [fileOf(counter), fileOf(blocks), configurationOf(blocks)],
     name: "a listed library module located by a configuration file alone",
@@ -512,7 +545,9 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     stimulus: Option.none(),
   },
   {
-    // Each PCI's own modules child: the second's module is listed only by the first.
+    /**
+     * Each PCI's own modules child: the second's module is listed only by the first.
+     */
     expected: refused("Module held"),
     files: [fileOf(counter), fileOf(marks)],
     name: "a PCI whose module only another PCI of the item lists",
@@ -523,8 +558,10 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     stimulus: Option.none(),
   },
   {
-    // IMS Content Packaging 1.2, InterchangePackage (d): a location in the package names a file it
-    // holds; a file not held is not served.
+    /**
+     * IMS Content Packaging 1.2, InterchangePackage (d): a location in the package names a file it
+     * holds; a file not held is not served.
+     */
     expected: refused("File exists", "Module held"),
     files: [],
     name: "its module's file not in the package",
@@ -686,9 +723,11 @@ const publishCase = Effect.fn("module-held.publish")(function* publishCase(c: Ca
   );
 
   if (Result.isSuccess(outcome)) {
-    // A case run again (an exploration's replay of a failing case) meets the package its first run
-    // published.
-    assert.include(["accepted", "unchanged"], outcome.success.kind, `${c.name}: published`);
+    assert.include(
+      ["accepted", "unchanged"],
+      outcome.success.kind,
+      `${c.name}: published, or unchanged where a case run again (an exploration's replay of a failing case) meets the package its first run published`,
+    );
 
     return { kind: "accepted" } as const;
   }
@@ -745,15 +784,13 @@ const routedCase = Effect.fn("module-held.routed")(function* routedCase(c: Case,
     const route = (facts.pci.modules.get(responseOf(at)) ?? []).find((each) => each.id === id);
     const address = addressOf(texts.get(file) ?? "");
 
-    // Each location the route has is the held file's address, and it has one at least: the frame
-    // tries the primary first, so a primary naming another file would load it.
     assert.isTrue(
       route !== undefined &&
         (Option.isSome(route.primary) || Option.isSome(route.fallback)) &&
         [route.primary, route.fallback].every((location) =>
           Option.match(location, { onNone: () => true, onSome: (url) => url === address }),
         ),
-      `${c.name}: ${responseOf(at)}'s module ${id} routed to ${file} alone, got ${Formatter.format(route)}`,
+      `${c.name}: ${responseOf(at)}'s module ${id} routed to ${file} alone, at one location at least and at no other file's (the frame tries the primary first, so a primary naming another file would load it), got ${Formatter.format(route)}`,
     );
     assert.deepStrictEqual(
       route?.waitSeconds,
@@ -762,11 +799,10 @@ const routedCase = Effect.fn("module-held.routed")(function* routedCase(c: Case,
     );
   }
 
-  // The delivery routes the item's own PCIs alone: a module its stimulus's PCI names is never loaded.
   assert.includeMembers(
     c.pcis.flatMap((pci) => pci.listed.map(({ id }) => id.trim())),
     Arr.flatten([...facts.pci.modules.values()]).map(({ id }) => id),
-    `${c.name}: only the item's own modules routed`,
+    `${c.name}: only the item's own modules routed, since the delivery routes the item's own PCIs alone and never loads a module its stimulus's PCI names`,
   );
 });
 
@@ -784,15 +820,12 @@ describe.skipIf(Option.isNone(lease))("Module held, on the lease's result databa
       it.effect(
         "publishes and routes every case the table admits, and refuses every other naming only laws it breaks",
         (ctx) =>
-          // Oracle: the table, written from QTI 3.0.1 §5.106.2, §5.77.1–2, §7.17.2–3, readings `typed-value-whitespace`, `pci-module-locations` and `pci-configuration-waits`, the implementation guide §3.7.12 and the owner's rule, in this module's header.
-          // Bound: every case of the table, each its own package, under the player's media policy,
-          // which lists js (pantry's `mediaPolicy`).
           Effect.gen(function* everyCase() {
             return yield* searched(
               ctx,
               exhaust(
                 {
-                  box: `every case of the table, ${String(cases.length)} packages`,
+                  box: `every case of the table, each its own package, under the player's media policy, which lists js (pantry's mediaPolicy), ${String(cases.length)} packages`,
                   caseHang,
                   coverage: requiredInSpace<Situation>(situations),
                   generator: element(
@@ -804,7 +837,7 @@ describe.skipIf(Option.isNone(lease))("Module held, on the lease's result databa
                   literal: ({ c }) => c.name,
                   oracle: {
                     kind: "specification",
-                    name: "cases, the table: QTI 3.0.1 §5.106.2, §5.77.1–2 and §7.17.2–3, readings `typed-value-whitespace`, `pci-module-locations` and `pci-configuration-waits`, the implementation guide §3.7.12, IMS Content Packaging 1.2 InterchangePackage (d), and the owner's rule",
+                    name: "cases, the table, written from the sources in this module's header: QTI 3.0.1 §5.106.2, §5.77.1–2 and §7.17.2–3, readings `typed-value-whitespace`, `pci-module-locations` and `pci-configuration-waits`, the implementation guide §3.7.12, IMS Content Packaging 1.2 InterchangePackage (d), and the owner's rule",
                   },
                   suite: "ledger/module-held",
                 },
