@@ -1,8 +1,8 @@
 /**
  * Each item session of a sitting at its latest attempt, as it stands, with every value it holds, by
- * its shape (`#ledger/served-values.ts` `AttemptRows`), its credit and its marks: what a review of
- * the sitting shows of each of its questions, `#ledger/served-values.ts` `recordOfRows` and
- * `judgedOfRows` reading it into the record after the attempt and what the database judged of it.
+ * its shape (`#ledger/value-cells.ts` `ValueRows`), its credit and its marks: what a review of the
+ * sitting shows of each of its questions, `#ledger/served-item.ts` `recordAfterOf` and `judgedOf`
+ * reading it into the record after the attempt and what the database judged of it.
  * An application attaches it under its own read of the sitting, so every member's attempt is part
  * of that read's one statement.
  *
