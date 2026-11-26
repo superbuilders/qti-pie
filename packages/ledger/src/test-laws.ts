@@ -37,8 +37,8 @@
  *   member's predecessor presented, which is every member before it in turn, one probe a
  *   presentation; a delivered test has one part, so that is its predecessor in its part. Sound
  *   while a delivered test holds no qti-selection, qti-pre-condition or qti-branch-rule
- *   (`#ledger/delivery.ts` undeliveredKinds; a pre-condition skips an item and a branch rule jumps,
- *   §2.8.3, §5.23).
+ *   (`#ledger/delivered-tests.ts` undeliveredKinds; a pre-condition skips an item and a branch rule
+ *   jumps, §2.8.3, §5.23).
  * - **Members placed** and **Placed at its item ref**: a sitting's places are exactly its members,
  *   one each, which its take writes, each place's item ref and section its member's, held by the
  *   test's own rows' keys so no law over places reads a test's members by document.
@@ -285,9 +285,9 @@ export const testLawsOf = (ledger: LedgerLevel) => {
    * the member whose place (`MemberPlace`) is the presented member's prior. Every presented
    * member's predecessor presented is every member before it presented, each in turn back to the
    * first, so one probe a presentation states the law. A delivered test has one part, and selects,
-   * skips and branches nothing (`#ledger/delivery.ts` undeliveredTests, undeliveredKinds), so a
-   * test whose part is linear holds every member in it, and the law reads the test's part and two
-   * places, never the test's members.
+   * skips and branches nothing (`#ledger/delivered-tests.ts` undeliveredTestsOf, undeliveredKinds),
+   * so a test whose part is linear holds every member in it, and the law reads the test's part and
+   * two places, never the test's members.
    */
   const linearPreceding = query(ledger).rule((r) => {
     const { child, stage, package: pkg, path } = v(TestPresented, "presentedLater");
