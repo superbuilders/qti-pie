@@ -5713,6 +5713,12 @@ const shuffleSituations = [
   "a member before a shuffling section is never returned to",
   "a member several places back is never returned to",
   "a mixed sitting walks its members, then each section in rank order",
+  "a place in another package than its sitting's test is refused",
+  "a place of no member of its test is refused",
+  "a place whose prior is no place of its sitting is refused",
+  "a place that is not one more than its prior is refused",
+  "a rank of a member no shuffling section holds is refused",
+  "a rank in another section than its place's is refused",
   "a nonlinear sitting is placed in its order and moves freely",
   "an ordering of whitespace and a comment, over refs fixed false, is delivered",
   "an individual part's sitting starts at its least-ranked member",
@@ -5940,6 +5946,146 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
       `${run.first}: MemberPlace places the mixed sitting's members in its order`,
     );
     note("a mixed sitting walks its members, then each section in rank order");
+
+    const mixedSitting = { child: `${child}c`, stage: 1n };
+    const mixedRows = Arr.fromIterable(
+      yield* db.workload.placesOf.once({ facts: {}, params: { child: mixedSitting.child } }),
+    );
+    const firstRow = Option.getOrThrow(Arr.head(mixedRows));
+    const lastRow = Option.getOrThrow(Arr.last(mixedRows));
+    const rankedRow = Option.getOrThrow(
+      Arr.findFirst(mixedRows, ({ path }) => path === mixedAt(1).path),
+    );
+    const after = { place: lastRow.place + 1n, prior: lastRow.place };
+    const writtenBeside = (places: readonly unknown[], ranks: readonly unknown[]) =>
+      Effect.result(
+        db.workload.placeFacts.once({
+          facts: {
+            insert: {
+              MemberPlace: rowsOf("MemberPlace", places),
+              ShuffleRank: rowsOf("ShuffleRank", ranks),
+            },
+          },
+          params: {},
+        }),
+      );
+    const handWritten = [
+      {
+        laws: ["Place of its test session"],
+        situation: "a place in another package than its sitting's test is refused",
+        written: yield* writtenBeside(
+          [
+            {
+              ...mixedSitting,
+              ...after,
+              package: `${PACKAGE}-elsewhere`,
+              path: lastRow.path,
+              ref: lastRow.ref,
+              section: lastRow.section,
+            },
+          ],
+          [],
+        ),
+      },
+      {
+        laws: ["Placed at its item ref"],
+        situation: "a place of no member of its test is refused",
+        written: yield* writtenBeside(
+          [
+            {
+              ...mixedSitting,
+              ...after,
+              package: PACKAGE,
+              path: WAVE,
+              ref: lastRow.ref,
+              section: lastRow.section,
+            },
+          ],
+          [],
+        ),
+      },
+      {
+        laws: ["Placed from the first"],
+        situation: "a place whose prior is no place of its sitting is refused",
+        written: yield* writtenBeside(
+          [
+            {
+              ...mixedSitting,
+              package: PACKAGE,
+              path: WAVE,
+              place: after.place + 1n,
+              prior: after.place,
+              ref: lastRow.ref,
+              section: lastRow.section,
+            },
+          ],
+          [],
+        ),
+      },
+      {
+        laws: ["Placed from the first"],
+        situation: "a place that is not one more than its prior is refused",
+        written: yield* writtenBeside(
+          [
+            {
+              ...mixedSitting,
+              package: PACKAGE,
+              path: WAVE,
+              place: after.place,
+              prior: after.place,
+              ref: lastRow.ref,
+              section: lastRow.section,
+            },
+          ],
+          [],
+        ),
+      },
+      {
+        laws: ["Ranked members only"],
+        situation: "a rank of a member no shuffling section holds is refused",
+        written: yield* writtenBeside(
+          [],
+          [
+            {
+              ...mixedSitting,
+              package: PACKAGE,
+              path: firstRow.path,
+              rank: seedOf(`${run.first} unshuffled`),
+              ref: firstRow.ref,
+              section: firstRow.section,
+            },
+          ],
+        ),
+      },
+      {
+        laws: ["Ranked members only"],
+        situation: "a rank in another section than its place's is refused",
+        written: yield* writtenBeside(
+          [],
+          [
+            {
+              ...mixedSitting,
+              package: PACKAGE,
+              path: firstRow.path,
+              rank: seedOf(`${run.first} misplaced`),
+              ref: firstRow.ref,
+              section: rankedRow.section,
+            },
+          ],
+        ),
+      },
+    ] as const;
+    for (const { laws, situation, written } of handWritten) {
+      for (const law of laws) {
+        assert.isTrue(
+          Result.isFailure(written) &&
+            written.failure.kind === "refused" &&
+            refusedBy(written.failure.refused, law),
+          `${run.first}: ${situation}, by "${law}", got ${Formatter.format(written)}`,
+        );
+      }
+      note(situation);
+    }
 
     // The nonlinear mixed test: placed in its order, and free to move either way.
     const free = drawnOrderOf(run.second, mixedMembers);
