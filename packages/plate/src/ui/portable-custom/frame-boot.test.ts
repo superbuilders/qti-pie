@@ -222,6 +222,7 @@ const heldToTheWait = (wait: number) =>
 
         return armed.length;
       });
+
       const island = loaded(wait / 1000);
       vi.stubGlobal("setTimeout", runtimeTimer);
 
@@ -237,8 +238,8 @@ const heldToTheWait = (wait: number) =>
         [wait],
         `one timer of ${String(wait)} ms`,
       );
-      for (const { callback } of armed) {
-        callback();
+      for (const { callback: fire } of armed) {
+        fire();
       }
       yield* awaitFact(Effect.sync(() => (failed(island) ? Option.some(true) : Option.none())));
 

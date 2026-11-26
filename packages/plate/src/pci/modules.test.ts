@@ -170,7 +170,7 @@ const hasScheme = (reference: string): boolean => {
   return (
     colon > 0 &&
     ((first >= "a" && first <= "z") || (first >= "A" && first <= "Z")) &&
-    Array.from(scheme).every(continuesScheme)
+    Arr.fromIterable(scheme).every(continuesScheme)
   );
 };
 
@@ -205,28 +205,32 @@ const fromRoot = (decoded: string): Option.Option<string> =>
   );
 
 /**
- * Where reading 201 routes a module location, and the file the package serves it from: none for
- * an absolute URL (R5). Otherwise the location's query (from its first `?`) and fragment (from its
- * first `#`) are kept apart, as reading 102 reads an href, and `.js` goes after its path unless
- * the file the path names already ends in `.js`, a name being case-sensitive, so `a.JS` does not:
- * the path percent-decoded as the package names its files (RFC 3986 section 2.1, so `%2E` is `.`)
- * from the package root, or, for a path that names no file of the package, climbing above the
- * root, the path as written (R1). A path whose last segment is a dot segment names a folder (RFC
- * 3986 section 5.2.4), whose file `.js` is, as the database appends `.js` to the resolved path
- * (pantry's `moduleFileOf`). The routed location writes the path as it was written, its `.js` and
- * its query and fragment after it; its file is the decoded path from the package root, none when
- * it climbs above the root (reading 102).
+ * A module location routed as the reading reads it: the routed location, its files, and the
+ * situations it reaches.
+ */
+interface ExpectedRoute {
+  readonly files: readonly string[];
+  readonly routed: Option.Option<string>;
+  readonly situations: readonly LocationSituation[];
+}
+
+/**
+ * Where reading `pci-module-locations` routes a module location, and the file the package serves it
+ * from: none for an absolute URL (R5). Otherwise the location's query (from its first `?`) and
+ * fragment (from its first `#`) are kept apart, as reading `href-resolution` reads an href, and
+ * `.js` goes after its path unless the file the path names already ends in `.js`, a name being
+ * case-sensitive, so `a.JS` does not: the path percent-decoded as the package names its files (RFC
+ * 3986 section 2.1, so `%2E` is `.`) from the package root, or, for a path that names no file of
+ * the package, climbing above the root, the path as written (R1). A path whose last segment is a
+ * dot segment names a folder (RFC 3986 section 5.2.4), whose file `.js` is, as the database appends
+ * `.js` to the resolved path (pantry's `moduleFileOf`). The routed location writes the path as it
+ * was written, its `.js` and its query and fragment after it; its file is the decoded path from the
+ * package root, none when it climbs above the root (reading `href-resolution`).
  *
  * @param written The location as written.
  * @returns The routed location, its files and the situations it reaches.
  */
-const expectedRoute = (
-  written: string,
-): {
-  readonly files: readonly string[];
-  readonly routed: Option.Option<string>;
-  readonly situations: readonly LocationSituation[];
-} => {
+const expectedRoute = (written: string): ExpectedRoute => {
   if (hasScheme(written)) {
     return { files: [], routed: Option.none(), situations: ["an absolute URL"] };
   }
@@ -241,7 +245,8 @@ const expectedRoute = (
   const isFolder = lastDecoded === "." || lastDecoded === "..";
   const named = Option.getOrElse(fromRoot(decoded), () => writtenPath);
   const endsInJs = !isFolder && named.endsWith(".js");
-  const routedPath = isFolder ? `${writtenPath}/.js` : endsInJs ? writtenPath : `${writtenPath}.js`;
+  const jsPath = endsInJs ? writtenPath : `${writtenPath}.js`;
+  const routedPath = isFolder ? `${writtenPath}/.js` : jsPath;
   const file = fromRoot(decodeURIComponent(routedPath));
   const situations: readonly (readonly [LocationSituation, boolean])[] = [
     [".js appended", !isFolder && !endsInJs],
