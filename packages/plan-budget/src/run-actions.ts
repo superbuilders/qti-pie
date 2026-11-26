@@ -9,7 +9,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import path from "node:path";
 import { Array as Arr, Effect, Layer, Record as Rec, Schema } from "effect";
 import type pg from "pg";
-import { measureAction } from "#plan-budget/actions.ts";
+import { backendsGone, measurePrepared, prepareAction } from "#plan-budget/actions.ts";
 import type {
   ActionMeasureFailed,
   ActionRecord,
@@ -48,7 +48,7 @@ export interface ActionsComposition<R, E> {
    */
   readonly grow: Grow;
   /**
-   * A unit's value from a name of letters and digits the check draws (`pbseed3`, `pbf10x2r0t…`).
+   * A unit's value from a name of letters and digits the check draws (`pbseed3`, `pbf10x2r0n0`).
    */
   readonly unitOf: (name: string) => string;
   readonly seedUnits: number;
@@ -62,7 +62,8 @@ export interface ActionsComposition<R, E> {
   readonly repeats: number;
   readonly actions: readonly StudentAction<R>[];
   /**
-   * The bar each call of an action's preparation and warming is held to (`measureAction`): a call
+   * The bar each call of an action's preparation and warming is held to (`prepareAction`,
+   * `measurePrepared`): a call
    * over it is a student write over its cold bar, so the action is stopped there, over.
    */
   readonly callBarMs: number;
@@ -74,9 +75,15 @@ export interface ActionsComposition<R, E> {
 }
 
 /**
- * The population's state between runs.
+ * The population's state between runs: the copies made, whether the seed is written, and the runs
+ * that measured it, whose count names each run's fresh children, so two runs of one tree on fresh
+ * installations name the same children and touch the same keys.
  */
-const PopulationStateSchema = Schema.Struct({ copies: Schema.Number, seeded: Schema.Boolean });
+const PopulationStateSchema = Schema.Struct({
+  copies: Schema.Number,
+  runs: Schema.Number,
+  seeded: Schema.Boolean,
+});
 
 /**
  * The population's state between runs.
@@ -129,7 +136,9 @@ const copyPrefix = "pbc";
  * @returns The state; none written is an empty installation's.
  */
 const stateOf = (file: string): PopulationState =>
-  existsSync(file) ? populationStateOf(readFileSync(file, "utf-8")) : { copies: 0, seeded: false };
+  existsSync(file)
+    ? populationStateOf(readFileSync(file, "utf-8"))
+    : { copies: 0, runs: 0, seeded: false };
 
 /**
  * The copies a scale needs: enough copies of the seed units that the installation holds the scale's
@@ -231,54 +240,93 @@ export const verdictOf = (
 };
 
 /**
+ * One action's record at one scale, with the scale.
+ */
+export type ScaledRecord = ActionRecord & { readonly size: number };
+
+/**
+ * A run's records, each action's at each scale in the order measured, and every action's verdict,
+ * the pending ones' among them.
+ */
+export interface MeasuredRun {
+  readonly records: readonly ScaledRecord[];
+  readonly verdicts: readonly ActionVerdict[];
+}
+
+/**
+ * No table of the measured database autovacuums during the run: a background ANALYZE replans the
+ * statements a measured action plans and moves its pages, and a background VACUUM's blocks land in
+ * its relations' counts. The population's own VACUUM ANALYZE at each scale (`copyUnits`) stands it
+ * as production's autovacuum keeps it.
+ *
+ * @param admin - The installation's superuser session.
+ * @returns Completes once every table is set.
+ */
+const quiet = (admin: pg.Client) =>
+  Effect.promise(() =>
+    admin.query(`DO $$
+DECLARE t record;
+BEGIN
+  FOR t IN SELECT c.oid::regclass AS name, c.reltoastrelid <> 0 AS toasted FROM pg_class AS c
+      JOIN pg_namespace AS n ON n.oid = c.relnamespace
+     WHERE c.relkind = 'r' AND n.nspname <> 'information_schema' AND n.nspname !~ '^pg_' LOOP
+    EXECUTE format('ALTER TABLE %s SET (autovacuum_enabled = false)', t.name);
+    IF t.toasted THEN
+      EXECUTE format('ALTER TABLE %s SET (toast.autovacuum_enabled = false)', t.name);
+    END IF;
+  END LOOP;
+END $$`),
+  );
+
+/**
  * Every action measured at every scale of a composition, its records appended to `out`, and its
  * verdicts.
  *
  * @param composition - The composition.
  * @param out - The records' file.
- * @returns Every action's verdict, the pending ones' among them.
+ * @returns The run's records and verdicts.
  */
 export const measureActions = <R, E>(
   composition: ActionsComposition<R, E>,
   out: string,
-): Effect.Effect<
-  readonly ActionVerdict[],
-  ActionMeasureFailed | E | PopulationRefused | StudentCallFailed
-> =>
+): Effect.Effect<MeasuredRun, ActionMeasureFailed | E | PopulationRefused | StudentCallFailed> =>
   Effect.scoped(
     Effect.gen(function* measureActionsOf() {
       mkdirSync(path.dirname(composition.state), { recursive: true });
-
-      /**
-       * The run's one long-lived connection the seed and every action's preparation run on, as a
-       * warm server's would: setup is not what is measured, and each timed call has a fresh
-       * connection.
-       */
-      const preparation = yield* Layer.build(composition.subject.layer());
+      yield* quiet(composition.admin);
 
       let state = stateOf(composition.state);
+      const run = state.runs;
+
+      state = { ...state, runs: run + 1 };
+      writeFileSync(composition.state, JSON.stringify(state));
 
       if (!state.seeded) {
         yield* Effect.logInfo(
           `seeding ${String(composition.seedUnits)} units through the composition's programs`,
         );
 
-        yield* Effect.provide(
-          Effect.forEach(
-            Array.from({ length: composition.seedUnits }, (_, n) => n),
-            (n) => composition.seed(composition.unitOf(`pbseed${String(n)}`), n),
-            { discard: true },
+        yield* Effect.scoped(
+          Effect.flatMap(Layer.build(composition.subject.layer()), (seeding) =>
+            Effect.provide(
+              Effect.forEach(
+                Array.from({ length: composition.seedUnits }, (_, n) => n),
+                (n) => composition.seed(composition.unitOf(`pbseed${String(n)}`), n),
+                { discard: true },
+              ),
+              seeding,
+            ),
           ),
-          preparation,
         );
-        state = { copies: 0, seeded: true };
+        state = { ...state, copies: 0, seeded: true };
         writeFileSync(composition.state, JSON.stringify(state));
       }
 
-      const records: (ActionRecord & { readonly size: number })[] = [];
+      const records: ScaledRecord[] = [];
 
       for (const scale of composition.scales) {
         const last = copiesAt(composition, scale);
+        const label = `${String(scale)}x`;
 
         if (last > state.copies) {
           yield* Effect.logInfo(
@@ -290,33 +338,69 @@ export const measureActions = <R, E>(
             last,
             prefix: copyPrefix,
           });
-          state = { copies: last, seeded: true };
+          state = { ...state, copies: last };
           writeFileSync(composition.state, JSON.stringify(state));
         }
 
-        for (const [at, action] of composition.actions.entries()) {
-          for (let repeat = 0; repeat < composition.repeats; repeat += 1) {
-            const child = composition.unitOf(
-              `pbf${String(scale)}x${String(at)}r${String(repeat)}t${Date.now().toString(36)}`,
-            );
-            const record = yield* measureAction(
-              composition.subject,
-              action,
-              `${String(scale)}x`,
-              child,
-              composition.callBarMs,
-              preparation,
-            );
+        /**
+         * Every action's children readied first, on one connection, as a warm server's would:
+         * setup is not what is measured. The connection is closed, and its backend gone with its
+         * statistics flushed, before any action is measured, so no reading of the relations' blocks
+         * holds a preparation's.
+         */
+        const prepared = yield* Effect.scoped(
+          Effect.gen(function* prepareEvery() {
+            const preparation = yield* Layer.build(composition.subject.layer());
+            const parts = [];
 
-            records.push({ ...record, size: scale });
-            appendFileSync(
-              out,
-              `${JSON.stringify({ composition: composition.composition, ...record, size: scale })}\n`,
-            );
-            yield* Effect.logInfo(
-              `${composition.composition} ${action.name} at ${String(scale)}x: CPU ${record.cpuMs.toFixed(1)} ms (bar ${String(action.barMs)}), wall ${record.wallMs.toFixed(1)} ms, ${String(record.pages)} pages, ${String(record.statements)} statements, waits ${JSON.stringify(record.waits)}`,
-            );
-          }
+            for (const [at, action] of composition.actions.entries()) {
+              for (let repeat = 0; repeat < composition.repeats; repeat += 1) {
+                const child = composition.unitOf(
+                  `pbf${String(scale)}x${String(at)}r${String(repeat)}n${String(run)}`,
+                );
+
+                parts.push({
+                  action,
+                  child,
+                  part: yield* prepareAction(
+                    composition.subject,
+                    action,
+                    label,
+                    child,
+                    composition.callBarMs,
+                    preparation,
+                  ),
+                });
+              }
+            }
+
+            return parts;
+          }),
+        );
+
+        yield* backendsGone(composition.subject.statistics, composition.subject.loginRole);
+
+        for (const { action, child, part } of prepared) {
+          const record =
+            part.kind === "stopped"
+              ? part.record
+              : yield* measurePrepared(
+                  composition.subject,
+                  action,
+                  label,
+                  child,
+                  composition.callBarMs,
+                  part.value,
+                );
+
+          records.push({ ...record, size: scale });
+          appendFileSync(
+            out,
+            `${JSON.stringify({ composition: composition.composition, ...record, size: scale })}\n`,
+          );
+          yield* Effect.logInfo(
+            `${composition.composition} ${action.name} at ${String(scale)}x: CPU ${record.cpuMs.toFixed(1)} ms (bar ${String(action.barMs)}), wall ${record.wallMs.toFixed(1)} ms, ${String(record.pages)} pages, ${String(record.relationPages)} of its relations, ${String(record.planned)} statements planned (${String(record.plannedBytes)} bytes), ${String(record.statements)} statements, waits ${JSON.stringify(record.waits)}`,
+          );
         }
       }
 
@@ -330,6 +414,6 @@ export const measureActions = <R, E>(
         verdict: "fail",
       }));
 
-      return [...measured, ...pending];
+      return { records, verdicts: [...measured, ...pending] };
     }),
   );

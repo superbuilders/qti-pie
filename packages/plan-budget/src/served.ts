@@ -15,6 +15,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { lex } from "@bjornpagen/grizzle-engine/internal/plan/migration.ts";
 import { servedFile } from "@bjornpagen/grizzle-engine/internal/plan/serve.ts";
+import type {
+  ServedLive,
+  ServedPrologue,
+  ServedSession,
+} from "@bjornpagen/grizzle-engine/internal/plan/serve.ts";
 import { Schema } from "effect";
 
 /**
@@ -87,9 +92,17 @@ export interface ServedAction {
   readonly action: string;
   readonly login: string;
   readonly role: string;
+  /**
+   * The program's name, as its role's workload names it.
+   */
+  readonly program: string;
   readonly steps: readonly ActionStep[];
   readonly statements: number;
   readonly judges: number;
+  /**
+   * The tables its statements write, by their own names, in code point order: none for a read.
+   */
+  readonly writes: readonly string[];
 }
 
 /**
@@ -332,6 +345,64 @@ const statementsIn = (member: ServedMember): readonly SentStatement[] => {
 };
 
 /**
+ * Whether a value of the decoded file is a text.
+ *
+ * @param value - Any value of the decoded file.
+ * @returns True for a string.
+ */
+const isText = (value: unknown): value is string => typeof value === "string";
+
+/**
+ * How many texts a runtime part of the decoded file holds (its prologue, its session or its live
+ * source): each string among its records, lists, maps and sets, every key and member of a map or
+ * a set read as a value.
+ *
+ * @param root - The part.
+ * @returns Its strings.
+ */
+const textsIn = (root: ServedLive | ServedPrologue | ServedSession): number => {
+  let texts = 0;
+  const stack: unknown[] = [root];
+
+  for (let value = stack.pop(); value !== undefined; value = stack.pop()) {
+    if (isText(value)) {
+      texts += 1;
+    } else if (value instanceof Map) {
+      stack.push(...value.keys(), ...value.values());
+    } else if (value instanceof Set || Array.isArray(value)) {
+      stack.push(...value.values());
+    } else if (isRecord(value)) {
+      stack.push(...Object.values(value));
+    }
+  }
+
+  return texts;
+};
+
+/**
+ * The statements grizzle's runtime sends of its own beside a login's programs, at most, as the
+ * login's served file holds them: every text of its `prologue` (a call's entry and fence), its
+ * `session` (its transaction control and its sessions' settings) and its `live` source, each
+ * counted once whether or not a call sends it.
+ *
+ * @param migrations - The installation's schema folder, which holds `served/<login>.json`.
+ * @param login - The login, by its served file's name.
+ * @returns How many; a file this grizzle cannot decode fails as {@link ServedUnreadable}.
+ */
+export const runtimeTextsOf = (migrations: string, login: string): number => {
+  const file = path.join(migrations, "served", `${login}.json`);
+  const decoded = servedFile(JSON.parse(readFileSync(file, "utf-8")));
+
+  if (!decoded.ok) {
+    throw new ServedUnreadable({ file, reason: JSON.stringify(decoded.error).slice(0, 300) });
+  }
+
+  const { live, prologue, session } = decoded.value;
+
+  return textsIn(prologue) + textsIn(session) + textsIn(live);
+};
+
+/**
  * The statements that plan: every other head (a `DO` block, a `LOCK`) is run where it stands.
  */
 const plannable: ReadonlySet<string> = new Set([
@@ -529,6 +600,7 @@ export const actionsOf = (
         action: `${login}.${role.name}.${member.name}`,
         judges: armed.length,
         login,
+        program: member.name,
         role: role.name,
         statements: statements.length,
         steps: [
@@ -554,6 +626,7 @@ export const actionsOf = (
             sql,
           })),
         ],
+        writes: [...written].toSorted(),
       };
     }),
   );

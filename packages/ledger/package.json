@@ -18,6 +18,10 @@
     "generate": "node tools/gen/main.ts",
     "generate:check": "node tools/gen/main.ts --check",
     "result:generate": "rm -rf work/result-migrations && grizzle generate grizzle.result.config.ts --name init",
+    "budget:generate": "rm -rf work/budget-migrations && grizzle generate grizzle.budget.config.ts --name init",
+    "budget:statements": "node budget/statements.ts",
+    "test:work-budget": "vitest run --config budget/vitest.config.ts",
+    "work-budget:record": "cp work/work-budget/measured.json budget/work-record.json",
     "plan-budget": "node --disable-proto=delete --disable-sigusr1 budget/plan-budget.ts"
   },
   "dependencies": {

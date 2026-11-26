@@ -1,76 +1,44 @@
 /**
- * The ledger's planning budget: the result composition's student actions
- * (`#ledger/test/result-level.ts`, the sitting programs every application composes), measured by
- * `@qti-pie/plan-budget` on a scratch installation of the composition, at 1x, 10x and 100x
- * sittings.
+ * The ledger's hand-run planning budget: every case of the work budget's registry
+ * (`#ledger/budget/composition.ts` budgetCases), cold and warm, measured by
+ * `@qti-pie/plan-budget`'s second check on the work budget's installation at the run's scales, its
+ * verdict each action's database time against its bar (100 ms cold, 50 ms warm, the beacon's 10 ms
+ * warm) and its pages' growth. The work budget (`budget/work-budget.db.test.ts`) holds the same
+ * cases' pages at 1x and 10x at every gate; this measures their time, at whatever scales a run
+ * names, 100x among them.
  *
- * The content is one package of twenty choice items, each with its own match-correct response
- * processing, and two tests over them: `std.xml` (nonlinear, simultaneous) and `rate.xml` (linear,
- * individual, the rate test's shape), published through the suite's own `publish`; beside them
- * `drill.xml`, a FastMath drill's shape: one linear, individual part whose one section shuffles
- * 210 items, each sitting in a draw of its own (§5.98.1). A seed child's sitting is a whole path:
- * its take, its entry, each member presented and saved twice (std) or answered (rate), and its
- * finish; one in eight takes the drill instead, starts it and answers its first member, so the
- * ledger holds every scale's drilled sittings, their ranks and places among them.
+ * `--only <name,…>` measures those actions alone (`<case> cold`, `<case> warm`), as a run that
+ * scopes its heavy arm does; `--populate` seeds and grows the population and measures nothing.
  *
- * - `start`: the entry into a taken test (`enterTest`).
- * - `present`: a member presented (`presentItem`).
- * - `save`: a response saved (`saveTestItem`).
- * - `answer`: an individual part's attempt, graded in the same transaction (`answerTestItem`).
- * - `suspend` and `resume`: the sitting suspended (`suspendTest`), and entered again (`enterTest`).
- * - `submit`: the test ended and finished (`finishTest`: endTest, then finishTestOf).
- * - `beacon`: the sitting's presence beacon (`beaconTest`), measured warm at its own bar of 10 ms, on
- *   a connection that already sent one, as the browser sends one a second: from PRESENCE-LEDGER's
- *   Presence on, one put of the sitting's growing window.
- * - `drill-take`: the drill's take (`takeSitting`): its 210 item sessions, its ranks and its places.
- * - `drill-start`: the drill entered where it begins (`resumeTest`, at its first place).
- * - `drill-answer`: the drill's first member answered, the next named by its places.
- * - `drill-resume`: the suspended drill entered again (`resumeTest`, at the member last presented).
- * - `drill-places`: the drill's order read (`placesOf`), as an application orders its list by.
- *
- * `--only <name,…>` measures those actions alone, as a run that scopes its heavy arm does.
- *
- * Run from this package: `node budget/plan-budget.ts --scales <scale,…> --repeats <n> --out
- * <records.jsonl>`, with pantry's `QTI_PIE_PG_*` settings naming the scratch cluster and its
- * database, where the generated result composition is installed
- * (`#ledger/test/result-database.ts`), and `PLAN_BUDGET_SOCKET` the cluster's socket folder, which
- * its superuser reaches, each required.
+ * Run from this package once the work budget's global setup has installed it (`pnpm run
+ * test:work-budget` leaves its installation and its population, at 10x, in place): `node
+ * budget/plan-budget.ts --scales <scale,…> --repeats <n> --out <records.jsonl>`, with the lane's
+ * settings as the work budget reads them (`#ledger/budget/cluster.ts`).
  *
  * @module
  */
-import { mkdtempSync, readFileSync } from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { Db, DbLayer, LiveSource, roleNameOf, served } from "@bjornpagen/grizzle/runtime";
+import { roleNameOf } from "@bjornpagen/grizzle/runtime";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { clusterDatabase, loginConnection } from "@qti-pie/pantry/db/connection.ts";
-import { importRowsOf } from "@qti-pie/pantry/import/program.ts";
-import { readPackage } from "@qti-pie/pantry/import/read.ts";
-import type { StudentAction, StudentCallFailed } from "@qti-pie/plan-budget/actions.ts";
-import { cold, warm } from "@qti-pie/plan-budget/actions.ts";
-import { accepted, acceptedOrHeld, opened, read } from "@qti-pie/plan-budget/calls.ts";
-import {
-  choiceItems,
-  choicePackage,
-  drillItems,
-  drillTest,
-  itemPathOf,
-  nextOf,
-  rateTest,
-  stdTest,
-  writeChoicePackage,
-} from "@qti-pie/plan-budget/content.ts";
 import { copyUnits } from "@qti-pie/plan-budget/population.ts";
 import { measureActions } from "@qti-pie/plan-budget/run-actions.ts";
-import { Config, Effect, Layer } from "effect";
-import { Client } from "pg";
-import { toSittingKey } from "#ledger/keys.ts";
-import { responseParamsOf } from "#ledger/served-values.ts";
-import { toBrowserReading } from "#ledger/sittings.ts";
-import { resultMigrations } from "#ledger/test/result-database.ts";
-import type { ResultSuite } from "#ledger/test/result-level.ts";
+import { clusterDatabase } from "@qti-pie/pantry/db/connection.ts";
+import { Config, ConfigProvider, Effect, Option } from "effect";
+import { budgetCluster, superuserOf } from "#ledger/budget/cluster.ts";
+import {
+  budgetActionOf,
+  budgetCases,
+  coldBarMs,
+  layerOf,
+  population,
+  publishContent,
+  seedPath,
+  suite,
+  temperatures,
+} from "#ledger/budget/composition.ts";
+import { budgetMigrations, budgetSettingsOf } from "#ledger/test/result-database.ts";
 
 const { values } = parseArgs({
   options: {
@@ -81,291 +49,6 @@ const { values } = parseArgs({
     scales: { type: "string" },
   },
 });
-
-const suite = served<typeof ResultSuite>(
-  JSON.parse(readFileSync(path.join(resultMigrations, "qti/served/result_suite.json"), "utf-8")),
-  "result_suite",
-);
-
-/**
- * The presence beacon's bar: 10 ms of database time, warm, flat from 1x to 100x (edullm-bd,
- * 2026-11-23).
- *
- * @limitKind product
- * @owner Bjorn's planning budget, as edullm-bd stated the beacon's (edullm out/rc-cutover/PRESENCE.md)
- * @unit milliseconds of database time
- * @scope one presence beacon, on a connection that already sent one
- * @constraint the bar the beacon is judged by, warm
- * @source edullm-bd to PLAN-BUDGET, 2026-11-23: "≤ 10 ms of database time, warm, flat from 1× to 100×"
- * @verified 2026-11-23
- */
-const beaconBarMs = 10;
-
-/**
- * The bar of every student action but the beacon's, and of every call an action's preparation and
- * warming make: 100 ms of database time from a fresh connection (Bjorn, 2026-11-23).
- *
- * @limitKind product
- * @owner Bjorn's planning budget (edullm out/rc-cutover/PLAN.md, "The planning budget is a test")
- * @unit milliseconds of database time
- * @scope one student action of the result composition, from a fresh connection, and each call that readies it
- * @constraint the bar each action and each of its readying calls is judged by
- * @source edullm out/rc-cutover/PLAN.md: "100 ms of database time per student action, from a fresh connection"
- * @verified 2026-11-23
- */
-const actionBarMs = 100;
-
-/**
- * The decision every seeded sitting is taken under: the seed its members' processing draws from.
- */
-const DECISION = "7d3c2a4e-58b1-4f6a-9c0d-2b8e5f1a6c34";
-
-const layerOf = Effect.gen(function* layerOfSuite() {
-  const connectionOf = yield* loginConnection;
-  const connection = connectionOf(suite);
-
-  return () =>
-    DbLayer.make({
-      ...connection,
-      login: suite,
-      pool: { max: 1 },
-    }).pipe(Layer.provide(LiveSource.layer({ ...connection, login: suite })));
-});
-
-const openDb = () => Db.open(suite.roles.result_runner, {});
-
-type SuiteDb = Effect.Success<ReturnType<typeof openDb>>;
-
-/**
- * The suite's presence role, a role of its own, which serves the beacon.
- */
-const openPresenceDb = () => Db.open(suite.roles.presence_runner, {});
-
-type PresenceDb = Effect.Success<ReturnType<typeof openPresenceDb>>;
-
-const sittingOf = (child: string) => ({ child, stage: toSittingKey(1n) });
-
-const choice = (value: string) =>
-  responseParamsOf({
-    RESPONSE: {
-      baseType: "identifier",
-      cardinality: "single",
-      values: [{ baseType: "identifier", value }],
-    },
-  });
-
-/**
- * A sitting taken as the test runtime takes one (`takeSitting`): its test session and each member's
- * item session, at the decision's seed.
- */
-const take = (db: SuiteDb, child: string, test: string) =>
-  accepted(
-    "takeSitting",
-    db.workload.takeSitting.once({
-      facts: {},
-      params: { ...sittingOf(child), package: choicePackage, path: test, seed: DECISION },
-    }),
-  );
-
-/**
- * A candidate session entered at the member `item` names, the first at the start and the one last
- * presented on a resumption.
- */
-const enter = (db: SuiteDb, child: string, item: string) =>
-  accepted(
-    "enterTest",
-    db.workload.enterTest.once({ facts: {}, params: { ...sittingOf(child), item } }),
-  );
-
-const present = (db: SuiteDb, child: string, item: string) =>
-  accepted(
-    "presentItem",
-    db.workload.presentItem.once({ facts: {}, params: { ...sittingOf(child), item } }),
-  );
-
-const save = (db: SuiteDb, child: string, item: string, value: string) =>
-  Effect.flatMap(choice(value), (given) =>
-    accepted(
-      "saveTestItem",
-      db.workload.saveTestItem.once({
-        facts: {},
-        params: { ...sittingOf(child), given: toBrowserReading(1n), item, ...given },
-      }),
-    ),
-  );
-
-const answer = (db: SuiteDb, child: string, item: string, value: string) =>
-  Effect.flatMap(choice(value), (given) =>
-    accepted(
-      "answerTestItem",
-      db.workload.answerTestItem.once({
-        facts: {},
-        params: {
-          ...sittingOf(child),
-          given: toBrowserReading(1n),
-          item,
-          next: nextOf(item),
-          ...given,
-        },
-      }),
-    ),
-  );
-
-const beacon = (db: PresenceDb, child: string) =>
-  accepted("beaconTest", db.workload.beaconTest.once({ facts: {}, params: sittingOf(child) }));
-
-const suspend = (db: SuiteDb, child: string) =>
-  accepted("suspendTest", db.workload.suspendTest.once({ facts: {}, params: sittingOf(child) }));
-
-const finish = (db: SuiteDb, child: string) =>
-  accepted("finishTest", db.workload.finishTest.once({ facts: {}, params: sittingOf(child) }));
-
-/**
- * A candidate session entered where the sitting's runtime resumes it (`resumeTest`): at its first
- * place at the start, at the member last presented after.
- */
-const resume = (db: SuiteDb, child: string) =>
-  accepted("resumeTest", db.workload.resumeTest.once({ facts: {}, params: sittingOf(child) }));
-
-/**
- * Each item of the package by its document.
- */
-const itemOfPath = new Map([...choiceItems, ...drillItems].map((q) => [itemPathOf(q), q]));
-
-/**
- * The child's sitting's members in its order (`placesOf`, the ledger's MemberPlace), each its
- * item's identifier.
- */
-const placed = (db: SuiteDb, child: string) =>
-  Effect.map(
-    read("placesOf", db.workload.placesOf.once({ facts: {}, params: { child } })),
-    (rows) => Array.from(rows, (row) => itemOfPath.get(row.path) ?? row.path),
-  );
-
-/**
- * A drill's member answered, `next` the member its sitting places after it.
- */
-const answerPlaced = (
-  db: SuiteDb,
-  child: string,
-  item: string,
-  next: readonly { readonly item: string }[],
-) =>
-  Effect.flatMap(choice("C"), (given) =>
-    accepted(
-      "answerTestItem",
-      db.workload.answerTestItem.once({
-        facts: {},
-        params: { ...sittingOf(child), given: toBrowserReading(1n), item, next, ...given },
-      }),
-    ),
-  );
-
-/**
- * The drill's first member answered, its next the member its sitting places second, both read from
- * its places first.
- */
-const answerFirstPlaced = (db: SuiteDb, child: string) =>
-  Effect.flatMap(placed(db, child), ([first = "", second]) =>
-    answerPlaced(db, child, first, second === undefined ? [] : [{ item: second }]),
-  );
-
-const [firstItem = "q01", secondItem = "q02"] = choiceItems;
-
-/**
- * A child's every member presented and saved, as one who answered them all before submitting.
- */
-const savedAll = (db: SuiteDb, child: string) =>
-  Effect.forEach(
-    choiceItems.entries(),
-    ([k, q]) =>
-      Effect.andThen(
-        k > 0 ? present(db, child, q) : Effect.void,
-        save(db, child, q, k % 3 === 0 ? "A" : "C"),
-      ),
-    { discard: true },
-  );
-
-/**
- * A seed child's whole sitting: one in four rate, one in eight a drill begun, the rest std.
- */
-const fullPath = (db: SuiteDb, child: string, n: number) =>
-  Effect.gen(function* fullPathOf() {
-    const rate = n % 4 === 3;
-
-    if (n % 8 === 1) {
-      yield* take(db, child, drillTest);
-      yield* resume(db, child);
-      yield* answerFirstPlaced(db, child);
-
-      return;
-    }
-
-    yield* take(db, child, rate ? rateTest : stdTest);
-    yield* enter(db, child, firstItem);
-
-    for (const [k, q] of choiceItems.entries()) {
-      if (rate) {
-        yield* answer(db, child, q, k % 3 === 0 ? "A" : "C");
-      } else {
-        if (k > 0) {
-          yield* present(db, child, q);
-        }
-
-        yield* save(db, child, q, k % 3 === 0 ? "A" : "C");
-        yield* save(db, child, q, "C");
-      }
-    }
-
-    yield* finish(db, child);
-  });
-
-const withDb = <A, R>(f: (db: SuiteDb) => Effect.Effect<A, StudentCallFailed, R>) =>
-  opened(openDb(), f);
-
-/**
- * The child's sitting's beacon, which the browser repeats on one connection: measured warm, its
- * connection warmed by a beacon before it.
- */
-const beaconed = (child: string) => opened(openPresenceDb(), (db) => beacon(db, child));
-
-const taken = (test: string) => (child: string) => withDb((db) => take(db, child, test));
-
-const entered = (test: string) => (child: string) =>
-  withDb((db) => Effect.andThen(take(db, child, test), enter(db, child, firstItem)));
-
-/**
- * The child's drill, taken and started where it begins.
- */
-const drilled = (child: string) =>
-  withDb((db) => Effect.andThen(take(db, child, drillTest), resume(db, child)));
-
-/**
- * The package, published through the suite's own `publish`: accepted the first time, and unchanged
- * after, since a package's content is closed and its facts are already held, so no read of the
- * installation's own tables decides whether to.
- */
-const publish = Effect.scoped(
-  Effect.gen(function* publishPackage() {
-    const dir = mkdtempSync(path.join(os.tmpdir(), `${choicePackage}-`));
-
-    writeChoicePackage(dir);
-
-    const rows = yield* importRowsOf(yield* readPackage(dir, choicePackage));
-    const layer = yield* layerOf;
-    const context = yield* Layer.build(layer());
-
-    yield* opened(Effect.provide(openDb(), context), (db) =>
-      acceptedOrHeld(
-        "publish",
-        db.workload.publish.once({
-          facts: { insert: rows.insert },
-          params: { package: rows.package },
-        }),
-      ),
-    );
-  }),
-);
 
 /**
  * The run: the actions measured at each of its scales, each its number of times, their records
@@ -378,203 +61,84 @@ interface Run {
 }
 
 const program = (run: Run) =>
-  Effect.gen(function* planBudget() {
-    const { database, port, socket } = yield* Config.all({
-      database: clusterDatabase,
-      port: Config.Port("QTI_PIE_PG_PORT"),
-      socket: Config.String("PLAN_BUDGET_SOCKET"),
-    });
-    const secrets = path.join(os.homedir(), ".local/var/plan-budget", database);
-    const statistics = new Client({
-      database: "postgres",
-      host: socket,
-      port,
-      user: os.userInfo().username,
-    });
-    const admin = new Client({ database, host: socket, port, user: os.userInfo().username });
+  Effect.scoped(
+    Effect.gen(function* planBudget() {
+      const { database, port, socket } = yield* budgetCluster;
+      const statistics = yield* superuserOf(socket, port, "postgres");
+      const admin = yield* superuserOf(socket, port, database);
 
-    yield* Effect.promise(() => statistics.connect());
-    yield* Effect.promise(() => admin.connect());
+      yield* publishContent;
+      yield* Effect.logInfo("the content published, or held already");
 
-    yield* publish;
-    yield* Effect.logInfo(`${choicePackage} published, or held already`);
-
-    const layer = yield* layerOf;
-    const actions: readonly StudentAction<
-      | Effect.Services<ReturnType<typeof openDb>>
-      | Effect.Services<ReturnType<typeof openPresenceDb>>
-    >[] = [
-      {
-        barMs: actionBarMs,
-        name: "start",
-        prepare: (child) =>
-          Effect.as(taken(stdTest)(child), cold(withDb((db) => enter(db, child, firstItem)))),
-      },
-      {
-        barMs: actionBarMs,
-        name: "present",
-        prepare: (child) =>
-          Effect.as(entered(stdTest)(child), cold(withDb((db) => present(db, child, secondItem)))),
-      },
-      {
-        barMs: actionBarMs,
-        name: "save",
-        prepare: (child) =>
-          Effect.as(entered(stdTest)(child), cold(withDb((db) => save(db, child, firstItem, "C")))),
-      },
-      {
-        barMs: actionBarMs,
-        name: "answer",
-        prepare: (child) =>
-          Effect.as(
-            entered(rateTest)(child),
-            cold(withDb((db) => answer(db, child, firstItem, "C"))),
-          ),
-      },
-      {
-        barMs: actionBarMs,
-        name: "suspend",
-        prepare: (child) =>
-          Effect.as(entered(stdTest)(child), cold(withDb((db) => suspend(db, child)))),
-      },
-      {
-        barMs: beaconBarMs,
-        name: "beacon",
-        prepare: (child) =>
-          Effect.as(entered(stdTest)(child), warm(beaconed(child), beaconed(child))),
-      },
-      {
-        barMs: actionBarMs,
-        name: "resume",
-        prepare: (child) =>
-          Effect.as(
-            withDb((db) =>
-              Effect.andThen(
-                Effect.andThen(take(db, child, stdTest), enter(db, child, firstItem)),
-                suspend(db, child),
-              ),
-            ),
-            cold(withDb((db) => enter(db, child, firstItem))),
-          ),
-      },
-      {
-        barMs: actionBarMs,
-        name: "drill-take",
-        prepare: (child) => Effect.succeed(cold(withDb((db) => take(db, child, drillTest)))),
-      },
-      {
-        barMs: actionBarMs,
-        name: "drill-start",
-        prepare: (child) =>
-          Effect.as(taken(drillTest)(child), cold(withDb((db) => resume(db, child)))),
-      },
-      {
-        barMs: actionBarMs,
-        name: "drill-answer",
-        prepare: (child) =>
-          Effect.map(
-            Effect.andThen(
-              drilled(child),
-              withDb((db) => placed(db, child)),
-            ),
-            ([first = "", second]) =>
-              cold(
-                withDb((db) =>
-                  answerPlaced(db, child, first, second === undefined ? [] : [{ item: second }]),
-                ),
-              ),
-          ),
-      },
-      {
-        barMs: actionBarMs,
-        name: "drill-resume",
-        prepare: (child) =>
-          Effect.as(
-            withDb((db) =>
-              Effect.andThen(
-                Effect.andThen(take(db, child, drillTest), resume(db, child)),
-                suspend(db, child),
-              ),
-            ),
-            cold(withDb((db) => resume(db, child))),
-          ),
-      },
-      {
-        barMs: actionBarMs,
-        name: "drill-places",
-        prepare: (child) => Effect.as(drilled(child), cold(withDb((db) => placed(db, child)))),
-      },
-      {
-        barMs: actionBarMs,
-        name: "submit",
-        prepare: (child) =>
-          Effect.as(
-            withDb((db) =>
-              Effect.andThen(
-                Effect.andThen(take(db, child, stdTest), enter(db, child, firstItem)),
-                savedAll(db, child),
-              ),
-            ),
-            cold(withDb((db) => finish(db, child))),
-          ),
-      },
-    ];
-    const verdicts = yield* measureActions(
-      {
-        actions:
-          values.populate === true
-            ? []
-            : actions.filter(
-                ({ name }) => values.only === undefined || values.only.split(",").includes(name),
-              ),
-        admin,
-        callBarMs: actionBarMs,
-        composition: "ledger-result",
-        grow: copyUnits("child"),
-        pending: [],
-        repeats: run.repeats,
-        scales: run.scales,
-        seed: (child, ordinal) => withDb((db) => fullPath(db, child, ordinal)),
-        seedUnits: 20,
-        state: path.join(secrets, "population.json"),
-        subject: {
-          database,
-          layer,
-          loginRole: roleNameOf(suite, { rolePrefix: database }),
-          statistics,
-        },
-        unitOf: (name) => name,
-        unitsAt1x: 1894,
-      },
-      run.out,
-    );
-
-    for (const verdict of verdicts) {
-      yield* Effect.logInfo(
-        `${verdict.verdict === "pass" ? "pass" : "FAIL"} ledger-result.${verdict.action}: ${verdict.reasons.join("; ") || "within the bar at every scale, flat"} ${JSON.stringify(verdict.byScale)}`,
+      const layer = yield* layerOf;
+      const actions = budgetCases.flatMap((write) =>
+        temperatures.map((temperature) =>
+          budgetActionOf(write, temperature, temperature === "cold" ? coldBarMs : write.warmBarMs),
+        ),
       );
-    }
+      const { verdicts } = yield* measureActions(
+        {
+          actions:
+            values.populate === true
+              ? []
+              : actions.filter(
+                  ({ name }) => values.only === undefined || values.only.split(",").includes(name),
+                ),
+          admin,
+          callBarMs: coldBarMs,
+          composition: "ledger-result",
+          grow: copyUnits("child"),
+          pending: [],
+          repeats: run.repeats,
+          scales: run.scales,
+          seed: seedPath,
+          seedUnits: population.seedUnits,
+          state: path.join(budgetMigrations, "..", "work-budget", "population.json"),
+          subject: {
+            database,
+            layer,
+            loginRole: roleNameOf(suite, { rolePrefix: database }),
+            own: admin,
+            statistics,
+          },
+          unitOf: (name) => name,
+          unitsAt1x: population.unitsAt1x,
+        },
+        run.out,
+      );
 
-    yield* Effect.promise(() => statistics.end());
-    yield* Effect.promise(() => admin.end());
+      for (const verdict of verdicts) {
+        yield* Effect.logInfo(
+          `${verdict.verdict === "pass" ? "pass" : "FAIL"} ledger-result.${verdict.action}: ${verdict.reasons.join("; ") || "within the bar at every scale, flat"} ${JSON.stringify(verdict.byScale)}`,
+        );
+      }
 
-    if (verdicts.some(({ verdict }) => verdict === "fail")) {
-      process.exitCode = 1;
-    }
-  });
+      if (verdicts.some(({ verdict }) => verdict === "fail")) {
+        process.exitCode = 1;
+      }
+    }),
+  );
 
 const { out, repeats, scales } = values;
 
+const lease = Effect.runSync(Config.option(clusterDatabase));
+
 NodeRuntime.runMain(
-  (out === undefined || repeats === undefined || scales === undefined
+  (out === undefined || repeats === undefined || scales === undefined || Option.isNone(lease)
     ? Effect.andThen(
         Effect.logError(
-          "usage: plan-budget.ts --scales <scale,…> --repeats <n> --out <records.jsonl>",
+          "usage: plan-budget.ts --scales <scale,…> --repeats <n> --out <records.jsonl>, with the lane's QTI_PIE_PG_* settings and PLAN_BUDGET_SOCKET",
         ),
         Effect.sync(() => {
           process.exitCode = 2;
         }),
       )
-    : program({ out, repeats: Number(repeats), scales: scales.split(",").map(Number) })
+    : program({ out, repeats: Number(repeats), scales: scales.split(",").map(Number) }).pipe(
+        Effect.provide(
+          ConfigProvider.layer(
+            ConfigProvider.fromUnknown(budgetSettingsOf(process.env, lease.value)),
+          ),
+        ),
+      )
   ).pipe(Effect.provide(NodeServices.layer)),
 );

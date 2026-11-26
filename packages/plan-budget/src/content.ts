@@ -1,8 +1,9 @@
 /**
  * The content a composition's student actions are measured over where its installation holds none
  * of its own: one package of twenty choice items, each with its own match-correct response
- * processing, and two tests over them, `std.xml` (nonlinear, simultaneous) and `rate.xml` (linear,
- * individual, the rate test's shape). It is AlphaTest's commonest shape, and small enough to
+ * processing, and three tests over them, `std.xml` (nonlinear, simultaneous), `rate.xml` (linear,
+ * individual, the rate test's shape) and `timed.xml` (std's shape under a time limit, which a timed
+ * entry budgets from). It is AlphaTest's commonest shape, and small enough to
  * publish in seconds through any composition's own publish path; content is not the population's
  * axis, the children are. Beside them, `drill.xml`: a FastMath drill's shape, one linear,
  * individual part whose one section shuffles 210 items of the same kind (QTI 3.0.1 §5.98.1), each
@@ -84,6 +85,26 @@ export const stdTest = "std.xml";
 export const rateTest = "rate.xml";
 
 /**
+ * The timed test's path: the nonlinear, simultaneous test's shape under a time limit of its own,
+ * which a sitting's timed entry writes its first budget from.
+ */
+export const timedTest = "timed.xml";
+
+/**
+ * The timed test's limit, in seconds: an hour, AlphaTest's longest timed test's order.
+ *
+ * @limitKind provisional
+ * @owner the planning budget's measured content (#plan-budget/content.ts)
+ * @unit seconds of a sitting's time
+ * @scope the timed test's `qti-time-limits max-time`
+ * @guards a limit so short that a measured sitting runs out of time between its readying calls
+ * @measure the max-time of AlphaTest's timed tests in metis's converted corpus, and take their median
+ * @origin the result suite's timed test (`timed.xml`, max-time 3600), with no evidence of its own
+ * @recorded 2026-11-26
+ */
+export const timedLimitSeconds = 3600;
+
+/**
  * An item's path in the package.
  *
  * @param item - Its identifier.
@@ -128,6 +149,7 @@ const itemXml = (id: string) => `<?xml version="1.0" encoding="UTF-8"?>
  * @param submission - Its part's submission mode.
  * @param items - Its items, in its document's order.
  * @param ordering - Its section's `qti-ordering`, or nothing.
+ * @param limits - Its `qti-time-limits`, or nothing.
  * @returns Its XML.
  */
 const testXml = (
@@ -136,8 +158,9 @@ const testXml = (
   submission: string,
   items: readonly string[],
   ordering: string,
+  limits: string,
 ) => `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-test xmlns="${asi}" identifier="${id}" title="${id}"><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"/><qti-test-part identifier="P" navigation-mode="${navigation}" submission-mode="${submission}"><qti-assessment-section identifier="S" title="S" visible="true">${ordering}${items.map((q) => `<qti-assessment-item-ref identifier="${q}" href="${itemPathOf(q)}"/>`).join("")}</qti-assessment-section></qti-test-part><qti-outcome-processing><qti-set-outcome-value identifier="SCORE"><qti-sum><qti-test-variables variable-identifier="SCORE"/></qti-sum></qti-set-outcome-value><qti-set-outcome-value identifier="MAXSCORE"><qti-sum><qti-test-variables variable-identifier="MAXSCORE"/></qti-sum></qti-set-outcome-value></qti-outcome-processing>
+<qti-assessment-test xmlns="${asi}" identifier="${id}" title="${id}"><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"/>${limits}<qti-test-part identifier="P" navigation-mode="${navigation}" submission-mode="${submission}"><qti-assessment-section identifier="S" title="S" visible="true">${ordering}${items.map((q) => `<qti-assessment-item-ref identifier="${q}" href="${itemPathOf(q)}"/>`).join("")}</qti-assessment-section></qti-test-part><qti-outcome-processing><qti-set-outcome-value identifier="SCORE"><qti-sum><qti-test-variables variable-identifier="SCORE"/></qti-sum></qti-set-outcome-value><qti-set-outcome-value identifier="MAXSCORE"><qti-sum><qti-test-variables variable-identifier="MAXSCORE"/></qti-sum></qti-set-outcome-value></qti-outcome-processing>
 </qti-assessment-test>`;
 
 /**
@@ -158,6 +181,7 @@ const manifest = () => {
     [
       ["std", stdTest, choiceItems],
       ["rate", rateTest, choiceItems],
+      ["timed", timedTest, choiceItems],
       ["drill", drillTest, drillItems],
     ] as const
   )
@@ -188,12 +212,26 @@ export const writeChoicePackage = (dir: string): void => {
   writeFileSync(path.join(dir, "imsmanifest.xml"), manifest());
   writeFileSync(
     path.join(dir, stdTest),
-    testXml("std", "nonlinear", "simultaneous", choiceItems, ""),
+    testXml("std", "nonlinear", "simultaneous", choiceItems, "", ""),
   );
-  writeFileSync(path.join(dir, rateTest), testXml("rate", "linear", "individual", choiceItems, ""));
+  writeFileSync(
+    path.join(dir, rateTest),
+    testXml("rate", "linear", "individual", choiceItems, "", ""),
+  );
+  writeFileSync(
+    path.join(dir, timedTest),
+    testXml(
+      "timed",
+      "nonlinear",
+      "simultaneous",
+      choiceItems,
+      "",
+      `<qti-time-limits max-time="${String(timedLimitSeconds)}"/>`,
+    ),
+  );
   writeFileSync(
     path.join(dir, drillTest),
-    testXml("drill", "linear", "individual", drillItems, '<qti-ordering shuffle="true"/>'),
+    testXml("drill", "linear", "individual", drillItems, '<qti-ordering shuffle="true"/>', ""),
   );
 
   for (const q of [...choiceItems, ...drillItems]) {

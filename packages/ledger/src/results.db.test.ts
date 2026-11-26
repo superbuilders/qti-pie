@@ -189,6 +189,7 @@ import { inFlightGraceMicros, presenceGraceMicros } from "#ledger/delivery.ts";
 import type { LedgerLawName } from "#ledger/laws.ts";
 import { MovedSuite, movedSuiteLayer, onMovedClock } from "#ledger/test/result-clock.ts";
 import { lease, SuiteLogin, suiteLayerOf } from "#ledger/test/result-suite.ts";
+import { asi, draw, essayDraws, essayMaximum, essayXml, RUBRIC } from "#ledger/test/essay-item.ts";
 import { grader, ResultLevel, rubricUse } from "#ledger/test/result-level.ts";
 
 /**
@@ -209,10 +210,6 @@ const mostCases = 128;
  * 60 s cut the essay's search at its third case under a load of hundreds).
  */
 const searchTimeout = Duration.toMillis(Duration.times(caseHang, mostCases + 1));
-
-const asi = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
-
-const rubricScore = "tag:superbuilders.school,2026:qti/custom-operator/rubric-score";
 
 const PACKAGE = "ledger-result-proof";
 
@@ -409,34 +406,6 @@ const DRAFT_REF = "draft-min";
  * @returns Its path in the package.
  */
 const drawPathOf = (adaptive: boolean) => (adaptive ? "items/draw-adaptive.xml" : "items/draw.xml");
-
-/**
- * The application's draws of the essay, each its own `rubric-score` operator.
- */
-const essayDraws = 2;
-
-/**
- * The essay's MAXSCORE default, its draws' `maximum` operand.
- */
-const essayMaximum = 2;
-
-/**
- * The essay's rubric group: the `id` of its scorer rubric block, which both draws name.
- */
-const RUBRIC = "RUBRIC";
-
-const draw = (n: number) =>
-  `<qti-set-outcome-value identifier="DRAW_${String(n)}"><qti-custom-operator class="rubric-score" definition="${rubricScore}"><qti-variable identifier="RESPONSE"/><qti-base-value base-type="identifier">${RUBRIC}</qti-base-value><qti-default identifier="MAXSCORE"/><qti-base-value base-type="integer">${String(n)}</qti-base-value></qti-custom-operator></qti-set-outcome-value>`;
-
-/**
- * The essay: an extended-text response its own rule finds empty, NULL or nothing but whitespace and
- * markup (`is-null(normalize-space(markup-text(RESPONSE)))`, the converter's), scoring SCORE 0 and
- * reaching no draw, else scored by two draws of `rubric-score`, SCORE the better reply.
- */
-const essayXml = `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-item xmlns="${asi}" identifier="essay" title="essay" adaptive="false" time-dependent="false" xml:lang="en">
-<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>${String(essayMaximum)}</qti-value></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="DRAW_1" cardinality="record" view="author"/><qti-outcome-declaration identifier="DRAW_2" cardinality="record" view="author"/><qti-item-body><qti-rubric-block use="${rubricUse}" view="scorer" id="${RUBRIC}"><qti-content-body><p>Award 2 for a force named with its direction.</p></qti-content-body></qti-rubric-block><qti-extended-text-interaction response-identifier="RESPONSE"/></qti-item-body><qti-response-processing><qti-response-condition><qti-response-if><qti-is-null><qti-custom-operator class="normalize-space" definition="${operatorTagPrefix}normalize-space"><qti-custom-operator class="markup-text" definition="${operatorTagPrefix}markup-text"><qti-variable identifier="RESPONSE"/></qti-custom-operator></qti-custom-operator></qti-is-null><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value></qti-response-if><qti-response-else>${draw(1)}${draw(2)}<qti-set-outcome-value identifier="SCORE"><qti-max><qti-multiple><qti-field-value field-identifier="score"><qti-variable identifier="DRAW_1"/></qti-field-value><qti-field-value field-identifier="score"><qti-variable identifier="DRAW_2"/></qti-field-value></qti-multiple></qti-max></qti-set-outcome-value></qti-response-else></qti-response-condition></qti-response-processing>
-</qti-assessment-item>`;
 
 /**
  * The wave: an essay whose second draw only its first draw's reply lets the processing reach, at a
