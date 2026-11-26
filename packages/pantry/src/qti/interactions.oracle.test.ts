@@ -124,7 +124,7 @@ describe("qti/interactions.ts, the closed data its laws read", () => {
     }
   });
 
-  it("reads reading 92's cardinality kinds' most count with an XSD default, so the law reads a known most", () => {
+  it("reads reading `binding-and-count-sentences`'s cardinality kinds' most count with an XSD default, so the law reads a known most", () => {
     // Oracle: the inventory leaf's attribute declarations, by way of `countDefault`, and
     // `ChoiceBound`'s max attributes.
     for (const kind of cardinalityKinds) {
@@ -149,7 +149,7 @@ describe("qti/interactions.ts, the closed data its laws read", () => {
   it("lets the interactions no fit relation names bind any type, and no other", () => {
     // Oracle: the information model's class descriptions: the custom, portable custom and order
     // interactions state no binding, so each binds a response of any type (§5.36, §5.106 and
-    // §5.97; spec reading 172).
+    // §5.97; spec reading `order-binding`).
     assert.deepStrictEqual(
       [...anyTypeKinds].toSorted(),
       [
@@ -195,7 +195,7 @@ const responseDeclaration = (identifier: string, baseType: string): string =>
 
 /**
  * A gap match interaction bound to `RESPONSE2`, its one gap text and its one gap named as given:
- * reading 104's gap and gap text of one interaction, and their control.
+ * reading `choice-identifier-scope`'s gap and gap text of one interaction, and their control.
  *
  * @param text - The gap text's identifier.
  * @param gap - The gap's identifier.
@@ -373,7 +373,7 @@ const editedItem = (
   });
 
 /**
- * The two laws of reading 104.
+ * The two laws of reading `choice-identifier-scope`.
  */
 const choiceNameLaws: ReadonlySet<string> = new Set([
   "Choice identifier key",
@@ -389,7 +389,7 @@ const hostLaws = judgedLaws(Qti);
  * Name the reading-104 laws a host judgment lists, each by its law's name.
  *
  * @param laws - The broken or skipped laws.
- * @returns Their names among reading 104's two.
+ * @returns Their names among reading `choice-identifier-scope`'s two.
  */
 const choiceNameLawsOf = (laws: readonly { readonly law: Law }[]): readonly string[] =>
   [...lawNamesOf(laws)].filter((law) => choiceNameLaws.has(law));
@@ -403,7 +403,7 @@ const choiceNameLawsOf = (laws: readonly { readonly law: Law }[]): readonly stri
  *
  * @param inputs - The import's rows.
  * @param name - The case, for a failure's words.
- * @returns Their names among reading 104's two.
+ * @returns Their names among reading `choice-identifier-scope`'s two.
  */
 const hostChoiceNameLawsOf = (inputs: PackageInputs, name: string): readonly string[] => {
   const previewed = previewOf(inputs);
@@ -462,7 +462,7 @@ const barredByChoice: ReadonlySet<string> = new Set([
  * another element its sentence bars.
  *
  * @param named - Each element of the scope: its name's key and its kind.
- * @returns Whether a name is shared where reading 104 bars it.
+ * @returns Whether a name is shared where reading `choice-identifier-scope` bars it.
  */
 const choiceShares = (named: readonly { readonly key: string; readonly kind: string }[]): boolean =>
   [...Map.groupBy(named, ({ key }) => key).values()].some(
@@ -473,14 +473,15 @@ const choiceShares = (named: readonly { readonly key: string; readonly kind: str
   );
 
 /**
- * The names of reading 104's two rules over queries (`#pantry/qti/queries.ts`) that the import's
- * rows break, restated on the host, which judges no derived relation (`#pantry/test/predicates.ts`
- * `judgedKinds`): "Choice identifier key" where a simple, inline, hotspot or simple associable
- * choice of a document bears the name of another element the information model calls a choice, of
- * whichever class, or one its assembly places does (`ChoiceSpaceName`, `PlacedChoiceSpaceName`);
- * the per-class keys over `ChoiceNode` and `PlacedChoiceNode`, derived too, where two elements of
- * one class share a name; and "Choice not variable" where a name one bears is a declaration's of
- * its document, or in an item a built-in variable's (`UnclaimedName`).
+ * The names of reading `choice-identifier-scope`'s two rules over queries
+ * (`#pantry/qti/queries.ts`) that the import's rows break, restated on the host, which judges no
+ * derived relation (`#pantry/test/predicates.ts` `judgedKinds`): "Choice identifier key" where a
+ * simple, inline, hotspot or simple associable choice of a document bears the name of another
+ * element the information model calls a choice, of whichever class, or one its assembly places does
+ * (`ChoiceSpaceName`, `PlacedChoiceSpaceName`); the per-class keys over `ChoiceNode` and
+ * `PlacedChoiceNode`, derived too, where two elements of one class share a name; and "Choice not
+ * variable" where a name one bears is a declaration's of its document, or in an item a built-in
+ * variable's (`UnclaimedName`).
  *
  * @param inputs - The import's rows.
  * @returns The laws' names.
@@ -528,11 +529,11 @@ const queryNameLawsOf = (inputs: PackageInputs): readonly string[] => {
   ];
 };
 
-describe("qti/interactions.ts, reading 104 by the law oracle", () => {
+describe("qti/interactions.ts, reading `choice-identifier-scope` by the law oracle", () => {
   it.effect(
-    "breaks Choice not variable and Choice identifier key exactly where reading 104 says, over edits of simple's item",
+    "breaks Choice not variable and Choice identifier key exactly where reading `choice-identifier-scope` says, over edits of simple's item",
     () =>
-      // Oracle: the specification as a checker, reading 104 as amended (§5.132.1, §5.55.1, §5.58.1,
+      // Oracle: the specification as a checker, reading `choice-identifier-scope` as amended (§5.132.1, §5.55.1, §5.58.1,
       // §5.65.1, §5.67.1, §5.73.1, §6.17, §7.16, §2.2.2): each class's sentence bars its own noun,
       // so two elements of one class never share a name in a document, and the four whose noun is
       // "choice" share theirs with no other choice of any class, a gap being none; and no choice
@@ -574,7 +575,7 @@ describe("qti/interactions.ts, reading 104 by the law oracle", () => {
       // document's choices by class and by identifier alone, and the schema's laws over the
       // import's rows (`#pantry/test/host-judge.ts`): the per-class keys, and the two rules over
       // queries restated on the host ({@link queryNameLawsOf}), which the host judge reads none
-      // of; each must break exactly the case's laws among reading 104's two, and judge both.
+      // of; each must break exactly the case's laws among reading `choice-identifier-scope`'s two, and judge both.
       // Bound: the same 16 packages as the oracle's own test above.
       Effect.gen(function* choiceNamesByRows() {
         const files = yield* readEntries(fixtures.simple);
@@ -742,7 +743,7 @@ describe("qti/interactions.ts, the context variable and the markup's content", (
   );
 
   it.effect("admits a foreign element in a markup's template", () =>
-    // Oracle: reading 57 and reading 6, a `template` of the markup holds foreign content, which
+    // Oracle: reading `lax-content-prose-rules` and reading `nested-root-in-wildcard`, a `template` of the markup holds foreign content, which
     // lax processing does not assess.
     Effect.gen(function* foreignTemplate() {
       const found = yield* lawsBreachedBy(
@@ -759,7 +760,7 @@ describe("qti/interactions.ts, the context variable and the markup's content", (
   it.effect(
     "judges a custom interaction by Binding declared, and passes over the choice interaction in its content",
     () =>
-      // Oracle: reading 57: a custom interaction's content is lax, and a `qti-choice-interaction`,
+      // Oracle: reading `lax-content-prose-rules`: a custom interaction's content is lax, and a `qti-choice-interaction`,
       // declared only locally, has no declaration lax processing finds, so the walk passes it over
       // and "Binding declared" does not judge its response (the custom interaction's own binding is
       // judged: the control).

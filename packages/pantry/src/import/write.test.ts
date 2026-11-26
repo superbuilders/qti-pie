@@ -1131,11 +1131,11 @@ layer(NodeServices.layer, { excludeTestServices: true })("nodeIdsOf", (suite) =>
   suite.effect(
     "reads a path listed twice as one document, and names a site's target there only where a resource lists it",
     () =>
-      // Oracle: the specification as a checker, a path is one document (reading 93): the import
+      // Oracle: the specification as a checker, a path is one document (reading `resource-href`): the import
       // lists a resource's path once, and the manifest again where a resource names it
       // (`#pantry/import/program.ts`), so `documentAt` names the document at every listed path,
       // and `targetAt` only a path some listing names under a resource type, never the manifest's
-      // own listing, which names none (reading 115). Bound: the simple package's listing with each
+      // own listing, which names none (reading `include-target`). Bound: the simple package's listing with each
       // of its documents listed again at its end under the item type.
       Effect.gen(function* relisted() {
         const program = yield* readProgram(fixtures.simple, nameOf(fixtures.simple));

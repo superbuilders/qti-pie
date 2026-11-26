@@ -112,7 +112,7 @@ describe.skipIf(!hasLease)("import/package.test.ts, on the lease", () => {
     );
 
     it.effect(
-      "stores two packages that share a manifest identifier under their two names, and neither replaces the other (spec reading 178)",
+      "stores two packages that share a manifest identifier under their two names, and neither replaces the other (spec reading `package-name`)",
       () =>
         // Oracle: the specification: IMS Content Packaging 1.2 makes a manifest's identifier
         // "unique within the Manifest" alone (section 6.11.4), so two packages may share one,

@@ -7,12 +7,14 @@
  *   exactly those, with the XSD's use, beside the document layer's names.
  * - **The spec readings' text.** Each reading of `docs/spec-readings.md` that narrows a value is
  *   checked on every attribute it names, and the XSD's own reading of the same type is checked
- *   everywhere else; readings 10, 9 and 85, and 123, which add, take away and require an attribute,
- *   are restated beside the XSD reading, and reading 90 beside the document layer's `xml:` names,
- *   its covered elements from the Schematron's leaf, which its own test reads against the XSDs' raw
- *   text. Reading 9's two ARIA role rules are read from the XSDs' raw text too, reading 135's MIME
- *   types against an RFC 2045 reader by exhaustion and by a swarm-weighted search, and reading
- *   136's `coords`, which follows the XSD, against a reader of `CoordsDType`.
+ *   everywhere else; readings `aria-keyshorts`, `schematron-intent`, `inclusion-cycles` and
+ *   `bdo-dir`, which add, take away and require an attribute, are restated beside the XSD reading,
+ *   and reading `extension-attribute-lists` beside the document layer's `xml:` names, its covered
+ *   elements from the Schematron's leaf, which its own test reads against the XSDs' raw text.
+ *   Reading `schematron-intent`'s two ARIA role rules are read from the XSDs' raw text too, reading
+ *   `mime-type`'s MIME types against an RFC 2045 reader by exhaustion and by a swarm-weighted
+ *   search, and reading `default-shape-coords`'s `coords`, which follows the XSD, against a reader
+ *   of `CoordsDType`.
  * - **The XSD's values, for the departures of the old grammar.** Each value the XSD admits and the
  *   old grammar refused is admitted, read from the leaf's own resolution of the XSD.
  * - **Structural laws:** positions a bijection onto 0..n−1 in `AttributeName` order; `TextDomain` a
@@ -151,8 +153,8 @@ describe("The departures from the XSD", () => {
     assert.deepStrictEqual(step.bound, Option.some({ facet: "minInclusive", value: 0 }));
   });
 
-  it("are gone: a cell's headers are a plain list of identifiers in the attribute grammar, with no IDREF identity, since reading 126's same-table rule is an overlay's law", () => {
-    // Reading 126's rule, each token unique and the id of a th of the cell's own table, is
+  it("are gone: a cell's headers are a plain list of identifiers in the attribute grammar, with no IDREF identity, since reading `cell-headers`'s same-table rule is an overlay's law", () => {
+    // Reading `cell-headers`'s rule, each token unique and the id of a th of the cell's own table, is
     // `src/qti/overlay-queries/html.ts`'s, `HeaderToken`'s key and `CellToken`'s containment in
     // `TableHeader`, over the tokens `HeaderToken` splits from the attribute's lexical form; the
     // grammar reads no reference on them.
@@ -350,8 +352,9 @@ const printfSpecifiers = (value: string): readonly boolean[] => {
 
 /**
  * Whether a value is a printf format string over the information model's conversion codes (§2.3.4):
- * every specifier it writes is well-formed ({@link printfSpecifiers}), however many it writes,
- * none included (spec reading 161 sets aside reading 132's one).
+ * every specifier it writes is well-formed ({@link printfSpecifiers}), however many it writes, none
+ * included (spec reading `format-conversion-count` sets aside reading `printed-variable-format`'s
+ * one).
  *
  * @param value - The value.
  * @returns Whether it is a format.
@@ -883,11 +886,11 @@ const spaced = [" 1", "1 ", "\t1\n"] as const;
 
 describe("The spec readings", () => {
   it("read 7: a typed QTI value a string-typed attribute carries is exact, its outer whitespace kept, and one the XSD types xs:double is collapsed, as the XSD reads it", () => {
-    // Oracle: reading 7 as amended (docs/spec-readings.md): map-key, the two tables'
+    // Oracle: reading `typed-value-whitespace` as amended (docs/spec-readings.md): map-key, the two tables'
     // default-value and an interpolation entry's target-value are string-typed and exact; the
     // xs:double typed-value attributes read as XML Schema Part 2 §4.3.6 reads xs:double,
     // whitespace collapsed.
-    const listed = specReadings.filter(({ reading }) => reading === 7);
+    const listed = specReadings.filter(({ reading }) => reading === "typed-value-whitespace");
     assert.isAbove(listed.length, 0);
     for (const reading of listed) {
       for (const kind of Option.getOrElse(reading.kinds, () => [])) {
@@ -994,8 +997,8 @@ describe("The spec readings", () => {
   });
 
   it("read 18 and 92: an order, graphic-order or position object interaction's min-choices is at least 1, every other kind's at least 0", () => {
-    // Reading 18: "If specified, min-choices must be 1 or greater" of the order interactions
-    // (§5.97.2, §5.61.1); reading 92: the same sentence of the position object (§5.107.2).
+    // Reading `order-min-choices`: "If specified, min-choices must be 1 or greater" of the order interactions
+    // (§5.97.2, §5.61.1); reading `binding-and-count-sentences`: the same sentence of the position object (§5.107.2).
     const floored = new Set([
       "qti-order-interaction",
       "qti-graphic-order-interaction",
@@ -1155,7 +1158,7 @@ describe("The spec readings", () => {
 
   it("read 120: a qti-index's n is at least 1 where it is a number, any NCName otherwise", () => {
     // Information model §5.72, Index: "'n' must be a positive integer"; the XSD's xs:int member
-    // admits 0 and negatives, and reading 46 keeps no larger range for it.
+    // admits 0 and negatives, and reading `count-range` keeps no larger range for it.
     const n = Option.getOrThrow(domainAt("qti-index", "n"));
 
     for (const value of ["1", "+1", "01", " 2 ", "2147483647", "N", "i", "INDEX_1"]) {
@@ -1183,7 +1186,7 @@ describe("The spec readings", () => {
       read.filter(({ name }) => name === "dir").map((declared) => declared.default),
       [Option.none()],
     );
-    assert.deepStrictEqual(readingUses, [{ kind: "bdo", name: "dir", reading: 123 }]);
+    assert.deepStrictEqual(readingUses, [{ kind: "bdo", name: "dir", reading: "bdo-dir" }]);
 
     const dir = Option.getOrThrow(domainAt("bdo", "dir"));
     const span = Option.getOrThrow(domainAt("span", "dir"));
@@ -1285,8 +1288,8 @@ describe("The spec readings", () => {
   it("read 132 and 161: a printed variable's format is a printf format string over the listed codes, of any number of conversions, against an independent recogniser on every string of one to four pieces", () => {
     // Information model §2.3.4: each conversion specifier is "%", flags of "#", "0", "-", " " and
     // "+", an optional width, an optional precision ("." and zero or more digits), and one of E, e,
-    // f, G, g, r, R, i, o, X or x; the rest of a C format string is text and "%%". Reading 161 sets
-    // aside reading 132's one specifier: QTI bans no second conversion (PR #46, comment
+    // f, G, g, r, R, i, o, X or x; the rest of a C format string is text and "%%". Reading `format-conversion-count` sets
+    // aside reading `printed-variable-format`'s one specifier: QTI bans no second conversion (PR #46, comment
     // 6701102861), so a format holds any number, none included, and is stored as written.
     // Oracle: `isPrintfFormat`, a left-to-right walk of the string that reads each specifier, not
     // the pattern. Bound: every string of one to four pieces (30,940), which reaches each count of
@@ -1338,8 +1341,8 @@ describe("The spec readings", () => {
   it.effect(
     "read 161, searched: generated formats of any number of specifiers, swarm-weighted over five kinds of piece, judged as the independent recogniser judges them, each count of specifiers reached well-formed and malformed",
     (ctx) =>
-      // Reading 161 (PR #46, comment 6701102861): a format with two or more conversions is
-      // accepted and stored as written; reading 132's codes still judge each one. The search must
+      // Reading `format-conversion-count` (PR #46, comment 6701102861): a format with two or more conversions is
+      // accepted and stored as written; reading `printed-variable-format`'s codes still judge each one. The search must
       // reach each count, none, one, two and several, with every specifier well-formed and with
       // one malformed (`printfNotes`), so a domain that refuses a second conversion, or admits a
       // malformed one beside a well-formed one, fails it.
@@ -1422,7 +1425,7 @@ describe("The spec readings", () => {
   it("read 9: a source carries no role, and it is the only declaration the readings drop", () => {
     // ASI binding §5.3.1, RULE ARIA ROLE 1a: "The 'source' tag must not have an ARIA role
     // attribute", where the XSD declares it; an `xi:include`'s `xpointer`, which the XSD declares,
-    // is kept (reading 85). Oracle: the leaf's declarations, every one, against those
+    // is kept (reading `inclusion-cycles`). Oracle: the leaf's declarations, every one, against those
     // `readDeclarations` keeps.
     const kept = new Set(
       readDeclarations(attributeDeclarations).map(({ kind, name }) => `${kind} ${name}`),
@@ -1440,7 +1443,7 @@ describe("The spec readings", () => {
     "read 9: the composed grammar admits no role on a source, under its kind, any governor or any open class but data-*",
     () =>
       // Oracle: the composed grammar's rows themselves, every governor's and every open class's,
-      // against the rule; spec reading 90 leaves `source`, which the Schematron's extension rules
+      // against the rule; spec reading `extension-attribute-lists` leaves `source`, which the Schematron's extension rules
       // cover, the `data-*` class alone, so a `role` there is no name it admits.
       Effect.gen(function* sourceHasNoRole() {
         const { attributes } = yield* Effect.fromResult(composed());
@@ -1718,14 +1721,24 @@ const identityOf = (domain: Domain): Option.Option<string> => {
 };
 
 /**
- * The spec readings that apply to a kind's attribute, by number: those naming the attribute on
+ * Order two texts by code point.
+ *
+ * @param left - The one.
+ * @param right - The other.
+ * @returns Negative, zero or positive.
+ */
+const codePointOrder = (left: string, right: string): number =>
+  left < right ? -1 : Number(left > right);
+
+/**
+ * The spec readings that apply to a kind's attribute, by slug: those naming the attribute on
  * every kind that declares it, or on this kind.
  *
  * @param kind - The kind.
  * @param name - The attribute.
- * @returns The readings' numbers, ascending.
+ * @returns The readings' slugs, in code-point order.
  */
-const readingNumbersOf = (kind: string, name: string): readonly number[] =>
+const readingSlugsOf = (kind: string, name: string): readonly string[] =>
   [
     ...new Set(
       specReadings
@@ -1736,19 +1749,24 @@ const readingNumbersOf = (kind: string, name: string): readonly number[] =>
         )
         .map(({ reading }) => reading),
     ),
-  ].toSorted((left, right) => left - right);
+  ].toSorted(codePointOrder);
 
 /**
- * The readings a domain's handle names: the numbers in its ` (reading …)` part, none without one.
+ * The readings a domain's handle names: the slugs of its ` (…)` part, none without one.
  *
  * @param handle - The handle.
- * @returns The numbers, ascending.
+ * @returns The slugs, in code-point order.
  */
-const readingsNamed = (handle: string): readonly number[] =>
-  Option.match(Option.fromNullishOr(/ \(reading (?<numbers>[\d, ]+)\)/u.exec(handle)?.groups), {
-    onNone: () => [],
-    onSome: ({ numbers = "" }) => numbers.split(", ").map(Number),
-  }).toSorted((left, right) => left - right);
+const readingsNamed = (handle: string): readonly string[] =>
+  Option.match(
+    Option.fromNullishOr(
+      / \((?<slugs>[a-z][a-z0-9-]*(?:, [a-z][a-z0-9-]*)*)\)/u.exec(handle)?.groups,
+    ),
+    {
+      onNone: () => [],
+      onSome: ({ slugs = "" }) => slugs.split(", "),
+    },
+  ).toSorted(codePointOrder);
 
 describe("The value domains' names", () => {
   it("name the spec readings of an attribute each was compiled for, and only those, every domain of the leaf", () => {
@@ -1757,14 +1775,14 @@ describe("The value domains' names", () => {
     // are exactly those that apply to some attribute it is the domain of, and a handle naming none
     // is some unread attribute's or text's domain.
     const readingsOfDomain = new Map<string, Set<string>>();
-    const add = (domain: string, readings: readonly number[]) => {
+    const add = (domain: string, readings: readonly string[]) => {
       readingsOfDomain.set(
         domain,
         (readingsOfDomain.get(domain) ?? new Set<string>()).add(readings.join(", ")),
       );
     };
     for (const { domain, kind, name } of leafGrammar.admission.rows) {
-      add(domain, readingNumbersOf(kind, name));
+      add(domain, readingSlugsOf(kind, name));
     }
 
     for (const { domain } of leafGrammar.text.rows) {
@@ -1837,7 +1855,7 @@ describe("The attribute grammar's structure", () => {
 
   it("derives each domain's identity from the built-in its type restricts, and from nothing else", () => {
     for (const declared of attributeDeclarations) {
-      // Reading 2 reads MathML's `xref` as other than its type, an IDREF.
+      // Reading `mathml-validity` reads MathML's `xref` as other than its type, an IDREF.
       if (!(declared.kind.startsWith("m:") && declared.name === "xref")) {
         assert.deepStrictEqual(
           Option.getOrThrow(domainAt(declared.kind, declared.name)).identity,
@@ -2006,9 +2024,9 @@ describe("The XSD's attribute uses", () => {
               }
             }
 
-            // Spec reading 10: the XSD's `aria-keyshorts` alone, no second spelling beside it;
-            // spec reading 9: a `source` carries no `role` (the Schematron's RULE ARIA ROLE 1a);
-            // spec reading 123: a `bdo` carries `dir` (§5.11).
+            // Spec reading `aria-keyshorts`: the XSD's `aria-keyshorts` alone, no second spelling beside it;
+            // spec reading `schematron-intent`: a `source` carries no `role` (the Schematron's RULE ARIA ROLE 1a);
+            // spec reading `bdo-dir`: a `bdo` carries `dir` (§5.11).
             if (kind === "source") {
               expected.delete("role");
             }
@@ -2070,7 +2088,7 @@ describe("The document layer", () => {
       Effect.gen(function* layerFollowsTheWildcards() {
         const { attributes, kinds } = yield* Effect.fromResult(composed());
         const byHandle = new Map(attributes.domains.map((domain) => [domain.handle, domain]));
-        // Spec reading 90: on an element the Schematron's extension rules cover, an `xml:` name
+        // Spec reading `extension-attribute-lists`: on an element the Schematron's extension rules cover, an `xml:` name
         // the kind does not declare is no `data-` extension, so it is refused there; but on
         // `qti-custom-interaction`, whose `extension` characteristic is a `NamespaceLax`
         // (information model §5.36.1), it is one of that characteristic's.
@@ -2090,7 +2108,7 @@ describe("The document layer", () => {
           ({ namespace }) => namespace !== "##local",
         )) {
           for (const global of xmlGlobals) {
-            // XML Schema 1.0 Part 1 §3.4.4 clause 5.2 (spec reading 109): a custom interaction
+            // XML Schema 1.0 Part 1 §3.4.4 clause 5.2 (spec reading `wildcard-xml-id`): a custom interaction
             // declares an ID-typed `id`, so its `##other` wildcard admits no wild `xml:id`.
             if (wildcard.kind === "qti-custom-interaction" && global.name === "xml:id") {
               continue;
@@ -2105,7 +2123,7 @@ describe("The document layer", () => {
               refused += 1;
               if (Option.isSome(row)) {
                 missing.push(
-                  `${wildcard.kind}@${global.name} is admitted, though reading 90 refuses it`,
+                  `${wildcard.kind}@${global.name} is admitted, though reading \`extension-attribute-lists\` refuses it`,
                 );
               }
             } else if (Option.isNone(row)) {
@@ -2130,7 +2148,7 @@ describe("The document layer", () => {
         assert.isAbove(checked, 1000);
         assert.isAbove(refused, 0);
         assert.deepStrictEqual(missing, []);
-        // Spec reading 129: XML 1.0 §2.12 makes every xml:lang a BCP 47 tag or empty, under a
+        // Spec reading `language-tags`: XML 1.0 §2.12 makes every xml:lang a BCP 47 tag or empty, under a
         // lax wildcard (LOM's string) and a skip one (MathML's) alike.
         for (const kind of ["lom:string", "m:mi"]) {
           const lang = Option.getOrThrow(attributes.admission.lookup({ kind, name: "xml:lang" }));
@@ -2180,7 +2198,7 @@ describe("The Schematron's ARIA role rules", () => {
     "are what the composed grammar reads, from the ASI XSD's own text: no role on a source, and an h1's role the values the rule's test names, of those the XSD lists",
     () =>
       // Oracle: the pinned XSDs as text, read by regular expressions and no XML reader (spec
-      // reading 9): RULE ARIA ROLE 1a's test, `count(@role)=0` on `//qti:source`, and RULE ARIA
+      // reading `schematron-intent`): RULE ARIA ROLE 1a's test, `count(@role)=0` on `//qti:source`, and RULE ARIA
       // ROLE 1b's, `count(@role)=0 or (count(@role)=1 and (@role='…' or …))` on `//qti:h1`.
       Effect.gen(function* ariaRolesFromTheText() {
         const fs = yield* FileSystem.FileSystem;
