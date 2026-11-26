@@ -286,9 +286,9 @@ type TypedReference = (ExpressionRows["VariableRef"] extends ReadonlyMap<string,
 
 /**
  * A document's rows beside each node's facts and attributes, by its start: its expression rows,
- * each expression and reference typed under the document's own placement, a document in no
- * assembly (spec reading 117), and its declarations' attributes, which a reference resolves its
- * name against.
+ * each expression and reference typed under the document's own placement, a document in no assembly
+ * (spec reading `fragment-placement`), and its declarations' attributes, which a reference resolves
+ * its name against.
  */
 type Rows = Omit<ExpressionRows, "Expression" | "VariableRef"> & {
   readonly attributes: ReadonlyMap<bigint, ReadonlyMap<string, string>>;
@@ -693,7 +693,7 @@ const resolves = (v: Reference, rows: Rows): boolean => {
     case "declared": {
       // A declared variable with no base type, a record, is `unknown`; one with a base type has its
       // declaration's, which `PlacedVariableBase` reads. Its cardinality is its declaration's
-      // image where it has one (spec reading 159); one with none is refused by AL3 or its value
+      // image where it has one (spec reading `binding-by-name`); one with none is refused by AL3 or its value
       // domain alone, since `cardinality` is required and enumerated.
       return (
         declared !== undefined &&
@@ -710,7 +710,7 @@ const resolves = (v: Reference, rows: Rows): boolean => {
       );
     }
     case "read": {
-      // Its type is its one reading's under a test (spec reading 167), which
+      // Its type is its one reading's under a test (spec reading `weighted-test-variables`), which
       // `overlay-queries/readings.ts` states; its name is neither declared nor built in there.
       return testRootSet.has(v.rootKind) && declared === undefined && builtIn === undefined;
     }
@@ -1204,7 +1204,7 @@ describe("import/overlays/expressions.ts, a braced pattern that names no variabl
   );
 });
 
-// The readings of a test's references (spec readings 48 and 88; representation-gaps.md §4).
+// The readings of a test's references (spec readings `dotted-reference` and `numbered-reference`; representation-gaps.md §4).
 
 /**
  * An element of a kind, with its attributes as (name, lexical) pairs and its children.

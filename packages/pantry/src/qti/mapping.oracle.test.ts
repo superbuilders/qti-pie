@@ -1,7 +1,8 @@
 /**
  * The mapping overlays' free tests: the law oracle's mapping laws, which admit a repeated key (spec
- * reading 165) and a typed value written with whitespace its simple type collapses (reading 7), and
- * refuse a typed value no lexical form of its base type spells.
+ * reading `string-map-key-case`) and a typed value written with whitespace its simple type
+ * collapses (reading `typed-value-whitespace`), and refuse a typed value no lexical form of its
+ * base type spells.
  *
  * The views the laws read are `#pantry/qti/attribute-views.db.test.ts`'s.
  */
@@ -80,9 +81,8 @@ describe("qti/mapping.ts, the oracle's mapping laws", () => {
     "admits a repeated key, as written, in another case or as another spelling of one value, and refuses a typed value no lexical form of its base type spells",
     () =>
       // Oracle: the specification as a checker: QTI's XSD holds no `xs:unique` or `xs:key` over a
-      // mapping's entries, and the first entry that matches a value gives it (reading 165), so a
-      // repeat is lawful whatever its base type, its case or its `case-sensitive`; readings 7, 8,
-      // 34 and 45 spell each base type's lexical form.
+      // mapping's entries, and the first entry that matches a value gives it (reading `string-map-key-case`), so a
+      // repeat is lawful whatever its base type, its case or its `case-sensitive`; readings `typed-value-whitespace`, `match-table-target-value`, `boolean-lexical` and `integer-unbounded` spell each base type's lexical form.
       // Bound: each named variant, once.
       Effect.gen(function* oracleVariants() {
         const cases = [
@@ -191,7 +191,7 @@ describe("qti/mapping.ts, a typed map key read collapsed", () => {
     // Oracle: the specification as a checker: XML Schema 1.0 Part 2 §4.3.6, `xs:integer`'s
     // `whiteSpace` is `collapse`, and §3.3.13's lexical space, an optional sign and digits, so a
     // key is an integer exactly where its text, its XML whitespace at either end removed and each
-    // inner run one space, is that (reading 7). Bound: every text of at most 4 characters over
+    // inner run one space, is that (reading `typed-value-whitespace`). Bound: every text of at most 4 characters over
     // 1 - A and space, 341.
     searched(
       ctx,

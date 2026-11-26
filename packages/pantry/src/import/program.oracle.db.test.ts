@@ -351,7 +351,7 @@ const metadataVerdicts: readonly (readonly [FixtureName, readonly string[]])[] =
   ["usage3-padded", []],
   ["usage3-float-padded", []],
   ["usage3-feb-30", ["attribute-lexical"]],
-  // Accepted: its `0.87` under `integer` is outside a record, so untyped text (reading 105).
+  // Accepted: its `0.87` under `integer` is outside a record, so untyped text (reading `usage-statistic-value`).
   ["usage3-integer-float", []],
 ];
 
@@ -420,10 +420,10 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
       ["mapping-point-keys", "POINT", "point", "1 2", "01 +2"],
     ] as const) {
       it.effect(
-        `accepts a ${baseType} mapping keyed ${first} and ${second}, a repeat as written or as the value they name (spec reading 165)`,
+        `accepts a ${baseType} mapping keyed ${first} and ${second}, a repeat as written or as the value they name (spec reading \`string-map-key-case\`)`,
         () =>
           // Oracle: the specification: QTI's XSD holds no `xs:unique` or `xs:key` over a
-          // mapping's entries, and the first entry that matches a value gives it (reading 165),
+          // mapping's entries, and the first entry that matches a value gives it (reading `string-map-key-case`),
           // so a repeated key is a lawful entry, written twice, in another case, or as another
           // spelling of one integer, float, pair or point. Bound: one mapping of each.
           Effect.gen(function* repeatedKeys() {
@@ -440,7 +440,7 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
     }
 
     it.effect(
-      "accepts an item whose digital material, calculator info and printed variable carry labels and whose root names no tool, and refuses it once a paragraph carries one, as the law oracle judges both (label-tool, reading 128)",
+      "accepts an item whose digital material, calculator info and printed variable carry labels and whose root names no tool, and refuses it once a paragraph carries one, as the law oracle judges both (label-tool, reading `label-tool`)",
       () =>
         // Oracle: the law oracle's verdict on the same package (`judge`), and the information
         // model's label characteristics behind both: an ItemFileInfo's label (§5.80.2) and a
@@ -546,7 +546,7 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
       {
         // P2's (resource type, root kind) containment into RootOfType, read from the document's
         // ResourceDocument, the row its resource type is held in (`qti/package.ts` packageLaws,
-        // spec reading 176): of the statements named RootOfType, the one this edit breaks; the
+        // spec reading `document-type-total`): of the statements named RootOfType, the one this edit breaks; the
         // oracle's one breach; and the rule the import names for it, root-type-reverse.
         apply: () =>
           Effect.flatMap(
@@ -848,7 +848,7 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
             (dir) => applyEdited(dir),
           ),
         laws: [keyOn("TrimmedMark", "package", "path", "fragment", "valueDigest")],
-        name: "a startmark naming two marks that collapse to one name (SSML trim mark, reading 3)",
+        name: "a startmark naming two marks that collapse to one name (SSML trim mark, reading `ssml-document-is-fragment`)",
       },
       {
         apply: () =>
@@ -867,7 +867,7 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
             (dir) => applyEdited(dir),
           ),
         laws: [checkNamed("Attribute", "value_domain")],
-        name: "a voice whose languages is und (value domain, reading 42)",
+        name: "a voice whose languages is und (value domain, reading `ssml-voice-languages`)",
       },
     ];
 
@@ -958,8 +958,8 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
     }
 
     for (const { edits, label, verdict } of resourceTypeCases) {
-      it.effect(`holds PostgreSQL to reading 93's verdict on ${label}`, () =>
-        // Oracle: the specification as a checker, spec readings 67 and 93 as the box states them
+      it.effect(`holds PostgreSQL to reading \`resource-href\`'s verdict on ${label}`, () =>
+        // Oracle: the specification as a checker, spec readings `manifest-profile` and `resource-href` as the box states them
         // (`resource-type-cases.ts`), whose verdicts the law oracle gives
         // (`resource-types.oracle.test.ts`): a document has one type, and a resource's type that
         // spells nothing is refused by AL1's value domain alone.

@@ -65,7 +65,7 @@ describe.skipIf(!hasLease)("import/package.packaging.test.ts, on the lease", () 
     );
 
     it.effect(`refuses ${danglingIncludeName} by the law its dangling include breaks`, () =>
-      // Oracle: the specification as a checker, reading 115: an include whose href names no
+      // Oracle: the specification as a checker, reading `include-target`: an include whose href names no
       // document the manifest lists is refused under "Include target", the import's own
       // ChangeSet writing its site with no SiteTarget, never by an engine refusal of a write to
       // a document the change does not insert. dangling-include names a file only a resource's

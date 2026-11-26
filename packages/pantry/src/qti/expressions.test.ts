@@ -79,8 +79,8 @@ describe("qti/expressions.ts, its typing tables", () => {
     }
   });
 
-  it("reads each root's built-in variables from the installed BuiltInVariable, as reading 29 types them", () => {
-    // Oracle: a second statement of the same facts, `builtInTypes` (spec reading 29: an item's
+  it("reads each root's built-in variables from the installed BuiltInVariable, as reading `duration-variable-type` types them", () => {
+    // Oracle: a second statement of the same facts, `builtInTypes` (spec reading `duration-variable-type`: an item's
     // and a response processing template's `duration` a float, a test's and a section's a
     // `duration`; the UP audit's A63), against the installed relation's rows, each declaration
     // code read through `ValueBaseOf` and `ValueCardinalityOf`. Bound: every row of both.
@@ -190,8 +190,8 @@ describe("qti/expressions.ts, its typing tables", () => {
     assert.deepStrictEqual([...unjudgedBaseTypes].toSorted(), ["file", "string"]);
   });
 
-  it("reads reading 34's boolean and reading 45's integer", () => {
-    // Oracle: spec readings 34 (xs:boolean's true, false, 1 and 0, XML Schema Part 2 §3.2.2.1)
+  it("reads reading `boolean-lexical`'s boolean and reading `integer-unbounded`'s integer", () => {
+    // Oracle: spec reading `boolean-lexical` (xs:boolean's true, false, 1 and 0, XML Schema Part 2 §3.2.2.1)
     // and 45 (no bound on an integer).
     assert.deepStrictEqual(
       ["true", "false", " true ", "1", "0", " 0 ", "TRUE", "2", "yes"].map((form) =>
