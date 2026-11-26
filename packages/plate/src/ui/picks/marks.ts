@@ -10,7 +10,7 @@
  *
  * @module
  */
-import { writeValue } from "#plate/model/lexical.ts";
+import { writeValue } from "@qti-pie/processing";
 import { valuesMarked } from "#plate/ui/item/interactions/marks.ts";
 import type { AnswerMark, Marking } from "#plate/ui/item/interactions/marks.ts";
 import type { Words } from "#plate/ui/item/interactions/words.tsx";

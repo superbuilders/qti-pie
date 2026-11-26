@@ -9,7 +9,7 @@
  *
  * @module
  */
-import type { Null, Single } from "@qti-pie/processing";
+import type { LexicalRead, Null, Single } from "@qti-pie/processing";
 import type { Option } from "effect";
 import type { SourceAttribute, SourceElement } from "#plate/document/source.ts";
 import {
@@ -41,7 +41,6 @@ import {
   xsInt,
 } from "#plate/model/attributes.ts";
 import type { ModelWalk } from "#plate/model/attributes.ts";
-import type { LexicalRead } from "#plate/model/lexical.ts";
 
 /**
  * A reader of `#plate/model/attributes.ts` with its model walk bound: the same arguments but the

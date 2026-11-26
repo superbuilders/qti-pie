@@ -25,9 +25,8 @@
  * @see https://www.imsglobal.org/spec/qti/v3p0/info#Derived_PrintedVariable
  */
 import { Option, pipe } from "effect";
-import type { Single, Value } from "@qti-pie/processing";
-import { writeValue } from "#plate/model/lexical.ts";
-import type { Writable } from "#plate/model/lexical.ts";
+import { writeValue } from "@qti-pie/processing";
+import type { Single, Value, Writable } from "@qti-pie/processing";
 import { singleAt, writable } from "#plate/model/values.ts";
 import type { DeliveredBaseType } from "#plate/model/values.ts";
 
