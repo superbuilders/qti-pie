@@ -6,7 +6,7 @@
  *
  * @module
  */
-import { recordOf } from "@qti-pie/processing";
+import { readValue, recordOf } from "@qti-pie/processing";
 import type {
   ContainerCardinality,
   Null,
@@ -57,7 +57,6 @@ import type {
   TemplateDeclaration,
   UnheldDeclaration,
 } from "#plate/model/item.ts";
-import { readValue } from "#plate/model/lexical.ts";
 import {
   deliveredBaseTypes,
   fromSingles,

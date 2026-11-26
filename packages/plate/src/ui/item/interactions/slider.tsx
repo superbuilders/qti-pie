@@ -14,7 +14,7 @@ import { Array as Arr, Option } from "effect";
 import type { ReactNode } from "react";
 import { message, messageText } from "#plate/messages.ts";
 import type { Locale } from "#plate/messages.ts";
-import { writeValue } from "#plate/model/lexical.ts";
+import { writeValue } from "@qti-pie/processing";
 import type { PayloadOf } from "#plate/model/interactions.ts";
 import type { Paired } from "#plate/payload.ts";
 import { flag } from "#plate/ui/attributes.ts";

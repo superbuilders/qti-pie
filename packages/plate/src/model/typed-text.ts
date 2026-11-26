@@ -29,10 +29,8 @@ import {
 import type { Typed } from "#plate/held.ts";
 import { compileLanguage, languageOf, matches, prefixesOf } from "#plate/model/regex.ts";
 import type { Language, Matcher } from "#plate/model/regex.ts";
-import { nullOf, recordOf, single, textValue } from "@qti-pie/processing";
-import type { Null, RecordField, RecordValue, Single, Value } from "@qti-pie/processing";
-import { readValue, writeValue } from "#plate/model/lexical.ts";
-import type { Writable } from "#plate/model/lexical.ts";
+import { nullOf, readValue, recordOf, single, textValue, writeValue } from "@qti-pie/processing";
+import type { Null, RecordField, RecordValue, Single, Value, Writable } from "@qti-pie/processing";
 import { fromSingles, isXmlText, trimXmlSpace } from "#plate/model/values.ts";
 import type { Declared, RecordDeclared } from "#plate/model/values.ts";
 

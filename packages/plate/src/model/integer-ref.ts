@@ -5,7 +5,7 @@
  *
  * @module
  */
-import { readValue } from "#plate/model/lexical.ts";
+import { readValue } from "@qti-pie/processing";
 import { trimXmlSpace } from "#plate/model/values.ts";
 
 /**

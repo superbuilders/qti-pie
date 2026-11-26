@@ -6,7 +6,7 @@
  * being read, and no reader returns it.
  *
  * It is a leaf of the model. Its imports are only `#plate/document/source.ts`, ^ *
- * `#plate/model/values.ts`, `#plate/model/lexical.ts`, `@qti-pie/processing` and `effect`, and it
+ * `#plate/model/values.ts`, `@qti-pie/processing` and `effect`, and it
  * imports nothing from `item.ts`, so the item model and each expression family's reader
  * value-import it without a cycle.
  *
@@ -16,9 +16,8 @@ import { Array as Arr, Data, Option } from "effect";
 import { attributePath, qtiNamespace, xmlNamespace } from "#plate/document/source.ts";
 import type { SourceAttribute, SourceDocument, SourceElement } from "#plate/document/source.ts";
 import type { BodyAttribute } from "#plate/model/item.ts";
-import type { Null, Single } from "@qti-pie/processing";
-import { readValue } from "#plate/model/lexical.ts";
-import type { LexicalRead } from "#plate/model/lexical.ts";
+import { readValue } from "@qti-pie/processing";
+import type { LexicalRead, Null, Single } from "@qti-pie/processing";
 import { trimXmlSpace } from "#plate/model/values.ts";
 
 /**

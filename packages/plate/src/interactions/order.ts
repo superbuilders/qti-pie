@@ -44,7 +44,7 @@ import type {
   ReferencingChoice,
   SimpleChoice,
 } from "#plate/model/item.ts";
-import { writeValue } from "#plate/model/lexical.ts";
+import { writeValue } from "@qti-pie/processing";
 import type { Declared } from "#plate/model/values.ts";
 
 /**

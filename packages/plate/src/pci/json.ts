@@ -53,7 +53,15 @@
  */
 import { isNcName } from "@qti-pie/crust/text.ts";
 import { Option, Result } from "effect";
-import { isText, nullOf, recordOf, single, textValue } from "@qti-pie/processing";
+import {
+  isText,
+  nullOf,
+  readValue,
+  recordOf,
+  single,
+  textValue,
+  writeValue,
+} from "@qti-pie/processing";
 import type {
   ContainerCardinality,
   Null,
@@ -62,9 +70,8 @@ import type {
   Single,
   Text,
   Value,
+  Writable,
 } from "@qti-pie/processing";
-import { readValue, writeValue } from "#plate/model/lexical.ts";
-import type { Writable } from "#plate/model/lexical.ts";
 import {
   deliveredBaseTypes,
   fromSingles,

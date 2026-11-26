@@ -39,7 +39,7 @@ import type {
 } from "#plate/model/item.ts";
 import { shadeOf } from "#plate/interactions/plot-roles.ts";
 import type { ShadeDirection } from "#plate/interactions/plot-roles.ts";
-import { writeValue } from "#plate/model/lexical.ts";
+import { writeValue } from "@qti-pie/processing";
 import type { Declared } from "#plate/model/values.ts";
 import { presentedOrder } from "#plate/shuffle.ts";
 

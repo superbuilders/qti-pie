@@ -24,7 +24,7 @@ import {
 import type { ModelWalk } from "#plate/model/attributes.ts";
 import type { RecordDeclaration, UnsupportedFeature } from "#plate/model/item.ts";
 import { compile } from "#plate/model/regex.ts";
-import { readValue } from "#plate/model/lexical.ts";
+import { readValue } from "@qti-pie/processing";
 import { modelled } from "#plate/vocabulary.ts";
 import type { Condition, FeatureRule } from "#plate/vocabulary.ts";
 

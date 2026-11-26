@@ -8,8 +8,14 @@
  * @module
  */
 import { baseTypes, container, nullOf, single, singlesOf } from "@qti-pie/processing";
-import type { BaseType, Container, ContainerCardinality, Single, Value } from "@qti-pie/processing";
-import type { Writable } from "#plate/model/lexical.ts";
+import type {
+  BaseType,
+  Container,
+  ContainerCardinality,
+  Single,
+  Value,
+  Writable,
+} from "@qti-pie/processing";
 import { Option } from "effect";
 
 /**

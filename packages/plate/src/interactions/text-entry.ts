@@ -26,8 +26,8 @@ import type {
   ReaderKit,
 } from "#plate/interactions/contract.ts";
 import type { TypedDeclared } from "#plate/model/typed-text.ts";
-import { writeValue } from "#plate/model/lexical.ts";
-import type { Writable } from "#plate/model/lexical.ts";
+import { writeValue } from "@qti-pie/processing";
+import type { Writable } from "@qti-pie/processing";
 import type { DeliveredBaseType } from "#plate/model/values.ts";
 import type { Cardinality } from "#plate/vocabulary.ts";
 

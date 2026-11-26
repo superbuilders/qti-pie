@@ -16,7 +16,7 @@
 import { Array as Arr, Option } from "effect";
 import type { ReactNode } from "react";
 import type { Locale } from "#plate/messages.ts";
-import { writeValue } from "#plate/model/lexical.ts";
+import { writeValue } from "@qti-pie/processing";
 import type { Paired } from "#plate/payload.ts";
 import { InlineChoice } from "#plate/ui/inline-choice/inline-choice.tsx";
 import type { TriggerName } from "#plate/ui/inline-choice/inline-choice.tsx";
