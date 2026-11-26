@@ -67,6 +67,7 @@ export interface ResourceTypeCase {
     | { readonly verdict: "accepted" }
     | { readonly rule: "attribute-lexical" | "entry-kind"; readonly verdict: "refused" };
 }
+
 /**
  * How many document types a case's resources name: one, two, or one beside a type that spells
  * nothing.
@@ -191,11 +192,11 @@ const writtenOf = (
 /**
  * Judge a case's package by the readings, from its listed resources alone: a resource whose type
  * spells no handle names no type, so AL1's value domain refuses its `type` (`attribute-lexical`,
- * reading 67); a path two resources name under two types is refused under Document entry
- * (`entry-kind`) alone, a rule over the typed hrefs (the query `TypedPath`), which the host's judge
- * leaves to the database, since a document has the one type its root bears out (reading 162),
- * whichever resource is listed first; every other package is accepted. Each spelled resource names
- * its (path, type) pair.
+ * reading `manifest-profile`); a path two resources name under two types is refused under Document
+ * entry (`entry-kind`) alone, a rule over the typed hrefs (the query `TypedPath`), which the host's
+ * judge leaves to the database, since a document has the one type its root bears out (reading
+ * `path-document-type`), whichever resource is listed first; every other package is accepted. Each
+ * spelled resource names its (path, type) pair.
  *
  * @param label - The case's name.
  * @param written - The case's package.
@@ -232,8 +233,8 @@ const judgedCase = (label: string, { edits, listed }: Written): ResourceTypeCase
 /**
  * The box's cases: every count of types by every count of paths, and one path under two types with
  * the stimulus listed first too, seven in all, each judged by {@link judgedCase}. The document is
- * typed by the listing its item root bears out in either order (reading 162), so the verdict never
- * turns on the order the resources are listed in.
+ * typed by the listing its item root bears out in either order (reading `path-document-type`), so
+ * the verdict never turns on the order the resources are listed in.
  */
 export const resourceTypeCases: readonly ResourceTypeCase[] = TYPE_COUNTS.flatMap((types) =>
   PATH_COUNTS.flatMap((paths) =>
