@@ -46,17 +46,8 @@ import {
 import { actionsOf } from "@qti-pie/plan-budget/served.ts";
 import { ConfigProvider, Effect, FileSystem, Option, Schema } from "effect";
 import type { QueryResultRow } from "pg";
-import {
-  resultDatabaseOf,
-  resultMigrations,
-  resultSettingsOf,
-} from "#ledger/test/result-database.ts";
-import { lease, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
-
-/**
- * The file's copy of the result database (`#ledger/test/result-suite.ts` ResultFile).
- */
-const file = "member_reads";
+import { resultMigrations, resultSettingsOf } from "#ledger/test/result-database.ts";
+import { lease, resultCopyOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 
 /**
  * This run's children, so a replay of the file meets no sitting of an earlier run.
@@ -134,7 +125,7 @@ const sessionsStatement = (): string => {
  */
 const sessionsRows = (child: string) =>
   Effect.acquireUseRelease(
-    migrationClientOf(`${resultDatabaseOf(Option.getOrThrow(lease))}_${file}`).pipe(
+    migrationClientOf(resultCopyOf(import.meta)).pipe(
       Effect.provide(
         ConfigProvider.layer(
           ConfigProvider.fromUnknown(resultSettingsOf(process.env, Option.getOrThrow(lease))),
@@ -207,7 +198,7 @@ const measuredSitting = (test: string) =>
   });
 
 describe.skipIf(Option.isNone(lease))("a sitting's reads of its members, by key", () => {
-  layer(suiteLayerOf(file), { excludeTestServices: true })(
+  layer(suiteLayerOf(import.meta), { excludeTestServices: true })(
     "the read of a child's item sessions costs each session one probe of its member's control",
     (it) => {
       it.effect("reads a session of a 210-member drill in no more rows than one of 20", () =>

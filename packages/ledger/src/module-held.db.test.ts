@@ -751,7 +751,7 @@ const situations = ["accepted and routed", "refused"] as const;
 type Situation = (typeof situations)[number];
 
 describe.skipIf(Option.isNone(lease))("Module held, on the lease's result database", () => {
-  layer(suiteLayerOf("module_held"), { excludeTestServices: true })(
+  layer(suiteLayerOf(import.meta), { excludeTestServices: true })(
     "a PCI's modules are files of its own package the delivery serves",
     (it) => {
       it.effect(

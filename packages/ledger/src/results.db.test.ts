@@ -6456,7 +6456,7 @@ const holdOutcomeBounds = (
 describe.skipIf(Option.isNone(lease))(
   "an AI-graded essay's result relations, a templated item's take and an adaptive item's attempts, on the runner's database",
   () => {
-    layer(movedSuiteLayer.pipe(Layer.provideMerge(suiteLayerOf("results"))), {
+    layer(movedSuiteLayer.pipe(Layer.provideMerge(suiteLayerOf(import.meta))), {
       excludeTestServices: true,
       timeout: "300 seconds",
     })(
