@@ -1,11 +1,12 @@
   /**
-   * The taken sessions: the call's `takenSessions` relation parameter, of SessionSeed's heading,
+   * The taken sessions: the call's `takenSessions` relation parameter, of SessionSeed's heading
+   * (`#ledger/sitting-queries.ts` takenSessionHeading),
    * which a program binds once, to the item sessions it takes in the same stratum, each by its key
    * with the seed its template and response processing draw under: an item stage's one session (the
    * app's decideStage), a test's one per member (qti-pie's take). Every read of a stratum sees the
    * state before it, so the take reads its sessions from the parameter, never from what it writes.
    */
-  const gradedSitting = fields.SessionSeed;
+  const gradedSitting = takenSessionHeading;
   type GradedSession = typeof gradedSitting;
 
   /**

@@ -74,20 +74,25 @@ export const AttemptStatus = closed.unordered("AttemptStatus", [
  * @returns The query.
  */
 export const pendingApplicationsOf = (ledger: LedgerLevel) => {
-  const { ApplicationDemand, ItemSession, OperatorEvaluation, ProcessedAttempt } = ledger.relations;
+  const { ApplicationDemand, OperatorEvaluation, ProcessedAttempt } = ledger.relations;
 
   return query(ledger).rule((r) => {
-    const { child, package: pkg, path, n, at, operator } = v(ApplicationDemand, "pendingDemand");
-    const { stage } = v(ItemSession, "pendingSession");
+    const {
+      child,
+      package: pkg,
+      path,
+      stage,
+      at,
+      operator,
+    } = v(ApplicationDemand, "pendingDemand");
 
     return r
-      .match(ApplicationDemand, { at, child, n, operator, package: pkg, path })
-      .match(ItemSession, { child, n, package: pkg, path, stage })
+      .match(ApplicationDemand, { at, child, operator, package: pkg, path, stage })
       .where(
-        r.not(ProcessedAttempt, { at, child, n, package: pkg, path }),
-        r.not(OperatorEvaluation, { at, child, n, operator, package: pkg, path }),
+        r.not(ProcessedAttempt, { at, child, package: pkg, path, stage }),
+        r.not(OperatorEvaluation, { at, child, operator, package: pkg, path, stage }),
       )
-      .find({ at, child, n, operator, package: pkg, path, stage });
+      .find({ at, child, operator, package: pkg, path, stage });
   });
 };
 
@@ -96,9 +101,9 @@ export const pendingApplicationsOf = (ledger: LedgerLevel) => {
  * attempt's row carries its item session's `stage`, a dependent attribute of its key, so a reader
  * of a sitting's attempts matches it there.
  *
- * - **PendingApplication** `(child, package, path, n, at, operator) → stage`:
+ * - **PendingApplication** `(child, stage, package, path, at, operator)`:
  *   {@link pendingApplicationsOf}.
- * - **ItemSessionStatus** `(child, package, path, n, at) → stage, status`: each attempt's status,
+ * - **ItemSessionStatus** `(child, stage, package, path, at) → status`: each attempt's status,
  *   exactly one.
  * - **LatestAttempt** `(child, package, path, n) → stage, at`: each item session's latest attempt,
  *   processed or not, the one its review shows.
@@ -121,15 +126,8 @@ export const resultRelationsOf = (
   ledger: LedgerLevel,
   assertions: Pick<ReturnType<typeof assertionViewsOf>, "pendingExternalScorings">,
 ) => {
-  const {
-    Attempt,
-    ItemSession,
-    ProcessedAttempt,
-    SittingFinal,
-    TestEnd,
-    TestOutcomeRun,
-    TestSession,
-  } = ledger.relations;
+  const { Attempt, ProcessedAttempt, SittingFinal, TestEnd, TestOutcomeRun, TestSession } =
+    ledger.relations;
   const { pendingExternalScorings } = assertions;
 
   const PendingApplication = derived("PendingApplication", pendingApplicationsOf(ledger));
@@ -140,14 +138,12 @@ export const resultRelationsOf = (
    * session's stage.
    */
   const unprocessedAttempts = query(ledger).rule((r) => {
-    const { child, package: pkg, path, n, at } = v(Attempt, "unprocessed");
-    const { stage } = v(ItemSession, "unprocessedSession");
+    const { child, package: pkg, path, stage, at } = v(Attempt, "unprocessed");
 
     return r
-      .match(Attempt, { at, child, n, package: pkg, path })
-      .match(ItemSession, { child, n, package: pkg, path, stage })
-      .where(r.not(ProcessedAttempt, { at, child, n, package: pkg, path }))
-      .find({ at, child, n, package: pkg, path, stage });
+      .match(Attempt, { at, child, package: pkg, path, stage })
+      .where(r.not(ProcessedAttempt, { at, child, package: pkg, path, stage }))
+      .find({ at, child, package: pkg, path, stage });
   });
 
   /**
@@ -165,13 +161,11 @@ export const resultRelationsOf = (
   const LatestAttempt = derived(
     "LatestAttempt",
     query(ledger).rule((r) => {
-      const { child, package: pkg, path, n, at } = v(Attempt, "latest");
-      const { stage } = v(ItemSession, "latestSession");
+      const { child, package: pkg, path, stage, at } = v(Attempt, "latest");
 
       return r
-        .match(Attempt, { at, child, n, package: pkg, path })
-        .match(ItemSession, { child, n, package: pkg, path, stage })
-        .find({ at: r.max(at), child, n, package: pkg, path, stage });
+        .match(Attempt, { at, child, package: pkg, path, stage })
+        .find({ at: r.max(at), child, package: pkg, path, stage });
     }),
   );
 
@@ -180,14 +174,12 @@ export const resultRelationsOf = (
    * session's stage.
    */
   const unscoredAttempts = query(ledger).rule((r) => {
-    const { child, package: pkg, path, n, at } = v(ProcessedAttempt, "unscored");
-    const { stage } = v(ItemSession, "unscoredSession");
+    const { child, package: pkg, path, stage, at } = v(ProcessedAttempt, "unscored");
 
     return r
-      .match(ProcessedAttempt, { at, child, n, package: pkg, path })
-      .match(ItemSession, { child, n, package: pkg, path, stage })
-      .match(pendingExternalScorings, { at, child, n, package: pkg, path })
-      .find({ at, child, n, package: pkg, path, stage });
+      .match(ProcessedAttempt, { at, child, package: pkg, path, stage })
+      .match(pendingExternalScorings, { at, child, package: pkg, path, stage })
+      .find({ at, child, package: pkg, path, stage });
   });
 
   /**
@@ -201,12 +193,11 @@ export const resultRelationsOf = (
     "ItemSessionStatus",
     query(ledger)
       .rule((r) => {
-        const { child, package: pkg, path, n, at, stage } = v(unprocessedAttempts, "unprocessed");
+        const { child, package: pkg, path, at, stage } = v(unprocessedAttempts, "unprocessed");
 
-        return r.match(unprocessedAttempts, { at, child, n, package: pkg, path, stage }).find({
+        return r.match(unprocessedAttempts, { at, child, package: pkg, path, stage }).find({
           at,
           child,
-          n,
           package: pkg,
           path,
           stage,
@@ -214,12 +205,11 @@ export const resultRelationsOf = (
         });
       })
       .rule((r) => {
-        const { child, package: pkg, path, n, at, stage } = v(unscoredAttempts, "unscored");
+        const { child, package: pkg, path, at, stage } = v(unscoredAttempts, "unscored");
 
-        return r.match(unscoredAttempts, { at, child, n, package: pkg, path, stage }).find({
+        return r.match(unscoredAttempts, { at, child, package: pkg, path, stage }).find({
           at,
           child,
-          n,
           package: pkg,
           path,
           stage,
@@ -227,14 +217,12 @@ export const resultRelationsOf = (
         });
       })
       .rule((r) => {
-        const { child, package: pkg, path, n, at } = v(ProcessedAttempt, "final");
-        const { stage } = v(ItemSession, "finalSession");
+        const { child, package: pkg, path, stage, at } = v(ProcessedAttempt, "final");
 
         return r
-          .match(ProcessedAttempt, { at, child, n, package: pkg, path })
-          .match(ItemSession, { child, n, package: pkg, path, stage })
-          .where(r.not(pendingExternalScorings, { at, child, n, package: pkg, path }))
-          .find({ at, child, n, package: pkg, path, stage, status: AttemptStatus.handle("final") });
+          .match(ProcessedAttempt, { at, child, package: pkg, path, stage })
+          .where(r.not(pendingExternalScorings, { at, child, package: pkg, path, stage }))
+          .find({ at, child, package: pkg, path, stage, status: AttemptStatus.handle("final") });
       }),
   );
 

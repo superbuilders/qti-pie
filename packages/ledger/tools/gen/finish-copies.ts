@@ -14,7 +14,7 @@
  * another: so `generate` imports the level when it runs, after their generators (`reads`), never
  * statically, which would load them before any generator runs.
  */
-import type { LedgerLevel } from "#ledger/delivery.ts";
+import type { StoredLevel } from "#ledger/delivery.ts";
 import type { Generator } from "#tools/gen/generator.ts";
 
 /**
@@ -43,7 +43,7 @@ interface Sidecar {
 /**
  * The Ledger level's snapshot sidecars, in the order it declares them.
  */
-const sidecarsOf = (ledger: LedgerLevel): readonly Sidecar[] => {
+const sidecarsOf = (ledger: StoredLevel): readonly Sidecar[] => {
   const snapshotKey: readonly string[] = ledger.relations.Save.primaryKey;
 
   return Object.values(ledger.relations).flatMap((relation) =>
@@ -77,15 +77,15 @@ const objectOf = (fields: readonly string[]): string =>
  * which the attempt's insert stamps anew.
  */
 const insertOf = ({ name, values }: Sidecar): string => {
-  const key = ["child", "n", "package", "path"];
+  const key = ["child", "package", "path", "stage"];
 
   return `.insert(${name}, query(delivery).rule((r) => {
     const savedAt = closingSaves.bind({ sittings: r.relation("sittings", sittingHeading) });
-    const { at, child, package: pkg, path, n } = v(savedAt, "closingSave");
+    const { at, child, package: pkg, path, stage } = v(savedAt, "closingSave");
     const { ${values.join(", ")} } = v(${name}, "saved");
 
     return r
-      .match(savedAt, { at, child, n, package: pkg, path })
+      .match(savedAt, { at, child, package: pkg, path, stage })
       .match(${name}, ${objectOf(["at", ...key, ...values])})
       .find(${objectOf([...key, ...values])});
   }))`;
@@ -123,13 +123,13 @@ const closingSavesOf = (delivery: DeliveryLevel, { closing, saves }: CloseReads)
     const sittings = r.relation("sittings", sittingHeading);
     const closingAt = closing.bind({ sittings });
     const savesAt = saves.bind({ sittings });
-    const { child, package: pkg, path, n } = v(closingAt, "closing");
+    const { child, package: pkg, path, stage } = v(closingAt, "closing");
     const { at } = v(savesAt, "save");
 
     return r
-      .match(closingAt, { child, n, package: pkg, path })
-      .match(savesAt, { at, child, n, package: pkg, path })
-      .find({ at, child, n, package: pkg, path });
+      .match(closingAt, { child, package: pkg, path, stage })
+      .match(savesAt, { at, child, package: pkg, path, stage })
+      .find({ at, child, package: pkg, path, stage });
   });
 `;
 

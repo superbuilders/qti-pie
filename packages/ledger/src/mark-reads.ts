@@ -120,12 +120,12 @@ export const markReadsOf = (delivery: DeliveryLevel) => {
    */
   const textMarks = query(delivery).rule((r) => {
     const latest = args.gradable.bind({ sittings: r.relation("sittings", sittingHeading) });
-    const { child, package: pkg, path, n, stage, at } = v(latest, "markedText");
+    const { child, package: pkg, path, stage, at } = v(latest, "markedText");
     const { texts } = marked(r);
     const { identifier, place, base, value, mark, copies } = v(texts, "markText");
 
     return r
-      .match(latest, { at, child, n, package: pkg, path, stage })
+      .match(latest, { at, child, package: pkg, path, stage })
       .match(texts, {
         base,
         child,
@@ -144,10 +144,10 @@ export const markReadsOf = (delivery: DeliveryLevel) => {
         child,
         copies,
         mark,
-        n,
         package: pkg,
         path,
         place,
+        stage,
         value,
         variable: identifier,
       });
@@ -155,24 +155,35 @@ export const markReadsOf = (delivery: DeliveryLevel) => {
 
   const integerMarks = query(delivery).rule((r) => {
     const latest = args.gradable.bind({ sittings: r.relation("sittings", sittingHeading) });
-    const { child, package: pkg, path, n, stage, at } = v(latest, "markedInteger");
+    const { child, package: pkg, path, stage, at } = v(latest, "markedInteger");
     const { integers } = marked(r);
     const { identifier, place, value, mark, copies } = v(integers, "markInteger");
 
     return r
-      .match(latest, { at, child, n, package: pkg, path, stage })
+      .match(latest, { at, child, package: pkg, path, stage })
       .match(integers, { child, copies, identifier, mark, package: pkg, path, place, stage, value })
-      .find({ at, child, copies, mark, n, package: pkg, path, place, value, variable: identifier });
+      .find({
+        at,
+        child,
+        copies,
+        mark,
+        package: pkg,
+        path,
+        place,
+        stage,
+        value,
+        variable: identifier,
+      });
   });
 
   const floatMarks = query(delivery).rule((r) => {
     const latest = args.gradable.bind({ sittings: r.relation("sittings", sittingHeading) });
-    const { child, package: pkg, path, n, stage, at } = v(latest, "markedFloat");
+    const { child, package: pkg, path, stage, at } = v(latest, "markedFloat");
     const { floats } = marked(r);
     const { identifier, place, base, value, mark, copies } = v(floats, "markFloat");
 
     return r
-      .match(latest, { at, child, n, package: pkg, path, stage })
+      .match(latest, { at, child, package: pkg, path, stage })
       .match(floats, {
         base,
         child,
@@ -191,10 +202,10 @@ export const markReadsOf = (delivery: DeliveryLevel) => {
         child,
         copies,
         mark,
-        n,
         package: pkg,
         path,
         place,
+        stage,
         value,
         variable: identifier,
       });
@@ -202,24 +213,35 @@ export const markReadsOf = (delivery: DeliveryLevel) => {
 
   const booleanMarks = query(delivery).rule((r) => {
     const latest = args.gradable.bind({ sittings: r.relation("sittings", sittingHeading) });
-    const { child, package: pkg, path, n, stage, at } = v(latest, "markedBoolean");
+    const { child, package: pkg, path, stage, at } = v(latest, "markedBoolean");
     const { booleans } = marked(r);
     const { identifier, place, value, mark, copies } = v(booleans, "markBoolean");
 
     return r
-      .match(latest, { at, child, n, package: pkg, path, stage })
+      .match(latest, { at, child, package: pkg, path, stage })
       .match(booleans, { child, copies, identifier, mark, package: pkg, path, place, stage, value })
-      .find({ at, child, copies, mark, n, package: pkg, path, place, value, variable: identifier });
+      .find({
+        at,
+        child,
+        copies,
+        mark,
+        package: pkg,
+        path,
+        place,
+        stage,
+        value,
+        variable: identifier,
+      });
   });
 
   const pairMarks = query(delivery).rule((r) => {
     const latest = args.gradable.bind({ sittings: r.relation("sittings", sittingHeading) });
-    const { child, package: pkg, path, n, stage, at } = v(latest, "markedPair");
+    const { child, package: pkg, path, stage, at } = v(latest, "markedPair");
     const { pairs } = marked(r);
     const { identifier, place, least, greatest, mark, copies } = v(pairs, "markPair");
 
     return r
-      .match(latest, { at, child, n, package: pkg, path, stage })
+      .match(latest, { at, child, package: pkg, path, stage })
       .match(pairs, {
         child,
         copies,
@@ -239,17 +261,17 @@ export const markReadsOf = (delivery: DeliveryLevel) => {
         greatest,
         least,
         mark,
-        n,
         package: pkg,
         path,
         place,
+        stage,
         variable: identifier,
       });
   });
 
   const directedPairMarks = query(delivery).rule((r) => {
     const latest = args.gradable.bind({ sittings: r.relation("sittings", sittingHeading) });
-    const { child, package: pkg, path, n, stage, at } = v(latest, "markedDirectedPair");
+    const { child, package: pkg, path, stage, at } = v(latest, "markedDirectedPair");
     const { directed_pairs } = marked(r);
     const { identifier, place, source, target, mark, copies } = v(
       directed_pairs,
@@ -257,7 +279,7 @@ export const markReadsOf = (delivery: DeliveryLevel) => {
     );
 
     return r
-      .match(latest, { at, child, n, package: pkg, path, stage })
+      .match(latest, { at, child, package: pkg, path, stage })
       .match(directed_pairs, {
         child,
         copies,
@@ -275,11 +297,11 @@ export const markReadsOf = (delivery: DeliveryLevel) => {
         child,
         copies,
         mark,
-        n,
         package: pkg,
         path,
         place,
         source,
+        stage,
         target,
         variable: identifier,
       });
@@ -287,19 +309,31 @@ export const markReadsOf = (delivery: DeliveryLevel) => {
 
   const pointMarks = query(delivery).rule((r) => {
     const latest = args.gradable.bind({ sittings: r.relation("sittings", sittingHeading) });
-    const { child, package: pkg, path, n, stage, at } = v(latest, "markedPoint");
+    const { child, package: pkg, path, stage, at } = v(latest, "markedPoint");
     const { points } = marked(r);
     const { identifier, place, x, y, mark, copies } = v(points, "markPoint");
 
     return r
-      .match(latest, { at, child, n, package: pkg, path, stage })
+      .match(latest, { at, child, package: pkg, path, stage })
       .match(points, { child, copies, identifier, mark, package: pkg, path, place, stage, x, y })
-      .find({ at, child, copies, mark, n, package: pkg, path, place, variable: identifier, x, y });
+      .find({
+        at,
+        child,
+        copies,
+        mark,
+        package: pkg,
+        path,
+        place,
+        stage,
+        variable: identifier,
+        x,
+        y,
+      });
   });
 
   const fileMarks = query(delivery).rule((r) => {
     const latest = args.gradable.bind({ sittings: r.relation("sittings", sittingHeading) });
-    const { child, package: pkg, path, n, stage, at } = v(latest, "markedFile");
+    const { child, package: pkg, path, stage, at } = v(latest, "markedFile");
     const { files } = marked(r);
     const {
       identifier,
@@ -311,7 +345,7 @@ export const markReadsOf = (delivery: DeliveryLevel) => {
     } = v(files, "markFile");
 
     return r
-      .match(latest, { at, child, n, package: pkg, path, stage })
+      .match(latest, { at, child, package: pkg, path, stage })
       .match(files, {
         child,
         content_type: contentType,
@@ -331,10 +365,10 @@ export const markReadsOf = (delivery: DeliveryLevel) => {
         copies,
         digest,
         mark,
-        n,
         package: pkg,
         path,
         place,
+        stage,
         variable: identifier,
       });
   });

@@ -41,7 +41,7 @@
  *
  * @module
  */
-import type { Facts, NaturalDomain, Term } from "@bjornpagen/grizzle";
+import type { Facts, Term } from "@bjornpagen/grizzle";
 import { query, v } from "@bjornpagen/grizzle";
 import type { deliveryOf } from "#ledger/delivery.ts";
 
@@ -56,11 +56,6 @@ type DeliveryLevel = ReturnType<typeof deliveryOf>;
 type TextTerm = Term<string, unknown, unknown, "text", unknown, Facts, unknown>;
 
 /**
- * An item session's place as a parent row carries it.
- */
-type NaturalTerm = Term<NaturalDomain, unknown, unknown, "bigint", unknown, Facts, unknown>;
-
-/**
  * A stage's key as a parent row carries it.
  */
 type BigintTerm = Term<bigint, unknown, unknown, "bigint", unknown, Facts, unknown>;
@@ -70,7 +65,6 @@ type BigintTerm = Term<bigint, unknown, unknown, "bigint", unknown, Facts, unkno
  */
 export type StartedKey = Readonly<{
   child: TextTerm;
-  n: NaturalTerm;
   package: TextTerm;
   path: TextTerm;
   stage: BigintTerm;
@@ -84,7 +78,6 @@ export type StartedKey = Readonly<{
  */
 const keyOf = (key: StartedKey) => ({
   child: key.child,
-  n: key.n,
   package: key.package,
   path: key.path,
   stage: key.stage,

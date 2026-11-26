@@ -13,7 +13,6 @@ import {
   Num,
   on,
   pg,
-  place,
   pred,
   query,
   relation,
@@ -63,7 +62,7 @@ import {
   processingKinds,
   TableBinding,
 } from "#ledger/grading.ts";
-import { anyText, LearnerId, ScorerId, someText } from "#ledger/keys.ts";
+import { anyText, DecisionSeed, LearnerId, ScorerId, someText } from "#ledger/keys.ts";
 import { named } from "#ledger/laws.ts";
 import { memberControlsOf } from "#ledger/member-controls.ts";
 import type { RegistryLevel } from "#ledger/registry/levels.ts";
@@ -177,9 +176,9 @@ const RegistryText = str.bytes(registryTextBytes, anyText);
  *   NULL. Its session is named by its stage, as a session value's is, and every item session holds
  *   one (ItemSession ⊆ StartVariable): its `completionStatus` at least.
  * - **SessionSeed**: the seed an item session's template and response processing draw under, by the
- *   session's sitting (`stage`) and item, which its take computes in the database from the take's
- *   seed (the SQL grader's `processingSeed`); every item session holds one (ItemSession ⊆
- *   SessionSeed).
+ *   session's sitting (`stage`) and item, derived, never written: the SQL grader's `processingSeed`
+ *   of its sitting's decision seed (`TestSession`'s or `ItemStage`'s), its package and its item's
+ *   identifier, so every item session holds one by construction.
  * - **StageControl**: the item-session control an item stage, a sitting that delivers its items as no
  *   test's members, is delivered under (QTI 3.0.1 §7.19, ItemSessionControl): `maxAttempts`, at
  *   least one ("Some attempt"), whether feedback shows once the session closes (`showFeedback`),
@@ -271,13 +270,13 @@ const RegistryText = str.bytes(registryTextBytes, anyText);
  * timestamp are derived from these facts and the content, never stored.
  */
 /**
- * The relations of a learner's item sessions, by name and by the mode a role writes each by: a
- * take's item sessions and their seeds, the control an item stage's decision states beside them
- * (`StageControl`), and the snapshots and attempts a candidate's responses write, each closed, so
- * a role's insert list names it.
+ * The relations of a learner's item sessions, by name and by the mode a role writes each by: an
+ * item stage (`ItemStage`), the control its decision states beside it (`StageControl`), and the
+ * snapshots and attempts a candidate's responses write, each closed, so a role's insert list names
+ * it. An item session and its seed are derived, never written.
  */
 export const sessionWrites = {
-  insert: ["ItemSession", "SessionSeed", "StageControl", "ResponseSnapshot", "Attempt"],
+  insert: ["ItemStage", "StageControl", "ResponseSnapshot", "Attempt"],
   write: [],
 } as const;
 
@@ -767,23 +766,21 @@ export const ledgerOf = (qti: RegistryLevel) => {
   } as const;
 
   /**
-   * An item session's key's fields: the child, the item, and its place among the child's sessions
-   * of the item.
+   * An item session's key's fields: the child, its sitting and the item.
    */
   const sessionFields = {
     child: LearnerId,
-    n: natural,
     package: PackageName,
     path: ItemPath,
+    stage: pg.bigint,
   } as const;
-  const sessionKey = ["child", "package", "path", "n"] as const;
 
   /**
    * A response snapshot's key's fields: its item session's, and the instant it was taken, its
    * clock's.
    */
   const snapshotFields = { ...sessionFields, at: instant } as const;
-  const snapshotKey = ["child", "package", "path", "n", "at"] as const;
+  const snapshotKey = ["child", "stage", "package", "path", "at"] as const;
 
   /**
    * A snapshot's value's key's fields: its snapshot's, and the variable.
@@ -805,26 +802,23 @@ export const ledgerOf = (qti: RegistryLevel) => {
   } as const;
   const sessionValueKey = ["child", "stage", "package", "path", "kind", "variable"] as const;
 
-  const ItemSession = named(
-    "Item session place",
-    relation(
-      "ItemSession",
-      { ...sessionFields, n: place.by("stage"), stage: pg.bigint },
-      sessionKey,
-    ),
-  );
   /**
-   * The seed an item session's template and response processing draw under, a session fact its take
-   * computes in the database from its decision's seed (the machine's `processing_seed`, an
-   * HMAC-SHA-256 tag, 32 raw bytes, held in grizzle's `sha256`, the width of every SHA-256 output),
-   * by the session's sitting: every take writes one, held by ItemSession ⊆ SessionSeed. A run keys
-   * its draw stream by the seed's hex (the machine's `seed_stream_key`), plate's protocol.
+   * An application's item stage: a sitting that delivers its items as no test's members, each item
+   * by the stage's key and the item, with its decision's seed, which the item's template and
+   * response processing draw under (`SessionSeed`). Each item's session is derived
+   * (`ItemSession`).
    */
-  const SessionSeed = named(
-    "One seed a session",
+  const ItemStage = named(
+    "One seed an item of a stage",
     relation(
-      "SessionSeed",
-      { child: LearnerId, package: PackageName, path: ItemPath, seed: sha256, stage: pg.bigint },
+      "ItemStage",
+      {
+        child: LearnerId,
+        package: PackageName,
+        path: ItemPath,
+        seed: DecisionSeed,
+        stage: pg.bigint,
+      },
       ["child", "stage", "package", "path"],
     ),
   );
@@ -2256,11 +2250,11 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * human or by machine scoring"; Results Reporting, Table 2.7.7, `pendingExternalScoring`: "the
    * response processing rules are processed, but the score is NOT final because the
    * 'external-scored' property for the outcome variable was set". Its key is the attempt's value's,
-   * `(child, package, item, n, at, variable)`, and `asserted`, a clock whose child is that outcome
-   * of that attempt: the assertions of one outcome of one attempt are ordered as they committed,
-   * whatever the server's clock reads, and the latest is the one in force (the owner's ruling,
-   * 2026-11-19: "append-only, at the database's instant, the latest wins"). No role updates or
-   * deletes one: a regrade is a later assertion, and a report's "multiple results for the same
+   * `(child, stage, package, item, at, variable)`, and `asserted`, a clock whose child is that
+   * outcome of that attempt: the assertions of one outcome of one attempt are ordered as they
+   * committed, whatever the server's clock reads, and the latest is the one in force (the owner's
+   * ruling, 2026-11-19: "append-only, at the database's instant, the latest wins"). No role updates
+   * or deletes one: a regrade is a later assertion, and a report's "multiple results for the same
    * instance of an item ... each item result must have a different datestamp" (Results Reporting,
    * Table 2.4.5) reads each as one dated fact.
    *
@@ -2284,10 +2278,10 @@ export const ledgerOf = (qti: RegistryLevel) => {
    */
   const assertedFields = { ...snapshotValue, asserted: instant } as const;
   /**
-   * An assertion's key: its attempt's value's, `(child, package, path, n, at, variable)`, and its
-   * own instant.
+   * An assertion's key: its attempt's value's, `(child, stage, package, path, at, variable)`, and
+   * its own instant.
    */
-  const assertedKey = ["child", "package", "path", "n", "at", "variable", "asserted"] as const;
+  const assertedKey = ["child", "stage", "package", "path", "at", "variable", "asserted"] as const;
 
   const OutcomeAssertion = named(
     "Assertion instant",
@@ -2750,8 +2744,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
       SessionValueKind,
       CreditKind,
       AdmissionCode,
-      ItemSession,
-      SessionSeed,
+      ItemStage,
       TimingScope,
       LateTest,
       MemberControl,
@@ -2998,28 +2991,13 @@ export const ledgerOf = (qti: RegistryLevel) => {
        * child queues nothing but the child's own calls (the read-committed cutover, 2026-11-23).
        */
       unit("Learner", { child: LearnerId }),
-      named("Item session key", key(on(ItemSession, "child", "stage", "package", "path"))),
       named(
         "Some attempt",
         check("Some_attempt", StageControl, (c) => c.ge(c.maxAttempts, 1n)),
       ),
       named(
-        "Session seed",
-        contained(
-          on(ItemSession, "child", "stage", "package", "path"),
-          on(SessionSeed, "child", "stage", "package", "path"),
-        ),
-      ),
-      named(
         "Item of the content",
-        contained(on(ItemSession, "package", "path"), on(ObjectIdentifier, "package", "path")),
-      ),
-      named(
-        "Value of its session",
-        contained(
-          on(ItemSessionValue, "child", "stage", "package", "path"),
-          on(ItemSession, "child", "stage", "package", "path"),
-        ),
+        contained(on(ItemStage, "package", "path"), on(ObjectIdentifier, "package", "path")),
       ),
       settable("template", ["qti-template-declaration"]),
       settable("correct", ["qti-response-declaration"]),
@@ -3485,10 +3463,6 @@ export const ledgerOf = (qti: RegistryLevel) => {
           on(ItemSessionValueOrderedFile, "package", "path", "variable"),
           declaredOf("ordered", "file"),
         ),
-      ),
-      named(
-        "Snapshot of its session",
-        contained(on(ResponseSnapshot, ...sessionKey), on(ItemSession, ...sessionKey)),
       ),
       named(
         "Snapshot kind",
@@ -4220,20 +4194,6 @@ export const ledgerOf = (qti: RegistryLevel) => {
           string: SnapshotRecordString,
           uri: SnapshotRecordUri,
         }),
-      ),
-      named(
-        "Start of its session",
-        contained(
-          on(StartVariable, "child", "stage", "package", "path"),
-          on(ItemSession, "child", "stage", "package", "path"),
-        ),
-      ),
-      named(
-        "Start of every session",
-        contained(
-          on(ItemSession, "child", "stage", "package", "path"),
-          on(StartVariable, "child", "stage", "package", "path"),
-        ),
       ),
       named(
         "Start variable declared",
@@ -5185,13 +5145,6 @@ export const ledgerOf = (qti: RegistryLevel) => {
         }),
       ),
       ...sittings.laws,
-      named(
-        "Presented item session",
-        contained(
-          on(sittings.tables.TestPresented, "child", "stage", "package", "path"),
-          on(ItemSession, "child", "stage", "package", "path"),
-        ),
-      ),
       ...assertionLaws,
     ],
   );

@@ -66,34 +66,34 @@ const closeOf = (delivery: DeliveryLevel) => {
       ResponseSnapshot,
       query(delivery).rule((r) => {
         const closingAt = closing.bind({ sittings: r.relation("sittings", sittingHeading) });
-        const { child, package: pkg, path, n } = v(closingAt, "submitted");
+        const { child, package: pkg, path, stage } = v(closingAt, "submitted");
 
         return r
-          .match(closingAt, { child, n, package: pkg, path })
-          .find({ child, kind: SnapshotKind.handle("attempt"), n, package: pkg, path });
+          .match(closingAt, { child, package: pkg, path, stage })
+          .find({ child, kind: SnapshotKind.handle("attempt"), package: pkg, path, stage });
       }),
     )
     .insert(
       Attempt,
       query(delivery).rule((r) => {
         const closingAt = closing.bind({ sittings: r.relation("sittings", sittingHeading) });
-        const { child, package: pkg, path, n } = v(closingAt, "attempted");
+        const { child, package: pkg, path, stage } = v(closingAt, "attempted");
 
         return r
-          .match(closingAt, { child, n, package: pkg, path })
-          .find({ child, n, package: pkg, path });
+          .match(closingAt, { child, package: pkg, path, stage })
+          .find({ child, package: pkg, path, stage });
       }),
     )
     .insert(
       DefaultSubmission,
       query(delivery).rule((r) => {
         const closingAt = closing.bind({ sittings: r.relation("sittings", sittingHeading) });
-        const { child, package: pkg, path, n } = v(closingAt, "defaulted");
+        const { child, package: pkg, path, stage } = v(closingAt, "defaulted");
 
         return r
-          .match(closingAt, { child, n, package: pkg, path })
-          .where(r.not(Save, { child, n, package: pkg, path }))
-          .find({ child, n, package: pkg, path });
+          .match(closingAt, { child, package: pkg, path, stage })
+          .where(r.not(Save, { child, package: pkg, path, stage }))
+          .find({ child, package: pkg, path, stage });
       }),
     );
 

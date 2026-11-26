@@ -54,18 +54,18 @@ const withDefaultedRuns = (builder: string): string => {
   must(rule !== undefined && arrows(runs).length === 1, "runsOf's one rule");
 
   const flag = "defaulted: Type.literal(DocumentRun.fields.defaulted, false),";
-  const match = ".match(attempt, { at, child, n, package: pkg, path, stage })";
+  const match = ".match(attempt, { at, child, package: pkg, path, stage })";
   must(count(rule, flag) === 1 && count(rule, match) === 1, "runsOf's flag and attempt");
 
   const defaulted = replaceFirst(
     replaceFirst(rule, flag, "defaulted: Type.literal(DocumentRun.fields.defaulted, true),"),
     match,
-    `${match}\n      .match(fields.DefaultSubmission, { at, child, n, package: pkg, path })`,
+    `${match}\n      .match(fields.DefaultSubmission, { at, child, package: pkg, path, stage })`,
   );
   const submitted = replaceFirst(
     rule,
     match,
-    `${match}\n      .where(r.not(fields.DefaultSubmission, { at, child, n, package: pkg, path }))`,
+    `${match}\n      .where(r.not(fields.DefaultSubmission, { at, child, package: pkg, path, stage }))`,
   );
   const ruleFrom = indexOf(builder, rule, runsFrom);
   const doc = ".\n   */\n  const runsOf = ";
@@ -90,7 +90,7 @@ const writtenRule = (rule: string): string => {
     return rule;
   }
 
-  const attempt = ".match(attempt, { at, child, n, package: pkg, path, stage })";
+  const attempt = ".match(attempt, { at, child, package: pkg, path, stage })";
   must(
     count(rule, "const out = run;\n") === 1 &&
       count(rule, 'kind: "outcome",') === 1 &&

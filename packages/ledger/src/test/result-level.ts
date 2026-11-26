@@ -70,7 +70,7 @@ import {
   takeValuesOf,
   takeValuesWrites,
 } from "#ledger/grade.ts";
-import { templateProcessingOf } from "#ledger/grading.ts";
+import { processingSeed, templateProcessingOf } from "#ledger/grading.ts";
 import { LearnerId } from "#ledger/keys.ts";
 import { ledgerOf, sessionWrites } from "#ledger/ledger.ts";
 import { Moment } from "#ledger/sittings.ts";
@@ -138,8 +138,10 @@ const {
   ItemSessionValue,
   ItemSessionValueSingleIdentifier,
   ItemSessionValueSingleInteger,
+  ItemStage,
   LastPresence,
   MemberPlace,
+  ObjectIdentifier,
   OutcomeInForceSingleFloat,
   Package,
   PendingApplication,
@@ -265,40 +267,51 @@ const firstBudget = ChangeSet.empty(ResultLevel).insert(
 const sessionSitting = sittingOfSessionOf(ResultLevel);
 
 /**
- * The item stage's session a call names, by its key, its stage and the seed its processing draws
- * under, as an application's decision makes one: what {@link begin} writes and takes.
+ * The item stage's session a call names, by its key and its stage, with the seed its processing
+ * draws under, the machine's `processing_seed` of the call's decision seed, as the ledger derives
+ * it from the item stage {@link begin} writes (`SessionSeed`): what its take runs over, since no
+ * read of the stratum sees what it writes.
  */
-const namedSession = query(ResultLevel).rule((r) =>
-  r.find({
+const namedSession = query(ResultLevel).rule((r) => {
+  const { value: identifier } = v(ObjectIdentifier, "stagedItem");
+  const pkg = r.param("package", ItemStage.fields.package);
+  const path = r.param("path", ItemStage.fields.path);
+
+  return r.match(ObjectIdentifier, { package: pkg, path, value: identifier }).find({
     child: r.param("child", LearnerId),
-    package: r.param("package", ItemSession.fields.package),
-    path: r.param("path", ItemSession.fields.path),
-    seed: r.param("seed", SessionSeed.fields.seed),
-    stage: r.param("stage", ItemSession.fields.stage),
-  }),
-);
+    package: pkg,
+    path,
+    seed: Fn.call(processingSeed, {
+      decision: Type.base(r.param("seed", ItemStage.fields.seed)),
+      identifier,
+      package: pkg,
+    }),
+    stage: r.param("stage", ItemStage.fields.stage),
+  });
+});
 
 /**
- * An item stage's session, begun as an application's decision begins one (edullm's decideStage),
- * in one stratum: its item session and the seed its processing draws under ({@link namedSession}),
- * the control its stage states as host rows, and its take (`takeValuesOf`) over the same session,
- * so what its template processing set and the record it begins with are the machine's, as "Start
- * of every session" and "Item stage control" hold.
+ * An item stage, begun as an application's decision begins one (edullm's decideStage), in one
+ * stratum: the stage by its item and its decision's seed (`ItemStage`), of which its item session
+ * and its seed are derived, the control its stage states as host rows, and its take
+ * (`takeValuesOf`) over the same session ({@link namedSession}), so what its template processing
+ * set and the record it begins with are the machine's, as "Start of every session" and "Item stage
+ * control" hold.
  */
 const begin = ChangeSet.union(
   ChangeSet.empty(ResultLevel)
     .insert(
-      ItemSession,
+      ItemStage,
       query(ResultLevel).rule((r) =>
         r.find({
           child: r.param("child", LearnerId),
-          package: r.param("package", ItemSession.fields.package),
-          path: r.param("path", ItemSession.fields.path),
-          stage: r.param("stage", ItemSession.fields.stage),
+          package: r.param("package", ItemStage.fields.package),
+          path: r.param("path", ItemStage.fields.path),
+          seed: r.param("seed", ItemStage.fields.seed),
+          stage: r.param("stage", ItemStage.fields.stage),
         }),
       ),
     )
-    .insert(SessionSeed, namedSession)
     .insertAll({ StageControl: [] }),
   takeValuesOf(ResultLevel).bind({ takenSessions: namedSession }),
 );
@@ -545,57 +558,54 @@ const evaluate = personValueOf(ResultLevel).recordValue.bind({ scorers: suiteSco
  * The child's attempts, each with its status and its item session's stage.
  */
 const statusesOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, stage, status } = v(ItemSessionStatus, "status");
+  const { package: pkg, path, at, stage, status } = v(ItemSessionStatus, "status");
 
   return r
     .match(ItemSessionStatus, {
       at,
       child: r.param("child", LearnerId),
-      n,
       package: pkg,
       path,
       stage,
       status,
     })
-    .find({ at, n, package: pkg, path, stage, status });
+    .find({ at, package: pkg, path, stage, status });
 });
 
 /**
  * The child's recorded applications that wait for their evaluation.
  */
 const applicationsOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, operator, stage } = v(PendingApplication, "application");
+  const { package: pkg, path, at, operator, stage } = v(PendingApplication, "application");
 
   return r
     .match(PendingApplication, {
       at,
       child: r.param("child", LearnerId),
-      n,
       operator,
       package: pkg,
       path,
       stage,
     })
-    .find({ at, n, operator, package: pkg, path, stage });
+    .find({ at, operator, package: pkg, path, stage });
 });
 
 /**
  * The child's rubric groups that wait for a person's value.
  */
 const awaitingOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, rubric, stage } = v(AwaitingHumanEvaluation, "group");
+  const { package: pkg, path, at, rubric, stage } = v(AwaitingHumanEvaluation, "group");
 
   return r
     .match(AwaitingHumanEvaluation, {
       at,
       child: r.param("child", LearnerId),
-      n,
       package: pkg,
       path,
       rubric,
       stage,
     })
-    .find({ at, n, package: pkg, path, rubric, stage });
+    .find({ at, package: pkg, path, rubric, stage });
 });
 
 /**
@@ -605,7 +615,6 @@ const operandsOf = query(ResultLevel).rule((r) => {
   const {
     package: pkg,
     path,
-    n,
     at,
     operator,
     stage,
@@ -619,7 +628,6 @@ const operandsOf = query(ResultLevel).rule((r) => {
       at,
       child: r.param("child", LearnerId),
       grader: version,
-      n,
       operator,
       package: pkg,
       path,
@@ -627,26 +635,26 @@ const operandsOf = query(ResultLevel).rule((r) => {
       rubric,
       stage,
     })
-    .find({ at, grader: version, n, operator, package: pkg, path, response, rubric, stage });
+    .find({ at, grader: version, operator, package: pkg, path, response, rubric, stage });
 });
 
 /**
  * The child's recorded applications' maxima.
  */
 const maximaOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, operator, maximum } = v(ApplicationMaximum, "maximum");
+  const { package: pkg, path, stage, at, operator, maximum } = v(ApplicationMaximum, "maximum");
 
   return r
     .match(ApplicationMaximum, {
       at,
       child: r.param("child", LearnerId),
       maximum,
-      n,
       operator,
       package: pkg,
       path,
+      stage,
     })
-    .find({ at, maximum, n, operator, package: pkg, path });
+    .find({ at, maximum, operator, package: pkg, path, stage });
 });
 
 /**
@@ -669,19 +677,19 @@ const drawsOf = query(ResultLevel).rule((r) => {
  * The child's float outcomes in force.
  */
 const floatsOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, variable, value } = v(OutcomeInForceSingleFloat, "float");
+  const { package: pkg, path, stage, at, variable, value } = v(OutcomeInForceSingleFloat, "float");
 
   return r
     .match(OutcomeInForceSingleFloat, {
       at,
       child: r.param("child", LearnerId),
-      n,
       package: pkg,
       path,
+      stage,
       value,
       variable,
     })
-    .find({ at, n, package: pkg, path, value, variable });
+    .find({ at, package: pkg, path, stage, value, variable });
 });
 
 /**
@@ -698,9 +706,9 @@ const creditsOf = query(ResultLevel).rule((r) => {
       earned,
       kind,
       maximum,
-      n: r.param("n", ItemSession.fields.n),
-      package: r.param("package", ItemSession.fields.package),
-      path: r.param("path", ItemSession.fields.path),
+      package: r.param("package", Attempt.fields.package),
+      path: r.param("path", Attempt.fields.path),
+      stage: r.param("stage", Attempt.fields.stage),
     })
     .find({ at, earned, kind, maximum });
 });
@@ -709,56 +717,63 @@ const creditsOf = query(ResultLevel).rule((r) => {
  * The child's processed attempts, each with the completion status its response processing left.
  */
 const completionsOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, completionStatus } = v(ProcessedAttempt, "processed");
+  const { package: pkg, path, stage, at, completionStatus } = v(ProcessedAttempt, "processed");
 
   return r
     .match(ProcessedAttempt, {
       at,
       child: r.param("child", LearnerId),
       completionStatus,
-      n,
       package: pkg,
       path,
+      stage,
     })
-    .find({ at, completionStatus, n, package: pkg, path });
+    .find({ at, completionStatus, package: pkg, path, stage });
 });
 
 /**
  * The child's attempts' single float values, as their snapshots hold them.
  */
 const snapshotFloatsOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, variable, value } = v(SnapshotSingleFloat, "float");
+  const { package: pkg, path, stage, at, variable, value } = v(SnapshotSingleFloat, "float");
 
   return r
     .match(SnapshotSingleFloat, {
       at,
       child: r.param("child", LearnerId),
-      n,
       package: pkg,
       path,
+      stage,
       value,
       variable,
     })
-    .find({ at, n, package: pkg, path, value, variable });
+    .find({ at, package: pkg, path, stage, value, variable });
 });
 
 /**
  * The child's attempts' single identifier values, as their snapshots hold them.
  */
 const snapshotIdentifiersOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, variable, value } = v(SnapshotSingleIdentifier, "identifier");
+  const {
+    package: pkg,
+    path,
+    stage,
+    at,
+    variable,
+    value,
+  } = v(SnapshotSingleIdentifier, "identifier");
 
   return r
     .match(SnapshotSingleIdentifier, {
       at,
       child: r.param("child", LearnerId),
-      n,
       package: pkg,
       path,
+      stage,
       value,
       variable,
     })
-    .find({ at, n, package: pkg, path, value, variable });
+    .find({ at, package: pkg, path, stage, value, variable });
 });
 
 /**
@@ -769,7 +784,7 @@ const snapshotIdentifierBagsOf = query(ResultLevel).rule((r) => {
   const {
     package: pkg,
     path,
-    n,
+    stage,
     at,
     variable,
     value,
@@ -781,32 +796,32 @@ const snapshotIdentifierBagsOf = query(ResultLevel).rule((r) => {
       at,
       child: r.param("child", LearnerId),
       count,
-      n,
       package: pkg,
       path,
+      stage,
       value,
       variable,
     })
-    .find({ at, count, n, package: pkg, path, value, variable });
+    .find({ at, count, package: pkg, path, stage, value, variable });
 });
 
 /**
  * The child's attempts' single boolean values, as their snapshots hold them.
  */
 const snapshotBooleansOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, variable, value } = v(SnapshotSingleBoolean, "boolean");
+  const { package: pkg, path, stage, at, variable, value } = v(SnapshotSingleBoolean, "boolean");
 
   return r
     .match(SnapshotSingleBoolean, {
       at,
       child: r.param("child", LearnerId),
-      n,
       package: pkg,
       path,
+      stage,
       value,
       variable,
     })
-    .find({ at, n, package: pkg, path, value, variable });
+    .find({ at, package: pkg, path, stage, value, variable });
 });
 
 /**
@@ -849,30 +864,30 @@ const testOutcomeBooleansOf = query(ResultLevel).rule((r) => {
  * The child's attempts, each by its item session and its instant.
  */
 const attemptsOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at } = v(Attempt, "attempt");
+  const { package: pkg, path, stage, at } = v(Attempt, "attempt");
 
   return r
-    .match(Attempt, { at, child: r.param("child", LearnerId), n, package: pkg, path })
-    .find({ at, n, package: pkg, path });
+    .match(Attempt, { at, child: r.param("child", LearnerId), package: pkg, path, stage })
+    .find({ at, package: pkg, path, stage });
 });
 
 /**
  * The child's snapshots' single string values, as they hold them.
  */
 const snapshotStringsOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, variable, value } = v(SnapshotSingleString, "string");
+  const { package: pkg, path, stage, at, variable, value } = v(SnapshotSingleString, "string");
 
   return r
     .match(SnapshotSingleString, {
       at,
       child: r.param("child", LearnerId),
-      n,
       package: pkg,
       path,
+      stage,
       value,
       variable,
     })
-    .find({ at, n, package: pkg, path, value, variable });
+    .find({ at, package: pkg, path, stage, value, variable });
 });
 
 /**
@@ -946,11 +961,11 @@ const budgetsOf = query(ResultLevel).rule((r) => {
  */
 const sessionsOf = query(ResultLevel)
   .rule((r) => {
-    const { package: pkg, path, n, stage } = v(ItemSession, "served");
+    const { package: pkg, path, stage } = v(ItemSession, "served");
 
     return r
-      .match(ItemSession, { child: r.param("child", LearnerId), n, package: pkg, path, stage })
-      .find({ child: r.param("child", LearnerId), n, package: pkg, path, stage });
+      .match(ItemSession, { child: r.param("child", LearnerId), package: pkg, path, stage })
+      .find({ child: r.param("child", LearnerId), package: pkg, path, stage });
   })
   .attach("control", sessionControlOf(ResultLevel), "array");
 

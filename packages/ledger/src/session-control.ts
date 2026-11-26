@@ -36,7 +36,7 @@
  *
  * @module
  */
-import type { Facts, NaturalDomain, Term } from "@bjornpagen/grizzle";
+import type { Facts, Term } from "@bjornpagen/grizzle";
 import { check, contained, derived, Num, on, pg, query, Type, v } from "@bjornpagen/grizzle";
 import type { deliveryOf, LedgerLevel } from "#ledger/delivery.ts";
 import { named } from "#ledger/laws.ts";
@@ -58,12 +58,12 @@ export const sessionControlsOf = (ledger: LedgerLevel) => {
    */
   const controls = query(ledger)
     .rule((r) => {
-      const { child, package: pkg, path, n, stage } = v(ItemSession, "memberSession");
+      const { child, package: pkg, path, stage } = v(ItemSession, "memberSession");
       const { path: test } = v(TestSession, "memberSitting");
       const { maxAttempts, showFeedback, showSolution } = v(MemberControl, "memberControl");
 
       return r
-        .match(ItemSession, { child, n, package: pkg, path, stage })
+        .match(ItemSession, { child, package: pkg, path, stage })
         .match(TestSession, { child, package: pkg, path: test, stage })
         .match(MemberControl, {
           document: path,
@@ -73,23 +73,23 @@ export const sessionControlsOf = (ledger: LedgerLevel) => {
           showFeedback,
           showSolution,
         })
-        .find({ child, maxAttempts, n, package: pkg, path, showFeedback, showSolution });
+        .find({ child, maxAttempts, package: pkg, path, showFeedback, showSolution, stage });
     })
     .rule((r) => {
-      const { child, package: pkg, path, n, stage } = v(ItemSession, "stageSession");
+      const { child, package: pkg, path, stage } = v(ItemSession, "stageSession");
       const { maxAttempts, showFeedback, showSolution } = v(StageControl, "stageControl");
 
       return r
-        .match(ItemSession, { child, n, package: pkg, path, stage })
+        .match(ItemSession, { child, package: pkg, path, stage })
         .match(StageControl, { child, maxAttempts, showFeedback, showSolution, stage })
         .find({
           child,
           maxAttempts: Type.base(maxAttempts),
-          n,
           package: pkg,
           path,
           showFeedback,
           showSolution,
+          stage,
         });
     });
 
@@ -102,69 +102,69 @@ export const sessionControlsOf = (ledger: LedgerLevel) => {
    * Each item session's counted attempts, `numAttempts` after its last, where it has one.
    */
   const counts = query(ledger).rule((r) => {
-    const { child, package: pkg, path, n, at } = v(counted, "countedAttempt");
+    const { child, package: pkg, path, stage, at } = v(counted, "countedAttempt");
 
     return r
-      .match(counted, { at, child, n, package: pkg, path })
-      .find({ child, counted: r.count(), n, package: pkg, path });
+      .match(counted, { at, child, package: pkg, path, stage })
+      .find({ child, counted: r.count(), package: pkg, path, stage });
   });
 
   const ItemSessionOpen = derived(
     "ItemSessionOpen",
     query(ledger)
       .rule((r) => {
-        const { child, package: pkg, path, n, stage } = v(ItemSession, "adaptiveSession");
+        const { child, package: pkg, path, stage } = v(ItemSession, "adaptiveSession");
 
         return r
-          .match(ItemSession, { child, n, package: pkg, path, stage })
+          .match(ItemSession, { child, package: pkg, path, stage })
           .match(ItemMode, { adaptive: true, package: pkg, path })
           .where(
-            r.not(completed, { child, n, package: pkg, path }),
+            r.not(completed, { child, package: pkg, path, stage }),
             r.not(TestEnd, { child, stage }),
           )
-          .find({ child, n, package: pkg, path });
+          .find({ child, package: pkg, path, stage });
       })
       .rule((r) => {
-        const { child, package: pkg, path, n, stage } = v(ItemSession, "unlimitedSession");
+        const { child, package: pkg, path, stage } = v(ItemSession, "unlimitedSession");
         const { maxAttempts } = v(controls, "noLimit");
 
         return r
-          .match(ItemSession, { child, n, package: pkg, path, stage })
-          .match(controls, { child, maxAttempts, n, package: pkg, path })
+          .match(ItemSession, { child, package: pkg, path, stage })
+          .match(controls, { child, maxAttempts, package: pkg, path, stage })
           .where(
             r.eq(maxAttempts, 0n),
             r.not(ItemMode, { adaptive: true, package: pkg, path }),
             r.not(TestEnd, { child, stage }),
           )
-          .find({ child, n, package: pkg, path });
+          .find({ child, package: pkg, path, stage });
       })
       .rule((r) => {
-        const { child, package: pkg, path, n, stage } = v(ItemSession, "untriedSession");
+        const { child, package: pkg, path, stage } = v(ItemSession, "untriedSession");
 
         return r
-          .match(ItemSession, { child, n, package: pkg, path, stage })
+          .match(ItemSession, { child, package: pkg, path, stage })
           .where(
             r.not(ItemMode, { adaptive: true, package: pkg, path }),
-            r.not(counted, { child, n, package: pkg, path }),
+            r.not(counted, { child, package: pkg, path, stage }),
             r.not(TestEnd, { child, stage }),
           )
-          .find({ child, n, package: pkg, path });
+          .find({ child, package: pkg, path, stage });
       })
       .rule((r) => {
-        const { child, package: pkg, path, n, stage } = v(ItemSession, "triedSession");
+        const { child, package: pkg, path, stage } = v(ItemSession, "triedSession");
         const { counted: made } = v(counts, "tried");
         const { maxAttempts } = v(controls, "limit");
 
         return r
-          .match(ItemSession, { child, n, package: pkg, path, stage })
-          .match(counts, { child, counted: made, n, package: pkg, path })
-          .match(controls, { child, maxAttempts, n, package: pkg, path })
+          .match(ItemSession, { child, package: pkg, path, stage })
+          .match(counts, { child, counted: made, package: pkg, path, stage })
+          .match(controls, { child, maxAttempts, package: pkg, path, stage })
           .where(
             r.not(ItemMode, { adaptive: true, package: pkg, path }),
             r.not(TestEnd, { child, stage }),
             r.lt(Type.base(made), maxAttempts),
           )
-          .find({ child, n, package: pkg, path });
+          .find({ child, package: pkg, path, stage });
       }),
   );
 
@@ -224,18 +224,18 @@ type DeliveryLevel = ReturnType<typeof deliveryOf>;
 type TextTerm = Term<string, unknown, unknown, "text", unknown, Facts, unknown>;
 
 /**
- * An item session's place as a parent row carries it.
+ * A sitting's stage as a parent row carries it.
  */
-type NaturalTerm = Term<NaturalDomain, unknown, unknown, "bigint", unknown, Facts, unknown>;
+type SittingKeyTerm = Term<bigint, unknown, unknown, "bigint", unknown, Facts, unknown>;
 
 /**
- * An item session's key as a parent row carries it: its child, its item and its place.
+ * An item session's key as a parent row carries it: its child, its sitting and its item.
  */
 export type SessionKey = Readonly<{
   child: TextTerm;
-  n: NaturalTerm;
   package: TextTerm;
   path: TextTerm;
+  stage: SittingKeyTerm;
 }>;
 
 /**
@@ -246,9 +246,9 @@ export type SessionKey = Readonly<{
  */
 const keyOf = (key: SessionKey) => ({
   child: key.child,
-  n: key.n,
   package: key.package,
   path: key.path,
+  stage: key.stage,
 });
 
 /**
@@ -271,11 +271,11 @@ export const sessionControlOf = (delivery: DeliveryLevel) => {
    * Each item session's counted attempts, where it has one.
    */
   const counts = query(delivery).rule((r) => {
-    const { child, package: pkg, path, n, at } = v(CountedAttempt, "countedAttempt");
+    const { child, package: pkg, path, stage, at } = v(CountedAttempt, "countedAttempt");
 
     return r
-      .match(CountedAttempt, { at, child, n, package: pkg, path })
-      .find({ attempts: r.count(), child, n, package: pkg, path });
+      .match(CountedAttempt, { at, child, package: pkg, path, stage })
+      .find({ attempts: r.count(), child, package: pkg, path, stage });
   });
 
   /**

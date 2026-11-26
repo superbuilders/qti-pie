@@ -161,7 +161,7 @@ import { notesOnly } from "@bjornpagen/testing/sense";
 import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { importRowsOf } from "@qti-pie/pantry/import/program.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import {
@@ -176,6 +176,7 @@ import {
   Ref,
   Result,
 } from "effect";
+import { DecisionSeed } from "#ledger/keys.ts";
 import { DeclineReason } from "#ledger/evaluations.ts";
 import { operatorTagPrefix } from "#ledger/registry/operators.ts";
 import { reviewShowsOf, sessionFactsOf } from "#ledger/served-item.ts";
@@ -1619,16 +1620,22 @@ const rowsOf = <K extends Parameters<typeof decoder.decode>[0]>(
 ) => Result.getOrThrow(decoder.decode(relation, rows));
 
 /**
- * A seed an item session draws under (`SessionSeed`), named by a text: a seed is a SHA-256, 32 raw
- * bytes, as the take computes one, so the suite's seeds are the digests of their names' UTF-8
- * bytes.
+ * An item stage's decision seed, named by a text: a version 4 UUID in its canonical lowercase text,
+ * as an application draws one, its digits the first of the SHA-256 of the name's UTF-8 bytes, so
+ * each name draws its own (the session's `SessionSeed` its `processing_seed`).
  *
  * @param name - The seed's name.
  */
-const seedOf = (name: string) => Sha256.ofBytes(new TextEncoder().encode(name));
+const seedOf = (name: string) => {
+  const hex = createHash("sha256").update(name, "utf-8").digest("hex");
+
+  return DecisionSeed(
+    `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`,
+  );
+};
 
 /**
- * The seed every case's item session draws under, which nothing the table reads depends on.
+ * The decision seed every case's item stage draws under, which nothing the table reads depends on.
  */
 const SEED = seedOf("result-suite");
 
@@ -1647,7 +1654,7 @@ const directControl = {
  * The decision seed of every sitting the suite takes through the test runtime's take, from which
  * its members' processing seeds derive (the machine's `processing_seed`).
  */
-const DECISION = "7d3c2a4e-58b1-4f6a-9c0d-2b8e5f1a6c34";
+const DECISION = DecisionSeed("7d3c2a4e-58b1-4f6a-9c0d-2b8e5f1a6c34");
 
 /**
  * The scorer of a person's value, the suite's own.
@@ -1720,7 +1727,7 @@ const holdCase = (c: Case, child: string, note: (situation: Situation) => void) 
 
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
-    const key = { child, n: 0n, package: PACKAGE, path: ESSAY };
+    const key = { child, package: PACKAGE, path: ESSAY, stage: 0n };
     const stage = 1n;
     yield* db.workload.begin.once({
       facts: {
@@ -1784,7 +1791,7 @@ const holdCase = (c: Case, child: string, note: (situation: Situation) => void) 
       `${c.name}: PendingApplication once the attempt is graded at its submission, none of an empty essay's or history's`,
     );
 
-    const attempt = { at, child, n: 0n, package: PACKAGE, path: ESSAY };
+    const attempt = { at, child, package: PACKAGE, path: ESSAY, stage: 0n };
     const steps = stepsOf(c);
     for (const [k, want] of expected.steps.entries()) {
       const step = Option.getOrThrow(Arr.get(steps, k));
@@ -2144,7 +2151,7 @@ const holdOperators = (
 
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
-    const key = { child, n: 0n, package: PACKAGE, path: OPERATORS };
+    const key = { child, package: PACKAGE, path: OPERATORS, stage: 0n };
     const stage = 1n;
     yield* db.workload.begin.once({
       facts: {
@@ -2278,7 +2285,7 @@ const holdPatterns = (
     const path = c.item === "item" ? PATTERNS : PATTERNS_LOCATED;
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
-    const key = { child, n: 0n, package: PACKAGE, path };
+    const key = { child, package: PACKAGE, path, stage: 0n };
     const stage = 1n;
     yield* db.workload.begin.once({
       facts: {
@@ -2355,7 +2362,7 @@ const holdDrawCase = (c: DrawCase, child: string, note: (situation: DrawSituatio
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
     const path = drawPathOf(c.adaptive);
-    const key = { child, n: 0n, package: PACKAGE, path };
+    const key = { child, package: PACKAGE, path, stage: 0n };
     const stage = 1n;
     const atChild = { facts: {}, params: { child } };
     for (const [k, ending] of c.endings.entries()) {
@@ -2655,7 +2662,12 @@ const holdReview = (c: ReviewCase, child: string, note: (situation: ReviewSituat
         params: { child, package: PACKAGE, path, seed: SEED, stage: at },
       });
     const attempt = (
-      key: Readonly<{ child: string; n: bigint; package: string; path: string }>,
+      key: Readonly<{
+        child: string;
+        package: string;
+        path: string;
+        stage: bigint;
+      }>,
       rows: Readonly<{
         booleans: readonly Readonly<{ value: boolean; variable: string }>[];
         identifiers: readonly string[];
@@ -2695,9 +2707,9 @@ const holdReview = (c: ReviewCase, child: string, note: (situation: ReviewSituat
       );
     const drawKey = (adaptive: boolean) => ({
       child,
-      n: 0n,
       package: PACKAGE,
       path: drawPathOf(adaptive),
+      stage: 0n,
     });
     const drawAttempt = (adaptive: boolean, ending: Ending) => {
       const { drawn, ticked } = responsesOf(ending);
@@ -2718,7 +2730,7 @@ const holdReview = (c: ReviewCase, child: string, note: (situation: ReviewSituat
     yield* drawAttempt(true, c.ending);
     yield* drawAttempt(false, c.ending);
 
-    const essay = { child, n: 0n, package: PACKAGE, path: ESSAY };
+    const essay = { child, package: PACKAGE, path: ESSAY, stage: 0n };
     yield* attempt(essay, {
       booleans: [],
       identifiers: [],
@@ -2754,7 +2766,7 @@ const holdReview = (c: ReviewCase, child: string, note: (situation: ReviewSituat
       });
     }
     yield* attempt(
-      { child, n: 0n, package: PACKAGE, path: SHORT },
+      { child, package: PACKAGE, path: SHORT, stage: 0n },
       { booleans: [], identifiers: [], strings: [{ value: RESPONSE, variable: "RESPONSE" }] },
     );
 
@@ -2766,7 +2778,7 @@ const holdReview = (c: ReviewCase, child: string, note: (situation: ReviewSituat
     const rows: readonly AttemptRows[] = reviewed.attempts;
     const latest = new Map<string, bigint>();
     for (const row of yield* db.workload.attemptsOf.once({ facts: {}, params: { child } })) {
-      const session = `${row.path} ${String(row.n)}`;
+      const session = `${row.path} ${String(row.stage)}`;
       const held = latest.get(session);
       if (held === undefined || row.at > held) {
         latest.set(session, row.at);
@@ -2787,7 +2799,7 @@ const holdReview = (c: ReviewCase, child: string, note: (situation: ReviewSituat
           assert.isDefined(marked, `${c.name}, ${row.path}: its marks' row`);
           assert.strictEqual(
             row.at,
-            latest.get(`${row.path} ${String(row.n)}`),
+            latest.get(`${row.path} ${String(row.stage)}`),
             `${c.name}, ${row.path}: read at its session's latest attempt`,
           );
 
@@ -3165,7 +3177,7 @@ const holdResponse = (
       );
       assert.strictEqual(shown.kind, "accepted", `${c.name}: the member presented`);
 
-      const attempt = { child, n: 0n, package: PACKAGE, path: SHORT };
+      const attempt = { child, package: PACKAGE, path: SHORT, stage: 0n };
       const attempted = yield* at(
         began + 2n * tenth,
         db.workload.sittingFacts.once({
@@ -3682,7 +3694,7 @@ const holdControls = (
           const held = strings.filter(
             (value) =>
               value.path === path &&
-              value.n === row.n &&
+              value.stage === row.stage &&
               value.at === row.at &&
               value.variable === "RESPONSE",
           );
@@ -3947,7 +3959,7 @@ const holdShown = (c: ShownCase, child: string, note: (situation: ShownSituation
           const held = strings.filter(
             (value) =>
               value.path === path &&
-              value.n === row.n &&
+              value.stage === row.stage &&
               value.at === row.at &&
               value.variable === "RESPONSE",
           );
@@ -4523,7 +4535,7 @@ const holdSupersede = (
           .filter(
             (value) =>
               value.path === SHORT &&
-              value.n === row.n &&
+              value.stage === row.stage &&
               value.at === row.at &&
               value.variable === "RESPONSE",
           )
@@ -5081,7 +5093,7 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
       });
 
     if (c.kind === "stage") {
-      const key = { child, n: 0n, package: PACKAGE, path: c.path };
+      const key = { child, package: PACKAGE, path: c.path, stage: 0n };
       const begun = yield* db.workload.begin.once({
         facts: {
           insert: {
@@ -5160,7 +5172,7 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
       });
 
     if (c.moves === "ended") {
-      const attempt = { child, n: 0n, package: PACKAGE, path: SHORT };
+      const attempt = { child, package: PACKAGE, path: SHORT, stage: 0n };
       const attempted = yield* db.workload.sittingFacts.once({
         facts: {
           insert: {
@@ -5757,7 +5769,7 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
         const sitting = { child: learner, stage: 1n };
         const taken = yield* db.workload.takeSitting.once({
           facts: {},
-          params: { ...sitting, package: PACKAGE, path: SHUFFLED_TEST, seed },
+          params: { ...sitting, package: PACKAGE, path: SHUFFLED_TEST, seed: DecisionSeed(seed) },
         });
         assert.strictEqual(taken.kind, "accepted", `${seed}: the sitting, as the take writes it`);
 
@@ -5861,7 +5873,7 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
         const sitting = { child: learner, stage: 1n };
         const taken = yield* db.workload.takeSitting.once({
           facts: {},
-          params: { ...sitting, package: PACKAGE, path: test, seed },
+          params: { ...sitting, package: PACKAGE, path: test, seed: DecisionSeed(seed) },
         });
         assert.strictEqual(taken.kind, "accepted", `${test} ${seed}: the take`);
 
@@ -6238,7 +6250,7 @@ const holdWave = (c: WaveCase, child: string, note: (situation: WaveSituation) =
 
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
-    const key = { child, n: 0n, package: PACKAGE, path: WAVE };
+    const key = { child, package: PACKAGE, path: WAVE, stage: 0n };
     const stage = 1n;
     yield* db.workload.begin.once({
       facts: {
@@ -6289,7 +6301,7 @@ const holdWave = (c: WaveCase, child: string, note: (situation: WaveSituation) =
     const { at } = Option.getOrThrow(
       Arr.head(Arr.fromIterable(yield* db.workload.statusesOf.once(atChild))),
     );
-    const attempt = { at, child, n: 0n, package: PACKAGE, path: WAVE };
+    const attempt = { at, child, package: PACKAGE, path: WAVE, stage: 0n };
     const reply = (operator: bigint, score: number) =>
       db.workload.recordEvaluations.once({
         facts: {},

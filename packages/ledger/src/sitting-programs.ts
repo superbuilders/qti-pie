@@ -53,7 +53,7 @@
  * its own query of the sittings it may act on, edullm's the authenticated child's, so a sitting it
  * names nothing of is unreachable, and every rule matches each with its test session. An item is
  * named by its `qti-assessment-item-ref`'s identifier, resolved through the sitting's test to its
- * document and item session; a candidate session's `k` and an item session's place `n` are read in
+ * document and item session; a candidate session's `k` is read in
  * the statement, never passed. A move of a sitting's candidate sessions (entering, presenting,
  * suspending, ending) whose sitting is not in the state it needs writes nothing and answers
  * `unchanged`: a second tab, a double start. A response is the delivery level's to judge: one
@@ -171,14 +171,12 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     const { child, stage } = v(sittings, "memberSitting");
     const { package: pkg, path: test } = v(f.TestSession, "memberTest");
     const { document } = v(f.TestMember, "member");
-    const { n } = v(f.ItemSession, "memberSession");
 
     return r
       .match(sittings, { child, stage })
       .match(f.TestSession, { child, package: pkg, path: test, stage })
       .match(f.TestMember, { document, item: r.param("item", ItemRef), package: pkg, path: test })
-      .match(f.ItemSession, { child, n, package: pkg, path: document, stage })
-      .find({ child, n, package: pkg, path: document, stage });
+      .find({ child, package: pkg, path: document, stage });
   });
 
   /**
@@ -190,12 +188,12 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     const open = openVisit.bind({ sittings });
     const member = sittingMember.bind({ item: r.param("item", ItemRef), sittings });
     const { child, stage, k } = v(open, "memberOpen");
-    const { package: pkg, path, n } = v(member, "memberShown");
+    const { package: pkg, path } = v(member, "memberShown");
 
     return r
       .match(open, { child, k, stage })
-      .match(member, { child, n, package: pkg, path, stage })
-      .find({ child, k, n, package: pkg, path, stage });
+      .match(member, { child, package: pkg, path, stage })
+      .find({ child, k, package: pkg, path, stage });
   });
 
   /**
@@ -214,12 +212,12 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         item: r.param("item", ItemRef),
         sittings: r.relation("sittings", sittingHeading),
       });
-      const { child, stage, package: pkg, path, n } = v(member, "response");
+      const { child, stage, package: pkg, path } = v(member, "response");
 
       return r
-        .match(member, { child, n, package: pkg, path, stage })
-        .where(r.not(f.Attempt, { child, n, package: pkg, path }))
-        .find({ child, n, package: pkg, path, stage });
+        .match(member, { child, package: pkg, path, stage })
+        .where(r.not(f.Attempt, { child, package: pkg, path, stage }))
+        .find({ child, package: pkg, path, stage });
     })
     .rule((r) => {
       const item = r.param("item", ItemRef);
@@ -227,14 +225,14 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         item,
         sittings: r.relation("sittings", sittingHeading),
       });
-      const { child, stage, package: pkg, path, n } = v(member, "unlimitedResponse");
+      const { child, stage, package: pkg, path } = v(member, "unlimitedResponse");
       const { path: test } = v(f.TestSession, "unlimitedTest");
 
       return r
-        .match(member, { child, n, package: pkg, path, stage })
+        .match(member, { child, package: pkg, path, stage })
         .match(f.TestSession, { child, package: pkg, path: test, stage })
         .match(f.UnlimitedMember, { item, package: pkg, path: test })
-        .find({ child, n, package: pkg, path, stage });
+        .find({ child, package: pkg, path, stage });
     });
 
   /**
@@ -289,14 +287,14 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   });
 
   /**
-   * The take, in one stratum, so every write of it reads `taken` once, in one statement: each
-   * sitting of `taken` (the rows the application binds it to), its test session, and per member of
-   * its test an item session in the initial state (§2.2.1: "item sessions are created in the
-   * initial state for all items at the start of the test"), at its next place, with the seed its
-   * template and response processing draw under (`SessionSeed`, the machine's `processing_seed`)
-   * from its decision's seed and the item's identifier; beside them, in the same statement, the
-   * template processing of each and the record each begins with (`#ledger/grade.ts` takeValuesOf),
-   * over the same members ({@link takenMembers}), so nothing the take writes is read back by it.
+   * The take's members: per member of each sitting of `taken` (the rows the application binds it
+   * to) its item session, with the seed its template and response processing draw under (the
+   * machine's `processing_seed` of its decision's seed and the item's identifier), as the ledger
+   * derives them from the test session the take writes (§2.2.1: "In effect, item sessions are
+   * created in the initial state for all items at the start of the test"), read here from `taken`,
+   * since no read of the take's stratum sees what it writes: what the template processing of each
+   * and the record each begins with (`#ledger/grade.ts` takeValuesOf) run over, in the same
+   * statement.
    * The application's guard (no unended sitting of the test for the child, `#ledger/results.ts`
    * UnendedSitting) is in the query it binds `taken` to, and holds for every write of the take.
    */
@@ -314,7 +312,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         child,
         package: pkg,
         path: document,
-        seed: Fn.call(processingSeed, { decision, identifier, package: pkg }),
+        seed: Fn.call(processingSeed, { decision: Type.base(decision), identifier, package: pkg }),
         stage,
       });
   });
@@ -337,7 +335,11 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         child,
         package: pkg,
         path: document,
-        rank: Fn.call(orderingRank, { decision, identifier: item, package: pkg }),
+        rank: Fn.call(orderingRank, {
+          decision: Type.base(decision),
+          identifier: item,
+          package: pkg,
+        }),
         ref,
         section,
         stage,
@@ -508,32 +510,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         f.TestSession,
         query(delivery).rule((r) => {
           const taken = r.relation("taken", takenHeading);
-          const { child, stage, package: pkg, path } = v(taken, "takenTest");
+          const { child, stage, package: pkg, path, seed } = v(taken, "takenTest");
 
           return r
-            .match(taken, { child, package: pkg, path, stage })
-            .find({ child, package: pkg, path, stage });
-        }),
-      )
-      .insert(
-        f.ItemSession,
-        query(delivery).rule((r) => {
-          const members = takenMembers.bind({ taken: r.relation("taken", takenHeading) });
-          const { child, stage, package: pkg, path } = v(members, "takenSession");
-
-          return r
-            .match(members, { child, package: pkg, path, stage })
-            .find({ child, package: pkg, path, stage });
-        }),
-      )
-      .insert(
-        f.SessionSeed,
-        query(delivery).rule((r) => {
-          const members = takenMembers.bind({ taken: r.relation("taken", takenHeading) });
-          const { child, stage, package: pkg, path, seed } = v(members, "seededSession");
-
-          return r
-            .match(members, { child, package: pkg, path, seed, stage })
+            .match(taken, { child, package: pkg, path, seed, stage })
             .find({ child, package: pkg, path, seed, stage });
         }),
       )
@@ -1026,7 +1006,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("singleIdentifier", {
           value: f.SnapshotSingleIdentifier.fields.value,
           variable: f.SnapshotSingleIdentifier.fields.variable,
@@ -1034,9 +1014,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { value, variable })
-          .find({ child, n, package: pkg, path, value, variable });
+          .find({ child, package: pkg, path, stage, value, variable });
       }),
     )
     .insert(
@@ -1046,7 +1026,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("singleBoolean", {
           value: f.SnapshotSingleBoolean.fields.value,
           variable: f.SnapshotSingleBoolean.fields.variable,
@@ -1054,9 +1034,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { value, variable })
-          .find({ child, n, package: pkg, path, value, variable });
+          .find({ child, package: pkg, path, stage, value, variable });
       }),
     )
     .insert(
@@ -1066,7 +1046,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("singleInteger", {
           value: f.SnapshotSingleInteger.fields.value,
           variable: f.SnapshotSingleInteger.fields.variable,
@@ -1074,9 +1054,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { value, variable })
-          .find({ child, n, package: pkg, path, value, variable });
+          .find({ child, package: pkg, path, stage, value, variable });
       }),
     )
     .insert(
@@ -1086,7 +1066,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("singleFloat", {
           value: f.SnapshotSingleFloat.fields.value,
           variable: f.SnapshotSingleFloat.fields.variable,
@@ -1094,9 +1074,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { value, variable })
-          .find({ child, n, package: pkg, path, value, variable });
+          .find({ child, package: pkg, path, stage, value, variable });
       }),
     )
     .insert(
@@ -1106,7 +1086,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("singleString", {
           value: f.SnapshotSingleString.fields.value,
           variable: f.SnapshotSingleString.fields.variable,
@@ -1114,9 +1094,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { value, variable })
-          .find({ child, n, package: pkg, path, value, variable });
+          .find({ child, package: pkg, path, stage, value, variable });
       }),
     )
     .insert(
@@ -1126,7 +1106,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("singlePoint", {
           variable: f.SnapshotSinglePoint.fields.variable,
           x: f.SnapshotSinglePoint.fields.x,
@@ -1135,9 +1115,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, x, y } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { variable, x, y })
-          .find({ child, n, package: pkg, path, variable, x, y });
+          .find({ child, package: pkg, path, stage, variable, x, y });
       }),
     )
     .insert(
@@ -1147,7 +1127,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("singlePair", {
           greatest: f.SnapshotSinglePair.fields.greatest,
           least: f.SnapshotSinglePair.fields.least,
@@ -1156,9 +1136,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, least, greatest } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { greatest, least, variable })
-          .find({ child, greatest, least, n, package: pkg, path, variable });
+          .find({ child, greatest, least, package: pkg, path, stage, variable });
       }),
     )
     .insert(
@@ -1168,7 +1148,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("singleDirectedPair", {
           source: f.SnapshotSingleDirectedPair.fields.source,
           target: f.SnapshotSingleDirectedPair.fields.target,
@@ -1177,9 +1157,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, source, target } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { source, target, variable })
-          .find({ child, n, package: pkg, path, source, target, variable });
+          .find({ child, package: pkg, path, source, stage, target, variable });
       }),
     )
     .insert(
@@ -1189,7 +1169,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("singleDuration", {
           value: f.SnapshotSingleDuration.fields.value,
           variable: f.SnapshotSingleDuration.fields.variable,
@@ -1197,9 +1177,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { value, variable })
-          .find({ child, n, package: pkg, path, value, variable });
+          .find({ child, package: pkg, path, stage, value, variable });
       }),
     )
     .insert(
@@ -1209,7 +1189,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("singleUri", {
           value: f.SnapshotSingleUri.fields.value,
           variable: f.SnapshotSingleUri.fields.variable,
@@ -1217,9 +1197,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { value, variable })
-          .find({ child, n, package: pkg, path, value, variable });
+          .find({ child, package: pkg, path, stage, value, variable });
       }),
     )
     .insert(
@@ -1229,7 +1209,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("singleFile", {
           digest: f.SnapshotSingleFile.fields.digest,
           name: f.SnapshotSingleFile.fields.name,
@@ -1239,9 +1219,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, digest, name, type } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { digest, name, type, variable })
-          .find({ child, digest, n, name, package: pkg, path, type, variable });
+          .find({ child, digest, name, package: pkg, path, stage, type, variable });
       }),
     );
 
@@ -1256,7 +1236,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("multipleIdentifier", {
           count: f.SnapshotMultipleIdentifier.fields.count,
           value: f.SnapshotMultipleIdentifier.fields.value,
@@ -1265,14 +1245,14 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, value, count } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { count, value, variable })
           .find({
             child,
             count,
-            n,
             package: pkg,
             path,
+            stage,
             value,
             variable,
           });
@@ -1285,7 +1265,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("multipleBoolean", {
           count: f.SnapshotMultipleBoolean.fields.count,
           value: f.SnapshotMultipleBoolean.fields.value,
@@ -1294,9 +1274,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, value, count } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { count, value, variable })
-          .find({ child, count, n, package: pkg, path, value, variable });
+          .find({ child, count, package: pkg, path, stage, value, variable });
       }),
     )
     .insert(
@@ -1306,7 +1286,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("multipleInteger", {
           count: f.SnapshotMultipleInteger.fields.count,
           value: f.SnapshotMultipleInteger.fields.value,
@@ -1315,9 +1295,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, value, count } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { count, value, variable })
-          .find({ child, count, n, package: pkg, path, value, variable });
+          .find({ child, count, package: pkg, path, stage, value, variable });
       }),
     )
     .insert(
@@ -1327,7 +1307,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("multipleFloat", {
           bits: f.SnapshotMultipleFloat.fields.bits,
           count: f.SnapshotMultipleFloat.fields.count,
@@ -1337,9 +1317,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, bits, value, count } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { bits, count, value, variable })
-          .find({ bits, child, count, n, package: pkg, path, value, variable });
+          .find({ bits, child, count, package: pkg, path, stage, value, variable });
       }),
     )
     .insert(
@@ -1349,7 +1329,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("multipleString", {
           count: f.SnapshotMultipleString.fields.count,
           value: f.SnapshotMultipleString.fields.value,
@@ -1358,14 +1338,14 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, value, count } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { count, value, variable })
           .find({
             child,
             count,
-            n,
             package: pkg,
             path,
+            stage,
             value,
             variable,
           });
@@ -1378,7 +1358,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("multiplePoint", {
           count: f.SnapshotMultiplePoint.fields.count,
           variable: f.SnapshotMultiplePoint.fields.variable,
@@ -1388,9 +1368,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, x, y, count } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { count, variable, x, y })
-          .find({ child, count, n, package: pkg, path, variable, x, y });
+          .find({ child, count, package: pkg, path, stage, variable, x, y });
       }),
     )
     .insert(
@@ -1400,7 +1380,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("multiplePair", {
           count: f.SnapshotMultiplePair.fields.count,
           greatest: f.SnapshotMultiplePair.fields.greatest,
@@ -1410,16 +1390,16 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, least, greatest, count } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { count, greatest, least, variable })
           .find({
             child,
             count,
             greatest,
             least,
-            n,
             package: pkg,
             path,
+            stage,
             variable,
           });
       }),
@@ -1431,7 +1411,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("multipleDirectedPair", {
           count: f.SnapshotMultipleDirectedPair.fields.count,
           source: f.SnapshotMultipleDirectedPair.fields.source,
@@ -1441,15 +1421,15 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, source, target, count } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { count, source, target, variable })
           .find({
             child,
             count,
-            n,
             package: pkg,
             path,
             source,
+            stage,
             target,
             variable,
           });
@@ -1462,7 +1442,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("multipleDuration", {
           bits: f.SnapshotMultipleDuration.fields.bits,
           count: f.SnapshotMultipleDuration.fields.count,
@@ -1472,9 +1452,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, bits, value, count } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { bits, count, value, variable })
-          .find({ bits, child, count, n, package: pkg, path, value, variable });
+          .find({ bits, child, count, package: pkg, path, stage, value, variable });
       }),
     )
     .insert(
@@ -1484,7 +1464,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("multipleUri", {
           count: f.SnapshotMultipleUri.fields.count,
           value: f.SnapshotMultipleUri.fields.value,
@@ -1493,14 +1473,14 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, value, count } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { count, value, variable })
           .find({
             child,
             count,
-            n,
             package: pkg,
             path,
+            stage,
             value,
             variable,
           });
@@ -1513,7 +1493,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("multipleFile", {
           count: f.SnapshotMultipleFile.fields.count,
           digest: f.SnapshotMultipleFile.fields.digest,
@@ -1524,16 +1504,16 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, digest, name, type, count } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { count, digest, name, type, variable })
           .find({
             child,
             count,
             digest,
-            n,
             name,
             package: pkg,
             path,
+            stage,
             type,
             variable,
           });
@@ -1551,7 +1531,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("orderedIdentifier", {
           place: f.SnapshotOrderedIdentifier.fields.place,
           value: f.SnapshotOrderedIdentifier.fields.value,
@@ -1560,9 +1540,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, place, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { place, value, variable })
-          .find({ child, n, package: pkg, path, place, value, variable });
+          .find({ child, package: pkg, path, place, stage, value, variable });
       }),
     )
     .insert(
@@ -1572,7 +1552,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("orderedBoolean", {
           place: f.SnapshotOrderedBoolean.fields.place,
           value: f.SnapshotOrderedBoolean.fields.value,
@@ -1581,9 +1561,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, place, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { place, value, variable })
-          .find({ child, n, package: pkg, path, place, value, variable });
+          .find({ child, package: pkg, path, place, stage, value, variable });
       }),
     )
     .insert(
@@ -1593,7 +1573,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("orderedInteger", {
           place: f.SnapshotOrderedInteger.fields.place,
           value: f.SnapshotOrderedInteger.fields.value,
@@ -1602,9 +1582,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, place, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { place, value, variable })
-          .find({ child, n, package: pkg, path, place, value, variable });
+          .find({ child, package: pkg, path, place, stage, value, variable });
       }),
     )
     .insert(
@@ -1614,7 +1594,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("orderedFloat", {
           place: f.SnapshotOrderedFloat.fields.place,
           value: f.SnapshotOrderedFloat.fields.value,
@@ -1623,9 +1603,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, place, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { place, value, variable })
-          .find({ child, n, package: pkg, path, place, value, variable });
+          .find({ child, package: pkg, path, place, stage, value, variable });
       }),
     )
     .insert(
@@ -1635,7 +1615,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("orderedString", {
           place: f.SnapshotOrderedString.fields.place,
           value: f.SnapshotOrderedString.fields.value,
@@ -1644,9 +1624,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, place, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { place, value, variable })
-          .find({ child, n, package: pkg, path, place, value, variable });
+          .find({ child, package: pkg, path, place, stage, value, variable });
       }),
     )
     .insert(
@@ -1656,7 +1636,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("orderedPoint", {
           place: f.SnapshotOrderedPoint.fields.place,
           variable: f.SnapshotOrderedPoint.fields.variable,
@@ -1666,9 +1646,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, place, x, y } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { place, variable, x, y })
-          .find({ child, n, package: pkg, path, place, variable, x, y });
+          .find({ child, package: pkg, path, place, stage, variable, x, y });
       }),
     )
     .insert(
@@ -1678,7 +1658,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("orderedPair", {
           greatest: f.SnapshotOrderedPair.fields.greatest,
           least: f.SnapshotOrderedPair.fields.least,
@@ -1688,9 +1668,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, place, least, greatest } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { greatest, least, place, variable })
-          .find({ child, greatest, least, n, package: pkg, path, place, variable });
+          .find({ child, greatest, least, package: pkg, path, place, stage, variable });
       }),
     )
     .insert(
@@ -1700,7 +1680,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("orderedDirectedPair", {
           place: f.SnapshotOrderedDirectedPair.fields.place,
           source: f.SnapshotOrderedDirectedPair.fields.source,
@@ -1710,9 +1690,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, place, source, target } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { place, source, target, variable })
-          .find({ child, n, package: pkg, path, place, source, target, variable });
+          .find({ child, package: pkg, path, place, source, stage, target, variable });
       }),
     )
     .insert(
@@ -1722,7 +1702,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("orderedDuration", {
           place: f.SnapshotOrderedDuration.fields.place,
           value: f.SnapshotOrderedDuration.fields.value,
@@ -1731,9 +1711,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, place, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { place, value, variable })
-          .find({ child, n, package: pkg, path, place, value, variable });
+          .find({ child, package: pkg, path, place, stage, value, variable });
       }),
     )
     .insert(
@@ -1743,7 +1723,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("orderedUri", {
           place: f.SnapshotOrderedUri.fields.place,
           value: f.SnapshotOrderedUri.fields.value,
@@ -1752,9 +1732,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, place, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { place, value, variable })
-          .find({ child, n, package: pkg, path, place, value, variable });
+          .find({ child, package: pkg, path, place, stage, value, variable });
       }),
     )
     .insert(
@@ -1764,7 +1744,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("orderedFile", {
           digest: f.SnapshotOrderedFile.fields.digest,
           name: f.SnapshotOrderedFile.fields.name,
@@ -1775,9 +1755,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, place, digest, name, type } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { digest, name, place, type, variable })
-          .find({ child, digest, n, name, package: pkg, path, place, type, variable });
+          .find({ child, digest, name, package: pkg, path, place, stage, type, variable });
       }),
     );
 
@@ -1792,7 +1772,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("recordIdentifier", {
           field: f.SnapshotRecord.fields.field,
           value: f.SnapshotRecordIdentifier.fields.value,
@@ -1801,14 +1781,14 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, field, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { field, value, variable })
           .find({
             child,
             field,
-            n,
             package: pkg,
             path,
+            stage,
             value,
             variable,
           });
@@ -1821,7 +1801,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("recordBoolean", {
           field: f.SnapshotRecord.fields.field,
           value: f.SnapshotRecordBoolean.fields.value,
@@ -1830,14 +1810,14 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, field, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { field, value, variable })
           .find({
             child,
             field,
-            n,
             package: pkg,
             path,
+            stage,
             value,
             variable,
           });
@@ -1850,7 +1830,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("recordInteger", {
           field: f.SnapshotRecord.fields.field,
           value: f.SnapshotRecordInteger.fields.value,
@@ -1859,14 +1839,14 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, field, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { field, value, variable })
           .find({
             child,
             field,
-            n,
             package: pkg,
             path,
+            stage,
             value,
             variable,
           });
@@ -1879,7 +1859,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("recordFloat", {
           field: f.SnapshotRecord.fields.field,
           value: f.SnapshotRecordFloat.fields.value,
@@ -1888,14 +1868,14 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, field, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { field, value, variable })
           .find({
             child,
             field,
-            n,
             package: pkg,
             path,
+            stage,
             value,
             variable,
           });
@@ -1908,7 +1888,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("recordString", {
           field: f.SnapshotRecord.fields.field,
           value: f.SnapshotRecordString.fields.value,
@@ -1917,14 +1897,14 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, field, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { field, value, variable })
           .find({
             child,
             field,
-            n,
             package: pkg,
             path,
+            stage,
             value,
             variable,
           });
@@ -1937,7 +1917,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("recordPoint", {
           field: f.SnapshotRecord.fields.field,
           variable: f.SnapshotRecordPoint.fields.variable,
@@ -1947,14 +1927,14 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, field, x, y } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { field, variable, x, y })
           .find({
             child,
             field,
-            n,
             package: pkg,
             path,
+            stage,
             variable,
             x,
             y,
@@ -1968,7 +1948,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("recordPair", {
           field: f.SnapshotRecord.fields.field,
           greatest: f.SnapshotRecordPair.fields.greatest,
@@ -1978,16 +1958,16 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, field, least, greatest } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { field, greatest, least, variable })
           .find({
             child,
             field,
             greatest,
             least,
-            n,
             package: pkg,
             path,
+            stage,
             variable,
           });
       }),
@@ -1999,7 +1979,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("recordDirectedPair", {
           field: f.SnapshotRecord.fields.field,
           source: f.SnapshotRecordDirectedPair.fields.source,
@@ -2009,15 +1989,15 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, field, source, target } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { field, source, target, variable })
           .find({
             child,
             field,
-            n,
             package: pkg,
             path,
             source,
+            stage,
             target,
             variable,
           });
@@ -2030,7 +2010,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("recordDuration", {
           field: f.SnapshotRecord.fields.field,
           value: f.SnapshotRecordDuration.fields.value,
@@ -2039,14 +2019,14 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, field, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { field, value, variable })
           .find({
             child,
             field,
-            n,
             package: pkg,
             path,
+            stage,
             value,
             variable,
           });
@@ -2059,7 +2039,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("recordUri", {
           field: f.SnapshotRecord.fields.field,
           value: f.SnapshotRecordUri.fields.value,
@@ -2068,14 +2048,14 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, field, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { field, value, variable })
           .find({
             child,
             field,
-            n,
             package: pkg,
             path,
+            stage,
             value,
             variable,
           });
@@ -2088,7 +2068,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("recordFile", {
           digest: f.SnapshotRecordFile.fields.digest,
           field: f.SnapshotRecord.fields.field,
@@ -2099,16 +2079,16 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, field, digest, name, type } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { digest, field, name, type, variable })
           .find({
             child,
             digest,
             field,
-            n,
             name,
             package: pkg,
             path,
+            stage,
             type,
             variable,
           });
@@ -2122,7 +2102,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
             item: r.param("item", ItemRef),
             sittings: r.relation("sittings", sittingHeading),
           });
-          const { child, package: pkg, path, n } = v(response, "valued");
+          const { child, package: pkg, path, stage } = v(response, "valued");
           const given = r.relation("recordIdentifier", {
             field: f.SnapshotRecord.fields.field,
             value: f.SnapshotRecordIdentifier.fields.value,
@@ -2131,15 +2111,15 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           const { variable, field, value } = v(given, "given");
 
           return r
-            .match(response, { child, n, package: pkg, path })
+            .match(response, { child, package: pkg, path, stage })
             .match(given, { field, value, variable })
             .find({
               baseType: f.BaseType.handle("identifier"),
               child,
               field,
-              n,
               package: pkg,
               path,
+              stage,
               variable,
             });
         })
@@ -2148,7 +2128,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
             item: r.param("item", ItemRef),
             sittings: r.relation("sittings", sittingHeading),
           });
-          const { child, package: pkg, path, n } = v(response, "valued");
+          const { child, package: pkg, path, stage } = v(response, "valued");
           const given = r.relation("recordBoolean", {
             field: f.SnapshotRecord.fields.field,
             value: f.SnapshotRecordBoolean.fields.value,
@@ -2157,15 +2137,15 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           const { variable, field, value } = v(given, "given");
 
           return r
-            .match(response, { child, n, package: pkg, path })
+            .match(response, { child, package: pkg, path, stage })
             .match(given, { field, value, variable })
             .find({
               baseType: f.BaseType.handle("boolean"),
               child,
               field,
-              n,
               package: pkg,
               path,
+              stage,
               variable,
             });
         })
@@ -2174,7 +2154,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
             item: r.param("item", ItemRef),
             sittings: r.relation("sittings", sittingHeading),
           });
-          const { child, package: pkg, path, n } = v(response, "valued");
+          const { child, package: pkg, path, stage } = v(response, "valued");
           const given = r.relation("recordInteger", {
             field: f.SnapshotRecord.fields.field,
             value: f.SnapshotRecordInteger.fields.value,
@@ -2183,15 +2163,15 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           const { variable, field, value } = v(given, "given");
 
           return r
-            .match(response, { child, n, package: pkg, path })
+            .match(response, { child, package: pkg, path, stage })
             .match(given, { field, value, variable })
             .find({
               baseType: f.BaseType.handle("integer"),
               child,
               field,
-              n,
               package: pkg,
               path,
+              stage,
               variable,
             });
         })
@@ -2200,7 +2180,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
             item: r.param("item", ItemRef),
             sittings: r.relation("sittings", sittingHeading),
           });
-          const { child, package: pkg, path, n } = v(response, "valued");
+          const { child, package: pkg, path, stage } = v(response, "valued");
           const given = r.relation("recordFloat", {
             field: f.SnapshotRecord.fields.field,
             value: f.SnapshotRecordFloat.fields.value,
@@ -2209,15 +2189,15 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           const { variable, field, value } = v(given, "given");
 
           return r
-            .match(response, { child, n, package: pkg, path })
+            .match(response, { child, package: pkg, path, stage })
             .match(given, { field, value, variable })
             .find({
               baseType: f.BaseType.handle("float"),
               child,
               field,
-              n,
               package: pkg,
               path,
+              stage,
               variable,
             });
         })
@@ -2226,7 +2206,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
             item: r.param("item", ItemRef),
             sittings: r.relation("sittings", sittingHeading),
           });
-          const { child, package: pkg, path, n } = v(response, "valued");
+          const { child, package: pkg, path, stage } = v(response, "valued");
           const given = r.relation("recordString", {
             field: f.SnapshotRecord.fields.field,
             value: f.SnapshotRecordString.fields.value,
@@ -2235,15 +2215,15 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           const { variable, field, value } = v(given, "given");
 
           return r
-            .match(response, { child, n, package: pkg, path })
+            .match(response, { child, package: pkg, path, stage })
             .match(given, { field, value, variable })
             .find({
               baseType: f.BaseType.handle("string"),
               child,
               field,
-              n,
               package: pkg,
               path,
+              stage,
               variable,
             });
         })
@@ -2252,7 +2232,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
             item: r.param("item", ItemRef),
             sittings: r.relation("sittings", sittingHeading),
           });
-          const { child, package: pkg, path, n } = v(response, "valued");
+          const { child, package: pkg, path, stage } = v(response, "valued");
           const given = r.relation("recordPoint", {
             field: f.SnapshotRecord.fields.field,
             variable: f.SnapshotRecordPoint.fields.variable,
@@ -2262,15 +2242,15 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           const { variable, field, x, y } = v(given, "given");
 
           return r
-            .match(response, { child, n, package: pkg, path })
+            .match(response, { child, package: pkg, path, stage })
             .match(given, { field, variable, x, y })
             .find({
               baseType: f.BaseType.handle("point"),
               child,
               field,
-              n,
               package: pkg,
               path,
+              stage,
               variable,
             });
         })
@@ -2279,7 +2259,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
             item: r.param("item", ItemRef),
             sittings: r.relation("sittings", sittingHeading),
           });
-          const { child, package: pkg, path, n } = v(response, "valued");
+          const { child, package: pkg, path, stage } = v(response, "valued");
           const given = r.relation("recordPair", {
             field: f.SnapshotRecord.fields.field,
             greatest: f.SnapshotRecordPair.fields.greatest,
@@ -2289,15 +2269,15 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           const { variable, field, least, greatest } = v(given, "given");
 
           return r
-            .match(response, { child, n, package: pkg, path })
+            .match(response, { child, package: pkg, path, stage })
             .match(given, { field, greatest, least, variable })
             .find({
               baseType: f.BaseType.handle("pair"),
               child,
               field,
-              n,
               package: pkg,
               path,
+              stage,
               variable,
             });
         })
@@ -2306,7 +2286,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
             item: r.param("item", ItemRef),
             sittings: r.relation("sittings", sittingHeading),
           });
-          const { child, package: pkg, path, n } = v(response, "valued");
+          const { child, package: pkg, path, stage } = v(response, "valued");
           const given = r.relation("recordDirectedPair", {
             field: f.SnapshotRecord.fields.field,
             source: f.SnapshotRecordDirectedPair.fields.source,
@@ -2316,15 +2296,15 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           const { variable, field, source, target } = v(given, "given");
 
           return r
-            .match(response, { child, n, package: pkg, path })
+            .match(response, { child, package: pkg, path, stage })
             .match(given, { field, source, target, variable })
             .find({
               baseType: f.BaseType.handle("directedPair"),
               child,
               field,
-              n,
               package: pkg,
               path,
+              stage,
               variable,
             });
         })
@@ -2333,7 +2313,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
             item: r.param("item", ItemRef),
             sittings: r.relation("sittings", sittingHeading),
           });
-          const { child, package: pkg, path, n } = v(response, "valued");
+          const { child, package: pkg, path, stage } = v(response, "valued");
           const given = r.relation("recordDuration", {
             field: f.SnapshotRecord.fields.field,
             value: f.SnapshotRecordDuration.fields.value,
@@ -2342,15 +2322,15 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           const { variable, field, value } = v(given, "given");
 
           return r
-            .match(response, { child, n, package: pkg, path })
+            .match(response, { child, package: pkg, path, stage })
             .match(given, { field, value, variable })
             .find({
               baseType: f.BaseType.handle("duration"),
               child,
               field,
-              n,
               package: pkg,
               path,
+              stage,
               variable,
             });
         })
@@ -2359,7 +2339,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
             item: r.param("item", ItemRef),
             sittings: r.relation("sittings", sittingHeading),
           });
-          const { child, package: pkg, path, n } = v(response, "valued");
+          const { child, package: pkg, path, stage } = v(response, "valued");
           const given = r.relation("recordUri", {
             field: f.SnapshotRecord.fields.field,
             value: f.SnapshotRecordUri.fields.value,
@@ -2368,15 +2348,15 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           const { variable, field, value } = v(given, "given");
 
           return r
-            .match(response, { child, n, package: pkg, path })
+            .match(response, { child, package: pkg, path, stage })
             .match(given, { field, value, variable })
             .find({
               baseType: f.BaseType.handle("uri"),
               child,
               field,
-              n,
               package: pkg,
               path,
+              stage,
               variable,
             });
         })
@@ -2385,7 +2365,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
             item: r.param("item", ItemRef),
             sittings: r.relation("sittings", sittingHeading),
           });
-          const { child, package: pkg, path, n } = v(response, "valued");
+          const { child, package: pkg, path, stage } = v(response, "valued");
           const given = r.relation("recordFile", {
             digest: f.SnapshotRecordFile.fields.digest,
             field: f.SnapshotRecord.fields.field,
@@ -2396,15 +2376,15 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           const { variable, field, digest, name, type } = v(given, "given");
 
           return r
-            .match(response, { child, n, package: pkg, path })
+            .match(response, { child, package: pkg, path, stage })
             .match(given, { digest, field, name, type, variable })
             .find({
               baseType: f.BaseType.handle("file"),
               child,
               field,
-              n,
               package: pkg,
               path,
+              stage,
               variable,
             });
         }),
@@ -2429,7 +2409,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("singleIdentifier", {
           value: f.SnapshotSingleIdentifier.fields.value,
           variable: f.SnapshotSingleIdentifier.fields.variable,
@@ -2437,10 +2417,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { value, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, value, variable });
+          .find({ child, package: pkg, path, stage, value, variable });
       }),
     )
     .insert(
@@ -2450,7 +2430,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("singleBoolean", {
           value: f.SnapshotSingleBoolean.fields.value,
           variable: f.SnapshotSingleBoolean.fields.variable,
@@ -2458,10 +2438,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { value, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, value, variable });
+          .find({ child, package: pkg, path, stage, value, variable });
       }),
     )
     .insert(
@@ -2471,7 +2451,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("singleInteger", {
           value: f.SnapshotSingleInteger.fields.value,
           variable: f.SnapshotSingleInteger.fields.variable,
@@ -2479,10 +2459,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { value, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, value, variable });
+          .find({ child, package: pkg, path, stage, value, variable });
       }),
     )
     .insert(
@@ -2492,7 +2472,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("singleFloat", {
           value: f.SnapshotSingleFloat.fields.value,
           variable: f.SnapshotSingleFloat.fields.variable,
@@ -2500,10 +2480,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { value, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, value, variable });
+          .find({ child, package: pkg, path, stage, value, variable });
       }),
     )
     .insert(
@@ -2513,7 +2493,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("singleString", {
           value: f.SnapshotSingleString.fields.value,
           variable: f.SnapshotSingleString.fields.variable,
@@ -2521,10 +2501,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { value, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, value, variable });
+          .find({ child, package: pkg, path, stage, value, variable });
       }),
     )
     .insert(
@@ -2534,7 +2514,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("singlePoint", {
           variable: f.SnapshotSinglePoint.fields.variable,
           x: f.SnapshotSinglePoint.fields.x,
@@ -2543,10 +2523,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, x, y } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { variable, x, y })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, variable, x, y });
+          .find({ child, package: pkg, path, stage, variable, x, y });
       }),
     )
     .insert(
@@ -2556,7 +2536,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("singlePair", {
           greatest: f.SnapshotSinglePair.fields.greatest,
           least: f.SnapshotSinglePair.fields.least,
@@ -2565,10 +2545,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, least, greatest } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { greatest, least, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, greatest, least, n, package: pkg, path, variable });
+          .find({ child, greatest, least, package: pkg, path, stage, variable });
       }),
     )
     .insert(
@@ -2578,7 +2558,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("singleDirectedPair", {
           source: f.SnapshotSingleDirectedPair.fields.source,
           target: f.SnapshotSingleDirectedPair.fields.target,
@@ -2587,10 +2567,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, source, target } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { source, target, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, source, target, variable });
+          .find({ child, package: pkg, path, source, stage, target, variable });
       }),
     )
     .insert(
@@ -2600,7 +2580,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("singleDuration", {
           value: f.SnapshotSingleDuration.fields.value,
           variable: f.SnapshotSingleDuration.fields.variable,
@@ -2608,10 +2588,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { value, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, value, variable });
+          .find({ child, package: pkg, path, stage, value, variable });
       }),
     )
     .insert(
@@ -2621,7 +2601,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("singleUri", {
           value: f.SnapshotSingleUri.fields.value,
           variable: f.SnapshotSingleUri.fields.variable,
@@ -2629,10 +2609,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { value, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, value, variable });
+          .find({ child, package: pkg, path, stage, value, variable });
       }),
     )
     .insert(
@@ -2642,7 +2622,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("singleFile", {
           digest: f.SnapshotSingleFile.fields.digest,
           name: f.SnapshotSingleFile.fields.name,
@@ -2652,10 +2632,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, digest, name, type } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { digest, name, type, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, digest, n, name, package: pkg, path, type, variable });
+          .find({ child, digest, name, package: pkg, path, stage, type, variable });
       }),
     );
 
@@ -2670,7 +2650,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("multipleIdentifier", {
           count: f.SnapshotMultipleIdentifier.fields.count,
           value: f.SnapshotMultipleIdentifier.fields.value,
@@ -2679,15 +2659,15 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, value, count } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { count, value, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
           .find({
             child,
             count,
-            n,
             package: pkg,
             path,
+            stage,
             value,
             variable,
           });
@@ -2700,7 +2680,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("multipleBoolean", {
           count: f.SnapshotMultipleBoolean.fields.count,
           value: f.SnapshotMultipleBoolean.fields.value,
@@ -2709,10 +2689,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, value, count } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { count, value, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, count, n, package: pkg, path, value, variable });
+          .find({ child, count, package: pkg, path, stage, value, variable });
       }),
     )
     .insert(
@@ -2722,7 +2702,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("multipleInteger", {
           count: f.SnapshotMultipleInteger.fields.count,
           value: f.SnapshotMultipleInteger.fields.value,
@@ -2731,10 +2711,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, value, count } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { count, value, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, count, n, package: pkg, path, value, variable });
+          .find({ child, count, package: pkg, path, stage, value, variable });
       }),
     )
     .insert(
@@ -2744,7 +2724,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("multipleFloat", {
           bits: f.SnapshotMultipleFloat.fields.bits,
           count: f.SnapshotMultipleFloat.fields.count,
@@ -2754,10 +2734,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, bits, value, count } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { bits, count, value, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ bits, child, count, n, package: pkg, path, value, variable });
+          .find({ bits, child, count, package: pkg, path, stage, value, variable });
       }),
     )
     .insert(
@@ -2767,7 +2747,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("multipleString", {
           count: f.SnapshotMultipleString.fields.count,
           value: f.SnapshotMultipleString.fields.value,
@@ -2776,15 +2756,15 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, value, count } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { count, value, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
           .find({
             child,
             count,
-            n,
             package: pkg,
             path,
+            stage,
             value,
             variable,
           });
@@ -2797,7 +2777,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("multiplePoint", {
           count: f.SnapshotMultiplePoint.fields.count,
           variable: f.SnapshotMultiplePoint.fields.variable,
@@ -2807,10 +2787,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, x, y, count } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { count, variable, x, y })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, count, n, package: pkg, path, variable, x, y });
+          .find({ child, count, package: pkg, path, stage, variable, x, y });
       }),
     )
     .insert(
@@ -2820,7 +2800,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("multiplePair", {
           count: f.SnapshotMultiplePair.fields.count,
           greatest: f.SnapshotMultiplePair.fields.greatest,
@@ -2830,7 +2810,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, least, greatest, count } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { count, greatest, least, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
           .find({
@@ -2838,9 +2818,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
             count,
             greatest,
             least,
-            n,
             package: pkg,
             path,
+            stage,
             variable,
           });
       }),
@@ -2852,7 +2832,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("multipleDirectedPair", {
           count: f.SnapshotMultipleDirectedPair.fields.count,
           source: f.SnapshotMultipleDirectedPair.fields.source,
@@ -2862,16 +2842,16 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, source, target, count } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { count, source, target, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
           .find({
             child,
             count,
-            n,
             package: pkg,
             path,
             source,
+            stage,
             target,
             variable,
           });
@@ -2884,7 +2864,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("multipleDuration", {
           bits: f.SnapshotMultipleDuration.fields.bits,
           count: f.SnapshotMultipleDuration.fields.count,
@@ -2894,10 +2874,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, bits, value, count } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { bits, count, value, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ bits, child, count, n, package: pkg, path, value, variable });
+          .find({ bits, child, count, package: pkg, path, stage, value, variable });
       }),
     )
     .insert(
@@ -2907,7 +2887,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("multipleUri", {
           count: f.SnapshotMultipleUri.fields.count,
           value: f.SnapshotMultipleUri.fields.value,
@@ -2916,15 +2896,15 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, value, count } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { count, value, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
           .find({
             child,
             count,
-            n,
             package: pkg,
             path,
+            stage,
             value,
             variable,
           });
@@ -2937,7 +2917,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("multipleFile", {
           count: f.SnapshotMultipleFile.fields.count,
           digest: f.SnapshotMultipleFile.fields.digest,
@@ -2948,17 +2928,17 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, digest, name, type, count } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { count, digest, name, type, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
           .find({
             child,
             count,
             digest,
-            n,
             name,
             package: pkg,
             path,
+            stage,
             type,
             variable,
           });
@@ -2976,7 +2956,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("orderedIdentifier", {
           place: f.SnapshotOrderedIdentifier.fields.place,
           value: f.SnapshotOrderedIdentifier.fields.value,
@@ -2985,10 +2965,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, place, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { place, value, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, place, value, variable });
+          .find({ child, package: pkg, path, place, stage, value, variable });
       }),
     )
     .insert(
@@ -2998,7 +2978,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("orderedBoolean", {
           place: f.SnapshotOrderedBoolean.fields.place,
           value: f.SnapshotOrderedBoolean.fields.value,
@@ -3007,10 +2987,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, place, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { place, value, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, place, value, variable });
+          .find({ child, package: pkg, path, place, stage, value, variable });
       }),
     )
     .insert(
@@ -3020,7 +3000,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("orderedInteger", {
           place: f.SnapshotOrderedInteger.fields.place,
           value: f.SnapshotOrderedInteger.fields.value,
@@ -3029,10 +3009,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, place, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { place, value, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, place, value, variable });
+          .find({ child, package: pkg, path, place, stage, value, variable });
       }),
     )
     .insert(
@@ -3042,7 +3022,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("orderedFloat", {
           place: f.SnapshotOrderedFloat.fields.place,
           value: f.SnapshotOrderedFloat.fields.value,
@@ -3051,10 +3031,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, place, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { place, value, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, place, value, variable });
+          .find({ child, package: pkg, path, place, stage, value, variable });
       }),
     )
     .insert(
@@ -3064,7 +3044,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("orderedString", {
           place: f.SnapshotOrderedString.fields.place,
           value: f.SnapshotOrderedString.fields.value,
@@ -3073,10 +3053,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, place, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { place, value, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, place, value, variable });
+          .find({ child, package: pkg, path, place, stage, value, variable });
       }),
     )
     .insert(
@@ -3086,7 +3066,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("orderedPoint", {
           place: f.SnapshotOrderedPoint.fields.place,
           variable: f.SnapshotOrderedPoint.fields.variable,
@@ -3096,10 +3076,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, place, x, y } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { place, variable, x, y })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, place, variable, x, y });
+          .find({ child, package: pkg, path, place, stage, variable, x, y });
       }),
     )
     .insert(
@@ -3109,7 +3089,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("orderedPair", {
           greatest: f.SnapshotOrderedPair.fields.greatest,
           least: f.SnapshotOrderedPair.fields.least,
@@ -3119,10 +3099,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, place, least, greatest } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { greatest, least, place, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, greatest, least, n, package: pkg, path, place, variable });
+          .find({ child, greatest, least, package: pkg, path, place, stage, variable });
       }),
     )
     .insert(
@@ -3132,7 +3112,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("orderedDirectedPair", {
           place: f.SnapshotOrderedDirectedPair.fields.place,
           source: f.SnapshotOrderedDirectedPair.fields.source,
@@ -3142,10 +3122,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, place, source, target } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { place, source, target, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, place, source, target, variable });
+          .find({ child, package: pkg, path, place, source, stage, target, variable });
       }),
     )
     .insert(
@@ -3155,7 +3135,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("orderedDuration", {
           place: f.SnapshotOrderedDuration.fields.place,
           value: f.SnapshotOrderedDuration.fields.value,
@@ -3164,10 +3144,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, place, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { place, value, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, place, value, variable });
+          .find({ child, package: pkg, path, place, stage, value, variable });
       }),
     )
     .insert(
@@ -3177,7 +3157,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("orderedUri", {
           place: f.SnapshotOrderedUri.fields.place,
           value: f.SnapshotOrderedUri.fields.value,
@@ -3186,10 +3166,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, place, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { place, value, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, place, value, variable });
+          .find({ child, package: pkg, path, place, stage, value, variable });
       }),
     )
     .insert(
@@ -3199,7 +3179,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("orderedFile", {
           digest: f.SnapshotOrderedFile.fields.digest,
           name: f.SnapshotOrderedFile.fields.name,
@@ -3210,10 +3190,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, place, digest, name, type } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { digest, name, place, type, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, digest, n, name, package: pkg, path, place, type, variable });
+          .find({ child, digest, name, package: pkg, path, place, stage, type, variable });
       }),
     );
 
@@ -3228,7 +3208,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("recordIdentifier", {
           field: f.SnapshotRecord.fields.field,
           value: f.SnapshotRecordIdentifier.fields.value,
@@ -3237,15 +3217,15 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, field, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { field, value, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
           .find({
             child,
             field,
-            n,
             package: pkg,
             path,
+            stage,
             value,
             variable,
           });
@@ -3258,7 +3238,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("recordBoolean", {
           field: f.SnapshotRecord.fields.field,
           value: f.SnapshotRecordBoolean.fields.value,
@@ -3267,15 +3247,15 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, field, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { field, value, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
           .find({
             child,
             field,
-            n,
             package: pkg,
             path,
+            stage,
             value,
             variable,
           });
@@ -3288,7 +3268,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("recordInteger", {
           field: f.SnapshotRecord.fields.field,
           value: f.SnapshotRecordInteger.fields.value,
@@ -3297,15 +3277,15 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, field, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { field, value, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
           .find({
             child,
             field,
-            n,
             package: pkg,
             path,
+            stage,
             value,
             variable,
           });
@@ -3318,7 +3298,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("recordFloat", {
           field: f.SnapshotRecord.fields.field,
           value: f.SnapshotRecordFloat.fields.value,
@@ -3327,15 +3307,15 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, field, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { field, value, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
           .find({
             child,
             field,
-            n,
             package: pkg,
             path,
+            stage,
             value,
             variable,
           });
@@ -3348,7 +3328,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("recordString", {
           field: f.SnapshotRecord.fields.field,
           value: f.SnapshotRecordString.fields.value,
@@ -3357,15 +3337,15 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, field, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { field, value, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
           .find({
             child,
             field,
-            n,
             package: pkg,
             path,
+            stage,
             value,
             variable,
           });
@@ -3378,7 +3358,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("recordPoint", {
           field: f.SnapshotRecord.fields.field,
           variable: f.SnapshotRecordPoint.fields.variable,
@@ -3388,15 +3368,15 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, field, x, y } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { field, variable, x, y })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
           .find({
             child,
             field,
-            n,
             package: pkg,
             path,
+            stage,
             variable,
             x,
             y,
@@ -3410,7 +3390,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("recordPair", {
           field: f.SnapshotRecord.fields.field,
           greatest: f.SnapshotRecordPair.fields.greatest,
@@ -3420,7 +3400,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, field, least, greatest } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { field, greatest, least, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
           .find({
@@ -3428,9 +3408,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
             field,
             greatest,
             least,
-            n,
             package: pkg,
             path,
+            stage,
             variable,
           });
       }),
@@ -3442,7 +3422,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("recordDirectedPair", {
           field: f.SnapshotRecord.fields.field,
           source: f.SnapshotRecordDirectedPair.fields.source,
@@ -3452,16 +3432,16 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, field, source, target } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { field, source, target, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
           .find({
             child,
             field,
-            n,
             package: pkg,
             path,
             source,
+            stage,
             target,
             variable,
           });
@@ -3474,7 +3454,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("recordDuration", {
           field: f.SnapshotRecord.fields.field,
           value: f.SnapshotRecordDuration.fields.value,
@@ -3483,15 +3463,15 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, field, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { field, value, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
           .find({
             child,
             field,
-            n,
             package: pkg,
             path,
+            stage,
             value,
             variable,
           });
@@ -3504,7 +3484,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("recordUri", {
           field: f.SnapshotRecord.fields.field,
           value: f.SnapshotRecordUri.fields.value,
@@ -3513,15 +3493,15 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, field, value } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { field, value, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
           .find({
             child,
             field,
-            n,
             package: pkg,
             path,
+            stage,
             value,
             variable,
           });
@@ -3534,7 +3514,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
+        const { child, package: pkg, path, stage } = v(response, "valued");
         const given = r.relation("recordFile", {
           digest: f.SnapshotRecordFile.fields.digest,
           field: f.SnapshotRecord.fields.field,
@@ -3545,17 +3525,17 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { variable, field, digest, name, type } = v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { digest, field, name, type, variable })
           .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
           .find({
             child,
             digest,
             field,
-            n,
             name,
             package: pkg,
             path,
+            stage,
             type,
             variable,
           });
@@ -3569,7 +3549,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
             item: r.param("item", ItemRef),
             sittings: r.relation("sittings", sittingHeading),
           });
-          const { child, package: pkg, path, n } = v(response, "valued");
+          const { child, package: pkg, path, stage } = v(response, "valued");
           const given = r.relation("recordIdentifier", {
             field: f.SnapshotRecord.fields.field,
             value: f.SnapshotRecordIdentifier.fields.value,
@@ -3578,16 +3558,16 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           const { variable, field, value } = v(given, "given");
 
           return r
-            .match(response, { child, n, package: pkg, path })
+            .match(response, { child, package: pkg, path, stage })
             .match(given, { field, value, variable })
             .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
             .find({
               baseType: f.BaseType.handle("identifier"),
               child,
               field,
-              n,
               package: pkg,
               path,
+              stage,
               variable,
             });
         })
@@ -3596,7 +3576,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
             item: r.param("item", ItemRef),
             sittings: r.relation("sittings", sittingHeading),
           });
-          const { child, package: pkg, path, n } = v(response, "valued");
+          const { child, package: pkg, path, stage } = v(response, "valued");
           const given = r.relation("recordBoolean", {
             field: f.SnapshotRecord.fields.field,
             value: f.SnapshotRecordBoolean.fields.value,
@@ -3605,16 +3585,16 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           const { variable, field, value } = v(given, "given");
 
           return r
-            .match(response, { child, n, package: pkg, path })
+            .match(response, { child, package: pkg, path, stage })
             .match(given, { field, value, variable })
             .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
             .find({
               baseType: f.BaseType.handle("boolean"),
               child,
               field,
-              n,
               package: pkg,
               path,
+              stage,
               variable,
             });
         })
@@ -3623,7 +3603,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
             item: r.param("item", ItemRef),
             sittings: r.relation("sittings", sittingHeading),
           });
-          const { child, package: pkg, path, n } = v(response, "valued");
+          const { child, package: pkg, path, stage } = v(response, "valued");
           const given = r.relation("recordInteger", {
             field: f.SnapshotRecord.fields.field,
             value: f.SnapshotRecordInteger.fields.value,
@@ -3632,16 +3612,16 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           const { variable, field, value } = v(given, "given");
 
           return r
-            .match(response, { child, n, package: pkg, path })
+            .match(response, { child, package: pkg, path, stage })
             .match(given, { field, value, variable })
             .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
             .find({
               baseType: f.BaseType.handle("integer"),
               child,
               field,
-              n,
               package: pkg,
               path,
+              stage,
               variable,
             });
         })
@@ -3650,7 +3630,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
             item: r.param("item", ItemRef),
             sittings: r.relation("sittings", sittingHeading),
           });
-          const { child, package: pkg, path, n } = v(response, "valued");
+          const { child, package: pkg, path, stage } = v(response, "valued");
           const given = r.relation("recordFloat", {
             field: f.SnapshotRecord.fields.field,
             value: f.SnapshotRecordFloat.fields.value,
@@ -3659,16 +3639,16 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           const { variable, field, value } = v(given, "given");
 
           return r
-            .match(response, { child, n, package: pkg, path })
+            .match(response, { child, package: pkg, path, stage })
             .match(given, { field, value, variable })
             .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
             .find({
               baseType: f.BaseType.handle("float"),
               child,
               field,
-              n,
               package: pkg,
               path,
+              stage,
               variable,
             });
         })
@@ -3677,7 +3657,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
             item: r.param("item", ItemRef),
             sittings: r.relation("sittings", sittingHeading),
           });
-          const { child, package: pkg, path, n } = v(response, "valued");
+          const { child, package: pkg, path, stage } = v(response, "valued");
           const given = r.relation("recordString", {
             field: f.SnapshotRecord.fields.field,
             value: f.SnapshotRecordString.fields.value,
@@ -3686,16 +3666,16 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           const { variable, field, value } = v(given, "given");
 
           return r
-            .match(response, { child, n, package: pkg, path })
+            .match(response, { child, package: pkg, path, stage })
             .match(given, { field, value, variable })
             .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
             .find({
               baseType: f.BaseType.handle("string"),
               child,
               field,
-              n,
               package: pkg,
               path,
+              stage,
               variable,
             });
         })
@@ -3704,7 +3684,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
             item: r.param("item", ItemRef),
             sittings: r.relation("sittings", sittingHeading),
           });
-          const { child, package: pkg, path, n } = v(response, "valued");
+          const { child, package: pkg, path, stage } = v(response, "valued");
           const given = r.relation("recordPoint", {
             field: f.SnapshotRecord.fields.field,
             variable: f.SnapshotRecordPoint.fields.variable,
@@ -3714,16 +3694,16 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           const { variable, field, x, y } = v(given, "given");
 
           return r
-            .match(response, { child, n, package: pkg, path })
+            .match(response, { child, package: pkg, path, stage })
             .match(given, { field, variable, x, y })
             .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
             .find({
               baseType: f.BaseType.handle("point"),
               child,
               field,
-              n,
               package: pkg,
               path,
+              stage,
               variable,
             });
         })
@@ -3732,7 +3712,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
             item: r.param("item", ItemRef),
             sittings: r.relation("sittings", sittingHeading),
           });
-          const { child, package: pkg, path, n } = v(response, "valued");
+          const { child, package: pkg, path, stage } = v(response, "valued");
           const given = r.relation("recordPair", {
             field: f.SnapshotRecord.fields.field,
             greatest: f.SnapshotRecordPair.fields.greatest,
@@ -3742,16 +3722,16 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           const { variable, field, least, greatest } = v(given, "given");
 
           return r
-            .match(response, { child, n, package: pkg, path })
+            .match(response, { child, package: pkg, path, stage })
             .match(given, { field, greatest, least, variable })
             .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
             .find({
               baseType: f.BaseType.handle("pair"),
               child,
               field,
-              n,
               package: pkg,
               path,
+              stage,
               variable,
             });
         })
@@ -3760,7 +3740,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
             item: r.param("item", ItemRef),
             sittings: r.relation("sittings", sittingHeading),
           });
-          const { child, package: pkg, path, n } = v(response, "valued");
+          const { child, package: pkg, path, stage } = v(response, "valued");
           const given = r.relation("recordDirectedPair", {
             field: f.SnapshotRecord.fields.field,
             source: f.SnapshotRecordDirectedPair.fields.source,
@@ -3770,16 +3750,16 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           const { variable, field, source, target } = v(given, "given");
 
           return r
-            .match(response, { child, n, package: pkg, path })
+            .match(response, { child, package: pkg, path, stage })
             .match(given, { field, source, target, variable })
             .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
             .find({
               baseType: f.BaseType.handle("directedPair"),
               child,
               field,
-              n,
               package: pkg,
               path,
+              stage,
               variable,
             });
         })
@@ -3788,7 +3768,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
             item: r.param("item", ItemRef),
             sittings: r.relation("sittings", sittingHeading),
           });
-          const { child, package: pkg, path, n } = v(response, "valued");
+          const { child, package: pkg, path, stage } = v(response, "valued");
           const given = r.relation("recordDuration", {
             field: f.SnapshotRecord.fields.field,
             value: f.SnapshotRecordDuration.fields.value,
@@ -3797,16 +3777,16 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           const { variable, field, value } = v(given, "given");
 
           return r
-            .match(response, { child, n, package: pkg, path })
+            .match(response, { child, package: pkg, path, stage })
             .match(given, { field, value, variable })
             .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
             .find({
               baseType: f.BaseType.handle("duration"),
               child,
               field,
-              n,
               package: pkg,
               path,
+              stage,
               variable,
             });
         })
@@ -3815,7 +3795,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
             item: r.param("item", ItemRef),
             sittings: r.relation("sittings", sittingHeading),
           });
-          const { child, package: pkg, path, n } = v(response, "valued");
+          const { child, package: pkg, path, stage } = v(response, "valued");
           const given = r.relation("recordUri", {
             field: f.SnapshotRecord.fields.field,
             value: f.SnapshotRecordUri.fields.value,
@@ -3824,16 +3804,16 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           const { variable, field, value } = v(given, "given");
 
           return r
-            .match(response, { child, n, package: pkg, path })
+            .match(response, { child, package: pkg, path, stage })
             .match(given, { field, value, variable })
             .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
             .find({
               baseType: f.BaseType.handle("uri"),
               child,
               field,
-              n,
               package: pkg,
               path,
+              stage,
               variable,
             });
         })
@@ -3842,7 +3822,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
             item: r.param("item", ItemRef),
             sittings: r.relation("sittings", sittingHeading),
           });
-          const { child, package: pkg, path, n } = v(response, "valued");
+          const { child, package: pkg, path, stage } = v(response, "valued");
           const given = r.relation("recordFile", {
             digest: f.SnapshotRecordFile.fields.digest,
             field: f.SnapshotRecord.fields.field,
@@ -3853,16 +3833,16 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           const { variable, field, digest, name, type } = v(given, "given");
 
           return r
-            .match(response, { child, n, package: pkg, path })
+            .match(response, { child, package: pkg, path, stage })
             .match(given, { digest, field, name, type, variable })
             .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
             .find({
               baseType: f.BaseType.handle("file"),
               child,
               field,
-              n,
               package: pkg,
               path,
+              stage,
               variable,
             });
         }),
@@ -3889,11 +3869,11 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "snapshot");
+        const { child, package: pkg, path, stage } = v(response, "snapshot");
 
         return r
-          .match(response, { child, n, package: pkg, path })
-          .find({ child, kind: SnapshotKind.handle("save"), n, package: pkg, path });
+          .match(response, { child, package: pkg, path, stage })
+          .find({ child, kind: SnapshotKind.handle("save"), package: pkg, path, stage });
       }),
     )
     .insert(
@@ -3903,20 +3883,26 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "given");
+        const { child, package: pkg, path, stage } = v(response, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
-          .find({ child, given: r.param("given", BrowserReading), n, package: pkg, path });
+          .match(response, { child, package: pkg, path, stage })
+          .find({ child, given: r.param("given", BrowserReading), package: pkg, path, stage });
       }),
     )
     .read("snapshot", (delta) =>
       query(delivery).rule((r) => {
-        const { child, package: pkg, path, n, at } = v(delta.added(f.ResponseSnapshot), "written");
+        const {
+          child,
+          package: pkg,
+          path,
+          stage,
+          at,
+        } = v(delta.added(f.ResponseSnapshot), "written");
 
         return r
-          .match(delta.added(f.ResponseSnapshot), { at, child, n, package: pkg, path })
-          .find({ at, child, n, package: pkg, path });
+          .match(delta.added(f.ResponseSnapshot), { at, child, package: pkg, path, stage })
+          .find({ at, child, package: pkg, path, stage });
       }),
     )
     .read("standing", () => standing);
@@ -3933,12 +3919,12 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "snapshot");
+        const { child, package: pkg, path, stage } = v(response, "snapshot");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .where(r.not(admission.reasonsIn(r), {}))
-          .find({ child, kind: SnapshotKind.handle("attempt"), n, package: pkg, path });
+          .find({ child, kind: SnapshotKind.handle("attempt"), package: pkg, path, stage });
       }),
     )
     .insert(
@@ -3948,21 +3934,27 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "given");
+        const { child, package: pkg, path, stage } = v(response, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .where(r.not(admission.reasonsIn(r), {}))
-          .find({ child, given: r.param("given", BrowserReading), n, package: pkg, path });
+          .find({ child, given: r.param("given", BrowserReading), package: pkg, path, stage });
       }),
     )
     .read("snapshot", (delta) =>
       query(delivery).rule((r) => {
-        const { child, package: pkg, path, n, at } = v(delta.added(f.ResponseSnapshot), "written");
+        const {
+          child,
+          package: pkg,
+          path,
+          stage,
+          at,
+        } = v(delta.added(f.ResponseSnapshot), "written");
 
         return r
-          .match(delta.added(f.ResponseSnapshot), { at, child, n, package: pkg, path })
-          .find({ at, child, n, package: pkg, path });
+          .match(delta.added(f.ResponseSnapshot), { at, child, package: pkg, path, stage })
+          .find({ at, child, package: pkg, path, stage });
       }),
     )
     .read("standing", () => standing);
@@ -3985,11 +3977,11 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "saved");
+        const { child, package: pkg, path, stage } = v(response, "saved");
 
         return r
-          .match(response, { child, n, package: pkg, path })
-          .find({ child, n, package: pkg, path });
+          .match(response, { child, package: pkg, path, stage })
+          .find({ child, package: pkg, path, stage });
       }),
     ),
     snapshotValues,
@@ -4013,12 +4005,12 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "attempted");
+        const { child, package: pkg, path, stage } = v(response, "attempted");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .where(r.not(admission.reasonsIn(r), {}))
-          .find({ child, n, package: pkg, path });
+          .find({ child, package: pkg, path, stage });
       }),
     )
     .insert(
@@ -4092,12 +4084,12 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         item: r.param("item", ItemRef),
         sittings: r.relation("sittings", sittingHeading),
       });
-      const { child, package: pkg, path, n } = v(response, "defaulted");
+      const { child, package: pkg, path, stage } = v(response, "defaulted");
 
       return r
-        .match(response, { child, n, package: pkg, path })
+        .match(response, { child, package: pkg, path, stage })
         .where(r.not(admission.reasonsIn(r), {}))
-        .find({ child, n, package: pkg, path });
+        .find({ child, package: pkg, path, stage });
     }),
   );
 

@@ -14,11 +14,11 @@
  */
 import { derived, Fn, query, v } from "@bjornpagen/grizzle";
 import type { assertionViewsOf } from "#ledger/assertion-views.ts";
+import type { LedgerLevel } from "#ledger/delivery.ts";
 import { credit } from "#ledger/grading.ts";
-import type { ledgerOf } from "#ledger/ledger.ts";
 
 export const creditRelationsOf = (
-  ledger: ReturnType<typeof ledgerOf>,
+  ledger: LedgerLevel,
   assertions: Pick<
     ReturnType<typeof assertionViewsOf>,
     "outcomeInForceNumber" | "pendingExternalScorings"
@@ -28,13 +28,13 @@ export const creditRelationsOf = (
   const { outcomeInForceNumber, pendingExternalScorings } = assertions;
 
   /**
-   * An attempt's credit, by its key `(child, package, path, n, at)`: the owner's rule's arithmetic
-   * (`credit`) over the attempt's SCORE in force and its maximum, each a number in force (a float
-   * as itself, an integer as its exact double; a value of any other base type is none, so it has no
-   * credit), one rule per maximum source, disjoint by the content's own declarations: the attempt's
-   * MAXSCORE in force where the item's is the maximum ({@link MaximumOutcome}), else SCORE's
-   * `normal-maximum` ({@link MaximumNormal}). An attempt with no SCORE or MAXSCORE in force (QTI's
-   * NULL) has no credit, nor does one whose SCORE or MAXSCORE is external-scored and not yet
+   * An attempt's credit, by its key `(child, stage, package, path, at)`: the owner's rule's
+   * arithmetic (`credit`) over the attempt's SCORE in force and its maximum, each a number in force
+   * (a float as itself, an integer as its exact double; a value of any other base type is none, so
+   * it has no credit), one rule per maximum source, disjoint by the content's own declarations: the
+   * attempt's MAXSCORE in force where the item's is the maximum ({@link MaximumOutcome}), else
+   * SCORE's `normal-maximum` ({@link MaximumNormal}). An attempt with no SCORE or MAXSCORE in force
+   * (QTI's NULL) has no credit, nor does one whose SCORE or MAXSCORE is external-scored and not yet
    * asserted (`PendingExternalScoring`: its value in force is response processing's, which "is NOT
    * final", Results Reporting Table 2.7.7), and so does one `credit` gives no row: a SCORE that is
    * no finite number, or a maximum that is not a finite number above 0. QTI states no credit; it
@@ -46,7 +46,14 @@ export const creditRelationsOf = (
     "AttemptCredit",
     query(ledger)
       .rule((r) => {
-        const { child, package: pkg, path, n, at, value: score } = v(outcomeInForceNumber, "score");
+        const {
+          child,
+          package: pkg,
+          path,
+          stage,
+          at,
+          value: score,
+        } = v(outcomeInForceNumber, "score");
         const { value: maximum } = v(outcomeInForceNumber, "maximum");
         const credited = Fn.rows(credit, { maximum, score });
         const { earned, maximum: of, kind } = v(credited, "credit");
@@ -55,38 +62,52 @@ export const creditRelationsOf = (
           .match(outcomeInForceNumber, {
             at,
             child,
-            n,
             package: pkg,
             path,
+            stage,
             value: score,
             variable: "SCORE",
           })
           .match(outcomeInForceNumber, {
             at,
             child,
-            n,
             package: pkg,
             path,
+            stage,
             value: maximum,
             variable: "MAXSCORE",
           })
           .match(MaximumOutcome, { package: pkg, path })
           .match(credited, { earned, kind, maximum: of })
           .where(
-            r.not(pendingExternalScorings, { at, child, n, package: pkg, path, variable: "SCORE" }),
             r.not(pendingExternalScorings, {
               at,
               child,
-              n,
               package: pkg,
               path,
+              stage,
+              variable: "SCORE",
+            }),
+            r.not(pendingExternalScorings, {
+              at,
+              child,
+              package: pkg,
+              path,
+              stage,
               variable: "MAXSCORE",
             }),
           )
-          .find({ at, child, earned, kind, maximum: of, n, package: pkg, path });
+          .find({ at, child, earned, kind, maximum: of, package: pkg, path, stage });
       })
       .rule((r) => {
-        const { child, package: pkg, path, n, at, value: score } = v(outcomeInForceNumber, "score");
+        const {
+          child,
+          package: pkg,
+          path,
+          stage,
+          at,
+          value: score,
+        } = v(outcomeInForceNumber, "score");
         const { maximum } = v(MaximumNormal, "normal");
         const credited = Fn.rows(credit, { maximum, score });
         const { earned, maximum: of, kind } = v(credited, "credit");
@@ -95,18 +116,25 @@ export const creditRelationsOf = (
           .match(outcomeInForceNumber, {
             at,
             child,
-            n,
             package: pkg,
             path,
+            stage,
             value: score,
             variable: "SCORE",
           })
           .match(MaximumNormal, { maximum, package: pkg, path })
           .match(credited, { earned, kind, maximum: of })
           .where(
-            r.not(pendingExternalScorings, { at, child, n, package: pkg, path, variable: "SCORE" }),
+            r.not(pendingExternalScorings, {
+              at,
+              child,
+              package: pkg,
+              path,
+              stage,
+              variable: "SCORE",
+            }),
           )
-          .find({ at, child, earned, kind, maximum: of, n, package: pkg, path });
+          .find({ at, child, earned, kind, maximum: of, package: pkg, path, stage });
       }),
   );
 

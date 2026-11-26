@@ -17,7 +17,7 @@
  *
  * @module
  */
-import type { Facts, InstantDomain, NaturalDomain, Term } from "@bjornpagen/grizzle";
+import type { Facts, InstantDomain, Term } from "@bjornpagen/grizzle";
 import { query, v } from "@bjornpagen/grizzle";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 import { latestSavesOf } from "#ledger/sitting-queries.ts";
@@ -31,11 +31,6 @@ type TextTerm = Term<string, unknown, unknown, "text", unknown, Facts, unknown>;
  * A sitting's stage as a parent row carries it.
  */
 type BigintTerm = Term<bigint, unknown, unknown, "bigint", unknown, Facts, unknown>;
-
-/**
- * An item session's place as a parent row carries it.
- */
-type NaturalTerm = Term<NaturalDomain, unknown, unknown, "bigint", unknown, Facts, unknown>;
 
 /**
  * An instant as a parent row carries it.
@@ -53,9 +48,9 @@ export type SittingKey = Readonly<{ child: TextTerm; stage: BigintTerm }>;
 type SaveKey = Readonly<{
   at: InstantTerm;
   child: TextTerm;
-  n: NaturalTerm;
   package: TextTerm;
   path: TextTerm;
+  stage: BigintTerm;
 }>;
 
 /**
@@ -67,9 +62,9 @@ type SaveKey = Readonly<{
 const keyOf = (key: SaveKey) => ({
   at: key.at,
   child: key.child,
-  n: key.n,
   package: key.package,
   path: key.path,
+  stage: key.stage,
 });
 
 /**
@@ -83,7 +78,6 @@ const keyOf = (key: SaveKey) => ({
  */
 export const savedRowsOf = (delivery: DeliveryLevel) => {
   const {
-    ItemSession,
     ResponseSnapshot,
     SnapshotMultipleBoolean,
     SnapshotMultipleDirectedPair,
@@ -697,12 +691,12 @@ export const savedRowsOf = (delivery: DeliveryLevel) => {
         "array",
       );
 
-  const sittingAt = query(delivery).rule((r) => {
-    const child = r.param("child", ItemSession.fields.child);
-    const stage = r.param("stage", ItemSession.fields.stage);
-
-    return r.match(ItemSession, { child, stage }).find({ child, stage });
-  });
+  const sittingAt = query(delivery).rule((r) =>
+    r.find({
+      child: r.param("child", ResponseSnapshot.fields.child),
+      stage: r.param("stage", ResponseSnapshot.fields.stage),
+    }),
+  );
 
   return (sitting: SittingKey) =>
     query(delivery)
@@ -710,11 +704,11 @@ export const savedRowsOf = (delivery: DeliveryLevel) => {
         const savesAt = saves.bind({
           sittings: sittingAt.bind({ child: sitting.child, stage: sitting.stage }),
         });
-        const { at, child, n, package: pkg, path } = v(savesAt, "saved");
+        const { at, child, package: pkg, path, stage } = v(savesAt, "saved");
 
         return r
-          .match(savesAt, { at, child, n, package: pkg, path })
-          .find({ at, child, n, package: pkg, path });
+          .match(savesAt, { at, child, package: pkg, path, stage })
+          .find({ at, child, package: pkg, path, stage });
       })
       .attach("single", singlesOf, "array")
       .attach("multiple", multiplesOf, "array")
