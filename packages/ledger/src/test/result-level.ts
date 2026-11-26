@@ -184,6 +184,17 @@ const facts = ChangeSet.empty(ResultLevel).insertAll({
 });
 
 /**
+ * A sitting's places and ranks as host rows, one insert of each, written beside its take: the place
+ * or rank its test's rows do not hold, which a case writes to see each law over places refuse it
+ * ("Place of its test session", "Placed at its item ref", "Placed from the first", "Ranked members
+ * only"), since the take, their one writer, never writes one.
+ */
+const placeFacts = ChangeSet.empty(ResultLevel).insertAll({
+  MemberPlace: [],
+  ShuffleRank: [],
+});
+
+/**
  * The suite's role: every relation to read, and each family it writes by the mode the ledger
  * exports it in (pantry's `authorWrites` and the ledger's `*Writes`): a package's relations, an
  * item session's, the evaluations and a person's value, the take's values, grading's, what settling
@@ -1065,15 +1076,22 @@ const presentationsOf = query(ResultLevel).rule((r) => {
 
 /**
  * The members of the child's sittings in the order each presents them (`MemberPlace`): by stage,
- * then place, each with its item's document.
+ * then place, each with its item's document, its item ref's place in the test and its section's.
  */
 const placesOf = query(ResultLevel)
   .rule((r) => {
-    const { stage, place, path } = v(MemberPlace, "placed");
+    const { stage, place, path, ref, section } = v(MemberPlace, "placed");
 
     return r
-      .match(MemberPlace, { child: r.param("child", LearnerId), path, place, stage })
-      .find({ path, place, stage });
+      .match(MemberPlace, {
+        child: r.param("child", LearnerId),
+        path,
+        place,
+        ref,
+        section,
+        stage,
+      })
+      .find({ path, place, ref, section, stage });
   })
   .orderBy(["stage", "asc"], ["place", "asc"]);
 
@@ -1204,6 +1222,7 @@ export const ResultSuite = login(ResultLevel, "result_suite", [Suite, PresenceRu
       lastPresencesOf,
       maximaOf,
       operandsOf,
+      placeFacts,
       placesOf,
       presentItem,
       presentTimesOf,
