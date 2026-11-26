@@ -5,9 +5,19 @@
  *
  * @module
  */
-export type { Digest, GradeProof, Graded, Instant, ResponsesRead } from "#processing/graded.ts";
+export type { Digest, GradeProof, Instant, ResponsesRead } from "#processing/graded.ts";
 
-export { proofOf } from "#processing/graded.ts";
+export { proofOf } from "#processing/grade.ts";
+
+export {
+  compileItem,
+  completePending,
+  compileTest,
+  gradeAnswer,
+  gradeSitting,
+  takeItem,
+  templateDefaults,
+} from "#processing/entries.ts";
 
 export type {
   ArgumentsOf,
@@ -61,3 +71,47 @@ export {
   single,
   textValue,
 } from "#processing/value.ts";
+
+export type { Credit, Mark } from "#processing/credit.ts";
+
+export type {
+  AnswerGrade,
+  Graded,
+  AnswerInput,
+  CarriedMember,
+  ClosingMember,
+  CompletionInput,
+  ItemSession,
+  MemberGrade,
+  MemberRef,
+  PendingGrade,
+  SittingGrade,
+  SittingInput,
+  Submitted,
+} from "#processing/grade.ts";
+
+export type {
+  CompiledItem,
+  CompiledItemRef,
+  CompiledTest,
+  Declaration,
+  LookupTable,
+} from "#processing/program.ts";
+
+export type { Demand, ProcessingFailure } from "#processing/run.ts";
+
+export type { Failed, ItemResult, Prior, Take } from "#processing/session.ts";
+
+export type { Seed } from "#processing/stream.ts";
+
+export { processingSeed, responseLabel, templateLabel } from "#processing/stream.ts";
+
+export type { XmlAttribute, XmlElement, XmlNode } from "#processing/xml.ts";
+
+export type { Admission } from "#processing/admission.ts";
+
+export type { Checked, Refusal, RefusalCode } from "#processing/operators/operator.ts";
+
+export type { LexicalRead, Writable } from "#processing/lexical.ts";
+
+export { readValue, writeValue } from "#processing/lexical.ts";
