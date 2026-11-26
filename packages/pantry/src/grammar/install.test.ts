@@ -729,7 +729,7 @@ describe("the installed relations", () => {
       sharedFamilies,
     );
 
-    // Oracle: the content grammar's own rows. A cap (spec reading 130) is a set row of Capped,
+    // Oracle: the content grammar's own rows. A cap (spec reading `lom-repetition`) is a set row of Capped,
     // which a family may hold several of; a count is CountedOf's, its greatest CountedMax's, and
     // the generators state one counted and one barred position per family, which a function of
     // the parent needs.
@@ -762,7 +762,7 @@ describe("the installed relations", () => {
       new Set(capped.map(({ parent, position }) => tupleText([parent, position]))),
     );
     // The loose LOM binding's 82 capped (parent, kind) pairs, and a figure's caption (spec reading
-    // 252).
+    // `single-figcaption`).
     assert.strictEqual(capped.length, 83);
     assert.deepStrictEqual(
       new Set(
@@ -855,8 +855,8 @@ describe("the rosters", () => {
     assert.deepStrictEqual(handlesOf("ContentModel"), grammar.content.models.handles);
     assert.deepStrictEqual(handlesOf("SharedModel"), grammar.content.sharedModels.handles);
     assert.notInclude(handlesOf("SharedModel"), "none");
-    // Spec reading 118's include model is a model of its own, and names the ignored elements'
-    // wildcards at two positions; spec reading 22's template branches, restated without a
+    // Spec reading `include-fallback`'s include model is a model of its own, and names the ignored elements'
+    // wildcards at two positions; spec reading `template-constraint-placement`'s template branches, restated without a
     // `qti-template-constraint`, are one more.
     assert.lengthOf(handlesOf("SharedModel"), 25);
     assert.lengthOf(handlesOf("ContentModel"), 114);

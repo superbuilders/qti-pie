@@ -97,7 +97,7 @@ const typedHandles: readonly TypedHandle[] = [
   // first child is `ci` or another of its own (`mathml3-strict-content.xsd` line 65); and
   // `semantics-contexp`, a content expression's, whose first child is a content expression (line
   // 84, the MathML 3 RelaxNG's `semantics-contexp`, `mathml3-strict-content.rnc` lines 14 and 23,
-  // which spec reading 2 admits wherever a content expression stands).
+  // which spec reading `mathml-validity` admits wherever a content expression stands).
   ...decided(vocabularyNamespaces.mathml.namespace, {
     "m:semantics": ["semantics", "anonymous in group semantics"],
     "m:semantics.ci": ["semantics", "anonymous in group semantics-ci"],

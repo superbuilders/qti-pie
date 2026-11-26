@@ -44,10 +44,10 @@ import { nameOf } from "#pantry/test/package-name.ts";
 import { searchWidth } from "#pantry/test/settings.ts";
 
 describe("qti/declarations.ts, reserved names", () => {
-  it("reserves exactly the built-in session variables, spelled exactly with no alias (spec reading 72)", () => {
+  it("reserves exactly the built-in session variables, spelled exactly with no alias (spec reading `completion-status-name`)", () => {
     // Oracle: the specification as a checker. The information model's tables 4.5.1, 5.115.1 and
     // 5.151.1 ("They are completionStatus, numAttempts and duration") and §2.2.2.1's one built-in
-    // context variable, QTI_CONTEXT, which may be declared as the record it is; reading 72 adds no
+    // context variable, QTI_CONTEXT, which may be declared as the record it is; reading `completion-status-name` adds no
     // alias, so `completion_status` and `completion-status` name ordinary variables.
     assert.sameMembers([...sessionVariables], ["completionStatus", "duration", "numAttempts"]);
     assert.sameMembers(
@@ -69,7 +69,8 @@ describe("qti/declarations.ts, reserved names", () => {
 
 /**
  * The base types `Typed_value` judges by a pattern: every handle but those every text is a value
- * of, and `uri`, whose pattern is spec reading 71's (`value domain`'s, Q5.05), checked apart.
+ * of, and `uri`, whose pattern is spec reading `anyuri-lexical`'s (`value domain`'s, Q5.05),
+ * checked apart.
  */
 const judgedBaseTypes = BaseType.handles.filter(
   (handle) => !unjudgedBaseTypes.some((unjudged) => unjudged === handle) && handle !== "uri",
@@ -102,10 +103,11 @@ const patternOf = (baseType: string): RegExp => {
 
 /**
  * The texts of the typed-value box, each with the base types it is a value of, constructed from the
- * specification rather than read off a pattern: reading 7's outer whitespace, reading 34's
- * booleans, reading 45's unbounded integers, `xs:double`'s forms for float and duration (XML
- * Schema 1.0 writes no `+INF`), NCNames for identifiers (`true`, `INF` and `NaN` among them), and
- * the pairs and points of §8.13; then texts no base type of the box admits.
+ * specification rather than read off a pattern: reading `typed-value-whitespace`'s outer
+ * whitespace, reading `boolean-lexical`'s booleans, reading `integer-unbounded`'s unbounded
+ * integers, `xs:double`'s forms for float and duration (XML Schema 1.0 writes no `+INF`), NCNames
+ * for identifiers (`true`, `INF` and `NaN` among them), and the pairs and points of §8.13; then
+ * texts no base type of the box admits.
  */
 const texts: readonly { readonly text: string; readonly values: readonly string[] }[] = [
   { text: "true", values: ["boolean", "identifier"] },
@@ -156,9 +158,9 @@ const typedCases = ((): readonly [TypedCase, ...TypedCase[]] => {
 })();
 
 /**
- * A situation the box must reach: an admitted and a refused text, and the texts that tell
- * reading 34, `xs:boolean`'s four literals, and reading 45 apart from `true`/`false` alone and a
- * bounded integer.
+ * A situation the box must reach: an admitted and a refused text, and the texts that tell reading
+ * `boolean-lexical`, `xs:boolean`'s four literals, and reading `integer-unbounded` apart from
+ * `true`/`false` alone and a bounded integer.
  */
 type TypedSituation = "admitted" | "refused" | "boolean 1 admitted" | "long integer admitted";
 
@@ -167,7 +169,7 @@ describe("qti/declarations.ts, typed values", () => {
     "admits a value's text exactly when the specification gives it as a lexical form of its base type",
     (ctx) =>
       // Oracle: the specification as a checker: each text's base types, constructed from readings
-      // 7, 34 and 45, xs:double's lexical space and §8.13's pairs and points, against the pattern
+      // `typed-value-whitespace`, `boolean-lexical` and `integer-unbounded`, xs:double's lexical space and §8.13's pairs and points, against the pattern
       // `Typed_value` reads for the base type, read by a JavaScript host.
       // Bound: every judged base type but uri (8) against 25 texts, 200 cases.
       searched(
@@ -187,7 +189,7 @@ describe("qti/declarations.ts, typed values", () => {
             literal: ({ baseType, text }: TypedCase) => `${baseType} ${JSON.stringify(text)}`,
             oracle: {
               kind: "specification",
-              name: "readings 7, 34 and 45, xs:double, and §8.13's base types",
+              name: "readings `typed-value-whitespace`, `boolean-lexical` and `integer-unbounded`, xs:double, and §8.13's base types",
             },
             suite: "qti/declarations-typed-value",
           },
@@ -210,8 +212,8 @@ describe("qti/declarations.ts, typed values", () => {
       ),
   );
 
-  it("admits a uri's text by xs:anyURI's pattern, spec reading 71's", () => {
-    // Oracle: the specification as a checker, RFC 2396 by way of reading 71: an absolute URI and a
+  it("admits a uri's text by xs:anyURI's pattern, spec reading `anyuri-lexical`'s", () => {
+    // Oracle: the specification as a checker, RFC 2396 by way of reading `anyuri-lexical`: an absolute URI and a
     // relative reference are values, and a percent sign not followed by two hex digits is not.
     const uri = patternOf("uri");
     for (const text of ["http://example.com/a?b#c", "a/b.xml", " urn:x:y "]) {
@@ -276,7 +278,7 @@ const declaringPackage = (identifier: string): PackageEntries =>
 const hostLaws = judgedLaws(Qti);
 
 describe("qti/declarations.ts, Declaration not reserved", () => {
-  it("reserves an item's three session variables (reading 168)", () => {
+  it("reserves an item's three session variables (reading `test-reserved-names`)", () => {
     // Oracle: the specification as a checker, §2.2.2 by hand: an item's built-ins are numAttempts,
     // duration and completionStatus.
     assert.sameMembers([...itemSessionVariables], ["completionStatus", "duration", "numAttempts"]);

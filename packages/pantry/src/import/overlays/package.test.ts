@@ -105,8 +105,9 @@ const spelledTypes: ReadonlySet<string> = new Set(
 );
 
 /**
- * Resolve a manifest href as the oracle does (readings 102 and 103): its value collapsed as an
- * `xs:anyURI`, against the manifest's path and the `xml:base` values in scope.
+ * Resolve a manifest href as the oracle does (readings `href-resolution` and `file-references`):
+ * its value collapsed as an `xs:anyURI`, against the manifest's path and the `xml:base` values in
+ * scope.
  *
  * @param href - The href, as written.
  * @param bases - The `xml:base` values in scope, outermost first.
@@ -467,10 +468,10 @@ const manifestBases = [undefined, "b/", "../b/", "http://x.org/", "a%zz/"] as co
 /**
  * The generated manifests: up to three resources, each of a document type, a type no document has
  * and a type no handle spells (named variant `unknown-type`), with or without an href (`no-href`),
- * an href with launch parameters or a fragment among them (`href-params`, reading 102), listing up
- * to three files drawn from two hrefs, so a file listed twice (`file-twice`) and a file two
- * resources list (`shared-file`) are drawn, and up to two dependencies, a resource's own identifier
- * among them (`self-dependency`).
+ * an href with launch parameters or a fragment among them (`href-params`, reading
+ * `href-resolution`), listing up to three files drawn from two hrefs, so a file listed twice
+ * (`file-twice`) and a file two resources list (`shared-file`) are drawn, and up to two
+ * dependencies, a resource's own identifier among them (`self-dependency`).
  */
 const manifests: Gen<ManifestCase> = (source) => ({
   manifestBase: source.draw(element(manifestBases)),
@@ -1170,7 +1171,7 @@ const declaredWhiteSpace = (kind: string, name: string): Option.Option<WhiteSpac
 
 describe("import/overlays/package.ts, hrefs and references", () => {
   it("reads the grammar's census as ReferenceAttribute's rows hold it, each in its value's whitespace class, and none for an attribute outside it", () => {
-    // Oracle: the closed relation's own rows (`ReferenceAttribute`, spec reading 103), which the
+    // Oracle: the closed relation's own rows (`ReferenceAttribute`, spec reading `file-references`), which the
     // database's copy into Reference selects by, against the builder's lookup; and the attribute
     // inventory's declarations, read by a second walk, for each one's whitespace class, against
     // the reading `Attribute.value` makes under the kind's own governor (`valueReadingOf`), for
@@ -1422,7 +1423,7 @@ describe("import/overlays/package.ts, a srcset's image candidates", () => {
     // Oracle: the specification, the HTML Standard's "parse a srcset attribute" (§4.8.4.3.10) on
     // its own forms: candidates separated by commas, a URL then its descriptors, a URL's trailing
     // commas ending it with none, a comma inside a URL kept, and whitespace and commas after the
-    // last candidate a trail; each candidate's URL is one reference (spec reading 102).
+    // last candidate a trail; each candidate's URL is one reference (spec reading `href-resolution`).
     // Bound: the named values, each by hand.
     const cases = [
       ["a.png", [["", "a.png", ""]], ""],
