@@ -5,10 +5,10 @@
 const retainedOf = (session: GradedSession) =>
 	query(Installed).rule((r) => {
 		const previous = previousOf(session).bind(bySession(session))
-		const { child, package: pkg, path, n, stage, previous: at } = v(previous, "previous")
+		const { child, package: pkg, path, stage, previous: at } = v(previous, "previous")
 		return r
-			.match(previous, { child, package: pkg, path, n, stage, previous: at })
+			.match(previous, { child, package: pkg, path, stage, previous: at })
 			.match(fields.ItemMode, { package: pkg, path, adaptive: true })
-			.find({ child, package: pkg, path, n, stage, previous: at })
+			.find({ child, package: pkg, path, stage, previous: at })
 	})
 

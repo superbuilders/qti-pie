@@ -1,8 +1,8 @@
 /**
  * The ledger's texts its writers brand their values with, which load no schema: a learner's id, a
- * scorer's id and any text.
+ * scorer's id, a decision's seed and any text.
  */
-import { str } from "@bjornpagen/grizzle";
+import { contract, str, uuid } from "@bjornpagen/grizzle";
 import { named } from "#ledger/laws.ts";
 
 /**
@@ -31,6 +31,13 @@ export const someText = named("Nonempty text", str.regex("^.+$", "su"));
  * An application's own level states what it is (edullm's Identity level: a Clerk user).
  */
 export const LearnerId = named("Learner id", str.bytes(learnerIdBytes, someText));
+
+/**
+ * A decision's seed: the version 4 UUID an application's decision draws for a sitting, which every
+ * draw the sitting makes keys from (a member's processing seed, a shuffling section's ranks), so
+ * the same sitting draws the same at every read.
+ */
+export const DecisionSeed = named("Decision seed", contract("DecisionSeed", uuid));
 
 /**
  * The most UTF-8 bytes of a scorer's id: the widest id an installation names a person who scores

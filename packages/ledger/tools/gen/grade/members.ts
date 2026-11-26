@@ -140,11 +140,11 @@ ${written}
  */
 const statusText = (status: string): string => `(r) => {
         const attempt = boundLatest;
-        const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
+        const { child, package: pkg, path, stage, at } = v(attempt, "attempt");
 
         return r
-          .match(attempt, { at, child, n, package: pkg, path, stage })
-          .match(fields.ProcessedAttempt, { at, child, completionStatus: "${status}", n, package: pkg, path })
+          .match(attempt, { at, child, package: pkg, path, stage })
+          .match(fields.ProcessedAttempt, { at, child, completionStatus: "${status}", package: pkg, path, stage })
           .find({
             base: Type.literal(DocText.fields.base, "identifier"),
             child,

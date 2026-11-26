@@ -276,11 +276,11 @@ export const valueRules = (head: string): string[] => {
       const { count: counted, extra, place } = CARDINALITY_READ[cardinality];
       rules.push(`\t\t.rule((r) => {
 \t\t\tconst attempt = gradableOf(session).bind(bySession(session))
-\t\t\tconst { child, package: pkg, path, n, stage, at } = v(attempt, "attempt")
+\t\t\tconst { child, package: pkg, path, stage, at } = v(attempt, "attempt")
 \t\t\tconst { variable, ${lvars}${extra} } = v(${rel}, "value")
 \t\t\treturn r
-\t\t\t\t.match(attempt, { child, package: pkg, path, n, stage, at })
-\t\t\t\t.match(${rel}, { child, package: pkg, path, n, at, variable, ${lvars}${extra} })
+\t\t\t\t.match(attempt, { child, package: pkg, path, stage, at })
+\t\t\t\t.match(${rel}, { child, package: pkg, path, stage, at, variable, ${lvars}${extra} })
 \t\t\t\t.find({ child, package: pkg, path, stage, holds: Type.literal(DocText.fields.holds, "value"), identifier: variable, ${place}, ${counted}${base}, ${vals} })
 \t\t})`);
     }
@@ -308,12 +308,12 @@ export const valueRules = (head: string): string[] => {
     const rel = `fields.SnapshotRecord${t}`;
     rules.push(`\t\t.rule((r) => {
 \t\t\tconst attempt = gradableOf(session).bind(bySession(session))
-\t\t\tconst { child, package: pkg, path, n, stage, at } = v(attempt, "attempt")
+\t\t\tconst { child, package: pkg, path, stage, at } = v(attempt, "attempt")
 \t\t\tconst { variable, field, ${lvars} } = v(${rel}, "value")
 \t\t\treturn r
-\t\t\t\t.match(attempt, { child, package: pkg, path, n, stage, at })
-\t\t\t\t.match(fields.SnapshotRecord, { child, package: pkg, path, n, at, variable, field })
-\t\t\t\t.match(${rel}, { child, package: pkg, path, n, at, variable, field, ${lvars} })
+\t\t\t\t.match(attempt, { child, package: pkg, path, stage, at })
+\t\t\t\t.match(fields.SnapshotRecord, { child, package: pkg, path, stage, at, variable, field })
+\t\t\t\t.match(${rel}, { child, package: pkg, path, stage, at, variable, field, ${lvars} })
 \t\t\t\t.find({ child, package: pkg, path, stage, holds: Type.literal(DocText.fields.holds, "value"), identifier: variable, field${base}, ${docPairs(t)} })
 \t\t})`);
   }
@@ -341,12 +341,12 @@ const retainedRules = (head: string): string[] => {
       const { count: counted, extra, place } = CARDINALITY_READ[cardinality];
       rules.push(`\t\t.rule((r) => {
 \t\t\tconst retained = retainedOf(session).bind(bySession(session))
-\t\t\tconst { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained")
+\t\t\tconst { child, package: pkg, path, stage, previous: at } = v(retained, "retained")
 \t\t\tconst { variable, ${lvars}${extra} } = v(${rel}, "value")
 \t\t\treturn r
-\t\t\t\t.match(retained, { child, package: pkg, path, n, stage, previous: at })
+\t\t\t\t.match(retained, { child, package: pkg, path, stage, previous: at })
 \t\t\t\t.match(fields.ItemVariable, { package: pkg, path, identifier: variable, declarationKind: "qti-outcome-declaration" })
-\t\t\t\t.match(${rel}, { child, package: pkg, path, n, at, variable, ${lvars}${extra} })
+\t\t\t\t.match(${rel}, { child, package: pkg, path, stage, at, variable, ${lvars}${extra} })
 \t\t\t\t.find({ child, package: pkg, path, stage, holds: Type.literal(DocText.fields.holds, "value"), identifier: variable, ${place}, ${counted}${base}, ${vals} })
 \t\t})`);
     }
@@ -357,13 +357,13 @@ const retainedRules = (head: string): string[] => {
     const rel = `fields.SnapshotRecord${t}`;
     rules.push(`\t\t.rule((r) => {
 \t\t\tconst retained = retainedOf(session).bind(bySession(session))
-\t\t\tconst { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained")
+\t\t\tconst { child, package: pkg, path, stage, previous: at } = v(retained, "retained")
 \t\t\tconst { variable, field, ${lvars} } = v(${rel}, "value")
 \t\t\treturn r
-\t\t\t\t.match(retained, { child, package: pkg, path, n, stage, previous: at })
+\t\t\t\t.match(retained, { child, package: pkg, path, stage, previous: at })
 \t\t\t\t.match(fields.ItemRecordVariable, { package: pkg, path, identifier: variable, declarationKind: "qti-outcome-declaration" })
-\t\t\t\t.match(fields.SnapshotRecord, { child, package: pkg, path, n, at, variable, field })
-\t\t\t\t.match(${rel}, { child, package: pkg, path, n, at, variable, field, ${lvars} })
+\t\t\t\t.match(fields.SnapshotRecord, { child, package: pkg, path, stage, at, variable, field })
+\t\t\t\t.match(${rel}, { child, package: pkg, path, stage, at, variable, field, ${lvars} })
 \t\t\t\t.find({ child, package: pkg, path, stage, holds: Type.literal(DocText.fields.holds, "value"), identifier: variable, field${base}, ${docPairs(t)} })
 \t\t})`);
   }
@@ -501,10 +501,10 @@ export const STATUS = ["completed", "incomplete", "not_attempted", "unknown"]
     (status) => `
 \t\t.rule((r) => {
 \t\t\tconst previous = previousOf(session).bind(bySession(session))
-\t\t\tconst { child, package: pkg, path, n, stage, previous: at } = v(previous, "previous")
+\t\t\tconst { child, package: pkg, path, stage, previous: at } = v(previous, "previous")
 \t\t\treturn r
-\t\t\t\t.match(previous, { child, package: pkg, path, n, stage, previous: at })
-\t\t\t\t.match(fields.ProcessedAttempt, { child, package: pkg, path, n, at, completionStatus: "${status}" })
+\t\t\t\t.match(previous, { child, package: pkg, path, stage, previous: at })
+\t\t\t\t.match(fields.ProcessedAttempt, { child, package: pkg, path, stage, at, completionStatus: "${status}" })
 \t\t\t\t.find({
 \t\t\t\t\tchild,
 \t\t\t\t\tpackage: pkg,
@@ -571,21 +571,21 @@ export const outcomeMember = (
 \t\t\t\t.rule((q) => {
 \t\t\t\t\tconst out = runOf(session)
 \t\t\t\t\tconst attempt = gradableOf(session).bind(bySession(session))
-\t\t\t\t\tconst { child, package: pkg, path, n, stage, at } = v(attempt, "attempt")
+\t\t\t\t\tconst { child, package: pkg, path, stage, at } = v(attempt, "attempt")
 \t\t\t\t\tconst { identifier } = v(out.vars, "outcome")
 \t\t\t\t\tconst { ${vmatch}, place } = v(out.${head}, "value")
 \t\t\t\t\treturn q
-\t\t\t\t\t\t.match(attempt, { child, package: pkg, path, n, stage, at })
+\t\t\t\t\t\t.match(attempt, { child, package: pkg, path, stage, at })
 \t\t\t\t\t\t.match(out.vars, { child, package: pkg, path, stage, holds: "value", kind: "outcome", identifier, card: "${card}" })
 \t\t\t\t\t\t.match(out.${head}, { child, package: pkg, path, stage, holds: "value", identifier, place${base}, ${vmatch} })
 \t\t\t\t\t\t.where(q.ne(identifier, "completionStatus"))
-\t\t\t\t\t\t.find({ child, package: pkg, path, n, at, identifier, place, ${vmatch} })
+\t\t\t\t\t\t.find({ child, package: pkg, path, stage, at, identifier, place, ${vmatch} })
 \t\t\t\t})
 \t\t\t\t.bind(bySession(session))
-\t\t\tconst { child, package: pkg, path, n, at, identifier, place, ${vmatch} } = v(bag, "copy")
+\t\t\tconst { child, package: pkg, path, stage, at, identifier, place, ${vmatch} } = v(bag, "copy")
 \t\t\treturn r
-\t\t\t\t.match(bag, { child, package: pkg, path, n, at, identifier, place, ${vmatch} })
-\t\t\t\t.find({ child, package: pkg, path, n, at, variable: identifier${key}, ${columns}${group} })
+\t\t\t\t.match(bag, { child, package: pkg, path, stage, at, identifier, place, ${vmatch} })
+\t\t\t\t.find({ child, package: pkg, path, stage, at, variable: identifier${key}, ${columns}${group} })
 \t\t})
 \t)`;
   }
@@ -595,15 +595,15 @@ export const outcomeMember = (
 \t\tquery(Learner).rule((r) => {
 \t\t\tconst out = runOf(session)
 \t\t\tconst attempt = gradableOf(session).bind(bySession(session))
-\t\t\tconst { child, package: pkg, path, n, stage, at } = v(attempt, "attempt")
+\t\t\tconst { child, package: pkg, path, stage, at } = v(attempt, "attempt")
 \t\t\tconst { identifier } = v(out.vars, "outcome")
 \t\t\tconst { ${vmatch}${posv} } = v(out.${head}, "value")
 \t\t\treturn r
-\t\t\t\t.match(attempt, { child, package: pkg, path, n, stage, at })
+\t\t\t\t.match(attempt, { child, package: pkg, path, stage, at })
 \t\t\t\t.match(out.vars, { child, package: pkg, path, stage, holds: "value", kind: "outcome", identifier, card: "${card}" })
 \t\t\t\t.match(out.${head}, { child, package: pkg, path, stage, holds: "value", identifier, ${pos}${base}, ${vmatch} })
 \t\t\t\t.where(r.ne(identifier, "completionStatus"))
-\t\t\t\t.find({ child, package: pkg, path, n, at, variable: identifier${key}, ${columns}${group} })
+\t\t\t\t.find({ child, package: pkg, path, stage, at, variable: identifier${key}, ${columns}${group} })
 \t\t})
 \t)`;
 };
@@ -622,14 +622,14 @@ export const recordHeaderMember = (t: BaseTypeName): string => {
   return `\t\t.rule((r) => {
 \t\t\tconst out = runOf(session)
 \t\t\tconst attempt = gradableOf(session).bind(bySession(session))
-\t\t\tconst { child, package: pkg, path, n, stage, at } = v(attempt, "attempt")
+\t\t\tconst { child, package: pkg, path, stage, at } = v(attempt, "attempt")
 \t\t\tconst { identifier } = v(out.vars, "outcome")
 \t\t\tconst { field } = v(out.${head}, "value")
 \t\t\treturn r
-\t\t\t\t.match(attempt, { child, package: pkg, path, n, stage, at })
+\t\t\t\t.match(attempt, { child, package: pkg, path, stage, at })
 \t\t\t\t.match(out.vars, { child, package: pkg, path, stage, holds: "value", kind: "outcome", identifier, card: "record" })
 \t\t\t\t.match(out.${head}, { child, package: pkg, path, stage, holds: "value", identifier, field${base} })
-\t\t\t\t.find({ child, package: pkg, path, n, at, variable: identifier, field, baseType: BaseType.handle("${TOKEN[t]}") })
+\t\t\t\t.find({ child, package: pkg, path, stage, at, variable: identifier, field, baseType: BaseType.handle("${TOKEN[t]}") })
 \t\t})`;
 };
 

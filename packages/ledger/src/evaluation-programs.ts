@@ -14,21 +14,21 @@
  *   the reply, spec/custom-operators.md §9 #7), three relation parameters of any number of rows,
  *   each row one application of an attempt:
  *
- *   - `replies` { child, package, path, n, at, operator, grader, request, score }: a replied evaluation
- *     and its `score` (`Reply_score`: at least 0; a reply past the maximum is the worker's decoding's
- *     decline, never clamped);
- *   - `feedbacks` { child, package, path, n, at, operator, feedback }: the model's feedback of a reply
- *     the call records, one row per reply that has one; an empty feedback is QTI's NULL and has no
- *     row;
- *   - `declines` { child, package, path, n, at, operator, grader, request, reason }: a declined
+ *   - `replies` { child, package, path, stage, at, operator, grader, request, score }: a replied
+ *     evaluation and its `score` (`Reply_score`: at least 0; a reply past the maximum is the worker's
+ *     decoding's decline, never clamped);
+ *   - `feedbacks` { child, package, path, stage, at, operator, feedback }: the model's feedback of a
+ *     reply the call records, one row per reply that has one; an empty feedback is QTI's NULL and has
+ *     no row;
+ *   - `declines` { child, package, path, stage, at, operator, grader, request, reason }: a declined
  *     evaluation, with why: `refused` or `unreadable`, each a person's to score once every draw of
  *     the group declined.
  *
- *   Its read-back is `awaiting` { replies, declines } → [{ child, package, path, n, at, rubric }]:
- *   each rubric group of an attempt the call's rows name that still waits for a person once the call
- *   stands (`AwaitingHumanEvaluation`, every `rubric-score` application of the group declined).
- * - {@link personValueOf}'s `recordValue` { scorers, child, package, path, n, at, rubric, score } and
- *   `recordValueWithFeedback` { …, feedback }: a person's value of a waiting rubric group
+ *   Its read-back is `awaiting` { replies, declines } → [{ child, package, path, stage, at, rubric
+ *   }]: each rubric group of an attempt the call's rows name that still waits for a person once the
+ *   call stands (`AwaitingHumanEvaluation`, every `rubric-score` application of the group declined).
+ * - {@link personValueOf}'s `recordValue` { scorers, child, package, path, stage, at, rubric, score }
+ *   and `recordValueWithFeedback` { …, feedback }: a person's value of a waiting rubric group
  *   (`HumanOperatorValue`, `Human_score`, with `HumanOperatorFeedback`), which response processing
  *   reads in place of the group's draws. `scorers` { scorer } is who records it, which the
  *   application binds to its own admission of its caller, so a call it admits nobody for records
@@ -104,10 +104,10 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
   const application = {
     at: pg.bigint,
     child: LearnerId,
-    n: f.Attempt.fields.n,
     operator: f.OperatorEvaluation.fields.operator,
     package: f.Attempt.fields.package,
     path: f.Attempt.fields.path,
+    stage: f.Attempt.fields.stage,
   } as const;
   const replyHeading = {
     ...application,
@@ -136,19 +136,29 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
       at: named,
       child,
       grader,
-      n,
       operator,
       package: pkg,
       path,
       request,
       score,
+      stage,
     } = v(replies, "reply");
     const { at } = v(f.PendingApplication, "pendingReply");
     const { class: operatorClass } = v(f.RecordedApplication, "repliedApplication");
 
     return r
-      .match(replies, { at: named, child, grader, n, operator, package: pkg, path, request, score })
-      .match(f.PendingApplication, { at, child, n, operator, package: pkg, path })
+      .match(replies, {
+        at: named,
+        child,
+        grader,
+        operator,
+        package: pkg,
+        path,
+        request,
+        score,
+        stage,
+      })
+      .match(f.PendingApplication, { at, child, operator, package: pkg, path, stage })
       .match(f.RecordedApplication, { class: operatorClass, package: pkg, path, start: operator })
       .where(r.eq(Type.base(at), named))
       .find({
@@ -156,12 +166,12 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
         child,
         class: operatorClass,
         grader,
-        n,
         operator,
         package: pkg,
         path,
         request,
         score,
+        stage,
       });
   });
 
@@ -175,12 +185,12 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
       at: named,
       child,
       grader,
-      n,
       operator,
       package: pkg,
       path,
       reason,
       request,
+      stage,
     } = v(declines, "decline");
     const { at } = v(f.PendingApplication, "pendingDecline");
     const { class: operatorClass } = v(f.RecordedApplication, "declinedApplication");
@@ -190,14 +200,14 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
         at: named,
         child,
         grader,
-        n,
         operator,
         package: pkg,
         path,
         reason,
         request,
+        stage,
       })
-      .match(f.PendingApplication, { at, child, n, operator, package: pkg, path })
+      .match(f.PendingApplication, { at, child, operator, package: pkg, path, stage })
       .match(f.RecordedApplication, { class: operatorClass, package: pkg, path, start: operator })
       .where(r.eq(Type.base(at), named))
       .find({
@@ -205,12 +215,12 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
         child,
         class: operatorClass,
         grader,
-        n,
         operator,
         package: pkg,
         path,
         reason,
         request,
+        stage,
       });
   });
 
@@ -226,11 +236,11 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
         child,
         class: operatorClass,
         grader,
-        n,
         operator,
         package: pkg,
         path,
         request,
+        stage,
       } = v(replied, "repliedEvaluation");
 
       return r
@@ -239,23 +249,23 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
           child,
           class: operatorClass,
           grader,
-          n,
           operator,
           package: pkg,
           path,
           request,
+          stage,
         })
         .find({
           at,
           child,
           class: operatorClass,
           grader,
-          n,
           operator,
           package: pkg,
           path,
           request,
           result: EvaluationResult.handle("replied"),
+          stage,
         });
     })
     .rule((r) => {
@@ -265,11 +275,11 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
         child,
         class: operatorClass,
         grader,
-        n,
         operator,
         package: pkg,
         path,
         request,
+        stage,
       } = v(declined, "declinedEvaluation");
 
       return r
@@ -278,23 +288,23 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
           child,
           class: operatorClass,
           grader,
-          n,
           operator,
           package: pkg,
           path,
           request,
+          stage,
         })
         .find({
           at,
           child,
           class: operatorClass,
           grader,
-          n,
           operator,
           package: pkg,
           path,
           request,
           result: EvaluationResult.handle("declined"),
+          stage,
         });
     });
 
@@ -306,25 +316,25 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
   const awaiting = query(delivery)
     .rule((r) => {
       const replies = r.relation("replies", replyHeading);
-      const { at: named, child, n, package: pkg, path } = v(replies, "awaitingReply");
+      const { at: named, child, package: pkg, path, stage } = v(replies, "awaitingReply");
       const { at, rubric } = v(f.AwaitingHumanEvaluation, "awaitingReplied");
 
       return r
-        .match(replies, { at: named, child, n, package: pkg, path })
-        .match(f.AwaitingHumanEvaluation, { at, child, n, package: pkg, path, rubric })
+        .match(replies, { at: named, child, package: pkg, path, stage })
+        .match(f.AwaitingHumanEvaluation, { at, child, package: pkg, path, rubric, stage })
         .where(r.eq(Type.base(at), named))
-        .find({ at, child, n, package: pkg, path, rubric });
+        .find({ at, child, package: pkg, path, rubric, stage });
     })
     .rule((r) => {
       const declines = r.relation("declines", declineHeading);
-      const { at: named, child, n, package: pkg, path } = v(declines, "awaitingDecline");
+      const { at: named, child, package: pkg, path, stage } = v(declines, "awaitingDecline");
       const { at, rubric } = v(f.AwaitingHumanEvaluation, "awaitingDeclined");
 
       return r
-        .match(declines, { at: named, child, n, package: pkg, path })
-        .match(f.AwaitingHumanEvaluation, { at, child, n, package: pkg, path, rubric })
+        .match(declines, { at: named, child, package: pkg, path, stage })
+        .match(f.AwaitingHumanEvaluation, { at, child, package: pkg, path, rubric, stage })
         .where(r.eq(Type.base(at), named))
-        .find({ at, child, n, package: pkg, path, rubric });
+        .find({ at, child, package: pkg, path, rubric, stage });
     });
 
   /**
@@ -335,23 +345,15 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
   const evaluatedSittings = query(delivery)
     .rule((r) => {
       const replies = r.relation("replies", replyHeading);
-      const { child, n, package: pkg, path } = v(replies, "repliedSitting");
-      const { stage } = v(f.ItemSession, "repliedSession");
+      const { child, package: pkg, path, stage } = v(replies, "repliedSitting");
 
-      return r
-        .match(replies, { child, n, package: pkg, path })
-        .match(f.ItemSession, { child, n, package: pkg, path, stage })
-        .find({ child, stage });
+      return r.match(replies, { child, package: pkg, path, stage }).find({ child, stage });
     })
     .rule((r) => {
       const declines = r.relation("declines", declineHeading);
-      const { child, n, package: pkg, path } = v(declines, "declinedSitting");
-      const { stage } = v(f.ItemSession, "declinedSession");
+      const { child, package: pkg, path, stage } = v(declines, "declinedSitting");
 
-      return r
-        .match(declines, { child, n, package: pkg, path })
-        .match(f.ItemSession, { child, n, package: pkg, path, stage })
-        .find({ child, stage });
+      return r.match(declines, { child, package: pkg, path, stage }).find({ child, stage });
     });
 
   /**
@@ -364,11 +366,19 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
       f.OperatorReply,
       query(delivery).rule((r) => {
         const replied = pendingReplies.bind({ replies: r.relation("replies", replyHeading) });
-        const { at, child, n, operator, package: pkg, path, score } = v(replied, "repliedScore");
+        const {
+          at,
+          child,
+          operator,
+          package: pkg,
+          path,
+          score,
+          stage,
+        } = v(replied, "repliedScore");
 
         return r
-          .match(replied, { at, child, n, operator, package: pkg, path, score })
-          .find({ at, child, n, operator, package: pkg, path, score });
+          .match(replied, { at, child, operator, package: pkg, path, score, stage })
+          .find({ at, child, operator, package: pkg, path, score, stage });
       }),
     )
     .insert(
@@ -379,18 +389,18 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
           at: named,
           child,
           feedback,
-          n,
           operator,
           package: pkg,
           path,
+          stage,
         } = v(feedbacks, "feedback");
         const { at } = v(f.PendingApplication, "pendingFeedback");
 
         return r
-          .match(feedbacks, { at: named, child, feedback, n, operator, package: pkg, path })
-          .match(f.PendingApplication, { at, child, n, operator, package: pkg, path })
+          .match(feedbacks, { at: named, child, feedback, operator, package: pkg, path, stage })
+          .match(f.PendingApplication, { at, child, operator, package: pkg, path, stage })
           .where(r.eq(Type.base(at), named))
-          .find({ at, child, feedback, n, operator, package: pkg, path });
+          .find({ at, child, feedback, operator, package: pkg, path, stage });
       }),
     )
     .insert(
@@ -400,16 +410,16 @@ export const evaluationProgramsOf = (delivery: DeliveryLevel) => {
         const {
           at,
           child,
-          n,
           operator,
           package: pkg,
           path,
           reason,
+          stage,
         } = v(declined, "declinedReason");
 
         return r
-          .match(declined, { at, child, n, operator, package: pkg, path, reason })
-          .find({ at, child, n, operator, package: pkg, path, reason });
+          .match(declined, { at, child, operator, package: pkg, path, reason, stage })
+          .find({ at, child, operator, package: pkg, path, reason, stage });
       }),
     )
     .read("awaiting", () => awaiting);
@@ -453,24 +463,24 @@ export const personValueOf = (delivery: DeliveryLevel) => {
     const {
       at,
       child,
-      n,
       package: pkg,
       path,
       rubric,
+      stage,
     } = v(f.AwaitingHumanEvaluation, "waitingGroup");
 
     return r
       .match(scorers, { scorer })
-      .match(f.AwaitingHumanEvaluation, { at, child, n, package: pkg, path, rubric })
+      .match(f.AwaitingHumanEvaluation, { at, child, package: pkg, path, rubric, stage })
       .where(
         r.eq(child, r.param("child", LearnerId)),
         r.eq(pkg, r.param("package", f.Attempt.fields.package)),
         r.eq(path, r.param("path", f.Attempt.fields.path)),
-        r.eq(n, r.param("n", f.Attempt.fields.n)),
+        r.eq(stage, r.param("stage", f.Attempt.fields.stage)),
         r.eq(Type.base(at), r.param("at", pg.bigint)),
         r.eq(rubric, r.param("rubric", f.HumanOperatorValue.fields.rubric)),
       )
-      .find({ at, child, n, package: pkg, path, rubric, scorer });
+      .find({ at, child, package: pkg, path, rubric, scorer, stage });
   });
 
   /**
@@ -481,11 +491,11 @@ export const personValueOf = (delivery: DeliveryLevel) => {
     waitingGroup.bind({
       at: r.param("at", pg.bigint),
       child: r.param("child", LearnerId),
-      n: r.param("n", f.Attempt.fields.n),
       package: r.param("package", f.Attempt.fields.package),
       path: r.param("path", f.Attempt.fields.path),
       rubric: r.param("rubric", f.HumanOperatorValue.fields.rubric),
       scorers: r.relation("scorers", scorerHeading),
+      stage: r.param("stage", f.Attempt.fields.stage),
     });
 
   /**
@@ -496,19 +506,19 @@ export const personValueOf = (delivery: DeliveryLevel) => {
     const {
       at,
       child,
-      n,
       package: pkg,
       path,
       rubric,
+      stage,
     } = v(f.AwaitingHumanEvaluation, "stillAwaiting");
 
     return r
-      .match(f.AwaitingHumanEvaluation, { at, child, n, package: pkg, path, rubric })
+      .match(f.AwaitingHumanEvaluation, { at, child, package: pkg, path, rubric, stage })
       .where(
         r.eq(child, r.param("child", LearnerId)),
         r.eq(pkg, r.param("package", f.Attempt.fields.package)),
         r.eq(path, r.param("path", f.Attempt.fields.path)),
-        r.eq(n, r.param("n", f.Attempt.fields.n)),
+        r.eq(stage, r.param("stage", f.Attempt.fields.stage)),
         r.eq(Type.base(at), r.param("at", pg.bigint)),
       )
       .find({ rubric });
@@ -524,17 +534,17 @@ export const personValueOf = (delivery: DeliveryLevel) => {
       f.HumanOperatorValue,
       query(delivery).rule((r) => {
         const group = waitingIn(r);
-        const { at, child, n, package: pkg, path, rubric, scorer } = v(group, "valued");
+        const { at, child, package: pkg, path, rubric, scorer, stage } = v(group, "valued");
 
-        return r.match(group, { at, child, n, package: pkg, path, rubric, scorer }).find({
+        return r.match(group, { at, child, package: pkg, path, rubric, scorer, stage }).find({
           at,
           child,
-          n,
           package: pkg,
           path,
           rubric,
           score: r.param("score", f.HumanOperatorValue.fields.score),
           scorer,
+          stage,
         });
       }),
     )
@@ -547,16 +557,16 @@ export const personValueOf = (delivery: DeliveryLevel) => {
     f.HumanOperatorFeedback,
     query(delivery).rule((r) => {
       const group = waitingIn(r);
-      const { at, child, n, package: pkg, path, rubric } = v(group, "valuedFeedback");
+      const { at, child, package: pkg, path, rubric, stage } = v(group, "valuedFeedback");
 
-      return r.match(group, { at, child, n, package: pkg, path, rubric }).find({
+      return r.match(group, { at, child, package: pkg, path, rubric, stage }).find({
         at,
         child,
         feedback: r.param("feedback", f.HumanOperatorFeedback.fields.feedback),
-        n,
         package: pkg,
         path,
         rubric,
+        stage,
       });
     }),
   );

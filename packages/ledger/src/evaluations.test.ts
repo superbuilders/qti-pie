@@ -65,10 +65,10 @@ const application = {
   at: 1_763_600_000_000_000n,
   child: "user_registry",
   evaluated: 1_763_600_000_000_001n,
-  n: 0n,
   operator: 7n,
   package: "registry",
   path: "items/essay.xml",
+  stage: 0n,
 } as const;
 
 /**

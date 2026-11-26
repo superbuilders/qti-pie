@@ -1,22 +1,16 @@
   /**
-   * The item session the call answers: the child's, at the place the call names, with the stage that holds it.
+   * The item session the call answers: the child's, in the sitting the call names, by its item.
    */
   const answeredOf = query(delivery).rule((r) => {
-    const { stage } = v(fields.ItemSession, "answered");
+    const { child, package: pkg, path, stage } = v(fields.ItemSession, "answered");
 
     return r
-      .match(fields.ItemSession, {
-        child: answeredKey.child,
-        n: answeredKey.n,
-        package: answeredKey.package,
-        path: answeredKey.path,
-        stage,
-      })
-      .find({
-        child: answeredKey.child,
-        n: answeredKey.n,
-        package: answeredKey.package,
-        path: answeredKey.path,
-        stage,
-      });
+      .match(fields.ItemSession, { child, package: pkg, path, stage })
+      .where(
+        r.eq(child, answeredKey.child),
+        r.eq(pkg, answeredKey.package),
+        r.eq(path, answeredKey.path),
+        r.eq(stage, answeredKey.stage),
+      )
+      .find({ child, package: pkg, path, stage });
   });

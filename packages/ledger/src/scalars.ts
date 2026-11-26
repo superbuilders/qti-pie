@@ -11,8 +11,8 @@ import { named } from "#ledger/laws.ts";
  * `numeric(825, 0)` (`machine/machine-types.sql`, the `single`'s `n` and `m`), so the ledger holds
  * exactly the integers the grader reads and writes, one width for both. A key holds a numeric only
  * at a declared precision, and a multiple of integers or of points keys its values; the widest such
- * key, a snapshot's multiple of points (`child, package, path, n, at, variable, x, y`), holds two
- * coordinates of up to 993 digits beside its texts' bounds, so this width fits every key.
+ * key, a snapshot's multiple of points (`child, stage, package, path, at, variable, x, y`), holds
+ * two coordinates of up to 993 digits beside its texts' bounds, so this width fits every key.
  *
  * @limitKind derived
  * @owner the QTI ledger

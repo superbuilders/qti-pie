@@ -67,6 +67,7 @@ import { copyUnits } from "@qti-pie/plan-budget/population.ts";
 import { measureActions } from "@qti-pie/plan-budget/run-actions.ts";
 import { Config, Effect, Layer } from "effect";
 import { Client } from "pg";
+import { DecisionSeed } from "#ledger/keys.ts";
 import { responseParamsOf } from "#ledger/served-values.ts";
 import { BrowserReading } from "#ledger/sittings.ts";
 import { resultMigrations } from "#ledger/test/result-database.ts";
@@ -118,7 +119,7 @@ const actionBarMs = 100;
 /**
  * The decision every seeded sitting is taken under: the seed its members' processing draws from.
  */
-const DECISION = "7d3c2a4e-58b1-4f6a-9c0d-2b8e5f1a6c34";
+const DECISION = DecisionSeed("7d3c2a4e-58b1-4f6a-9c0d-2b8e5f1a6c34");
 
 const layerOf = Effect.gen(function* layerOfSuite() {
   const connectionOf = yield* loginConnection;
@@ -148,8 +149,8 @@ const choice = (value: string) =>
   });
 
 /**
- * A sitting taken as the test runtime takes one (`takeSitting`): its test session and each member's
- * item session, at the decision's seed.
+ * A sitting taken as the test runtime takes one (`takeSitting`): its test session at the
+ * decision's seed, of which each member's item session is derived.
  */
 const take = (db: SuiteDb, child: string, test: string) =>
   accepted(

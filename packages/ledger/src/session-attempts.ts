@@ -77,31 +77,31 @@ export const countedAttemptsOf = (ledger: LedgerLevel) => {
   const uncountingResponses = uncountingResponsesOf(ledger);
 
   const uncountedAttempts = query(ledger).rule((r) => {
-    const { child, package: pkg, path, n, at } = v(Attempt, "uncounted");
+    const { child, package: pkg, path, stage, at } = v(Attempt, "uncounted");
     const { identifier } = v(uncountingResponses, "uncounting");
 
     return r
-      .match(Attempt, { at, child, n, package: pkg, path })
+      .match(Attempt, { at, child, package: pkg, path, stage })
       .match(uncountingResponses, { identifier, package: pkg, path })
       .match(SnapshotSingleBoolean, {
         at,
         child,
-        n,
         package: pkg,
         path,
+        stage,
         value: true,
         variable: identifier,
       })
-      .find({ at, child, n, package: pkg, path });
+      .find({ at, child, package: pkg, path, stage });
   });
 
   return query(ledger).rule((r) => {
-    const { child, package: pkg, path, n, at } = v(Attempt, "counted");
+    const { child, package: pkg, path, stage, at } = v(Attempt, "counted");
 
     return r
-      .match(Attempt, { at, child, n, package: pkg, path })
-      .where(r.not(uncountedAttempts, { at, child, n, package: pkg, path }))
-      .find({ at, child, n, package: pkg, path });
+      .match(Attempt, { at, child, package: pkg, path, stage })
+      .where(r.not(uncountedAttempts, { at, child, package: pkg, path, stage }))
+      .find({ at, child, package: pkg, path, stage });
   });
 };
 
@@ -116,12 +116,12 @@ export const completedSessionsOf = (ledger: LedgerLevel) => {
   const { ItemMode, ProcessedAttempt } = ledger.relations;
 
   return query(ledger).rule((r) => {
-    const { child, package: pkg, path, n } = v(ProcessedAttempt, "completing");
+    const { child, package: pkg, path, stage } = v(ProcessedAttempt, "completing");
 
     return r
-      .match(ProcessedAttempt, { child, completionStatus: "completed", n, package: pkg, path })
+      .match(ProcessedAttempt, { child, completionStatus: "completed", package: pkg, path, stage })
       .match(ItemMode, { adaptive: true, package: pkg, path })
-      .find({ child, n, package: pkg, path });
+      .find({ child, package: pkg, path, stage });
   });
 };
 

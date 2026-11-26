@@ -19,11 +19,11 @@
       })
       .rule((r) => {
         const attempt = boundGradableIn(r);
-        const { at, child, n, package: pkg, path, stage } = v(attempt, "attempt");
+        const { at, child, package: pkg, path, stage } = v(attempt, "attempt");
 
         return r
-          .match(attempt, { at, child, n, package: pkg, path, stage })
-          .match(fields.DefaultSubmission, { at, child, n, package: pkg, path })
+          .match(attempt, { at, child, package: pkg, path, stage })
+          .match(fields.DefaultSubmission, { at, child, package: pkg, path, stage })
           .find({
             child,
             kind: Type.literal(DocVar.fields.kind, "response"),
