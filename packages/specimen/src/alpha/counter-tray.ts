@@ -138,14 +138,15 @@ export interface TrayItem {
 }
 
 /**
- * A module route as plate's frame host sends it to the frame: the module's id, its locations as
- * absolute URLs, and the loader's waits.
+ * A module route as plate's frame host sends it to the frame: the module's id, its primary
+ * location as an absolute URL, and its fallback's, with the primary's wait before it.
  */
 const FrameRoute = Schema.Struct({
-  fallback: Schema.optional(Schema.String),
+  fallback: Schema.optional(
+    Schema.Struct({ location: Schema.String, primaryWaitSeconds: Schema.Number }),
+  ),
   id: Schema.String,
   primary: Schema.optional(Schema.String),
-  waitSeconds: Schema.Struct({ fallback: Schema.Number, primary: Schema.Number }),
 });
 
 /**
@@ -561,10 +562,11 @@ const hostIn = (
         [
           item.pci.response,
           resolution.routes.map((route) => ({
-            fallback: route.fallback.pipe(Option.map(urlOf)),
+            fallback: route.fallback.pipe(
+              Option.map((fallback) => ({ ...fallback, location: urlOf(fallback.location) })),
+            ),
             id: route.id,
             primary: route.primary.pipe(Option.map(urlOf)),
-            waitSeconds: route.waitSeconds,
           })),
         ],
       ]),

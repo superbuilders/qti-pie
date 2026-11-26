@@ -612,14 +612,15 @@ const routesOf = (origin: string, item: ShadeItem) =>
     (file) => file === shadeParts.path,
   ).routes.map((route) => ({
     id: route.id,
-    waitSeconds: route.waitSeconds,
     ...Option.match(route.primary, {
       onNone: () => ({}),
       onSome: (file) => ({ primary: `${origin}/${file}` }),
     }),
     ...Option.match(route.fallback, {
       onNone: () => ({}),
-      onSome: (file) => ({ fallback: `${origin}/${file}` }),
+      onSome: (fallback) => ({
+        fallback: { ...fallback, location: `${origin}/${fallback.location}` },
+      }),
     }),
   }));
 

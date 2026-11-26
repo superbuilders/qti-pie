@@ -1765,6 +1765,14 @@ export const readings: ReadonlyMap<string, ReadingEntry> = new Map<string, Readi
       status: "G",
     },
   ],
+  [
+    "pci-wait-before-fallback",
+    {
+      owner:
+        "plate's R3 and R4 (`#plate/pci/resolve.ts`): a route carries the primary configuration's `waitSeconds` only inside its fallback (`ModuleFallback`, the frame protocol's `PciFrameFallback`), held by `pci/modules.test.ts`; its frame timing a primary with a fallback alone and waiting for any other location's script, never a clock (`#plate/ui/portable-custom/frame-boot.ts`), held by `frame-boot.test.ts`; the ledger's routing dropping a fallback it does not serve with its wait (`pciFactsOf`), held by `module-held.db.test.ts`; pantry stores both configuration attributes as written",
+      status: "G",
+    },
+  ],
 ]);
 
 /**
