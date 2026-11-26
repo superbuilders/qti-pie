@@ -80,7 +80,6 @@ import type { ledgerOf } from "#ledger/ledger.ts";
 import { moduleHeldOf } from "#ledger/module-held.ts";
 import { applicationOperandRelationsOf } from "#ledger/operands.ts";
 import { resultRelationsOf } from "#ledger/results.ts";
-import { responseProgramsOf } from "#ledger/response-programs.ts";
 import { servableOf } from "#ledger/servable.ts";
 import { sessionAttemptsOf } from "#ledger/session-attempts.ts";
 import { sessionControlsOf } from "#ledger/session-control.ts";
@@ -1215,11 +1214,6 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
   const servable = servableOf(ledger);
 
   /**
-   * The program each item's response processing runs, by the item (COMPILE-AT-PUBLISH C2).
-   */
-  const programs = responseProgramsOf(ledger);
-
-  /**
    * The modules a package holds for its portable custom interactions: every one a PCI names is a
    * file of its package ("Module held").
    */
@@ -1243,7 +1237,6 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     LastPresence,
     ...testLaws.relations,
     ...servable.relations,
-    ...programs.relations,
     ...modules.relations,
     ...results.relations,
     ...sessionAttemptsOf(ledger),
@@ -1299,7 +1292,6 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     ),
     ...testLaws.laws,
     ...servable.laws,
-    ...programs.laws,
     ...modules.laws,
     ...results.laws,
     ...sessionControls.laws,
