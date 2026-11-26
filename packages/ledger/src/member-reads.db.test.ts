@@ -9,6 +9,13 @@
  * 2,283 rows read a session at 210 members against 1,195 at 20, 561,362 pages and 1.3 s for the
  * drill's read, where it reads 18 rows a session at either (MEMBERSTART, 2026-11-25).
  *
+ * And the work of a take's "Delivered shape" (`UndeliveredSitting`, read as its judge reads it at
+ * the take, the suite's `undeliveredOf`), held to its bound: a probe of the stored
+ * `DeliverableTest` and one of the stored `UndeliveredTest` (`#ledger/delivered-tests.ts`) by the
+ * sitting's test, whatever its length. Before the tests this runtime does not deliver were stored,
+ * every take read its test's members against each of their clauses: 911 pages at the drill's take,
+ * 147 at the rate test's.
+ *
  * The work is PostgreSQL's own count, which no load moves: the read's statement as its login's
  * served file holds it (the planning budget's reading, `@qti-pie/plan-budget/served.ts`), run
  * under EXPLAIN ANALYZE as every grizzle session plans it, generically (`plan_cache_mode` at
@@ -20,11 +27,11 @@
  * (`@qti-pie/plan-budget/content.ts`): `rate.xml`, 20 choice items, and `drill.xml`, a FastMath
  * drill's 210, each taken as the test runtime takes one (`takeSitting`).
  *
- * The served statement under plain EXPLAIN ANALYZE ({@link sessionsRows}) stands in for grizzle's
- * own `db.workload.sessionsOf.explainAnalyze`, whose decode refuses every plan that reads a stored
- * derived relation's table ("statement 0 answered rows grizzle cannot read"; a read of
- * `DeliveredTest` alone is the least case), as this read's plan does. When grizzle decodes those
- * plans, the count reads its ExecutedPlan and the stand-in goes.
+ * The served statement under plain EXPLAIN ANALYZE ({@link scannedRowsOf}) stands in for grizzle's
+ * own `explainAnalyze` of the read, whose decode refuses every plan that reads a stored derived
+ * relation's table ("statement 0 answered rows grizzle cannot read"; a read of `DeliveredTest`
+ * alone is the least case), as these reads' plans do. When grizzle decodes those plans, the count
+ * reads its ExecutedPlan and the stand-in goes.
  *
  * @module
  */
@@ -110,29 +117,31 @@ const scannedRows = (node: PlanNode): number =>
   (node.Plans ?? []).reduce((sum, child) => sum + scannedRows(child), 0);
 
 /**
- * SessionsOf's one statement, as the result suite's served file holds it.
+ * A read's one statement, as the result suite's served file holds it.
  *
+ * @param read - The read's name in the suite's workload.
  * @returns Its text.
  */
-const sessionsStatement = (): string => {
+const statementOf = (read: "sessionsOf" | "undeliveredOf"): string => {
   const action = actionsOf(path.join(resultMigrations, "qti"), "result_suite", [], new Map()).find(
-    ({ action: name }) => name.endsWith(".sessionsOf"),
+    ({ action: name }) => name.endsWith(`.${read}`),
   );
   const [step, ...more] = action?.steps ?? [];
 
-  assert.isTrue(step?.kind === "plan" && more.length === 0, "sessionsOf is one planned statement");
+  assert.isTrue(step?.kind === "plan" && more.length === 0, `${read} is one planned statement`);
 
   return step?.sql ?? "";
 };
 
 /**
- * The rows sessionsOf's scans return for `child`, on the file's copy of the result database, as a
+ * The rows a read's scans return for `child`, on the file's copy of the result database, as a
  * grizzle session plans it.
  *
- * @param child - The child whose item sessions it reads.
+ * @param read - The read's name in the suite's workload.
+ * @param child - The child it reads.
  * @returns The rows its scans returned.
  */
-const sessionsRows = (child: string) =>
+const scannedRowsOf = (read: "sessionsOf" | "undeliveredOf", child: string) =>
   Effect.acquireUseRelease(
     migrationClientOf(`${resultDatabaseOf(Option.getOrThrow(lease))}_${file}`).pipe(
       Effect.provide(
@@ -146,7 +155,7 @@ const sessionsRows = (child: string) =>
       Effect.promise(async () => {
         await client.query("BEGIN READ ONLY");
         await client.query("SET LOCAL plan_cache_mode = force_generic_plan");
-        await client.query(`PREPARE member_reads AS ${sessionsStatement()}`);
+        await client.query(`PREPARE member_reads AS ${statementOf(read)}`);
         const explained = await client.query<QueryResultRow>(
           `EXPLAIN (ANALYZE, FORMAT JSON) EXECUTE member_reads(${client.escapeLiteral(child)})`,
         );
@@ -183,10 +192,12 @@ const publish = Effect.scoped(
 );
 
 /**
- * A fresh child's sitting of `test`, taken, and its read of its item sessions counted.
+ * A fresh child's sitting of `test`, taken, and its reads counted: of its item sessions, each with
+ * its control, and of its sitting of a test this runtime does not deliver, as "Delivered shape"
+ * judges it at the take.
  *
  * @param test - The test's path in the package.
- * @returns The sessions the read returned and the rows its scans returned.
+ * @returns The sessions the first read returned and the rows each read's scans returned.
  */
 const measuredSitting = (test: string) =>
   Effect.gen(function* measure() {
@@ -203,35 +214,46 @@ const measuredSitting = (test: string) =>
     const sessions = [...(yield* db.workload.sessionsOf.once({ facts: {}, params: { child } }))]
       .length;
 
-    return { rows: yield* sessionsRows(child), sessions } as const;
+    return {
+      rows: yield* scannedRowsOf("sessionsOf", child),
+      sessions,
+      undelivered: yield* scannedRowsOf("undeliveredOf", child),
+    } as const;
   });
 
 describe.skipIf(Option.isNone(lease))("a sitting's reads of its members, by key", () => {
   layer(suiteLayerOf(file), { excludeTestServices: true })(
     "the read of a child's item sessions costs each session one probe of its member's control",
     (it) => {
-      it.effect("reads a session of a 210-member drill in no more rows than one of 20", () =>
-        Effect.gen(function* perSession() {
-          yield* publish;
-          const rate = yield* measuredSitting(rateTest);
-          const drill = yield* measuredSitting(drillTest);
+      it.effect(
+        "reads a session, and a take's delivered shape, of a 210-member drill in no more rows than of 20",
+        () =>
+          Effect.gen(function* perSession() {
+            yield* publish;
+            const rate = yield* measuredSitting(rateTest);
+            const drill = yield* measuredSitting(drillTest);
 
-          assert.strictEqual(
-            rate.sessions,
-            choiceItems.length,
-            "rate's sitting reads each member's",
-          );
-          assert.strictEqual(
-            drill.sessions,
-            drillItems.length,
-            "drill's sitting reads each member's",
-          );
-          assert.isAtMost(
-            drill.rows / drill.sessions,
-            rate.rows / rate.sessions,
-            `rows a session: ${String(drill.rows)} over ${String(drill.sessions)} at the drill, ${String(rate.rows)} over ${String(rate.sessions)} at the rate test`,
-          );
-        }),
+            assert.strictEqual(
+              rate.sessions,
+              choiceItems.length,
+              "rate's sitting reads each member's",
+            );
+            assert.strictEqual(
+              drill.sessions,
+              drillItems.length,
+              "drill's sitting reads each member's",
+            );
+            assert.isAtMost(
+              drill.rows / drill.sessions,
+              rate.rows / rate.sessions,
+              `rows a session: ${String(drill.rows)} over ${String(drill.sessions)} at the drill, ${String(rate.rows)} over ${String(rate.sessions)} at the rate test`,
+            );
+            assert.isAtMost(
+              drill.undelivered,
+              rate.undelivered,
+              `rows of the delivered shape's read: ${String(drill.undelivered)} at the drill, ${String(rate.undelivered)} at the rate test`,
+            );
+          }),
       );
     },
   );

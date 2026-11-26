@@ -69,8 +69,6 @@ import {
   Type,
   v,
 } from "@bjornpagen/grizzle";
-import { booleanTrue } from "@qti-pie/pantry/grammar/domains.ts";
-import { nonElementKinds } from "@qti-pie/pantry/grammar/install.ts";
 import { assertionViewsOf } from "#ledger/assertion-views.ts";
 import { creditRelationsOf } from "#ledger/credit-relations.ts";
 import { named } from "#ledger/laws.ts";
@@ -91,23 +89,6 @@ import { walksOf } from "#ledger/walks.ts";
  * The Ledger level the delivery level extends.
  */
 export type LedgerLevel = ReturnType<typeof ledgerOf>;
-
-/**
- * The elements a delivered test holds none of: what this runtime does not deliver, each a construct
- * of QTI 3.0.1's test whose rules it would have to keep (§2.8.1 selection, §2.8.3
- * pre-conditions and branching, Table 7.19 item session control, Table 5.6 an item ref's template
- * defaults, §2.8.6 a test's rubric blocks, Table 5.157 test feedback, a stylesheet of the test, and
- * a section ref or include whose sections the test does not hold itself).
- */
-const undeliveredKinds = [
-  "qti-selection",
-  "qti-pre-condition",
-  "qti-branch-rule",
-  "qti-template-default",
-  "qti-rubric-block.test",
-  "qti-test-feedback",
-  "qti-stylesheet",
-] as const;
 
 /**
  * The greatest `max-time` a delivered test states, in seconds: its applied limit, at most four
@@ -209,23 +190,15 @@ const PieceEnd = named(
  */
 export const deliveryOf = (ledger: LedgerLevel) => {
   const {
-    Attribute,
     DeliverableTest,
-    ItemMode,
     ItemSession,
-    MaxAttempts,
-    MaxTime,
     MemberPlace,
     NavigationMode,
-    Node,
     ResponseSnapshot,
-    SectionShuffle,
-    SessionControl,
     SnapshotGiven,
     Presence,
     TestBudget,
     TestEnd,
-    TestMember,
     TestMoment,
     TestPart,
     TestPresented,
@@ -236,241 +209,21 @@ export const deliveryOf = (ledger: LedgerLevel) => {
   } = ledger.relations;
 
   /**
-   * The test documents this runtime does not deliver, by their document: one holds an element of
-   * {@link undeliveredKinds}, a time limit on a part, section or item ref, a `min-time`, a second
-   * part, a `max-time` past {@link longestMaxTime}, an item ref to an adaptive item or to one with
-   * template processing, an ordering extended by an element of any namespace or none (§5.98.3: its
-   * character data, comments and instructions extend nothing), or a shuffling section that
-   * holds a section or a fixed item ref (§5.98.1, §5.6.3: a fixed one's place, a section's
-   * visibility and keep-together, which the sitting's ranks do not keep).
+   * The tests that allow late submission, the Ledger's (`LateTest`).
    */
-  /**
-   * The elements a delivered test's time limits may stand on, and the tests that allow late
-   * submission, the Ledger's (`TimingScope`, `LateTest`).
-   */
-  const { LateTest, TimingScope } = ledger.relations;
+  const { LateTest } = ledger.relations;
 
   /**
-   * The item refs whose own item-session-control a delivered test admits, the Ledger's
-   * (`IndividualRef`, `#ledger/member-controls.ts`).
+   * The tests this runtime does not deliver, the Ledger's (`UndeliveredTest`,
+   * `#ledger/delivered-tests.ts`).
    */
-  const { IndividualRef } = ledger.relations;
+  const { UndeliveredTest } = ledger.relations;
 
   /**
    * Each item session's control, a member's from its test and an item stage's from its stage, and
    * whether it takes another attempt (`#ledger/session-control.ts`).
    */
   const sessionControls = sessionControlsOf(ledger);
-
-  const undeliveredTests = query(ledger)
-    .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
-      const { kind } = v(Node, "undeliveredNode");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(Node, { kind, package: pkg, path })
-        .where(r.in(kind, undeliveredKinds))
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
-      const { parentKind } = v(Node, "undeliveredLimits");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(Node, { kind: "qti-time-limits", package: pkg, parentKind, path })
-        .where(r.ne(parentKind, "qti-assessment-test"), r.ne(parentKind, "qti-test-part"))
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(Attribute, { kind: "qti-time-limits", name: "min-time", package: pkg, path })
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
-      const first = v(TestPart, "undeliveredFirst");
-      const second = v(TestPart, "undeliveredSecond");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(TestPart, { package: pkg, path, start: first.start })
-        .match(TestPart, { package: pkg, path, start: second.start })
-        .where(r.lt(first.start, second.start))
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path, scope: start } = v(TimingScope, "undeliveredScope");
-      const { seconds } = v(MaxTime, "undeliveredLimit");
-
-      return r
-        .match(TimingScope, { package: pkg, path, scope: start })
-        .match(MaxTime, { package: pkg, path, scope: start, seconds })
-        .where(r.or(r.lt(seconds, 0), r.gt(seconds, longestMaxTime)))
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
-      const { document: itemPath } = v(TestMember, "undeliveredRef");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(TestMember, { document: itemPath, package: pkg, path })
-        .match(ItemMode, { adaptive: true, package: pkg, path: itemPath })
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
-      const { document: itemPath } = v(TestMember, "undeliveredRef");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(TestMember, { document: itemPath, package: pkg, path })
-        .match(Node, { kind: "qti-template-processing", package: pkg, path: itemPath })
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
-      const { start: limits } = v(Node, "undeliveredRootLimits");
-      const { start: partLimits } = v(Node, "undeliveredPartLimits");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(Node, {
-          kind: "qti-time-limits",
-          package: pkg,
-          parentKind: "qti-assessment-test",
-          path,
-          start: limits,
-        })
-        .match(Node, {
-          kind: "qti-time-limits",
-          package: pkg,
-          parentKind: "qti-test-part",
-          path,
-          start: partLimits,
-        })
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
-      const { parent: ref } = v(Node, "undeliveredRefControl");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(Node, {
-          kind: "qti-item-session-control",
-          package: pkg,
-          parent: ref,
-          parentKind: "qti-assessment-item-ref",
-          path,
-        })
-        .where(r.not(IndividualRef, { package: pkg, path, start: ref }))
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(SessionControl, { package: pkg, path, setting: "allow-skipping", value: false })
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(SessionControl, { package: pkg, path, setting: "allow-comment", value: true })
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
-      const { scope } = v(SessionControl, "undeliveredValidation");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(SessionControl, {
-          package: pkg,
-          path,
-          scope,
-          setting: "validate-responses",
-          value: true,
-        })
-        .where(r.not(IndividualRef, { package: pkg, path, start: scope }))
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
-      const { attempts } = v(MaxAttempts, "undeliveredAttempts");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(MaxAttempts, { attempts, package: pkg, path })
-        .where(r.ne(attempts, 1), r.ne(attempts, 0))
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
-      const { scope } = v(MaxAttempts, "undeliveredNoLimit");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(MaxAttempts, { attempts: 0, package: pkg, path, scope })
-        .where(r.not(IndividualRef, { package: pkg, path, start: scope }))
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
-      const { kind } = v(Node, "orderingExtension");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(Node, { kind, package: pkg, parentKind: "qti-ordering", path })
-        .where(Logic.not(r.in(kind, nonElementKinds)))
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
-      const { section } = v(SectionShuffle, "undeliveredShuffle");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(SectionShuffle, { package: pkg, path, section })
-        .match(Node, { kind: "qti-assessment-section", package: pkg, parent: section, path })
-        .find({ package: pkg, path });
-    })
-    .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
-      const { section } = v(SectionShuffle, "undeliveredShuffle");
-      const { start: ref } = v(Node, "undeliveredFixedRef");
-      const { value } = v(Attribute, "undeliveredFixed");
-
-      return r
-        .match(TestRoot, { package: pkg, path })
-        .match(SectionShuffle, { package: pkg, path, section })
-        .match(Node, {
-          kind: "qti-assessment-item-ref",
-          package: pkg,
-          parent: section,
-          path,
-          start: ref,
-        })
-        .match(Attribute, {
-          kind: "qti-assessment-item-ref",
-          name: "fixed",
-          package: pkg,
-          path,
-          start: ref,
-          value,
-        })
-        .where(r.in(value, booleanTrue))
-        .find({ package: pkg, path });
-    });
 
   const DeliveredTest = derived(
     "DeliveredTest",
@@ -479,15 +232,15 @@ export const deliveryOf = (ledger: LedgerLevel) => {
 
       return r
         .match(DeliverableTest, { package: pkg, path })
-        .where(r.not(undeliveredTests, { package: pkg, path }))
+        .where(r.not(UndeliveredTest, { package: pkg, path }))
         .find({ package: pkg, path });
     }),
   );
 
   /**
    * Each sitting of a test this runtime does not deliver, by {@link DeliveredTest}'s clauses: a test
-   * that is not IMPL-TESTS' DeliverableTest, or one {@link undeliveredTests} names. None may stand,
-   * its `delivered` false, which "Delivered shape" refuses.
+   * that is not IMPL-TESTS' DeliverableTest, or one the Ledger's `UndeliveredTest` holds, each read
+   * by the test's key. None may stand, its `delivered` false, which "Delivered shape" refuses.
    */
   const UndeliveredSitting = derived(
     "UndeliveredSitting",
@@ -505,7 +258,7 @@ export const deliveryOf = (ledger: LedgerLevel) => {
 
         return r
           .match(TestSession, { child, package: pkg, path, stage })
-          .match(undeliveredTests, { package: pkg, path })
+          .match(UndeliveredTest, { package: pkg, path })
           .find({ child, delivered: Type.literal(pg.boolean, false), stage });
       }),
   );

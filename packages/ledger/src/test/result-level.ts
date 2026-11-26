@@ -159,6 +159,7 @@ const {
   TestPresented,
   TestSession,
   TestVisit,
+  UndeliveredSitting,
   UnendedSitting,
 } = ResultLevel.relations;
 
@@ -1060,6 +1061,18 @@ const deliveredTestsOf = query(ResultLevel).rule((r) => {
 });
 
 /**
+ * The child's sittings of a test this runtime does not deliver (`UndeliveredSitting`), by their
+ * stage: the derivation "Delivered shape" judges at every take, read as its judge reads it.
+ */
+const undeliveredOf = query(ResultLevel).rule((r) => {
+  const { stage, delivered } = v(UndeliveredSitting, "undelivered");
+
+  return r
+    .match(UndeliveredSitting, { child: r.param("child", LearnerId), delivered, stage })
+    .find({ delivered, stage });
+});
+
+/**
  * The suite's login, `result_suite`, acting as its one role, `result_runner`.
  */
 export const ResultSuite = login(ResultLevel, "result_suite", [Suite], {
@@ -1131,6 +1144,7 @@ export const ResultSuite = login(ResultLevel, "result_suite", [Suite], {
       takenIntegersOf,
       testOutcomeBooleansOf,
       testOutcomeFloatsOf,
+      undeliveredOf,
       windowFacts,
       windowsOf,
     }),
