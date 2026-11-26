@@ -54,9 +54,11 @@ import {
   configure,
   pciModulesIn,
   resolvePciModules,
+  singlesIn,
   startingResponses,
 } from "@qti-pie/plate";
 import type { HostFacts, PciModuleRoute, PciResolution } from "@qti-pie/plate";
+import type { Value } from "@qti-pie/processing";
 import { buildWithBlocks } from "@qti-pie/plate/alpha/pci-modules";
 import { admitted } from "@qti-pie/plate/test/admitted";
 import { Item, standardRenderers } from "@qti-pie/plate/ui";
@@ -299,6 +301,16 @@ const servedRoute = (route: PciModuleRoute): PciModuleRoute => ({
 });
 
 /**
+ * The integers a value holds, in order: a single's, each member of a container's, none of NULL or
+ * a record.
+ *
+ * @param value The value.
+ * @returns The integers, as numbers.
+ */
+const integersIn = (value: Value): readonly number[] =>
+  singlesIn(value).flatMap((member) => (member.base === "integer" ? [Number(member.value)] : []));
+
+/**
  * Fail a hosting step with what it found.
  *
  * @param step What the step did.
@@ -381,8 +393,7 @@ export const blocksHosted = Effect.fn("specimen.blocks.hosted")(function* blocks
     ),
     {
       onNone: () => [],
-      onSome: ({ values }) =>
-        values.flatMap((value) => (value.baseType === "integer" ? [Number(value.value)] : [])),
+      onSome: integersIn,
     },
   );
 
