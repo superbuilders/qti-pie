@@ -48,30 +48,43 @@ export class FileDatabaseRefused extends Schema.TaggedError<FileDatabaseRefused>
 }
 
 /**
- * A client of a database as the lane's migration identity, which owns every schema the lane's
+ * The clients of a database as the lane's migration identity, which owns every schema the lane's
  * installation holds: verify-full TLS to the server's host against its CA, the role and the
- * password the migration connection reads. The caller connects it and ends it.
+ * password the migration connection reads, read once. Each call makes a new client, not yet
+ * connected, which its caller connects and ends: for a reader that opens a session for each
+ * measurement.
  *
- * @param database - The database it connects to.
- * @returns The client, not yet connected.
+ * @param database - The database they connect to.
+ * @returns The maker of its clients.
  */
-export const migrationClientOf = (database: string) =>
-  Effect.gen(function* migrationClientAt() {
+export const migrationClientsOf = (database: string) =>
+  Effect.gen(function* migrationClientsAt() {
     const connection = yield* migrationConnection;
     const { ca, host, port, servername } = connection.transport;
     const password = Redacted.isRedacted(connection.password)
       ? connection.password
       : yield* connection.password;
 
-    return new Client({
-      database,
-      host,
-      password: Redacted.value(password),
-      port,
-      ssl: { ca: Arr.ensure(ca), servername },
-      user: connection.role,
-    });
+    return (): Client =>
+      new Client({
+        database,
+        host,
+        password: Redacted.value(password),
+        port,
+        ssl: { ca: Arr.ensure(ca), servername },
+        user: connection.role,
+      });
   });
+
+/**
+ * A client of a database as the lane's migration identity ({@link migrationClientsOf}). The caller
+ * connects it and ends it.
+ *
+ * @param database - The database it connects to.
+ * @returns The client, not yet connected.
+ */
+export const migrationClientOf = (database: string) =>
+  Effect.map(migrationClientsOf(database), (client) => client());
 
 /**
  * One statement on the maintenance database, as the lane's migration identity
