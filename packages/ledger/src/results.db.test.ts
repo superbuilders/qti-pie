@@ -5117,11 +5117,13 @@ type Window = readonly [start: bigint, end: bigint];
 
 /**
  * What a sitting's presence reads say after a case: its windows, by their start; the present time
- * of each question visit with any, by the visit's instant, summed over its UTC days; and its last
+ * of each question visit with any, keyed by the visit's instant, summed over its UTC days, so two
+ * reads are one where they credit each visit alike, whatever order the read returns its rows in
+ * (`presentTimesOf` returns them by its key, the day and the time before the visit); and its last
  * beacon.
  */
 type PresenceReads = Readonly<{
-  credits: readonly (readonly [at: bigint, micros: bigint])[];
+  credits: ReadonlyMap<bigint, bigint>;
   last: bigint;
   windows: readonly Window[];
 }>;
@@ -5150,7 +5152,7 @@ const presenceReadsOf = (child: string) =>
     ).at;
 
     return {
-      credits: [...credits.entries()],
+      credits,
       last,
       windows,
     } satisfies PresenceReads;
@@ -5302,7 +5304,7 @@ const holdWindow = (c: WindowCase, child: string, note: (situation: WindowSituat
       assert.deepStrictEqual<unknown>(
         yield* presenceReadsOf(child),
         {
-          credits: want.credit === 0n ? [] : [[began, want.credit]],
+          credits: new Map(want.credit === 0n ? [] : [[began, want.credit]]),
           last: began + want.last,
           windows: want.windows.map(([start, end]) => [began + start, began + end]),
         },
@@ -5376,10 +5378,10 @@ const holdWindow = (c: WindowCase, child: string, note: (situation: WindowSituat
       assert.deepStrictEqual<unknown>(
         yield* presenceReadsOf(child),
         {
-          credits: [
+          credits: new Map([
             [began, pausedAt - first],
             [resumedAt, last - resumedAt],
-          ],
+          ]),
           last,
           windows: [[first, last + 1n]],
         },
@@ -5404,7 +5406,11 @@ const holdWindow = (c: WindowCase, child: string, note: (situation: WindowSituat
 
     assert.deepStrictEqual<unknown>(
       yield* presenceReadsOf(child),
-      { credits: [[began, second - first]], last: second, windows: [[first, second + 1n]] },
+      {
+        credits: new Map([[began, second - first]]),
+        last: second,
+        windows: [[first, second + 1n]],
+      },
       `${c.name}: the visit credited from the first beacon to the last, none of the tail`,
     );
     note("a closed tab's tail credited to nothing");
@@ -5949,7 +5955,7 @@ const holdBeacons = (run: BeaconRun, child: string, note: (situation: BeaconSitu
     );
     assert.deepStrictEqual<unknown>(
       reads.credits,
-      credit.size === 0 ? [] : [[began, sumOf(credit.values())]],
+      new Map(credit.size === 0 ? [] : [[began, sumOf(credit.values())]]),
       "the on-screen visit's present time, against the serial reference",
     );
     assert.strictEqual(reads.last, sorted.at(-1), "the last beacon, the greatest reading");
