@@ -80,7 +80,7 @@ import type {
   Unsupported,
 } from "#plate/model/item.ts";
 import type { AttributeReaders } from "#plate/model/reader.ts";
-import type { Value, Writable } from "@qti-pie/processing";
+import type { Value, Writable } from "@qti-pie/processing/value.ts";
 import type { HostFacts } from "#plate/pci/host.ts";
 import type { DeliveredBaseType } from "#plate/model/values.ts";
 import type { Cardinality } from "#plate/vocabulary.ts";

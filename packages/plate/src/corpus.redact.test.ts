@@ -11,8 +11,8 @@ import type {
   TemplateVisibility,
 } from "#plate/model/item.ts";
 import type { ItemRecord } from "#plate/model/record.ts";
-import { readValue, writeValue } from "@qti-pie/processing";
-import type { Writable } from "@qti-pie/processing";
+import { readValue, writeValue } from "@qti-pie/processing/value.ts";
+import type { Writable } from "@qti-pie/processing/value.ts";
 import { deliveredBaseTypes, singlesIn, writable } from "#plate/model/values.ts";
 import { redact } from "#plate/redact.ts";
 import type { RedactedFields } from "#plate/redact/walk.ts";

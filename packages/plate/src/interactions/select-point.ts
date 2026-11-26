@@ -49,7 +49,7 @@ import type {
 } from "#plate/interactions/contract.ts";
 import { authoredSizeOf, imageElementOf, sizeCarrierOf } from "#plate/interactions/image-size.ts";
 import type { BodyNode, Level, ModelLevel, Nodes, RedactedLevel } from "#plate/model/item.ts";
-import type { Single } from "@qti-pie/processing";
+import type { Single } from "@qti-pie/processing/value.ts";
 import type { Declared } from "#plate/model/values.ts";
 
 /**

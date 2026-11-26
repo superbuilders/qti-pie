@@ -58,7 +58,7 @@ import {
   startingResponses,
 } from "@qti-pie/plate";
 import type { HostFacts, PciModuleRoute, PciResolution } from "@qti-pie/plate";
-import type { Value } from "@qti-pie/processing";
+import type { Value } from "@qti-pie/processing/value.ts";
 import { buildWithBlocks } from "@qti-pie/plate/alpha/pci-modules";
 import { admitted } from "@qti-pie/plate/test/admitted";
 import { Item, standardRenderers } from "@qti-pie/plate/ui";

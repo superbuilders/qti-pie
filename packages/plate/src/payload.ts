@@ -20,7 +20,7 @@ import type { ModuleKind, RedactKit } from "#plate/interactions/contract.ts";
 import { modulePayload, payloadAt } from "#plate/model/interactions.ts";
 import type { ModelOf, PayloadOf } from "#plate/model/interactions.ts";
 import type { Interaction, RedactedLevel } from "#plate/model/item.ts";
-import type { Value, Writable } from "@qti-pie/processing";
+import type { Value, Writable } from "@qti-pie/processing/value.ts";
 import { singlesIn, writable } from "#plate/model/values.ts";
 import type { HostFacts } from "#plate/pci/host.ts";
 

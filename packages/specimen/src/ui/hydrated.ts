@@ -39,7 +39,7 @@ import { Activity, createElement } from "react";
 import { renderToString } from "react-dom/server";
 import type { Responses as ResponseValues } from "@qti-pie/plate";
 import { solution, startingResponses } from "@qti-pie/plate";
-import { nullOf } from "@qti-pie/processing";
+import { nullOf } from "@qti-pie/processing/value.ts";
 import { PostedResponses } from "@qti-pie/plate/codec";
 import { recordOf } from "@qti-pie/plate/test/records";
 import { Item, standardRenderers } from "@qti-pie/plate/ui";

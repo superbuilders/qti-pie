@@ -17,8 +17,8 @@ import { growthFactor, growthLimit, growthRatio } from "@qti-pie/crust/test/grow
 import { Effect, Option, Result } from "effect";
 import { readRecord, readTyped } from "#plate/model/typed-text.ts";
 import type { TypedReading, UnreadReason } from "#plate/model/typed-text.ts";
-import { nullOf, recordOf, single, textValue } from "@qti-pie/processing";
-import type { Null, RecordField, RecordValue, Single, Value } from "@qti-pie/processing";
+import { nullOf, recordOf, single, textValue } from "@qti-pie/processing/value.ts";
+import type { Null, RecordField, RecordValue, Single, Value } from "@qti-pie/processing/value.ts";
 
 /**
  * Construct a box's reading for a test.

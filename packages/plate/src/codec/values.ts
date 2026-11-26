@@ -15,7 +15,7 @@
  */
 import { Array as Arr, Option, Schema, SchemaTransformation } from "effect";
 import { isNcName } from "@qti-pie/crust/text.ts";
-import { isText } from "@qti-pie/processing";
+import { isText } from "@qti-pie/processing/value.ts";
 import { deliveredBaseTypes, isXmlText } from "#plate/model/values.ts";
 import type { DeliveredBaseType, Responses } from "#plate/model/values.ts";
 

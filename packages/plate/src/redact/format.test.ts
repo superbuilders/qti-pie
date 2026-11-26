@@ -2,8 +2,8 @@ import { assert, describe, it } from "@effect/vitest";
 import { Option } from "effect";
 import { formatPrinted, plainPrinting, textBound } from "#plate/redact/format.ts";
 import type { PrintOptions } from "#plate/redact/format.ts";
-import { isText } from "@qti-pie/processing";
-import type { NonEmpty, Text, Value } from "@qti-pie/processing";
+import { isText } from "@qti-pie/processing/value.ts";
+import type { NonEmpty, Text, Value } from "@qti-pie/processing/value.ts";
 import { float } from "#plate/test/fixtures.ts";
 
 /**

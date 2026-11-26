@@ -53,7 +53,7 @@ import type {
   TemplateContent,
 } from "#plate/model/item.ts";
 import type { RedactRecord, Showing } from "#plate/model/record.ts";
-import type { ContainerCardinality, Null, RecordValue, Value } from "@qti-pie/processing";
+import type { ContainerCardinality, Null, RecordValue, Value } from "@qti-pie/processing/value.ts";
 import { own } from "#plate/model/values.ts";
 import type { DeliveredBaseType } from "#plate/model/values.ts";
 import {

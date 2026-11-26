@@ -29,8 +29,8 @@
  */
 import { Data, Option, Result } from "effect";
 import { endedName } from "#plate/instance.ts";
-import { sameSingle, single, singlesOf } from "@qti-pie/processing";
-import type { Container, RecordValue, Single, Value } from "@qti-pie/processing";
+import { sameSingle, single, singlesOf } from "@qti-pie/processing/value.ts";
+import type { Container, RecordValue, Single, Value } from "@qti-pie/processing/value.ts";
 import type { Responses } from "#plate/model/values.ts";
 
 /**

@@ -10,8 +10,8 @@
  */
 import { Array as Arr, Option } from "effect";
 import { fromSingles, singlesIn } from "@qti-pie/plate";
-import { isText, nullOf, sameSingle, single, valueTypeOf } from "@qti-pie/processing";
-import type { Single, Value } from "@qti-pie/processing";
+import { isText, nullOf, sameSingle, single, valueTypeOf } from "@qti-pie/processing/value.ts";
+import type { Single, Value } from "@qti-pie/processing/value.ts";
 import type { PartMark } from "@qti-pie/plate/ui";
 
 /**

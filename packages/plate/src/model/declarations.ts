@@ -6,7 +6,7 @@
  *
  * @module
  */
-import { readValue, recordOf } from "@qti-pie/processing";
+import { readValue, recordOf } from "@qti-pie/processing/value.ts";
 import type {
   ContainerCardinality,
   Null,
@@ -14,7 +14,7 @@ import type {
   RecordValue,
   Single,
   Value,
-} from "@qti-pie/processing";
+} from "@qti-pie/processing/value.ts";
 import { Array as Arr, Option, pipe } from "effect";
 import { attributePath } from "#plate/document/source.ts";
 import type { SourceElement } from "#plate/document/source.ts";

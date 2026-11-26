@@ -5,7 +5,7 @@
  *
  * @module
  */
-import { single } from "@qti-pie/processing";
+import { single } from "@qti-pie/processing/value.ts";
 import { Option } from "effect";
 import type { SingleCodec } from "#plate/ui/responses.tsx";
 

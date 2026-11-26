@@ -7,15 +7,17 @@
  *
  * @module
  */
-import { baseTypes, container, nullOf, single, singlesOf } from "@qti-pie/processing";
+import { baseTypes, container, nullOf, single, singlesOf } from "@qti-pie/processing/value.ts";
 import type {
   BaseType,
   Container,
   ContainerCardinality,
+  Scalars,
   Single,
+  SingleOf,
   Value,
   Writable,
-} from "@qti-pie/processing";
+} from "@qti-pie/processing/value.ts";
 import { Option } from "effect";
 
 /**
@@ -258,6 +260,18 @@ export const singlesIn = (value: Value): readonly Writable[] => {
 };
 
 /**
+ * The single of a member a container may hold at a place: none where it holds none there.
+ *
+ * @param base The container's base type.
+ * @param member The member at the place, if any.
+ * @returns The single, or `undefined`.
+ */
+const memberOf = <B extends DeliveredBaseType>(
+  base: B,
+  member: Scalars[B] | undefined,
+): SingleOf<B> | undefined => (member === undefined ? undefined : single(base, member));
+
+/**
  * The member of a container at a place, as a single plate writes, reading that member alone, so a
  * reader that stops at a bound reads no member past it: none past the last, and none for a file,
  * which no delivered item holds.
@@ -269,54 +283,34 @@ export const singlesIn = (value: Value): readonly Writable[] => {
 export const singleAt = (value: Container, at: number): Writable | undefined => {
   switch (value.base) {
     case "boolean": {
-      const member = value.values[at];
-
-      return member === undefined ? undefined : single(value.base, member);
+      return memberOf(value.base, value.values[at]);
     }
     case "directedPair": {
-      const member = value.values[at];
-
-      return member === undefined ? undefined : single(value.base, member);
+      return memberOf(value.base, value.values[at]);
     }
     case "duration": {
-      const member = value.values[at];
-
-      return member === undefined ? undefined : single(value.base, member);
+      return memberOf(value.base, value.values[at]);
     }
     case "float": {
-      const member = value.values[at];
-
-      return member === undefined ? undefined : single(value.base, member);
+      return memberOf(value.base, value.values[at]);
     }
     case "identifier": {
-      const member = value.values[at];
-
-      return member === undefined ? undefined : single(value.base, member);
+      return memberOf(value.base, value.values[at]);
     }
     case "integer": {
-      const member = value.values[at];
-
-      return member === undefined ? undefined : single(value.base, member);
+      return memberOf(value.base, value.values[at]);
     }
     case "pair": {
-      const member = value.values[at];
-
-      return member === undefined ? undefined : single(value.base, member);
+      return memberOf(value.base, value.values[at]);
     }
     case "point": {
-      const member = value.values[at];
-
-      return member === undefined ? undefined : single(value.base, member);
+      return memberOf(value.base, value.values[at]);
     }
     case "string": {
-      const member = value.values[at];
-
-      return member === undefined ? undefined : single(value.base, member);
+      return memberOf(value.base, value.values[at]);
     }
     case "uri": {
-      const member = value.values[at];
-
-      return member === undefined ? undefined : single(value.base, member);
+      return memberOf(value.base, value.values[at]);
     }
     case "file": {
       return undefined;

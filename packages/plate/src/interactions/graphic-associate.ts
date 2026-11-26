@@ -72,8 +72,8 @@ import type {
   RedactedLevel,
   ReferencingChoice,
 } from "#plate/model/item.ts";
-import { isText, single } from "@qti-pie/processing";
-import type { Value } from "@qti-pie/processing";
+import { isText, single } from "@qti-pie/processing/value.ts";
+import type { Value } from "@qti-pie/processing/value.ts";
 import { fromSingles, singlesIn } from "#plate/model/values.ts";
 import type { Declared } from "#plate/model/values.ts";
 import { areaGeometries } from "#plate/vocabulary.ts";

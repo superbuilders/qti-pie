@@ -61,7 +61,7 @@ import {
   single,
   textValue,
   writeValue,
-} from "@qti-pie/processing";
+} from "@qti-pie/processing/value.ts";
 import type {
   ContainerCardinality,
   Null,
@@ -71,7 +71,7 @@ import type {
   Text,
   Value,
   Writable,
-} from "@qti-pie/processing";
+} from "@qti-pie/processing/value.ts";
 import {
   deliveredBaseTypes,
   fromSingles,

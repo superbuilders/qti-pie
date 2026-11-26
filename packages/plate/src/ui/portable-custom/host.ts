@@ -35,7 +35,7 @@ import { Brand } from "effect";
 import type { Result } from "effect";
 import type { FrameToPage, PciFrameRoute } from "#plate/pci/frame-protocol.ts";
 import { fromPciJson } from "#plate/pci/json.ts";
-import type { Value } from "@qti-pie/processing";
+import type { Value } from "@qti-pie/processing/value.ts";
 import type { PciJson, PciJsonRefused } from "#plate/pci/json.ts";
 import { factoryFor } from "#plate/pci/type-identifier.ts";
 import type { FactoryChoice } from "#plate/pci/type-identifier.ts";

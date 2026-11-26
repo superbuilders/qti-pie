@@ -13,8 +13,8 @@
 import { Option } from "effect";
 import { createContext, use, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { isText, sameValueType, single, valueTypeOf } from "@qti-pie/processing";
-import type { Single, Value } from "@qti-pie/processing";
+import { isText, sameValueType, single, valueTypeOf } from "@qti-pie/processing/value.ts";
+import type { Single, Value } from "@qti-pie/processing/value.ts";
 import { fromSingles, singlesIn } from "#plate/model/values.ts";
 import type { Declared, RecordDeclared, Responses as ResponsesOf } from "#plate/model/values.ts";
 import { ResponseMistyped, ResponsesMissing, ResponseUnheld } from "#plate/ui/defects.ts";

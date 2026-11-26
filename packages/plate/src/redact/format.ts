@@ -24,9 +24,9 @@
  * @module
  * @see https://www.imsglobal.org/spec/qti/v3p0/info#Derived_PrintedVariable
  */
-import { Option, pipe } from "effect";
-import { writeValue } from "@qti-pie/processing";
-import type { Single, Value, Writable } from "@qti-pie/processing";
+import { Function, Option, pipe } from "effect";
+import { writeValue } from "@qti-pie/processing/value.ts";
+import type { Single, Value, Writable } from "@qti-pie/processing/value.ts";
 import { singleAt, writable } from "#plate/model/values.ts";
 import type { DeliveredBaseType } from "#plate/model/values.ts";
 
@@ -820,7 +820,7 @@ const shownOf = (value: Value, index: Option.Option<bigint>): Members => {
   switch (value.kind) {
     case "null":
     case "record": {
-      return () => undefined;
+      return Function.constUndefined;
     }
     case "single": {
       const [only] = writable(value);

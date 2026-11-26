@@ -15,7 +15,7 @@ import { defaultView } from "#plate/content/contract.ts";
 import { isInteraction, redactedInteractionsIn } from "#plate/model/interactions.ts";
 import type { RedactedNode } from "#plate/model/item.ts";
 import type { RedactRecord, Showing } from "#plate/model/record.ts";
-import type { Value } from "@qti-pie/processing";
+import type { Value } from "@qti-pie/processing/value.ts";
 import { interactionPayload } from "#plate/payload.ts";
 import type { View } from "#plate/payload.ts";
 import type { Redacted, RedactOptions } from "#plate/redact/walk.ts";

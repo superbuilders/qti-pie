@@ -7,8 +7,8 @@
  * @module
  */
 import { assert, describe, it } from "@effect/vitest";
-import { nullOf, recordOf, single, textValue } from "@qti-pie/processing";
-import type { SingleOf } from "@qti-pie/processing";
+import { nullOf, recordOf, single, textValue } from "@qti-pie/processing/value.ts";
+import type { SingleOf } from "@qti-pie/processing/value.ts";
 import { Option } from "effect";
 import { deliveredBaseTypes, fromSingles, own, singlesIn } from "#plate/model/values.ts";
 

@@ -39,8 +39,8 @@ import type {
   ModuleInteraction,
   Parsed,
 } from "#plate/interactions/contract.ts";
-import { single } from "@qti-pie/processing";
-import type { Value } from "@qti-pie/processing";
+import { single } from "@qti-pie/processing/value.ts";
+import type { Value } from "@qti-pie/processing/value.ts";
 import type { Declared } from "#plate/model/values.ts";
 
 /**

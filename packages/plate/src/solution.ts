@@ -9,8 +9,8 @@ import { Option, Record as Rec } from "effect";
 import { interactionsIn, moduleSteps } from "#plate/model/interactions.ts";
 import type { Item, RecordDeclaration, ResponseDeclaration } from "#plate/model/item.ts";
 import type { SolutionRecord } from "#plate/model/record.ts";
-import { nullOf } from "@qti-pie/processing";
-import type { Null, RecordValue, Value } from "@qti-pie/processing";
+import { nullOf } from "@qti-pie/processing/value.ts";
+import type { Null, RecordValue, Value } from "@qti-pie/processing/value.ts";
 import type { Responses } from "#plate/model/values.ts";
 import type { Accepted } from "#plate/validate/verdict.ts";
 

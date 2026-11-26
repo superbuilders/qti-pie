@@ -9,7 +9,7 @@
  *
  * @module
  */
-import type { Single } from "@qti-pie/processing";
+import type { Single } from "@qti-pie/processing/value.ts";
 
 /**
  * One `directedPair` of a response: `chip`, its first identifier, the choice a child moves (a

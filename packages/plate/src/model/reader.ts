@@ -9,7 +9,7 @@
  *
  * @module
  */
-import type { LexicalRead, Null, Single } from "@qti-pie/processing";
+import type { LexicalRead, Null, Single } from "@qti-pie/processing/value.ts";
 import type { Option } from "effect";
 import type { SourceAttribute, SourceElement } from "#plate/document/source.ts";
 import {

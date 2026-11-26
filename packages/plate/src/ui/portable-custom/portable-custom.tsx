@@ -58,8 +58,8 @@
 import { Result } from "effect";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { nullOf } from "@qti-pie/processing";
-import type { Value } from "@qti-pie/processing";
+import { nullOf } from "@qti-pie/processing/value.ts";
+import type { Value } from "@qti-pie/processing/value.ts";
 import { toPciJson } from "#plate/pci/json.ts";
 import type { PciJsonRefused } from "#plate/pci/json.ts";
 import { flag } from "#plate/ui/attributes.ts";

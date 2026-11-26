@@ -16,8 +16,8 @@ import { Array as Arr, Data, Option } from "effect";
 import { attributePath, qtiNamespace, xmlNamespace } from "#plate/document/source.ts";
 import type { SourceAttribute, SourceDocument, SourceElement } from "#plate/document/source.ts";
 import type { BodyAttribute } from "#plate/model/item.ts";
-import { readValue } from "@qti-pie/processing";
-import type { LexicalRead, Null, Single } from "@qti-pie/processing";
+import { readValue } from "@qti-pie/processing/value.ts";
+import type { LexicalRead, Null, Single } from "@qti-pie/processing/value.ts";
 import { trimXmlSpace } from "#plate/model/values.ts";
 
 /**
