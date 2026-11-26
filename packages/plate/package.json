@@ -9,7 +9,6 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./admission-codes": "./src/admission-codes.ts",
     "./alpha": "./src/alpha/renderers.ts",
     "./alpha/math-entry": "./src/alpha/math-entry/field.ts",
     "./alpha/pci-modules": "./src/alpha/pci-modules.ts",
