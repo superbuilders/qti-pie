@@ -200,13 +200,6 @@ const caseHang = Duration.minutes(2);
  */
 const mostCases = 128;
 
-/**
- * Each test's own timeout, which no run of its work reaches: its search's cases and its setup at
- * the case guard, so a loaded machine finishes the search and only a hung case stops it (vitest's
- * 60 s cut the essay's search at its third case under a load of hundreds).
- */
-const searchTimeout = Duration.toMillis(Duration.times(caseHang, mostCases + 1));
-
 const asi = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
 
 const rubricScore = "tag:superbuilders.school,2026:qti/custom-operator/rubric-score";
@@ -6458,7 +6451,6 @@ describe.skipIf(Option.isNone(lease))(
   () => {
     layer(movedSuiteLayer.pipe(Layer.provideMerge(suiteLayerOf("results"))), {
       excludeTestServices: true,
-      timeout: "300 seconds",
     })(
       "waiting, grading in the write after which nothing waits, operands, status, values and credit under a composition with rubric-score's grader",
       (it) => {
@@ -6499,7 +6491,6 @@ describe.skipIf(Option.isNone(lease))(
                 `the essay's result relations held over ${String(exhausted.cases)} cases`,
               );
             }).pipe(Effect.orDie),
-          searchTimeout,
         );
 
         it.effect(
@@ -6537,7 +6528,6 @@ describe.skipIf(Option.isNone(lease))(
               );
               yield* Effect.log(`the waves held over ${String(exhausted.cases)} cases`);
             }).pipe(Effect.orDie),
-          searchTimeout,
         );
 
         it.effect(
@@ -6575,7 +6565,6 @@ describe.skipIf(Option.isNone(lease))(
               );
               yield* Effect.log(`the take held over ${String(exhausted.cases)} seeds`);
             }).pipe(Effect.orDie),
-          searchTimeout,
         );
 
         it.effect(
@@ -6613,7 +6602,6 @@ describe.skipIf(Option.isNone(lease))(
               );
               yield* Effect.log(`the operators item held over ${String(exhausted.cases)} cases`);
             }).pipe(Effect.orDie),
-          searchTimeout,
         );
 
         it.effect(
@@ -6651,7 +6639,6 @@ describe.skipIf(Option.isNone(lease))(
               );
               yield* Effect.log(`the patterns items held over ${String(exhausted.cases)} cases`);
             }).pipe(Effect.orDie),
-          searchTimeout,
         );
 
         it.effect(
@@ -6691,7 +6678,6 @@ describe.skipIf(Option.isNone(lease))(
                 `the draw item's outcomes held over ${String(exhausted.cases)} cases`,
               );
             }).pipe(Effect.orDie),
-          searchTimeout,
         );
 
         it.effect(
@@ -6729,7 +6715,6 @@ describe.skipIf(Option.isNone(lease))(
               );
               yield* Effect.log(`the review read held over ${String(exhausted.cases)} cases`);
             }).pipe(Effect.orDie),
-          searchTimeout,
         );
 
         it.effect(
@@ -6769,7 +6754,6 @@ describe.skipIf(Option.isNone(lease))(
               );
               yield* Effect.log(`the responses held over ${String(exhausted.cases)} cases`);
             }).pipe(Effect.orDie),
-          searchTimeout,
         );
 
         it.effect(
@@ -6809,7 +6793,6 @@ describe.skipIf(Option.isNone(lease))(
               );
               yield* Effect.log(`the supersedes held over ${String(exhausted.cases)} cases`);
             }).pipe(Effect.orDie),
-          searchTimeout,
         );
 
         it.effect(
@@ -6849,7 +6832,6 @@ describe.skipIf(Option.isNone(lease))(
               );
               yield* Effect.log(`the presences held over ${String(exhausted.cases)} cases`);
             }).pipe(Effect.orDie),
-          searchTimeout,
         );
 
         it.effect(
@@ -6889,7 +6871,6 @@ describe.skipIf(Option.isNone(lease))(
               );
               yield* Effect.log(`the windows held over ${String(exhausted.cases)} cases`);
             }).pipe(Effect.orDie),
-          searchTimeout,
         );
 
         it.effect(
@@ -6934,7 +6915,6 @@ describe.skipIf(Option.isNone(lease))(
                 ),
               );
             }).pipe(Effect.orDie),
-          searchTimeout,
         );
 
         it.effect(
@@ -6998,7 +6978,6 @@ describe.skipIf(Option.isNone(lease))(
               );
               yield* Effect.log(`the controls held over ${String(exhausted.cases)} cases`);
             }).pipe(Effect.orDie),
-          searchTimeout,
         );
 
         it.effect(
@@ -7051,7 +7030,6 @@ describe.skipIf(Option.isNone(lease))(
               );
               yield* Effect.log(`the showings held over ${String(exhausted.cases)} cases`);
             }).pipe(Effect.orDie),
-          searchTimeout,
         );
 
         it.effect(
@@ -7089,7 +7067,6 @@ describe.skipIf(Option.isNone(lease))(
               );
               yield* Effect.log(`the shown members held over ${String(exhausted.cases)} cases`);
             }).pipe(Effect.orDie),
-          searchTimeout,
         );
 
         it.effect(
@@ -7127,7 +7104,6 @@ describe.skipIf(Option.isNone(lease))(
               );
               yield* Effect.log(`the entries held over ${String(exhausted.cases)} cases`);
             }).pipe(Effect.orDie),
-          searchTimeout,
         );
 
         it.effect(
@@ -7206,7 +7182,6 @@ describe.skipIf(Option.isNone(lease))(
                 ),
               );
             }).pipe(Effect.orDie),
-          searchTimeout,
         );
 
         it.effect(
@@ -7244,7 +7219,6 @@ describe.skipIf(Option.isNone(lease))(
               );
               yield* Effect.log(`the guarded takes held over ${String(exhausted.cases)} cases`);
             }).pipe(Effect.orDie),
-          searchTimeout,
         );
 
         it.effect(
@@ -7286,7 +7260,6 @@ describe.skipIf(Option.isNone(lease))(
               );
               yield* Effect.log(`the outcome bounds held over ${String(exhausted.cases)} cases`);
             }).pipe(Effect.orDie),
-          searchTimeout,
         );
       },
     );
