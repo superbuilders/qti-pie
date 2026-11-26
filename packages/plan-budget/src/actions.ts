@@ -19,7 +19,20 @@
  *   connection is the action's to pay for.
  * - **Pages touched**, the growth's measure: every buffer the action's statements hit or read, shared
  *   and local (pg_stat_statements' top-level statements of the database, the deferred judge's parts
- *   among them, before and after), an exact count no load moves.
+ *   among them, read once the action ends, the extension's entries reset just before it, after its
+ *   warming call), an exact count no load moves; with the extension's `track_planning` on, its
+ *   planning's buffers among them. The reset leaves the cluster one action's entries to hold, never
+ *   a run's, which the installation bounds (`#plan-budget/statements.ts`); a measurement over which
+ *   the extension evicted entries still fails, since an evicted statement's pages leave the sums.
+ * - **Statements planned**, and their bytes: every statement the action's backend planned, at any
+ *   level where the database tracks them all (`pg_stat_statements.track = all`), each its query's
+ *   bytes, from the extension's `plans` before and after: what a fresh session's planning works
+ *   through, which no cluster history moves.
+ * - **Relation pages**: every block of the database's own relations, their tables, indexes and TOAST,
+ *   the measured backend hit or read over its life (`pg_statio_user_tables`, before its connection
+ *   and after its exit, when its statistics are flushed): its statements' own work, apart from the
+ *   catalogs a fresh backend fills its caches from. Every action of a run is readied first, on a
+ *   connection then closed, so no other backend's statistics land between the two readings.
  * - **Waits**, beside them: the backend's wait events sampled while the action runs (Lock, LWLock, IO
  *   and the rest), which on one client should be none but the client's own reads; a lock on the
  *   child's own unit would show here.
@@ -28,7 +41,6 @@
  * @module
  */
 import { performance } from "node:perf_hooks";
-import type { Cause } from "effect";
 import { Context, Effect, Exit, Layer, Option, Schema } from "effect";
 import type pg from "pg";
 import {
@@ -191,7 +203,7 @@ export class ActionMeasureFailed extends Schema.TaggedError<ActionMeasureFailed>
 /**
  * What the second check measures in: the composition's login layer, made fresh for each connection,
  * the PostgreSQL role its sessions sign in as, by which its backend is found, and the statistics
- * session.
+ * sessions.
  */
 export interface ActionsSubject<R, E> {
   readonly layer: () => Layer.Layer<R, E>;
@@ -202,16 +214,39 @@ export interface ActionsSubject<R, E> {
    * reads every database.
    */
   readonly statistics: pg.Client;
+  /**
+   * A superuser's session on the measured database, where its own relations' block counts are read
+   * (`pg_statio_user_tables`).
+   */
+  readonly own: pg.Client;
 }
 
 /**
- * Pg_stat_statements' sums over a database's top-level statements.
+ * One pg_stat_statements entry of a database as a planning reading counts it: how often it was
+ * planned, and its query's bytes.
+ */
+interface Planned {
+  readonly plans: number;
+  readonly bytes: number;
+}
+
+/**
+ * Pg_stat_statements' reading of a database: its top-level statements' sums, the times the
+ * extension has evicted entries to make room (`pg_stat_statements_info`), since an eviction
+ * between two readings may take a statement the action ran, whose pages then leave the sums, and
+ * each entry's planning, at every level the database tracks.
  */
 interface StatementSums {
   readonly calls: number;
   readonly pages: number;
   readonly planMs: number;
   readonly execMs: number;
+  readonly evictions: number;
+  /**
+   * The entries the extension holds, every database's, which its `pg_stat_statements.max` bounds.
+   */
+  readonly tracked: number;
+  readonly planned: ReadonlyMap<string, Planned>;
 }
 
 /**
@@ -243,6 +278,22 @@ export interface ActionRecord {
   readonly planMs: number;
   readonly execMs: number;
   /**
+   * The statements the action's backend planned, at every level the database tracks, and their
+   * queries' bytes, each counted once a planning.
+   */
+  readonly planned: number;
+  readonly plannedBytes: number;
+  /**
+   * The blocks of the database's own relations, tables, indexes and TOAST, the measured backend hit
+   * or read over its life: for a warm action, its warming call's among them.
+   */
+  readonly relationPages: number;
+  /**
+   * The entries pg_stat_statements held once the action ended, every one the action made since the
+   * reset before it: at most the installation's statement bound (`#plan-budget/statements.ts`).
+   */
+  readonly tracked: number;
+  /**
    * The sampler's count of the backend's wait events while the action ran, by type.
    */
   readonly waits: Readonly<Record<string, number>>;
@@ -257,46 +308,115 @@ export interface ActionRecord {
 }
 
 /**
- * The sums now: one row, as an aggregate with no grouping always answers.
+ * The reading now: every entry of the database, its top-level ones summed.
  *
  * @param statistics - The statistics session.
  * @param database - The installation's database.
- * @returns The sums.
+ * @returns The reading.
  */
 const sumsOf = (statistics: pg.Client, database: string) =>
-  Effect.promise(() =>
-    statistics.query<{
+  Effect.promise(async () => {
+    const entries = await statistics.query<{
+      readonly key: string;
+      readonly toplevel: boolean;
       readonly calls: string;
       readonly pages: string;
       readonly plan: number;
       readonly exec: number;
+      readonly plans: string;
+      readonly bytes: number;
     }>(
-      `SELECT coalesce(sum(calls), 0) AS calls,
-              coalesce(sum(shared_blks_hit + shared_blks_read + local_blks_hit + local_blks_read), 0) AS pages,
-              coalesce(sum(total_plan_time), 0)::float8 AS plan, coalesce(sum(total_exec_time), 0)::float8 AS exec
-         FROM pg_stat_statements WHERE toplevel AND dbid = (SELECT oid FROM pg_database WHERE datname = $1)`,
+      `SELECT s.userid::text || ':' || s.queryid::text || ':' || s.toplevel::text AS key, s.toplevel, s.calls,
+              s.shared_blks_hit + s.shared_blks_read + s.local_blks_hit + s.local_blks_read AS pages,
+              s.total_plan_time::float8 AS plan, s.total_exec_time::float8 AS exec, s.plans, octet_length(s.query) AS bytes
+         FROM pg_stat_statements AS s WHERE s.dbid = (SELECT oid FROM pg_database WHERE datname = $1)`,
       [database],
-    ),
-  ).pipe(
-    Effect.flatMap(({ rows }) => Effect.orDie(Effect.fromNullishOr(rows[0]))),
-    Effect.map((row): StatementSums => ({
-      calls: Number(row.calls),
-      execMs: row.exec,
-      pages: Number(row.pages),
-      planMs: row.plan,
-    })),
-  );
+    );
+    const info = await statistics.query<{ readonly evictions: string; readonly tracked: string }>(
+      "SELECT i.dealloc AS evictions, (SELECT count(*) FROM pg_stat_statements AS s) AS tracked FROM pg_stat_statements_info AS i",
+    );
+    const top = entries.rows.filter(({ toplevel }) => toplevel);
+
+    return {
+      calls: top.reduce((sum, row) => sum + Number(row.calls), 0),
+      evictions: Number(info.rows[0]?.evictions ?? 0),
+      execMs: top.reduce((sum, row) => sum + row.exec, 0),
+      pages: top.reduce((sum, row) => sum + Number(row.pages), 0),
+      planMs: top.reduce((sum, row) => sum + row.plan, 0),
+      planned: new Map(
+        entries.rows.map((row) => [row.key, { bytes: row.bytes, plans: Number(row.plans) }]),
+      ),
+      tracked: Number(info.rows[0]?.tracked ?? 0),
+    } satisfies StatementSums;
+  });
 
 /**
- * The login role's client backends now but the run's preparation's (`except`): the measurement's
- * one, if it has connected.
+ * What the entries planned between two readings: each planning's statement, and its bytes.
+ *
+ * @param before - The earlier reading.
+ * @param after - The later reading.
+ * @returns The statements planned and their bytes.
+ */
+const plannedBetween = (before: StatementSums, after: StatementSums) => {
+  let bytes = 0;
+  let statements = 0;
+
+  for (const [key, entry] of after.planned) {
+    const more = entry.plans - (before.planned.get(key)?.plans ?? 0);
+
+    bytes += more * entry.bytes;
+    statements += more;
+  }
+
+  return { bytes, statements };
+};
+
+/**
+ * The blocks of the database's own relations hit or read now, as its statistics hold them: every
+ * flushed backend's.
+ *
+ * @param own - A superuser's session on the database.
+ * @returns The blocks.
+ */
+const relationPagesOf = (own: pg.Client) =>
+  Effect.promise(() =>
+    own.query<{ readonly pages: string }>(
+      `SELECT coalesce(sum(coalesce(heap_blks_read, 0) + coalesce(heap_blks_hit, 0) + coalesce(idx_blks_read, 0)
+              + coalesce(idx_blks_hit, 0) + coalesce(toast_blks_read, 0) + coalesce(toast_blks_hit, 0)
+              + coalesce(tidx_blks_read, 0) + coalesce(tidx_blks_hit, 0)), 0) AS pages
+         FROM pg_statio_user_tables`,
+    ),
+  ).pipe(Effect.map(({ rows }) => Number(rows[0]?.pages ?? 0)));
+
+/**
+ * Completes once none of a role's client backends is left: each has exited, and a backend's exit
+ * flushes its statistics before its entry leaves the server's activity.
  *
  * @param statistics - The statistics session.
  * @param role - The login's PostgreSQL role.
- * @param except - The preparation's backends, which the measurement never times.
+ * @returns Completes once none is left.
+ */
+export const backendsGone = (statistics: pg.Client, role: string) =>
+  Effect.repeat(
+    Effect.promise(() =>
+      statistics.query(
+        "SELECT pid FROM pg_stat_activity WHERE usename = $1 AND backend_type = 'client backend'",
+        [role],
+      ),
+    ),
+    { until: ({ rows }) => rows.length === 0 },
+  );
+
+/**
+ * The login role's client backends now: the preparation's while it readies, the measurement's once
+ * it has connected, since every preparation's connection is closed, and its backend gone, before
+ * any measurement connects.
+ *
+ * @param statistics - The statistics session.
+ * @param role - The login's PostgreSQL role.
  * @returns Each backend's state and wait event.
  */
-const backendOf = async (statistics: pg.Client, role: string, except: ReadonlySet<number>) => {
+const backendOf = async (statistics: pg.Client, role: string) => {
   const answered = await statistics.query<{
     readonly pid: number;
     readonly state: string | null;
@@ -306,18 +426,13 @@ const backendOf = async (statistics: pg.Client, role: string, except: ReadonlySe
     [role],
   );
 
-  return answered.rows.filter(({ pid }) => !except.has(pid));
+  return answered.rows;
 };
-
-/**
- * No backend set apart: the preparation's own lookups, which run before the measurement connects.
- */
-const noBackends: ReadonlySet<number> = new Set();
 
 /**
  * A part of a measurement as it ended: its value, or the record of the stop that ended it.
  */
-type Part<A> =
+export type Part<A> =
   | { readonly kind: "done"; readonly value: A }
   | { readonly kind: "stopped"; readonly record: ActionRecord };
 
@@ -347,13 +462,12 @@ const watcherOf =
     subject: ActionsSubject<R, E>,
     limitMs: number,
     during: "prepare" | "warm",
-    except: ReadonlySet<number>,
     stopped: (stop: StopAt) => void,
   ): CallWatcher =>
   (call, effect) =>
     Effect.gen(function* watchedCall() {
       const [present] = yield* Effect.promise(() =>
-        backendOf(subject.statistics, subject.loginRole, except),
+        backendOf(subject.statistics, subject.loginRole),
       );
       const never: Scheduled = { cpuNs: 0, queuedNs: 0 };
       const since = present === undefined ? never : scheduledOf(present.pid);
@@ -369,7 +483,7 @@ const watcherOf =
           if (!finding) {
             finding = true;
             void (async () => {
-              const rows = await backendOf(subject.statistics, subject.loginRole, except);
+              const rows = await backendOf(subject.statistics, subject.loginRole);
 
               finding = false;
               pid = rows[0]?.pid;
@@ -397,96 +511,141 @@ const watcherOf =
     });
 
 /**
- * One student action measured at one population (see the module's header): the child readied on a
- * connection of its own, then the action on a fresh one. Every call of the preparation and the
- * warming is held to `callBarMs` of its backend's CPU, and the action's own calls together to the
- * action's bar, each stopped past it (`Ended`), so a measurement takes at most about its bars. A
- * call of either that fails otherwise, a write not accepted with its effect among them, fails the
- * measurement, naming the action: a timing of nothing is never a record.
+ * A measurement's stop: its record, every number but the stopped call's CPU none.
+ *
+ * @param action - The action.
+ * @param scale - The population's label.
+ * @param child - The child.
+ * @param at - The stop.
+ * @returns The record.
+ */
+const stoppedRecord = (action: string, scale: string, child: string, at: StopAt): ActionRecord => ({
+  action,
+  child,
+  cpuMs: at.cpuMs,
+  ended: { call: at.call, cpuMs: at.cpuMs, during: at.during, kind: "stopped" },
+  execMs: 0,
+  load: loadNow(),
+  pages: 0,
+  pid: 0,
+  planMs: 0,
+  planned: 0,
+  plannedBytes: 0,
+  queuedMs: 0,
+  relationPages: 0,
+  samples: 0,
+  scale,
+  statements: 0,
+  tracked: 0,
+  waits: {},
+  wallMs: 0,
+});
+
+/**
+ * A part's outcome: its value, or the stop that ended it, where its watchdog made one; any other
+ * failure is the part's.
+ *
+ * @param part - The part.
+ * @param stopOf - The stop its watchdog made, if any, read once the part has ended.
+ * @param recordOf - The record of a stop.
+ * @returns The outcome.
+ */
+const orStopped = <A, X>(
+  part: Effect.Effect<A, X>,
+  stopOf: () => StopAt | undefined,
+  recordOf: (at: StopAt) => ActionRecord,
+): Effect.Effect<Part<A>, X> =>
+  Effect.exit(part).pipe(
+    Effect.flatMap((exit): Effect.Effect<Part<A>, X> => {
+      if (Exit.isSuccess(exit)) {
+        return Effect.succeed({ kind: "done", value: exit.value });
+      }
+
+      const stop = stopOf();
+
+      return stop === undefined
+        ? Effect.failCause(exit.cause)
+        : Effect.succeed({ kind: "stopped", record: recordOf(stop) });
+    }),
+  );
+
+/**
+ * One student action's child readied on the run's preparation connection, every call held to
+ * `callBarMs` of its backend's CPU and stopped past it: its readied calls, or the stop's record. A
+ * call that fails otherwise, a write not accepted with its effect among them, fails the readying,
+ * naming the action.
  *
  * @param subject - What it measures in.
  * @param action - The action.
  * @param scale - The population's label.
  * @param child - The fresh child, whom nothing before held.
- * @param callBarMs - The bar each call of the preparation and the warming is held to.
- * @param preparation - The run's preparation connection, long-lived, as a warm server's: setup is
- *   not what is measured, so a preparation call is a warm one, and one over the call bar there is
- *   pathological.
- * @returns The action's record.
+ * @param callBarMs - The bar each call is held to.
+ * @param preparation - The preparation connection, as a warm server's: setup is not what is
+ *   measured, so a preparation call is a warm one, and one over the call bar there is pathological.
+ * @returns The readied calls, or the stop's record.
  */
-export const measureAction = <R, E>(
+export const prepareAction = <R, E>(
   subject: ActionsSubject<R, E>,
   action: StudentAction<R>,
   scale: string,
   child: string,
   callBarMs: number,
   preparation: Context.Context<R>,
-): Effect.Effect<ActionRecord, ActionMeasureFailed | E> =>
-  Effect.gen(function* measureActionAt() {
+): Effect.Effect<Part<Readied<R>>, ActionMeasureFailed> =>
+  Effect.suspend(() => {
     let stop: StopAt | undefined;
-    const stopped = (at: StopAt) => {
-      stop = at;
-    };
-    const stoppedRecord = (at: StopAt): ActionRecord => ({
-      action: action.name,
-      child,
-      cpuMs: at.cpuMs,
-      ended: { call: at.call, cpuMs: at.cpuMs, during: at.during, kind: "stopped" },
-      execMs: 0,
-      load: loadNow(),
-      pages: 0,
-      pid: 0,
-      planMs: 0,
-      queuedMs: 0,
-      samples: 0,
-      scale,
-      statements: 0,
-      waits: {},
-      wallMs: 0,
-    });
-    /**
-     * A part's failure as the measurement's: its stop's record where its watchdog stopped it,
-     * else the failure.
-     */
-    const stoppedOr = <A, X>(cause: Cause.Cause<X>): Effect.Effect<Part<A>, X> =>
-      stop === undefined
-        ? Effect.failCause(cause)
-        : Effect.succeed({ kind: "stopped", record: stoppedRecord(stop) });
-    /**
-     * A part's outcome: its value, or the stop that ended it.
-     */
-    const orStopped = <A, X>(part: Effect.Effect<A, X>): Effect.Effect<Part<A>, X> =>
-      Effect.exit(part).pipe(
-        Effect.flatMap((exit): Effect.Effect<Part<A>, X> =>
-          Exit.isSuccess(exit)
-            ? Effect.succeed({ kind: "done", value: exit.value })
-            : stoppedOr<A, X>(exit.cause),
-        ),
-      );
-    const prepared = yield* orStopped(
+
+    return orStopped(
       Effect.provide(
         Effect.provideService(
           action.prepare(child),
           CallWatch,
-          watcherOf(subject, callBarMs, "prepare", noBackends, stopped),
+          watcherOf(subject, callBarMs, "prepare", (at) => {
+            stop = at;
+          }),
         ),
         preparation,
       ),
+      () => stop,
+      (at) => stoppedRecord(action.name, scale, child, at),
     );
+  }).pipe(
+    Effect.mapError((failure) =>
+      failure instanceof StudentCallFailed
+        ? new ActionMeasureFailed({ action: action.name, cause: failure.message })
+        : failure,
+    ),
+  );
 
-    if (prepared.kind === "stopped") {
-      return prepared.record;
-    }
-
-    const preparing = new Set(
-      (yield* Effect.promise(() =>
-        backendOf(subject.statistics, subject.loginRole, noBackends),
-      )).map(({ pid }) => pid),
-    );
-
-    const readied = prepared.value;
-
-    return yield* Effect.scoped(
+/**
+ * One student action measured at one population (see the module's header), on its child readied
+ * by {@link prepareAction} on a connection since closed, whose backend has exited: the action on a
+ * fresh connection, its warming call first where it is measured warm. The warming call is held to
+ * `callBarMs` of its backend's CPU, and the action's own calls together to the action's bar, each
+ * stopped past it (`Ended`), so a measurement takes at most about its bars. A call that fails
+ * otherwise fails the measurement, naming the action: a timing of nothing is never a record. Its
+ * relation pages are read once its connection is closed and its backend has exited.
+ *
+ * @param subject - What it measures in.
+ * @param action - The action.
+ * @param scale - The population's label.
+ * @param child - The readied child.
+ * @param callBarMs - The bar the warming call is held to.
+ * @param readied - Its readied calls.
+ * @returns The action's record.
+ */
+export const measurePrepared = <R, E>(
+  subject: ActionsSubject<R, E>,
+  action: StudentAction<R>,
+  scale: string,
+  child: string,
+  callBarMs: number,
+  readied: Readied<R>,
+): Effect.Effect<ActionRecord, ActionMeasureFailed | E> =>
+  Effect.gen(function* measurePreparedAt() {
+    let stop: StopAt | undefined;
+    const relationsBefore = yield* relationPagesOf(subject.own);
+    const measured = yield* Effect.scoped(
       Effect.gen(function* measuredAt() {
         const context = yield* Layer.build(subject.layer());
         const warming = yield* orStopped(
@@ -498,22 +657,28 @@ export const measureAction = <R, E>(
                   Effect.provideService(
                     warmer,
                     CallWatch,
-                    watcherOf(subject, callBarMs, "warm", preparing, stopped),
+                    watcherOf(subject, callBarMs, "warm", (at) => {
+                      stop = at;
+                    }),
                   ),
                   context,
                 ),
-                Effect.promise(() => backendOf(subject.statistics, subject.loginRole, preparing)),
+                Effect.promise(() => backendOf(subject.statistics, subject.loginRole)),
               ),
           }),
+          () => stop,
+          (at) => stoppedRecord(action.name, scale, child, at),
         );
 
         if (warming.kind === "stopped") {
-          return warming.record;
+          return warming;
         }
 
         const warmed = warming.value;
         const from =
           warmed[0] === undefined ? { cpuNs: 0, queuedNs: 0 } : scheduledOf(warmed[0].pid);
+        yield* Effect.promise(() => subject.statistics.query("SELECT pg_stat_statements_reset()"));
+
         const before = yield* sumsOf(subject.statistics, subject.database);
         const waits = new Map<string, number>();
         let samples = 0;
@@ -525,7 +690,7 @@ export const measureAction = <R, E>(
           }
 
           sampling = true;
-          void backendOf(subject.statistics, subject.loginRole, preparing).then((rows) => {
+          void backendOf(subject.statistics, subject.loginRole).then((rows) => {
             sampling = false;
 
             for (const { pid, state, wait } of rows) {
@@ -560,7 +725,7 @@ export const measureAction = <R, E>(
 
         const wallMs = performance.now() - started;
         const backends = yield* Effect.promise(() =>
-          backendOf(subject.statistics, subject.loginRole, preparing),
+          backendOf(subject.statistics, subject.loginRole),
         );
         const [backend] = backends;
 
@@ -568,7 +733,7 @@ export const measureAction = <R, E>(
           return yield* Effect.fail(
             new ActionMeasureFailed({
               action: action.name,
-              cause: `the login role ${subject.loginRole} holds ${String(backends.length)} backends besides the preparation's, where the action's pool of one holds one`,
+              cause: `the login role ${subject.loginRole} holds ${String(backends.length)} backends, where the action's pool of one holds one`,
             }),
           );
         }
@@ -576,30 +741,58 @@ export const measureAction = <R, E>(
         const scheduled = scheduledOf(backend.pid);
         const after = yield* sumsOf(subject.statistics, subject.database);
 
+        if (after.evictions !== before.evictions) {
+          return yield* Effect.fail(
+            new ActionMeasureFailed({
+              action: action.name,
+              cause: `pg_stat_statements evicted entries ${String(after.evictions - before.evictions)} times while the action ran, so its sums may lack statements it ran: the cluster's pg_stat_statements.max is below the installation's statement bound (#plan-budget/statements.ts), or the bound misses a kind of query`,
+            }),
+          );
+        }
+
         const cpuMs = cpuMsBetween(from, scheduled);
+        const planned = plannedBetween(before, after);
 
         return {
-          action: action.name,
-          child,
-          cpuMs,
-          ended:
-            acted.kind === "done"
-              ? { kind: "completed" }
-              : { call: acted.call, cpuMs, during: "act", kind: "stopped" },
-          execMs: after.execMs - before.execMs,
-          load: loadNow(),
-          pages: after.pages - before.pages,
-          pid: backend.pid,
-          planMs: after.planMs - before.planMs,
-          queuedMs: queuedMsBetween(from, scheduled),
-          samples,
-          scale,
-          statements: after.calls - before.calls,
-          waits: Object.fromEntries(waits),
-          wallMs,
-        } satisfies ActionRecord;
+          kind: "done" as const,
+          value: {
+            action: action.name,
+            child,
+            cpuMs,
+            ended:
+              acted.kind === "done"
+                ? { kind: "completed" }
+                : { call: acted.call, cpuMs, during: "act", kind: "stopped" },
+            execMs: after.execMs - before.execMs,
+            load: loadNow(),
+            pages: after.pages - before.pages,
+            pid: backend.pid,
+            planMs: after.planMs - before.planMs,
+            planned: planned.statements,
+            plannedBytes: planned.bytes,
+            queuedMs: queuedMsBetween(from, scheduled),
+            relationPages: 0,
+            samples,
+            scale,
+            statements: after.calls - before.calls,
+            tracked: after.tracked,
+            waits: Object.fromEntries(waits),
+            wallMs,
+          } satisfies ActionRecord,
+        };
       }),
     );
+
+    yield* backendsGone(subject.statistics, subject.loginRole);
+
+    if (measured.kind === "stopped") {
+      return measured.record;
+    }
+
+    return {
+      ...measured.value,
+      relationPages: (yield* relationPagesOf(subject.own)) - relationsBefore,
+    };
   }).pipe(
     Effect.mapError((failure) =>
       failure instanceof StudentCallFailed

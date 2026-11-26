@@ -1,9 +1,12 @@
 /**
- * The result suite's installation (`grizzle.result.config.ts`): its migrations, generated from
- * nothing into the package's scratch folder for each run, since the composition is the suite's
- * alone and never deployed, and the database a lane installs them in, its lease's name with
- * {@link resultSuffix} after it, so each lane's result installation is its own and its name is
- * derived from the lease, never chosen.
+ * The result composition's two installations, each generated from nothing into the package's
+ * scratch folder for each run, since the composition is the ledger's tests' alone and never
+ * deployed, and installed in a database of its own whose name is its lane's lease's with a suffix
+ * after it, so each lane's installations are its own and their names are derived from the lease,
+ * never chosen: the result suite's (`grizzle.result.config.ts`, {@link resultSuffix}), and the work
+ * budget's (`grizzle.budget.config.ts`, {@link budgetSuffix}), which the gate runs beside the
+ * ledger's suites in the same tree, so neither's generation removes the folder the other installs
+ * from.
  *
  * @module
  */
@@ -27,6 +30,24 @@ export const resultMigrations = path.join(
 export const resultSuffix = "_r";
 
 /**
+ * The work budget's migrations (`budget/work-budget.db.test.ts`), one `_init` generated from
+ * nothing into the package's git-ignored `work/` (`pnpm run budget:generate`, which the work
+ * budget's global setup runs).
+ */
+export const budgetMigrations = path.join(
+  import.meta.dirname,
+  "..",
+  "..",
+  "work",
+  "budget-migrations",
+);
+
+/**
+ * What follows a lease's name in its work budget database's name.
+ */
+export const budgetSuffix = "_w";
+
+/**
  * The result database of a lane's lease: the lease's name, then {@link resultSuffix}.
  *
  * @param lease - The lease, pantry's `QTI_PIE_PG_DATABASE`.
@@ -35,32 +56,42 @@ export const resultSuffix = "_r";
 export const resultDatabaseOf = (lease: string): string => `${lease}${resultSuffix}`;
 
 /**
- * The lane's settings pointed at its lease's result database: pantry's `QTI_PIE_PG_DATABASE`, the
- * {@link resultDatabaseOf}, and its `QTI_PIE_PG_SECRETS`, the folder of its logins' password
- * files, the lease's folder with {@link resultSuffix} after its name, as the database's name
- * follows the lease's. Each database's logins keep their passwords in a folder of their own, so
- * `scripts/db.sh drop` of either, which removes its `QTI_PIE_PG_SECRETS`, reaches no file of the
- * other's: the lease's owner password, its logins' passwords and its media store stay. Where a
- * password command gives every password, no folder is named, for the result database either.
+ * The lane's settings pointed at a database of its lease's: pantry's `QTI_PIE_PG_DATABASE`, the
+ * lease's name with `suffix` after it, and its `QTI_PIE_PG_SECRETS`, the folder of its logins'
+ * password files, the lease's folder with `suffix` after its name, as the database's name follows
+ * the lease's. Each database's logins keep their passwords in a folder of their own, so
+ * `scripts/db.sh drop` of one, which removes its `QTI_PIE_PG_SECRETS`, reaches no file of
+ * another's: the lease's owner password, its logins' passwords and its media store stay. Where a
+ * password command gives every password, no folder is named, for the suffixed database either.
  *
- * @param environment - The lane's settings, `process.env`.
- * @param lease - The lease, pantry's `QTI_PIE_PG_DATABASE`.
- * @returns The lane's settings, the result database's in place of the lease's.
+ * @param suffix - What follows the lease's name.
+ * @returns The settings of the lane's `process.env` and lease, the suffixed database's in place of
+ *   the lease's.
  */
-export const resultSettingsOf = (
-  environment: NodeJS.ProcessEnv,
-  lease: string,
-): NodeJS.ProcessEnv => {
-  const secrets = environment["QTI_PIE_PG_SECRETS"];
-  const database = { ...environment, QTI_PIE_PG_DATABASE: resultDatabaseOf(lease) };
+const suffixedSettingsOf =
+  (suffix: string) =>
+  (environment: NodeJS.ProcessEnv, lease: string): NodeJS.ProcessEnv => {
+    const secrets = environment["QTI_PIE_PG_SECRETS"];
+    const database = { ...environment, QTI_PIE_PG_DATABASE: `${lease}${suffix}` };
 
-  return secrets === undefined
-    ? database
-    : {
-        ...database,
-        QTI_PIE_PG_SECRETS: path.join(
-          path.dirname(secrets),
-          `${path.basename(secrets)}${resultSuffix}`,
-        ),
-      };
-};
+    return secrets === undefined
+      ? database
+      : {
+          ...database,
+          QTI_PIE_PG_SECRETS: path.join(
+            path.dirname(secrets),
+            `${path.basename(secrets)}${suffix}`,
+          ),
+        };
+  };
+
+/**
+ * The lane's settings pointed at its lease's result database ({@link resultDatabaseOf}).
+ */
+export const resultSettingsOf = suffixedSettingsOf(resultSuffix);
+
+/**
+ * The lane's settings pointed at its lease's work budget database, the lease's name with
+ * {@link budgetSuffix} after it, which the work budget installs afresh for each run.
+ */
+export const budgetSettingsOf = suffixedSettingsOf(budgetSuffix);
