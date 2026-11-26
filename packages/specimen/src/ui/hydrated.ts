@@ -34,7 +34,7 @@ import { fileURLToPath } from "node:url";
 import { inspect } from "node:util";
 import { Brand, Data, Effect, Option, Predicate, Schema } from "effect";
 import type { Scope } from "effect";
-import type { BrowserContext, ConsoleMessage, Page } from "playwright-core";
+import type { BrowserContext, ConsoleMessage, Page, Request } from "playwright-core";
 import { chromeFor } from "#specimen/ui/chrome.ts";
 import { Activity, createElement } from "react";
 import { renderToString } from "react-dom/server";
@@ -486,11 +486,13 @@ const toneSecond = samplesOf(sampleRate);
 /**
  * Answer a request with a recording that never ends: the header of {@link endlessHeader}, then the
  * tone, a second at a time, for as long as the page reads it, each second written once the
- * connection has taken the last. The answer states no length and offers no ranges, so Chrome plays
- * it as a stream, from its start, and it ends only when the page lets the request go: no rule's
- * length is bounded by it. Chrome holds the connection for as long as the recording's element
- * lives, paused or gone from the page alike, which is why every recording has a host of its own
- * and a page at most six elements of one ({@link recordingsOf}).
+ * connection has taken the last; its wait for the connection to take more goes when the response
+ * closes, so a stream the page let go leaves nothing listening. The answer states no length and
+ * offers no ranges, so Chrome plays it as a stream, from its start, and it ends only when the page
+ * lets the request go: no rule's length is bounded by it. Chrome holds the connection for as long
+ * as the recording's element lives, paused or gone from the page alike, which is why every
+ * recording has a host of its own and a page at most six of its requests open at once
+ * ({@link connectionsPerHost}).
  *
  * @param response The response.
  * @see {@link https://www.rfc-editor.org/rfc/rfc9110#section-14.3 | RFC 9110 §14.3, Accept-Ranges}
@@ -506,6 +508,9 @@ const answerEndless = (response: ServerResponse): void => {
     }
   };
 
+  response.once("close", () => {
+    response.off("drain", more);
+  });
   response.writeHead(200, { "content-type": "audio/wav" });
   response.write(endlessHeader);
   more();
@@ -717,6 +722,20 @@ const recordingPath = (url: string): Option.Option<RecordingPath> => {
       }))
     : Option.none();
 };
+
+/**
+ * Tell whether an address names a synthetic recording the server answers endlessly: at once
+ * (`endless`) or once released (`held`).
+ *
+ * @param address The address, as a page holds it; empty where an element names none yet.
+ * @returns Whether it names an endless recording.
+ */
+export const endlessAddress = (address: string): boolean =>
+  address !== "" &&
+  Option.exists(
+    recordingPath(new URL(address).pathname),
+    ({ answered }) => answered.kind === "endless" || answered.kind === "held",
+  );
 
 /**
  * Answer a request for a synthetic recording, as its path says: a tone of a length as a file the
@@ -1023,6 +1042,75 @@ const openedAt = (
   });
 
 /**
+ * The most connections Chrome opens to one host over HTTP/1.1, past which a request waits for one
+ * to close. A recording that never ends holds its request open for as long as its element lives,
+ * paused or gone from the page alike, and every recording has a host of its own
+ * ({@link recordingsOf}), so a page with more requests of one recording open at once than this
+ * would leave the one past them waiting for good, and the rule that waits on it: the harness
+ * counts every request Chrome makes, at Chrome's own request events, and fails the page's rule at
+ * the one past this ({@link CrowdedRecording}).
+ *
+ * @limitKind published
+ * @owner Google Chrome 158.0.8127.88's network stack (net/socket/client_socket_pool_manager.cc,
+ *   g_max_sockets_per_group), the machine's Chrome the harness drives
+ * @unit connections
+ * @scope each host a page's recordings are served from, in Chrome's normal socket pool, its
+ *   default, which every page of the harness's one browser context shares
+ * @constraint configurable default
+ * @source https://github.com/chromium/chromium/blob/158.0.8127.88/net/socket/client_socket_pool_manager.cc#L46
+ * @quote // Default to allow up to 6 connections per host.
+ * @verified 2026-11-26
+ */
+export const connectionsPerHost = 6;
+
+/**
+ * Chrome was asked for more requests of one recording open at once than it opens connections to
+ * its host ({@link connectionsPerHost}), so the one past them waits for a connection, and the rule
+ * with it, for good: whoever made it, an item's control, a host's media or a rule's own script.
+ * Counted at Chrome's own request events, which fire for the request held back too.
+ */
+export class CrowdedRecording extends Data.TaggedError("CrowdedRecording")<{
+  readonly host: string;
+  readonly name: string;
+  readonly open: number;
+}> {
+  /**
+   * The recording, its host, how many of its requests were open, and Chrome's cap.
+   */
+  override get message(): string {
+    return `Chrome was asked for ${String(this.open)} requests of recording ${this.name} open at once on one page, more than the ${String(connectionsPerHost)} connections it opens to one host (${this.host}), so the one past them would wait for good, and the rule's step that asked for it is refused. Give one page at most ${String(connectionsPerHost)} streams of ${this.name} at once, and name another recording for the rest.`;
+  }
+}
+
+/**
+ * The host a page's recording is served from: its name under the page's segment under
+ * `localhost`, which Chrome resolves to the loopback itself.
+ *
+ * @param name The recording's name.
+ * @param page The page's segment.
+ * @returns The host's name.
+ * @see {@link https://www.rfc-editor.org/rfc/rfc6761#section-6.3 | RFC 6761 §6.3, localhost names}
+ */
+const recordingHost = (name: string, page: string): string => `${name}.${page}.localhost`;
+
+/**
+ * Read a host's name as a recording's ({@link recordingHost}): its name and its page's segment.
+ *
+ * @param hostname The host's name.
+ * @returns The recording's name and page, none where the host is no recording's.
+ */
+const recordingOfHost = (
+  hostname: string,
+): Option.Option<{ readonly name: string; readonly page: string }> => {
+  const labels = hostname.split(".");
+  const [name, page, top] = labels;
+
+  return labels.length === 3 && name !== undefined && page !== undefined && top === "localhost"
+    ? Option.some({ name, page })
+    : Option.none();
+};
+
+/**
  * The name a rule gives a synthetic recording that never ends on its own ({@link
  * Recordings.endless}, {@link Recordings.held}): once it sounds, it sounds until the page stops it,
  * so whether it sounds now is a fact of the page a rule may read at any moment. A name is also the
@@ -1115,6 +1203,11 @@ export interface Recordings {
  * A page of items hydrated in Chrome, with its recordings.
  */
 export interface HydratedScene extends Hydrated {
+  /**
+   * Fail once Chrome has been asked for more requests of one of the page's recordings open at once
+   * than it opens connections to its host: a wait raced with it ends at the request held back.
+   */
+  readonly crowded: Effect.Effect<never, CrowdedRecording>;
   readonly recordings: Recordings;
 }
 
@@ -1124,10 +1217,10 @@ export interface HydratedScene extends Hydrated {
  * connections to one host over HTTP/1.1 ("Default to allow up to 6 connections per host"), and a
  * recording that never ends holds one for as long as its element lives ({@link answerEndless}),
  * paused or gone from the page, so on one host a seventh request, another recording or anything
- * else of the page, would wait for good. Each recording's host is its name under the page's
- * segment under `localhost`, which Chrome resolves to the loopback itself, so no recording waits
- * on another's; and a page is refused a step that would give it a seventh element of one recording
- * (`connectionsPerHost` in `#specimen/ui/read-aloud-scenes.ts`), so none waits on its own.
+ * else of the page, would wait for good. Each recording's host is its own ({@link recordingHost}),
+ * so no recording waits on another's; and the harness counts each host's open requests at Chrome's
+ * request events, failing the page's rule at the one past six ({@link connectionsPerHost}), so
+ * none waits on its own.
  *
  * @param base The pages' server's address.
  * @param page The page's segment.
@@ -1139,7 +1232,7 @@ export interface HydratedScene extends Hydrated {
 const recordingsOf = (base: string, page: string, held: HeldRecordings): Recordings => {
   const { port, protocol } = new URL(base);
   const at = (name: string, ...segments: readonly string[]): string =>
-    `${protocol}//${name}.${page}.localhost:${port}/${["recording", ...segments, `${name}.wav`].join("/")}`;
+    `${protocol}//${recordingHost(name, page)}:${port}/${["recording", ...segments, `${name}.wav`].join("/")}`;
   const heldNamed = (name: string): Held => heldAt(held, `${page}/${name}`);
 
   return {
@@ -1158,7 +1251,8 @@ const recordingsOf = (base: string, page: string, held: HeldRecordings): Recordi
 
 /**
  * Vite, the pages' server and Chrome, for the scope, and how a page opens on them: each page at an
- * address of its own, hydrated, its recordings under a segment of their own.
+ * address of its own, hydrated, its recordings under a segment of their own, every request Chrome
+ * makes to a recording's host counted, made and ended, at the browser context's own events.
  */
 const harness = Effect.gen(function* harness() {
   const clients = yield* clientExports;
@@ -1169,6 +1263,45 @@ const harness = Effect.gen(function* harness() {
   const context = yield* launched.context(yield* chrome, {
     viewport: { height: 900, width: 1200 },
   });
+  /**
+   * Each page's crowding, by its segment: settled at the first request of one of its recordings
+   * past Chrome's connections to its host.
+   */
+  const crowdings = new Map<string, PromiseWithResolvers<CrowdedRecording>>();
+  /**
+   * The requests open to each recording's host, with its port, as Chrome reports them.
+   */
+  const open = new Map<string, number>();
+
+  /**
+   * Count a request Chrome made or ended, where its host is a recording's.
+   *
+   * @param request The request.
+   * @param change One for a request made, minus one for one finished or failed.
+   */
+  const counted = (request: Request, change: 1 | -1): void => {
+    const { host, hostname } = new URL(request.url());
+
+    for (const { name, page } of Option.toArray(recordingOfHost(hostname))) {
+      const now = (open.get(host) ?? 0) + change;
+
+      open.set(host, now);
+
+      if (now > connectionsPerHost) {
+        crowdings.get(page)?.resolve(new CrowdedRecording({ host, name, open: now }));
+      }
+    }
+  };
+
+  context.on("request", (request) => {
+    counted(request, 1);
+  });
+  context.on("requestfinished", (request) => {
+    counted(request, -1);
+  });
+  context.on("requestfailed", (request) => {
+    counted(request, -1);
+  });
 
   return <E>(
     build: (recordings: Recordings) => Effect.Effect<PageSpec, E>,
@@ -1176,6 +1309,9 @@ const harness = Effect.gen(function* harness() {
     Effect.suspend(() => {
       const page = `p${String(pages.size)}`;
       const recordings = recordingsOf(base, page, held);
+      const crowding = Promise.withResolvers<CrowdedRecording>();
+
+      crowdings.set(page, crowding);
 
       return Effect.gen(function* opened() {
         const spec = yield* build(recordings);
@@ -1185,7 +1321,11 @@ const harness = Effect.gen(function* harness() {
 
         const hydrated = yield* openedAt(context, `${base}${address}`);
 
-        return { ...hydrated, recordings };
+        return {
+          ...hydrated,
+          crowded: Effect.promise(() => crowding.promise).pipe(Effect.flatMap(Effect.fail)),
+          recordings,
+        };
       });
     });
 });

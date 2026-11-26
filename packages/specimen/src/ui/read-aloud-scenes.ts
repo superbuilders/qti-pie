@@ -14,7 +14,7 @@
  *
  * @module
  */
-import { Data, Deferred, Effect, Option, Schema } from "effect";
+import { Data, Effect, Option, Schema } from "effect";
 import type { Scope } from "effect";
 import type { Locator, Page } from "playwright-core";
 import { acceptedItem, acceptedStimulus, configure, startingResponses } from "@qti-pie/plate";
@@ -22,8 +22,13 @@ import { admitted } from "@qti-pie/plate/test/admitted";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import type { Recording, Seen } from "#specimen/ui/hydrate-account.ts";
 import type { Scene } from "#specimen/ui/hydrate-page.ts";
-import { HydrationFailure, scenePages } from "#specimen/ui/hydrated.ts";
-import type { Answering, HydratedScene, Recordings } from "#specimen/ui/hydrated.ts";
+import { endlessAddress, HydrationFailure, scenePages } from "#specimen/ui/hydrated.ts";
+import type {
+  Answering,
+  CrowdedRecording,
+  HydratedScene,
+  Recordings,
+} from "#specimen/ui/hydrated.ts";
 import type { Synthetic } from "#specimen/ui/read-aloud-items.ts";
 
 /**
@@ -42,51 +47,28 @@ export class DrivingFailure extends Data.TaggedError("DrivingFailure")<{
 }
 
 /**
- * The most connections Chrome opens to one host over HTTP/1.1, past which a request waits for one
- * to close. A recording that never ends holds its connection for as long as its element lives, an
- * element that left the page among them, which the page's account keeps for the page's life; and
- * every recording has a host of its own (`recordingsOf` in `#specimen/ui/hydrated.ts`). So a page
- * that held more elements of one recording than this would leave the one past them waiting for
- * good, and the rule that waits on it: a scene's first items, a move to the next scene and a
- * host's media are each refused before they would ({@link CrowdedRecording}).
- *
- * @limitKind published
- * @owner Google Chrome 158.0.8127.88's network stack (net/socket/client_socket_pool_manager.cc,
- *   g_max_sockets_per_group), the machine's Chrome the harness drives
- * @unit connections
- * @scope each host a page's recordings are served from, in Chrome's normal socket pool, its
- *   default, which every page of the harness's one browser context shares
- * @constraint configurable default
- * @source https://github.com/chromium/chromium/blob/158.0.8127.88/net/socket/client_socket_pool_manager.cc#L46
- * @quote // Default to allow up to 6 connections per host.
- * @verified 2026-11-26
+ * A recording the harness answers endlessly has an end the page knows, its length finite: the
+ * harness's endless answer broke, so no reading of the page can tell the page's silence from the
+ * recording's own end. Every read of a page's account refuses it ({@link Driven.account}), so a
+ * reading of an endless recording's state never rests on its length.
  */
-export const connectionsPerHost = 6;
-
-/**
- * A step of a rule would give one page more elements of a recording than Chrome opens connections
- * to its host ({@link connectionsPerHost}), so the element past them would wait for its connection,
- * and the rule with it, for good. Refused before the element exists.
- */
-export class CrowdedRecording extends Data.TaggedError("CrowdedRecording")<{
-  readonly elements: number;
-  readonly host: string;
+export class EndedEndless extends Data.TaggedError("EndedEndless")<{
+  readonly duration: number;
   readonly name: string;
-  readonly step: string;
 }> {
   /**
-   * The recording, its count, the step that would make it, and Chrome's cap.
+   * The recording and the end the page knows.
    */
   override get message(): string {
-    return `The page refused ${this.step}: it would hold ${String(this.elements)} elements of recording ${this.name}, more than the ${String(connectionsPerHost)} connections Chrome opens to one host (${this.host}), so the one past them would wait for good. Give one page at most ${String(connectionsPerHost)} elements of ${this.name}, and name another recording for the rest.`;
+    return `Recording ${this.name} was to be endless, but the page knows its end, at ${String(this.duration)} s: the harness's endless answer broke, so no reading of the page can tell the page's doing from the recording's end. Mend the endless answer (answerEndless in #specimen/ui/hydrated.ts).`;
   }
 }
 
 /**
- * A step of a rule failed: driving the page, the page itself, or a step the page refused because
- * it would hold more elements of one recording than Chrome opens connections to its host.
+ * A step of a rule failed: driving the page, the page itself, a request of one recording past
+ * Chrome's connections to its host, or an endless recording that ended.
  */
-export type RuleFailure = CrowdedRecording | DrivingFailure | HydrationFailure;
+export type RuleFailure = CrowdedRecording | DrivingFailure | EndedEndless | HydrationFailure;
 
 /**
  * One item of a page as a rule asks for it: its document, its instance, the address of each of its
@@ -139,90 +121,6 @@ const entryOf = ({
   readonly key: string;
   readonly slot?: string;
 }): Entry => ({ frame, hidden, key, slot });
-
-/**
- * Every element of a recording a page has held, by the recording's host, with its name: an element
- * that left the page lives on in its account, and its stream with it.
- */
-type Tally = ReadonlyMap<string, { readonly elements: number; readonly name: string }>;
-
-/**
- * Name a recording by its address: its file's name without `.wav`, as the page's account names it.
- *
- * @param address Its address.
- * @returns Its name.
- */
-const nameOf = (address: URL): string => {
-  const file = address.pathname.split("/").at(-1) ?? "";
-
-  return file.endsWith(".wav") ? file.slice(0, -".wav".length) : file;
-};
-
-/**
- * Count elements of recordings into a tally: one for each address, by its host.
- *
- * @param tally The elements so far.
- * @param addresses Each new element's recording's address.
- * @returns The tally with them.
- */
-const tallied = (tally: Tally, addresses: readonly string[]): Tally => {
-  const counted = new Map(tally);
-
-  for (const address of addresses) {
-    const url = new URL(address);
-
-    counted.set(url.host, {
-      elements: (counted.get(url.host)?.elements ?? 0) + 1,
-      name: nameOf(url),
-    });
-  }
-
-  return counted;
-};
-
-/**
- * Give the addresses of the elements some items of a scene mount: one for each part of each item
- * and of each passage it places, as each part of a synthetic document is one element
- * (`#specimen/ui/read-aloud-items.ts`).
- *
- * @param spec The page's items.
- * @param keys The keys of the items mounted, one for each mount.
- * @returns The addresses, one for each element.
- */
-const mountedBy = (spec: SceneSpec, keys: readonly string[]): readonly string[] =>
-  keys.flatMap((key) => {
-    const show = spec.shows[key];
-
-    return show === undefined
-      ? []
-      : [
-          ...Object.values(show.recordings),
-          ...(show.stimuli ?? []).flatMap((each) => Object.values(each.recordings)),
-        ];
-  });
-
-/**
- * Hold a page to Chrome's connections per host: refuse a step after which it would hold more
- * elements of one recording than {@link connectionsPerHost}.
- *
- * @param step The step, for the refusal.
- * @param tally Every element of a recording the page would hold after the step.
- * @returns The tally, where the page has room for it.
- */
-const roomFor = (step: string, tally: Tally): Effect.Effect<Tally, CrowdedRecording> => {
-  const crowded = [...tally].find(([, { elements }]) => elements > connectionsPerHost);
-
-  return crowded === undefined
-    ? Effect.succeed(tally)
-    : Effect.fail(
-        new CrowdedRecording({
-          elements: crowded[1].elements,
-          host: crowded[0],
-          name: crowded[1].name,
-          step,
-        }),
-      );
-};
 
 /**
  * The supports of a child who hears content read aloud: the `spoken` catalog support enabled at
@@ -319,7 +217,8 @@ export interface Account {
  */
 export interface Driven {
   /**
-   * Read the page's account now.
+   * Read the page's account now, refused where a recording the harness answers endlessly has an
+   * end the page knows ({@link EndedEndless}): every reading of a recording's state passes here.
    */
   readonly account: Effect.Effect<Account, RuleFailure>;
   /**
@@ -328,9 +227,14 @@ export interface Driven {
    */
   readonly ariaTree: Effect.Effect<string, RuleFailure>;
   /**
+   * Fail once Chrome has been asked for more requests of one of the page's recordings open at once
+   * than it opens connections to its host ({@link CrowdedRecording}): a rule raced with it ends at
+   * the request held back, whoever made it, rather than wait on it for good.
+   */
+  readonly crowded: Effect.Effect<never, CrowdedRecording>;
+  /**
    * Play a media element of the host's own, heard, or muted and looping, in the page or in a frame
-   * of it, then wait as {@link Driven.heard} waits; refused before it plays where the page would
-   * then hold more elements of its recording than Chrome opens connections to its host.
+   * of it, then wait as {@link Driven.heard} waits.
    *
    * @param src Its file.
    * @param muted Whether it is muted, as a decorative video is.
@@ -409,10 +313,7 @@ export interface Driven {
   readonly recordings: Recordings;
   /**
    * Move the host to a scene: the items shown, in order, each by its key, hidden or not, in the
-   * place the host gives it, in the page or in a frame of it, a page of its own. An item that keeps
-   * its place, in the page or a frame, keeps its elements; every other mounts its own, and the move
-   * is refused before it is made where the page would then hold more elements of one recording than
-   * Chrome opens connections to its host.
+   * place the host gives it, in the page or in a frame of it, a page of its own.
    *
    * @param scene The scene.
    * @returns The move, once the page painted it and every frame of it holds its item: a frame
@@ -500,11 +401,9 @@ const PostedValues = Schema.Record(
  * Drive a hydrated page.
  *
  * @param hydrated The page.
- * @param spec Its items and its first scene.
- * @param first Every element of a recording its first scene holds.
  * @returns It, as a rule drives it.
  */
-const drivenOf = (hydrated: HydratedScene, spec: SceneSpec, first: Tally): Driven => {
+const drivenOf = (hydrated: HydratedScene): Driven => {
   const { page } = hydrated;
   const painted = hydrated.settle;
   /**
@@ -512,13 +411,24 @@ const drivenOf = (hydrated: HydratedScene, spec: SceneSpec, first: Tally): Drive
    */
   let framed: ReadonlySet<string> = new Set();
   /**
-   * The items of the scene the page shows now.
+   * Read the page's account now, refused where an endless recording has an end the page knows.
    */
-  let shown: readonly Entry[] = spec.first.map((key) => entryOf({ key }));
-  /**
-   * Every element of a recording the page has held.
-   */
-  let tally = first;
+  const account = Effect.gen(function* checked() {
+    const read = yield* attempt("read the page's account", () =>
+      page.evaluate(() => ({
+        overlaps: window.account?.overlaps() ?? [],
+        recordings: window.account?.recordings() ?? [],
+        seen: window.account?.seen() ?? [],
+      })),
+    );
+    const ended = read.recordings.find(
+      (each) => endlessAddress(each.src) && Number.isFinite(each.duration),
+    );
+
+    return ended === undefined
+      ? read
+      : yield* new EndedEndless({ duration: ended.duration, name: ended.label });
+  });
 
   /**
    * Find an item's `section`: in the page, or in the frame it stands in.
@@ -586,17 +496,11 @@ const drivenOf = (hydrated: HydratedScene, spec: SceneSpec, first: Tally): Drive
   );
 
   return {
-    account: attempt("read the page's account", () =>
-      page.evaluate(() => ({
-        overlaps: window.account?.overlaps() ?? [],
-        recordings: window.account?.recordings() ?? [],
-        seen: window.account?.seen() ?? [],
-      })),
-    ),
+    account,
     ariaTree: attempt("read the page's accessible tree", () => page.locator("main").ariaSnapshot()),
+    crowded: hydrated.crowded,
     foreign: (src, muted, frame) =>
       Effect.gen(function* played() {
-        tally = yield* roomFor("the host's own media", tallied(tally, [src]));
         yield* attempt(`played the host's own ${src}`, () =>
           page.evaluate(
             ([file, quiet, inFrame]) => {
@@ -715,21 +619,6 @@ const drivenOf = (hydrated: HydratedScene, spec: SceneSpec, first: Tally): Drive
     scene: (next) =>
       Effect.gen(function* moved() {
         const entries = next.map(entryOf);
-        const mounting = entries.filter(
-          (entry) =>
-            !shown.some(
-              (each) =>
-                each.key === entry.key && each.slot === entry.slot && each.frame === entry.frame,
-            ),
-        );
-
-        const mounted = mountedBy(
-          spec,
-          mounting.map(({ key }) => key),
-        );
-
-        tally = yield* roomFor("the move to the next scene", tallied(tally, mounted));
-        shown = entries;
         framed = new Set(entries.flatMap(({ frame, key }) => (frame ? [key] : [])));
         yield* attempt("moved to the next scene", () =>
           page.evaluate((scene) => {
@@ -760,8 +649,7 @@ const drivenOf = (hydrated: HydratedScene, spec: SceneSpec, first: Tally): Drive
 /**
  * Open the pages of a file's rules: Vite, the pages' server and Chrome, for the scope, and an
  * opener of a page of a scene, under `<StrictMode>` or not, its items built from the page's own
- * recordings. A scene whose first items would hold more elements of one recording than Chrome
- * opens connections to its host is refused at once, before its page loads.
+ * recordings.
  */
 export const readAloudPages: Effect.Effect<
   (
@@ -773,32 +661,19 @@ export const readAloudPages: Effect.Effect<
 > = scenePages.pipe(
   Effect.map(
     (open) => (build: (recordings: Recordings) => SceneSpec, strict: boolean) =>
-      Effect.gen(function* driven() {
-        const made = yield* Deferred.make<readonly [SceneSpec, Tally]>();
-        const hydrated = yield* open((recordings) =>
-          Effect.gen(function* built() {
-            const spec = build(recordings);
-            const first = yield* roomFor(
-              "the scene's first items",
-              tallied(new Map(), mountedBy(spec, spec.first)),
-            );
+      open((recordings) =>
+        Effect.gen(function* built() {
+          const spec = build(recordings);
+          const shows = yield* Effect.forEach(Object.entries(spec.shows), ([key, show]) =>
+            answeringOf(show).pipe(Effect.map((answering) => [key, answering] as const)),
+          );
 
-            yield* Deferred.succeed(made, [spec, first]);
-
-            const shows = yield* Effect.forEach(Object.entries(spec.shows), ([key, show]) =>
-              answeringOf(show).pipe(Effect.map((answering) => [key, answering] as const)),
-            );
-
-            return {
-              scene: spec.first.map((key) => entryOf({ key })),
-              shows: new Map(shows),
-              strict,
-            };
-          }),
-        );
-        const [spec, first] = yield* Deferred.await(made);
-
-        return drivenOf(hydrated, spec, first);
-      }),
+          return {
+            scene: spec.first.map((key) => entryOf({ key })),
+            shows: new Map(shows),
+            strict,
+          };
+        }),
+      ).pipe(Effect.map(drivenOf)),
   ),
 );
