@@ -161,6 +161,7 @@ const {
   TestPresented,
   TestSession,
   TestVisit,
+  UndeliveredSitting,
   UnendedSitting,
 } = ResultLevel.relations;
 
@@ -1167,6 +1168,18 @@ const suspendTest = sittingPrograms.suspendTest.bind({ sittings: namedSitting })
 const takeSitting = sittingPrograms.take.bind({ taken: namedTaken });
 
 /**
+ * The child's sittings of a test this runtime does not deliver (`UndeliveredSitting`), by their
+ * stage: the derivation "Delivered shape" judges at every take, read as its judge reads it.
+ */
+const undeliveredOf = query(ResultLevel).rule((r) => {
+  const { stage, delivered } = v(UndeliveredSitting, "undelivered");
+
+  return r
+    .match(UndeliveredSitting, { child: r.param("child", LearnerId), delivered, stage })
+    .find({ delivered, stage });
+});
+
+/**
  * The presence role's workload: the beacon, the pause and a window written as host rows, each an
  * insert into Presence. The login's own, and compiled for a moved clock beside
  * {@link clockedWorkload} (`#ledger/test/result-clock.ts`).
@@ -1233,6 +1246,7 @@ export const ResultSuite = login(ResultLevel, "result_suite", [Suite, PresenceRu
       takenIntegersOf,
       testOutcomeBooleansOf,
       testOutcomeFloatsOf,
+      undeliveredOf,
       windowsOf,
     }),
     presenceWorkload,
