@@ -81,17 +81,8 @@ import type { SourceItem } from "#specimen/ui/rules.ts";
 import { itemFactsOf } from "#specimen/ui/source.ts";
 
 /**
- * How long the suite's harness may take to start before vitest fails it bare: a hang guard, never a
- * budget. Once for the file, Vite bundles React, Chrome starts, and the corpus is opened, every one
- * of its items as the corpus suites open them, which a loaded machine takes a minute or more over;
- * each case then loads and hydrates its pages and presses a few keys, within vitest's own guard.
- */
-const harnessHang = "300 seconds";
-
-/**
- * How long one case may run before vitest stops it: a hang guard, never a budget. A case loads and
- * hydrates a page, or one a stage's object, and presses a few keys: seconds alone here, and a
- * minute or more on a loaded machine.
+ * The work one case of PO9's search may do, its case guard's bound (never the live clock's): a case
+ * loads and hydrates a page, or one a stage's object, and presses a few keys.
  */
 const caseHang = 300_000;
 
@@ -426,7 +417,7 @@ const arrowsOnButton: Gen<ArrowOnButton> = (source) => {
  */
 const ARROWS_ON_BUTTON = placed.length * arrowKeys.length * 2;
 
-layer(shared, { excludeTestServices: true, timeout: harnessHang })(
+layer(shared, { excludeTestServices: true })(
   "Position Object hydrated in Chrome, on 1EdTech's Airport Locations with its three copies placed",
   (it) => {
     for (const key of ["Delete", "Backspace"] as const) {
@@ -446,31 +437,27 @@ layer(shared, { excludeTestServices: true, timeout: harnessHang })(
                 assert.deepStrictEqual(yield* lastPoints(hydrated), without(index));
               }),
             ),
-          caseHang,
         );
       }
     }
 
     for (const index of placed.keys()) {
-      it.effect(
-        `PO2: a tap on copy ${String(index + 1)}'s control picks that copy up`,
-        () =>
-          Effect.scoped(
-            Effect.gen(function* tapsControl() {
-              const hydrated = yield* opened;
+      it.effect(`PO2: a tap on copy ${String(index + 1)}'s control picks that copy up`, () =>
+        Effect.scoped(
+          Effect.gen(function* tapsControl() {
+            const hydrated = yield* opened;
 
-              yield* step("tapped the copy's control", () =>
-                hydrated.page.locator(controls).nth(index).click(),
-              );
-              yield* hydrated.settle;
-              const state = yield* shown(hydrated);
+            yield* step("tapped the copy's control", () =>
+              hydrated.page.locator(controls).nth(index).click(),
+            );
+            yield* hydrated.settle;
+            const state = yield* shown(hydrated);
 
-              assert.deepStrictEqual(state.pressed, onlyAt(index));
-              assert.deepStrictEqual(state.picked, onlyAt(index));
-              assert.deepStrictEqual(yield* hydrated.changes, []);
-            }),
-          ),
-        caseHang,
+            assert.deepStrictEqual(state.pressed, onlyAt(index));
+            assert.deepStrictEqual(state.picked, onlyAt(index));
+            assert.deepStrictEqual(yield* hydrated.changes, []);
+          }),
+        ),
       );
 
       it.effect(
@@ -498,7 +485,6 @@ layer(shared, { excludeTestServices: true, timeout: harnessHang })(
               );
             }),
           ),
-        caseHang,
       );
 
       it.effect(
@@ -518,7 +504,6 @@ layer(shared, { excludeTestServices: true, timeout: harnessHang })(
               assert.deepStrictEqual(state.picked, onlyAt(index));
             }),
           ),
-        caseHang,
       );
     }
 
@@ -563,7 +548,6 @@ layer(shared, { excludeTestServices: true, timeout: harnessHang })(
             }
           }),
         ),
-      caseHang,
     );
 
     it.effect(
@@ -593,7 +577,6 @@ layer(shared, { excludeTestServices: true, timeout: harnessHang })(
             }
           }),
         ),
-      caseHang,
     );
 
     it.effect(
@@ -630,7 +613,6 @@ layer(shared, { excludeTestServices: true, timeout: harnessHang })(
             }
           }),
         ),
-      caseHang,
     );
 
     it.effect(
@@ -669,7 +651,6 @@ layer(shared, { excludeTestServices: true, timeout: harnessHang })(
             }
           }),
         ),
-      caseHang,
     );
 
     it.effect(
@@ -721,7 +702,6 @@ layer(shared, { excludeTestServices: true, timeout: harnessHang })(
             ),
           ),
         ),
-      caseHang,
     );
 
     it.effect(
@@ -758,7 +738,6 @@ layer(shared, { excludeTestServices: true, timeout: harnessHang })(
             }
           }),
         ),
-      caseHang,
     );
   },
 );
