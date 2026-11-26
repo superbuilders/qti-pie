@@ -22,17 +22,18 @@ export default defineConfig({
      * given one.
      */
     globalSetup: ["@bjornpagen/testing/vitest/global-setup", "./src/test/global-setup.ts"],
+    /**
+     * No test or hook of pantry is bounded by the wall clock, Vitest's none: a verdict never rests
+     * on how long the machine took to let the work run. A search's case is held by its `caseHang`,
+     * the testing library's work guard; a test that runs no search is the gate's to see hung, by
+     * its unit's lack of progress.
+     */
+    hookTimeout: 0,
     projects: [
       {
         extends: true,
         test: {
           exclude: ["**/node_modules/**", ...databaseFiles],
-          /**
-           * No test or hook of pantry is bounded by the wall clock, Vitest's none: a verdict never
-           * rests on how long the machine took to let the work run. A search's case is held by its
-           * `caseHang`, the testing library's work guard; a test that runs no search is the gate's
-           * to see hung, by its unit's lack of progress.
-           */
           hookTimeout: 0,
           include: ["src/**/*.test.ts"],
           name: "free",
@@ -55,5 +56,6 @@ export default defineConfig({
       "default",
       ["@bjornpagen/testing/vitest/reporter", { examples: { kind: "allowed" } }],
     ],
+    testTimeout: 0,
   },
 });
