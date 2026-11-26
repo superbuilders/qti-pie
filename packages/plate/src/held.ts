@@ -29,8 +29,9 @@
  */
 import { Data, Option, Result } from "effect";
 import { endedName } from "#plate/instance.ts";
-import { isNullResponse, isRecordValue } from "#plate/model/values.ts";
-import type { RecordValue, Responses, ResponseValue, Single, Value } from "#plate/model/values.ts";
+import { sameSingle, single, singlesOf } from "@qti-pie/processing";
+import type { Container, RecordValue, Single, Value } from "@qti-pie/processing";
+import type { Responses } from "#plate/model/values.ts";
 
 /**
  * The boxes of one typed response, a Text Entry's `input` or an Extended Text's `textarea`s: each
@@ -128,11 +129,18 @@ export const endedOf = (form: FormData, instance: string): Option.Option<string>
 /**
  * The value of the End Attempt whose press ended the attempt: a single boolean `true`.
  */
-const pressed: Value = {
-  baseType: "boolean",
-  cardinality: "single",
-  values: [{ baseType: "boolean", value: true }],
-};
+const pressed: Value = single("boolean", true);
+
+/**
+ * Tell whether a value is a single boolean, or the NULL of one, as an End Attempt response is.
+ *
+ * @param value The value.
+ * @returns Whether its type is a single boolean.
+ */
+const isBoolean = (value: Value): boolean =>
+  value.kind === "null"
+    ? value.type.cardinality === "single" && value.type.base === "boolean"
+    : value.kind === "single" && value.base === "boolean";
 
 /**
  * Give the responses an answer, a submit or a skip the child triggers posts, or refuse it while a
@@ -170,7 +178,7 @@ export const answerOf = (
           ? held.responses[response]
           : undefined;
 
-        if (value?.cardinality !== "single" || value.baseType !== "boolean") {
+        if (value === undefined || !isBoolean(value)) {
           throw new EndedUnheld({ response });
         }
 
@@ -181,50 +189,9 @@ export const answerOf = (
 };
 
 /**
- * Tell whether two singles are the same entry of a held answer: of one base type, and equal as the
- * child's answer reads, a `pair` in either order, a `directedPair` in order, a `point` when both
- * coordinates are, an integer, a float and a duration by value (`===`, so `0` is `-0` and no NaN is
- * any) and an identifier, a string and a URI by code point. A `file` is the same entry when the
- * name, size and type plate holds of it are: plate holds no file's octets, so this is no file
- * identity. QTI 3.0.1's file value is its octets qualified by a content-type and a filename
- * (information model §8.14, BaseTypeEnum), and whether two files are the same value is the
- * database's to decide; no island writes a file, so a host's state holds a file response only as
- * NULL.
- *
- * @param left One single.
- * @param right The other.
- * @returns Whether they are the same entry.
- */
-const sameEntry = (left: Single, right: Single): boolean => {
-  if (left.baseType === "file" && right.baseType === "file") {
-    return (
-      left.value.name === right.value.name &&
-      left.value.size === right.value.size &&
-      left.value.type === right.value.type
-    );
-  }
-
-  if (left.baseType === "pair" && right.baseType === "pair") {
-    const [a, b] = left.value;
-    const [c, d] = right.value;
-
-    return (a === c && b === d) || (a === d && b === c);
-  }
-
-  if (left.baseType === "directedPair" && right.baseType === "directedPair") {
-    return left.value[0] === right.value[0] && left.value[1] === right.value[1];
-  }
-
-  if (left.baseType === "point" && right.baseType === "point") {
-    return left.value[0] === right.value[0] && left.value[1] === right.value[1];
-  }
-
-  return left.baseType === right.baseType && left.value === right.value;
-};
-
-/**
  * Tell whether two equally long lists hold the same entries as multisets, as a `multiple` answer
- * reads: each entry of one pairs with its own entry of the other, repeats counted.
+ * reads: each entry of one pairs with its own entry of the other, repeats counted, each pairing
+ * by processing's `sameSingle` (a `pair` in either order, numbers by `===`).
  *
  * @param left One list.
  * @param right The other, of the same length.
@@ -233,8 +200,8 @@ const sameEntry = (left: Single, right: Single): boolean => {
 const sameBag = (left: readonly Single[], right: readonly Single[]): boolean => {
   const unpaired = [...right];
 
-  return left.every((single) => {
-    const index = unpaired.findIndex((other) => sameEntry(single, other));
+  return left.every((member) => {
+    const index = unpaired.findIndex((other) => sameSingle(member, other));
     if (index === -1) {
       return false;
     }
@@ -246,69 +213,84 @@ const sameBag = (left: readonly Single[], right: readonly Single[]): boolean => 
 };
 
 /**
- * Tell whether two records hold the same fields, in any order, each the same entry
- * ({@link sameEntry}). A record names each identifier once (`RecordValueSchema`), so a map of one's
- * fields reads the other's in linear time.
+ * Tell whether two lists hold the same entries in order, each by processing's `sameSingle`.
+ *
+ * @param left One list.
+ * @param right The other.
+ * @returns Whether they hold the same entries.
+ */
+const sameInOrder = (left: readonly Single[], right: readonly Single[]): boolean =>
+  left.length === right.length &&
+  left.every((member, index) => {
+    const other = right[index];
+
+    return other !== undefined && sameSingle(member, other);
+  });
+
+/**
+ * Tell whether two records hold the same fields: a record holds its fields sorted by name, each
+ * name once (processing's `recordOf`), so the two are the same when their fields agree in order,
+ * name and value.
  *
  * @param left One record.
  * @param right The other.
  * @returns Whether they hold the same fields.
  */
-const sameFields = (left: RecordValue, right: RecordValue): boolean => {
-  const fields = new Map(left.fields.map((field) => [field.identifier, field.value]));
+const sameFields = (left: RecordValue, right: RecordValue): boolean =>
+  left.fields.length === right.fields.length &&
+  left.fields.every((field, index) => {
+    const other = right.fields[index];
+
+    return other !== undefined && other.name === field.name && sameSingle(field.value, other.value);
+  });
+
+/**
+ * Tell whether two containers hold the same entries: of one base type and cardinality, a
+ * `multiple` as a multiset ({@link sameBag}) and an `ordered` in order.
+ *
+ * @param left One container.
+ * @param right The other.
+ * @returns Whether they hold the same entries.
+ */
+const sameMembers = (left: Container, right: Container): boolean => {
+  const members = singlesOf(left);
+  const others = singlesOf(right);
 
   return (
-    fields.size === right.fields.length &&
-    right.fields.every(({ identifier, value }) => {
-      const other = fields.get(identifier);
-
-      return other !== undefined && sameEntry(other, value);
-    })
+    left.kind === right.kind &&
+    left.base === right.base &&
+    members.length === others.length &&
+    (left.kind === "multiple" ? sameBag(members, others) : sameInOrder(members, others))
   );
 };
 
 /**
- * Tell whether two non-NULL values of a response hold the same entries: of one base type and
- * cardinality and as many values, a `multiple` as a multiset ({@link sameBag}) and a `single` or
- * `ordered` in order.
- *
- * @param left One value.
- * @param right The other.
- * @returns Whether they hold the same entries.
- */
-const sameValues = (left: Value, right: Value): boolean =>
-  left.baseType === right.baseType &&
-  left.cardinality === right.cardinality &&
-  left.values.length === right.values.length &&
-  (left.cardinality === "multiple"
-    ? sameBag(left.values, right.values)
-    : left.values.every((single, index) => {
-        const other = right.values[index];
-
-        return other !== undefined && sameEntry(single, other);
-      }));
-
-/**
- * Report whether two values of a response are the same answer as the host holds it: both NULL
- * ({@link isNullResponse}), or neither and holding the same entries, a value's ({@link sameValues})
- * or a record's fields in any order ({@link sameFields}). It is the host's test of whether the
- * child changed a response from its start, never a grade: whether an answer matches a correct
- * response is the database's (`qti-match`, in its statements).
+ * Report whether two values of a response are the same answer as the host holds it: both NULL, or
+ * neither and holding the same entries, a single's by processing's `sameSingle`, a container's
+ * ({@link sameMembers}) or a record's fields ({@link sameFields}). It is the host's test of whether
+ * the child changed a response from its start, never a grade: whether an answer matches a correct
+ * response is processing's.
  *
  * @param left One value.
  * @param right The other.
  * @returns Whether they are the same.
  */
-export const sameResponse = (left: ResponseValue, right: ResponseValue): boolean => {
-  if (isNullResponse(left) || isNullResponse(right)) {
-    return isNullResponse(left) && isNullResponse(right);
+export const sameResponse = (left: Value, right: Value): boolean => {
+  switch (left.kind) {
+    case "null": {
+      return right.kind === "null";
+    }
+    case "single": {
+      return right.kind === "single" && sameSingle(left, right);
+    }
+    case "record": {
+      return right.kind === "record" && sameFields(left, right);
+    }
+    case "multiple":
+    case "ordered": {
+      return (right.kind === "multiple" || right.kind === "ordered") && sameMembers(left, right);
+    }
   }
-
-  if (isRecordValue(left) || isRecordValue(right)) {
-    return isRecordValue(left) && isRecordValue(right) && sameFields(left, right);
-  }
-
-  return sameValues(left, right);
 };
 
 /**

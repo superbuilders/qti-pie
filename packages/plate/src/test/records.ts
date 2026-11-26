@@ -16,10 +16,11 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { assert } from "@effect/vitest";
 import type { Cause, Config } from "effect";
-import { Effect, Result, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import type { ItemRecord } from "#plate/model/record.ts";
-import { isModelled, parseLexical } from "#plate/model/values.ts";
-import type { Single, Value } from "#plate/model/values.ts";
+import type { Single, Value } from "@qti-pie/processing";
+import { readValue } from "#plate/model/lexical.ts";
+import { deliveredBaseTypes, fromSingles } from "#plate/model/values.ts";
 import { goldenDirectory } from "#plate/test/golden.ts";
 
 /**
@@ -97,22 +98,25 @@ const decodeGoldenLine = Schema.decodeUnknownSync(Schema.fromJsonString(GoldenLi
  */
 const goldenValueOf = (written: typeof GoldenValue.Type): Value => {
   const { baseType, cardinality } = written;
+  const base = deliveredBaseTypes.find((name) => name === baseType);
   if (
-    !isModelled(baseType) ||
+    base === undefined ||
     (cardinality !== "single" && cardinality !== "multiple" && cardinality !== "ordered")
   ) {
     return assert.fail(`the golden recording holds a ${baseType} ${cardinality} value`);
   }
 
-  return {
-    baseType,
+  return fromSingles(
+    base,
     cardinality,
-    values: written.values.map((lexical): Single =>
-      Result.getOrElse(parseLexical(baseType, lexical), () =>
-        assert.fail(`the golden recording's ${baseType} ${JSON.stringify(lexical)} is no value`),
-      ),
-    ),
-  };
+    written.values.map((lexical): Single => {
+      const read = readValue(base, lexical);
+
+      return read.kind === "read" && read.value.kind === "single"
+        ? read.value
+        : assert.fail(`the golden recording's ${base} ${JSON.stringify(lexical)} is no value`);
+    }),
+  );
 };
 
 /**

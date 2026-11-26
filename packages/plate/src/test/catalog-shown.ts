@@ -16,7 +16,8 @@ import { configure } from "#plate/configuration.ts";
 import { defaultView } from "#plate/content/contract.ts";
 import type { copyItemContent } from "#plate/content/modules.ts";
 import type { Showing } from "#plate/model/record.ts";
-import type { Value } from "#plate/model/values.ts";
+import { textValue } from "@qti-pie/processing";
+import type { Value } from "@qti-pie/processing";
 import type { redact } from "#plate/redact.ts";
 import { noSupports } from "#plate/supports.ts";
 import type { CatalogSupport, Supports } from "#plate/supports.ts";
@@ -139,11 +140,7 @@ export interface Subject {
  * @param name The identifier.
  * @returns The value.
  */
-const identifierValue = (name: string): Value => ({
-  baseType: "identifier",
-  cardinality: "single",
-  values: [{ baseType: "identifier", value: name }],
-});
+const identifierValue = (name: string): Value => textValue("identifier", name);
 
 /**
  * The two showings the walk renders under: `hidden`, a page with no record that shows no

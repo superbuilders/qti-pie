@@ -19,26 +19,23 @@
  * module fixes each by the name the issue gives it:
  *
  * - **J1** A QTI 3 `duration` is a number of seconds. It is written `PT<seconds>S`, the seconds as
- *   `format` writes a float, and read from the ISO 8601 day-time form (`PnDTnHnMnS`, each part
- *   optional, a fraction allowed on the seconds alone) and from weeks (`PnW`). Years and months
- *   (`Y`, and `M` before `T`) are no fixed number of seconds, so they are refused as
- *   `duration-calendar`. The seconds-only form `PT<seconds>S` is read in the lexical forms `format`
- *   writes, `INF`, `-INF`, `NaN`, a sign and an exponent included, so every duration written reads
- *   back.
+ *   processing's `writeValue` writes a float, and read from the ISO 8601 day-time form
+ *   (`PnDTnHnMnS`, each part optional, a fraction allowed on the seconds alone) and from weeks
+ *   (`PnW`). Years and months (`Y`, and `M` before `T`) are no fixed number of seconds, so they are
+ *   refused as `duration-calendar`. The seconds-only form `PT<seconds>S` is read in the lexical
+ *   forms `writeValue` writes, `INF`, `-INF`, `NaN`, a sign and an exponent included, so every
+ *   duration written reads back.
  * - **J2** `intOrIdentifier` is not a QTI 3 base type, so a declaration of it cannot occur, and JSON
  *   that carries it is refused as `base-type-mismatch`.
- * - **J3** Appendix C writes a `file` as `{ "data", "mime", "name" }`, the bytes in base64. Plate
- *   holds a file as its name, size and type, never its bytes (`FileValue` in
- *   `#plate/model/values.ts`), so a file reads as `name` (the empty string when absent), the byte
- *   count `data` names, and `mime`, under the checks the session codec puts on a stored file: a
- *   name XML can carry and a type that is a MIME type or empty. The bytes are not decoded or kept.
- *   A nameless empty file is NULL. A file is written as its name and type with an empty `data`,
- *   since plate has no bytes to write, so a file of some size reads back as one of size 0.
+ * - **J3** Appendix C writes a `file` as `{ "data", "mime", "name" }`. No delivered item declares a
+ *   file (`DeliveredBaseType` in `#plate/model/values.ts`), so JSON keyed `file` names no base type
+ *   a declaration can hold, and is refused as `base-type-mismatch`, as an unknown name is.
  * - **J4** `undefined` and every NULL form read as NULL: a `base` of `null`, a `list` of `null` or of
  *   an empty array, and a `record` of `null` or of an empty array. A NULL value is written as its
  *   cardinality's NULL form: `base`, `list` or `record`, each `null`.
  * - **J5** A field of a record whose base is NULL is no field, since the value model has no NULL
- *   field. An empty `string` is NULL, so a field that holds one is dropped too.
+ *   field. An empty `string` or `uri` is NULL, so a field that holds one is dropped too. A record's
+ *   fields are kept as processing's `recordOf` keeps them, sorted by name.
  * - **J6** JSON of another base type than the declared one, or a `base` for a `list` declaration or
  *   the reverse, is refused (`base-type-mismatch`, `cardinality-mismatch`). A NULL form of another
  *   cardinality is a mismatch too. A JSON integer is a double, so an integer or a point coordinate
@@ -48,54 +45,45 @@
  * A value read is one the session codec accepts: an identifier and a record's field name are
  * NCNames, text holds only characters XML can carry, and a container holds no NULL. A float is any
  * JavaScript number, so `NaN` and the infinities, which JSON text cannot carry and a structured
- * clone can, read as floats, and a `uri` that is empty is a value, as `parseElementText` reads
- * one; only an empty `string` is NULL.
+ * clone can, read as floats. An empty `string` or `uri` is NULL (QTI 3.0.1 information model
+ * §2.2.2: "empty strings are always treated as NULL values").
  *
  * @module
  * @see https://www.imsglobal.org/spec/qti/v3p0/impl
  */
 import { isNcName } from "@qti-pie/crust/text.ts";
 import { Option, Result } from "effect";
-import {
-  format,
-  isModelled,
-  isNullResponse,
-  isRecordValue,
-  isXmlText,
-  nullOf,
-  nullRecord,
-  parseLexical,
-} from "#plate/model/values.ts";
+import { isText, nullOf, recordOf, single, textValue } from "@qti-pie/processing";
 import type {
-  ModelledBaseType,
+  ContainerCardinality,
+  Null,
   RecordField,
   RecordValue,
-  ResponseValue,
   Single,
+  Text,
   Value,
+} from "@qti-pie/processing";
+import { readValue, writeValue } from "#plate/model/lexical.ts";
+import type { Writable } from "#plate/model/lexical.ts";
+import {
+  deliveredBaseTypes,
+  fromSingles,
+  isXmlText,
+  singlesIn,
+  writable,
 } from "#plate/model/values.ts";
-
-/**
- * Appendix C's `file`: its bytes in base64 (RFC 4648 section 4) as `data`, its MIME type as `mime`,
- * and its name, which the guide's example carries and a PCI may leave out (J3).
- */
-export interface PciJsonFile {
-  readonly data: string;
-  readonly mime: string;
-  readonly name?: string;
-}
+import type { DeliveredBaseType } from "#plate/model/values.ts";
 
 /**
  * What Appendix C's `base` and `list` carry under a base type's name: a boolean, a number, a
- * string, a pair of numbers (a `point`) or of strings (`pair`, `directedPair`), or a `file`.
+ * string, or a pair of numbers (a `point`) or of strings (`pair`, `directedPair`).
  */
 export type PciJsonPayload =
   | boolean
   | number
   | string
   | readonly [number, number]
-  | readonly [string, string]
-  | PciJsonFile;
+  | readonly [string, string];
 
 /**
  * A JSON value of the Appendix C binding: a `base`, a `list` or a `record` object.
@@ -123,16 +111,15 @@ export type PciJson =
 /**
  * Why JSON does not fit its declaration, and what to change.
  *
- * - `base-type-mismatch`: the JSON names a base type the declaration cannot hold, `intOrIdentifier`
- *   and an unknown name included (J2, J6); name the declared base type.
+ * - `base-type-mismatch`: the JSON names a base type the declaration cannot hold, `intOrIdentifier`,
+ *   `file` and an unknown name included (J2, J3, J6); name the declared base type.
  * - `cardinality-mismatch`: the JSON is a `base`, `list` or `record` of another cardinality than the
  *   declaration (J6); use the object the declared cardinality takes.
  * - `duration-calendar`: a duration with years or months (J1); write it in days, hours, minutes and
  *   seconds, or in weeks.
  * - `malformed`: the JSON is not Appendix C's form, or a value is outside its base type's lexical
  *   space: a missing or extra key, text XML cannot carry, an identifier that is no NCName, a NULL
- *   inside a list, a field named twice, a file whose `data` is no base64 or whose `mime` is no MIME
- *   type (J3).
+ *   inside a list, a field named twice.
  * - `number-unsafe`: an integer or a point coordinate is not a safe integer (J6); write a whole
  *   number from -(2^53 - 1) to 2^53 - 1.
  */
@@ -165,8 +152,8 @@ export interface PciJsonRecordDeclared {
  * The declaration of a response that holds values of a modelled base type.
  */
 export interface PciJsonValueDeclared {
-  readonly baseType: ModelledBaseType;
-  readonly cardinality: Value["cardinality"];
+  readonly baseType: DeliveredBaseType;
+  readonly cardinality: "single" | ContainerCardinality;
 }
 
 /**
@@ -183,30 +170,35 @@ type Read<A> = Result.Result<A, PciJsonRefused>;
  * Write a single value as the payload Appendix C gives its base type.
  *
  * @param single The value.
- * @returns A boolean, a number, a string, `[x, y]`, `["a", "b"]`, a `PT<seconds>S` duration or a
- *   file object. An integer past the safe range is written as its nearest double, since a JSON
- *   number is a double and the value model has no other spelling; {@link fromPciJson} refuses it
- *   as `number-unsafe`. A file is written as its name and type with an empty `data`, since plate
- *   holds no bytes (J3); {@link fromPciJson} reads it back as a file of size 0.
+ * @returns A boolean, a number, a string, `[x, y]`, `["a", "b"]` or a `PT<seconds>S` duration. An
+ *   integer past the safe range is written as its nearest double, since a JSON number is a double
+ *   and the value model has no other spelling; {@link fromPciJson} refuses it as `number-unsafe`.
  */
-const written = (single: Single): PciJsonPayload => {
-  if (single.baseType === "integer") {
-    return Number(single.value);
+const written = (member: Writable): PciJsonPayload => {
+  switch (member.base) {
+    case "integer": {
+      return Number(member.value);
+    }
+    case "point": {
+      return [Number(member.value.x), Number(member.value.y)];
+    }
+    case "pair": {
+      return [member.value.first, member.value.second];
+    }
+    case "directedPair": {
+      return [member.value.source, member.value.target];
+    }
+    case "duration": {
+      return `PT${writeValue(member)}S`;
+    }
+    case "boolean":
+    case "float":
+    case "identifier":
+    case "string":
+    case "uri": {
+      return member.value;
+    }
   }
-
-  if (single.baseType === "file") {
-    return { data: "", mime: single.value.type, name: single.value.name };
-  }
-
-  if (single.baseType === "point") {
-    return [Number(single.value[0]), Number(single.value[1])];
-  }
-
-  if (single.baseType === "pair" || single.baseType === "directedPair") {
-    return [single.value[0], single.value[1]];
-  }
-
-  return single.baseType === "duration" ? `PT${format(single)}S` : single.value;
 };
 
 /**
@@ -217,6 +209,27 @@ const written = (single: Single): PciJsonPayload => {
  * @returns The one-key object.
  */
 const keyed = <A>(baseType: string, payload: A) => ({ [baseType]: payload });
+
+/**
+ * Write NULL as its cardinality's NULL form (J4).
+ *
+ * @param value The NULL.
+ * @returns `base`, `list` or `record` of `null`.
+ */
+const nullJson = (value: Null): PciJson => {
+  switch (value.type.cardinality) {
+    case "single": {
+      return { base: null };
+    }
+    case "multiple":
+    case "ordered": {
+      return { list: null };
+    }
+    case "record": {
+      return { record: null };
+    }
+  }
+};
 
 /**
  * Write a plate value as Appendix C JSON (J1, J4).
@@ -234,27 +247,28 @@ const keyed = <A>(baseType: string, payload: A) => ({ [baseType]: payload });
  * @returns The JSON that {@link fromPciJson} reads back to `value` under the same declaration,
  *   with the exceptions above.
  */
-export const toPciJson = (value: ResponseValue): PciJson => {
-  if (isRecordValue(value)) {
-    return {
-      record: isNullResponse(value)
-        ? null
-        : value.fields.map(({ identifier, value: single }) => ({
-            base: keyed(single.baseType, written(single)),
-            name: identifier,
-          })),
-    };
+export const toPciJson = (value: Value): PciJson => {
+  switch (value.kind) {
+    case "null": {
+      return nullJson(value);
+    }
+    case "record": {
+      return {
+        record: value.fields.flatMap(({ name, value: field }) =>
+          writable(field).map((member) => ({ base: keyed(member.base, written(member)), name })),
+        ),
+      };
+    }
+    case "single": {
+      const [member] = writable(value);
+
+      return { base: member === undefined ? null : keyed(member.base, written(member)) };
+    }
+    case "multiple":
+    case "ordered": {
+      return { list: keyed(value.base, singlesIn(value).map(written)) };
+    }
   }
-
-  if (value.cardinality === "single") {
-    const [single] = value.values;
-
-    return { base: single === undefined ? null : keyed(value.baseType, written(single)) };
-  }
-
-  return {
-    list: isNullResponse(value) ? null : keyed(value.baseType, value.values.map(written)),
-  };
 };
 
 /**
@@ -269,7 +283,7 @@ interface JsonObject {
  * path.
  */
 interface Typed {
-  readonly baseType: ModelledBaseType;
+  readonly baseType: DeliveredBaseType;
   readonly path: string;
   readonly payload: unknown;
 }
@@ -365,8 +379,8 @@ const own = (object: JsonObject, key: string) =>
  * @param container The `base` or `list` object, or a record field's `base`.
  * @param path The container's path.
  * @returns The base type, its payload and the payload's path. `malformed` when the container is not
- *   an object with exactly one key, and `base-type-mismatch` for any key that is no base type,
- *   `intOrIdentifier` included (J2).
+ *   an object with exactly one key, and `base-type-mismatch` for any key that is no base type a
+ *   delivered item declares, `intOrIdentifier` and `file` included (J2, J3).
  */
 const readTyped = (container: unknown, path: string): Read<Typed> => {
   if (!isObject(container)) {
@@ -382,9 +396,10 @@ const readTyped = (container: unknown, path: string): Read<Typed> => {
 
   const at = member(path, key);
 
-  return isModelled(key)
-    ? Result.succeed({ baseType: key, path: at, payload: container[key] })
-    : refuse("base-type-mismatch", at);
+  return Option.match(Option.fromUndefinedOr(deliveredBaseTypes.find((base) => base === key)), {
+    onNone: () => refuse("base-type-mismatch", at),
+    onSome: (baseType) => Result.succeed({ baseType, path: at, payload: container[key] }),
+  });
 };
 
 /**
@@ -394,7 +409,7 @@ const readTyped = (container: unknown, path: string): Read<Typed> => {
  * @param declared The declared base type.
  * @returns `typed`, or `base-type-mismatch` at its key.
  */
-const declaredOnly = (typed: Typed, declared: ModelledBaseType): Read<Typed> =>
+const declaredOnly = (typed: Typed, declared: DeliveredBaseType): Read<Typed> =>
   typed.baseType === declared ? Result.succeed(typed) : refuse("base-type-mismatch", typed.path);
 
 /**
@@ -416,15 +431,27 @@ const readSafeInteger = (payload: unknown, path: string): Read<bigint> => {
 };
 
 /**
- * Read JSON text that XML can carry.
+ * Read JSON text that XML can carry as a text value, NULL when empty (§2.2.2).
  *
+ * @param base `string` or `uri`.
  * @param payload The node.
  * @param path Its path.
- * @returns The text, or `malformed` for a node that is no string or holds a character XML cannot
- *   carry, which the session codec refuses too.
+ * @returns The value, none for empty text, or `malformed` for a node that is no string or holds a
+ *   character XML cannot carry, which the session codec refuses too.
  */
-const readText = (payload: unknown, path: string): Read<string> =>
-  isString(payload) && isXmlText(payload) ? Result.succeed(payload) : refuse("malformed", path);
+const readText = (
+  base: "string" | "uri",
+  payload: unknown,
+  path: string,
+): Read<Option.Option<Single>> => {
+  if (!isString(payload) || !isXmlText(payload)) {
+    return refuse("malformed", path);
+  }
+
+  const value = textValue(base, payload);
+
+  return Result.succeed(value.kind === "null" ? Option.none() : Option.some(value));
+};
 
 /**
  * Read a JSON string as an identifier.
@@ -433,8 +460,10 @@ const readText = (payload: unknown, path: string): Read<string> =>
  * @param path Its path.
  * @returns The identifier, or `malformed` for a node that is no string or no NCName.
  */
-const readIdentifier = (payload: unknown, path: string): Read<string> =>
-  isString(payload) && isNcName(payload) ? Result.succeed(payload) : refuse("malformed", path);
+const readIdentifier = (payload: unknown, path: string): Read<Text> =>
+  isString(payload) && isNcName(payload) && isText(payload)
+    ? Result.succeed(payload)
+    : refuse("malformed", path);
 
 /**
  * Read a JSON array of exactly two elements, each by one reader.
@@ -465,10 +494,10 @@ const readTwo = <A>(
 /**
  * Present a value read: not NULL.
  *
- * @param single The value.
+ * @param value The value.
  * @returns A successful reading that holds it.
  */
-const found = (single: Single): Read<Option.Option<Single>> => Result.succeedSome(single);
+const found = (value: Single): Read<Option.Option<Single>> => Result.succeedSome(value);
 
 /**
  * Read a pair or a directed pair: two identifiers, kept in written order, the source first.
@@ -483,11 +512,17 @@ const readPair = (
   payload: unknown,
   path: string,
 ): Read<Option.Option<Single>> =>
-  Result.flatMap(readTwo(payload, path, readIdentifier), (value) => found({ baseType, value }));
+  Result.flatMap(readTwo(payload, path, readIdentifier), ([first, second]) =>
+    found(
+      baseType === "pair"
+        ? single("pair", { first, second })
+        : single("directedPair", { source: first, target: second }),
+    ),
+  );
 
 /**
  * The seconds-only duration `PT<seconds>S` as {@link toPciJson} writes it: the lexical forms
- * `format` writes a float in, a sign, a decimal, a lowercase exponent, `INF` and `NaN`. Read
+ * `writeValue` writes a float in, a sign, a decimal, a lowercase exponent, `INF` and `NaN`. Read
  * through the value model's own lexical reading, so a duration reads as a float does.
  */
 const writtenSeconds = /^PT(?<seconds>-?(?:[0-9]+(?:\.[0-9]+)?(?:e[+-]?[0-9]+)?|INF)|NaN)S$/u;
@@ -549,16 +584,17 @@ const readDuration = (payload: unknown, path: string): Read<Option.Option<Single
   const seconds = writtenSeconds.exec(payload)?.groups?.["seconds"];
 
   if (seconds !== undefined) {
-    return parseLexical("duration", seconds).pipe(
-      Result.mapError((): PciJsonRefused => ({ path, reason: "malformed" })),
-      Result.map(Option.some),
-    );
+    const read = readValue("duration", seconds);
+
+    return read.kind === "read" && read.value.kind === "single"
+      ? found(read.value)
+      : refuse("malformed", path);
   }
 
   const groups = dayTime.exec(payload)?.groups;
 
   if (groups !== undefined) {
-    return found({ baseType: "duration", value: durationSeconds(groups) });
+    return found(single("duration", durationSeconds(groups)));
   }
 
   const calendared = calendar.exec(payload)?.groups;
@@ -569,125 +605,34 @@ const readDuration = (payload: unknown, path: string): Read<Option.Option<Single
 };
 
 /**
- * A MIME type as a posted file reports it, the check `FileValueSchema` in `#plate/codec/values.ts`
- * puts on a stored file's `type`: `type/subtype`, each a token of RFC 2045's `token` production,
- * with no parameters, in any case; or the empty string, which a browser reports for a file whose
- * type it does not know. Spelled here again, since a module a page loads does not import the codec.
- *
- * @see https://www.rfc-editor.org/rfc/rfc2045#section-5.1
- */
-const mimeType = /^(?:[!#$%&'*+\-.^_`|~0-9A-Za-z]+\/[!#$%&'*+\-.^_`|~0-9A-Za-z]+)?$/u;
-
-/**
- * Base64 (RFC 4648 section 4): the alphabet in groups of four, the last group of two or three
- * characters padded with `=` to four or left unpadded. A lone character ends no group, since it
- * names fewer than eight bits.
- *
- * @see https://www.rfc-editor.org/rfc/rfc4648#section-4
- */
-const base64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}(?:==)?|[A-Za-z0-9+/]{3}=?)?$/u;
-
-/**
- * Count the bytes a base64 text names without decoding it: three for each full group of four
- * characters, and one or two for a final group of two or three, padding set aside.
- *
- * @param data Base64 text {@link base64} admits.
- * @returns The byte count.
- */
-const base64Bytes = (data: string): number => {
-  const unpadded = data.replace(/[=]+$/u, "").length;
-
-  return Math.floor((unpadded * 3) / 4);
-};
-
-/**
- * Read Appendix C's `file` object as a file value (J3): `name`, the byte count `data` names, and
- * `mime`, with the checks the session codec puts on a stored file, so a value read is one it
- * accepts. The bytes are counted, never decoded or kept.
- *
- * @param payload The node.
- * @param path Its path.
- * @returns The file; none for a nameless empty file, which is NULL. `malformed` at the object for a
- *   node that is no object, at `data` when it is missing or no base64 string, at `mime` when it is
- *   missing, no string or no MIME type (an empty string is one the browser reports no type for), at
- *   `name` when it is no string or holds a character XML cannot carry, and at any other key.
- */
-const readFile = (payload: unknown, path: string): Read<Option.Option<Single>> => {
-  if (!isObject(payload)) {
-    return refuse("malformed", path);
-  }
-
-  const extra = Object.keys(payload).find(
-    (key) => key !== "data" && key !== "mime" && key !== "name",
-  );
-
-  if (extra !== undefined) {
-    return refuse("malformed", member(path, extra));
-  }
-
-  const data = own(payload, "data");
-
-  if (!isString(data) || !base64.test(data)) {
-    return refuse("malformed", member(path, "data"));
-  }
-
-  const mime = own(payload, "mime");
-
-  if (!isString(mime) || !mimeType.test(mime)) {
-    return refuse("malformed", member(path, "mime"));
-  }
-
-  const named = own(payload, "name");
-  const name = named === undefined ? "" : named;
-
-  if (!isString(name) || !isXmlText(name)) {
-    return refuse("malformed", member(path, "name"));
-  }
-
-  const size = base64Bytes(data);
-
-  return name === "" && size === 0
-    ? Result.succeedNone
-    : found({ baseType: "file", value: { name, size, type: mime } });
-};
-
-/**
- * Read a node as a value of each modelled base type: the value, or none for NULL, which only an
- * empty `string` and a nameless empty `file` are. Each is JSON's own type for it, Appendix C's
- * table: a boolean, an integer, a number, a string, `[x, y]`, `["a", "b"]`, an ISO 8601 duration
- * string and a `file` object ({@link readFile}).
+ * Read a node as a value of each base type a delivered item declares: the value, or none for NULL,
+ * which only an empty `string` or `uri` is. Each is JSON's own type for it, Appendix C's table: a
+ * boolean, an integer, a number, a string, `[x, y]`, `["a", "b"]` and an ISO 8601 duration string.
  */
 const readers = {
   boolean: (payload: unknown, path: string): Read<Option.Option<Single>> =>
-    isBoolean(payload) ? found({ baseType: "boolean", value: payload }) : refuse("malformed", path),
+    isBoolean(payload) ? found(single("boolean", payload)) : refuse("malformed", path),
   directedPair: (payload: unknown, path: string): Read<Option.Option<Single>> =>
     readPair("directedPair", payload, path),
   duration: readDuration,
-  file: readFile,
   float: (payload: unknown, path: string): Read<Option.Option<Single>> =>
-    isNumber(payload) ? found({ baseType: "float", value: payload }) : refuse("malformed", path),
+    isNumber(payload) ? found(single("float", payload)) : refuse("malformed", path),
   identifier: (payload: unknown, path: string): Read<Option.Option<Single>> =>
-    Result.flatMap(readIdentifier(payload, path), (value) =>
-      found({ baseType: "identifier", value }),
-    ),
+    Result.flatMap(readIdentifier(payload, path), (value) => found(single("identifier", value))),
   integer: (payload: unknown, path: string): Read<Option.Option<Single>> =>
-    Result.flatMap(readSafeInteger(payload, path), (value) =>
-      found({ baseType: "integer", value }),
-    ),
+    Result.flatMap(readSafeInteger(payload, path), (value) => found(single("integer", value))),
   pair: (payload: unknown, path: string): Read<Option.Option<Single>> =>
     readPair("pair", payload, path),
   point: (payload: unknown, path: string): Read<Option.Option<Single>> =>
-    Result.flatMap(readTwo(payload, path, readSafeInteger), (value) =>
-      found({ baseType: "point", value }),
+    Result.flatMap(readTwo(payload, path, readSafeInteger), ([x, y]) =>
+      found(single("point", { x, y })),
     ),
   string: (payload: unknown, path: string): Read<Option.Option<Single>> =>
-    Result.flatMap(readText(payload, path), (value): Read<Option.Option<Single>> =>
-      value === "" ? Result.succeedNone : found({ baseType: "string", value }),
-    ),
+    readText("string", payload, path),
   uri: (payload: unknown, path: string): Read<Option.Option<Single>> =>
-    Result.flatMap(readText(payload, path), (value) => found({ baseType: "uri", value })),
+    readText("uri", payload, path),
 } satisfies Record<
-  ModelledBaseType,
+  DeliveredBaseType,
   (payload: unknown, path: string) => Read<Option.Option<Single>>
 >;
 
@@ -699,21 +644,15 @@ const readers = {
  * @param path The container's path.
  * @returns A single value, NULL for `null` and for an empty `string`.
  */
-const readBase = (
-  container: unknown,
-  declared: PciJsonValueDeclared,
-  path: string,
-): Read<ResponseValue> =>
+const readBase = (container: unknown, declared: PciJsonValueDeclared, path: string): Read<Value> =>
   container === null
-    ? Result.succeed(nullOf(declared.baseType, declared.cardinality))
+    ? Result.succeed(nullOf({ base: declared.baseType, cardinality: declared.cardinality }))
     : readTyped(container, path).pipe(
         Result.flatMap((typed) => declaredOnly(typed, declared.baseType)),
         Result.flatMap((typed) => readers[typed.baseType](typed.payload, typed.path)),
-        Result.map((single): ResponseValue => ({
-          baseType: declared.baseType,
-          cardinality: declared.cardinality,
-          values: Option.match(single, { onNone: () => [], onSome: (value) => [value] }),
-        })),
+        Result.map((read) =>
+          fromSingles(declared.baseType, declared.cardinality, Option.toArray(read)),
+        ),
       );
 
 /**
@@ -726,15 +665,15 @@ const readBase = (
  * @returns The values in order, or the first refusal.
  */
 const readElements = (
-  baseType: ModelledBaseType,
+  baseType: DeliveredBaseType,
   items: readonly unknown[],
   path: string,
 ): Read<readonly Single[]> =>
   Result.all(
     Array.from(items, (item, index): Read<Single> =>
-      Result.flatMap(readers[baseType](item, element(path, index)), (single) =>
-        Option.isSome(single)
-          ? Result.succeed(single.value)
+      Result.flatMap(readers[baseType](item, element(path, index)), (read) =>
+        Option.isSome(read)
+          ? Result.succeed(read.value)
           : refuse("malformed", element(path, index)),
       ),
     ),
@@ -748,13 +687,9 @@ const readElements = (
  * @param path The container's path.
  * @returns A container of the declared cardinality; an empty array is NULL.
  */
-const readList = (
-  container: unknown,
-  declared: PciJsonValueDeclared,
-  path: string,
-): Read<ResponseValue> =>
+const readList = (container: unknown, declared: PciJsonValueDeclared, path: string): Read<Value> =>
   container === null
-    ? Result.succeed(nullOf(declared.baseType, declared.cardinality))
+    ? Result.succeed(nullOf({ base: declared.baseType, cardinality: declared.cardinality }))
     : readTyped(container, path).pipe(
         Result.flatMap((typed) => declaredOnly(typed, declared.baseType)),
         Result.flatMap((typed) =>
@@ -762,11 +697,7 @@ const readList = (
             ? readElements(typed.baseType, typed.payload, typed.path)
             : refuse("malformed", typed.path),
         ),
-        Result.map((values): ResponseValue => ({
-          baseType: declared.baseType,
-          cardinality: declared.cardinality,
-          values,
-        })),
+        Result.map((values) => fromSingles(declared.baseType, declared.cardinality, values)),
       );
 
 /**
@@ -777,7 +708,8 @@ const readList = (
  * @param seen The names the earlier entries gave, which this entry's joins.
  * @returns The field, or none when its `base` is NULL (J5). `malformed` for an entry that is no
  *   object with a `name` and a `base` and nothing else, a name that is no NCName or that an
- *   earlier entry gave, or a `base` that is no object; a field's base type is any modelled one.
+ *   earlier entry gave, or a `base` that is no object; a field's base type is any a delivered item
+ *   declares.
  */
 const readEntry = (
   entry: unknown,
@@ -808,7 +740,7 @@ const readEntry = (
     ? Result.succeedNone
     : readTyped(base, member(path, "base")).pipe(
         Result.flatMap((typed) => readers[typed.baseType](typed.payload, typed.path)),
-        Result.map(Option.map((value): RecordField => ({ identifier: name, value }))),
+        Result.map(Option.map((value): RecordField => ({ name, value }))),
       );
 };
 
@@ -817,11 +749,11 @@ const readEntry = (
  *
  * @param container The `record`'s node.
  * @param path The container's path.
- * @returns The record with its non-NULL fields in written order; none is the NULL record.
+ * @returns The record with its non-NULL fields, sorted by name; none is the NULL record.
  */
-const readRecord = (container: unknown, path: string): Read<RecordValue> => {
+const readRecord = (container: unknown, path: string): Read<Null | RecordValue> => {
   if (container === null) {
-    return Result.succeed(nullRecord);
+    return Result.succeed(nullOf({ cardinality: "record" }));
   }
 
   if (!isList(container)) {
@@ -843,7 +775,7 @@ const readRecord = (container: unknown, path: string): Read<RecordValue> => {
     }
   }
 
-  return Result.succeed({ cardinality: "record", fields });
+  return Result.succeed(recordOf(fields));
 };
 
 /**
@@ -870,19 +802,21 @@ const mismatch = (key: string, path: string): Result.Result<never, PciJsonRefuse
  * @param json The JSON a PCI returned, parsed; never text. A function, a symbol or a bigint at the
  *   root is `malformed`.
  * @param declared The response declaration the JSON must fit.
- * @returns The value of the declared base type and cardinality: a {@link ResponseValue} whose
+ * @returns The value of the declared base type and cardinality: a {@link Value} whose
  *   `cardinality` is `declared`'s, NULL when the JSON is a NULL form; or the {@link PciJsonRefused}
  *   with the reason and the path.
  */
 export const fromPciJson = (
   json: unknown,
   declared: PciJsonDeclared,
-): Result.Result<ResponseValue, PciJsonRefused> => {
+): Result.Result<Value, PciJsonRefused> => {
   if (json === undefined) {
     return Result.succeed(
-      declared.cardinality === "record"
-        ? nullRecord
-        : nullOf(declared.baseType, declared.cardinality),
+      nullOf(
+        declared.cardinality === "record"
+          ? { cardinality: "record" }
+          : { base: declared.baseType, cardinality: declared.cardinality },
+      ),
     );
   }
 
