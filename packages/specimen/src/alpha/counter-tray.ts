@@ -58,8 +58,8 @@ import { Item, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf, Responses } from "@qti-pie/plate/ui/client";
 import { framePage } from "@qti-pie/plate/ui/pci-frame";
-import { pressInto } from "#specimen/alpha/delivered.ts";
-import type { TapNotDelivered } from "#specimen/alpha/delivered.ts";
+import { focusOn, keyInto, onThePage, pressInto, thePci } from "#specimen/alpha/delivered.ts";
+import type { KeyNotDelivered, Meant, TapNotDelivered } from "#specimen/alpha/delivered.ts";
 import { clientExports } from "#specimen/ui/clients.ts";
 import { islandsIn } from "#specimen/ui/rendered.ts";
 import type { Island } from "#specimen/ui/rendered.ts";
@@ -91,10 +91,10 @@ const attempt = <A>(step: string, run: () => Promise<A>): Effect.Effect<A, Count
   Effect.tryPromise({ catch: (cause) => new CounterTrayFailure({ cause, step }), try: run });
 
 /**
- * What a gesture can fail by: the harness, or a press the PCI's document never received
+ * What a gesture can fail by: the harness, or a press or a key the PCI's document never received
  * (`#specimen/alpha/delivered.ts`).
  */
-type GestureFailure = CounterTrayFailure | TapNotDelivered;
+type GestureFailure = CounterTrayFailure | KeyNotDelivered | TapNotDelivered;
 
 /**
  * Fail a step the harness checks in Node: plate refused or gave less than the item needs.
@@ -348,6 +348,7 @@ const chrome: Effect.Effect<Browser, CounterTrayFailure, Scope.Scope> = Effect.a
         channel: "chrome",
         env: { ...process.env, TMPDIR: temporary },
         headless: true,
+        timeout: 0,
       }),
     ),
   ),
@@ -860,10 +861,12 @@ const mouseHand = (page: Page): Hand => ({
       page.mainFrame(),
       attempt,
       `pressed the mouse at ${String(at.x)},${String(at.y)}`,
-      attempt("pressed the mouse", async () => {
-        await page.mouse.move(at.x, at.y);
-        await page.mouse.down();
-      }),
+      { at, meant: thePci },
+      (aim) =>
+        attempt("pressed the mouse", async () => {
+          await page.mouse.move(aim.x, aim.y);
+          await page.mouse.down();
+        }),
     ),
   move: (to) => attempt("moved the mouse", () => page.mouse.move(to.x, to.y)),
   up: (at) =>
@@ -891,9 +894,11 @@ const fingerHand = (page: Page): Effect.Effect<Hand, CounterTrayFailure, Scope.S
           page.mainFrame(),
           attempt,
           `put a finger down at ${String(at.x)},${String(at.y)}`,
-          attempt("put a finger down", () =>
-            session.send("Input.dispatchTouchEvent", { touchPoints: [at], type: "touchStart" }),
-          ).pipe(Effect.asVoid),
+          { at, meant: thePci },
+          (aim) =>
+            attempt("put a finger down", () =>
+              session.send("Input.dispatchTouchEvent", { touchPoints: [aim], type: "touchStart" }),
+            ).pipe(Effect.asVoid),
         ),
       move: (to) =>
         attempt("moved the finger", () =>
@@ -1376,7 +1381,8 @@ const cdpMouse = (
                 page.mainFrame(),
                 attempt,
                 `pressed the mouse at ${String(at.x)},${String(at.y)}`,
-                sent(type, at, buttons),
+                { at, meant: thePci },
+                (aim) => sent(type, aim, buttons),
               )
             : sent(type, at, buttons),
         start,
@@ -1436,10 +1442,24 @@ const tapOn = (
     ? Option.match(focusable(spot), {
         onNone: () => failed("pressed Enter", `${JSON.stringify(spot)} takes no focus`),
         onSome: ({ at, selector }) =>
-          attempt(`pressed Enter on ${selector} #${String(at)}`, async () => {
-            await page.locator(selector).nth(at).focus();
-            await page.keyboard.press("Enter");
-          }),
+          Effect.andThen(
+            focusOn(
+              page.mainFrame(),
+              attempt,
+              { nth: at, selector },
+              attempt(`focused ${selector} #${String(at)}`, () =>
+                page.locator(selector).nth(at).focus(),
+              ),
+            ),
+            keyInto(
+              page.mainFrame(),
+              attempt,
+              "Enter",
+              attempt(`pressed Enter on ${selector} #${String(at)}`, () =>
+                page.keyboard.press("Enter"),
+              ),
+            ),
+          ),
       })
     : Effect.scoped(
         Effect.gen(function* tapped() {
@@ -1703,10 +1723,12 @@ const startIn = (
             page.mainFrame(),
             attempt,
             `pressed the mouse at ${String(start.x)},${String(start.y)}`,
-            attempt("pressed the mouse", async () => {
-              await page.mouse.move(start.x, start.y);
-              await page.mouse.down();
-            }),
+            { at: start, meant: thePci },
+            (aim) =>
+              attempt("pressed the mouse", async () => {
+                await page.mouse.move(aim.x, aim.y);
+                await page.mouse.down();
+              }),
           );
           yield* attempt("dragged and right-clicked midway", async () => {
             await page.mouse.move(half.x, half.y, { steps: dragSteps / 2 });
@@ -1733,29 +1755,31 @@ const startIn = (
                 readonly x: number;
                 readonly y: number;
               }[],
-            ) => {
-              const sent = attempt(`sent ${type}`, () =>
+            ) =>
+              attempt(`sent ${type}`, () =>
                 session.send("Input.dispatchTouchEvent", { touchPoints: [...touchPoints], type }),
               ).pipe(Effect.asVoid);
-
-              return type === "touchStart"
-                ? pressInto(
-                    page.mainFrame(),
-                    attempt,
-                    `put finger ${String(touchPoints.length)} down`,
-                    sent,
-                  )
-                : sent;
-            };
+            const fingerDown = (
+              lying: readonly { readonly id: number; readonly x: number; readonly y: number }[],
+              finger: { readonly id: number; readonly x: number; readonly y: number },
+              meant: Meant,
+            ) =>
+              pressInto(
+                page.mainFrame(),
+                attempt,
+                `put finger ${String(finger.id)} down at ${String(finger.x)},${String(finger.y)}`,
+                { at: finger, meant },
+                (aim) => touch("touchStart", [...lying, { id: finger.id, x: aim.x, y: aim.y }]),
+              );
 
             // Chrome's touchEnd releases the points it lists: each tap lifts the tapping finger
             // alone, and the resting finger is lifted last.
-            yield* touch("touchStart", [resting]);
+            yield* fingerDown([], resting, onThePage);
 
             for (const spot of taps) {
               const tapping = { ...(yield* pointOf(page, spot)), id: 1 };
 
-              yield* touch("touchStart", [resting, tapping]);
+              yield* fingerDown([resting], tapping, thePci);
               yield* touch("touchEnd", [tapping]);
               yield* settle(page);
             }

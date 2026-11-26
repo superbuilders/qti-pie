@@ -35,7 +35,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
-import { Config, Data, Effect, Option, Schema, pipe } from "effect";
+import { Config, Data, Effect, Option, Schema } from "effect";
 import type { Scope } from "effect";
 import { Digest } from "effect/crypto";
 import { parseHTML } from "linkedom";
@@ -45,8 +45,8 @@ import { resolvePciModules } from "@qti-pie/plate";
 import type { PciModules } from "@qti-pie/plate";
 import { shadeParts } from "@qti-pie/plate/alpha/pci-modules";
 import { framePage } from "@qti-pie/plate/ui/pci-frame";
-import { pressInto } from "#specimen/alpha/delivered.ts";
-import type { TapNotDelivered } from "#specimen/alpha/delivered.ts";
+import { focusInto, keyInto, pressInto, thePci } from "#specimen/alpha/delivered.ts";
+import type { KeyNotDelivered, TapNotDelivered } from "#specimen/alpha/delivered.ts";
 
 /**
  * A step of the harness failed: Chrome, the server, a file of the fixture, or a page's script.
@@ -213,21 +213,6 @@ export const shadeItem = Effect.fn("shadeItem")(function* shadeItem(name: string
 });
 
 /**
- * Name the element that has focus in the frame's document: its accessible name, or its tag where it
- * has none, or nothing.
- *
- * @param frame The frame.
- * @returns The name.
- */
-const focusOf = (frame: Frame): Promise<string | null> =>
-  frame.evaluate(
-    () =>
-      document.activeElement?.getAttribute("aria-label") ??
-      document.activeElement?.localName ??
-      null,
-  );
-
-/**
  * Press a key as the page's keyboard does, or hold it down (`down:<key>`, each further one a
  * repeat) or let it go (`up:<key>`).
  *
@@ -376,6 +361,7 @@ const chrome: Effect.Effect<Browser, ShadePartsFailure, Scope.Scope> = Effect.ac
         channel: "chrome",
         env: { ...process.env, TMPDIR: temporary },
         headless: true,
+        timeout: 0,
       }),
     ),
   ),
@@ -548,12 +534,15 @@ export interface ShadePage {
    */
   readonly drawn: Effect.Effect<Drawn, ShadePartsFailure>;
   /**
-   * Press keys in the frame, in order, each as Playwright names it (`Tab`, `Space`, `Enter`). A
-   * `Tab` or `Shift+Tab` returns once focus has moved, or after a bounded wait where it cannot:
-   * focus crosses into the frame's document after the key, so a key pressed at once could reach the
-   * page.
+   * Press keys in the frame, in order, each as Playwright names it (`Tab`, `Space`, `Enter`), each
+   * delivered to the frame's document or failing as `key not delivered`
+   * (`#specimen/alpha/delivered.ts`): a `Tab` or `Shift+Tab` once the document has heard exactly
+   * one `focusin`, since focus crosses into it after the key, so a key pressed at once could reach
+   * the page; any other key once it has heard the key's `keydown`s, or its `keyup`.
    */
-  readonly press: (keys: readonly string[]) => Effect.Effect<void, ShadePartsFailure>;
+  readonly press: (
+    keys: readonly string[],
+  ) => Effect.Effect<void, ShadePartsFailure | KeyNotDelivered>;
   /**
    * Every message the frame posted, in order.
    */
@@ -1026,6 +1015,9 @@ export const shadePage: Effect.Effect<ShadePage, ShadePartsFailure, Scope.Scope>
       browser.newPage({ viewport: { height: pageHeight, width: 1280 } }),
     );
 
+    page.setDefaultTimeout(0);
+    page.setDefaultNavigationTimeout(0);
+
     yield* attempt("load the host page", () => page.goto(`${origin}/`));
 
     /**
@@ -1042,18 +1034,8 @@ export const shadePage: Effect.Effect<ShadePage, ShadePartsFailure, Scope.Scope>
     );
 
     /**
-     * Where the frame's document starts in the page.
-     *
-     * @returns Its offset.
-     */
-    const offset = attempt("find the frame's place", async () => {
-      const box = await page.locator("iframe").boundingBox();
-
-      return box ?? { x: 0, y: 0 };
-    });
-
-    /**
-     * Tap points of the frame's document, in order, each delivered to it.
+     * Tap points of the frame's document, in order, each named in the document's own coordinates
+     * and delivered to it there.
      *
      * @param points The points.
      * @returns Nothing.
@@ -1061,16 +1043,12 @@ export const shadePage: Effect.Effect<ShadePage, ShadePartsFailure, Scope.Scope>
     const tapAt = (points: readonly Point[]) =>
       Effect.gen(function* tapped() {
         const frame = yield* inner;
-        const at = yield* offset;
 
         for (const point of points) {
           const step = `tap ${String(point.x)},${String(point.y)}`;
 
-          yield* pressInto(
-            frame,
-            attempt,
-            step,
-            attempt(step, () => page.mouse.click(at.x + point.x, at.y + point.y)),
+          yield* pressInto(frame, attempt, step, { at: point, meant: thePci }, (aim) =>
+            attempt(step, () => page.mouse.click(aim.x, aim.y)),
           );
         }
       });
@@ -1088,35 +1066,17 @@ export const shadePage: Effect.Effect<ShadePage, ShadePartsFailure, Scope.Scope>
         page.evaluate<readonly FrameMessage[]>("window.frameMessages"),
       ),
       press: (keys) =>
-        pipe(
-          keys,
-          Effect.forEach((key) =>
-            inner.pipe(
-              Effect.flatMap((frame) =>
-                attempt("read the focus", () => focusOf(frame)).pipe(
-                  Effect.tap(() => attempt(`press ${key}`, () => keyed(page, key))),
-                  // Focus lands in the frame's document after a Tab; a Tab that moves none (a
-                  // broken part) ends the wait at its bound, and the rule's own checks then fail.
-                  Effect.flatMap((before) =>
-                    key === "Tab" || key === "Shift+Tab"
-                      ? attempt("wait for the focus to move", () =>
-                          frame.waitForFunction(
-                            (was) =>
-                              (document.activeElement?.getAttribute("aria-label") ??
-                                document.activeElement?.localName ??
-                                null) !== was,
-                            before,
-                            { polling: 10, timeout: 1000 },
-                          ),
-                        ).pipe(Effect.ignore)
-                      : Effect.void,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Effect.asVoid,
-        ),
+        Effect.gen(function* pressed() {
+          const frame = yield* inner;
+
+          for (const key of keys) {
+            const keyedHere = attempt(`press ${key}`, () => keyed(page, key));
+
+            yield* key === "Tab" || key === "Shift+Tab"
+              ? focusInto(frame, attempt, `press ${key}`, keyedHere)
+              : keyInto(frame, attempt, key, keyedHere);
+          }
+        }),
       start: (item, start) =>
         attempt("start the PCI", () =>
           page.evaluate<FrameMessage>(startScript(origin, item, start)),

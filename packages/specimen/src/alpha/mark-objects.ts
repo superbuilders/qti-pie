@@ -41,8 +41,8 @@ import type { Browser, Frame, Page, Route } from "playwright-core";
 import { resolvePciModules } from "@qti-pie/plate";
 import type { PciModules } from "@qti-pie/plate";
 import { framePage } from "@qti-pie/plate/ui/pci-frame";
-import { pressInto } from "#specimen/alpha/delivered.ts";
-import type { TapNotDelivered } from "#specimen/alpha/delivered.ts";
+import { focusOn, keyInto, pressInto, thePci } from "#specimen/alpha/delivered.ts";
+import type { KeyNotDelivered, TapNotDelivered } from "#specimen/alpha/delivered.ts";
 import { markObjects } from "@qti-pie/plate/alpha/pci-modules";
 
 /**
@@ -263,10 +263,22 @@ window.completePci = () => new Promise((settle) => { window.completed = settle; 
 </script></body></html>`;
 
 /**
- * How long {@link RingPage.thrown} waits for an error the page has not thrown yet: a hang guard,
- * never a budget.
+ * Wait in a document for two of its frames, which come after every task it ran before them, an
+ * uncaught error's among them.
+ *
+ * @returns Once both have come.
  */
-const errorWait = 10_000;
+const framesAfter = async (): Promise<void> => {
+  const first = Promise.withResolvers<number>();
+
+  requestAnimationFrame(first.resolve);
+  await first.promise;
+
+  const second = Promise.withResolvers<number>();
+
+  requestAnimationFrame(second.resolve);
+  await second.promise;
+};
 
 /**
  * The address a listening server took, as Node reports it for a TCP server.
@@ -353,6 +365,7 @@ const chrome: Effect.Effect<Browser, MarkObjectsFailure, Scope.Scope> = Effect.a
         channel: "chrome",
         env: { ...process.env, TMPDIR: temporary },
         headless: true,
+        timeout: 0,
       }),
     ),
   ),
@@ -557,25 +570,29 @@ export interface RingPage {
   readonly frameWidth: (width: number) => Effect.Effect<void, MarkObjectsFailure>;
   /**
    * Focus an object by its place, then press keys in order on the keyboard, each named as
-   * Playwright names it (`" "`, `"Enter"`, `"Tab"`).
+   * Playwright names it (`" "`, `"Enter"`, `"Tab"`): the focus taken once the frame's document
+   * holds it on the object, and each key delivered to it (`#specimen/alpha/delivered.ts`), or
+   * failing as `key not delivered`.
    */
   readonly press: (
     place: number,
     keys: readonly string[],
-  ) => Effect.Effect<void, MarkObjectsFailure>;
+  ) => Effect.Effect<void, MarkObjectsFailure | KeyNotDelivered>;
   /**
-   * Tap objects in order, each by its place, with the pointer at its centre, each delivered to the
-   * frame's document (`#specimen/alpha/delivered.ts`); forced, a tap lands on an object the PCI
-   * has disabled, as a child's finger would.
+   * Tap objects in order, each by its place, with the pointer at its centre in the frame's
+   * document, as a child's finger does, whether or not the PCI has disabled it, each delivered to
+   * the document there (`#specimen/alpha/delivered.ts`).
    */
   readonly tap: (
     places: readonly number[],
-    forced?: boolean,
   ) => Effect.Effect<void, MarkObjectsFailure | TapNotDelivered>;
   /**
    * Every uncaught error the page and its frame threw since the last frame was started, its name
-   * and message as Chrome reports them, waiting for one where none is in yet: a refusal's own
-   * message, which the frame's `failed` withholds as "Script error.".
+   * and message as Chrome reports them: a refusal's own message, which the frame's `failed`
+   * withholds as "Script error.". It is read once two of the page's own frames have come after the
+   * frame's `failed`, which the start waited for and which the frame posts after its throw, so the
+   * throw has reached the harness; nothing waits inside the frame, which a failed frame left hidden
+   * would never let end.
    */
   readonly thrown: Effect.Effect<readonly string[], MarkObjectsFailure>;
 }
@@ -926,6 +943,10 @@ export const ringPage: Effect.Effect<RingPage, MarkObjectsFailure, Scope.Scope> 
     const origin = yield* harnessServer;
     const browser = yield* chrome;
     const page: Page = yield* attempt("open a page", () => browser.newPage());
+
+    page.setDefaultTimeout(0);
+    page.setDefaultNavigationTimeout(0);
+
     const thrown: string[] = [];
 
     page.on("pageerror", (error) => {
@@ -969,14 +990,27 @@ export const ringPage: Effect.Effect<RingPage, MarkObjectsFailure, Scope.Scope> 
         page.evaluate<readonly FrameMessage[]>("window.frameMessages"),
       ),
       press: (place, keys) =>
-        Effect.andThen(
-          attempt(`focus object ${String(place)}`, () =>
-            frame.locator('[data-part="object"]').nth(place).focus(),
-          ),
-          Effect.forEach(keys, (key) => attempt(`press ${key}`, () => page.keyboard.press(key)), {
-            discard: true,
-          }),
-        ),
+        Effect.gen(function* pressed() {
+          const document = yield* framed;
+
+          yield* focusOn(
+            document,
+            attempt,
+            { nth: place, selector: '[data-part="object"]' },
+            attempt(`focus object ${String(place)}`, () =>
+              frame.locator('[data-part="object"]').nth(place).focus(),
+            ),
+          );
+
+          for (const key of keys) {
+            yield* keyInto(
+              document,
+              attempt,
+              key,
+              attempt(`press ${key}`, () => page.keyboard.press(key)),
+            );
+          }
+        }),
       start: (item, start) =>
         attempt("start the PCI", () => {
           thrown.length = 0;
@@ -1013,29 +1047,30 @@ export const ringPage: Effect.Effect<RingPage, MarkObjectsFailure, Scope.Scope> 
 
           return { after, before, cancelled };
         }),
-      tap: (places, forced = false) =>
-        Effect.forEach(
-          places,
-          (place) =>
-            framed.pipe(
-              Effect.flatMap((document) =>
-                pressInto(
-                  document,
-                  attempt,
-                  `tap object ${String(place)}`,
-                  attempt(`tap object ${String(place)}`, () =>
-                    frame.locator('[data-part="object"]').nth(place).click({ force: forced }),
-                  ),
-                ),
-              ),
-            ),
-          { discard: true },
-        ),
+      tap: (places) =>
+        Effect.gen(function* tapped() {
+          const document = yield* framed;
+
+          for (const place of places) {
+            const step = `tap object ${String(place)}`;
+            const centre = yield* attempt(`find object ${String(place)}`, () =>
+              frame
+                .locator('[data-part="object"]')
+                .nth(place)
+                .evaluate((object) => {
+                  const box = object.getBoundingClientRect();
+
+                  return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+                }),
+            );
+
+            yield* pressInto(document, attempt, step, { at: centre, meant: thePci }, (aim) =>
+              attempt(step, () => page.mouse.click(aim.x, aim.y)),
+            );
+          }
+        }),
       thrown: attempt("read what the page threw", async () => {
-        if (thrown.length === 0) {
-          // A page that throws nothing in the wait leaves the list empty, which the rule reads.
-          await page.waitForEvent("pageerror", { timeout: errorWait }).catch(Boolean);
-        }
+        await page.evaluate(framesAfter);
 
         return [...thrown];
       }),

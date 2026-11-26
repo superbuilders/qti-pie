@@ -64,7 +64,7 @@ import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf, Responses } from "@qti-pie/plate/ui/client";
 import { framePage } from "@qti-pie/plate/ui/pci-frame";
 import type { FramePage } from "@qti-pie/plate/ui/pci-frame";
-import { pressInto } from "#specimen/alpha/delivered.ts";
+import { pressInto, screenOf, thePci } from "#specimen/alpha/delivered.ts";
 import type { TapNotDelivered } from "#specimen/alpha/delivered.ts";
 import { clientExports } from "#specimen/ui/clients.ts";
 import { islandsIn } from "#specimen/ui/rendered.ts";
@@ -547,6 +547,7 @@ const chrome: Effect.Effect<Browser, BlocksFailure, Scope.Scope> = Effect.acquir
         channel: "chrome",
         env: { ...process.env, TMPDIR: temporary },
         headless: true,
+        timeout: 0,
       }),
     ),
   ),
@@ -670,8 +671,8 @@ export interface BlocksFrame {
    */
   readonly registered: Effect.Effect<readonly string[], BlocksFailure>;
   /**
-   * Wait until the last response the frame relayed is this one, and fail with what it is when it
-   * does not become it.
+   * Wait until the last response the frame relayed is this one: the relay itself ends the wait,
+   * never a bound of time, so a page that never relays it is caught by the rule's own hang guard.
    */
   readonly relayed: (response: Response) => Effect.Effect<void, BlocksFailure>;
   /**
@@ -716,12 +717,6 @@ const notes = {
 } as const;
 
 /**
- * How long, in milliseconds, a response may take to reach the page after the move that made it: a
- * hang guard, never a budget. A move's response reaches the page within a frame or two.
- */
-const relayWait = 10_000;
-
-/**
  * The name the module gives a piece of a kind.
  */
 const names = { cubes: "cube", flats: "flat", rods: "rod" } as const;
@@ -737,7 +732,8 @@ const piecesOf = (kind: Kind, place: Place): string =>
   `[data-kind="${kind}"][aria-label="${names[kind]} ${place === "tray" ? "in the tray" : "on the mat"}"]`;
 
 /**
- * Give an element's box on the screen.
+ * Give an element's box in its frame's document, in the document's own coordinates, as every point
+ * a rule presses or moves to is named.
  *
  * @param frame The frame.
  * @param selector The element's selector; its first match.
@@ -745,9 +741,18 @@ const piecesOf = (kind: Kind, place: Place): string =>
  */
 const boxOf = (frame: Frame, selector: string): Effect.Effect<Box, BlocksFailure> =>
   Effect.flatMap(
-    attempt(`found ${selector}`, () => frame.locator(selector).first().boundingBox()),
+    attempt(`found ${selector}`, () =>
+      frame
+        .locator(selector)
+        .first()
+        .evaluate((element) => {
+          const box = element.getBoundingClientRect();
+
+          return { height: box.height, width: box.width, x: box.x, y: box.y };
+        }),
+    ),
     (box) =>
-      box === null
+      box.width === 0 || box.height === 0
         ? Effect.fail(new BlocksFailure({ cause: "it has no box", step: `found ${selector}` }))
         : Effect.succeed(box),
   );
@@ -821,6 +826,10 @@ const openOn = (
       ),
       (opened) => Effect.promise(() => opened.close()),
     );
+
+    page.setDefaultTimeout(0);
+    page.setDefaultNavigationTimeout(0);
+
     const setup = JSON.stringify({
       bound,
       frame: hosted.frame,
@@ -849,12 +858,18 @@ const openOn = (
         frame,
         attempt,
         `pressed the mouse at ${String(point.x)},${String(point.y)}`,
-        attempt("pressed", async () => {
-          await page.mouse.move(point.x, point.y);
-          await page.mouse.down();
-        }),
+        { at: point, meant: thePci },
+        (aim) =>
+          attempt("pressed", async () => {
+            await page.mouse.move(aim.x, aim.y);
+            await page.mouse.down();
+          }),
       );
     const lift = attempt("released", () => page.mouse.up());
+    const moveTo = (step: string, point: Point, steps: number) =>
+      Effect.flatMap(screenOf(frame, attempt, point), (to) =>
+        attempt(step, () => page.mouse.move(to.x, to.y, { steps })),
+      );
     const touchscreen = yield* attempt("opened a touch screen", async () => {
       const session = await page.context().newCDPSession(page);
 
@@ -865,33 +880,41 @@ const openOn = (
 
       return session;
     });
-    const finger = (type: "touchEnd" | "touchMove", points: readonly Point[]) =>
-      attempt(`sent ${type}`, () =>
-        touchscreen.send("Input.dispatchTouchEvent", { touchPoints: [...points], type }),
+    const lifted = attempt("sent touchEnd", () =>
+      touchscreen.send("Input.dispatchTouchEvent", { touchPoints: [], type: "touchEnd" }),
+    );
+    const fingerTo = (point: Point) =>
+      Effect.flatMap(screenOf(frame, attempt, point), (to) =>
+        attempt("sent touchMove", () =>
+          touchscreen.send("Input.dispatchTouchEvent", { touchPoints: [to], type: "touchMove" }),
+        ),
       );
     const fingerDown = (point: Point) =>
       pressInto(
         frame,
         attempt,
         `put a finger down at ${String(point.x)},${String(point.y)}`,
-        attempt("sent touchStart", () =>
-          touchscreen.send("Input.dispatchTouchEvent", {
-            touchPoints: [point],
-            type: "touchStart",
-          }),
-        ).pipe(Effect.asVoid),
+        { at: point, meant: thePci },
+        (aim) =>
+          attempt("sent touchStart", () =>
+            touchscreen.send("Input.dispatchTouchEvent", {
+              touchPoints: [aim],
+              type: "touchStart",
+            }),
+          ).pipe(Effect.asVoid),
       );
     const fingerAlong = (from: Point, to: Point) =>
       Effect.gen(function* alongTheScreen() {
         yield* fingerDown(from);
 
         for (const step of [1, 2, 3, 4, 5, 6]) {
-          yield* finger("touchMove", [
-            { x: from.x + ((to.x - from.x) * step) / 6, y: from.y + ((to.y - from.y) * step) / 6 },
-          ]);
+          yield* fingerTo({
+            x: from.x + ((to.x - from.x) * step) / 6,
+            y: from.y + ((to.y - from.y) * step) / 6,
+          });
         }
 
-        yield* finger("touchEnd", []);
+        yield* lifted;
       });
     const matOf = (place: Place) => boxOf(frame, `[data-place="${place}"]`);
 
@@ -945,30 +968,28 @@ const openOn = (
           const end = matPointOf(yield* matOf(from === "tray" ? "mat" : "tray"));
 
           yield* press(start);
-          yield* attempt("moved", () => page.mouse.move(end.x, end.y, { steps: 4 }));
+          yield* moveTo("moved", end, 4);
           yield* lift;
         }),
       dragBetween: (from, to) =>
         Effect.gen(function* dragBetween() {
           yield* press(from);
-          yield* attempt("moved", () => page.mouse.move(to.x, to.y, { steps: 6 }));
+          yield* moveTo("moved", to, 6);
           yield* lift;
         }),
       dragOut: (kind, from) =>
         Effect.gen(function* dragOut() {
           const start = centreOf(yield* boxOf(frame, piecesOf(kind, from)));
-          const framed = yield* boxOf(page.mainFrame(), "iframe");
-          const outside = { x: start.x, y: framed.y + framed.height + 40 };
+          const tall = yield* attempt("measured the frame's document", () =>
+            frame.evaluate(() => innerHeight),
+          );
+          const outside = { x: start.x, y: tall + 40 };
           const back = matPointOf(yield* matOf("tray"));
 
           yield* press(start);
-          yield* attempt("moved out of the frame", () =>
-            page.mouse.move(outside.x, outside.y, { steps: 6 }),
-          );
+          yield* moveTo("moved out of the frame", outside, 6);
           yield* lift;
-          yield* attempt("moved back over the tray", () =>
-            page.mouse.move(back.x, back.y, { steps: 6 }),
-          );
+          yield* moveTo("moved back over the tray", back, 6);
         }),
       floor: (place) => Effect.map(matOf(place), matPointOf),
       leftovers: attempt("counted what a drag left", () =>
@@ -984,26 +1005,12 @@ const openOn = (
         Effect.gen(function* relayedResponse() {
           const wanted = JSON.stringify(response);
 
-          yield* Effect.ignore(
-            attempt(`waited for the response ${wanted}`, () =>
-              page.waitForFunction((text) => document.body.dataset["last"] === text, wanted, {
-                timeout: relayWait,
-              }),
-            ),
+          yield* attempt(`waited for the response ${wanted}`, () =>
+            page.waitForFunction((text) => document.body.dataset["last"] === text, wanted, {
+              polling: "raf",
+              timeout: 0,
+            }),
           );
-
-          const last = yield* attempt("read the last response relayed", () =>
-            page.locator("body").evaluate((body) => body.dataset["last"]),
-          );
-
-          if (last !== wanted) {
-            yield* Effect.fail(
-              new BlocksFailure({
-                cause: `the last response relayed is ${last ?? "none"}`,
-                step: `waited for the response ${wanted}`,
-              }),
-            );
-          }
         }),
       relays: noteOf(page, "relayed", notes.relayed),
       started,
@@ -1029,9 +1036,9 @@ const openOn = (
       touchDoubleTapAt: (point) =>
         Effect.gen(function* touchDoubleTapAt() {
           yield* fingerDown(point);
-          yield* finger("touchEnd", []);
+          yield* lifted;
           yield* fingerDown(point);
-          yield* finger("touchEnd", []);
+          yield* lifted;
         }),
       touchDrag: (kind, from) =>
         Effect.gen(function* touchDrag() {
@@ -1052,14 +1059,14 @@ const openOn = (
           const point = matPointOf(yield* matOf(place));
 
           yield* fingerDown(point);
-          yield* finger("touchEnd", []);
+          yield* lifted;
         }),
       touchTapPiece: (kind, place) =>
         Effect.gen(function* touchTapPiece() {
           const point = centreOf(yield* boxOf(frame, piecesOf(kind, place)));
 
           yield* fingerDown(point);
-          yield* finger("touchEnd", []);
+          yield* lifted;
         }),
       twoPresses: (mouse, touch) =>
         Effect.gen(function* twoPresses() {
@@ -1068,18 +1075,14 @@ const openOn = (
           const end = matPointOf(yield* matOf("mat"));
 
           yield* press(held);
-          yield* attempt("moved the mouse", () =>
-            page.mouse.move(held.x + 40, held.y + 10, { steps: 4 }),
-          );
+          yield* moveTo("moved the mouse", { x: held.x + 40, y: held.y + 10 }, 4);
           yield* fingerDown(start);
 
           for (const step of [1, 2, 3, 4, 5, 6]) {
-            yield* finger("touchMove", [
-              {
-                x: start.x + ((end.x - start.x) * step) / 6,
-                y: start.y + ((end.y - start.y) * step) / 6,
-              },
-            ]);
+            yield* fingerTo({
+              x: start.x + ((end.x - start.x) * step) / 6,
+              y: start.y + ((end.y - start.y) * step) / 6,
+            });
           }
 
           const drawn = yield* attempt("counted what two presses drew", () =>
@@ -1089,10 +1092,8 @@ const openOn = (
             })),
           );
 
-          yield* finger("touchEnd", []);
-          yield* attempt("moved the mouse to the mat", () =>
-            page.mouse.move(end.x, end.y, { steps: 4 }),
-          );
+          yield* lifted;
+          yield* moveTo("moved the mouse to the mat", end, 4);
           yield* lift;
 
           return drawn;
