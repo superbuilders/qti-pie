@@ -291,6 +291,20 @@ const fieldSingleOf = (cell: QtiSingle): Effect.Effect<CellSingle> =>
   );
 
 /**
+ * The single value a cell holds, of the base type its declaration states, read by its tag: what a
+ * reader holds of a base type it knows only as one a cell holds, such as a mark's of its
+ * response's.
+ *
+ * @param base - The declared base type.
+ * @param cell - The cell.
+ * @returns The single; a cell of another base type dies.
+ */
+export const declaredSingleOf = (base: CellBase, cell: QtiSingle): Effect.Effect<CellSingle> =>
+  Effect.flatMap(fieldSingleOf(cell), (value) =>
+    value.base === base ? Effect.succeed(value) : misdeclared(base, cell),
+  );
+
+/**
  * A double's identity image: its IEEE 754 value, `-0` apart from `0` and every NaN one, as the
  * cell's equality holds it. A number's text is the shortest that reads back as it, one text a
  * value.
@@ -553,7 +567,7 @@ export interface ValueRows {
  * @param base - The declared base type.
  * @returns Whether a cell holds it.
  */
-const isCellBase = (base: BaseType): base is CellBase => base !== "file";
+export const isCellBase = (base: BaseType): base is CellBase => base !== "file";
 
 /**
  * How a variable's cells of each cardinality but a record's are read from its rows.

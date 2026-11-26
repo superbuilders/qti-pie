@@ -1,8 +1,8 @@
 /**
  * The latest save of each item session of a sitting, with every value it holds, by its shape
- * (`#ledger/served-values.ts` `ValueRows`): what a reopened item restores, QTI's suspended state
+ * (`#ledger/value-cells.ts` `ValueRows`): what a reopened item restores, QTI's suspended state
  * (§2.2.1), "the candidate's responses are restored correctly" (conformance T-14),
- * `#ledger/served-values.ts` `responsesOfRows` reading it into the responses
+ * `#ledger/served-item.ts` `savedResponsesOf` reading it into the responses
  * `#ledger/served-item.ts` `resumedOf` starts the item from. An application attaches it under its
  * own read of the sitting, so every member's save is part of that read's one statement.
  *

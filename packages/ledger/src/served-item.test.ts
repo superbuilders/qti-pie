@@ -26,12 +26,28 @@
  * @module
  */
 import { assert, describe, it } from "@effect/vitest";
+import { readXml } from "@qti-pie/crust/read.ts";
 import { acceptedItem, configure, noSupports, openAdmitted } from "@qti-pie/plate";
-import type { ItemRecord, Value } from "@qti-pie/plate";
+import { compileItem } from "@qti-pie/processing";
+import type { ItemRecord } from "@qti-pie/plate";
+import { container, isText, nullOf, single } from "@qti-pie/processing/value.ts";
+import type { Text } from "@qti-pie/processing/value.ts";
 import { Effect, Option } from "effect";
-import { reviewOf, reviewShowsOf } from "#ledger/served-item.ts";
-import type { ReviewShows, ServedItem, SessionControl, SessionFacts } from "#ledger/served-item.ts";
-import type { Judged } from "#ledger/served-values.ts";
+import { digestOf } from "#ledger/grading/programs.ts";
+import {
+  judgedOf,
+  recordAfterOf,
+  reviewOf,
+  reviewShowsOf,
+  savedResponsesOf,
+} from "#ledger/served-item.ts";
+import type {
+  Judged,
+  ReviewShows,
+  ServedItem,
+  SessionControl,
+  SessionFacts,
+} from "#ledger/served-item.ts";
 
 /**
  * A question drawn on paper, the chemistry import's `draw` (`@edullm/chemistry-import`'s
@@ -97,11 +113,22 @@ const openAdaptive: SessionFacts = {
   session: { attempts: 0n, closed: false, left: Option.none() },
 };
 
-const identifier = (value: string): Value => ({
-  baseType: "identifier",
-  cardinality: "single",
-  values: [{ baseType: "identifier", value }],
-});
+/**
+ * A text the case writes, of one character or more.
+ *
+ * @param text The text.
+ * @returns It, as processing's `Text`.
+ */
+const textOf = (text: string): Text =>
+  isText(text) ? text : assert.fail("a case's text is empty");
+
+/**
+ * A single identifier value.
+ *
+ * @param value The identifier.
+ * @returns The value.
+ */
+const identifier = (value: string) => single("identifier", textOf(value));
 
 /**
  * The record the database starts the first attempt from, as it returns it: no response yet, the
@@ -112,8 +139,8 @@ const begun: ItemRecord = {
   correct: {},
   defaults: {},
   outcomes: {
-    FEEDBACK: { baseType: "identifier", cardinality: "multiple", values: [] },
-    SCORE: { baseType: "float", cardinality: "single", values: [{ baseType: "float", value: 0 }] },
+    FEEDBACK: nullOf({ base: "identifier", cardinality: "multiple" }),
+    SCORE: single("float", 0),
     completionStatus: identifier("not_attempted"),
   },
   records: {},
@@ -130,11 +157,7 @@ const revealed: ItemRecord = {
   attempt: "submitted",
   outcomes: {
     ...begun.outcomes,
-    FEEDBACK: {
-      baseType: "identifier",
-      cardinality: "multiple",
-      values: [{ baseType: "identifier", value: "model" }],
-    },
+    FEEDBACK: container("multiple", "identifier", [textOf("model")]),
     completionStatus: identifier("incomplete"),
   },
 };
@@ -146,9 +169,7 @@ const revealed: ItemRecord = {
 const judged: Judged = {
   credit: Option.some("partial"),
   marks: {
-    RESPONSE: [
-      { copies: 1n, mark: "right", place: 0, value: { baseType: "identifier", value: "c1" } },
-    ],
+    RESPONSE: [{ copies: 1n, mark: "right", place: 0, value: identifier("c1") }],
   },
 };
 
@@ -157,7 +178,7 @@ const judged: Judged = {
  */
 const answered: ItemRecord = {
   ...revealed,
-  responses: { RESPONSE: { ...identifier("c1"), cardinality: "multiple" } },
+  responses: { RESPONSE: container("multiple", "identifier", [textOf("c1")]) },
 };
 
 /**
@@ -319,6 +340,68 @@ describe("what an item session shows is derived from its control and its state",
           named,
         );
       }
+    }),
+  );
+});
+
+/**
+ * The item compiled as publication compiles it.
+ */
+const compiled = Effect.gen(function* compiled() {
+  const bytes = new TextEncoder().encode(drawn);
+  const document = yield* readXml(bytes);
+  const checked = compileItem(document.root, digestOf(bytes));
+
+  return checked.ok ? checked.value : assert.fail(`the item compiles: ${checked.refusal.detail}`);
+});
+
+describe("an attempt's and a save's rows are read as the item declares them", () => {
+  it.effect("the record after an attempt, its marks and a save's responses", () =>
+    Effect.gen(function* readBack() {
+      const item = yield* compiled;
+      const chose = { count: 1n, value: { tag: "identifier", value: "c1" }, variable: "RESPONSE" };
+      const after = yield* recordAfterOf(revealed, item, {
+        completionStatus: "completed",
+        multiple: [
+          chose,
+          { count: 1n, value: { tag: "identifier", value: "model" }, variable: "FEEDBACK" },
+        ],
+        ordered: [],
+        record: [],
+        single: [{ value: { tag: "float", value: 1 }, variable: "SCORE" }],
+      });
+
+      assert.deepStrictEqual(
+        after,
+        {
+          ...revealed,
+          attempt: "submitted",
+          outcomes: {
+            FEEDBACK: container("multiple", "identifier", [textOf("model")]),
+            SCORE: single("float", 1),
+            completionStatus: identifier("completed"),
+          },
+          records: {},
+          responses: {
+            DRAWN: nullOf({ base: "boolean", cardinality: "single" }),
+            RESPONSE: container("multiple", "identifier", [textOf("c1")]),
+          },
+        },
+        "every declared response and outcome at its row's value, one with none NULL",
+      );
+      assert.deepStrictEqual(
+        yield* judgedOf(item, {
+          credit: [{ kind: "partial" }],
+          marks: [{ ...chose, copies: 1n, mark: "right", place: 0n }],
+        }),
+        judged,
+        "the credit and each mark at its response's declared base type",
+      );
+      assert.deepStrictEqual(
+        yield* savedResponsesOf(item, { multiple: [chose], ordered: [], record: [], single: [] }),
+        { RESPONSE: container("multiple", "identifier", [textOf("c1")]) },
+        "a save's responses, a NULL one no entry",
+      );
     }),
   );
 });
