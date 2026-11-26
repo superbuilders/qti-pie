@@ -23,8 +23,7 @@ import {
 import type { Rule } from "@bjornpagen/grizzle";
 import type { BuiltIn } from "@qti-pie/pantry/grammar/install.ts";
 import type { RefusalCode } from "@qti-pie/processing";
-import { QtiIdentifier, TemplateUri } from "@qti-pie/pantry/qti/limits.ts";
-import { publishedTemplates, urisOf } from "@qti-pie/pantry/qti/templates.ts";
+import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
 import { CreditKind } from "#ledger/credit.ts";
 import { DeclineReason, Feedback, ReplyScore } from "#ledger/evaluations.ts";
 import { DecisionSeed, LearnerId, SittingKey } from "#ledger/keys.ts";
@@ -34,7 +33,6 @@ import { memberControlsOf } from "#ledger/member-controls.ts";
 import type { RegistryLevel } from "#ledger/registry/levels.ts";
 import { QtiFloat, QtiValue } from "#ledger/scalars.ts";
 import { BrowserReading, EndedBy, SittingStanding, sittingTablesOf } from "#ledger/sittings.ts";
-import { templatePackage } from "#ledger/template-package.ts";
 
 /**
  * QTI's built-in `completionStatus` outcome, which no item declares (QTI 3.0 information model,
@@ -1125,58 +1123,6 @@ export const ledgerOf = (qti: RegistryLevel) => {
       "baseType",
     );
 
-  /**
-   * The published response processing templates (spec reading 51, pantry's `publishedTemplates`),
-   * whose rules the SQL grader runs where an item's processing names one and holds no rule of its
-   * own (§4.6.1, §4.6.2), and each one's document as the reference package stores it
-   * (**PublishedTemplateDocument**: `#ledger/template-package.ts`'s package, `<name>.xml`, whose
-   * root is the template's `qti-response-processing`), published as any package is: information
-   * model §4.6.1, "If a template identifier is given it may be used to locate an externally defined
-   * responseProcessing template", and a processor that knows a template "from the template
-   * identifier alone" ignores its `template-location` (§4.6.2).
-   */
-  const PublishedTemplate = closed.ordered("PublishedTemplate", publishedTemplates);
-  const PublishedTemplateDocument = closed.relation(
-    "PublishedTemplateDocument",
-    {
-      package: Package.fields.package,
-      path: Document.fields.path,
-      template: closedId(PublishedTemplate),
-    },
-    ["template"],
-    publishedTemplates.map((template) => ({
-      package: templatePackage,
-      path: `${template}.xml`,
-      template,
-    })),
-  );
-  /**
-   * Each `template` URI that names a published template, by its form: pantry's `urisOf`, each
-   * template's four, under either prefix with or without `.xml`, in the order it gives them.
-   */
-  const TemplateUriForm = closed.ordered("TemplateUriForm", [
-    "purl",
-    "purlXml",
-    "imsglobal",
-    "imsglobalXml",
-  ]);
-  const PublishedTemplateUri = closed.relation(
-    "PublishedTemplateUri",
-    {
-      form: closedId(TemplateUriForm),
-      template: closedId(PublishedTemplate),
-      uri: TemplateUri,
-    },
-    ["template", "form"],
-    publishedTemplates.flatMap((template) =>
-      urisOf([template]).flatMap((uri, at) => {
-        const form = TemplateUriForm.handles[at];
-
-        return form === undefined ? [] : [{ form, template, uri }];
-      }),
-    ),
-  );
-
   return schema.extend(
     [qti],
     "Ledger",
@@ -1196,10 +1142,6 @@ export const ledgerOf = (qti: RegistryLevel) => {
       CompileOutcome,
       CompiledDocument,
       CompileVerdict,
-      PublishedTemplate,
-      PublishedTemplateDocument,
-      TemplateUriForm,
-      PublishedTemplateUri,
       ResponseSnapshot,
       ProcessedAttempt,
       DefaultSubmission,
