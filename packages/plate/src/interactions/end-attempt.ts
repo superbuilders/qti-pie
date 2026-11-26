@@ -39,7 +39,9 @@ import type {
   ModuleInteraction,
   Parsed,
 } from "#plate/interactions/contract.ts";
-import type { Declared, Value } from "#plate/model/values.ts";
+import { single } from "@qti-pie/processing";
+import type { Value } from "@qti-pie/processing";
+import type { Declared } from "#plate/model/values.ts";
 
 /**
  * End Attempt's identifier in the QTI 3.0 conformance list, Appendix A.
@@ -115,11 +117,7 @@ interface EndAttemptPayload {
  * The value the response takes when the attempt ends any way but through the button: a single
  * boolean `false`.
  */
-const notPressed: Value = {
-  baseType: "boolean",
-  cardinality: "single",
-  values: [{ baseType: "boolean", value: false }],
-};
+const notPressed: Value = single("boolean", false);
 
 /**
  * The End Attempt module.

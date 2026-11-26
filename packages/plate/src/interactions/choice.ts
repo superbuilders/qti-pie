@@ -39,7 +39,7 @@ import type {
 } from "#plate/model/item.ts";
 import { shadeOf } from "#plate/interactions/plot-roles.ts";
 import type { ShadeDirection } from "#plate/interactions/plot-roles.ts";
-import { format } from "#plate/model/values.ts";
+import { writeValue } from "#plate/model/lexical.ts";
 import type { Declared } from "#plate/model/values.ts";
 import { presentedOrder } from "#plate/shuffle.ts";
 
@@ -354,7 +354,7 @@ export const choiceModule: InteractionModule<"choice", ChoiceByLevel, ChoicePayl
     orientation: interaction.orientation,
     prompt: interaction.prompt,
     response: interaction.response,
-    restore: kit.shown(interaction.response).map(format),
+    restore: kit.shown(interaction.response).map(writeValue),
   }),
   /**
    * The regions of the Choice's own content, in document order: its Prompt, then each choice's.
