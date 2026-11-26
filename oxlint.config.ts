@@ -1,4 +1,6 @@
 import { builtinModules } from "node:module";
+import { CLOCK_RULES } from "@bjornpagen/testing/oxlint";
+import { TEST_SCOPE, VITEST_CONFIGS } from "@bjornpagen/testing/scope";
 import { defineConfig } from "oxlint";
 import core from "ultracite/oxlint/core";
 import antiSlop from "ultracite/oxlint/anti-slop";
@@ -220,6 +222,14 @@ const reactCompilerRules = {
   "react/void-use-memo": "error",
 } as const;
 
+/**
+ * No timer decides a verdict: the testing library's clock rule holds every module of the tests and
+ * every Vitest configuration, the files its preset holds to it, so no test, hook, layer or wait is
+ * given a finite timeout and no test reads the clock. A hang is a case guard's, judged by its work,
+ * or the gate's progress watch's.
+ */
+const clockFree = Object.freeze({ files: [...TEST_SCOPE, ...VITEST_CONFIGS], rules: CLOCK_RULES });
+
 export default defineConfig({
   extends: [core, antiSlop],
   // A fixture package's JS modules (a PCI's AMD module, its JSON module resolution file) are data a
@@ -239,6 +249,7 @@ export default defineConfig({
     "./tools/lint-plugin.ts",
     "@stylistic/eslint-plugin",
     "./vendor/toolchain/packages/devtools/src/oxlint-plugin.ts",
+    "@bjornpagen/testing/oxlint",
   ],
   // Keep source imports stable when files move: each package maps `#<package>/*` to its `src/` in package.json
   // `imports`, which Node resolves at run time and TypeScript resolves under nodenext.
@@ -681,6 +692,7 @@ export default defineConfig({
       ],
       rules: { "promise/prefer-await-to-then": "off" },
     },
+    clockFree,
   ],
   rules: {
     "@stylistic/padding-line-between-statements": [

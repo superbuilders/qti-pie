@@ -75,7 +75,7 @@
  * @module
  */
 import { assert, layer } from "@effect/vitest";
-import { Context, Duration, Effect, Layer } from "effect";
+import { Context, Effect, Layer } from "effect";
 import { markItem, ringPage } from "#specimen/alpha/mark-objects.ts";
 import type {
   Drawn,
@@ -85,11 +85,6 @@ import type {
   RingPage,
   Start,
 } from "#specimen/alpha/mark-objects.ts";
-
-/**
- * How long a rule may take before vitest fails it bare: a hang guard, never a budget.
- */
-const ruleHang = 300_000;
 
 /**
  * The ring's colour, the drawing guide's ring rule (`#1d6fd1`), as the browser computes it.
@@ -678,25 +673,22 @@ const drawnWhen = Effect.fnUntraced(function* drawnWhen(
   return drawn;
 });
 
-layer(RingLayer, { timeout: Duration.millis(ruleHang) })("the mark-objects PCI", (it) => {
+layer(RingLayer)("the mark-objects PCI", (it) => {
   for (const golden of goldens) {
-    it.effect(
-      `MO0: ${golden.id} shows only its picture before its module runs`,
-      () =>
-        Effect.gen(function* beforeModule() {
-          const page = yield* Ring;
-          const item = yield* Effect.orDie(markItem(golden.id));
-          const { settled, shown } = yield* Effect.orDie(page.beforeModule(item));
+    it.effect(`MO0: ${golden.id} shows only its picture before its module runs`, () =>
+      Effect.gen(function* beforeModule() {
+        const page = yield* Ring;
+        const item = yield* Effect.orDie(markItem(golden.id));
+        const { settled, shown } = yield* Effect.orDie(page.beforeModule(item));
 
-          assert.deepStrictEqual(
-            shown,
-            { elements: ["img"], pictures: 1, text: "" },
-            `${golden.id}'s frame shows its one picture alone while its module loads`,
-          );
-          assert.strictEqual(settled.kind, "ready", `the PCI runs: ${settled.reason ?? ""}`);
-          holdsScreen(golden, yield* Effect.orDie(page.drawn));
-        }),
-      ruleHang,
+        assert.deepStrictEqual(
+          shown,
+          { elements: ["img"], pictures: 1, text: "" },
+          `${golden.id}'s frame shows its one picture alone while its module loads`,
+        );
+        assert.strictEqual(settled.kind, "ready", `the PCI runs: ${settled.reason ?? ""}`);
+        holdsScreen(golden, yield* Effect.orDie(page.drawn));
+      }),
     );
 
     it.effect(
@@ -738,71 +730,67 @@ layer(RingLayer, { timeout: Duration.millis(ruleHang) })("the mark-objects PCI",
             }
           }
         }),
-      ruleHang,
     );
 
-    it.effect(
-      `MO5: ${golden.id} comes back to the response it is bound to, and to a state`,
-      () =>
-        Effect.gen(function* comingBack() {
-          const page = yield* Ring;
-          const item = yield* Effect.orDie(markItem(golden.id));
-          const first = new Set(Array.from({ length: golden.correct }, (_unused, index) => index));
+    it.effect(`MO5: ${golden.id} comes back to the response it is bound to, and to a state`, () =>
+      Effect.gen(function* comingBack() {
+        const page = yield* Ring;
+        const item = yield* Effect.orDie(markItem(golden.id));
+        const first = new Set(Array.from({ length: golden.correct }, (_unused, index) => index));
 
-          yield* started(page, item, { boundTo: responseOf(golden.correct) });
-          holdsRings(golden, yield* Effect.orDie(page.drawn), first);
-          yield* Effect.orDie(page.tap([golden.correct - 1]));
-          assert.deepStrictEqual(
-            (yield* finished(page)).response,
-            responseOf(golden.correct - 1),
-            `${golden.id}: bound to ${String(golden.correct)}, one ring taken away`,
-          );
+        yield* started(page, item, { boundTo: responseOf(golden.correct) });
+        holdsRings(golden, yield* Effect.orDie(page.drawn), first);
+        yield* Effect.orDie(page.tap([golden.correct - 1]));
+        assert.deepStrictEqual(
+          (yield* finished(page)).response,
+          responseOf(golden.correct - 1),
+          `${golden.id}: bound to ${String(golden.correct)}, one ring taken away`,
+        );
 
-          yield* started(page, item, { boundTo: responseOf() });
-          holdsRings(golden, yield* Effect.orDie(page.drawn), new Set());
-          assert.deepStrictEqual((yield* finished(page)).response, responseOf());
+        yield* started(page, item, { boundTo: responseOf() });
+        holdsRings(golden, yield* Effect.orDie(page.drawn), new Set());
+        assert.deepStrictEqual((yield* finished(page)).response, responseOf());
 
-          yield* started(page, item, { boundTo: { base: { integer: 0 } } });
-          holdsRings(golden, yield* Effect.orDie(page.drawn), new Set());
-          assert.deepStrictEqual(
-            (yield* finished(page)).response,
-            responseOf(),
-            `${golden.id}: bound to the integer 0, none ringed, and NULL given back`,
-          );
+        yield* started(page, item, { boundTo: { base: { integer: 0 } } });
+        holdsRings(golden, yield* Effect.orDie(page.drawn), new Set());
+        assert.deepStrictEqual(
+          (yield* finished(page)).response,
+          responseOf(),
+          `${golden.id}: bound to the integer 0, none ringed, and NULL given back`,
+        );
 
-          const state = { ringed: [1, golden.count - 1] };
+        const state = { ringed: [1, golden.count - 1] };
 
-          yield* started(page, item, {
-            boundTo: responseOf(golden.correct),
-            state: JSON.stringify(state),
-          });
-          holdsRings(golden, yield* Effect.orDie(page.drawn), new Set(state.ringed));
+        yield* started(page, item, {
+          boundTo: responseOf(golden.correct),
+          state: JSON.stringify(state),
+        });
+        holdsRings(golden, yield* Effect.orDie(page.drawn), new Set(state.ringed));
 
-          const restored = yield* finished(page);
+        const restored = yield* finished(page);
 
-          assert.isUndefined(restored.changed, `${golden.id}: a restored state relays no change`);
-          assert.deepStrictEqual(
-            restored.response,
-            responseOf(state.ringed.length),
-            `${golden.id}: a state's objects ringed exactly`,
-          );
+        assert.isUndefined(restored.changed, `${golden.id}: a restored state relays no change`);
+        assert.deepStrictEqual(
+          restored.response,
+          responseOf(state.ringed.length),
+          `${golden.id}: a state's objects ringed exactly`,
+        );
 
-          const chosen = [golden.count - 1, 0];
+        const chosen = [golden.count - 1, 0];
 
-          yield* started(page, item, {});
-          yield* Effect.orDie(page.tap(chosen));
+        yield* started(page, item, {});
+        yield* Effect.orDie(page.tap(chosen));
 
-          const left = yield* finished(page);
+        const left = yield* finished(page);
 
-          yield* started(page, item, { boundTo: left.response, state: left.state });
-          holdsRings(golden, yield* Effect.orDie(page.drawn), new Set(chosen));
-          assert.deepStrictEqual(
-            (yield* finished(page)).response,
-            left.response,
-            `${golden.id}: handed back the state it completed with, the very objects come back`,
-          );
-        }),
-      ruleHang,
+        yield* started(page, item, { boundTo: left.response, state: left.state });
+        holdsRings(golden, yield* Effect.orDie(page.drawn), new Set(chosen));
+        assert.deepStrictEqual(
+          (yield* finished(page)).response,
+          left.response,
+          `${golden.id}: handed back the state it completed with, the very objects come back`,
+        );
+      }),
     );
   }
 
@@ -951,7 +939,6 @@ layer(RingLayer, { timeout: Duration.millis(ruleHang) })("the mark-objects PCI",
           "the data-* attributes QTI's schema declares on the element are passed over",
         );
       }),
-    ruleHang,
   );
 
   it.effect(
@@ -1010,7 +997,6 @@ layer(RingLayer, { timeout: Duration.millis(ruleHang) })("the mark-objects PCI",
           "once completed, the frame relays nothing",
         );
       }),
-    ruleHang,
   );
 
   it.effect(
@@ -1037,7 +1023,6 @@ layer(RingLayer, { timeout: Duration.millis(ruleHang) })("the mark-objects PCI",
         assert.deepStrictEqual(response, responseOf(1), "the keyboard's rings are the response");
         assert.deepStrictEqual(changed, responseOf(1), "each key's change is relayed");
       }),
-    ruleHang,
   );
 
   it.effect(
@@ -1079,7 +1064,6 @@ layer(RingLayer, { timeout: Duration.millis(ruleHang) })("the mark-objects PCI",
         yield* drawnWhen(page, (drawn) => sidesOf(drawn).every((each) => each > 59));
         holdsScreen(golden, yield* Effect.orDie(page.drawn));
       }),
-    ruleHang,
   );
 
   it.effect(
@@ -1156,7 +1140,6 @@ layer(RingLayer, { timeout: Duration.millis(ruleHang) })("the mark-objects PCI",
           );
         }
       }),
-    ruleHang,
   );
   it.effect(
     "MO11: a swipe from an object rings nothing and takes the page nowhere: the set and every object take every touch",
@@ -1218,6 +1201,5 @@ layer(RingLayer, { timeout: Duration.millis(ruleHang) })("the mark-objects PCI",
           );
         }
       }),
-    ruleHang,
   );
 });
