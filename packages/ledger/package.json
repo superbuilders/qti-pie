@@ -22,13 +22,14 @@
   },
   "dependencies": {
     "@bjornpagen/grizzle": "workspace:*",
+    "@bjornpagen/grizzle-text": "workspace:*",
     "@qti-pie/pantry": "workspace:*",
     "@qti-pie/plate": "workspace:*",
+    "@qti-pie/processing": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
     "@bjornpagen/devtools": "workspace:*",
-    "@bjornpagen/grizzle-text": "workspace:*",
     "@bjornpagen/testing": "workspace:*",
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",

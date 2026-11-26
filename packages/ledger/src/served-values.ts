@@ -31,12 +31,13 @@
  *
  * @module
  */
-import { Sha256 } from "@bjornpagen/grizzle";
+import { compareCodePoints } from "@bjornpagen/grizzle-text/text";
 import type { ItemRecord, RecordValue, Responses, ResponseValue, Value } from "@qti-pie/plate";
 import type { AnswerMark, Credit, PartMark } from "@qti-pie/plate/ui/props";
 import { Effect, Match, Option, Order, Schema } from "effect";
 import { QtiInteger } from "#ledger/scalars.ts";
 import type { QtiSingle } from "#ledger/scalars.ts";
+import { identityOf } from "#ledger/value-cells.ts";
 
 /**
  * One value of a QTI value, plate's: its base type and what it holds.
@@ -88,7 +89,7 @@ const cellOf = (variable: string, single: Single): Effect.Effect<QtiSingle> => {
       const [first, second] = single.value;
 
       return Effect.succeed(
-        first <= second
+        compareCodePoints(first, second) <= 0
           ? { greatest: second, least: first, tag: "pair" }
           : { greatest: first, least: second, tag: "pair" },
       );
@@ -137,49 +138,6 @@ const singleOf = (variable: string, cell: QtiSingle): Effect.Effect<Single> =>
       string: ({ value }) => Effect.succeed<Single>({ baseType: "string", value }),
       uri: ({ value }) => Effect.succeed<Single>({ baseType: "uri", value }),
     }),
-  );
-
-/**
- * A double's identity image: its IEEE 754 value, `-0` apart from `0` and every NaN one, as the
- * cell's equality holds it. A number's text is the shortest that reads back as it, one text a
- * value.
- *
- * @param x The double.
- * @returns Its image.
- */
-const doubleImage = (x: number): string => {
-  if (Number.isNaN(x)) {
-    return "NaN";
-  }
-
-  return Object.is(x, -0) ? "-0" : String(x);
-};
-
-/**
- * A cell's identity, as a text one exactly where the cell's equality holds two cells one: its tag
- * and each of its fields, a double by {@link doubleImage}, so the distinct values of a multiple are
- * the ledger's.
- *
- * @param cell The cell.
- * @returns Its identity.
- */
-const identityOf = (cell: QtiSingle): string =>
-  JSON.stringify(
-    Match.value(cell).pipe(
-      Match.discriminatorsExhaustive("tag")({
-        boolean: ({ tag, value }) => [tag, value],
-        directedPair: ({ source, tag, target }) => [tag, source, target],
-        duration: ({ tag, value }) => [tag, doubleImage(value)],
-        file: ({ digest, name, tag, type }) => [tag, Sha256.toHex(digest), name, type],
-        float: ({ tag, value }) => [tag, doubleImage(value)],
-        identifier: ({ tag, value }) => [tag, value],
-        integer: ({ tag, value }) => [tag, String(value)],
-        pair: ({ greatest, least, tag }) => [tag, least, greatest],
-        point: ({ tag, x, y }) => [tag, String(x), String(y)],
-        string: ({ tag, value }) => [tag, value],
-        uri: ({ tag, value }) => [tag, value],
-      }),
-    ),
   );
 
 /**

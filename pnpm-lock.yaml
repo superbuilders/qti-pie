@@ -204,12 +204,18 @@ importers:
       '@bjornpagen/grizzle':
         specifier: workspace:*
         version: link:../../vendor/grizzle/packages/grizzle
+      '@bjornpagen/grizzle-text':
+        specifier: workspace:*
+        version: link:../../vendor/grizzle/packages/text
       '@qti-pie/pantry':
         specifier: workspace:*
         version: link:../pantry
       '@qti-pie/plate':
         specifier: workspace:*
         version: link:../plate
+      '@qti-pie/processing':
+        specifier: workspace:*
+        version: link:../processing
       effect:
         specifier: 'catalog:'
         version: 4.1.4
@@ -217,9 +223,6 @@ importers:
       '@bjornpagen/devtools':
         specifier: workspace:*
         version: link:../../vendor/toolchain/packages/devtools
-      '@bjornpagen/grizzle-text':
-        specifier: workspace:*
-        version: link:../../vendor/grizzle/packages/text
       '@bjornpagen/testing':
         specifier: workspace:*
         version: link:../../vendor/toolchain/packages/testing
