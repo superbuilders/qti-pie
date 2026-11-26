@@ -2949,6 +2949,11 @@
 					"__math_rank_step_check_e_1_derived_uujvhsldw4"
 				]
 			},
+			"max_attempts": {
+				"__max_attempts_key_package_path_scope_y3ptb6lbpk": [
+					"__max_attempts_key_package_path_scope_r7eub4fonx"
+				]
+			},
 			"media": {
 				"__media_pk_scp4yymok4": [
 					"__media_pk_package_path_2zionaz4ix"
@@ -4522,6 +4527,11 @@
 			"selection_without_replacement": {
 				"__rule_selection_without_replacement_in_bounded_65a3irw7qc": [
 					"__selection_without_replacement_in_bounded_selection_p2dvfmcw33"
+				]
+			},
+			"session_control": {
+				"__session_control_key_package_path_scope_setting_szrzgzfzys": [
+					"__session_control_key_package_path_scope_setting_7zfxvhjz3j"
 				]
 			},
 			"set_cardinality": {
@@ -26058,7 +26068,33 @@
 					"relation": "MathRankStep"
 				},
 				"max_attempts": {
-					"indexes": {},
+					"indexes": {
+						"__max_attempts_key_package_path_scope_y3ptb6lbpk": {
+							"columns": [
+								{
+									"direction": "asc",
+									"field": "package",
+									"kind": "field"
+								},
+								{
+									"direction": "asc",
+									"field": "path",
+									"kind": "field"
+								},
+								{
+									"direction": "asc",
+									"field": "scope",
+									"kind": "field"
+								}
+							],
+							"reasons": [
+								{
+									"kind": "law",
+									"law": "__max_attempts_key_package_path_scope_r7eub4fonx"
+								}
+							]
+						}
+					},
 					"relation": "MaxAttempts"
 				},
 				"max_time": {
@@ -26474,7 +26510,38 @@
 					"relation": "SelectionWithoutReplacement"
 				},
 				"session_control": {
-					"indexes": {},
+					"indexes": {
+						"__session_control_key_package_path_scope_setting_szrzgzfzys": {
+							"columns": [
+								{
+									"direction": "asc",
+									"field": "package",
+									"kind": "field"
+								},
+								{
+									"direction": "asc",
+									"field": "path",
+									"kind": "field"
+								},
+								{
+									"direction": "asc",
+									"field": "scope",
+									"kind": "field"
+								},
+								{
+									"direction": "asc",
+									"field": "setting",
+									"kind": "field"
+								}
+							],
+							"reasons": [
+								{
+									"kind": "law",
+									"law": "__session_control_key_package_path_scope_setting_7zfxvhjz3j"
+								}
+							]
+						}
+					},
 					"relation": "SessionControl"
 				},
 				"set_cardinality": {
@@ -27124,8 +27191,8 @@
 			"fa90810d9401bf0a81bfec203c004cd0f8847433ed32c3733b3f55991eea413d": "3cd53cc0df2c42f1b44a53e1d672bc47fed1067e25cfaf7059cdd1021552f469"
 		}
 	},
-	"fingerprint": "5273e693318e7a062ed2b9774ecf409b9e35be1932a18156a5987c3dff196e57",
-	"format": "8:4d7c4da6903041ba40c14f83a028f6c915ecfe05487792fee02b89c2ce209ab4",
+	"fingerprint": "dac82b01611acace0bdc2f43a602d805d3c1ed6869f5aff1ac7b0f4b44dc7c22",
+	"format": "8:e609802332c892bd42d9b49a1430f9f97b034cf09f8e29c98170a3017533cc33",
 	"levels": [
 		{
 			"fingerprint": "97c4a736dc18cab99e0346254d956ce8a77d2347cd6c9ea38eb324bf9a3ef319",
@@ -27629,7 +27696,7 @@
 			"schema": "qti_views"
 		},
 		{
-			"fingerprint": "3a1f8abdf9be6e3a80aae44a0ba0fa94bcb490111aad4b80f0d8a5148cf2252d",
+			"fingerprint": "8e676f46ae6d86f760d21f2ba52e7af7fe730b813c680aebbb8a4b59d60aced8",
 			"laws": [
 				{"described":{"entry":{"kind":"declared","name":"DocumentId key","source":"XML Schema Part 1, Validation Rule: Validation Root (the ID/IDREF table): no id's [binding] has more than one member, an attribute's binding its element, an ID-typed element text's its parent (§3.15.5; reading 101; identity.ts IdBinding); reading 14; reading 74: a context declaration's identifier, a UniqueIdentifier (https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_ContextDeclaration.Attr_identifier, §5.34.1), is one of the document's IDs, though the 3.0.1 XSD types it an IdentifierDType; and IMS Content Packaging 1.2: the manifest's and its resources' identifiers, xs:IDs of imsmanifest.xml (imsqtiv3p0p1_imscpv1p2_v1p0.xsd lines 272 and 346), are one ID space, so a resource of its manifest's identifier is a second member of that binding"},"kind":"key","side":{"relation":"AnchoredId","selection":{"conjuncts":[]},"terms":[{"field":"package","kind":"field"},{"field":"assembly","kind":"field"},{"field":"anchor","kind":"field"},{"field":"idDigest","kind":"field"}]}},"law":"__anchored_id_key_package_assembly_anchor_id_digest_5ksp7mxkzx"},
 				{"described":{"entry":{"kind":"declared","name":"Test name key","source":"reading 86: https://www.imsglobal.org/spec/qti/v3p0/info#RootCharacteristic_AssessmentSection.Attr_identifier (§4.2.1: 'The identifier of the section or item reference must be unique within the test and must not be the identifier of any testPart'), §5.159.1 and §7.5.3 ('A test may refer to the same section multiple times within a test. Note however that each reference must have a unique identifier'), read over the assembled test (reading 5): the test document and every document its section refs and includes place; a section document placed twice is one document and names nothing twice: no two written test parts, sections, section refs or item refs of one test's assembly share an identifier (overlay-queries/tests.ts AssembledName)"},"kind":"key","side":{"relation":"AnchoredName","selection":{"conjuncts":[]},"terms":[{"field":"package","kind":"field"},{"field":"assembly","kind":"field"},{"field":"anchor","kind":"field"},{"field":"identifier","kind":"field"}]}},"law":"__anchored_name_key_package_assembly_anchor_l25sk7zs37"},
@@ -27749,6 +27816,7 @@
 				{"described":{"entry":{"kind":"declared","name":"Arity","source":"https://www.imsglobal.org/spec/qti/v3p0/info#Abstract_ExpressionGroup (§6.9, ExpressionGroup: each operator's attribute is of a container class whose logic attribute's multiplicity is its sub-expression count, §5.83.1 Logic0toMany '[0.. unbounded]', §5.84.1 Logic1toMany and §5.94.1 NumericLogic1toMany '[1.. unbounded]', §5.85.1 LogicPair '[2]' and §5.86.1 LogicSingle '[1]', or of its own class, whose logic attribute states its count, as §5.113.2 Repeat's '[1.. unbounded]' with §5.113's 'The repeat operator takes one or more sub-expressions', over §6.9.49's '0 or more'; a leaf class's children row reads 'There are no children.'; as §6.9.21, https://www.imsglobal.org/spec/qti/v3p0/info#AbstractAttribute_ExpressionGroup_qti-match, 'The match operator takes two sub-expressions') (expression.ts OperatorArity); reading 21; and reading 242, https://www.imsglobal.org/spec/qti/v3p0/info#Data_MathOperator (§5.91, MathOperator: 'The trigonometric functions, sin, cos and tan, take one argument in radians ... Other functions take one numerical argument. Further functions might take more than one numerical argument, e.g. atan2 (two argument arc tan)'; §8.25, MathOperatorNameEnum: 'atan2 - the 2-argument inverse trigonometric tangent obtained from the two arguments', every other token a function of 'the argument'): a math operator named atan2 holds exactly two sub-expressions and one of any other name exactly one (overlay-queries/expression.ts MathOperand, BinaryMathOperator)"},"kind":"check","name":"Arity","relation":"MathOperand"},"law":"__math_operand_check_arity_kpqxciys3l"},
 				{"described":{"entry":{"kind":"declared","name":"E1 derived","source":"fin.md §17, E1: the fields closed relations determine, and the string value (folds.ts)"},"from":{"relation":"MathRankNode","selection":{"conjuncts":[{"kind":"compare","left":{"field":"kind","kind":"field"},"op":"ne","right":{"kind":"literal","value":"m:math"}},{"kind":"compare","left":{"field":"parent","kind":"field"},"op":"ne","right":{"field":"start","kind":"field"}}]},"terms":[{"field":"package","kind":"field"},{"field":"path","kind":"field"},{"field":"parent","kind":"field"}]},"kind":"contained","to":{"relation":"MathRank","selection":{"conjuncts":[]},"terms":[{"field":"package","kind":"field"},{"field":"path","kind":"field"},{"field":"start","kind":"field"}]}},"law":"__math_rank_node_in_math_rank_aslq5dh6au"},
 				{"described":{"entry":{"kind":"declared","name":"E1 derived","source":"fin.md §17, E1: the fields closed relations determine, and the string value (folds.ts)"},"kind":"check","name":"E1_derived","relation":"MathRankStep"},"law":"__math_rank_step_check_e_1_derived_uujvhsldw4"},
+				{"described":{"entry":{"kind":"declared","name":"Session control key","source":"https://www.imsglobal.org/spec/qti/v3p0/info#Derived_ItemSessionControl (§7.19, ItemSessionControl: 'This class represents the parameters used to control the allowable states of each item session') and the ASI XSD's content models of qti-assessment-item-ref, qti-assessment-section and qti-test-part, each holding qti-item-session-control at most once (minOccurs 0, maxOccurs 1), with XML 1.0's Unique Att Spec (an attribute name appears at most once in a start-tag): a scope states at most one max-attempts and at most one value of each boolean setting, so a member's setting in force is the one row its nearest stating scope holds (overlay-queries/tests.ts MaxAttempts and SessionControl, each keyed by its scope)"},"kind":"key","side":{"relation":"MaxAttempts","selection":{"conjuncts":[]},"terms":[{"field":"package","kind":"field"},{"field":"path","kind":"field"},{"field":"scope","kind":"field"}]}},"law":"__max_attempts_key_package_path_scope_r7eub4fonx"},
 				{"described":{"entry":{"kind":"declared","name":"Choice bounds","source":"reading 76: https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_ChoiceInteraction.Attr_min-choices (§5.30.3: 'min-choices must be less than or equal to the limit imposed by max-choices'; §5.30.2: 'If max-choices is 0 then there is no restriction'), the same sentence for min-associations (§5.8.3, §5.57.2, §5.59.1, §5.60.1, §5.89.3), match-min (§5.7.9, §5.56.6, §5.58.6, §5.131.7), min-choices (§5.66.2, §5.68.1, §5.107.2, §5.128.1) and min-strings (§5.48.7, with reading 53's 0); reading 18: https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_OrderInteraction.Attr_max-choices (§5.97.3, and §5.61.2 of the graphic order interaction: 'Used in conjunction with min-choices, if specified, max-choices must be greater than or equal to min-choices and must not exceed the number of choices available'; §5.97.2, §5.61.1: min-choices 'must not exceed the number of choices available. If unspecified, all of the choices must be ordered and max-choices is ignored'), with no 0 exemption, read only where min-choices is written (references.ts ChoiceBound's counted zero and ChoiceCount); the media interaction's plays by reading 9, the Schematron's rule 13Ba read by intent, max-plays 0 no limit (§5.92.3)"},"kind":"check","name":"Choice_bounds","relation":"MostChoiceBound"},"law":"__most_choice_bound_check_choice_bounds_bkqond26pd"},
 				{"described":{"entry":{"kind":"declared","name":"E1 derived","source":"fin.md §17, E1: the fields closed relations determine, and the string value (folds.ts)"},"kind":"check","name":"E1_derived","relation":"MostCountNode"},"law":"__most_count_node_check_e_1_derived_mtu2nzm246"},
 				{"described":{"entry":{"kind":"declared","name":"E1 derived","source":"fin.md §17, E1: the fields closed relations determine, and the string value (folds.ts)"},"from":{"relation":"MostCountNode","selection":{"conjuncts":[{"kind":"compare","left":{"field":"maxWritten","kind":"field"},"op":"eq","right":{"kind":"literal","value":true}}]},"terms":[{"field":"package","kind":"field"},{"field":"path","kind":"field"},{"field":"start","kind":"field"},{"field":"maxName","kind":"field"},{"field":"most","kind":"field"}]},"kind":"contained","to":{"relation":"InteractionAttribute","selection":{"conjuncts":[{"arg":{"field":"kind","kind":"field"},"kind":"in","values":["qti-associable-hotspot","qti-associate-interaction","qti-choice-interaction","qti-extended-text-interaction","qti-gap-img","qti-gap-match-interaction","qti-gap-text","qti-graphic-associate-interaction","qti-graphic-gap-match-interaction","qti-graphic-order-interaction","qti-hotspot-interaction","qti-hottext-interaction","qti-match-interaction","qti-media-interaction","qti-order-interaction","qti-position-object-interaction","qti-select-point-interaction","qti-simple-associable-choice"]},{"arg":{"field":"name","kind":"field"},"kind":"in","values":["match-max","max-associations","max-choices","max-plays","max-strings"]},{"args":[{"field":"value","kind":"field"},{"kind":"literal","value":{"pattern":"5c9151c4e7e65fb8eb6a78468f4f1ac0a2aabe15b78b4265f0d3a3d9dede18b9","spelling":"^(?:[^-]|-0+$)"}}],"fn":"matches","kind":"compute"},{"args":[{"field":"value","kind":"field"},{"kind":"literal","value":{"pattern":"7340417c049b8caba4cdc443c0a5a8c4b06b93ed6e1a6c08bfc55f6d4f36f88d","spelling":"^(?:\\+?0*(?:0|[1-9][0-9]{0,17}|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6]|9223372036854775807)|-0*(?:0|[1-9][0-9]{0,17}|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-7]|9223372036854775808))$"}}],"fn":"matches","kind":"compute"}]},"terms":[{"field":"package","kind":"field"},{"field":"path","kind":"field"},{"field":"start","kind":"field"},{"field":"name","kind":"field"},{"field":"value","kind":"field"}]}},"law":"__most_count_node_in_interaction_attribute_erpwp7fogb"},
@@ -27862,6 +27930,7 @@
 				{"described":{"entry":{"kind":"declared","name":"E1 derived","source":"fin.md §17, E1: the fields closed relations determine, and the string value (folds.ts)"},"from":{"relation":"ScopeNode","selection":{"conjuncts":[{"kind":"compare","left":{"field":"kind","kind":"field"},"op":"ne","right":{"kind":"literal","value":"m:mtd"}}]},"terms":[{"field":"package","kind":"field"},{"field":"path","kind":"field"},{"field":"parent","kind":"field"},{"field":"cell","kind":"field"},{"field":"received","kind":"field"},{"field":"inherited","kind":"field"}]},"kind":"contained","to":{"relation":"MathAlignScope","selection":{"conjuncts":[]},"terms":[{"field":"package","kind":"field"},{"field":"path","kind":"field"},{"field":"start","kind":"field"},{"field":"cell","kind":"field"},{"field":"passes","kind":"field"},{"field":"own","kind":"field"}]}},"law":"__scope_node_in_math_align_scope_dwyww4flqi"},
 				{"described":{"entry":{"kind":"declared","name":"E1 derived","source":"fin.md §17, E1: the fields closed relations determine, and the string value (folds.ts)"},"kind":"check","name":"E1_derived","relation":"ScopedDir"},"law":"__scoped_dir_check_e_1_derived_rfz3k4pkf2"},
 				{"described":{"entry":{"kind":"declared","name":"Selection bound","source":"reading 79: https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_Selection.Attr_select (§5.129.1: 'Sub-sections always count as 1, regardless of how many child elements they have and whether or not they are visible. The number of children to select may exceed the number of child elements defined only if with-replacement is true'): a section whose selection does not draw with replacement selects at most its parts, each item ref, section, section ref or include counted once (overlay-queries/tests.ts SelectionWithoutReplacement)"},"from":{"relation":"SelectionWithoutReplacement","selection":{"conjuncts":[]},"terms":[{"field":"package","kind":"field"},{"field":"path","kind":"field"},{"field":"section","kind":"field"}]},"kind":"contained","to":{"relation":"BoundedSelection","selection":{"conjuncts":[]},"terms":[{"field":"package","kind":"field"},{"field":"path","kind":"field"},{"field":"section","kind":"field"}]}},"law":"__selection_without_replacement_in_bounded_selection_p2dvfmcw33"},
+				{"described":{"entry":{"kind":"declared","name":"Session control key","source":"https://www.imsglobal.org/spec/qti/v3p0/info#Derived_ItemSessionControl (§7.19, ItemSessionControl: 'This class represents the parameters used to control the allowable states of each item session') and the ASI XSD's content models of qti-assessment-item-ref, qti-assessment-section and qti-test-part, each holding qti-item-session-control at most once (minOccurs 0, maxOccurs 1), with XML 1.0's Unique Att Spec (an attribute name appears at most once in a start-tag): a scope states at most one max-attempts and at most one value of each boolean setting, so a member's setting in force is the one row its nearest stating scope holds (overlay-queries/tests.ts MaxAttempts and SessionControl, each keyed by its scope)"},"kind":"key","side":{"relation":"SessionControl","selection":{"conjuncts":[]},"terms":[{"field":"package","kind":"field"},{"field":"path","kind":"field"},{"field":"scope","kind":"field"},{"field":"setting","kind":"field"}]}},"law":"__session_control_key_package_path_scope_setting_7zfxvhjz3j"},
 				{"described":{"entry":{"kind":"declared","name":"Value cardinality","source":"https://www.imsglobal.org/spec/qti/v3p0/info#Enumerated_CardinalityEnum (§8.17, CardinalityEnum: single 'a single value'; record 'a set of independent values each identified by its own identifier and having its own base-type') and https://www.imsglobal.org/spec/qti/v3p0/info#Derived_Value (§7.46.1, §7.46.2: field-identifier and base-type are 'only used for' a value that forms part of a record): a single variable's default or correct value holds one qti-value, and every value of a record's default or correct value is a field, with its field-identifier and base-type both (§8.16, record: 'a set of independent values each identified by its own identifier and having its own base-type'); a value of any other variable may write either attribute, which names and types nothing there (§7.46: 'The base-type is defined by the 'base-type' attribute of the declaration except in the case of variables with record cardinality'), so none is refused for it (overlay-queries/declaration.ts RecordSetValue)"},"kind":"check","name":"Value_cardinality","relation":"SetCardinality"},"law":"__set_cardinality_check_value_cardinality_dj4pq6y3h2"},
 				{"described":{"entry":{"kind":"declared","name":"Record field key","source":"https://www.imsglobal.org/spec/qti/v3p0/info#Enumerated_CardinalityEnum (§8.17, CardinalityEnum, record: 'a special container that contains a set of independent values each identified by its own identifier and having its own base-type'): no two fields of one record value share a field-identifier, compared collapsed"},"kind":"key","side":{"relation":"SetFieldName","selection":{"conjuncts":[]},"terms":[{"field":"package","kind":"field"},{"field":"path","kind":"field"},{"field":"set","kind":"field"},{"field":"identifier","kind":"field"}]}},"law":"__set_field_name_key_package_path_set_identifier_upbneb53h5"},
 				{"described":{"entry":{"kind":"declared","name":"E1 derived","source":"fin.md §17, E1: the fields closed relations determine, and the string value (folds.ts)"},"from":{"relation":"ShareFragment","selection":{"conjuncts":[]},"terms":[{"field":"package","kind":"field"},{"field":"path","kind":"field"},{"field":"start","kind":"field"}]},"kind":"contained","to":{"relation":"ShareSource","selection":{"conjuncts":[]},"terms":[{"field":"package","kind":"field"},{"field":"path","kind":"field"},{"field":"start","kind":"field"}]}},"law":"__share_fragment_in_share_source_xnpoyidd3m"},

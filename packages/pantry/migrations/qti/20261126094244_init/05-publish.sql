@@ -4297,6 +4297,8 @@ COMMENT ON INDEX "qti_queries"."__known_operand_base_key_package_assembly_instan
 
 COMMENT ON INDEX "qti_queries"."__known_operand_cardinality_key_package_assembly_cwegbcqnc3" IS 'key KnownOperandCardinality(package, assembly, instance, path, operator)';
 
+COMMENT ON INDEX "qti_queries"."__max_attempts_key_package_path_scope_y3ptb6lbpk" IS 'key MaxAttempts(package, path, scope)';
+
 COMMENT ON INDEX "qti_queries"."__most_one_argument_key_package_path_apply_4kx4kzif6g" IS 'key MostOneArgument(package, path, apply)';
 
 COMMENT ON INDEX "qti_queries"."__most_two_argument_pair_key_package_path_apply_hwcxt7n3hr" IS 'key MostTwoArgumentPair(package, path, apply)';
@@ -4304,6 +4306,8 @@ COMMENT ON INDEX "qti_queries"."__most_two_argument_pair_key_package_path_apply_
 COMMENT ON INDEX "qti_queries"."__placed_choice_space_name_key_package_assembly_mvkk3vga2a" IS 'key PlacedChoiceSpaceName(package, assembly, identifier)';
 
 COMMENT ON INDEX "qti_queries"."__placed_single_response_gap_key_package_assembly_gpbmkjxrmh" IS 'key PlacedSingleResponseGap(package, assembly, instance, start)';
+
+COMMENT ON INDEX "qti_queries"."__session_control_key_package_path_scope_setting_szrzgzfzys" IS 'key SessionControl(package, path, scope, setting)';
 
 COMMENT ON INDEX "qti_queries"."__set_field_name_key_package_path_set_identifier_t6ccnb7lt6" IS 'key SetFieldName(package, path, set, identifier)';
 

@@ -4646,6 +4646,8 @@ CREATE UNIQUE INDEX "__known_operand_base_key_package_assembly_instance_vl6osrfg
 
 CREATE UNIQUE INDEX "__known_operand_cardinality_key_package_assembly_cwegbcqnc3" ON "qti_queries"."known_operand_cardinality" USING btree ("package", "assembly", "instance", "path", "operator");
 
+CREATE UNIQUE INDEX "__max_attempts_key_package_path_scope_y3ptb6lbpk" ON "qti_queries"."max_attempts" USING btree ("package", "path", "scope");
+
 CREATE UNIQUE INDEX "__most_one_argument_key_package_path_apply_4kx4kzif6g" ON "qti_queries"."most_one_argument" USING btree ("package", "path", "apply");
 
 CREATE UNIQUE INDEX "__most_two_argument_pair_key_package_path_apply_hwcxt7n3hr" ON "qti_queries"."most_two_argument_pair" USING btree ("package", "path", "apply");
@@ -4653,6 +4655,8 @@ CREATE UNIQUE INDEX "__most_two_argument_pair_key_package_path_apply_hwcxt7n3hr"
 CREATE UNIQUE INDEX "__placed_choice_space_name_key_package_assembly_mvkk3vga2a" ON "qti_queries"."placed_choice_space_name" USING btree ("package", "assembly", "identifier");
 
 CREATE UNIQUE INDEX "__placed_single_response_gap_key_package_assembly_gpbmkjxrmh" ON "qti_queries"."placed_single_response_gap" USING btree ("package", "assembly", "instance", "start");
+
+CREATE UNIQUE INDEX "__session_control_key_package_path_scope_setting_szrzgzfzys" ON "qti_queries"."session_control" USING btree ("package", "path", "scope", "setting");
 
 CREATE UNIQUE INDEX "__set_field_name_key_package_path_set_identifier_t6ccnb7lt6" ON "qti_queries"."set_field_name" USING btree ("package", "path", "set", "identifier");
 
