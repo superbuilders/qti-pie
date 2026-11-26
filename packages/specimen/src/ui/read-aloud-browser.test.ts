@@ -83,10 +83,8 @@
  * - RB26, a page's own voice: two pages one copy of plate serves, the page and a frame it renders an
  *   item into, each have a voice of their own, held in each page, never in plate's module: a press
  *   in one stops nothing of the other's, and a host's media that starts in the frame stops the
- *   frame's recording and nothing of the page's. The frame's press is made as a script makes it, a
- *   click of the page's realm on the frame's button: UI SDK reads an event's kind by the page's own
- *   constructors, so a pointer's click of the frame's realm reads to it as one it does not list,
- *   which tells nothing of the voice.
+ *   frame's recording and nothing of the page's. The frame's press is a child's, Playwright's click
+ *   on the frame's button, an event of the frame's own realm.
  * - RB27, a Media that cannot play: a Media whose recording fails ends at rest, its control its Play
  *   again, nothing counted, nothing sounding, and the child is told beside the control
  *   (`mediaFailed`). The rule waits on the failure, which comes right page or broken, never on the
@@ -1570,9 +1568,7 @@ layer(PagesLayer, { excludeTestServices: true })("read-aloud in Chrome", (it) =>
 
             const inPage = yield* soundsNow(page, "a pressed in the page", recording.a);
 
-            yield* page.inPage(
-              `[...(document.querySelector('iframe[data-frame="i2"]')?.contentDocument?.querySelectorAll('section[data-show="i2"] button') ?? [])].find((each) => each.textContent === ${JSON.stringify(named.choice1)})?.dispatchEvent(new PointerEvent("click", { bubbles: true, cancelable: true, composed: true }))`,
-            );
+            yield* page.press("i2", named.choice1);
             yield* page.heard;
 
             const inFrame = yield* soundsNow(
