@@ -1734,6 +1734,7 @@ describe("redactItem on template blocks, inlines and choices", () => {
             },
           ],
         );
+
         const hiddenNames = templateNamesOf(
           governedChoice,
           interactionChoices(accepted.item),
@@ -2316,23 +2317,26 @@ const CONTROLS_CASES = (1 + 11 + 1) * 7 * 11;
 const controlCap = 100;
 
 /**
- * The Controls an ordered Extended Text shows for a case, as reading 53 and the payload's rule
- * state them: a `min-strings` above the cap leaves none, its notice in their place; else
- * `max-strings` Controls when it restricts (it is not 0, reading 53) and is at most 10, else the
- * greater of 10 and `min-strings`, enough besides for each member restored up to a restricting
- * `max-strings` and the cap, with the notice beside them when the members held pass the cap. Each
- * Control restores its member, the rest none.
+ * The Controls an ordered Extended Text shows: how many, what each restores, and the notice.
+ */
+interface ExpectedControls {
+  readonly n: number;
+  readonly notice: Option.Option<string>;
+  readonly restores: readonly string[];
+}
+
+/**
+ * The Controls an ordered Extended Text shows for a case, as reading `max-strings-zero` and the
+ * payload's rule state them: a `min-strings` above the cap leaves none, its notice in their place;
+ * else `max-strings` Controls when it restricts (it is not 0, reading `max-strings-zero`) and is at
+ * most 10, else the greater of 10 and `min-strings`, enough besides for each member restored up to
+ * a restricting `max-strings` and the cap, with the notice beside them when the members held pass
+ * the cap. Each Control restores its member, the rest none.
  *
  * @param controls The case.
  * @returns How many Controls, what each restores, and the notice.
  */
-const expectedControls = (
-  controls: ControlsCase,
-): {
-  readonly n: number;
-  readonly notice: Option.Option<string>;
-  readonly restores: readonly string[];
-} => {
+const expectedControls = (controls: ControlsCase): ExpectedControls => {
   if (controls.minStrings > BigInt(controlCap)) {
     return { n: 0, notice: Option.some("min-strings>100"), restores: [] };
   }
@@ -3164,9 +3168,9 @@ describe("startingResponses", () => {
               Effect.sync(() => {
                 const shown =
                   showing.showFeedback &&
-                  !showing.record.outcomes["FEEDBACK"]?.values.some(
+                  showing.record.outcomes["FEEDBACK"]?.values.some(
                     (single) => single.baseType === "identifier" && single.value === "clue",
-                  );
+                  ) !== true;
 
                 c.note(shown ? "shown" : "not shown");
 
@@ -3741,8 +3745,8 @@ interface PrintingCase {
 /**
  * Draw a case of the printing box: 1 or 2 integers under `%999999i`, either side of the bound, and
  * 2,493 or 2,494 strings of 400 characters, either side of it too, or 1,000,000 of them, far past
- * it (a string a document writes holds at most the 428 bytes a key holds, reading 1's key-text
- * bound, so the database admits it).
+ * it (a string a document writes holds at most the 428 bytes a key holds, reading
+ * `nothing-valid-refused`'s key-text bound, so the database admits it).
  */
 const printingCase: Gen<PrintingCase> = oneOf([
   map(int(1, 2), (count): PrintingCase => ({ count, route: "integers" })),
@@ -3837,6 +3841,7 @@ describe("redactItem on a printed variable whose text passes 1,000,000 character
                       path: repeatedPath,
                     }),
                   );
+
                   return;
                 }
 
