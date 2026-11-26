@@ -9,14 +9,10 @@
  * @module
  */
 import { Array as Arr, Option } from "effect";
-import { format, isNullResponse } from "@qti-pie/plate";
-import type { ResponseValue, Value } from "@qti-pie/plate";
+import { fromSingles, singlesIn } from "@qti-pie/plate";
+import { isText, nullOf, sameSingle, single, valueTypeOf } from "@qti-pie/processing";
+import type { Single, Value } from "@qti-pie/processing";
 import type { PartMark } from "@qti-pie/plate/ui";
-
-/**
- * One value of a response, of one base type.
- */
-type Single = Value["values"][number];
 
 /**
  * How a shown response is drawn from the item's correct response: `solution`, the correct
@@ -118,25 +114,6 @@ export const showingName = (showing: Showing): string => {
 export type ResponseClass = "empty" | "partial" | "right" | "unjudged" | "wrong";
 
 /**
- * Tell whether two singles are one value as `qti-match` compares them: a `pair` in either order,
- * every other base type by its value, read here through its lexical form.
- *
- * @param left One single.
- * @param right The other.
- * @returns Whether they are the same value.
- */
-const sameSingle = (left: Single, right: Single): boolean => {
-  if (left.baseType === "pair" && right.baseType === "pair") {
-    return (
-      (left.value[0] === right.value[0] && left.value[1] === right.value[1]) ||
-      (left.value[0] === right.value[1] && left.value[1] === right.value[0])
-    );
-  }
-
-  return left.baseType === right.baseType && format(left) === format(right);
-};
-
-/**
  * Count the values of a shown response its correct response credits: for an `ordered` one, those
  * at the position the correct sequence gives them; for any other, those the correct response's
  * bag still holds a copy of.
@@ -146,18 +123,20 @@ const sameSingle = (left: Single, right: Single): boolean => {
  * @returns How many of the shown values are credited.
  */
 const credited = (shown: Value, correct: Value): number => {
-  if (correct.cardinality === "ordered") {
-    return shown.values.filter((single, index) => {
-      const expected = correct.values[index];
+  const given = singlesIn(shown);
+  const expected = singlesIn(correct);
+  if (correct.kind === "ordered") {
+    return given.filter((member, index) => {
+      const held = expected[index];
 
-      return expected !== undefined && sameSingle(single, expected);
+      return held !== undefined && sameSingle(member, held);
     }).length;
   }
 
-  const left = [...correct.values];
+  const left = [...expected];
 
-  return shown.values.filter((single) => {
-    const at = left.findIndex((candidate) => sameSingle(single, candidate));
+  return given.filter((member) => {
+    const at = left.findIndex((candidate) => sameSingle(member, candidate));
 
     if (at === -1) {
       return false;
@@ -167,6 +146,20 @@ const credited = (shown: Value, correct: Value): number => {
 
     return true;
   }).length;
+};
+
+/**
+ * Tell whether a sequence holds a single at a place, as `qti-match` compares members.
+ *
+ * @param values The sequence.
+ * @param place The place, from 0.
+ * @param member The single.
+ * @returns Whether the sequence holds it there.
+ */
+const heldAt = (values: readonly Single[], place: number, member: Single): boolean => {
+  const held = values[place];
+
+  return held !== undefined && sameSingle(held, member);
 };
 
 /**
@@ -183,53 +176,43 @@ const credited = (shown: Value, correct: Value): number => {
  * @param correct The correct response.
  * @returns The marks, in the order shown, then the missed ones in the correct response's order.
  */
-export const handedMarks = (shown: ResponseValue, correct: ResponseValue): readonly PartMark[] => {
-  if (
-    correct.cardinality === "record" ||
-    isNullResponse(correct) ||
-    shown.cardinality === "record"
-  ) {
+export const handedMarks = (shown: Value, correct: Value): readonly PartMark[] => {
+  if (correct.kind === "null" || correct.kind === "record" || shown.kind === "record") {
     return [];
   }
 
-  if (correct.cardinality === "ordered") {
-    const at = (values: readonly Single[], place: number, single: Single): boolean => {
-      const held = values[place];
-
-      return held !== undefined && sameSingle(held, single);
-    };
-
+  const given = singlesIn(shown);
+  const expected = singlesIn(correct);
+  if (correct.kind === "ordered") {
     return [
-      ...shown.values.map((single, place): PartMark => ({
+      ...given.map((member, place): PartMark => ({
         copies: 1n,
-        mark: at(correct.values, place, single) ? "right" : "wrong",
+        mark: heldAt(expected, place, member) ? "right" : "wrong",
         place,
-        value: single,
+        value: member,
       })),
-      ...correct.values.flatMap((single, place): readonly PartMark[] =>
-        at(shown.values, place, single)
-          ? []
-          : [{ copies: 1n, mark: "missed", place, value: single }],
+      ...expected.flatMap((member, place): readonly PartMark[] =>
+        heldAt(given, place, member) ? [] : [{ copies: 1n, mark: "missed", place, value: member }],
       ),
     ];
   }
 
-  const left = [...correct.values];
-  const given = shown.values.map((single): PartMark => {
-    const at = left.findIndex((candidate) => sameSingle(single, candidate));
+  const left = [...expected];
+  const marked = given.map((member): PartMark => {
+    const at = left.findIndex((candidate) => sameSingle(member, candidate));
 
     if (at === -1) {
-      return { copies: 1n, mark: "wrong", place: 0, value: single };
+      return { copies: 1n, mark: "wrong", place: 0, value: member };
     }
 
     left.splice(at, 1);
 
-    return { copies: 1n, mark: "right", place: 0, value: single };
+    return { copies: 1n, mark: "right", place: 0, value: member };
   });
 
   return [
-    ...given,
-    ...left.map((single): PartMark => ({ copies: 1n, mark: "missed", place: 0, value: single })),
+    ...marked,
+    ...left.map((member): PartMark => ({ copies: 1n, mark: "missed", place: 0, value: member })),
   ];
 };
 
@@ -240,18 +223,18 @@ export const handedMarks = (shown: ResponseValue, correct: ResponseValue): reado
  * @param correct The correct response.
  * @returns The class.
  */
-export const classOf = (shown: ResponseValue, correct: ResponseValue): ResponseClass => {
-  if (correct.cardinality === "record" || isNullResponse(correct)) {
+export const classOf = (shown: Value, correct: Value): ResponseClass => {
+  if (correct.kind === "null" || correct.kind === "record") {
     return "unjudged";
   }
 
-  if (shown.cardinality === "record" || isNullResponse(shown)) {
+  if (shown.kind === "null" || shown.kind === "record") {
     return "empty";
   }
 
   const count = credited(shown, correct);
 
-  if (count === correct.values.length && count === shown.values.length) {
+  if (count === singlesIn(correct).length && count === singlesIn(shown).length) {
     return "right";
   }
 
@@ -288,12 +271,9 @@ export const itemClassOf = (classes: readonly ResponseClass[]): ResponseClass =>
  * Give NULL of a response's type.
  *
  * @param correct The correct response, whose type it takes.
- * @returns NULL: no values, or a record of no field.
+ * @returns NULL of its type.
  */
-const nullLike = (correct: ResponseValue): ResponseValue =>
-  correct.cardinality === "record"
-    ? { cardinality: "record", fields: [] }
-    : { baseType: correct.baseType, cardinality: correct.cardinality, values: [] };
+const nullLike = (correct: Value): Value => nullOf(valueTypeOf(correct));
 
 /**
  * Give a single of the same base type that is not the given one: another of the interaction's
@@ -304,41 +284,45 @@ const nullLike = (correct: ResponseValue): ResponseValue =>
  * @param offered The identifiers the interaction offers, in document order.
  * @returns Another single, or none.
  */
-const otherSingle = (single: Single, offered: readonly string[]): Option.Option<Single> => {
-  switch (single.baseType) {
+const otherSingle = (member: Single, offered: readonly string[]): Option.Option<Single> => {
+  const otherThan = (...taken: readonly string[]) =>
+    Arr.findFirst(offered.filter(isText), (identifier) => !taken.includes(identifier));
+
+  switch (member.base) {
     case "identifier": {
-      return Option.map(
-        Arr.findFirst(offered, (identifier) => identifier !== single.value),
-        (value): Single => ({ baseType: "identifier", value }),
+      return Option.map(otherThan(member.value), (value) => single("identifier", value));
+    }
+    case "pair": {
+      const { first, second } = member.value;
+
+      return Option.map(otherThan(first, second), (other) =>
+        single("pair", { first, second: other }),
       );
     }
-    case "pair":
     case "directedPair": {
-      const [first, second] = single.value;
+      const { source, target } = member.value;
 
-      return Option.map(
-        Arr.findFirst(offered, (identifier) => identifier !== first && identifier !== second),
-        (other): Single => ({ baseType: single.baseType, value: [first, other] }),
+      return Option.map(otherThan(source, target), (other) =>
+        single("directedPair", { source, target: other }),
       );
     }
     case "integer": {
-      return Option.some({ baseType: "integer", value: single.value + 1n });
+      return Option.some(single("integer", member.value + 1n));
     }
     case "float":
     case "duration": {
-      return Option.some({ baseType: single.baseType, value: single.value + 1 });
+      return Option.some(single(member.base, member.value + 1));
     }
     case "point": {
-      return Option.some({
-        baseType: "point",
-        value: [single.value[0] + 1n, single.value[1] + 1n],
-      });
+      return Option.some(single("point", { x: member.value.x + 1n, y: member.value.y + 1n }));
     }
     case "boolean": {
-      return Option.some({ baseType: "boolean", value: !single.value });
+      return Option.some(single("boolean", !member.value));
     }
     case "string": {
-      return Option.some({ baseType: "string", value: `${single.value}x` });
+      return Option.map(Option.liftPredicate(`${member.value}x`, isText), (text) =>
+        single("string", text),
+      );
     }
     case "uri":
     case "file": {
@@ -359,54 +343,59 @@ const otherSingle = (single: Single, offered: readonly string[]): Option.Option<
  * @param offered The identifiers the interaction that binds it offers, in document order.
  * @returns The value, or none.
  */
-const awayFrom = (correct: ResponseValue, offered: readonly string[]): Option.Option<Value> => {
-  if (correct.cardinality === "record") {
+const awayFrom = (correct: Value, offered: readonly string[]): Option.Option<Value> => {
+  if (correct.kind === "null" || correct.kind === "record") {
     return Option.none();
   }
 
-  const { values } = correct;
+  const values = singlesIn(correct);
   const [head, ...rest] = values;
 
   if (head === undefined) {
     return Option.none();
   }
 
-  if (correct.cardinality === "ordered" && rest.length > 0) {
-    return Option.some({ ...correct, values: [...rest, head] });
+  if (correct.kind === "ordered" && rest.length > 0) {
+    return Option.some(fromSingles(head.base, correct.kind, [...rest, head]));
   }
 
-  const pairs = values.flatMap((single) =>
-    single.baseType === "pair" || single.baseType === "directedPair" ? [single] : [],
+  const pairs = values.flatMap((member) =>
+    member.base === "pair" || member.base === "directedPair" ? [member] : [],
   );
   const [firstPair, ...laterPairs] = pairs;
 
   if (firstPair !== undefined && laterPairs.length > 0 && pairs.length === values.length) {
-    const turned = [...laterPairs, firstPair].map((pair) => pair.value[1]);
+    const turned = [...laterPairs, firstPair].map((pair) =>
+      pair.base === "pair" ? pair.value.second : pair.value.target,
+    );
 
-    return Option.some({
-      ...correct,
-      values: Arr.zipWith(pairs, turned, (pair, second): Single => ({
-        baseType: pair.baseType,
-        value: [pair.value[0], second],
-      })),
-    });
-  }
-
-  const identifiers = values.flatMap((single) =>
-    single.baseType === "identifier" ? [single.value] : [],
-  );
-
-  if (correct.cardinality === "multiple" && identifiers.length === values.length) {
-    return Option.map(
-      Arr.findFirst(offered, (identifier) => !identifiers.includes(identifier)),
-      (value): Value => ({ ...correct, values: [{ baseType: "identifier", value }] }),
+    return Option.some(
+      fromSingles(
+        head.base,
+        correct.kind,
+        Arr.zipWith(pairs, turned, (pair, second): Single =>
+          pair.base === "pair"
+            ? single("pair", { first: pair.value.first, second })
+            : single("directedPair", { source: pair.value.source, target: second }),
+        ),
+      ),
     );
   }
 
-  return Option.map(otherSingle(head, offered), (single): Value => ({
-    ...correct,
-    values: [single],
-  }));
+  const identifiers = values.flatMap((member) =>
+    member.base === "identifier" ? [member.value] : [],
+  );
+
+  if (correct.kind === "multiple" && identifiers.length === values.length) {
+    return Option.map(
+      Arr.findFirst(offered.filter(isText), (identifier) => !identifiers.includes(identifier)),
+      (value) => fromSingles(head.base, correct.kind, [single("identifier", value)]),
+    );
+  }
+
+  return Option.map(otherSingle(head, offered), (other) =>
+    fromSingles(head.base, correct.kind, [other]),
+  );
 };
 
 /**
@@ -416,17 +405,24 @@ const awayFrom = (correct: ResponseValue, offered: readonly string[]): Option.Op
  * @param correct The correct response.
  * @returns The value, or none.
  */
-const firstOf = (correct: ResponseValue): Option.Option<Value> =>
-  correct.cardinality !== "record" && correct.values.length > 1
-    ? Option.map(Arr.head(correct.values), (single): Value => ({ ...correct, values: [single] }))
+const firstOf = (correct: Value): Option.Option<Value> => {
+  if (correct.kind === "null" || correct.kind === "record") {
+    return Option.none();
+  }
+
+  const values = singlesIn(correct);
+
+  return values.length > 1
+    ? Option.map(Arr.head(values), (first) => fromSingles(first.base, correct.kind, [first]))
     : Option.none();
+};
 
 /**
  * One response an item's page posts, with what the suite draws it from: its identifier, its
  * correct response, and the identifiers the interaction that binds it offers.
  */
 export interface Drawable {
-  readonly correct: ResponseValue;
+  readonly correct: Value;
   readonly identifier: string;
   readonly offered: readonly string[];
 }
@@ -446,14 +442,14 @@ export interface Drawable {
 export const derived = (
   responses: readonly Drawable[],
   derivation: Derivation,
-): Option.Option<Readonly<Record<string, ResponseValue>>> => {
+): Option.Option<Readonly<Record<string, Value>>> => {
   const each = (
-    draw: (response: Drawable, index: number) => ResponseValue,
-  ): Readonly<Record<string, ResponseValue>> =>
+    draw: (response: Drawable, index: number) => Value,
+  ): Readonly<Record<string, Value>> =>
     Object.fromEntries(
       responses.map((response, index) => [response.identifier, draw(response, index)]),
     );
-  const away = (response: Drawable): ResponseValue =>
+  const away = (response: Drawable): Value =>
     Option.getOrElse(awayFrom(response.correct, response.offered), () =>
       nullLike(response.correct),
     );

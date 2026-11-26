@@ -443,6 +443,9 @@ importers:
       '@qti-pie/plate':
         specifier: workspace:*
         version: link:../plate
+      '@qti-pie/processing':
+        specifier: workspace:*
+        version: link:../processing
       arkregex:
         specifier: 'catalog:'
         version: 0.0.15
