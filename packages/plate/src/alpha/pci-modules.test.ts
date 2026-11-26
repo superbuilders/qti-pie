@@ -31,7 +31,7 @@ import type { AlphaPciModuleId } from "#plate/alpha/pci-modules.ts";
  * `emit:alpha-pci-modules` prints the new pin of a file it changes.
  */
 const pinned: Readonly<Record<AlphaPciModuleId, string>> = {
-  "build-with-blocks": "sha256-wk1EmZxZlJvlPGATx3a7nTCwlGRBMN7IritiWbN1j6E=",
+  "build-with-blocks": "sha256-WcLIeFwpfU98eFQRzykqSF0GunW7P3siZjRfbWpkdnk=",
   "count-placements": "sha256-Q42f45NqFRC0A/rpSt5ZJDsilGWUeKR1Ccjn+quQzUI=",
   "mark-objects": "sha256-lE1seKkfwyaAQcvyDmkEJlGmPQtvSiNtVbwohD4d1/I=",
   "shade-parts": "sha256-ANS7fDhQkFYxoXaxFq/STSHYP44zVY+IWmflx0c67UQ=",
