@@ -21,12 +21,14 @@
  *   `max-time` (no `min-time`), and refers to no adaptive item and no item with template processing
  *   (whose template values the take would draw: §2.7.3, "Template processing consists of one or
  *   more TemplateRules that are followed by the cloning engine or delivery system in order to
- *   assign values to the template variables"). Every other valid test is content pantry admits and
- *   this runtime does not open: "Delivered shape" holds every sitting to DeliveredTest's clauses at
- *   every write, so no test is ever delivered half to its rules. Each construct it leaves out has
- *   no form in AlphaTest's 2,825 served tests (`qti-port/registry/tests.md`, T-ABSENT and
- *   T-FORM-01; 0 of 2,825 refused, QP-CONVERTER's count), and each is lifted by the runtime that
- *   delivers it.
+ *   assign values to the template variables"), and no item that holds a `qti-upload-interaction` or
+ *   declares a variable of base-type `file`: this runtime's page posts no file and AlphaTest's
+ *   served tests hold none, so no file value reaches a delivered session (authoring still admits
+ *   them). Every other valid test is content pantry admits and this runtime does not open:
+ *   "Delivered shape" holds every sitting to DeliveredTest's clauses at every write, so no test is
+ *   ever delivered half to its rules. Each construct it leaves out has no form in AlphaTest's 2,825
+ *   served tests (`qti-port/registry/tests.md`, T-ABSENT and T-FORM-01; 0 of 2,825 refused,
+ *   QP-CONVERTER's count), and each is lifted by the runtime that delivers it.
  * - The laws of a sitting's candidate sessions: each later budget is the time its sitting has left,
  *   no candidate session ran, up to its last sign of presence, past its deadline unless the test
  *   allows late submission (a closed tab's time, after the last sign, is not charged: H10) (Table
@@ -222,6 +224,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
   const ledger = itemSessionsOf(stored);
   const {
     Attribute,
+    DeclarationBaseType,
     DeliverableTest,
     ItemMode,
     MaxAttempts,
@@ -249,11 +252,14 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
   /**
    * The test documents this runtime does not deliver, by their document: one holds an element of
    * {@link undeliveredKinds}, a time limit on a part, section or item ref, a `min-time`, a second
-   * part, a `max-time` past {@link longestMaxTime}, an item ref to an adaptive item or to one with
-   * template processing, an ordering extended by an element of any namespace or none (§5.98.3: its
-   * character data, comments and instructions extend nothing), or a shuffling section that
-   * holds a section or a fixed item ref (§5.98.1, §5.6.3: a fixed one's place, a section's
-   * visibility and keep-together, which the sitting's ranks do not keep).
+   * part, a `max-time` past {@link longestMaxTime}, an item ref to an adaptive item, to one with
+   * template processing, or to one that holds a `qti-upload-interaction` or declares a variable of
+   * base-type `file` (this runtime's page posts no file, and AlphaTest's served tests hold none, so
+   * no file value ever reaches a delivered item's session; authoring still admits them), an
+   * ordering extended by an element of any namespace or none (§5.98.3: its character data, comments
+   * and instructions extend nothing), or a shuffling section that holds a section or a fixed item
+   * ref (§5.98.1, §5.6.3: a fixed one's place, a section's visibility and keep-together, which the
+   * sitting's ranks do not keep).
    */
   /**
    * The elements a delivered test's time limits may stand on, and the tests that allow late
@@ -342,6 +348,26 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
         .match(TestRoot, { package: pkg, path })
         .match(TestMember, { document: itemPath, package: pkg, path })
         .match(Node, { kind: "qti-template-processing", package: pkg, path: itemPath })
+        .find({ package: pkg, path });
+    })
+    .rule((r) => {
+      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
+      const { document: itemPath } = v(TestMember, "uploadRef");
+
+      return r
+        .match(TestRoot, { package: pkg, path })
+        .match(TestMember, { document: itemPath, package: pkg, path })
+        .match(Node, { kind: "qti-upload-interaction", package: pkg, path: itemPath })
+        .find({ package: pkg, path });
+    })
+    .rule((r) => {
+      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
+      const { document: itemPath } = v(TestMember, "fileRef");
+
+      return r
+        .match(TestRoot, { package: pkg, path })
+        .match(TestMember, { document: itemPath, package: pkg, path })
+        .match(DeclarationBaseType, { code: "file", package: pkg, path: itemPath })
         .find({ package: pkg, path });
     })
     .rule((r) => {
