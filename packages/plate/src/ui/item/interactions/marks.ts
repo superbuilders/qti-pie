@@ -12,8 +12,8 @@
  * @module
  */
 import { Function, Option, Record as Rec } from "effect";
-import { writeValue } from "@qti-pie/processing";
-import type { Single, Writable } from "@qti-pie/processing";
+import { writeValue } from "@qti-pie/processing/value.ts";
+import type { Single, Writable } from "@qti-pie/processing/value.ts";
 import { writable } from "#plate/model/values.ts";
 import type { Reveals, ReviewContext } from "#plate/ui/item/context.ts";
 

@@ -29,8 +29,8 @@ import type {
 } from "#plate/model/item.ts";
 import { recordOf } from "#plate/test/records.ts";
 import type { ItemRecord, RedactRecord, Showing } from "#plate/model/record.ts";
-import { container, isText, nullOf, single, textValue, valueTypeOf } from "@qti-pie/processing";
-import type { BaseType, Text, Value } from "@qti-pie/processing";
+import { container, isText, nullOf, single, textValue, valueTypeOf } from "@qti-pie/processing/value.ts";
+import type { BaseType, Text, Value } from "@qti-pie/processing/value.ts";
 import type { DeliveredBaseType, Declared, Responses } from "#plate/model/values.ts";
 import { interactionPayload } from "#plate/payload.ts";
 import type { PairedInteraction, View } from "#plate/payload.ts";

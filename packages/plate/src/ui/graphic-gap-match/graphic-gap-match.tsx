@@ -37,7 +37,7 @@
 import { Option } from "effect";
 import { useMemo, useState } from "react";
 import type { FocusEvent, ReactNode } from "react";
-import type { Value } from "@qti-pie/processing";
+import type { Value } from "@qti-pie/processing/value.ts";
 import type { Declared } from "#plate/model/values.ts";
 import { singlesIn } from "#plate/model/values.ts";
 import { flag } from "#plate/ui/attributes.ts";

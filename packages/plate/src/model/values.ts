@@ -7,7 +7,7 @@
  *
  * @module
  */
-import { baseTypes, container, nullOf, single, singlesOf } from "@qti-pie/processing";
+import { baseTypes, container, nullOf, single, singlesOf } from "@qti-pie/processing/value.ts";
 import type {
   BaseType,
   Container,
@@ -15,7 +15,7 @@ import type {
   Single,
   Value,
   Writable,
-} from "@qti-pie/processing";
+} from "@qti-pie/processing/value.ts";
 import { Option } from "effect";
 
 /**

@@ -41,7 +41,7 @@ import type {
   ReaderKit,
 } from "#plate/interactions/contract.ts";
 import type { Level, ModelLevel, Nodes, RedactedLevel } from "#plate/model/item.ts";
-import { writeValue } from "@qti-pie/processing";
+import { writeValue } from "@qti-pie/processing/value.ts";
 import { trimXmlSpace } from "#plate/model/values.ts";
 import type { Declared } from "#plate/model/values.ts";
 

@@ -29,8 +29,8 @@ import {
   typedText,
 } from "#plate/model/typed-text.ts";
 import type { TypedDeclared, TypedReading, Written } from "#plate/model/typed-text.ts";
-import { writeValue } from "@qti-pie/processing";
-import type { Value } from "@qti-pie/processing";
+import { writeValue } from "@qti-pie/processing/value.ts";
+import type { Value } from "@qti-pie/processing/value.ts";
 import { singlesIn, writable } from "#plate/model/values.ts";
 import type { Typed } from "#plate/held.ts";
 import { useTypedResponse } from "#plate/ui/responses.tsx";

@@ -11,8 +11,8 @@ import { Option, Predicate } from "effect";
 import type { Item } from "#plate/model/item.ts";
 import { isPackagePath } from "#plate/model/url.ts";
 import type { Asset, PackagePath } from "#plate/model/url.ts";
-import { container, isText, single, textValue } from "@qti-pie/processing";
-import type { Value } from "@qti-pie/processing";
+import { container, isText, single, textValue } from "@qti-pie/processing/value.ts";
+import type { Value } from "@qti-pie/processing/value.ts";
 
 /**
  * The `JSON.stringify` replacer the tests write a model value's JSON text with: a bigint, such as

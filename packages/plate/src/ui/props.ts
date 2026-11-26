@@ -15,7 +15,7 @@
  */
 import type { Configuration } from "#plate/configuration.ts";
 import type { Showing } from "#plate/model/record.ts";
-import type { Value } from "@qti-pie/processing";
+import type { Value } from "@qti-pie/processing/value.ts";
 import type { RenderMode } from "#plate/payload.ts";
 import type { HostFacts } from "#plate/pci/host.ts";
 import type { Supports } from "#plate/supports.ts";

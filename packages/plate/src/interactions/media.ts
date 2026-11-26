@@ -55,7 +55,7 @@ import type {
   Parsed,
 } from "#plate/interactions/contract.ts";
 import type { BodyNode, Level, ModelLevel, Nodes, RedactedLevel } from "#plate/model/item.ts";
-import { writeValue } from "@qti-pie/processing";
+import { writeValue } from "@qti-pie/processing/value.ts";
 import { trimXmlSpace } from "#plate/model/values.ts";
 import type { Declared } from "#plate/model/values.ts";
 

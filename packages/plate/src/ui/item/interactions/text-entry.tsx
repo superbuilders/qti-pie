@@ -19,7 +19,7 @@ import { Array as Arr, Option } from "effect";
 import type { ReactNode } from "react";
 import { writeIn } from "#plate/interactions/text-entry.ts";
 import { typedEntry } from "#plate/model/typed-text.ts";
-import type { Value } from "@qti-pie/processing";
+import type { Value } from "@qti-pie/processing/value.ts";
 import type { Paired } from "#plate/payload.ts";
 import type { Named } from "#plate/ui/attributes.ts";
 import type { IslandContext, ReviewContext } from "#plate/ui/item/context.ts";

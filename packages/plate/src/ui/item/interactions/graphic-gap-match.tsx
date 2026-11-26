@@ -40,7 +40,7 @@ import { figuresOf, shadeDirectionOf } from "#plate/graphic/plot.ts";
 import type { PlotChoice, ShadeLink } from "#plate/graphic/plot.ts";
 import { redactedInteractionsIn } from "#plate/model/interactions.ts";
 import { singlesIn } from "#plate/model/values.ts";
-import type { Value } from "@qti-pie/processing";
+import type { Value } from "@qti-pie/processing/value.ts";
 import { carriesRendererClass } from "#plate/vocabulary.ts";
 import type { ImageSize } from "#plate/interactions/image-size.ts";
 import { bankCaptionKeyOf, floorOf, plotKindOf } from "#plate/interactions/plot-roles.ts";

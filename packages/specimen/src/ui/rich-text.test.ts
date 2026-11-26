@@ -43,7 +43,7 @@ import { Effect, Exit, Formatter } from "effect";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { acceptedItem, configure } from "@qti-pie/plate";
-import { textValue } from "@qti-pie/processing";
+import { textValue } from "@qti-pie/processing/value.ts";
 import {
   indentLevels,
   linesOfOps,

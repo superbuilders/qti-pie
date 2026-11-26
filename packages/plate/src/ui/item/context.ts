@@ -17,7 +17,7 @@ import type { Key, ReactNode } from "react";
 import type { TextEntryKeypad } from "#plate/configuration.ts";
 import type { Locale } from "#plate/messages.ts";
 import type { BodyElement, RedactedLevel, RedactedNode } from "#plate/model/item.ts";
-import type { Value } from "@qti-pie/processing";
+import type { Value } from "@qti-pie/processing/value.ts";
 import type { PartMark } from "#plate/ui/item/interactions/marks.ts";
 import type { Writing } from "#plate/ui/item/html.ts";
 

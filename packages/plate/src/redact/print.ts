@@ -20,7 +20,7 @@ import type {
   TemplateVisibility,
 } from "#plate/model/item.ts";
 import type { RedactRecord, Showing } from "#plate/model/record.ts";
-import type { Value } from "@qti-pie/processing";
+import type { Value } from "@qti-pie/processing/value.ts";
 import { own, singlesIn } from "#plate/model/values.ts";
 
 /**

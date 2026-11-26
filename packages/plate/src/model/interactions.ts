@@ -72,7 +72,7 @@ import type {
   ReferencingChoice,
   Unsupported,
 } from "#plate/model/item.ts";
-import type { Value } from "@qti-pie/processing";
+import type { Value } from "@qti-pie/processing/value.ts";
 import type { Paired, PairedInteraction } from "#plate/payload.ts";
 
 /**

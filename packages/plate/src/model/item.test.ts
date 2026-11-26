@@ -17,8 +17,8 @@ import type {
   TemplateDeclaration,
   TemplateVisibility,
 } from "#plate/model/item.ts";
-import { container, isText, single, textValue } from "@qti-pie/processing";
-import type { Text } from "@qti-pie/processing";
+import { container, isText, single, textValue } from "@qti-pie/processing/value.ts";
+import type { Text } from "@qti-pie/processing/value.ts";
 import { float, integer } from "#plate/test/fixtures.ts";
 import {
   bindQuadratically,

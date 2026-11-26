@@ -24,7 +24,7 @@
  * @module
  */
 import { Option } from "effect";
-import type { ContainerCardinality, Null, RecordValue, Single, Value } from "@qti-pie/processing";
+import type { ContainerCardinality, Null, RecordValue, Single, Value } from "@qti-pie/processing/value.ts";
 import type { ContentNode, ItemNodesHeld } from "#plate/content/modules.ts";
 import type { SourceDocument, SourceElement } from "#plate/document/source.ts";
 import type { ContainerKind, ModuleKind } from "#plate/interactions/contract.ts";

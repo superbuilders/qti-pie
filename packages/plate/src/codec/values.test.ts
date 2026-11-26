@@ -1,7 +1,7 @@
 import { assert, describe, expectTypeOf, it } from "@effect/vitest";
 import { Effect, Result, Schema } from "effect";
-import { container, isText, nullOf, recordOf, single } from "@qti-pie/processing";
-import type { Single, Text, Value } from "@qti-pie/processing";
+import { container, isText, nullOf, recordOf, single } from "@qti-pie/processing/value.ts";
+import type { Single, Text, Value } from "@qti-pie/processing/value.ts";
 import { PostedResponses, ValueSchema } from "#plate/codec/values.ts";
 import { singlesIn } from "#plate/model/values.ts";
 import type { Responses } from "#plate/model/values.ts";

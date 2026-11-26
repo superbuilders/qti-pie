@@ -6,7 +6,7 @@
  *
  * @module
  */
-import { container, isText, nullOf, single } from "@qti-pie/processing";
+import { container, isText, nullOf, single } from "@qti-pie/processing/value.ts";
 import type {
   BaseType,
   ContainerCardinality,
@@ -15,7 +15,7 @@ import type {
   Scalars,
   SingleOf,
   Value,
-} from "@qti-pie/processing";
+} from "@qti-pie/processing/value.ts";
 import type { Responses } from "@qti-pie/plate";
 
 /**
