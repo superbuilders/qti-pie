@@ -1396,13 +1396,13 @@ describe("the refusals made before the database", () => {
               },
               suite: "import/refusal/read-refusals",
             },
-            (error, c) =>
+            (refusal, c) =>
               Effect.sync(() => {
-                c.note(error._tag);
+                c.note(refusal._tag);
                 assert.deepStrictEqual(
-                  ruleOfError(error).rules,
-                  [ruleStated(error)],
-                  Formatter.format(error),
+                  ruleOfError(refusal).rules,
+                  [ruleStated(refusal)],
+                  Formatter.format(refusal),
                 );
               }),
           ),
@@ -1605,11 +1605,11 @@ const danglingGroupsOf = (laws: readonly Law[]): readonly DanglingGroup[] => {
 };
 
 /**
- * The rules reading 115 gives the laws of a pair of sides over a dangling site: an include's place
- * checked against its target include-target, a section ref's section-ref-target, a site's path
- * checked against its place and kind one law per site kind, each its kind's, and a path's target
- * checked against the package's entries file-exists; none for any other pair, so a law Qti gains
- * over a dangling site is held here once its reading is stated.
+ * The rules reading `include-target` gives the laws of a pair of sides over a dangling site: an
+ * include's place checked against its target include-target, a section ref's section-ref-target, a
+ * site's path checked against its place and kind one law per site kind, each its kind's, and a
+ * path's target checked against the package's entries file-exists; none for any other pair, so a
+ * law Qti gains over a dangling site is held here once its reading is stated.
  *
  * @param from - The pair's from side.
  * @param to - Its to side.
