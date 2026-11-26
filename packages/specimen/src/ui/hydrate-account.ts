@@ -2,15 +2,15 @@
  * The account a hydrated page keeps of its media for plate's read-aloud suite
  * (`#specimen/ui/read-aloud-browser.test.ts`), installed before the page hydrates
  * (`#specimen/ui/hydrated.ts`): every media event of every recording from its entry into the page
- * on, in order, by the recording's name, its file's name without `.wav`, the page's frames' with
- * them; every moment two recordings sounded at once in one page; and every play the page has asked
- * for that has yet to settle. A play is asked for when its recording fires `play`, the answer of
- * the session or island a press reached, and it settles when the recording sounds (`playing`),
- * pauses, ends, fails at the element itself, or is emptied or aborted: the events with which HTML
- * settles a `play()`'s promise. A rule waits on what is certain to come whether the page is right
- * or broken: the frames after a press and the page's next idle period, which come after every
- * `play` the press caused, then every play asked for settled ({@link PageAccount.idle}); never on a
- * delay.
+ * on, in order, by the recording's name, its file's name without `.wav`, with its position as the
+ * event came, the page's frames' with them; every moment two recordings sounded at once in one
+ * page; and every play the page has asked for that has yet to settle. A play is asked for when its
+ * recording fires `play`, the answer of the session or island a press reached, and it settles when
+ * the recording sounds (`playing`), pauses, ends, fails at the element itself, or is emptied or
+ * aborted: the events with which HTML settles a `play()`'s promise. A rule waits on what is
+ * certain to come whether the page is right or broken: the frames after a press and the page's next
+ * idle period, which come after every `play` the press caused, then every play asked for settled
+ * ({@link PageAccount.idle}); never on a delay.
  *
  * Test support for plate's UI suite under `src/ui/`; it runs in the browser alone.
  *
@@ -21,10 +21,12 @@
 /**
  * One recording as the page holds it now: its name, whether it is still in the document, has
  * ended, is muted, is paused and sounds, the file it plays, its control's pressed state and
- * notice, and its position.
+ * notice, its position, and its length as the page knows it, in seconds: `Infinity` while the page
+ * knows no end of it, as of a stream it has not read to its end, `NaN` before its metadata.
  */
 export interface Recording {
   readonly detached: boolean;
+  readonly duration: number;
   readonly ended: boolean;
   readonly label: string;
   readonly muted: boolean;
@@ -38,12 +40,14 @@ export interface Recording {
 
 /**
  * One thing the page saw: a media event of the recording named, at its place among every event
- * the account saw, from 0.
+ * the account saw, from 0, and the recording's position, in seconds, as the event reached the
+ * account.
  */
 export interface Seen {
   readonly at: number;
   readonly event: string;
   readonly label: string;
+  readonly time: number;
 }
 
 /**
@@ -241,7 +245,7 @@ export const installAccount = (): void => {
   const heard = (event: Event, element: HTMLMediaElement): void => {
     const { type } = event;
 
-    seen.push({ at: seen.length, event: type, label: labelOf(element) });
+    seen.push({ at: seen.length, event: type, label: labelOf(element), time: element.currentTime });
 
     if (type === "play") {
       pending.add(element);
@@ -344,6 +348,7 @@ export const installAccount = (): void => {
 
         return {
           detached: !element.isConnected,
+          duration: element.duration,
           ended: element.ended,
           label: labelOf(element),
           muted: element.muted,
