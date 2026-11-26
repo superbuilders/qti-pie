@@ -63,7 +63,8 @@ import type {
   RedactedLevel,
   ReferencingChoice,
 } from "#plate/model/item.ts";
-import type { Declared, Single } from "#plate/model/values.ts";
+import type { Single } from "@qti-pie/processing";
+import type { Declared } from "#plate/model/values.ts";
 
 /**
  * Associate's identifier in the QTI 3.0 conformance list, Appendix A.

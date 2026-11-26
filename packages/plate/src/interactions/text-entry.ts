@@ -26,9 +26,10 @@ import type {
   ReaderKit,
 } from "#plate/interactions/contract.ts";
 import type { TypedDeclared } from "#plate/model/typed-text.ts";
-import { format } from "#plate/model/values.ts";
-import type { Single } from "#plate/model/values.ts";
-import type { BaseType, Cardinality } from "#plate/vocabulary.ts";
+import { writeValue } from "#plate/model/lexical.ts";
+import type { Writable } from "#plate/model/lexical.ts";
+import type { DeliveredBaseType } from "#plate/model/values.ts";
+import type { Cardinality } from "#plate/vocabulary.ts";
 
 /**
  * Text Entry's identifier in the QTI 3.0 conformance list, Appendix A.
@@ -61,7 +62,7 @@ const binding = { baseTypes: textBaseTypes, cardinalities: ["single"] } as const
  * @returns The binding the body walk judges its declaration by.
  */
 export const withRecords = (textBinding: {
-  readonly baseTypes: readonly BaseType[];
+  readonly baseTypes: readonly DeliveredBaseType[];
   readonly cardinalities: readonly Cardinality[];
 }): ModuleBinding => ({
   baseTypes: textBinding.baseTypes,
@@ -178,10 +179,10 @@ export interface TextEntryPayload extends TextControlPayload {
  * @param base The control's number base.
  * @returns The value's text.
  */
-export const writeIn = (single: Single, base: number): string =>
-  single.baseType === "integer" && Number.isInteger(base) && base >= 2 && base <= 36
+export const writeIn = (single: Writable, base: number): string =>
+  single.base === "integer" && Number.isInteger(base) && base >= 2 && base <= 36
     ? single.value.toString(base)
-    : format(single);
+    : writeValue(single);
 
 /**
  * Give the base type and cardinality a Text Entry or an Extended Text is bound to: a record
