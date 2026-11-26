@@ -36,6 +36,7 @@
   },
   "dependencies": {
     "@qti-pie/crust": "workspace:*",
+    "@qti-pie/processing": "workspace:*",
     "@ui-sdk/core": "catalog:",
     "@ui-sdk/react": "catalog:",
     "effect": "catalog:",

@@ -7,7 +7,7 @@
  *
  * @module
  */
-import { Option, Result } from "effect";
+import { Option } from "effect";
 import { walk } from "#plate/document/source.ts";
 import type { SourceDocument, SourceElement } from "#plate/document/source.ts";
 import {
@@ -24,7 +24,7 @@ import {
 import type { ModelWalk } from "#plate/model/attributes.ts";
 import type { RecordDeclaration, UnsupportedFeature } from "#plate/model/item.ts";
 import { compile } from "#plate/model/regex.ts";
-import { parseLexical, trimXmlSpace } from "#plate/model/values.ts";
+import { readValue } from "#plate/model/lexical.ts";
 import { modelled } from "#plate/vocabulary.ts";
 import type { Condition, FeatureRule } from "#plate/vocabulary.ts";
 
@@ -148,12 +148,11 @@ export const holds = (condition: Condition, element: SourceElement): boolean => 
     );
   }
 
-  return Option.exists(valueOf(element, condition.name), (written) =>
-    Option.exists(
-      Result.getSuccess(parseLexical("integer", trimXmlSpace(written))),
-      (single) => integerOf(single) > condition.limit,
-    ),
-  );
+  return Option.exists(valueOf(element, condition.name), (written) => {
+    const read = readValue("integer", written);
+
+    return read.kind === "read" && integerOf(read.value) > condition.limit;
+  });
 };
 
 /**

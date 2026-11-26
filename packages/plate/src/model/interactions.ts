@@ -72,7 +72,7 @@ import type {
   ReferencingChoice,
   Unsupported,
 } from "#plate/model/item.ts";
-import type { ResponseValue, Value } from "#plate/model/values.ts";
+import type { Value } from "@qti-pie/processing";
 import type { Paired, PairedInteraction } from "#plate/payload.ts";
 
 /**
@@ -575,7 +575,7 @@ interface ModuleSteps {
    * The value the node shows for a stored or correct value, the module's `shown`: the value itself
    * when it has none.
    */
-  readonly shown: (value: ResponseValue) => ResponseValue;
+  readonly shown: (value: Value) => Value;
 }
 
 /**

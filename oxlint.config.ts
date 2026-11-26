@@ -238,7 +238,9 @@ const plateAlphaClientModules = plateClientModules.filter((module) =>
  * The options of the rule a module a page loads is held to, given the patterns its place takes
  * ({@link sharedImportPatterns} in core, {@link pathImportPatterns} in `alpha/`): from `effect` only
  * what costs a page little, no Schema, no Effect runtime, no Brand, and nothing but effect, plate's
- * own modules and crust's re-exports of grizzle-text. A type-only import loads nothing.
+ * own modules, crust's re-exports of grizzle-text and `@qti-pie/processing/value.ts`, processing's
+ * value model and lexical forms, which plate's values are, and never processing's evaluator. A
+ * type-only import loads nothing.
  *
  * @param patterns The place's patterns.
  * @returns The rule's options.
@@ -258,9 +260,16 @@ const pageImportOptions = (patterns: typeof sharedImportPatterns) => ({
     ...plateCorePatterns,
     {
       allowTypeImports: true,
-      group: ["*", "!effect", "!#plate/**", "!@qti-pie/crust/regex.ts", "!@qti-pie/crust/text.ts"],
+      group: [
+        "*",
+        "!effect",
+        "!#plate/**",
+        "!@qti-pie/crust/regex.ts",
+        "!@qti-pie/crust/text.ts",
+        "!@qti-pie/processing/value.ts",
+      ],
       message:
-        "A page loads this module: load only effect, plate's own modules and crust's re-exports of grizzle-text.",
+        "A page loads this module: load only effect, plate's own modules, crust's re-exports of grizzle-text and @qti-pie/processing's value model.",
     },
   ],
 });
