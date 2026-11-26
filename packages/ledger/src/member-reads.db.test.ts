@@ -32,7 +32,7 @@ import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { Db } from "@bjornpagen/grizzle/runtime";
 import { assert, describe, layer } from "@effect/vitest";
-import { importRowsOf } from "@qti-pie/pantry/import/program.ts";
+import { publicationRowsOf } from "#ledger/publication.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import { migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
 import {
@@ -172,7 +172,7 @@ const publish = Effect.scoped(
     const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${choicePackage}-` });
     writeChoicePackage(dir);
 
-    const rows = yield* importRowsOf(yield* readPackage(dir, choicePackage));
+    const rows = yield* publicationRowsOf(yield* readPackage(dir, choicePackage));
     const db = yield* Db.open(suite.roles.result_runner, {});
     const published = yield* db.workload.publish.once({
       facts: { insert: rows.insert },

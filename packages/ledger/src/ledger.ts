@@ -22,6 +22,7 @@ import {
 } from "@bjornpagen/grizzle";
 import type { Rule } from "@bjornpagen/grizzle";
 import type { BuiltIn } from "@qti-pie/pantry/grammar/install.ts";
+import type { RefusalCode } from "@qti-pie/processing";
 import { QtiIdentifier, TemplateUri } from "@qti-pie/pantry/qti/limits.ts";
 import { publishedTemplates, urisOf } from "@qti-pie/pantry/qti/templates.ts";
 import { CreditKind } from "#ledger/credit.ts";
@@ -51,6 +52,46 @@ export const CompletionStatus = closed.ordered("CompletionStatus", [
   "not_attempted",
   "unknown",
 ]);
+
+/**
+ * The roots of the documents `@qti-pie/processing` compiles: an item's (information model §4.1,
+ * AssessmentItem) and a test's (§3.1, AssessmentTest).
+ */
+export const compiledRoots = ["qti-assessment-item", "qti-assessment-test"] as const;
+
+/**
+ * The compile's refusals, every `RefusalCode` of `@qti-pie/processing` once: `compiledOutcomeOf`
+ * returns a refusal's code as one of these, so a code processing adds and this omits is a type
+ * error there.
+ */
+export const refusalCodes = [
+  "arity",
+  "attribute",
+  "element",
+  "operand-type",
+  "unknown-identifier",
+  "unknown-operator",
+] as const satisfies readonly RefusalCode[];
+
+/**
+ * What compiling a published document gave: `compiled`, its program, or the refusal the compiler
+ * gave first ({@link refusalCodes}), a construct the package holds that the evaluator does not
+ * take, so the document is stored as written and never served for credit.
+ */
+export const CompileOutcome = closed.ordered("CompileOutcome", ["compiled", ...refusalCodes]);
+
+/**
+ * The outcome a compile gave, as {@link CompileOutcome} names it: its refusal's code, or
+ * `compiled`.
+ *
+ * @param checked - The compile's result.
+ * @returns Its outcome.
+ */
+export const compiledOutcomeOf = (
+  checked:
+    | { readonly ok: true }
+    | { readonly ok: false; readonly refusal: { readonly code: RefusalCode } },
+): (typeof CompileOutcome.handles)[number] => (checked.ok ? "compiled" : checked.refusal.code);
 
 /**
  * What a response snapshot is: an attempt, whose response processing ran and ended with the values
@@ -640,6 +681,39 @@ export const ledgerOf = (qti: RegistryLevel) => {
       ["child", "stage"],
     ),
   );
+
+  /**
+   * The documents a publication compiles, by their key: every item's and every test's, what
+   * `@qti-pie/processing`'s `compileItem` and `compileTest` read (`#ledger/publication.ts`).
+   */
+  const CompiledDocument = derived(
+    "CompiledDocument",
+    query(qti).rule((r) => {
+      const { package: pkg, path, rootKind } = v(Document, "compiled");
+
+      return r
+        .match(Document, { package: pkg, path, rootKind })
+        .where(r.in(rootKind, compiledRoots))
+        .find({ package: pkg, path });
+    }),
+  );
+
+  /**
+   * The compile's verdict on each published item and test, by its document: `compiled`, or the
+   * refusal `@qti-pie/processing` gave first ({@link CompileOutcome}). The publishing host compiles
+   * every such document of its package and writes this beside the package's rows, in the one
+   * transaction that founds it (`#ledger/publication.ts`), so it is keyed by the package and sealed
+   * with it ("Package sealed"): a fact of the content, known once it is published and never
+   * computed again. What the delivery serves for credit reads it (`#ledger/servable.ts`).
+   */
+  const CompileVerdict = named(
+    "One verdict a document",
+    relation(
+      "CompileVerdict",
+      { package: PackageName, path: ItemPath, verdict: closedId(CompileOutcome) },
+      ["package", "path"],
+    ),
+  );
   const ResponseSnapshot = named(
     "Snapshot instant",
     relation("ResponseSnapshot", { ...snapshotFields, kind: closedId(SnapshotKind) }, snapshotKey),
@@ -1117,6 +1191,9 @@ export const ledgerOf = (qti: RegistryLevel) => {
       ValidatedMember,
       UnlimitedMember,
       StageControl,
+      CompileOutcome,
+      CompiledDocument,
+      CompileVerdict,
       PublishedTemplate,
       PublishedTemplateDocument,
       TemplateUriForm,
@@ -1179,6 +1256,14 @@ export const ledgerOf = (qti: RegistryLevel) => {
        * child queues nothing but the child's own calls (the read-committed cutover, 2026-11-23).
        */
       unit("Learner", { child: LearnerId }),
+      named(
+        "Compiled at publication",
+        contained(on(CompiledDocument, "package", "path"), on(CompileVerdict, "package", "path")),
+      ),
+      named(
+        "Compiled at publication",
+        contained(on(CompileVerdict, "package", "path"), on(CompiledDocument, "package", "path")),
+      ),
       named(
         "Some attempt",
         check("Some_attempt", StageControl, (c) => c.ge(c.maxAttempts, 1n)),

@@ -88,7 +88,7 @@ import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
 import { createHmac } from "node:crypto";
-import { importRowsOf } from "@qti-pie/pantry/import/program.ts";
+import { publicationRowsOf } from "#ledger/publication.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import {
   Array as Arr,
@@ -689,7 +689,7 @@ const published = Effect.gen(function* publish() {
   }
 
   const read = yield* readPackage(dir, PACKAGE);
-  const rows = yield* importRowsOf(read);
+  const rows = yield* publicationRowsOf(read);
   const db = yield* Db.open(suite.roles.result_runner, {});
   const outcome = yield* db.workload.publish.once({
     facts: { insert: rows.insert },

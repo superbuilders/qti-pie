@@ -48,7 +48,7 @@ import { Db, DbLayer, LiveSource, roleNameOf, served } from "@bjornpagen/grizzle
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { clusterDatabase, loginConnection } from "@qti-pie/pantry/db/connection.ts";
-import { importRowsOf } from "@qti-pie/pantry/import/program.ts";
+import { publicationRowsOf } from "#ledger/publication.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import type { StudentAction, StudentCallFailed } from "@qti-pie/plan-budget/actions.ts";
 import { cold, warm } from "@qti-pie/plan-budget/actions.ts";
@@ -394,7 +394,7 @@ const drilled = (child: string) =>
  */
 const publish = Effect.scoped(
   Effect.gen(function* publishPackage() {
-    const rows = yield* importRowsOf(yield* readPackage(packageDir, choicePackage));
+    const rows = yield* publicationRowsOf(yield* readPackage(packageDir, choicePackage));
     const layer = yield* layerOf;
     const context = yield* Layer.build(layer());
 
