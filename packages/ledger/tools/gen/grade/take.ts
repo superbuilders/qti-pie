@@ -189,7 +189,7 @@ const setMember = (
     "const out = run",
   );
   const taken =
-    /const attempt = gradableOf\(session\)\.bind\(bySession\(session\)\)\n(?<tabs>\t+)const \{ child, package: pkg, path, n, stage, at \} = v\(attempt, "attempt"\)/gu;
+    /const attempt = gradableOf\(session\)\.bind\(bySession\(session\)\)\n(?<tabs>\t+)const \{ child, package: pkg, path, stage, at \} = v\(attempt, "attempt"\)/gu;
   must(keyed.match(taken)?.length === 1, `one attempt key in ${keyed.slice(0, 300)}`);
 
   const vk = one ? `kind: ${kinds[0]}, ` : "kind, ";
@@ -200,7 +200,7 @@ const setMember = (
         (_match, tabs: string) =>
           `const taken = boundTaken\n${tabs}const { child, package: pkg, path, stage } = v(taken, "taken")`,
       ),
-      ".match(attempt, { child, package: pkg, path, n, stage, at })",
+      ".match(attempt, { child, package: pkg, path, stage, at })",
       ".match(taken, { child, package: pkg, path, stage })",
     ),
     'const { identifier } = v(out.vars, "outcome")',
@@ -226,20 +226,17 @@ const setMember = (
     replaceAll(
       replaceAll(
         m.replaceAll(/\n\t*\n/gu, "\n"),
-        "find({ child, package: pkg, path, n, at, variable:",
+        "find({ child, package: pkg, path, stage, at, variable:",
         `find({ child, stage, package: pkg, path, kind: SessionValueKind.handle("${kind}"), variable:`,
       ),
-      "child, package: pkg, path, n, at, ",
+      "child, package: pkg, path, stage, at, ",
       "child, stage, package: pkg, path, ",
     ),
     ".bind(bySession(session))",
     ".bind(bySession(gradedSitting))",
   );
   m = replaceAll(replaceAll(m, "query(Learner)", "query(delivery)"), "mine.", "fields.");
-  must(
-    !m.includes("attempt") && !m.includes(", at") && !m.includes(" n,"),
-    `a set write over no attempt: ${m}`,
-  );
+  must(!m.includes("attempt") && !m.includes(", at"), `a set write over no attempt: ${m}`);
 
   return m;
 };
@@ -450,7 +447,7 @@ const emptyName = (name: string): string =>
  */
 const startOf = (member: string): string => {
   const attempt =
-    /const attempt = gradableOf\(session\)\.bind\(bySession\(session\)\)\n(?<tabs>\t+)const \{ child, package: pkg, path, n, stage, at \} = v\(attempt, "attempt"\)/gu;
+    /const attempt = gradableOf\(session\)\.bind\(bySession\(session\)\)\n(?<tabs>\t+)const \{ child, package: pkg, path, stage, at \} = v\(attempt, "attempt"\)/gu;
   must(member.match(attempt)?.length === 1, `one attempt key in ${member.slice(0, 300)}`);
 
   let m = member.replaceAll(
@@ -460,7 +457,7 @@ const startOf = (member: string): string => {
   );
   const edits: readonly (readonly [string, string])[] = [
     [
-      ".match(attempt, { child, package: pkg, path, n, stage, at })",
+      ".match(attempt, { child, package: pkg, path, stage, at })",
       ".match(taken, { child, package: pkg, path, stage })",
     ],
     [
@@ -474,7 +471,7 @@ const startOf = (member: string): string => {
     ['.where(r.ne(identifier, "completionStatus"))', '.where(r.ne(kind, "context"))'],
     ['.where(q.ne(identifier, "completionStatus"))', '.where(q.ne(kind, "context"))'],
     ["const out = runOf(session)", "const out = startRun"],
-    ["child, package: pkg, path, n, at, ", "child, stage, package: pkg, path, "],
+    ["child, package: pkg, path, stage, at, ", "child, stage, package: pkg, path, "],
     [".bind(bySession(session))", ".bind(bySession(gradedSitting))"],
     ["query(Learner)", "query(delivery)"],
     ["mine.Snapshot", "fields.Start"],
@@ -483,7 +480,7 @@ const startOf = (member: string): string => {
     m = replaceAll(m, from, to);
   }
   must(
-    !m.includes("attempt") && !m.includes(", at") && !m.includes(" n,") && !m.includes("Snapshot"),
+    !m.includes("attempt") && !m.includes(", at") && !m.includes("Snapshot"),
     `a start write over no attempt: ${m}`,
   );
 

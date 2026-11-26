@@ -5,7 +5,6 @@
   const answeredOf = query(delivery).rule((r) => {
     const { package: pkg, path: test } = v(fields.TestSession, "answeredSitting");
     const { document } = v(fields.TestMember, "answeredMember");
-    const { n } = v(fields.ItemSession, "answeredSession");
 
     return r
       .match(fields.TestSession, {
@@ -15,12 +14,5 @@
         stage: answeredKey.stage,
       })
       .match(fields.TestMember, { document, item: answeredKey.item, package: pkg, path: test })
-      .match(fields.ItemSession, {
-        child: answeredKey.child,
-        n,
-        package: pkg,
-        path: document,
-        stage: answeredKey.stage,
-      })
-      .find({ child: answeredKey.child, n, package: pkg, path: document, stage: answeredKey.stage });
+      .find({ child: answeredKey.child, package: pkg, path: document, stage: answeredKey.stage });
   });

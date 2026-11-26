@@ -35,7 +35,7 @@
  *
  * @module
  */
-import type { Facts, NaturalDomain, Term } from "@bjornpagen/grizzle";
+import type { Facts, Term } from "@bjornpagen/grizzle";
 import { query, v } from "@bjornpagen/grizzle";
 import type { deliveryOf } from "#ledger/delivery.ts";
 import type { SittingKey } from "#ledger/keys.ts";
@@ -51,11 +51,6 @@ type DeliveryLevel = ReturnType<typeof deliveryOf>;
 type TextTerm = Term<string, unknown, unknown, "text", unknown, Facts, unknown>;
 
 /**
- * An item session's place as a parent row carries it.
- */
-type NaturalTerm = Term<NaturalDomain, unknown, unknown, "bigint", unknown, Facts, unknown>;
-
-/**
  * A stage's key as a parent row carries it.
  */
 type SittingKeyTerm = Term<
@@ -69,11 +64,10 @@ type SittingKeyTerm = Term<
 >;
 
 /**
- * An item session's key as a parent row carries it: its child, its item, its place and its stage.
+ * An item session's key as a parent row carries it: its child, its item and its stage.
  */
 export type StartedKey = Readonly<{
   child: TextTerm;
-  n: NaturalTerm;
   package: TextTerm;
   path: TextTerm;
   stage: SittingKeyTerm;
@@ -83,24 +77,9 @@ export type StartedKey = Readonly<{
  * An item session's key alone, out of a row that carries it.
  *
  * @param key The row.
- * @returns Its child, item, place and stage.
- */
-const keyOf = (key: StartedKey) => ({
-  child: key.child,
-  n: key.n,
-  package: key.package,
-  path: key.path,
-  stage: key.stage,
-});
-
-/**
- * The session's key by its stage, as the take stored its start and its values: its child, its
- * item and its stage.
- *
- * @param key The row.
  * @returns Its child, item and stage.
  */
-const stagedOf = (key: StartedKey) => ({
+const keyOf = (key: StartedKey) => ({
   child: key.child,
   package: key.package,
   path: key.path,
@@ -136,7 +115,7 @@ const startReadsOf = (delivery: DeliveryLevel) => {
     query(delivery).rule((r) => {
       const { value, variable } = v(StartSingle, "startValue");
 
-      return r.match(StartSingle, { ...stagedOf(key), value, variable }).find({ value, variable });
+      return r.match(StartSingle, { ...keyOf(key), value, variable }).find({ value, variable });
     });
 
   /**
@@ -147,7 +126,7 @@ const startReadsOf = (delivery: DeliveryLevel) => {
       const { count, value, variable } = v(StartMultiple, "startValue");
 
       return r
-        .match(StartMultiple, { ...stagedOf(key), count, value, variable })
+        .match(StartMultiple, { ...keyOf(key), count, value, variable })
         .find({ count, value, variable });
     });
 
@@ -159,7 +138,7 @@ const startReadsOf = (delivery: DeliveryLevel) => {
       const { place, value, variable } = v(StartOrdered, "startValue");
 
       return r
-        .match(StartOrdered, { ...stagedOf(key), place, value, variable })
+        .match(StartOrdered, { ...keyOf(key), place, value, variable })
         .find({ place, value, variable });
     });
 
@@ -171,7 +150,7 @@ const startReadsOf = (delivery: DeliveryLevel) => {
       const { field, value, variable } = v(StartRecord, "startValue");
 
       return r
-        .match(StartRecord, { ...stagedOf(key), field, value, variable })
+        .match(StartRecord, { ...keyOf(key), field, value, variable })
         .find({ field, value, variable });
     });
 
@@ -183,7 +162,7 @@ const startReadsOf = (delivery: DeliveryLevel) => {
       const { kind, value, variable } = v(ItemSessionValueSingle, "setValue");
 
       return r
-        .match(ItemSessionValueSingle, { ...stagedOf(key), kind, value, variable })
+        .match(ItemSessionValueSingle, { ...keyOf(key), kind, value, variable })
         .find({ kind, value, variable });
     });
 
@@ -196,7 +175,7 @@ const startReadsOf = (delivery: DeliveryLevel) => {
       const { count, kind, value, variable } = v(ItemSessionValueMultiple, "setValue");
 
       return r
-        .match(ItemSessionValueMultiple, { ...stagedOf(key), count, kind, value, variable })
+        .match(ItemSessionValueMultiple, { ...keyOf(key), count, kind, value, variable })
         .find({ count, kind, value, variable });
     });
 
@@ -209,7 +188,7 @@ const startReadsOf = (delivery: DeliveryLevel) => {
       const { kind, place, value, variable } = v(ItemSessionValueOrdered, "setValue");
 
       return r
-        .match(ItemSessionValueOrdered, { ...stagedOf(key), kind, place, value, variable })
+        .match(ItemSessionValueOrdered, { ...keyOf(key), kind, place, value, variable })
         .find({ kind, place, value, variable });
     });
 
@@ -221,9 +200,7 @@ const startReadsOf = (delivery: DeliveryLevel) => {
     query(delivery).rule((r) => {
       const { kind, variable } = v(ItemSessionValue, "setHeader");
 
-      return r
-        .match(ItemSessionValue, { ...stagedOf(key), kind, variable })
-        .find({ kind, variable });
+      return r.match(ItemSessionValue, { ...keyOf(key), kind, variable }).find({ kind, variable });
     });
 
   /**

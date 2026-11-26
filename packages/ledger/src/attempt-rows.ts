@@ -27,12 +27,12 @@
  *
  * @module
  */
-import type { Facts, InputOrigin, InstantDomain, NaturalDomain, Term } from "@bjornpagen/grizzle";
+import type { Facts, InputOrigin, InstantDomain, Term } from "@bjornpagen/grizzle";
 import { query, v } from "@bjornpagen/grizzle";
 import { markReadsOf } from "#ledger/mark-reads.ts";
 import type { SittingTerms } from "#ledger/saved-rows.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
-import type { SittingKey } from "#ledger/keys.ts";
+import { LearnerId, SittingKey } from "#ledger/keys.ts";
 
 /**
  * A text field as a parent row carries it to the reads attached to it, an input of theirs: a read
@@ -55,11 +55,6 @@ type SittingKeyTerm = Term<
 >;
 
 /**
- * An item session's place as a parent row carries it.
- */
-type NaturalTerm = Term<NaturalDomain, unknown, InputOrigin, "bigint", unknown, Facts, unknown>;
-
-/**
  * An instant as a parent row carries it.
  */
 type InstantTerm = Term<InstantDomain, unknown, InputOrigin, "bigint", unknown, Facts, unknown>;
@@ -70,28 +65,23 @@ type InstantTerm = Term<InstantDomain, unknown, InputOrigin, "bigint", unknown, 
 type AttemptKey = Readonly<{
   at: InstantTerm;
   child: TextTerm;
-  n: NaturalTerm;
   package: TextTerm;
   path: TextTerm;
+  stage: SittingKeyTerm;
 }>;
-
-/**
- * An attempt's key with its sitting's stage, as the attempt's row carries it to its marks.
- */
-type MarkedKey = AttemptKey & Readonly<{ stage: SittingKeyTerm }>;
 
 /**
  * An attempt's key alone, out of a row that carries it.
  *
  * @param key The row.
- * @returns Its child, item, place and instant.
+ * @returns Its child, sitting, item and instant.
  */
 const keyOf = (key: AttemptKey) => ({
   at: key.at,
   child: key.child,
-  n: key.n,
   package: key.package,
   path: key.path,
+  stage: key.stage,
 });
 
 /**
@@ -112,7 +102,6 @@ const keyOf = (key: AttemptKey) => ({
 export const attemptRowsOf = (delivery: DeliveryLevel) => {
   const {
     AttemptCredit,
-    ItemSession,
     LatestAttempt,
     OutcomeInForceSingle,
     ProcessedAttempt,
@@ -176,14 +165,11 @@ export const attemptRowsOf = (delivery: DeliveryLevel) => {
         .find({ earned, kind, maximum });
     });
 
-  const sittingAt = query(delivery).rule((r) => {
-    const child = r.param("child", ItemSession.fields.child);
-    const stage = r.param("stage", ItemSession.fields.stage);
+  const sittingAt = query(delivery).rule((r) =>
+    r.find({ child: r.param("child", LearnerId), stage: r.param("stage", SittingKey) }),
+  );
 
-    return r.match(ItemSession, { child, stage }).find({ child, stage });
-  });
-
-  const marksOf = (attempt: MarkedKey) =>
+  const marksOf = (attempt: AttemptKey) =>
     query(delivery).rule((r) => {
       const read = marks.bind({
         sittings: sittingAt.bind({ child: attempt.child, stage: attempt.stage }),
@@ -210,12 +196,12 @@ export const attemptRowsOf = (delivery: DeliveryLevel) => {
     sitting: (sitting: SittingTerms) =>
       query(delivery)
         .rule((r) => {
-          const { at, child, n, package: pkg, path, stage } = v(LatestAttempt, "latest");
+          const { at, child, package: pkg, path, stage } = v(LatestAttempt, "latest");
 
           return r
-            .match(LatestAttempt, { at, child, n, package: pkg, path, stage })
+            .match(LatestAttempt, { at, child, package: pkg, path, stage })
             .where(r.eq(child, sitting.child), r.eq(stage, sitting.stage))
-            .find({ at, child, n, package: pkg, path, stage });
+            .find({ at, child, package: pkg, path, stage });
         })
         .attach("processed", attempt.processed, "option")
         .attach("single", attempt.single, "array")

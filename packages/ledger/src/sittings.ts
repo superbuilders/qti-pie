@@ -67,7 +67,7 @@ import {
   Type,
 } from "@bjornpagen/grizzle";
 import type { Decimal, Facts, Term } from "@bjornpagen/grizzle";
-import { LearnerId, SittingKey } from "#ledger/keys.ts";
+import { DecisionSeed, LearnerId, SittingKey } from "#ledger/keys.ts";
 import { named } from "#ledger/laws.ts";
 import type { RegistryLevel } from "#ledger/registry/levels.ts";
 
@@ -179,9 +179,11 @@ export const SittingStanding = closed.ordered("SittingStanding", [
 /**
  * The stored relations of a test session and the laws over them alone, for the ledger's own level.
  *
- * - **TestSession** `(child, stage) → package, path`: the learner's sitting `stage` delivers the test
- *   whose document is `path` in `package`; `stage` is an opaque key the application assigns, the
- *   one an item session of the sitting names too.
+ * - **TestSession** `(child, stage) → package, path, seed`: the learner's sitting `stage` delivers
+ *   the test whose document is `path` in `package`, drawn under its decision's `seed`; `stage` is
+ *   an opaque key the application assigns, the one an item session of the sitting names too. Each
+ *   member's item session and the seed its processing draws under are derived from it
+ *   (`#ledger/ledger.ts` ItemSession, SessionSeed).
  * - **TestMoment** `(child, stage, at)`: an instant at which the candidate acted on the sitting, the
  *   sitting's clock.
  * - **TestVisit** `(child, stage, k) → at`: the sitting's `k`-th candidate session began at `at`, the
@@ -247,10 +249,11 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
   const sitting = { child: LearnerId, stage: SittingKey } as const;
   const TestSession = named(
     "One test session a sitting",
-    relation("TestSession", { ...sitting, package: PackageName, path: DocumentPath }, [
-      "child",
-      "stage",
-    ]),
+    relation(
+      "TestSession",
+      { ...sitting, package: PackageName, path: DocumentPath, seed: DecisionSeed },
+      ["child", "stage"],
+    ),
   );
   const TestMoment = named(
     "Moment instant",

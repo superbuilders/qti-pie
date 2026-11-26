@@ -29,7 +29,7 @@ interface LedgerLaw {
 export const ledgerLaws = {
   "Assertion instant": {
     source:
-      "src/ledger.ts OutcomeAssertion: 'An assertion's key: its attempt's value's, `(child, package, path, n, at, variable)`, and its own instant'",
+      "src/ledger.ts OutcomeAssertion: 'An assertion's key: its attempt's value's, `(child, stage, package, path, at, variable)`, and its own instant'",
   },
   "Assertion of its attempt": {
     source:
@@ -52,6 +52,10 @@ export const ledgerLaws = {
   },
   "Candidate session place": {
     source: `${info}#Main2p2 (§2.2.1: 'During each attempt the candidate interacts with the item through one or more candidate sessions'): a sitting's candidate sessions by their place k, a visit, its suspension and its budget one a place (src/sittings.ts TestVisit, TestSuspension, TestBudget)`,
+  },
+  "Decision seed": {
+    source:
+      "src/keys.ts DecisionSeed: 'the version 4 UUID an application's decision draws for a sitting, which every draw the sitting makes keys from'",
   },
   "Declared type": {
     source: `${info}#RootCharacteristic_OutcomeDeclaration.Attr_cardinality (Table 4.5.2, and the response's, template's and context's: a variable's cardinality and base-type are its declaration's, ${info}#RootCharacteristic_OutcomeDeclaration.Attr_base-type): 'A value's cardinality is its declaration's, so the relation a value is in names it; its base type is its cell's tag, which PostgreSQL generates beside it as baseType, and one law per relation holds that pair to the declaration through a foreign key carrying the tag' (src/ledger.ts)`,
@@ -150,15 +154,7 @@ export const ledgerLaws = {
   },
   "Item of the content": {
     source:
-      "src/ledger.ts ItemSession: 'an item a sitting serves, QTI's item session, by its package and item document', a document of the content the ledger extends",
-  },
-  "Item session key": {
-    source:
-      "src/ledger.ts ItemSession: 'its sitting (`stage`) beside it, at most one per sitting and item', a test naming each item document by one item ref, its identifier its item's (§4.1.1) and unique within the test (§4.2.1)",
-  },
-  "Item session place": {
-    source:
-      "src/ledger.ts ItemSession: 'its place `n` among the learner's sessions of that item, which the database stamps one past the greatest (grizzle's `place`), so the places run gapless from 0'",
+      "src/ledger.ts ItemStage: 'a sitting of one item, by its key, its item and its decision's seed', a document of the content the ledger extends",
   },
   "Item stage control": {
     source:
@@ -189,18 +185,8 @@ export const ledgerLaws = {
     source:
       "src/ledger.ts HumanDemandMaximum: 'the least of the maxima of the group's applications the run reached', beside the human demand",
   },
-  "Members only": {
-    source:
-      "src/test-laws.ts: 'every item session of a sitting's stage is of a member of its test', since a delivered test selects nothing",
-  },
-  "Members only, its package": {
-    source: "src/test-laws.ts: 'every item session of a sitting's stage is in its test's package'",
-  },
   "Members placed": {
     source: `${info}#Data_Ordering (§5.98: 'If no ordering rule is given, assume that the elements are to be ordered in the order in which they are defined'; §5.98.1): every member of a sitting has its place in the sitting's order from its start, which its take writes (src/sittings.ts MemberPlace; src/test-laws.ts)`,
-  },
-  "Members, completely": {
-    source: `${info}#DataCharacteristic_Selection.Attr_select (Table 5.129: 'If no selection rules are given it must be assumed that all elements are to be selected'): every member of a sitting's test has its item session in the sitting's stage (src/test-laws.ts)`,
   },
   Micros: {
     source:
@@ -269,9 +255,13 @@ export const ledgerLaws = {
   "One rank a member": {
     source: `${info}#Data_Ordering (§5.98.1, Ordering's shuffle: 'If 'true' causes the order of the child elements to be randomized'): a member of a shuffling section takes one rank in its sitting, which its take draws from its decision's seed (src/sittings.ts ShuffleRank)`,
   },
-  "One seed a session": {
+  "One seed an item of a stage": {
     source:
-      "src/ledger.ts SessionSeed: 'the seed an item session's template and response processing draw under, by the session's sitting (`stage`) and item', one a session",
+      "src/ledger.ts ItemStage: 'An application's item stage: a sitting that delivers its items as no test's members, each item by the stage's key and the item, with its decision's seed', each item's session derived (src/item-sessions.ts)",
+  },
+  "One sitting a stage": {
+    source:
+      "src/item-sessions.ts SittingStage: a stage is a test's sitting (TestSession) or an item stage (ItemStage), never both, so its item sessions are one sitting's",
   },
   "One test session a sitting": {
     source: `${info}#Main2p8 (§2.8: a test session is 'a group of assessment-items with an associated set of rules'): 'A stage that delivers a test holds one TestSession' (src/sittings.ts)`,
@@ -388,10 +378,6 @@ export const ledgerLaws = {
   },
   "Session context of its test session": {
     source: `${info}#Data_ContextDeclaration (Table 5.34, ContextDeclaration: 'Context variables are typically used to inject the 'context' under which an item or test session is operating'): a value the delivery engine bound for a sitting's context declaration (src/ledger.ts SessionContext)`,
-  },
-  "Session seed": {
-    source:
-      "src/ledger.ts SessionSeed: 'the seed an item session's template and response processing draw under ... every item session holds one (ItemSession ⊆ SessionSeed)'",
   },
   "Session value once": {
     source:

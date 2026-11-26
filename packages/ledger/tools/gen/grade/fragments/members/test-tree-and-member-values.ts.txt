@@ -310,13 +310,13 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
    * Each item session of the sitting and the instant of its latest attempt.
    */
   const latestAtOf = query(delivery).rule((r) => {
-    const { package: pkg, path, n } = v(fields.ItemSession, "session");
+    const { package: pkg, path, stage } = v(fields.ItemSession, "session");
     const { at } = v(fields.ResponseSnapshot, "attempt");
 
     return r
-      .match(fields.ItemSession, { child: sitting.child, n, package: pkg, path, stage: sitting.stage })
-      .match(fields.ResponseSnapshot, { at, child: sitting.child, n, package: pkg, path, kind: "attempt" })
-      .find({ child: sitting.child, latest: r.max(at), n, package: pkg, path, stage: sitting.stage });
+      .match(fields.ItemSession, { child: sitting.child, package: pkg, path, stage: sitting.stage })
+      .match(fields.ResponseSnapshot, { at, child: sitting.child, stage, package: pkg, path, kind: "attempt" })
+      .find({ child: sitting.child, latest: r.max(at), package: pkg, path, stage: sitting.stage });
   });
   const latestAt = latestAtOf.bind(sitting);
 
@@ -324,11 +324,11 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
    * Each item session's latest attempt, by its key, with its sitting's stage: the run key's.
    */
   const latestOf = query(delivery).rule((r) => {
-    const { child, package: pkg, path, n, stage, latest: at } = v(latestAt, "latest");
+    const { child, package: pkg, path, stage, latest: at } = v(latestAt, "latest");
 
     return r
-      .match(latestAt, { child, latest: at, n, package: pkg, path, stage })
-      .find({ at, child, n, package: pkg, path, stage });
+      .match(latestAt, { child, latest: at, package: pkg, path, stage })
+      .find({ at, child, package: pkg, path, stage });
   });
   const boundLatest = latestOf.bind(sitting);
 
@@ -337,11 +337,11 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
    * force are read over (`valuesInForce`, each bound to them alone).
    */
   const latestSessionOf = query(delivery).rule((r) => {
-    const { child, package: pkg, path, n } = v(boundLatest, "latestSession");
+    const { child, package: pkg, path, stage } = v(boundLatest, "latestSession");
 
     return r
-      .match(boundLatest, { child, n, package: pkg, path })
-      .find({ child, n, package: pkg, path });
+      .match(boundLatest, { child, package: pkg, path, stage })
+      .find({ child, package: pkg, path, stage });
   });
   const latestSession = latestSessionOf.bind(sitting);
   const valuesInForce = valuesInForceOf(delivery);
@@ -350,11 +350,11 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
    * Each latest attempt whose response processing ran.
    */
   const processedOf = query(delivery).rule((r) => {
-    const { child, package: pkg, path, n, stage, at } = v(boundLatest, "attempt");
+    const { child, package: pkg, path, stage, at } = v(boundLatest, "attempt");
 
     return r
-      .match(boundLatest, { at, child, n, package: pkg, path, stage })
-      .match(fields.ProcessedAttempt, { at, child, n, package: pkg, path })
+      .match(boundLatest, { at, child, package: pkg, path, stage })
+      .match(fields.ProcessedAttempt, { at, child, package: pkg, path, stage })
       .find({ child, package: pkg, path, stage });
   });
   const processed = processedOf.bind(sitting);

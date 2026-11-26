@@ -17,12 +17,10 @@ const gradableOf = (session: GradedSession) =>
 	query(Installed).rule((r) => {
 		const taken = takenOf(session).bind(bySession(session))
 		const { child, package: pkg, path, stage } = v(taken, "taken")
-		const { n } = v(fields.ItemSession, "session")
 		const { at } = v(fields.ResponseSnapshot, "attempt")
 		return r
 			.match(taken, { child, package: pkg, path, stage })
-			.match(fields.ItemSession, { child, package: pkg, path, n, stage })
-			.match(fields.ResponseSnapshot, { child, package: pkg, path, n, at, kind: "attempt" })
-			.find({ child, package: pkg, path, n, stage, at })
+			.match(fields.ResponseSnapshot, { child, package: pkg, path, stage, at, kind: "attempt" })
+			.find({ child, package: pkg, path, stage, at })
 	})
 

@@ -4,8 +4,8 @@
  * `#registry/operators.ts`), and the laws that hold its answer, a machine's reply or a person's
  * value, to the application's maximum.
  *
- * - **ApplicationOperands** `(child, package, path, n, at, operator) → stage, response, rubric,
- *   grader`: each recorded application whose request is made, the attempt's demand of it
+ * - **ApplicationOperands** `(child, stage, package, path, at, operator) → response, rubric, grader`:
+ *   each recorded application whose request is made, the attempt's demand of it
  *   (`ApplicationDemand`, what the grader's run reached with a response), with the response's text,
  *   the rubric group its `rubric` operand names (`RubricApplication`) and the grader version in
  *   force for its class (`InForceGrader`).
@@ -51,15 +51,13 @@ export const applicationOperandsOf = (ledger: LedgerLevel) => {
     ApplicationDemand,
     ApplicationResponse,
     InForceGrader,
-    ItemSession,
     RecordedApplication,
     RubricApplication,
     SnapshotSingle,
   } = ledger.relations;
 
   return query(ledger).rule((r) => {
-    const { child, package: pkg, path, n, at, operator } = v(ApplicationDemand, "requested");
-    const { stage } = v(ItemSession, "requestedSession");
+    const { child, package: pkg, path, stage, at, operator } = v(ApplicationDemand, "requested");
     const { class: operatorClass } = v(RecordedApplication, "requestedApplication");
     const { identifier } = v(ApplicationResponse, "requestedResponse");
     const { value: cell } = v(SnapshotSingle, "requestedSingle");
@@ -69,23 +67,22 @@ export const applicationOperandsOf = (ledger: LedgerLevel) => {
     const { version: grader } = v(InForceGrader, "requestedGrader");
 
     return r
-      .match(ApplicationDemand, { at, child, n, operator, package: pkg, path })
-      .match(ItemSession, { child, n, package: pkg, path, stage })
+      .match(ApplicationDemand, { at, child, operator, package: pkg, path, stage })
       .match(RecordedApplication, { class: operatorClass, package: pkg, path, start: operator })
       .match(ApplicationResponse, { identifier, package: pkg, path, start: operator })
       .match(SnapshotSingle, {
         at,
         child,
-        n,
         package: pkg,
         path,
+        stage,
         value: cell,
         variable: identifier,
       })
       .match(text, { value: response })
       .match(RubricApplication, { package: pkg, path, rubric, start: operator })
       .match(InForceGrader, { class: operatorClass, version: grader })
-      .find({ at, child, grader, n, operator, package: pkg, path, response, rubric, stage });
+      .find({ at, child, grader, operator, package: pkg, path, response, rubric, stage });
   });
 };
 
@@ -140,7 +137,7 @@ export const applicationOperandRelationsOf = (ledger: LedgerLevel) => {
         child,
         package: pkg,
         path,
-        n,
+        stage,
         at,
         operator,
         evaluated,
@@ -155,24 +152,24 @@ export const applicationOperandRelationsOf = (ledger: LedgerLevel) => {
           at,
           child,
           evaluated,
-          n,
           operator,
           outcome,
           package: pkg,
           path,
+          stage,
         })
         .match(replied, { score })
-        .match(ApplicationMaximum, { at, child, maximum, n, operator, package: pkg, path })
+        .match(ApplicationMaximum, { at, child, maximum, operator, package: pkg, path, stage })
         .find({
           at,
           child,
           evaluated,
           maximum,
-          n,
           operator,
           package: pkg,
           path,
           score: Type.base(score),
+          stage,
         });
     }),
   );
@@ -188,7 +185,7 @@ export const applicationOperandRelationsOf = (ledger: LedgerLevel) => {
         child,
         package: pkg,
         path,
-        n,
+        stage,
         at,
         rubric,
         asserted,
@@ -197,9 +194,18 @@ export const applicationOperandRelationsOf = (ledger: LedgerLevel) => {
       const { maximum } = v(HumanDemandMaximum, "personMaximum");
 
       return r
-        .match(HumanOperatorValue, { asserted, at, child, n, package: pkg, path, rubric, score })
-        .match(HumanDemandMaximum, { at, child, maximum, n, package: pkg, path, rubric })
-        .find({ asserted, at, child, maximum, n, package: pkg, path, rubric, score });
+        .match(HumanOperatorValue, {
+          asserted,
+          at,
+          child,
+          package: pkg,
+          path,
+          rubric,
+          score,
+          stage,
+        })
+        .match(HumanDemandMaximum, { at, child, maximum, package: pkg, path, rubric, stage })
+        .find({ asserted, at, child, maximum, package: pkg, path, rubric, score, stage });
     }),
   );
 

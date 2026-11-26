@@ -73,6 +73,7 @@ import { booleanTrue } from "@qti-pie/pantry/grammar/domains.ts";
 import { nonElementKinds } from "@qti-pie/pantry/grammar/install.ts";
 import { assertionViewsOf } from "#ledger/assertion-views.ts";
 import { creditRelationsOf } from "#ledger/credit-relations.ts";
+import { itemSessionsOf } from "#ledger/item-sessions.ts";
 import { named } from "#ledger/laws.ts";
 import type { ledgerOf } from "#ledger/ledger.ts";
 import { moduleHeldOf } from "#ledger/module-held.ts";
@@ -88,9 +89,10 @@ import { testLawsOf } from "#ledger/test-laws.ts";
 import { walksOf } from "#ledger/walks.ts";
 
 /**
- * The Ledger level the delivery level extends.
+ * The Sessions level the delivery level extends: the ledger's stored relations with its derived
+ * item sessions (`#ledger/item-sessions.ts`).
  */
-export type LedgerLevel = ReturnType<typeof ledgerOf>;
+export type LedgerLevel = ReturnType<typeof itemSessionsOf>;
 
 /**
  * The elements a delivered test holds none of: what this runtime does not deliver, each a construct
@@ -201,18 +203,18 @@ const PieceEnd = named(
 );
 
 /**
- * The delivery level over the ledger.
+ * The delivery level over the ledger, above its derived item sessions (`#ledger/item-sessions.ts`).
  *
- * @param ledger The Ledger level, the installation's composition of qti-pie's levels below this
+ * @param stored The Ledger level, the installation's composition of qti-pie's levels below this
  *   one.
  * @returns The Delivery level.
  */
-export const deliveryOf = (ledger: LedgerLevel) => {
+export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
+  const ledger = itemSessionsOf(stored);
   const {
     Attribute,
     DeliverableTest,
     ItemMode,
-    ItemSession,
     MaxAttempts,
     MaxTime,
     MemberPlace,
@@ -533,14 +535,12 @@ export const deliveryOf = (ledger: LedgerLevel) => {
    * candidate's or the end's.
    */
   const testSnapshots = query(ledger).rule((r) => {
-    const { child, package: pkg, path, n, at } = v(ResponseSnapshot, "testSnapshot");
-    const { stage } = v(ItemSession, "snapshotSession");
+    const { child, package: pkg, path, stage, at } = v(ResponseSnapshot, "testSnapshot");
 
     return r
-      .match(ResponseSnapshot, { at, child, n, package: pkg, path })
-      .match(ItemSession, { child, n, package: pkg, path, stage })
+      .match(ResponseSnapshot, { at, child, package: pkg, path, stage })
       .match(TestSession, { child, stage })
-      .find({ at, child, n, package: pkg, path, stage });
+      .find({ at, child, package: pkg, path, stage });
   });
 
   const TestSnapshot = derived("TestSnapshot", testSnapshots);
@@ -554,42 +554,42 @@ export const deliveryOf = (ledger: LedgerLevel) => {
    */
   const sessionSnapshots = query(ledger)
     .rule((r) => {
-      const { child, stage, package: pkg, path, n, at } = v(testSnapshots, "openSnapshot");
+      const { child, stage, package: pkg, path, at } = v(testSnapshots, "openSnapshot");
       const { k, at: began } = v(TestVisit, "openVisit");
 
       return r
-        .match(testSnapshots, { at, child, n, package: pkg, path, stage })
+        .match(testSnapshots, { at, child, package: pkg, path, stage })
         .match(TestVisit, { at: began, child, k, stage })
         .where(
           r.le(began, at),
           r.not(TestSuspension, { child, k, stage }),
           r.not(TestEnd, { child, stage }),
         )
-        .find({ at, began, child, k, n, package: pkg, path, stage });
+        .find({ at, began, child, k, package: pkg, path, stage });
     })
     .rule((r) => {
-      const { child, stage, package: pkg, path, n, at } = v(testSnapshots, "suspendedSnapshot");
+      const { child, stage, package: pkg, path, at } = v(testSnapshots, "suspendedSnapshot");
       const { k, at: began } = v(TestVisit, "suspendedVisit");
       const { at: suspended } = v(TestSuspension, "suspension");
 
       return r
-        .match(testSnapshots, { at, child, n, package: pkg, path, stage })
+        .match(testSnapshots, { at, child, package: pkg, path, stage })
         .match(TestVisit, { at: began, child, k, stage })
         .match(TestSuspension, { at: suspended, child, k, stage })
         .where(r.le(began, at), r.le(at, suspended))
-        .find({ at, began, child, k, n, package: pkg, path, stage });
+        .find({ at, began, child, k, package: pkg, path, stage });
     })
     .rule((r) => {
-      const { child, stage, package: pkg, path, n, at } = v(testSnapshots, "endedSnapshot");
+      const { child, stage, package: pkg, path, at } = v(testSnapshots, "endedSnapshot");
       const { k, at: began } = v(TestVisit, "endedVisit");
       const { at: end } = v(TestEnd, "end");
 
       return r
-        .match(testSnapshots, { at, child, n, package: pkg, path, stage })
+        .match(testSnapshots, { at, child, package: pkg, path, stage })
         .match(TestVisit, { at: began, child, k, stage })
         .match(TestEnd, { at: end, child, k, stage })
         .where(r.le(began, at), r.le(at, end))
-        .find({ at, began, child, k, n, package: pkg, path, stage });
+        .find({ at, began, child, k, package: pkg, path, stage });
     });
 
   const SessionSnapshot = derived("SessionSnapshot", sessionSnapshots);
@@ -1010,13 +1010,13 @@ export const deliveryOf = (ledger: LedgerLevel) => {
   const TimedResponse = derived(
     "TimedResponse",
     query(ledger).rule((r) => {
-      const { child, stage, package: pkg, path, n, at, k, began } = v(sessionSnapshots, "timed");
+      const { child, stage, package: pkg, path, at, k, began } = v(sessionSnapshots, "timed");
       const { remaining } = v(TestBudget, "timedBudget");
       const { package: testPackage, path: test } = v(TestSession, "timedSitting");
 
       return r
-        .match(sessionSnapshots, { at, began, child, k, n, package: pkg, path, stage })
-        .match(SnapshotGiven, { at, child, n, package: pkg, path })
+        .match(sessionSnapshots, { at, began, child, k, package: pkg, path, stage })
+        .match(SnapshotGiven, { at, child, package: pkg, path, stage })
         .match(TestBudget, { child, k, remaining, stage })
         .match(TestSession, { child, package: testPackage, path: test, stage })
         .where(r.not(LateTest, { package: testPackage, path: test }))
@@ -1024,7 +1024,6 @@ export const deliveryOf = (ledger: LedgerLevel) => {
           arrived: Num.sub(Num.sub(Type.base(at), inFlightGraceMicros), Type.base(began)),
           at,
           child,
-          n,
           package: pkg,
           path,
           remaining,
@@ -1278,8 +1277,8 @@ export const deliveryOf = (ledger: LedgerLevel) => {
     named(
       "Test snapshot of its session",
       contained(
-        on(TestSnapshot, "child", "stage", "package", "path", "n", "at"),
-        on(SessionSnapshot, "child", "stage", "package", "path", "n", "at"),
+        on(TestSnapshot, "child", "stage", "package", "path", "at"),
+        on(SessionSnapshot, "child", "stage", "package", "path", "at"),
       ),
     ),
     /**

@@ -140,23 +140,21 @@ export const externallyScoredOf = (ledger: LedgerLevel) =>
  * (`ProcessedAttempt`) waits for no one, history imported with its outcomes among them.
  *
  * @param ledger - The ledger level.
- * @returns The query, `(child, package, path, n, at, rubric, stage)`.
+ * @returns The query, `(child, stage, package, path, at, rubric)`.
  */
 export const awaitingHumanEvaluationsOf = (ledger: LedgerLevel) => {
-  const { HumanDemand, HumanOperatorValue, ItemSession, ProcessedAttempt } = ledger.relations;
+  const { HumanDemand, HumanOperatorValue, ProcessedAttempt } = ledger.relations;
 
   return query(ledger).rule((r) => {
-    const { child, package: pkg, path, n, at, rubric } = v(HumanDemand, "awaitingDemand");
-    const { stage } = v(ItemSession, "awaitingSession");
+    const { child, package: pkg, path, stage, at, rubric } = v(HumanDemand, "awaitingDemand");
 
     return r
-      .match(HumanDemand, { at, child, n, package: pkg, path, rubric })
-      .match(ItemSession, { child, n, package: pkg, path, stage })
+      .match(HumanDemand, { at, child, package: pkg, path, rubric, stage })
       .where(
-        r.not(ProcessedAttempt, { at, child, n, package: pkg, path }),
-        r.not(HumanOperatorValue, { at, child, n, package: pkg, path, rubric }),
+        r.not(ProcessedAttempt, { at, child, package: pkg, path, stage }),
+        r.not(HumanOperatorValue, { at, child, package: pkg, path, rubric, stage }),
       )
-      .find({ at, child, n, package: pkg, path, rubric, stage });
+      .find({ at, child, package: pkg, path, rubric, stage });
   });
 };
 
@@ -168,7 +166,7 @@ const exactDoubleIntegers = 2n ** 53n;
 
 /**
  * The values in force of the item sessions `sessions` names, each a query over that relation
- * parameter (the item session's key, `child`, `package`, `path` and `n`; an instant is the
+ * parameter (the item session's key, `child`, `stage`, `package` and `path`; an instant is the
  * database's clock's alone, so no parameter holds an attempt's `at`), every rule of each matching
  * the bound sessions first, so a reader that names one session reads that session's rows alone:
  *
@@ -190,28 +188,27 @@ const exactDoubleIntegers = 2n ** 53n;
  * @returns The single values in force and the assertions in force.
  */
 export const valuesInForceOf = (ledger: LedgerLevel) => {
-  const { AssertedSingle, ItemSession, OutcomeAssertion, ResponseSnapshot, SnapshotSingle } =
-    ledger.relations;
+  const { AssertedSingle, OutcomeAssertion, ResponseSnapshot, SnapshotSingle } = ledger.relations;
 
   /**
    * The item sessions a reader names, by their key.
    */
   const sessionHeading = {
-    child: ItemSession.fields.child,
-    n: ItemSession.fields.n,
-    package: ItemSession.fields.package,
-    path: ItemSession.fields.path,
+    child: ResponseSnapshot.fields.child,
+    package: ResponseSnapshot.fields.package,
+    path: ResponseSnapshot.fields.path,
+    stage: ResponseSnapshot.fields.stage,
   } as const;
 
   const inForceAssertions = query(ledger).rule((r) => {
     const sessions = r.relation("sessions", sessionHeading);
-    const { child, n, package: pkg, path } = v(sessions, "assertedSession");
+    const { child, package: pkg, path, stage } = v(sessions, "assertedSession");
     const { asserted, at, variable } = v(OutcomeAssertion, "assertion");
 
     return r
-      .match(sessions, { child, n, package: pkg, path })
-      .match(OutcomeAssertion, { asserted, at, child, n, package: pkg, path, variable })
-      .find({ asserted: r.max(asserted), at, child, n, package: pkg, path, variable });
+      .match(sessions, { child, package: pkg, path, stage })
+      .match(OutcomeAssertion, { asserted, at, child, package: pkg, path, stage, variable })
+      .find({ asserted: r.max(asserted), at, child, package: pkg, path, stage, variable });
   });
 
   const singleInForce = query(ledger)
@@ -221,41 +218,41 @@ export const valuesInForceOf = (ledger: LedgerLevel) => {
         at,
         baseType,
         child,
-        n,
         package: pkg,
         path,
+        stage,
         value,
         variable,
       } = v(SnapshotSingle, "processed");
 
       return r
-        .match(sessions, { child, n, package: pkg, path })
-        .match(SnapshotSingle, { at, baseType, child, n, package: pkg, path, value, variable })
-        .match(ResponseSnapshot, { at, child, kind: "attempt", n, package: pkg, path })
-        .where(r.not(OutcomeAssertion, { at, child, n, package: pkg, path, variable }))
-        .find({ at, baseType, child, n, package: pkg, path, value, variable });
+        .match(sessions, { child, package: pkg, path, stage })
+        .match(SnapshotSingle, { at, baseType, child, package: pkg, path, stage, value, variable })
+        .match(ResponseSnapshot, { at, child, kind: "attempt", package: pkg, path, stage })
+        .where(r.not(OutcomeAssertion, { at, child, package: pkg, path, stage, variable }))
+        .find({ at, baseType, child, package: pkg, path, stage, value, variable });
     })
     .rule((r) => {
       const inForce = inForceAssertions.bind({
         sessions: r.relation("sessions", sessionHeading),
       });
-      const { child, package: pkg, path, n, at, variable, asserted } = v(inForce, "inForce");
+      const { child, package: pkg, path, stage, at, variable, asserted } = v(inForce, "inForce");
       const { baseType, value } = v(AssertedSingle, "asserted");
 
       return r
-        .match(inForce, { asserted, at, child, n, package: pkg, path, variable })
+        .match(inForce, { asserted, at, child, package: pkg, path, stage, variable })
         .match(AssertedSingle, {
           asserted,
           at,
           baseType,
           child,
-          n,
           package: pkg,
           path,
+          stage,
           value,
           variable,
         })
-        .find({ at, baseType, child, n, package: pkg, path, value, variable });
+        .find({ at, baseType, child, package: pkg, path, stage, value, variable });
     });
 
   return { Assertion: inForceAssertions, Single: singleInForce } as const;
@@ -281,22 +278,22 @@ export const assertionViewsOf = (ledger: LedgerLevel) => {
    */
   const inForce = valuesInForceOf(ledger);
   const everySession = query(ledger).rule((r) => {
-    const { child, n, package: pkg, path } = v(ItemSession, "everySession");
+    const { child, package: pkg, path, stage } = v(ItemSession, "everySession");
 
     return r
-      .match(ItemSession, { child, n, package: pkg, path })
-      .find({ child, n, package: pkg, path });
+      .match(ItemSession, { child, package: pkg, path, stage })
+      .find({ child, package: pkg, path, stage });
   });
 
   const InForceAssertion = derived(
     "InForceAssertion",
     query(ledger).rule((r) => {
       const every = inForce.Assertion.bind({ sessions: everySession });
-      const { asserted, at, child, n, package: pkg, path, variable } = v(every, "inForce");
+      const { asserted, at, child, package: pkg, path, stage, variable } = v(every, "inForce");
 
       return r
-        .match(every, { asserted, at, child, n, package: pkg, path, variable })
-        .find({ asserted, at, child, n, package: pkg, path, variable });
+        .match(every, { asserted, at, child, package: pkg, path, stage, variable })
+        .find({ asserted, at, child, package: pkg, path, stage, variable });
     }),
   );
 
@@ -306,14 +303,14 @@ export const assertionViewsOf = (ledger: LedgerLevel) => {
    * it.
    */
   const pendingExternalScorings = query(ledger).rule((r) => {
-    const { child, package: pkg, path, n, at } = v(ResponseSnapshot, "attempt");
+    const { child, package: pkg, path, stage, at } = v(ResponseSnapshot, "attempt");
     const { identifier: variable, mode } = v(externallyScored, "scored");
 
     return r
-      .match(ResponseSnapshot, { at, child, kind: "attempt", n, package: pkg, path })
+      .match(ResponseSnapshot, { at, child, kind: "attempt", package: pkg, path, stage })
       .match(externallyScored, { identifier: variable, mode, package: pkg, path })
-      .where(r.not(OutcomeAssertion, { at, child, n, package: pkg, path, variable }))
-      .find({ at, child, mode, n, package: pkg, path, variable });
+      .where(r.not(OutcomeAssertion, { at, child, package: pkg, path, stage, variable }))
+      .find({ at, child, mode, package: pkg, path, stage, variable });
   });
 
   const PendingExternalScoring = derived("PendingExternalScoring", pendingExternalScorings);
@@ -322,11 +319,20 @@ export const assertionViewsOf = (ledger: LedgerLevel) => {
     "OutcomeInForceSingle",
     query(ledger).rule((r) => {
       const every = inForce.Single.bind({ sessions: everySession });
-      const { at, baseType, child, n, package: pkg, path, value, variable } = v(every, "inForce");
+      const {
+        at,
+        baseType,
+        child,
+        package: pkg,
+        path,
+        stage,
+        value,
+        variable,
+      } = v(every, "inForce");
 
       return r
-        .match(every, { at, baseType, child, n, package: pkg, path, value, variable })
-        .find({ at, baseType, child, n, package: pkg, path, value, variable });
+        .match(every, { at, baseType, child, package: pkg, path, stage, value, variable })
+        .find({ at, baseType, child, package: pkg, path, stage, value, variable });
     }),
   );
 
@@ -345,14 +351,22 @@ export const assertionViewsOf = (ledger: LedgerLevel) => {
   const outcomeInForceNumber = query(ledger)
     .rule((r) => {
       const floatInForce = inForce.Single.bind({ sessions: everySession });
-      const { child, package: pkg, path, n, at, variable, value: cell } = v(floatInForce, "float");
+      const {
+        child,
+        package: pkg,
+        path,
+        stage,
+        at,
+        variable,
+        value: cell,
+      } = v(floatInForce, "float");
       const float = QtiValue.arm(cell, "float");
       const { value } = v(float, "number");
 
       return r
-        .match(floatInForce, { at, child, n, package: pkg, path, value: cell, variable })
+        .match(floatInForce, { at, child, package: pkg, path, stage, value: cell, variable })
         .match(float, { value })
-        .find({ at, child, n, package: pkg, path, value, variable });
+        .find({ at, child, package: pkg, path, stage, value, variable });
     })
     .rule((r) => {
       const integerInForce = inForce.Single.bind({ sessions: everySession });
@@ -360,7 +374,7 @@ export const assertionViewsOf = (ledger: LedgerLevel) => {
         child,
         package: pkg,
         path,
-        n,
+        stage,
         at,
         variable,
         value: cell,
@@ -369,15 +383,15 @@ export const assertionViewsOf = (ledger: LedgerLevel) => {
       const { value: integer } = v(integral, "number");
 
       return r
-        .match(integerInForce, { at, child, n, package: pkg, path, value: cell, variable })
+        .match(integerInForce, { at, child, package: pkg, path, stage, value: cell, variable })
         .match(integral, { value: integer })
         .where(Num.within(integer, -exactDoubleIntegers, exactDoubleIntegers))
         .find({
           at,
           child,
-          n,
           package: pkg,
           path,
+          stage,
           value: Logic.when(
             Num.within(integer, -exactDoubleIntegers, exactDoubleIntegers),
             (exact) => Type.cast(exact, QtiFloat),

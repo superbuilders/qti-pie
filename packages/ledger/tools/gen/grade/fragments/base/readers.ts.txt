@@ -3,13 +3,13 @@
  * with its sitting's stage: the session's run key (child, package, path, stage), which keys every value row of its run. */
 const unprocessedOf = (session: GradedSession) =>
 	query(Installed).rule((r) => {
-		const { package: pkg, path, n } = v(fields.ItemSession, "session")
+		const { package: pkg, path, stage } = v(fields.ItemSession, "session")
 		const { at } = v(fields.ResponseSnapshot, "attempt")
 		return r
-			.match(fields.ItemSession, { child: session.child, stage: session.stage, package: pkg, path, n })
-			.match(fields.ResponseSnapshot, { child: session.child, package: pkg, path, n, at, kind: "attempt" })
-			.where(r.not(fields.ProcessedAttempt, { child: session.child, package: pkg, path, n, at }))
-			.find({ child: session.child, package: pkg, path, n, stage: session.stage, first: r.min(at) })
+			.match(fields.ItemSession, { child: session.child, stage: session.stage, package: pkg, path })
+			.match(fields.ResponseSnapshot, { child: session.child, package: pkg, path, stage, at, kind: "attempt" })
+			.where(r.not(fields.ProcessedAttempt, { child: session.child, package: pkg, path, stage, at }))
+			.find({ child: session.child, package: pkg, path, stage: session.stage, first: r.min(at) })
 	})
 
 /** The attempts the write grades: each session's earliest unprocessed one, once nothing it reads waits: no recorded
@@ -21,14 +21,14 @@ const unprocessedOf = (session: GradedSession) =>
 const gradableOf = (session: GradedSession) =>
 	query(Installed).rule((r) => {
 		const unprocessed = unprocessedOf(session).bind(bySession(session))
-		const { child, package: pkg, path, n, stage, first: at } = v(unprocessed, "unprocessed")
+		const { child, package: pkg, path, stage, first: at } = v(unprocessed, "unprocessed")
 		return r
-			.match(unprocessed, { child, package: pkg, path, n, stage, first: at })
+			.match(unprocessed, { child, package: pkg, path, stage, first: at })
 			.where(
-				r.not(fields.PendingApplication, { child, package: pkg, path, n, at }),
-				r.not(fields.AwaitingHumanEvaluation, { child, package: pkg, path, n, at })
+				r.not(fields.PendingApplication, { child, package: pkg, path, stage, at }),
+				r.not(fields.AwaitingHumanEvaluation, { child, package: pkg, path, stage, at })
 			)
-			.find({ child, package: pkg, path, n, stage, at })
+			.find({ child, package: pkg, path, stage, at })
 	})
 
 /** The subtree the item's response processing runs, by the document it is in (the delivery level's ResponseProgram,
@@ -215,13 +215,13 @@ const variableKindsOf = (session: GradedSession) =>
 const previousOf = (session: GradedSession) =>
 	query(Installed).rule((r) => {
 		const attempt = gradableOf(session).bind(bySession(session))
-		const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt")
+		const { child, package: pkg, path, stage, at } = v(attempt, "attempt")
 		const { at: earlier } = v(fields.ProcessedAttempt, "earlier")
 		return r
-			.match(attempt, { child, package: pkg, path, n, stage, at })
-			.match(fields.ProcessedAttempt, { child, package: pkg, path, n, at: earlier })
+			.match(attempt, { child, package: pkg, path, stage, at })
+			.match(fields.ProcessedAttempt, { child, package: pkg, path, stage, at: earlier })
 			.where(r.lt(earlier, at))
-			.find({ child, package: pkg, path, n, stage, previous: r.max(earlier) })
+			.find({ child, package: pkg, path, stage, previous: r.max(earlier) })
 	})
 
 /** The attempt's ordinal among its session's attempts, from 1: its numAttempts (§2.2.2.2: "the number of attempts
@@ -229,11 +229,11 @@ const previousOf = (session: GradedSession) =>
 const ordinalsOf = (session: GradedSession) =>
 	query(Installed).rule((r) => {
 		const attempt = gradableOf(session).bind(bySession(session))
-		const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt")
+		const { child, package: pkg, path, stage, at } = v(attempt, "attempt")
 		const { at: earlier } = v(fields.ResponseSnapshot, "earlier")
 		return r
-			.match(attempt, { child, package: pkg, path, n, stage, at })
-			.match(fields.ResponseSnapshot, { child, package: pkg, path, n, at: earlier, kind: "attempt" })
+			.match(attempt, { child, package: pkg, path, stage, at })
+			.match(fields.ResponseSnapshot, { child, package: pkg, path, stage, at: earlier, kind: "attempt" })
 			.where(r.le(earlier, at))
 			.find({ child, package: pkg, path, stage, attempts: r.count() })
 	})
@@ -244,12 +244,12 @@ const ordinalsOf = (session: GradedSession) =>
 const runsOf = (session: GradedSession) =>
 	query(Installed).rule((r) => {
 		const attempt = gradableOf(session).bind(bySession(session))
-		const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt")
+		const { child, package: pkg, path, stage, at } = v(attempt, "attempt")
 		const ordinal = ordinalsOf(session).bind(bySession(session))
 		const { attempts } = v(ordinal, "ordinal")
 		const { seed } = v(fields.SessionSeed, "seed")
 		return r
-			.match(attempt, { child, package: pkg, path, n, stage, at })
+			.match(attempt, { child, package: pkg, path, stage, at })
 			.match(ordinal, { child, package: pkg, path, stage, attempts })
 			.match(fields.SessionSeed, { child, stage, package: pkg, path, seed })
 			.find({ child, package: pkg, path, stage, seed: Fn.call(seedStreamKey, { seed }), label: Fn.call(responseLabel, { attempts }), defaulted: Type.literal(DocumentRun.fields.defaulted, false) })

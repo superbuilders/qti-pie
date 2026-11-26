@@ -22,7 +22,7 @@
  * - `beacon`: the sitting's presence beacon (`beaconTest`), measured warm at its own bar of 10 ms, on
  *   a connection that already sent one, as the browser sends one a second: from PRESENCE-LEDGER's
  *   Presence on, one put of the sitting's growing window.
- * - `drill-take`: the drill's take (`takeSitting`): its 210 item sessions, its ranks and its places.
+ * - `drill-take`: the drill's take (`takeSitting`): its test session, its 210 ranks and its places.
  * - `drill-start`: the drill entered where it begins (`resumeTest`, at its first place).
  * - `drill-answer`: the drill's first member answered, the next named by its places.
  * - `drill-resume`: the suspended drill entered again (`resumeTest`, at the member last presented).
@@ -66,7 +66,7 @@ import { copyUnits } from "@qti-pie/plan-budget/population.ts";
 import { measureActions } from "@qti-pie/plan-budget/run-actions.ts";
 import { Config, Effect, Layer } from "effect";
 import { Client } from "pg";
-import { SittingKey } from "#ledger/keys.ts";
+import { DecisionSeed, SittingKey } from "#ledger/keys.ts";
 import { responseParamsOf } from "#ledger/served-values.ts";
 import { BrowserReading } from "#ledger/sittings.ts";
 import { resultMigrations } from "#ledger/test/result-database.ts";
@@ -118,7 +118,7 @@ const actionBarMs = 100;
 /**
  * The decision every seeded sitting is taken under: the seed its members' processing draws from.
  */
-const DECISION = "7d3c2a4e-58b1-4f6a-9c0d-2b8e5f1a6c34";
+const DECISION = DecisionSeed("7d3c2a4e-58b1-4f6a-9c0d-2b8e5f1a6c34");
 
 const layerOf = Effect.gen(function* layerOfSuite() {
   const connectionOf = yield* loginConnection;
@@ -148,8 +148,8 @@ const choice = (value: string) =>
   });
 
 /**
- * A sitting taken as the test runtime takes one (`takeSitting`): its test session and each member's
- * item session, at the decision's seed.
+ * A sitting taken as the test runtime takes one (`takeSitting`): its test session at the
+ * decision's seed, of which each member's item session is derived.
  */
 const take = (db: SuiteDb, child: string, test: string) =>
   accepted(

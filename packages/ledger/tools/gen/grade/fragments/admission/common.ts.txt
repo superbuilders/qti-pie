@@ -5,21 +5,21 @@
    * the values in force, once its response processing ran.
    */
   const latestAtOf = query(delivery).rule((r) => {
-    const { child, package: pkg, path, n, stage } = v(answered, "answered");
+    const { child, package: pkg, path, stage } = v(answered, "answered");
     const { at } = v(fields.ResponseSnapshot, "attempt");
 
     return r
-      .match(answered, { child, n, package: pkg, path, stage })
-      .match(fields.ResponseSnapshot, { at, child, n, package: pkg, path, kind: "attempt" })
-      .find({ child, latest: r.max(at), n, package: pkg, path, stage });
+      .match(answered, { child, package: pkg, path, stage })
+      .match(fields.ResponseSnapshot, { at, child, stage, package: pkg, path, kind: "attempt" })
+      .find({ child, latest: r.max(at), package: pkg, path, stage });
   });
   const latestAt = latestAtOf.bind(answeredKey);
   const latestOf = query(delivery).rule((r) => {
-    const { child, package: pkg, path, n, stage, latest: at } = v(latestAt, "latest");
+    const { child, package: pkg, path, stage, latest: at } = v(latestAt, "latest");
 
     return r
-      .match(latestAt, { child, latest: at, n, package: pkg, path, stage })
-      .find({ at, child, n, package: pkg, path, stage });
+      .match(latestAt, { child, latest: at, package: pkg, path, stage })
+      .find({ at, child, package: pkg, path, stage });
   });
   const boundLatest = latestOf.bind(answeredKey);
 
@@ -28,20 +28,20 @@
    * (`valuesInForce`, each bound to it alone).
    */
   const latestSessionOf = query(delivery).rule((r) => {
-    const { child, package: pkg, path, n } = v(boundLatest, "latestSession");
+    const { child, package: pkg, path, stage } = v(boundLatest, "latestSession");
 
     return r
-      .match(boundLatest, { child, n, package: pkg, path })
-      .find({ child, n, package: pkg, path });
+      .match(boundLatest, { child, package: pkg, path, stage })
+      .find({ child, package: pkg, path, stage });
   });
   const latestSession = latestSessionOf.bind(answeredKey);
   const valuesInForce = valuesInForceOf(delivery);
   const processedOf = query(delivery).rule((r) => {
-    const { child, package: pkg, path, n, stage, at } = v(boundLatest, "attempt");
+    const { child, package: pkg, path, stage, at } = v(boundLatest, "attempt");
 
     return r
-      .match(boundLatest, { at, child, n, package: pkg, path, stage })
-      .match(fields.ProcessedAttempt, { at, child, n, package: pkg, path })
+      .match(boundLatest, { at, child, package: pkg, path, stage })
+      .match(fields.ProcessedAttempt, { at, child, package: pkg, path, stage })
       .find({ child, package: pkg, path, stage });
   });
   const processed = processedOf.bind(answeredKey);
