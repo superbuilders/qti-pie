@@ -226,6 +226,20 @@ interface LexicalBox {
 }
 
 /**
+ * Collapse a value's whitespace as XML Schema's `collapse` does (Part 2, §4.3.6): each run of tab,
+ * line feed, carriage return and space one space, and none at either end. JavaScript's `trim`
+ * strips every Unicode space, `U+00A0` among them, which no XML whitespace class touches.
+ *
+ * @param raw - The value as written.
+ * @returns It collapsed.
+ */
+const collapseXml = (raw: string): string =>
+  raw
+    .replaceAll(regex("[\t\n\r ]+", "gu"), " ")
+    .replace(regex("^ ", "u"), "")
+    .replace(regex(" $", "u"), "");
+
+/**
  * Exhaust a lexical box: hold its size to its targets times its forms, then read every form under
  * every target's domain as `matches` does, against the box's oracle.
  *
@@ -235,8 +249,8 @@ interface LexicalBox {
  */
 const exhaustLexical = (ctx: TestContext, lexical: LexicalBox) => {
   const generator: Gen<{ readonly form: string; readonly target: Target }> = (source) => ({
-    target: source.draw(element(lexical.targets)),
     form: source.draw(lexical.forms),
+    target: source.draw(element(lexical.targets)),
   });
 
   return Effect.andThen(
@@ -734,20 +748,6 @@ const mediaTypeFault = (raw: string): MediaTypeFault => {
 };
 
 /**
- * Collapse a value's whitespace as XML Schema's `collapse` does (Part 2, §4.3.6): each run of tab,
- * line feed, carriage return and space one space, and none at either end. JavaScript's `trim`
- * strips every Unicode space, `U+00A0` among them, which no XML whitespace class touches.
- *
- * @param raw - The value as written.
- * @returns It collapsed.
- */
-const collapseXml = (raw: string): string =>
-  raw
-    .replaceAll(regex("[\t\n\r ]+", "gu"), " ")
-    .replace(regex("^ ", "u"), "")
-    .replace(regex(" $", "u"), "");
-
-/**
  * Every rule of RFC 2045's media type a value breaks, where {@link mediaTypeFault} names the first:
  * each character's ({@link pointFault}), and the slash's, none for a media type.
  *
@@ -1062,8 +1062,8 @@ const isCoords = (raw: string): boolean => {
 const typedValuePieces = ["1", "a", " ", "\t", "\n"] as const;
 
 /**
- * The pieces reading 8's box writes its forms with: a decimal, a boolean, two words, an
- * identifier, the space and the tab.
+ * The pieces reading `match-table-target-value`'s box writes its forms with: a decimal, a boolean,
+ * two words, an identifier, the space and the tab.
  */
 const anyValuePieces = ["0.5", "true", "a b", "identifier", " ", "\t"] as const;
 
@@ -1077,9 +1077,10 @@ const isDeclared = ({ kind, name }: Target): boolean =>
   declarersOf(name).some((declarer) => declarer.kind === kind);
 
 /**
- * The pieces reading 42's box writes a voice's languages with: a language and a region subtag,
- * the two values SSML disallows (one in upper case), the hyphen and the colon that join subtags
- * and a language to its accent, the `*` subtag, the space that parts the list, and a digit.
+ * The pieces reading `ssml-voice-languages`'s box writes a voice's languages with: a language and a
+ * region subtag, the two values SSML disallows (one in upper case), the hyphen and the colon that
+ * join subtags and a language to its accent, the `*` subtag, the space that parts the list, and a
+ * digit.
  */
 const languagePieces = ["en", "US", "und", "ZXX", "-", ":", "*", " ", "1"] as const;
 
@@ -1088,6 +1089,16 @@ const languagePieces = ["en", "US", "und", "ZXX", "-", ":", "*", " ", "1"] as co
  * NMTOKEN holds (XML 1.0's NameChar).
  */
 const nameRange = regex("^[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*$", "u");
+
+/**
+ * Tell whether a part of a language list is a Language Range ({@link nameRange}) that is not `und`
+ * or `zxx`, without regard to case.
+ *
+ * @param part - The part.
+ * @returns Whether it is.
+ */
+const isLanguageRange = (part: string): boolean =>
+  nameRange.test(part) && part.toLowerCase() !== "und" && part.toLowerCase() !== "zxx";
 
 /**
  * Whether a value is a voice's languages, by SSML 1.1 §3.2.1 and Appendix D: the empty string, as
@@ -1100,8 +1111,6 @@ const nameRange = regex("^[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*$", "u");
  */
 const isSsmlLanguages = (raw: string): boolean => {
   const collapsed = collapseXml(raw);
-  const isRange = (part: string) =>
-    nameRange.test(part) && part.toLowerCase() !== "und" && part.toLowerCase() !== "zxx";
 
   return (
     raw === "" ||
@@ -1109,7 +1118,7 @@ const isSsmlLanguages = (raw: string): boolean => {
       collapsed.split(" ").every((item) => {
         const parts = item.split(":");
 
-        return parts.length <= 2 && parts.every(isRange);
+        return parts.length <= 2 && parts.every(isLanguageRange);
       }))
   );
 };
@@ -1445,7 +1454,10 @@ describe("The spec readings", () => {
           "reading 46: a count, xs:nonNegativeInteger by the XSD, held to the signed 64-bit range read exactly: XML Schema Part 2 §4.3.6's collapse, then §3.3.13's integer lexical representation and a value from 0 to 2^63 − 1, or from 1 for the min-choices of a kind readings 18 and 92 floor",
         reaches: ["accepted", "refused"],
         suite: "grammar/attributes/reading-46-counts",
-        targets: nonEmpty(readingFortySixCounts.flatMap(targetsOf), "reading 46's counts"),
+        targets: nonEmpty(
+          readingFortySixCounts.flatMap(targetsOf),
+          "reading `count-range`'s counts",
+        ),
       }),
   );
 
@@ -2481,8 +2493,9 @@ describe("The document layer", () => {
         assert.deepStrictEqual(missing, []);
 
         /**
-         * Every kind whose wildcard admits an undeclared xml:lang, lax or skip: spec reading 129,
-         * XML 1.0 §2.12, makes every xml:lang a BCP 47 tag or empty under both processings alike.
+         * Every kind whose wildcard admits an undeclared xml:lang, lax or skip: spec reading
+         * `language-tags`, XML 1.0 §2.12, makes every xml:lang a BCP 47 tag or empty under both
+         * processings alike.
          */
         const wildLangs = nonEmpty(
           attributeWildcards.filter(
