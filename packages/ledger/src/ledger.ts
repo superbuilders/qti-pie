@@ -885,6 +885,34 @@ export const ledgerOf = (qti: RegistryLevel) => {
    */
   const Save = named("Snapshot instant", relation("Save", snapshotFields, snapshotKey));
   /**
+   * The processed attempt an attempt's grade followed (its `prior`, L4): the instant of the latest
+   * processed attempt of its item session when the grade read it, so a grade made on a predecessor
+   * another grade has since followed is refused ("Graded on its predecessor"). An attempt graded
+   * on no processed attempt is {@link GradedFirst}'s.
+   */
+  const GradedOn = named(
+    "One prior an attempt",
+    relation("GradedOn", { ...snapshotFields, prior: instant }, snapshotKey),
+  );
+  /**
+   * An attempt whose grade followed no processed attempt of its item session: its first processed
+   * one, which no earlier processed attempt may precede ("Graded on its predecessor").
+   */
+  const GradedFirst = named(
+    "One prior an attempt",
+    relation("GradedFirst", snapshotFields, snapshotKey),
+  );
+  /**
+   * The save an attempt submitted: the instant of a save of the attempt's own item session, whose
+   * values are the attempt's responses, so an attempt names its responses and copies none of them.
+   * An attempt with none submitted what its own snapshot holds: an answer's values, posted with it,
+   * or a default submission's, none ("Submitted save", "Graded its latest save").
+   */
+  const SubmittedSave = named(
+    "One save an attempt",
+    relation("SubmittedSave", { ...snapshotFields, saved: instant }, snapshotKey),
+  );
+  /**
    * A sitting's response snapshot with `given`, the browser's reading of the database's clock when
    * the candidate gave it ({@link BrowserReading}): a response the candidate gave carries it, and
    * the end's attempts none (`#sitting-programs.ts`). The database records it beside its own
@@ -2855,6 +2883,9 @@ export const ledgerOf = (qti: RegistryLevel) => {
       Attempt,
       ProcessedAttempt,
       DefaultSubmission,
+      SubmittedSave,
+      GradedOn,
+      GradedFirst,
       Save,
       SnapshotGiven,
       SnapshotSingleIdentifier,
@@ -3479,6 +3510,32 @@ export const ledgerOf = (qti: RegistryLevel) => {
       named(
         "Default submission",
         contained(on(DefaultSubmission, ...snapshotKey), on(Attempt, ...snapshotKey)),
+      ),
+      named(
+        "Graded after its prior",
+        contained(on(GradedOn, ...snapshotKey), on(ProcessedAttempt, ...snapshotKey)),
+      ),
+      named(
+        "Graded after its prior",
+        contained(
+          on(GradedOn, "child", "stage", "package", "path", "prior"),
+          on(ProcessedAttempt, ...snapshotKey),
+        ),
+      ),
+      named(
+        "Graded after its prior",
+        contained(on(GradedFirst, ...snapshotKey), on(ProcessedAttempt, ...snapshotKey)),
+      ),
+      named(
+        "Submitted by an attempt",
+        contained(on(SubmittedSave, ...snapshotKey), on(Attempt, ...snapshotKey)),
+      ),
+      named(
+        "Submitted save",
+        contained(
+          on(SubmittedSave, "child", "stage", "package", "path", "saved"),
+          on(Save, ...snapshotKey),
+        ),
       ),
       named(
         "Value in its header",

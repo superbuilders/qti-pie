@@ -108,6 +108,7 @@ export const sittingWrites = {
     "TestPresented",
     "TestEnd",
     "Save",
+    "SubmittedSave",
     "SnapshotGiven",
     "DefaultSubmission",
     "ShuffleRank",

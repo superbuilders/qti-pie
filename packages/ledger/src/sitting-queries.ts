@@ -740,15 +740,15 @@ const inProgressOf = (delivery: DeliveryLevel, saves: LatestSaves) => {
 
 /**
  * The item sessions the end of each of the call's sittings submits, by the close rule (module note
- * of `#ledger/finish.ts`), each by its key: one rule per way a part's end submits, the part its
- * member's item ref is in (`TestMember.part`, the place of the test's one part), each a member
- * whose attempt is in progress ({@link inProgressOf}), over the close's one `saves`.
+ * of `#ledger/finish.ts`), each by its key, as the sitting stands: what a grade's read reads before
+ * the end and the end's write holds its attempts to: one rule per way a part's end submits, the
+ * part its member's item ref is in (`TestMember.part`, the place of the test's one part), each a
+ * member whose attempt is in progress ({@link inProgressOf}), over the close's one `saves`.
  */
 const closingOf = (delivery: DeliveryLevel, saves: LatestSaves) => {
-  const { TestMember, TestPresented } = delivery.relations;
+  const { TestMember, TestPresented, TestSession } = delivery.relations;
   const parts = partsOf(delivery);
   const inProgress = inProgressOf(delivery, saves);
-  const ended = endedSittingOf(delivery);
   const shownSave = shownSaveOf(delivery, saves);
   /**
    * The member on screen, by its item session, where its latest save holds a value.
@@ -758,14 +758,15 @@ const closingOf = (delivery: DeliveryLevel, saves: LatestSaves) => {
   return query(delivery)
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const endedAt = ended.bind({ sittings });
       const inProgressAt = inProgress.bind({ sittings });
-      const { child, stage, package: pkg, path: test } = v(endedAt, "presentedSitting");
+      const { child, stage } = v(sittings, "presentedSitting");
+      const { package: pkg, path: test } = v(TestSession, "presentedTest");
       const { path: item } = v(TestPresented, "presentedShown");
       const { part } = v(TestMember, "presentedMember");
 
       return r
-        .match(endedAt, { child, package: pkg, path: test, stage })
+        .match(sittings, { child, stage })
+        .match(TestSession, { child, package: pkg, path: test, stage })
         .match(TestPresented, { child, package: pkg, path: item, stage })
         .match(TestMember, { document: item, package: pkg, part, path: test })
         .match(parts.presented, { package: pkg, path: test, start: part })
@@ -774,15 +775,16 @@ const closingOf = (delivery: DeliveryLevel, saves: LatestSaves) => {
     })
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const endedAt = ended.bind({ sittings });
       const shownHeldAt = shownHeld.bind({ sittings });
       const inProgressAt = inProgress.bind({ sittings });
-      const { child, stage, package: pkg, path: test } = v(endedAt, "linearSitting");
+      const { child, stage } = v(sittings, "linearSitting");
+      const { package: pkg, path: test } = v(TestSession, "linearTest");
       const { path: item } = v(shownHeldAt, "linearShown");
       const { part } = v(TestMember, "linearMember");
 
       return r
-        .match(endedAt, { child, package: pkg, path: test, stage })
+        .match(sittings, { child, stage })
+        .match(TestSession, { child, package: pkg, path: test, stage })
         .match(shownHeldAt, { child, package: pkg, path: item, stage })
         .match(TestMember, { document: item, package: pkg, part, path: test })
         .match(parts.linear, { package: pkg, path: test, start: part })

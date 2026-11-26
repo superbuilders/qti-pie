@@ -73,6 +73,7 @@ import { booleanTrue } from "@qti-pie/pantry/grammar/domains.ts";
 import { nonElementKinds } from "@qti-pie/pantry/grammar/install.ts";
 import { assertionViewsOf } from "#ledger/assertion-views.ts";
 import { creditRelationsOf } from "#ledger/credit-relations.ts";
+import { gradedLawsOf } from "#ledger/graded-laws.ts";
 import { itemSessionsOf } from "#ledger/item-sessions.ts";
 import { named } from "#ledger/laws.ts";
 import type { ledgerOf } from "#ledger/ledger.ts";
@@ -1227,6 +1228,8 @@ export const deliveryOf = (stored: StoredLevel) => {
    */
   const content = storedContentOf(ledger);
 
+  const graded = gradedLawsOf(ledger);
+
   const deliveryRelations = [
     DeliveredTest,
     ItemDuration,
@@ -1253,6 +1256,7 @@ export const deliveryOf = (stored: StoredLevel) => {
     ...sessionAttemptsOf(ledger),
     ...sessionControls.relations,
     ...operands.relations,
+    ...graded.relations,
   ] as const;
   const deliveryLaws = [
     named(
@@ -1310,5 +1314,10 @@ export const deliveryOf = (stored: StoredLevel) => {
     ...operands.laws,
   ] as const;
 
-  return schema.extend([ledger], "Delivery", [...deliveryRelations], [...deliveryLaws]);
+  return schema.extend(
+    [ledger],
+    "Delivery",
+    [...deliveryRelations],
+    [...deliveryLaws, ...graded.laws],
+  );
 };

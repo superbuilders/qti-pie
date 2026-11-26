@@ -132,6 +132,22 @@ export const ledgerLaws = {
     source:
       "src/ledger.ts SnapshotGiven: 'A sitting's response snapshot with `given`', beside its snapshot",
   },
+  "Graded after its prior": {
+    source:
+      "src/ledger.ts GradedOn, GradedFirst: a processed attempt's prior, itself a processed attempt of the same item session",
+  },
+  "Graded its latest save": {
+    source:
+      "G5 \u00a73 L1 (src/graded-laws.ts LaterSave): the save an attempt submitted is its item session's latest, so a grade read before a later save is refused at its write",
+  },
+  "Graded on its predecessor": {
+    source:
+      "G5 \u00a75 L4 (src/graded-laws.ts SkippedPredecessor): an attempt's grade followed its item session's latest processed attempt: none lies between the one it followed and it, and none precedes one graded on none",
+  },
+  "Graded with its end": {
+    source:
+      "G5 \u00a73 L2 (src/graded-laws.ts UngradedAttempt): every attempt of an ended sitting is processed or waits on a demand, in the write that ends it",
+  },
   "Human demand of its attempt": {
     source:
       "src/ledger.ts HumanDemand: 'a fact of the grader's run, which only the grade write stores', by the attempt's key",
@@ -263,8 +279,16 @@ export const ledgerLaws = {
   "One place a member": {
     source: "src/sittings.ts MemberPlace: a member of a sitting takes one place in its order",
   },
+  "One prior an attempt": {
+    source:
+      "src/ledger.ts GradedOn, GradedFirst: what an attempt's grade followed, one an attempt, by the attempt's key",
+  },
   "One rank a member": {
     source: `${info}#Data_Ordering (§5.98.1, Ordering's shuffle: 'If 'true' causes the order of the child elements to be randomized'): a member of a shuffling section takes one rank in its sitting, which its take draws from its decision's seed (src/sittings.ts ShuffleRank)`,
+  },
+  "One save an attempt": {
+    source:
+      "src/ledger.ts SubmittedSave: 'The save an attempt submitted', one an attempt, by the attempt's key",
   },
   "One seed an item of a stage": {
     source:
@@ -448,6 +472,14 @@ export const ledgerLaws = {
   "Start variable once": {
     source:
       "src/ledger.ts StartVariable: one header a variable of the session's start, its key the session's by its stage and the variable",
+  },
+  "Submitted by an attempt": {
+    source:
+      "src/ledger.ts SubmittedSave: the save an attempt submitted, named by an attempt (a snapshot of kind attempt)",
+  },
+  "Submitted save": {
+    source:
+      "src/ledger.ts SubmittedSave: 'the instant of the save, of the attempt's own item session, whose values are the attempt's responses' (a snapshot of kind save)",
   },
   "Submitted together": {
     source: `${info}#DataCharacteristic_TestPart.Attr_submission-mode (Table 5.159.5: 'simultaneous ... all submitted together at the end'): a simultaneous part's attempts exist only with its sitting's end, and its end submits every member the candidate was shown (src/test-laws.ts)`,
