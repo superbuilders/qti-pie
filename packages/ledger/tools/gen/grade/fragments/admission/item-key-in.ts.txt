@@ -1,6 +1,0 @@
-  const keyIn = <S>(r: Rule<S>) => ({
-    child: r.param("child", LearnerId),
-    package: r.param("package", fields.ResponseSnapshot.fields.package),
-    path: r.param("path", fields.ResponseSnapshot.fields.path),
-    stage: r.param("stage", fields.ResponseSnapshot.fields.stage),
-  });

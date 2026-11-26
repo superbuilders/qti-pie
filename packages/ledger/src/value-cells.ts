@@ -27,7 +27,7 @@
  * @module
  */
 import { compareCodePoints } from "@bjornpagen/grizzle-text/text";
-import { container, isText, nullOf, recordOf, single } from "@qti-pie/processing";
+import { container, isText, nullOf, recordOf, single } from "@qti-pie/processing/value.ts";
 import type {
   BaseType,
   ContainerCardinality,
@@ -40,7 +40,7 @@ import type {
   Text,
   Value,
   ValueType,
-} from "@qti-pie/processing";
+} from "@qti-pie/processing/value.ts";
 import { Effect, Match } from "effect";
 import { QtiInteger } from "#ledger/scalars.ts";
 import type { QtiSingle } from "#ledger/scalars.ts";

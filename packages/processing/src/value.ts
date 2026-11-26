@@ -378,3 +378,81 @@ export const sameScalar = <B extends BaseType>(
 
   return same(left, right);
 };
+
+/**
+ * Whether a single is of a base type.
+ *
+ * @param member - The single.
+ * @param base - The base type.
+ * @returns Whether it is.
+ */
+const isOfBase = <B extends BaseType>(
+  member: Single | SingleOf<B>,
+  base: B,
+): member is SingleOf<B> => member.base === base;
+
+/**
+ * Whether a single of a base type and another single are the same value.
+ *
+ * @param base - The first single's base type.
+ * @param left - The first single.
+ * @param right - The other.
+ * @returns Whether the other is of the same base type and holds the same scalar.
+ */
+const sameOfBase = <B extends BaseType>(base: B, left: SingleOf<B>, right: Single): boolean =>
+  isOfBase(right, base) && sameScalar(base, left.value, right.value);
+
+/**
+ * Whether two singles are the same value, as `qti-match` compares members: of one base type, and
+ * the same scalar by {@link sameScalar}.
+ *
+ * @param left - One single.
+ * @param right - The other.
+ * @returns Whether they are the same.
+ */
+export const sameSingle = (left: Single, right: Single): boolean =>
+  sameOfBase(left.base, left, right);
+
+/**
+ * The members of a container as singles of its base type, in order.
+ *
+ * @param value - The container.
+ * @returns Its members.
+ */
+export const singlesOf = (value: Container): readonly Single[] => {
+  switch (value.base) {
+    case "boolean": {
+      return value.values.map((member) => single(value.base, member));
+    }
+    case "directedPair": {
+      return value.values.map((member) => single(value.base, member));
+    }
+    case "duration": {
+      return value.values.map((member) => single(value.base, member));
+    }
+    case "file": {
+      return value.values.map((member) => single(value.base, member));
+    }
+    case "float": {
+      return value.values.map((member) => single(value.base, member));
+    }
+    case "identifier": {
+      return value.values.map((member) => single(value.base, member));
+    }
+    case "integer": {
+      return value.values.map((member) => single(value.base, member));
+    }
+    case "pair": {
+      return value.values.map((member) => single(value.base, member));
+    }
+    case "point": {
+      return value.values.map((member) => single(value.base, member));
+    }
+    case "string": {
+      return value.values.map((member) => single(value.base, member));
+    }
+    case "uri": {
+      return value.values.map((member) => single(value.base, member));
+    }
+  }
+};

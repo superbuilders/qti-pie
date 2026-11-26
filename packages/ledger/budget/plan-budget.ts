@@ -16,9 +16,11 @@
  * - `start`: the entry into a taken test (`enterTest`).
  * - `present`: a member presented (`presentItem`).
  * - `save`: a response saved (`saveTestItem`).
- * - `answer`: an individual part's attempt, graded in the same transaction (`answerTestItem`).
+ * - `answer`: an individual part's attempt, graded in TypeScript: its clocked read, the pure grade
+ *   and its one write (`answerInputs`, `answerGraded`).
  * - `suspend` and `resume`: the sitting suspended (`suspendTest`), and entered again (`enterTest`).
- * - `submit`: the test ended and finished (`finishTest`: endTest, then finishTestOf).
+ * - `submit`: the test ended, graded in TypeScript: its clocked read, the pure grade and its one
+ *   write, the end, its attempts, their grades and the run (`submitInputs`, `submitGraded`).
  * - `beacon`: the sitting's presence beacon (`beaconTest`), measured warm at its own bar of 10 ms, on
  *   a connection that already sent one, as the browser sends one a second: from PRESENCE-LEDGER's
  *   Presence on, one put of the sitting's growing window.
@@ -64,10 +66,14 @@ import {
 } from "@qti-pie/plan-budget/content.ts";
 import { copyUnits } from "@qti-pie/plan-budget/population.ts";
 import { measureActions } from "@qti-pie/plan-budget/run-actions.ts";
-import { Config, Effect, Layer } from "effect";
+import { textValue } from "@qti-pie/processing/value.ts";
+import { Array as Arr, Config, Effect, Layer, Option, Schema } from "effect";
 import { Client } from "pg";
 import { DecisionSeed, SittingKey } from "#ledger/keys.ts";
-import { responseParamsOf } from "#ledger/served-values.ts";
+import { answerItem } from "#ledger/grading/answer.ts";
+import { programsOf } from "#ledger/grading/programs.ts";
+import { submitSitting } from "#ledger/grading/submit.ts";
+import { rowsOf } from "#ledger/value-cells.ts";
 import { BrowserReading } from "#ledger/sittings.ts";
 import { resultMigrations } from "#ledger/test/result-database.ts";
 import type { ResultSuite } from "#ledger/test/result-level.ts";
@@ -138,14 +144,34 @@ type SuiteDb = Effect.Success<ReturnType<typeof openDb>>;
 
 const sittingOf = (child: string) => ({ child, stage: SittingKey(1n) });
 
+/**
+ * The package's documents, written once where the publish reads them and the grade's programs
+ * compile from, by their path.
+ */
+const packageDir = mkdtempSync(path.join(os.tmpdir(), `${choicePackage}-`));
+
+writeChoicePackage(packageDir);
+
+/**
+ * The programs the graded calls run, compiled once a document from the package's bytes.
+ */
+const programs = programsOf(({ path: document }) =>
+  Effect.sync(() => new Uint8Array(readFileSync(path.join(packageDir, document)))),
+);
+
+/**
+ * A choice's posted response: `RESPONSE` the identifier chosen.
+ */
 const choice = (value: string) =>
-  responseParamsOf({
-    RESPONSE: {
-      baseType: "identifier",
-      cardinality: "single",
-      values: [{ baseType: "identifier", value }],
-    },
-  });
+  ({
+    kind: "posted",
+    values: new Map([["RESPONSE", textValue("identifier", value)]]),
+  }) as const;
+
+/**
+ * A submit of a sitting the installation holds no visit of: the run's defect.
+ */
+class NoSitting extends Schema.TaggedError<NoSitting>()("NoSitting", { child: Schema.String }) {}
 
 /**
  * A sitting taken as the test runtime takes one (`takeSitting`): its test session at the
@@ -177,7 +203,7 @@ const present = (db: SuiteDb, child: string, item: string) =>
   );
 
 const save = (db: SuiteDb, child: string, item: string, value: string) =>
-  Effect.flatMap(choice(value), (given) =>
+  Effect.flatMap(rowsOf(choice(value).values), (given) =>
     accepted(
       "saveTestItem",
       db.workload.saveTestItem.once({
@@ -187,22 +213,38 @@ const save = (db: SuiteDb, child: string, item: string, value: string) =>
     ),
   );
 
-const answer = (db: SuiteDb, child: string, item: string, value: string) =>
-  Effect.flatMap(choice(value), (given) =>
-    accepted(
-      "answerTestItem",
-      db.workload.answerTestItem.once({
-        facts: {},
-        params: {
-          ...sittingOf(child),
-          given: BrowserReading(1n),
-          item,
-          next: nextOf(item),
-          ...given,
-        },
-      }),
+/**
+ * An individual part's answer, graded (`answerItem`): its clocked read, the pure grade and its one
+ * write, the member `next` names presented.
+ */
+const gradedAnswer = (
+  db: SuiteDb,
+  child: string,
+  item: string,
+  value: string,
+  next: readonly { readonly item: string }[],
+) =>
+  accepted(
+    "answerGraded",
+    answerItem(
+      {
+        read: Effect.map(
+          db.workload.answerInputs.once({ facts: {}, params: { ...sittingOf(child), item } }),
+          (rows) => Arr.head(Arr.fromIterable(rows)),
+        ),
+        write: (params) =>
+          db.workload.answerGraded.once({
+            facts: {},
+            params: { ...sittingOf(child), ...params, given: BrowserReading(1n), item, next },
+          }),
+      },
+      choice(value),
+      programs,
     ),
   );
+
+const answer = (db: SuiteDb, child: string, item: string, value: string) =>
+  gradedAnswer(db, child, item, value, nextOf(item));
 
 const beacon = (db: SuiteDb, child: string) =>
   accepted("beaconTest", db.workload.beaconTest.once({ facts: {}, params: sittingOf(child) }));
@@ -211,7 +253,28 @@ const suspend = (db: SuiteDb, child: string) =>
   accepted("suspendTest", db.workload.suspendTest.once({ facts: {}, params: sittingOf(child) }));
 
 const finish = (db: SuiteDb, child: string) =>
-  accepted("finishTest", db.workload.finishTest.once({ facts: {}, params: sittingOf(child) }));
+  accepted(
+    "submitGraded",
+    submitSitting(
+      {
+        read: Effect.flatMap(
+          db.workload.submitInputs.once({ facts: {}, params: sittingOf(child) }),
+          (rows) =>
+            Option.match(Arr.head(Arr.fromIterable(rows)), {
+              onNone: () => Effect.die(new NoSitting({ child })),
+              onSome: Effect.succeed,
+            }),
+        ),
+        write: (params) =>
+          db.workload.submitGraded.once({
+            facts: {},
+            params: { ...sittingOf(child), ...params, endedBy: "candidate" },
+          }),
+      },
+      programs,
+      "candidate",
+    ),
+  );
 
 /**
  * A candidate session entered where the sitting's runtime resumes it (`resumeTest`): at its first
@@ -243,16 +306,7 @@ const answerPlaced = (
   child: string,
   item: string,
   next: readonly { readonly item: string }[],
-) =>
-  Effect.flatMap(choice("C"), (given) =>
-    accepted(
-      "answerTestItem",
-      db.workload.answerTestItem.once({
-        facts: {},
-        params: { ...sittingOf(child), given: BrowserReading(1n), item, next, ...given },
-      }),
-    ),
-  );
+) => gradedAnswer(db, child, item, "C", next);
 
 /**
  * The drill's first member answered, its next the member its sitting places second, both read from
@@ -340,11 +394,7 @@ const drilled = (child: string) =>
  */
 const publish = Effect.scoped(
   Effect.gen(function* publishPackage() {
-    const dir = mkdtempSync(path.join(os.tmpdir(), `${choicePackage}-`));
-
-    writeChoicePackage(dir);
-
-    const rows = yield* importRowsOf(yield* readPackage(dir, choicePackage));
+    const rows = yield* importRowsOf(yield* readPackage(packageDir, choicePackage));
     const layer = yield* layerOf;
     const context = yield* Layer.build(layer());
 

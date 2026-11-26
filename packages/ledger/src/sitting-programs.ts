@@ -6,13 +6,13 @@
  *
  * - `take` { taken }: each sitting the application's decision made (`taken`, its key, its test and
  *   its decision's seed), its test session with that seed, of which each member's item session "in
- *   the initial state for all items at the start of the test" (§2.2.1: "In effect") and the seed
- *   its processing draws under are derived, never written (`#ledger/ledger.ts` ItemSession,
- *   SessionSeed), the rank each member of a shuffling section takes in the sitting's order
- *   (`ShuffleRank`, §5.98.1) and every member's place in it (`MemberPlace`), and beside them the
- *   template processing of each and the record it begins with (`#ledger/grade.ts` takeValuesOf),
- *   all in one stratum, so `taken` is read once. The application binds `taken` to its query of what
- *   its decision wrote, in the stratum after it, its guard in that query
+ *   the initial state for all items at the start of the test" (§2.2.1: "In effect") is derived,
+ *   never written (`#ledger/ledger.ts` ItemSession), the rank each member of a shuffling section
+ *   takes in the sitting's order (`ShuffleRank`, §5.98.1) and every member's place in it
+ *   (`MemberPlace`), all in one stratum, so `taken` is read once. Its template processing is the
+ *   TypeScript grade's and render's (`@qti-pie/processing` takeItem), under the seed it draws from
+ *   the sitting's decision seed, and nothing of it is stored. The application binds `taken` to its
+ *   query of what its decision wrote, in the stratum after it, its guard in that query
  *   (`ChangeSet.sequence(appDecide, take.bind({ taken: appTaken }))`).
  * - `enterTest` { sittings, entries }: the sitting's next candidate session (§1.5, §2.2.1), its `k`
  *   the count of the sessions before it, presenting the member its entry names by its item
@@ -31,22 +31,21 @@
  *   (`QtiValue`) with its variable and where it stands: `singles` { variable, value }, `multiples`
  *   { variable, value, count }, each distinct value once, `ordereds` { variable, place, value } and
  *   `fields` { variable, field, value }, a record's.
- * - `skipTestItem` { sittings, item, given, …values, next }: a skip, the same attempt and move with
- *   no value written, every response submitted at its default (Table 7.19.6), `DefaultSubmission`;
- *   its value lists are empty, which its admission judges.
- * - `answerTestItem` { sittings, item, given, …values, next }: an individual part's attempt (Table
- *   7.19.1: one attempt for a non-adaptive item, any number for an item ref whose `max-attempts` is
- *   0), and the member `next` names presented where it names one, each only where the member's
- *   response admission, under its item ref's validate-responses, gives no reason
- *   (`#ledger/grade.ts` memberAnswerAdmissionOf, over `sittings` and `item`).
+ * - `answerAttempt` { sittings, item, given, next } with `snapshotValues` { …values }: an individual
+ *   part's attempt (Table 7.19.1: one attempt for a non-adaptive item, any number for an item ref
+ *   whose `max-attempts` is 0) with its values, and the member `next` names presented where it
+ *   names one: the rows of an answer and of a skip, which the graded answer write
+ *   (`#ledger/grading/writes.ts` answerGradedOf) writes once its TypeScript grade admitted it.
  * - `beaconTest` { sittings, now }: the open candidate session's presence beacon at `now`, the
  *   database's clock (served `clocked(…, { now: "micros" })`), the application's sign that its
  *   candidate is there: one put of the sitting's presence window, grown or opened (`Presence`),
  *   which the session's time is charged up to (`#delivery.ts`, H10) and time credit is read from.
- * - `suspendTest`, `endTest` { sittings }: the open candidate session suspended; the sitting's part
- *   ended. A pause the candidate makes is `beaconTest`, then `suspendTest`, in one transaction,
- *   charged to the pause; an application that finds a session abandoned suspends it alone, charged
- *   to its last sign of presence.
+ * - `suspendTest` { sittings }, `endTest` { sittings, endedBy }: the open candidate session
+ *   suspended; the sitting's part ended, by its candidate or the engine's close (`EndedBy`), which
+ *   the graded submit write sequences its grade after (`#ledger/grading/writes.ts` submitGradedOf).
+ *   A pause the candidate makes is `beaconTest`, then `suspendTest`, in one transaction, charged to
+ *   the pause; an application that finds a session abandoned suspends it alone, charged to its last
+ *   sign of presence.
  *
  * `sittings` is the relation parameter every builder but the take reads
  * (`#ledger/sitting-queries.ts` sittingHeading), which the application binds once per program to
@@ -80,8 +79,7 @@
 import { ChangeSet, Fn, Logic, Num, pg, query, Range, Type, v } from "@bjornpagen/grizzle";
 import { presenceGraceMicros } from "#ledger/delivery.ts";
 import type { deliveryOf } from "#ledger/delivery.ts";
-import { memberAnswerAdmissionOf, takeValuesOf } from "#ledger/grade.ts";
-import { orderingRank, processingSeed } from "#ledger/grading.ts";
+import { orderingRank } from "#ledger/ordering.ts";
 import { SnapshotKind } from "#ledger/ledger.ts";
 import {
   shownMemberOf,
@@ -110,6 +108,9 @@ export const sittingWrites = {
     "TestEnd",
     "SnapshotGiven",
     "DefaultSubmission",
+    "SubmittedSave",
+    "GradedOn",
+    "GradedFirst",
     "ShuffleRank",
     "MemberPlace",
   ],
@@ -138,15 +139,6 @@ export type DeliveryLevel = ReturnType<typeof deliveryOf>;
 export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   const f = delivery.relations;
   const ItemRef = f.Named.fields.identifier;
-
-  /**
-   * Response admission of the member an answer posts to (`#ledger/grade.ts`'s
-   * memberAnswerAdmissionOf, over the call's `sittings` and `item`): an answer it gives a
-   * reason against writes nothing, and a response its values in force hide keeps its value: NULL
-   * at a member's first attempt, and an unlimited member's latest attempt's after it
-   * (`responseTarget`).
-   */
-  const admission = memberAnswerAdmissionOf(delivery);
 
   /**
    * Each sitting's open candidate session: its visit with no suspension, the sitting not ended.
@@ -287,40 +279,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   });
 
   /**
-   * The take's members: per member of each sitting of `taken` (the rows the application binds it
-   * to) its item session, with the seed its template and response processing draw under (the
-   * machine's `processing_seed` of its decision's seed and the item's identifier), as the ledger
-   * derives them from the test session the take writes (§2.2.1: "In effect, item sessions are
-   * created in the initial state for all items at the start of the test"), read here from `taken`,
-   * since no read of the take's stratum sees what it writes: what the template processing of each
-   * and the record each begins with (`#ledger/grade.ts` takeValuesOf) run over, in the same
-   * statement.
-   * The application's guard (no unended sitting of the test for the child, `#ledger/results.ts`
-   * UnendedSitting) is in the query it binds `taken` to, and holds for every write of the take.
-   */
-  const takenMembers = query(delivery).rule((r) => {
-    const taken = r.relation("taken", takenHeading);
-    const { child, stage, package: pkg, path: test, seed: decision } = v(taken, "takenSitting");
-    const { document } = v(f.TestMember, "takenMember");
-    const { value: identifier } = v(f.ObjectIdentifier, "takenItem");
-
-    return r
-      .match(taken, { child, package: pkg, path: test, seed: decision, stage })
-      .match(f.TestMember, { document, package: pkg, path: test })
-      .match(f.ObjectIdentifier, { package: pkg, path: document, value: identifier })
-      .find({
-        child,
-        package: pkg,
-        path: document,
-        seed: Fn.call(processingSeed, { decision: Type.base(decision), identifier, package: pkg }),
-        stage,
-      });
-  });
-  /**
    * The ranks of the take's members in shuffling sections, each with its section's place: each
    * member's from its decision's seed over the test's package and its item ref's identifier (the
-   * SQL grader's `orderingRank`, keyed as plate's digests are), so its sitting presents the section
-   * in a draw of its own, the same at every read of the sitting.
+   * `#ledger/ordering.ts` orderingRank, keyed as plate's digests are), so its sitting presents the
+   * section in a draw of its own, the same at every read of the sitting.
    */
   const takenRanked = query(delivery).rule((r) => {
     const taken = r.relation("taken", takenHeading);
@@ -476,23 +438,20 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     });
   });
 
-  const take = ChangeSet.union(
-    ChangeSet.empty(delivery)
-      .insert(
-        f.TestSession,
-        query(delivery).rule((r) => {
-          const taken = r.relation("taken", takenHeading);
-          const { child, stage, package: pkg, path, seed } = v(taken, "takenTest");
+  const take = ChangeSet.empty(delivery)
+    .insert(
+      f.TestSession,
+      query(delivery).rule((r) => {
+        const taken = r.relation("taken", takenHeading);
+        const { child, stage, package: pkg, path, seed } = v(taken, "takenTest");
 
-          return r
-            .match(taken, { child, package: pkg, path, seed, stage })
-            .find({ child, package: pkg, path, seed, stage });
-        }),
-      )
-      .insert(f.ShuffleRank, takenRanks)
-      .insert(f.MemberPlace, takenPlaces),
-    takeValuesOf(delivery).bind({ takenSessions: takenMembers }),
-  );
+        return r
+          .match(taken, { child, package: pkg, path, seed, stage })
+          .find({ child, package: pkg, path, seed, stage });
+      }),
+    )
+    .insert(f.ShuffleRank, takenRanks)
+    .insert(f.MemberPlace, takenPlaces);
 
   /**
    * The entries a call makes, the `entries` relation parameter its entry reads ({@link enterTest}):
@@ -890,7 +849,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const open = openVisit.bind({ sittings: r.relation("sittings", sittingHeading) });
         const { child, stage, k } = v(open, "ended");
 
-        return r.match(open, { child, k, stage }).find({ child, k, stage });
+        return r
+          .match(open, { child, k, stage })
+          .find({ by: r.param("endedBy", f.TestEnd.fields.by), child, k, stage });
       }),
     )
     .read("ended", (delta) =>
@@ -906,7 +867,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * A response snapshot's values: each cardinality's rows from its parameter list (`singles`,
    * `multiples`, `ordereds`, `fields`, each a cell with its variable and where it stands), of the
    * response's item session (`responseTarget`), at its stamped instant: a save's; an answer's are
-   * the same rows under its admission (`answeredValues`).
+   * the same rows.
    */
   const snapshotValues = ChangeSet.empty(delivery)
     .insert(
@@ -994,99 +955,6 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     );
 
   /**
-   * An answer's values: the snapshot write's, each row only where admission gives no reason, and
-   * none of a response the values in force hide.
-   */
-  const answeredValues = ChangeSet.empty(delivery)
-    .insert(
-      f.SnapshotSingle,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, stage } = v(response, "valued");
-        const given = r.relation("singles", {
-          value: f.SnapshotSingle.fields.value,
-          variable: f.SnapshotSingle.fields.variable,
-        });
-        const { value, variable } = v(given, "given");
-
-        return r
-          .match(response, { child, package: pkg, path, stage })
-          .match(given, { value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, package: pkg, path, stage, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotMultiple,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, stage } = v(response, "valued");
-        const given = r.relation("multiples", {
-          count: f.SnapshotMultiple.fields.count,
-          value: f.SnapshotMultiple.fields.value,
-          variable: f.SnapshotMultiple.fields.variable,
-        });
-        const { count, value, variable } = v(given, "given");
-
-        return r
-          .match(response, { child, package: pkg, path, stage })
-          .match(given, { count, value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, count, package: pkg, path, stage, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotOrdered,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, stage } = v(response, "valued");
-        const given = r.relation("ordereds", {
-          place: f.SnapshotOrdered.fields.place,
-          value: f.SnapshotOrdered.fields.value,
-          variable: f.SnapshotOrdered.fields.variable,
-        });
-        const { place, value, variable } = v(given, "given");
-
-        return r
-          .match(response, { child, package: pkg, path, stage })
-          .match(given, { place, value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, package: pkg, path, place, stage, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotRecord,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, stage } = v(response, "valued");
-        const given = r.relation("fields", {
-          field: f.SnapshotRecord.fields.field,
-          value: f.SnapshotRecord.fields.value,
-          variable: f.SnapshotRecord.fields.variable,
-        });
-        const { field, value, variable } = v(given, "given");
-
-        return r
-          .match(response, { child, package: pkg, path, stage })
-          .match(given, { field, value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, field, package: pkg, path, stage, value, variable });
-      }),
-    );
-
-  /**
    * A save's response rows, every one reading the response's item session (`responseTarget`): its
    * snapshot, of kind `save`, and the browser's reading `given` beside it.
    */
@@ -1138,7 +1006,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
 
   /**
    * An answer's response rows: the snapshot of kind `attempt` and the browser's reading `given`
-   * beside it, each only where admission gives no reason.
+   * beside it.
    */
   const answerSnapshot = ChangeSet.empty(delivery)
     .insert(
@@ -1152,7 +1020,6 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
 
         return r
           .match(response, { child, package: pkg, path, stage })
-          .where(r.not(admission.reasonsIn(r), {}))
           .find({ child, kind: SnapshotKind.handle("attempt"), package: pkg, path, stage });
       }),
     )
@@ -1167,7 +1034,6 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
 
         return r
           .match(response, { child, package: pkg, path, stage })
-          .where(r.not(admission.reasonsIn(r), {}))
           .find({ child, given: r.param("given", BrowserReading), package: pkg, path, stage });
       }),
     )
@@ -1203,12 +1069,8 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   /**
    * The attempt an answer and a skip in an individual part record, which the delivery level's laws
    * hold inside a candidate session and in time; and, where the candidate moves on, the member
-   * `next` names presented, at most one row. Every row only where the member's response admission
-   * gives no reason (QTI 3.0.1 §7.19.7: tier (a) whatever validate-responses says, and tier (b)
-   * where its item ref's own control sets it true, a `ValidatedMember`: "the candidates are not
-   * allowed to submit the item until they have provided valid responses for all interactions",
-   * Table 7.19.7), so a refused answer or skip writes nothing. Navigation, a suspension and the end
-   * are no candidate's submission, and no admission holds them back (§2.2.4).
+   * `next` names presented, at most one row. Its admission (QTI 3.0.1 §7.19.7) is the TypeScript
+   * grade's (`@qti-pie/processing` gradeAnswer), which writes nothing of an answer it refuses.
    */
   const attemptAndMove = answerSnapshot
     .insert(
@@ -1231,7 +1093,6 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           .match(response, { child })
           .match(next, { item: nextItem })
           .match(member, { child, stage })
-          .where(r.not(admission.reasonsIn(r), {}))
           .find({ child, stage });
       }),
     )
@@ -1255,44 +1116,12 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           .match(response, { child })
           .match(next, { item: nextItem })
           .match(member, { child, k, package: pkg, path, stage })
-          .where(r.not(admission.reasonsIn(r), {}))
           .find({ child, k, package: pkg, path, stage });
       }),
     );
 
-  /**
-   * An answer in an individual part: the attempt and the move, with the posted values (a response
-   * the values in force hide is written with no value). Its response processing, and the completion
-   * status after it (§2.2.2.3), are the grader's statement, sequenced after it (`gradeAttemptOf`).
-   */
-  const answerTestItem = ChangeSet.union(attemptAndMove, answeredValues);
-
-  /**
-   * A skip in an individual part: the answer's attempt and move with no value, every response
-   * submitted at its default (Table 7.19.6: "all response variables are submitted with their
-   * default value or are NULL"), which `DefaultSubmission` records; its response processing, which
-   * starts the responses at their defaults, is the grader's statement, sequenced after it. Its
-   * admission judges no posted value, so it refuses only what validate-responses needs, which only
-   * a validated member's item ref sets (`ValidatedMember`).
-   */
-  const skipTestItem = attemptAndMove.insert(
-    f.DefaultSubmission,
-    query(delivery).rule((r) => {
-      const response = responseTarget.bind({
-        item: r.param("item", ItemRef),
-        sittings: r.relation("sittings", sittingHeading),
-      });
-      const { child, package: pkg, path, stage } = v(response, "defaulted");
-
-      return r
-        .match(response, { child, package: pkg, path, stage })
-        .where(r.not(admission.reasonsIn(r), {}))
-        .find({ child, package: pkg, path, stage });
-    }),
-  );
-
   return {
-    answerTestItem,
+    answerAttempt: attemptAndMove,
     beaconTest,
     endTest,
     enterTest,
@@ -1303,7 +1132,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     responseTarget,
     resumedEntries,
     saveTestItem,
-    skipTestItem,
+    snapshotValues,
     suspendTest,
     take,
   };

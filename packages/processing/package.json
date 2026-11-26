@@ -9,16 +9,24 @@
     "#processing/*": "./src/*"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./value.ts": "./src/value-entry.ts"
   },
   "scripts": {
+    "generate:templates": "node tools/generate-templates.ts && oxfmt src/templates.generated.ts",
     "typecheck": "sh -c 'toolchain-typecheck -p src/tsconfig.json \"$@\" & toolchain-typecheck -p tsconfig.json \"$@\"; source=$?; wait $! && exit $source' typecheck",
     "test": "mkdir -p work/.vp-tmp && TMPDIR=\"$PWD/work/.vp-tmp\" NODE_OPTIONS=\"$NODE_OPTIONS --disable-proto=delete --disable-sigusr1\" vitest run"
+  },
+  "dependencies": {
+    "@bjornpagen/grizzle-text": "workspace:*",
+    "arkregex": "catalog:"
   },
   "devDependencies": {
     "@bjornpagen/devtools": "workspace:*",
     "@bjornpagen/testing": "workspace:*",
+    "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
+    "@qti-pie/crust": "workspace:*",
     "@types/node": "catalog:",
     "effect": "catalog:",
     "vitest": "catalog:"

@@ -26,8 +26,8 @@
  * - `UnresolvedProcessing`: a response processing that holds no rule of its own and writes a
  *   `template` or a `template-location` that names no processing the grader runs;
  * - `UnpackagedStimulus`: a stimulus ref whose href names no stimulus of the item's package;
- * - `UnassertableOutcome`: an outcome declared `external-scored` whose cardinality is not `single`,
- *   whose score no assertion of the ledger can hold;
+ * - `ExternallyScored`: an outcome declared `external-scored`, whose score no outside scorer records
+ *   here (D9);
  * - The registry's `OutsideProfile`: an element outside this deployment's profile, among them every
  *   custom operator no registered class defines. A portable custom interaction is none: its package
  *   holds its module, or it is refused at its publish ("Module held", `#ledger/module-held.ts`).
@@ -37,7 +37,6 @@
  * makes an item unservable.
  */
 import { contained, derived, on, query, v } from "@bjornpagen/grizzle";
-import { externallyScoredOf } from "#ledger/assertion-views.ts";
 import type { LedgerLevel } from "#ledger/delivery.ts";
 import { named } from "#ledger/laws.ts";
 import { templatedProgramsOf } from "#ledger/response-programs.ts";
@@ -64,6 +63,7 @@ const processingKind = "qti-response-processing";
 export const servableOf = (ledger: LedgerLevel) => {
   const {
     Attribute,
+    DeclarationName,
     Document,
     Instance,
     ItemSession,
@@ -72,7 +72,32 @@ export const servableOf = (ledger: LedgerLevel) => {
     OutsideProfile,
     Reference,
   } = ledger.relations;
-  const externallyScored = externallyScoredOf(ledger);
+
+  /**
+   * Each outcome a document declares `external-scored`, by either token, with its identifier.
+   */
+  const externallyScored = query(ledger).rule((r) => {
+    const { package: pkg, path, start, identifier } = v(DeclarationName, "declaration");
+    const { value } = v(Attribute, "scoredBy");
+
+    return r
+      .match(DeclarationName, {
+        declarationKind: "qti-outcome-declaration",
+        identifier,
+        package: pkg,
+        path,
+        start,
+      })
+      .match(Attribute, {
+        kind: "qti-outcome-declaration",
+        name: "external-scored",
+        package: pkg,
+        path,
+        start,
+        value,
+      })
+      .find({ identifier, package: pkg, path });
+  });
 
   /**
    * Every document of each item's assembly, by the item's document (`item`) and the document
@@ -216,33 +241,27 @@ export const servableOf = (ledger: LedgerLevel) => {
   });
 
   /**
-   * Each outcome of an item declared `external-scored` whose cardinality is not `single`, by the
-   * item, its document and the outcome's identifier (IMPL-ASSERT's `externallyScoredOf`, the one
-   * reading of which outcomes are scored externally).
-   *
-   * Information model Table 4.5.10 (`external-scored`): "This identifies whether or not the value
-   * for this outcome is produced by human or by machine scoring", with no condition on the
-   * outcome's cardinality, so pantry admits it on an outcome of any cardinality (SPEC-AUDIT J1,
-   * SV-ASSERT-01). The ledger's assertions hold one single value, a cell of any base type
-   * (`AssertedSingle`), so a score of any other cardinality has no assertion to arrive in, and
-   * such an item is not served for credit: neither refused nor left waiting for a score nobody
-   * can record.
+   * Each outcome of an item declared `external-scored`, by the item, its document and the
+   * outcome's identifier. Information model Table 4.5.10 (`external-scored`): "This identifies
+   * whether or not the value for this outcome is produced by human or by machine scoring". No score
+   * an outside scorer gives has a record here (D9: no person scores; a machine's evaluation is a
+   * custom operator's, `OperatorEvaluation`), so such an item is not served for credit: neither
+   * refused nor left waiting for a score nobody can record.
    */
-  const unassertableOutcomes = query(ledger).rule((r) => {
+  const externallyScoredOutcomes = query(ledger).rule((r) => {
     const { item, package: pkg, path } = v(itemDocuments, "document");
-    const { cardinality, identifier } = v(externallyScored, "outcome");
+    const { identifier } = v(externallyScored, "outcome");
 
     return r
       .match(itemDocuments, { item, package: pkg, path })
-      .match(externallyScored, { cardinality, identifier, package: pkg, path })
-      .where(r.ne(cardinality, "single"))
+      .match(externallyScored, { identifier, package: pkg, path })
       .find({ identifier, item, package: pkg, path });
   });
 
   /**
    * Each item that holds a reason it is not served for credit, by its document: an element of its
    * assembly that is {@link unresolvedProcessings}', {@link unpackagedStimuli}',
-   * {@link unassertableOutcomes}' or the registry's `OutsideProfile`'s.
+   * {@link externallyScoredOutcomes}' or the registry's `OutsideProfile`'s.
    */
   const unservableItems = query(ledger)
     .rule((r) => {
@@ -258,10 +277,10 @@ export const servableOf = (ledger: LedgerLevel) => {
       return r.match(unpackagedStimuli, { item, package: pkg }).find({ package: pkg, path: item });
     })
     .rule((r) => {
-      const { item, package: pkg } = v(unassertableOutcomes, "outcome");
+      const { item, package: pkg } = v(externallyScoredOutcomes, "outcome");
 
       return r
-        .match(unassertableOutcomes, { item, package: pkg })
+        .match(externallyScoredOutcomes, { item, package: pkg })
         .find({ package: pkg, path: item });
     })
     .rule((r) => {
@@ -317,16 +336,16 @@ export const servableOf = (ledger: LedgerLevel) => {
   );
 
   /**
-   * Each external-scored outcome no assertion can hold ({@link unassertableOutcomes}), by its
+   * Each external-scored outcome ({@link externallyScoredOutcomes}), by its
    * declaration's name.
    */
-  const UnassertableOutcome = derived(
-    "UnassertableOutcome",
+  const ExternallyScored = derived(
+    "ExternallyScored",
     query(ledger).rule((r) => {
-      const { identifier, package: pkg, path } = v(unassertableOutcomes, "outcome");
+      const { identifier, package: pkg, path } = v(externallyScoredOutcomes, "outcome");
 
       return r
-        .match(unassertableOutcomes, { identifier, package: pkg, path })
+        .match(externallyScoredOutcomes, { identifier, package: pkg, path })
         .find({ identifier, package: pkg, path });
     }),
   );
@@ -339,7 +358,7 @@ export const servableOf = (ledger: LedgerLevel) => {
 
   /**
    * Served for credit: every item session is of an item served for credit, so an item outside the
-   * verdict (an unresolved processing, an unpackaged stimulus, an unassertable outcome or an
+   * verdict (an unresolved processing, an unpackaged stimulus, an external-scored outcome or an
    * element outside the profile) is stored as written and never served (Conformance §3, this
    * module's header), and a session start on it, of any program, a take or a test member's take
    * alike, is refused naming this law. A processing that names a template no published one is and
@@ -353,7 +372,7 @@ export const servableOf = (ledger: LedgerLevel) => {
 
   return {
     laws: [servedForCredit],
-    relations: [UnresolvedProcessing, UnpackagedStimulus, UnassertableOutcome, Servable],
+    relations: [UnresolvedProcessing, UnpackagedStimulus, ExternallyScored, Servable],
     servableItems,
     unservableItems,
   } as const;

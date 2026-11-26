@@ -9,7 +9,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
 import { QtiLom } from "@qti-pie/pantry/qti/lom.ts";
 import { Duration, Effect, Formatter, Option, Result } from "effect";
-import { EvaluationOutcome } from "#ledger/evaluations.ts";
+import { ReplyScore } from "#ledger/evaluations.ts";
 import { SittingKey } from "#ledger/keys.ts";
 import { ledgerOf } from "#ledger/ledger.ts";
 import type { GraderVersion } from "#ledger/registry/contract.ts";
@@ -52,7 +52,7 @@ const Ledger = ledgerOf(
  */
 const evaluator = Result.getOrThrow(rowEvaluator(Ledger));
 
-const { HumanOperatorValue, OperatorEvaluation } = Ledger.relations;
+const { OperatorDecline, OperatorEvaluation } = Ledger.relations;
 
 /**
  * A request's SHA-256: the empty body's, 32 raw bytes, the form the ledger stores.
@@ -136,14 +136,29 @@ const holdRow = (row: Row, note: (situation: Situation) => void) => {
         ...application,
         class: row.class,
         grader: grader.version,
-        outcome: { score: EvaluationOutcome.arms.replied.score(1), tag: "replied" },
         request: emptyDigest,
+        score: ReplyScore(1),
       }),
     );
     assert.strictEqual(
       holds(evaluator(OperatorEvaluation, admitted).checks.Evaluation_grader, row.class),
       expected,
       `${row.class} by ${grader.version}`,
+    );
+
+    const declined = Result.getOrThrow(
+      evaluator.admit(OperatorDecline, {
+        ...application,
+        class: row.class,
+        grader: grader.version,
+        reason: "refused",
+        request: emptyDigest,
+      }),
+    );
+    assert.strictEqual(
+      holds(evaluator(OperatorDecline, declined).checks.Decline_grader, row.class),
+      expected,
+      `a decline of ${row.class} by ${grader.version}`,
     );
 
     return;
@@ -156,30 +171,15 @@ const holdRow = (row: Row, note: (situation: Situation) => void) => {
     ...application,
     class: grader.class,
     grader: grader.version,
-    outcome: { score: EvaluationOutcome.arms.replied.score(row.score), tag: "replied" },
     request: emptyDigest,
+    score: ReplyScore(row.score),
   });
   assert.strictEqual(Result.isSuccess(reply), expected, `a reply's score ${String(row.score)}`);
-
-  const human = Result.getOrThrow(
-    evaluator.admit(HumanOperatorValue, {
-      ...application,
-      asserted: application.evaluated,
-      rubric: "AI_RUBRIC",
-      score: row.score,
-      scorer: "user_teacher",
-    }),
-  );
-  assert.strictEqual(
-    holds(evaluator(HumanOperatorValue, human).checks.Human_score, String(row.score)),
-    expected,
-    `a person's score ${String(row.score)}`,
-  );
 };
 
 describe("an operator's ledger fact", () => {
   it.effect(
-    "names a grader version of its own class, and a reply's and a person's score of zero or more that is finite",
+    "names a grader version of its own class, a reply's and a decline's alike, and a reply's score of zero or more that is finite",
     (ctx) =>
       searched(
         ctx,

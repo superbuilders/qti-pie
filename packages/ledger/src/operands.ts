@@ -1,8 +1,7 @@
 /**
  * What a recorded application's request is made of, per attempt, derived and never stored, at the
  * Delivery level over the ledger: the operands a registered evaluator sends (`rubric-score`'s,
- * `#registry/operators.ts`), and the laws that hold its answer, a machine's reply or a person's
- * value, to the application's maximum.
+ * `#registry/operators.ts`), and the law that holds its reply to the application's maximum.
  *
  * - **ApplicationOperands** `(child, stage, package, path, at, operator) → response, rubric, grader`:
  *   each recorded application whose request is made, the attempt's demand of it
@@ -23,19 +22,15 @@
  * stand beside ApplicationOperands rather than in it, and an application with a NULL operand still
  * has its operands' row.
  *
- * Laws: **Reply within maximum** and **Human within maximum**: a machine's reply (an
- * `OperatorEvaluation` whose outcome is the replied arm, `#ledger/evaluations.ts`
- * EvaluationOutcome) never exceeds its application's maximum (`ApplicationMaximum`), and a person's
- * value (`HumanOperatorValue`) never the least maximum of its group's applications the run reached
- * (`HumanDemandMaximum`), where they have one (`rubric-score`'s contract: "`score` is in [0,
- * maximum]. A reply outside that range is a decline, never clamped"), refused at the write. Each
- * reads stored facts of the attempt alone, never the content, so no publish judges them. A Ledger
- * law cannot state them: each reads a join of two of its relations, and a level states a law over a
- * join as a rule over a query of the level above.
+ * Law: **Reply within maximum**: a machine's reply (an `OperatorEvaluation`) never exceeds its
+ * application's maximum (`ApplicationMaximum`, which the grade that demanded it stores), where it
+ * has one (`rubric-score`'s contract: "`score` is in [0, maximum]. A reply outside that range is a
+ * decline, never clamped"), refused at the write. It reads stored facts of the attempt alone, never
+ * the content, so no publish judges it. A Ledger law cannot state it: it reads a join of two of its
+ * relations, and a level states a law over a join as a rule over a query of the level above.
  */
 import { check, derived, query, Type, v } from "@bjornpagen/grizzle";
 import type { LedgerLevel } from "#ledger/delivery.ts";
-import { EvaluationOutcome } from "#ledger/evaluations.ts";
 import { named } from "#ledger/laws.ts";
 import { QtiValue } from "#ledger/scalars.ts";
 
@@ -97,8 +92,6 @@ export const applicationOperandRelationsOf = (ledger: LedgerLevel) => {
   const {
     ApplicationLiteral,
     ApplicationMaximum,
-    HumanDemandMaximum,
-    HumanOperatorValue,
     OperatorEvaluation,
     OperatorOperand,
     RecordedApplication,
@@ -141,10 +134,8 @@ export const applicationOperandRelationsOf = (ledger: LedgerLevel) => {
         at,
         operator,
         evaluated,
-        outcome,
+        score,
       } = v(OperatorEvaluation, "reply");
-      const replied = EvaluationOutcome.arm(outcome, "replied");
-      const { score } = v(replied, "replyScore");
       const { maximum } = v(ApplicationMaximum, "replyMaximum");
 
       return r
@@ -153,12 +144,11 @@ export const applicationOperandRelationsOf = (ledger: LedgerLevel) => {
           child,
           evaluated,
           operator,
-          outcome,
           package: pkg,
           path,
+          score,
           stage,
         })
-        .match(replied, { score })
         .match(ApplicationMaximum, { at, child, maximum, operator, package: pkg, path, stage })
         .find({
           at,
@@ -174,52 +164,13 @@ export const applicationOperandRelationsOf = (ledger: LedgerLevel) => {
     }),
   );
 
-  /**
-   * Each person's value beside its group's maximum at the attempt, the least of its reached
-   * applications'.
-   */
-  const HumanValueBound = derived(
-    "HumanValueBound",
-    query(ledger).rule((r) => {
-      const {
-        child,
-        package: pkg,
-        path,
-        stage,
-        at,
-        rubric,
-        asserted,
-        score,
-      } = v(HumanOperatorValue, "person");
-      const { maximum } = v(HumanDemandMaximum, "personMaximum");
-
-      return r
-        .match(HumanOperatorValue, {
-          asserted,
-          at,
-          child,
-          package: pkg,
-          path,
-          rubric,
-          score,
-          stage,
-        })
-        .match(HumanDemandMaximum, { at, child, maximum, package: pkg, path, rubric, stage })
-        .find({ asserted, at, child, maximum, package: pkg, path, rubric, score, stage });
-    }),
-  );
-
   return {
     laws: [
       named(
         "Reply within maximum",
         check("Reply_within_maximum", ReplyBound, (b) => b.le(b.score, b.maximum)),
       ),
-      named(
-        "Human within maximum",
-        check("Human_within_maximum", HumanValueBound, (b) => b.le(b.score, b.maximum)),
-      ),
     ],
-    relations: [ApplicationOperands, ApplicationDraw, ReplyBound, HumanValueBound],
+    relations: [ApplicationOperands, ApplicationDraw, ReplyBound],
   } as const;
 };

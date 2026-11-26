@@ -53,28 +53,6 @@ export const SittingKey = named(
 export const DecisionSeed = named("Decision seed", contract("DecisionSeed", uuid));
 
 /**
- * The most UTF-8 bytes of a scorer's id: the widest id an installation names a person who scores
- * by. edullm's are Clerk user ids, `user_` and at most 64 ASCII letters or digits, 69 bytes.
- *
- * @limitKind derived
- * @owner the QTI ledger
- * @unit UTF-8 bytes
- * @scope every scorer id an assertion or a person's value holds
- * @derivation `user_` (5 bytes) and Clerk's at most 64 ASCII letters or digits, the bound edullm's Clerk user id states
- */
-const scorerIdBytes = 69;
-
-/**
- * A scorer's id: the person who scores an external-scored outcome or a rubric group by hand, an
- * opaque text of one byte or more the application assigns, of at most {@link scorerIdBytes} UTF-8
- * bytes. QTI names the human scorer ("a human must score the Item", information model Table 8.21)
- * and no form of their identity; an application's own level states who may score (edullm's admin
- * rule over its Clerk users). A scorer is no learner: {@link LearnerId} is another fact, whatever
- * text the two admit.
- */
-export const ScorerId = named("Scorer id", str.bytes(scorerIdBytes, someText));
-
-/**
  * Any text: a value of a text base type (`identifier`, `uri`, a pair's sides, a file's type), or an
  * email, which no law reads. Its pattern admits everything, so grizzle installs it as plain text.
  */

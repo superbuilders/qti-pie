@@ -28,7 +28,14 @@ import { notesOnly } from "@bjornpagen/testing/sense";
 import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
-import { container, isText, nullOf, sameScalar, single, valueTypeOf } from "@qti-pie/processing";
+import {
+  container,
+  isText,
+  nullOf,
+  sameScalar,
+  single,
+  valueTypeOf,
+} from "@qti-pie/processing/value.ts";
 import type {
   ContainerOf,
   Null,
@@ -38,7 +45,7 @@ import type {
   Text,
   Value,
   ValueType,
-} from "@qti-pie/processing";
+} from "@qti-pie/processing/value.ts";
 import { Array as Arr, Duration, Effect, Formatter, pipe } from "effect";
 import { rowsOf, valuesOf } from "#ledger/value-cells.ts";
 import type {

@@ -71,8 +71,7 @@ import {
 } from "@bjornpagen/grizzle";
 import { booleanTrue } from "@qti-pie/pantry/grammar/domains.ts";
 import { nonElementKinds } from "@qti-pie/pantry/grammar/install.ts";
-import { assertionViewsOf } from "#ledger/assertion-views.ts";
-import { creditRelationsOf } from "#ledger/credit-relations.ts";
+import { gradedLawsOf } from "#ledger/graded-laws.ts";
 import { itemSessionsOf } from "#ledger/item-sessions.ts";
 import { named } from "#ledger/laws.ts";
 import type { ledgerOf } from "#ledger/ledger.ts";
@@ -84,9 +83,7 @@ import { servableOf } from "#ledger/servable.ts";
 import { sessionAttemptsOf } from "#ledger/session-attempts.ts";
 import { sessionControlsOf } from "#ledger/session-control.ts";
 import { asMicros, clockTop, Moment } from "#ledger/sittings.ts";
-import { storedContentOf } from "#ledger/stored-content.ts";
 import { testLawsOf } from "#ledger/test-laws.ts";
-import { walksOf } from "#ledger/walks.ts";
 
 /**
  * The Sessions level the delivery level extends: the ledger's stored relations with its derived
@@ -1176,15 +1173,10 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
   const testLaws = testLawsOf(ledger);
 
   /**
-   * The outcomes in force after external scoring, and the kind law (IMPL-ASSERT).
-   */
-  const assertions = assertionViewsOf(ledger);
-
-  /**
    * Each attempt's status and what it waits for, the sittings that are final, and each sitting's
    * run in force.
    */
-  const results = resultRelationsOf(ledger, assertions);
+  const results = resultRelationsOf(ledger);
 
   /**
    * What a recorded application's request is made of, and the laws that bound its answer.
@@ -1207,16 +1199,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
    */
   const modules = moduleHeldOf(ledger);
 
-  /**
-   * The walk of every processing program a package holds, by the document that holds it
-   * (COMPILE-AT-PUBLISH C2, the walk).
-   */
-  const walks = walksOf(ledger);
-
-  /**
-   * The content of a package's documents the grader and admission read, stored at publication.
-   */
-  const content = storedContentOf(ledger);
+  const graded = gradedLawsOf(ledger);
 
   const deliveryRelations = [
     DeliveredTest,
@@ -1233,17 +1216,14 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     PresentTime,
     LastPresence,
     ...testLaws.relations,
-    ...assertions.relations,
     ...servable.relations,
     ...programs.relations,
     ...modules.relations,
-    ...walks.relations,
-    ...content.relations,
-    ...creditRelationsOf(ledger, assertions),
     ...results.relations,
     ...sessionAttemptsOf(ledger),
     ...sessionControls.relations,
     ...operands.relations,
+    ...graded.relations,
   ] as const;
   const deliveryLaws = [
     named(
@@ -1292,7 +1272,6 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
       ),
     ),
     ...testLaws.laws,
-    ...assertions.laws,
     ...servable.laws,
     ...programs.laws,
     ...modules.laws,
@@ -1301,5 +1280,10 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     ...operands.laws,
   ] as const;
 
-  return schema.extend([ledger], "Delivery", [...deliveryRelations], [...deliveryLaws]);
+  return schema.extend(
+    [ledger],
+    "Delivery",
+    [...deliveryRelations],
+    [...deliveryLaws, ...graded.laws],
+  );
 };

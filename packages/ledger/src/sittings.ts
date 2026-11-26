@@ -49,6 +49,7 @@
 import {
   check,
   closed,
+  closedId,
   contained,
   contract,
   instant,
@@ -177,6 +178,14 @@ export const SittingStanding = closed.ordered("SittingStanding", [
 ]);
 
 /**
+ * Who ended a sitting, a fact of its end the application states: its candidate's submission
+ * (`candidate`), or the delivery engine's close, at the time limit or of a session abandoned
+ * (`system`). QTI 3.0.1 §7.19.7: validate-responses holds back a candidate's submission, never the
+ * engine's close, so a grade of the end reads which. Appended, since codes are history.
+ */
+export const EndedBy = closed.ordered("EndedBy", ["candidate", "system"]);
+
+/**
  * The stored relations of a test session and the laws over them alone, for the ledger's own level.
  *
  * - **TestSession** `(child, stage) → package, path, seed`: the learner's sitting `stage` delivers
@@ -194,7 +203,8 @@ export const SittingStanding = closed.ordered("SittingStanding", [
  *   session `k` began.
  * - **TestPresented** `(child, stage, at) → k, package, path`: from `at` on, in candidate session
  *   `k`, the candidate is shown the item whose document is `path`.
- * - **TestEnd** `(child, stage) → at, k`: the sitting's end, in candidate session `k`.
+ * - **TestEnd** `(child, stage) → at, by, k`: the sitting's end, in candidate session `k`, by its
+ *   candidate or the engine ({@link EndedBy}).
  * - **Presence** `(child, stage, during)`: the candidate was there from `during`'s first beacon to
  *   its last, one window of an application's presence beacons, `[first, last + 1 µs)` on the
  *   database's clock ({@link Moment}), half-open, so a window of one beacon is one microsecond,
@@ -214,9 +224,9 @@ export const SittingStanding = closed.ordered("SittingStanding", [
  *   is `path` takes in its sitting's order, where its section's `qti-ordering` shuffles: "If 'true'
  *   causes the order of the child elements to be randomized" (§5.98.1). Its take draws it once, in
  *   the database, from its decision's seed over the test's package and the item ref's identifier
- *   (the SQL grader's `orderingRank`, plate's keyed digest), and a shuffling section presents its
- *   members in ascending rank, so the order is the sitting's fact from its start: a resumption, a
- *   review and the end read the one it began with, and two sittings of one test are two draws. No
+ *   (`#ledger/ordering.ts` orderingRank, plate's keyed digest), and a shuffling section presents
+ *   its members in ascending rank, so the order is the sitting's fact from its start: a resumption,
+ *   a review and the end read the one it began with, and two sittings of one test are two draws. No
  *   two members of a sitting share a rank, so the order is total.
  * - **MemberPlace** `(child, stage, package, path) → place, prior`: the 1-based place the member
  *   whose item document is `path` takes in its sitting's order: the test's own order, its members'
@@ -281,7 +291,10 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
   );
   const TestEnd = named(
     "One end a sitting",
-    relation("TestEnd", { ...sitting, at: instant, k: natural }, ["child", "stage"]),
+    relation("TestEnd", { ...sitting, at: instant, by: closedId(EndedBy), k: natural }, [
+      "child",
+      "stage",
+    ]),
   );
   const Presence = named(
     "Presence window",
