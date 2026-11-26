@@ -34,8 +34,9 @@ import { messageText } from "#plate/messages.ts";
 import type { Locale, MessageKey } from "#plate/messages.ts";
 import type { ModelOf } from "#plate/model/interactions.ts";
 import type { RedactedLevel } from "#plate/model/item.ts";
-import { format, isModelled, isNullResponse, isRecordValue } from "#plate/model/values.ts";
-import type { ModelledBaseType, ResponseValue, Value } from "#plate/model/values.ts";
+import type { ContainerCardinality, Value } from "@qti-pie/processing";
+import { writeValue } from "#plate/model/lexical.ts";
+import { deliveredBaseTypes, fromSingles, singlesIn, writable } from "#plate/model/values.ts";
 import type { Paired } from "#plate/payload.ts";
 import type { PciFrameRoute } from "#plate/pci/frame-protocol.ts";
 import type { PciModuleRoute } from "#plate/pci/host.ts";
@@ -61,26 +62,17 @@ import { PromptPart } from "#plate/ui/prompt.tsx";
  * @param cardinality The cardinality as written.
  * @returns Whether it is `single`, `multiple` or `ordered`.
  */
-const isValueCardinality = (cardinality: string): cardinality is Value["cardinality"] =>
+const isValueCardinality = (cardinality: string): cardinality is "single" | ContainerCardinality =>
   cardinality === "single" || cardinality === "multiple" || cardinality === "ordered";
 
 /**
- * Tell whether the item can post a value of a base type: every one but `file`, which a form posts
- * as its bytes, and plate holds none.
- *
- * @param baseType The base type.
- * @returns Whether it is one.
- */
-const isPostable = (baseType: ModelledBaseType): baseType is Exclude<ModelledBaseType, "file"> =>
-  baseType !== "file";
-
-/**
  * Give the declaration a PCI's response is typed by, as the island writes it: a record, or a value
- * of a base type the item can post.
+ * of a base type a delivered item declares.
  *
  * @param model The PCI's model node: its bound declaration's identifier, cardinality and base type,
  *   as written.
- * @returns The declaration, none for a response the island cannot write: undeclared, or a `file`.
+ * @returns The declaration, none for a response the island cannot write: undeclared, or of no base
+ *   type a delivered item declares.
  */
 const declaredOf = (model: ModelOf<"portable-custom", RedactedLevel>): Option.Option<PciDeclared> =>
   model.cardinality.pipe(
@@ -91,8 +83,9 @@ const declaredOf = (model: ModelOf<"portable-custom", RedactedLevel>): Option.Op
 
       return isValueCardinality(cardinality)
         ? model.baseType.pipe(
-            Option.filter(isModelled),
-            Option.filter(isPostable),
+            Option.flatMap((written) =>
+              Option.fromUndefinedOr(deliveredBaseTypes.find((base) => base === written)),
+            ),
             Option.map((baseType) => ({ baseType, cardinality, identifier: model.response })),
           )
         : Option.none();
@@ -193,34 +186,35 @@ const missedValue: ValueMark = { mark: "missed", words: "silent" };
  * @param shown The value, holding at least one value or field.
  * @returns The value's text.
  */
-const valueText = (shown: ResponseValue): ReactNode => {
-  if (isRecordValue(shown)) {
+const valueText = (shown: Value): ReactNode => {
+  if (shown.kind === "record") {
     return (
       <dl>
         {shown.fields.map((field) => (
-          <Fragment key={field.identifier}>
-            <dt>{field.identifier}</dt>
-            <dd>{format(field.value)}</dd>
+          <Fragment key={field.name}>
+            <dt>{field.name}</dt>
+            <dd>{writable(field.value).map(writeValue)}</dd>
           </Fragment>
         ))}
       </dl>
     );
   }
 
-  const [only] = shown.values;
+  const members = singlesIn(shown);
+  const [only] = members;
 
-  if (shown.cardinality === "single" && only !== undefined) {
-    return format(only);
+  if (shown.kind === "single" && only !== undefined) {
+    return writeValue(only);
   }
 
-  const List = shown.cardinality === "ordered" ? "ol" : "ul";
+  const List = shown.kind === "ordered" ? "ol" : "ul";
 
   return (
     <List>
-      {shown.values.map((single, index) => (
+      {members.map((single, index) => (
         // A bag may hold one value twice, and a sequence keeps its order, so a value's place is
         // its identity.
-        <li key={index}>{format(single)}</li>
+        <li key={index}>{writeValue(single)}</li>
       ))}
     </List>
   );
@@ -235,12 +229,8 @@ const valueText = (shown: ResponseValue): ReactNode => {
  * @param locale The locale of plate's own text.
  * @returns The `plate-portable-custom-value` part.
  */
-const valuePart = (
-  shown: ResponseValue | undefined,
-  marked: ValueMark,
-  locale: Locale,
-): ReactNode =>
-  shown === undefined || isNullResponse(shown) ? (
+const valuePart = (shown: Value | undefined, marked: ValueMark, locale: Locale): ReactNode =>
+  shown === undefined || shown.kind === "null" ? (
     <dd data-empty="" data-slot="plate-portable-custom-value">
       {messageText(locale, "portableCustomEmpty")}
     </dd>
@@ -264,18 +254,14 @@ const valuePart = (
  * @returns The mark.
  */
 const markOf = (
-  shown: ResponseValue | undefined,
+  shown: Value | undefined,
   marking: Marking,
-  cardinality: Value["cardinality"],
+  cardinality: "single" | ContainerCardinality,
 ): ControlMark<Value> =>
-  controlMarkOf(marking, shown !== undefined && !isNullResponse(shown), () =>
+  controlMarkOf(marking, shown !== undefined && shown.kind !== "null", () =>
     marking.kind === "marked"
       ? Option.flatMap(correctShown(marking), (values) =>
-          Option.map(Arr.head(values), (first) => ({
-            baseType: first.baseType,
-            cardinality,
-            values,
-          })),
+          Option.map(Arr.head(values), (first) => fromSingles(first.base, cardinality, values)),
         )
       : Option.none(),
   );
