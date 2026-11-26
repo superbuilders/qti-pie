@@ -37,6 +37,7 @@
  */
 import { randomBytes } from "node:crypto";
 import path from "node:path";
+import type { BrokenLaws } from "@bjornpagen/grizzle";
 import { Db } from "@bjornpagen/grizzle/runtime";
 import { assert, describe, layer } from "@effect/vitest";
 import { importRowsOf } from "@qti-pie/pantry/import/program.ts";
@@ -51,7 +52,7 @@ import {
   writeChoicePackage,
 } from "@qti-pie/plan-budget/content.ts";
 import { actionsOf } from "@qti-pie/plan-budget/served.ts";
-import { ConfigProvider, Effect, FileSystem, Option, Schema } from "effect";
+import { Array as Arr, ConfigProvider, Effect, FileSystem, Option, Result, Schema } from "effect";
 import type { QueryResultRow } from "pg";
 import {
   resultDatabaseOf,
@@ -192,6 +193,60 @@ const publish = Effect.scoped(
 );
 
 /**
+ * The laws a refusal names, each once.
+ *
+ * @param broken - The refusal's laws.
+ * @returns Their names.
+ */
+const lawNamesOf = (broken: BrokenLaws): readonly string[] =>
+  broken.kind === "above"
+    ? assert.fail(`a refusal by a level above the suite's: ${JSON.stringify(broken)}`)
+    : Arr.dedupe(broken.laws.map(({ law }) => law.entry.name));
+
+/**
+ * The planning budget's package under a name of this run's, its rate test's first item ref holding
+ * two item session controls, each stating its `max-attempts`, published through the suite's own
+ * `publish`: what pantry's "Session control key" states, one `max-attempts` a scope, which the ASI
+ * XSD's content model already holds (one control a scope), so the content model's "N5 Follow"
+ * refuses it first, and the key is grizzle's key of `MaxAttempts`, never a second refusal. The law
+ * oracle's completeness mutation (`@qti-pie/pantry`'s oracle-complete/tests.ts) breaks the key
+ * itself.
+ *
+ * @returns What the publish did.
+ */
+const publishTwoControls = Effect.scoped(
+  Effect.gen(function* publishTwoControlsOf() {
+    const { suite } = yield* SuiteLogin;
+    const fs = yield* FileSystem.FileSystem;
+    const dir = yield* fs.makeTempDirectoryScoped({ prefix: `two-controls-` });
+    writeChoicePackage(dir);
+
+    const test = path.join(dir, rateTest);
+    const first = '<qti-assessment-item-ref identifier="q01" href="items/q01.xml"/>';
+    const written = yield* fs.readFileString(test);
+
+    assert.strictEqual(written.split(first).length, 2, "the rate test writes its first ref once");
+    yield* fs.writeFileString(
+      test,
+      written.replace(
+        first,
+        '<qti-assessment-item-ref identifier="q01" href="items/q01.xml"><qti-item-session-control max-attempts="1"/><qti-item-session-control max-attempts="2"/></qti-assessment-item-ref>',
+      ),
+    );
+
+    const rows = yield* importRowsOf(yield* readPackage(dir, `two-controls-${run}`));
+    const db = yield* Db.open(suite.roles.result_runner, {});
+
+    return yield* Effect.result(
+      db.workload.publish.once({
+        facts: { insert: rows.insert },
+        params: { package: rows.package },
+      }),
+    );
+  }),
+);
+
+/**
  * A fresh child's sitting of `test`, taken, and its reads counted: of its item sessions, each with
  * its control, and of its sitting of a test this runtime does not deliver, as "Delivered shape"
  * judges it at the take.
@@ -254,6 +309,22 @@ describe.skipIf(Option.isNone(lease))("a sitting's reads of its members, by key"
               `rows of the delivered shape's read: ${String(drill.undelivered)} at the drill, ${String(rate.undelivered)} at the rate test`,
             );
           }),
+      );
+      it.effect("refuses at publish an item ref that holds two session controls", () =>
+        Effect.gen(function* twoControls() {
+          const outcome = yield* publishTwoControls;
+
+          assert.isTrue(Result.isFailure(outcome), "the package is refused");
+
+          const failure = Result.isFailure(outcome) ? outcome.failure : assert.fail("accepted");
+
+          assert.strictEqual(failure.kind, "refused", `a refusal, got ${JSON.stringify(failure)}`);
+          assert.include(
+            failure.kind === "refused" ? lawNamesOf(failure.refused) : [],
+            "N5 Follow",
+            "the content model refuses the second control",
+          );
+        }),
       );
     },
   );
