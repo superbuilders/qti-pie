@@ -10,18 +10,24 @@
  * serializable with nothing run again, so two files on one database refuse each other's
  * transactions as a finding of neither: each file takes a copy of the result database of its own
  * (pantry's `fileConnections`, `#pantry/test/file-database.ts`, the one implementation of a test
- * file's database), named by its {@link ResultFile}, and the copy is dropped when its layer is
- * released.
+ * file's database), named by the file itself ({@link resultFileOf}), and the copy is dropped when
+ * its layer is released.
  *
  * @module
  */
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { DbLayer, LiveSource, served } from "@bjornpagen/grizzle/runtime";
 import type { DbConnection } from "@bjornpagen/grizzle/runtime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { clusterDatabase } from "@qti-pie/pantry/db/connection.ts";
 import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
 import { Config, ConfigProvider, Context, Effect, FileSystem, Layer, Option, Schema } from "effect";
-import { resultMigrations, resultSettingsOf } from "#ledger/test/result-database.ts";
+import {
+  resultDatabaseOf,
+  resultMigrations,
+  resultSettingsOf,
+} from "#ledger/test/result-database.ts";
 import type { ResultSuite } from "#ledger/test/result-level.ts";
 
 /**
@@ -30,17 +36,40 @@ import type { ResultSuite } from "#ledger/test/result-level.ts";
 export const lease = Effect.runSync(Config.option(clusterDatabase));
 
 /**
- * The ledger's database test files over the result composition, each by the suffix of its copy of
- * the result database: a closed union of at most 18 bytes each, so a copy's name, the result
- * database's, `_` and the suffix, stays within PostgreSQL's 63.
+ * What every database test file's name ends in, which its copy's name leaves out.
  */
-export type ResultFile =
-  | "results"
-  | "placement"
-  | "typed"
-  | "module_held"
-  | "member_reads"
-  | "app_operands";
+const dbTestEnding = ".db.test.ts";
+
+/**
+ * The suffix of a database test file's copy of the lease's result database, read from the file
+ * itself: its name before `.db.test.ts`, each hyphen an underscore (`member-reads.db.test.ts`,
+ * `member_reads`), unique as the file's name is in its folder, so no file names its copy in a list
+ * every other file edits. A suffix the copy's name cannot hold within PostgreSQL's 63 bytes beside
+ * the result database's is refused where the copy is taken (pantry's `fileDatabase`, by its
+ * `DatabaseName`).
+ *
+ * @param file - The test file's `import.meta`.
+ * @returns The suffix.
+ */
+export const resultFileOf = (file: ImportMeta): string => {
+  const name = path.basename(fileURLToPath(file.url));
+
+  if (!name.endsWith(dbTestEnding)) {
+    throw new Error(`${name} is no database test file: its name ends in ${dbTestEnding}`);
+  }
+
+  return name.slice(0, -dbTestEnding.length).replaceAll("-", "_");
+};
+
+/**
+ * A database test file's copy of the lease's result database: the result database's name, `_` and
+ * the file's suffix ({@link resultFileOf}).
+ *
+ * @param file - The test file's `import.meta`.
+ * @returns The copy's name.
+ */
+export const resultCopyOf = (file: ImportMeta): string =>
+  `${resultDatabaseOf(Option.getOrThrow(lease))}_${resultFileOf(file)}`;
 
 /**
  * The suite's login as `grizzle generate` compiled it, and the file's connection as that login,
@@ -68,17 +97,17 @@ export const onePool = { max: 1 } as const;
  * database, and Node's platform. The settings name the result database in place of the lease, so
  * the copy is taken of it and its connections keep its role prefix.
  *
- * @param file - The file, which names its copy.
+ * @param file - The test file's `import.meta`, which names its copy ({@link resultFileOf}).
  * @returns The layer, which drops the copy when it is released.
  */
-export const suiteLayerOf = (file: ResultFile) =>
+export const suiteLayerOf = (file: ImportMeta) =>
   Layer.unwrap(
     Effect.gen(function* suiteLayer() {
       const fs = yield* FileSystem.FileSystem;
       const text = yield* fs.readFileString(`${resultMigrations}/qti/served/result_suite.json`);
       const document = yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))(text);
       const suite = served<typeof ResultSuite>(document, "result_suite");
-      const { loginConnectionOf } = yield* fileConnections(file).pipe(
+      const { loginConnectionOf } = yield* fileConnections(resultFileOf(file)).pipe(
         Effect.provide(
           ConfigProvider.layer(
             ConfigProvider.fromUnknown(resultSettingsOf(process.env, Option.getOrThrow(lease))),

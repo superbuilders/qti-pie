@@ -284,7 +284,7 @@ const holdCase = (c: Case, child: string, note: (situation: Situation) => void) 
 describe.skipIf(Option.isNone(lease))(
   "A recorded application's operands, on the lease's result database",
   () => {
-    layer(suiteLayerOf("app_operands"), { excludeTestServices: true })(
+    layer(suiteLayerOf(import.meta), { excludeTestServices: true })(
       "one request an application, one grader a rubric group",
       (it) => {
         it.effect(
