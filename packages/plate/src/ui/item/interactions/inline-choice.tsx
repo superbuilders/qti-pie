@@ -16,7 +16,7 @@
 import { Array as Arr, Option } from "effect";
 import type { ReactNode } from "react";
 import type { Locale } from "#plate/messages.ts";
-import { format } from "#plate/model/values.ts";
+import { writeValue } from "#plate/model/lexical.ts";
 import type { Paired } from "#plate/payload.ts";
 import { InlineChoice } from "#plate/ui/inline-choice/inline-choice.tsx";
 import type { TriggerName } from "#plate/ui/inline-choice/inline-choice.tsx";
@@ -111,7 +111,7 @@ const markOf = (
   locale: Locale,
 ): ControlMark =>
   controlMarkOf(marking, Option.isSome(shown), (missed) =>
-    Arr.head(missed.map(format)).pipe(
+    Arr.head(missed.map(writeValue)).pipe(
       Option.flatMap((identifier) =>
         Arr.findFirst(choices, (choice, at) =>
           choice.identifier === identifier
