@@ -99,6 +99,7 @@ export const precedence = [
   "variable-mapping-target",
   "template-default-target",
   "weight-key",
+  "session-control-key",
   "stimulus-ref-key",
   "item-ref-target",
   "item-ref-identifier",
@@ -824,6 +825,11 @@ export const lawTable = {
     rule: "self-dependency",
     source:
       "imscp_infov1p2pd2.txt:1105 (IMS Content Packaging 1.2, §6.11.5, the IdentifierRef class, rule B ii: an IdentifierRef child of a Dependency object 'Shall not reference the Dependency's parent Resource'): a cp:dependency's identifierref is not its own resource's identifier, compared as collapsed values (xs:IDREF and xs:ID are whiteSpace collapse types; decision 457 (3)) (package.ts Self_dependency)",
+  },
+  "Session control key": {
+    rule: "session-control-key",
+    source:
+      "https://www.imsglobal.org/spec/qti/v3p0/info#Derived_ItemSessionControl (§7.19, ItemSessionControl: 'This class represents the parameters used to control the allowable states of each item session') and the ASI XSD's content models of qti-assessment-item-ref, qti-assessment-section and qti-test-part, each holding qti-item-session-control at most once (minOccurs 0, maxOccurs 1), with XML 1.0's Unique Att Spec (an attribute name appears at most once in a start-tag): a scope states at most one max-attempts and at most one value of each boolean setting, so a member's setting in force is the one row its nearest stating scope holds (overlay-queries/tests.ts MaxAttempts and SessionControl, each keyed by its scope)",
   },
   "Set type": {
     rule: "P20",

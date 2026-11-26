@@ -2815,6 +2815,11 @@ const PointerParse = derived(
  *   float;
  * - **"Weight key"** (§7.50.1, reading 74's reasoning): no two weights of one item ref share an
  *   identifier;
+ * - **"Session control key"** (§7.19; the ASI XSD's content models of `qti-assessment-item-ref`,
+ *   `qti-assessment-section` and `qti-test-part`, each holding an optional
+ *   `qti-item-session-control`, and XML's one attribute of a name an element): a scope states at
+ *   most one `max-attempts` and one value of each boolean setting, so a member's setting in force
+ *   is one row of its nearest scope's;
  * - **"Variable mapping source"** and **"Variable mapping target"** (§7.48, readings 97 and 110);
  * - **"Template default target"** (§5.152.1, readings 108 and 110): a template default's item ref
  *   names an item, and its `template-identifier` a template declaration of that item.
@@ -2865,6 +2870,10 @@ export const testOverlayLawsByName = {
       on(RequiredParts, "package", "path", "section"),
       on(RequirementMet, "package", "path", "section"),
     ),
+  ]),
+  "Session control key": declared("Session control key", [
+    key(on(MaxAttempts, "package", "path", "scope")),
+    key(on(SessionControl, "package", "path", "scope", "setting")),
   ]),
   "Template default target": declared("Template default target", [
     contained(
