@@ -318,6 +318,22 @@ export const testMutations = {
     ),
     over: "package",
   },
+  "Session control key": {
+    law: "Session control key",
+    mutate: withTest(
+      oneEdit([
+        {
+          item1:
+            '<qti-item-session-control max-attempts="1"/><qti-item-session-control max-attempts="2"/>',
+        },
+        {
+          item1:
+            '<qti-item-session-control show-feedback="true"/><qti-item-session-control show-feedback="false"/>',
+        },
+      ]),
+    ),
+    over: "package",
+  },
   // Stimulus ref key (§7.6.2): a second stimulus ref of the item's identifier, beside the first.
   "Stimulus ref key": {
     law: "Stimulus ref key",

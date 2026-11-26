@@ -11,6 +11,9 @@
  *   (§7.50.1); `Weighted base`, a weighted test variables writes no `base-type` but float (§7.39.5,
  *   reading 167); `Stimulus ref key`, no two stimulus refs of one item share an identifier
  *   (§7.6.2).
+ * - **One document's item session controls** ({@link sessionControlKeyOf}): `Session control key`, no
+ *   two controls of one scope state its `max-attempts` or one boolean setting (§7.19, the ASI XSD's
+ *   one control a scope).
  * - **The items an item ref names** ({@link itemRefTargetsOf}, {@link itemRefLawsOf}): `Item ref
  *   target`, its href names an item or an LTI link of the package (B2, B3); `Item ref identifier`,
  *   a named item ref's identifier is its item's (QTI §4.1.1); `Variable mapping source` and
@@ -52,6 +55,7 @@ import type {
 import {
   breachAt,
   elementsOf,
+  pathOf,
   resolvedAt,
   typedValueOf,
   valueOf,
@@ -74,6 +78,7 @@ export const testLaws = [
   "Section identifier target",
   "Weighted base",
   "Weight key",
+  "Session control key",
   "Variable mapping source",
   "Variable mapping target",
   "Template default target",
@@ -248,6 +253,45 @@ const stimulusRefKeyOf = (listed: ListedRows): readonly Breach[] => {
     ),
     ({ identifier }) => identifier,
     ({ identifier, node }) => breachAt(rows, node, "Stimulus ref key", { identifier }),
+  );
+};
+
+/**
+ * The boolean settings of `qti-item-session-control` (§7.19.2 to §7.19.7), each a value pantry's
+ * `SessionControl` keys by its scope.
+ */
+const sessionSettings = [
+  "allow-comment",
+  "allow-review",
+  "allow-skipping",
+  "show-feedback",
+  "show-solution",
+  "validate-responses",
+] as const;
+
+/**
+ * Judge a listed document's item session controls: no two of one scope state its `max-attempts`,
+ * nor a value of one boolean setting (`Session control key`; §7.19, the ASI XSD's content models of
+ * an item ref, a section and a test part, each holding one control at most, and XML's one attribute
+ * of a name an element).
+ *
+ * @param listed - The document.
+ * @returns The breaches.
+ */
+const sessionControlKeyOf = (listed: ListedRows): readonly Breach[] => {
+  const { rows } = listed;
+  const controls = rows.members.filter((node) => node.kind === "qti-item-session-control");
+
+  return ["max-attempts", ...sessionSettings].flatMap((setting) =>
+    repeatsOf(
+      controls.filter((node) => Option.isSome(typedValueOf(rows, node.start, setting))),
+      (node) => String(node.parent),
+      (node) =>
+        breachAt(rows, node, "Session control key", {
+          scope: pathOf(rows, node.parent),
+          setting,
+        }),
+    ),
   );
 };
 
@@ -983,6 +1027,7 @@ export const testPackageBreaches = (
   return [
     ...input.documents.flatMap((listed) => [
       ...stimulusRefKeyOf(listed),
+      ...sessionControlKeyOf(listed),
       ...itemRefTargetsOf(input, listed),
     ]),
     ...documents.flatMap((document) => [

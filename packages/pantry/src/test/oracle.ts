@@ -292,6 +292,7 @@ export const oracleRules = [
   "selection-bounds",
   "selection-required",
   "self-dependency",
+  "session-control-key",
   "slider-bounds",
   "source-src",
   "source-srcset",
@@ -7899,6 +7900,10 @@ const ownLaws = {
   "Self dependency": {
     explain: (keys) =>
       `the resource ${field(keys, "identifier")} names itself in a cp:dependency, where a dependency names a sibling resource`,
+  },
+  "Session control key": {
+    explain: (keys) =>
+      `two item session controls of ${field(keys, "scope")} state ${field(keys, "setting")}`,
   },
   "Set type": {
     explain: (keys) =>
