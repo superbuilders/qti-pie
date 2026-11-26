@@ -20,8 +20,12 @@
  * recording that ends ({@link Finite}), a prompt's or a Media's tone whose end a rule waits on, may
  * have played to its end before the rule reads the page, however soon after its press, so it is
  * read by its events alone: its press began it alone where its `playing` came after the press and
- * nothing else sounds ({@link beganAlone}), and it ended at its `ended` or its `pause`. A position
- * a rule compares is one an event read, never one read later.
+ * nothing else sounds ({@link beganAlone}), and it ended at its `ended` or its `pause`. Every read
+ * of the page's account refuses an endless recording the page knows an end of, so no reading of an
+ * endless recording's state rests on its length. A position a rule compares is one an event read,
+ * never one read later. And every rule races Chrome's own report of a request of one recording past
+ * the connections it opens to its host, so a seventh stream, whoever made it, fails the rule by
+ * name rather than leave a wait on it waiting.
  *
  * The rules are the product's (one voice; each control plays its own part alone and only at its
  * own press; nothing plays by itself; a press stops whatever plays; every control has a name of its
@@ -259,10 +263,9 @@ const shownOf = (account: Account, label: string): string => {
 
 /**
  * Check that exactly the recordings named sound now: each one that never ends ({@link Endless}),
- * so whether it sounds at this moment is the page's doing alone, never its own end's. A recording
- * that ends is no recording this check takes: {@link beganAlone} and its events read it. One the
- * page knows an end of, its length finite, is a fault of the harness's own, its endless answer
- * broken, and the check names it rather than read a silence its end may have made.
+ * so whether it sounds at this moment is the page's doing alone, never its own end's, as the
+ * page's account, which refuses an endless recording the page knows an end of, holds. A recording
+ * that ends is no recording this check takes: {@link beganAlone} and its events read it.
  *
  * @param page The page.
  * @param step The step, for the fault.
@@ -273,22 +276,12 @@ const soundsNow = (page: Driven, step: string, ...labels: readonly Endless[]) =>
   page.account.pipe(
     Effect.map((account) => {
       const now = soundingIn(account);
-      const asked: ReadonlySet<string> = new Set(labels);
-      const ending = account.recordings.filter(
-        (each) => asked.has(each.label) && Number.isFinite(each.duration),
-      );
 
-      return [
-        ...ending.map(
-          (each) =>
-            `${step}: ${each.label} ends, at ${String(each.duration)} s, though it was to be endless`,
-        ),
-        ...(now.join(" ") === labels.toSorted().join(" ")
-          ? []
-          : [
-              `${step}: ${now.length === 0 ? "nothing" : now.join(" and ")} sounds, not ${labels.length === 0 ? "nothing" : labels.join(" and ")}`,
-            ]),
-      ];
+      return now.join(" ") === labels.toSorted().join(" ")
+        ? []
+        : [
+            `${step}: ${now.length === 0 ? "nothing" : now.join(" and ")} sounds, not ${labels.length === 0 ? "nothing" : labels.join(" and ")}`,
+          ];
     }),
   );
 
@@ -303,20 +296,52 @@ const eventsOf = (account: Account, label: string): number =>
   account.seen.filter((each) => each.label === label).length;
 
 /**
- * Give the position a press played a recording from: its position as its first `play` after the
- * events of it passed over reached the page, the place the press set it to play from, never one
- * read once the recording has played on.
+ * The events by which a press plays a recording from a place: its `play`, where it stood at rest;
+ * its `seeked`, where the press took a recording already sounding back to a place, which fires no
+ * `play`; its `playing`, where it sounded with neither.
+ */
+const playedAt: ReadonlySet<string> = new Set(["play", "playing", "seeked"]);
+
+/**
+ * Give the position a press played a recording from: its position as the first of its
+ * {@link playedAt} events after the events of it passed over reached the page, the place the press
+ * set it to play from, never one read once the recording has played on.
  *
  * @param account The page's account.
  * @param label The recording's name.
  * @param after How many of its events came before the press.
- * @returns The position, in seconds, none where it fired no `play`.
+ * @returns The position, in seconds, none where the press neither played, sought nor sounded it.
  */
 const playedFrom = (account: Account, label: string, after: number): number | undefined =>
   account.seen
     .filter((each) => each.label === label)
     .slice(after)
-    .find((each) => each.event === "play")?.time;
+    .find((each) => playedAt.has(each.event))?.time;
+
+/**
+ * Check the position a press played a recording from ({@link playedFrom}) against the place the
+ * step asks for.
+ *
+ * @param step The step, for the fault.
+ * @param label The recording's name.
+ * @param from The position, none where the press neither played, sought nor sounded it.
+ * @param right Whether a position is the one the step asks for.
+ * @param wrong The fault where it is not.
+ * @returns The fault, none where the press played it from where the step asks.
+ */
+const playedFromFaults = (
+  step: string,
+  label: string,
+  from: number | undefined,
+  right: (at: number) => boolean,
+  wrong: (at: number) => string,
+): readonly string[] => {
+  if (from === undefined) {
+    return [`${step}: the press neither played, sought nor sounded ${label}`];
+  }
+
+  return right(from) ? [] : [wrong(from)];
+};
 
 /**
  * Check that a press began a recording that ends, alone: its `playing` came after the events of
@@ -398,8 +423,10 @@ const showsNow = (page: Driven, label: string, shown: string) =>
 /**
  * Run a rule on a page of a scene, under `<StrictMode>` and without, each run logged by the rule's
  * name as it starts, and gather what went wrong: the rule's own faults, a press it could not make,
- * two recordings sounding at once, and the page's errors, and with them, where anything went wrong,
- * every event the page saw and every recording it holds, so the fault can be read.
+ * two recordings sounding at once, the page's errors, an endless recording that ended, and a
+ * request of one recording past Chrome's connections to its host, which the rule races so that its
+ * every wait ends at the request held back; and with them, where anything went wrong, every event
+ * the page saw and every recording it holds, so the fault can be read.
  *
  * @param rule The rule's name.
  * @param build The scene, from the page's recordings.
@@ -421,29 +448,37 @@ const inEveryMode = (
           yield* Effect.logInfo(`read-aloud in Chrome: ${rule} starts, ${mode}`);
 
           const page = yield* open(build, strict);
-          const own = yield* check(page);
-          const ended = yield* Effect.as(page.painted, []);
-          const { overlaps, recordings, seen } = yield* page.account;
-          const found = [
-            ...own,
-            ...ended,
-            ...overlaps.map((each) => `two voices at once: ${each}`),
-          ];
 
-          return [
-            ...found,
-            ...(found.length === 0
-              ? []
-              : [
-                  `seen: ${seen.map((each) => `${String(each.at)} ${each.label} ${each.event}`).join(", ")}`,
-                  `holds: ${JSON.stringify(recordings)}`,
-                ]),
-          ].map((fault) => `${mode}: ${fault}`);
+          return yield* Effect.raceFirst(
+            Effect.gen(function* ruled() {
+              const own = yield* check(page);
+              const ended = yield* Effect.as(page.painted, []);
+              const { overlaps, recordings, seen } = yield* page.account;
+              const found = [
+                ...own,
+                ...ended,
+                ...overlaps.map((each) => `two voices at once: ${each}`),
+              ];
+
+              return [
+                ...found,
+                ...(found.length === 0
+                  ? []
+                  : [
+                      `seen: ${seen.map((each) => `${String(each.at)} ${each.label} ${each.event}`).join(", ")}`,
+                      `holds: ${JSON.stringify(recordings)}`,
+                    ]),
+              ].map((fault) => `${mode}: ${fault}`);
+            }),
+            page.crowded,
+          );
         }).pipe(
           Effect.catchTags({
             CrowdedRecording: (failure) =>
               Effect.succeed([`${strict ? "strict" : "plain"}: ${failure.message}`]),
             DrivingFailure: (failure) =>
+              Effect.succeed([`${strict ? "strict" : "plain"}: ${failure.message}`]),
+            EndedEndless: (failure) =>
               Effect.succeed([`${strict ? "strict" : "plain"}: ${failure.message}`]),
             HydrationFailure: (failure) =>
               Effect.succeed([`${strict ? "strict" : "plain"}: ${failure.message}`]),
@@ -1051,11 +1086,14 @@ layer(PagesLayer, { excludeTestServices: true })("read-aloud in Chrome", (it) =>
             return [
               ...stopped,
               ...(yield* soundsNow(page, "a pressed again", recording.a)),
-              ...(again !== undefined && again < sought
-                ? []
-                : [
-                    `a did not start again from its start: it played from ${String(again)}, the host having sought ${String(sought)}`,
-                  ]),
+              ...playedFromFaults(
+                "a pressed again",
+                recording.a,
+                again,
+                (at) => at < sought,
+                (at) =>
+                  `a did not start again from its start: it played from ${String(at)}, the host having sought ${String(sought)}`,
+              ),
             ];
           }),
       ),
@@ -1242,9 +1280,13 @@ layer(PagesLayer, { excludeTestServices: true })("read-aloud in Chrome", (it) =>
               ...(stopped !== undefined && stopped.paused && !stopped.ended && stopped.time > 0
                 ? []
                 : [`M1 was not paused mid-play by M2: ${JSON.stringify(stopped)}`]),
-              ...(resumed !== undefined && stopped !== undefined && resumed >= stopped.time
-                ? []
-                : [`M1 did not resume where it stopped: ${JSON.stringify([stopped, resumed])}`]),
+              ...playedFromFaults(
+                "M1 pressed again",
+                recording.m1,
+                resumed,
+                (at) => stopped !== undefined && at >= stopped.time,
+                (at) => `M1 did not resume where it stopped: ${JSON.stringify([stopped, at])}`,
+              ),
             ];
           }),
       ),
