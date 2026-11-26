@@ -255,6 +255,10 @@ export const ledgerLaws = {
   "One rank a member": {
     source: `${info}#Data_Ordering (§5.98.1, Ordering's shuffle: 'If 'true' causes the order of the child elements to be randomized'): a member of a shuffling section takes one rank in its sitting, which its take draws from its decision's seed (src/sittings.ts ShuffleRank)`,
   },
+  "One save an attempt": {
+    source:
+      "src/ledger.ts SubmittedSave: 'The save an attempt submitted', one an attempt, by the attempt's key",
+  },
   "One seed an item of a stage": {
     source:
       "src/ledger.ts ItemStage: 'An application's item stage: a sitting that delivers its items as no test's members, each item by the stage's key and the item, with its decision's seed', each item's session derived (src/item-sessions.ts)",
@@ -435,6 +439,14 @@ export const ledgerLaws = {
   "Start variable once": {
     source:
       "src/ledger.ts StartVariable: one header a variable of the session's start, its key the session's by its stage and the variable",
+  },
+  "Submitted by an attempt": {
+    source:
+      "src/ledger.ts SubmittedSave: the save an attempt submitted, named by an attempt (a snapshot of kind attempt)",
+  },
+  "Submitted save": {
+    source:
+      "src/ledger.ts SubmittedSave: 'the instant of the save, of the attempt's own item session, whose values are the attempt's responses' (a snapshot of kind save)",
   },
   "Submitted together": {
     source: `${info}#DataCharacteristic_TestPart.Attr_submission-mode (Table 5.159.5: 'simultaneous ... all submitted together at the end'): a simultaneous part's attempts exist only with its sitting's end, and its end submits every member the candidate was shown (src/test-laws.ts)`,

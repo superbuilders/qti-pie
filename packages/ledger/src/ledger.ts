@@ -807,6 +807,16 @@ export const ledgerOf = (qti: RegistryLevel) => {
     relation("DefaultSubmission", snapshotFields, snapshotKey),
   );
   /**
+   * The save an attempt submitted: the instant of the save, of the attempt's own item session, whose
+   * values are the attempt's responses, so an attempt names its responses and copies none of them.
+   * An attempt with none submitted the values its own snapshot holds: an answer's, posted with it,
+   * or a default submission's, none ("Submitted save", "Graded its latest save").
+   */
+  const SubmittedSave = named(
+    "One save an attempt",
+    relation("SubmittedSave", { ...snapshotFields, saved: instant }, snapshotKey),
+  );
+  /**
    * A sitting's response snapshot with `given`, the browser's reading of the database's clock when
    * the candidate gave it ({@link BrowserReading}): a response the candidate gave carries it, and
    * the end's attempts none (`#sitting-programs.ts`). The database records it beside its own
@@ -1604,6 +1614,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
       ResponseSnapshot,
       ProcessedAttempt,
       DefaultSubmission,
+      SubmittedSave,
       SnapshotGiven,
       SnapshotSingle,
       SnapshotMultiple,
@@ -1754,6 +1765,17 @@ export const ledgerOf = (qti: RegistryLevel) => {
         contained(
           on(DefaultSubmission, "child", "stage", "package", "path", "at"),
           snapshotOf("attempt"),
+        ),
+      ),
+      named(
+        "Submitted by an attempt",
+        contained(on(SubmittedSave, "child", "stage", "package", "path", "at"), snapshotOf("attempt")),
+      ),
+      named(
+        "Submitted save",
+        contained(
+          on(SubmittedSave, "child", "stage", "package", "path", "saved"),
+          snapshotOf("save"),
         ),
       ),
       named(
