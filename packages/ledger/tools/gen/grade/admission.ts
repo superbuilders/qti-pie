@@ -37,7 +37,7 @@ import {
 /**
  * The columns of the stored attempt's key, which a posted list does not hold.
  */
-const KEYS: ReadonlySet<string> = new Set(["at", "child", "n", "package", "path"]);
+const KEYS: ReadonlySet<string> = new Set(["at", "child", "package", "path", "stage"]);
 
 /**
  * The rules of one of gradeArgumentsOf's readers.
@@ -119,7 +119,7 @@ const posted = (source: string): readonly [string, string] => {
   const answered = 'const { child, package: pkg, path, stage } = v(answered, "answered");';
   const keyed = replaceMatch(
     given,
-    /const attempt = boundGradable;\s*const \{ child, package: pkg, path, n, stage, at \} = v\(attempt, "attempt"\);/u,
+    /const attempt = boundGradable;\s*const \{ child, package: pkg, path, stage, at \} = v\(attempt, "attempt"\);/u,
     () => answered,
     "posted key",
   );
@@ -135,7 +135,7 @@ const posted = (source: string): readonly [string, string] => {
       answered,
       `${answered}\nconst given = r.relation("${name}", { ${heading} });`,
     ),
-    /\.match\(attempt, \{ at, child, n, package: pkg, path, stage \}\)/u,
+    /\.match\(attempt, \{ at, child, package: pkg, path, stage \}\)/u,
     () => ".match(answered, { child, package: pkg, path, stage })",
     "posted match",
   );
@@ -385,7 +385,7 @@ interface Variant {
 }
 
 /**
- * The template's two variants: the item session by its place, and a test member by its item ref.
+ * The template's two variants: the item session by its key, and a test member by its item ref.
  *
  * @param fragment The generator's fragments.
  * @returns The variants.
@@ -400,7 +400,7 @@ const variantsOf = (fragment: Fragments): readonly Variant[] => [
     member: false,
     runs: fragment("admission/item-runs"),
     tail: fragment("admission/item-call-tail"),
-    what: "the item session a call answers by its key, `child`, `package`, `path` and `n` (recordAttempt's\n * parameters); its stage is the session's own",
+    what: "the item session a call answers by its key, `child`, `stage`, `package` and `path` (recordAttempt's\n * parameters); its stage is the session's own",
   },
   {
     answered: fragment("admission/member-answered"),

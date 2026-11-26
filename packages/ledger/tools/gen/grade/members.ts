@@ -123,13 +123,13 @@ ${written}
  */
 const STATUS = `(r) => {
         const attempt = boundLatest;
-        const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
+        const { child, package: pkg, path, stage, at } = v(attempt, "attempt");
         const { completionStatus } = v(fields.ProcessedAttempt, "latestStatus");
         const { token } = v(fields.CompletionStatusToken, "latestToken");
 
         return r
-          .match(attempt, { at, child, n, package: pkg, path, stage })
-          .match(fields.ProcessedAttempt, { at, child, completionStatus, n, package: pkg, path })
+          .match(attempt, { at, child, package: pkg, path, stage })
+          .match(fields.ProcessedAttempt, { at, child, completionStatus, package: pkg, path, stage })
           .match(fields.CompletionStatusToken, { status: completionStatus, token })
           .find({
             child,

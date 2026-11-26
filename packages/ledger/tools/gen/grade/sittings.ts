@@ -703,6 +703,6 @@ export const sittingsStage = (src: string, fragment: Fragments): string => {
   return replaceFirst(
     text,
     SCALARS_IMPORT,
-    `${SCALARS_IMPORT}import { sittingHeading } from "#ledger/sitting-queries.ts";\n`,
+    `${SCALARS_IMPORT}import { sittingHeading, takenSessionHeading } from "#ledger/sitting-queries.ts";\n`,
   );
 };

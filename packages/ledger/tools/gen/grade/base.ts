@@ -120,11 +120,11 @@ export const valueRules = (head: string): string[] => {
   const rules = [
     `\t\t.rule((r) => {
 \t\t\tconst attempt = gradableOf(session).bind(bySession(session))
-\t\t\tconst { child, package: pkg, path, n, stage, at } = v(attempt, "attempt")
+\t\t\tconst { child, package: pkg, path, stage, at } = v(attempt, "attempt")
 \t\t\tconst { variable, value${columns} } = v(${rel}, "value")
 \t\t\treturn r
-\t\t\t\t.match(attempt, { child, package: pkg, path, n, stage, at })
-\t\t\t\t.match(${rel}, { child, package: pkg, path, n, at, variable, value${columns} })
+\t\t\t\t.match(attempt, { child, package: pkg, path, stage, at })
+\t\t\t\t.match(${rel}, { child, package: pkg, path, stage, at, variable, value${columns} })
 \t\t\t\t.find({ child, package: pkg, path, stage, ${holdsAs("value")}, identifier: variable${columns}, value })
 \t\t})`,
   ];
@@ -163,12 +163,12 @@ const retainedRules = (head: string): string[] => {
   return [
     `\t\t.rule((r) => {
 \t\t\tconst retained = retainedOf(session).bind(bySession(session))
-\t\t\tconst { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained")
+\t\t\tconst { child, package: pkg, path, stage, previous: at } = v(retained, "retained")
 \t\t\tconst { variable, value${columns} } = v(${rel}, "value")
 \t\t\treturn r
-\t\t\t\t.match(retained, { child, package: pkg, path, n, stage, previous: at })
+\t\t\t\t.match(retained, { child, package: pkg, path, stage, previous: at })
 \t\t\t\t.match(fields.${declared}, { package: pkg, path, identifier: variable, declarationKind: "qti-outcome-declaration" })
-\t\t\t\t.match(${rel}, { child, package: pkg, path, n, at, variable, value${columns} })
+\t\t\t\t.match(${rel}, { child, package: pkg, path, stage, at, variable, value${columns} })
 \t\t\t\t.find({ child, package: pkg, path, stage, ${holdsAs("value")}, identifier: variable${columns}, value })
 \t\t})`,
   ];
@@ -296,12 +296,12 @@ export const withRunInputs = (readersReturn: string): string => {
 export const STATUS = `
 \t\t.rule((r) => {
 \t\t\tconst previous = previousOf(session).bind(bySession(session))
-\t\t\tconst { child, package: pkg, path, n, stage, previous: at } = v(previous, "previous")
+\t\t\tconst { child, package: pkg, path, stage, previous: at } = v(previous, "previous")
 \t\t\tconst { completionStatus } = v(fields.ProcessedAttempt, "previousStatus")
 \t\t\tconst { token } = v(fields.CompletionStatusToken, "previousToken")
 \t\t\treturn r
-\t\t\t\t.match(previous, { child, package: pkg, path, n, stage, previous: at })
-\t\t\t\t.match(fields.ProcessedAttempt, { child, package: pkg, path, n, at, completionStatus })
+\t\t\t\t.match(previous, { child, package: pkg, path, stage, previous: at })
+\t\t\t\t.match(fields.ProcessedAttempt, { child, package: pkg, path, stage, at, completionStatus })
 \t\t\t\t.match(fields.CompletionStatusToken, { status: completionStatus, token })
 \t\t\t\t.find({
 \t\t\t\t\tchild,
@@ -346,21 +346,21 @@ export const outcomeMember = (cardinality: keyof typeof CARDINALITY_WRITE): stri
 \t\t\t\t.rule((q) => {
 \t\t\t\t\tconst out = runOf(session)
 \t\t\t\t\tconst attempt = gradableOf(session).bind(bySession(session))
-\t\t\t\t\tconst { child, package: pkg, path, n, stage, at } = v(attempt, "attempt")
+\t\t\t\t\tconst { child, package: pkg, path, stage, at } = v(attempt, "attempt")
 \t\t\t\t\tconst { identifier } = v(out.vars, "outcome")
 \t\t\t\t\tconst { value, place } = v(out.${head}, "value")
 \t\t\t\t\treturn q
-\t\t\t\t\t\t.match(attempt, { child, package: pkg, path, n, stage, at })
+\t\t\t\t\t\t.match(attempt, { child, package: pkg, path, stage, at })
 \t\t\t\t\t\t.match(out.vars, { child, package: pkg, path, stage, holds: "value", kind: "outcome", identifier, card: "${card}" })
 \t\t\t\t\t\t.match(out.${head}, { child, package: pkg, path, stage, holds: "value", identifier, place, value })
 \t\t\t\t\t\t.where(q.ne(identifier, "completionStatus"))
-\t\t\t\t\t\t.find({ child, package: pkg, path, n, at, identifier, place, value })
+\t\t\t\t\t\t.find({ child, package: pkg, path, stage, at, identifier, place, value })
 \t\t\t\t})
 \t\t\t\t.bind(bySession(session))
-\t\t\tconst { child, package: pkg, path, n, at, identifier, place, value } = v(bag, "copy")
+\t\t\tconst { child, package: pkg, path, stage, at, identifier, place, value } = v(bag, "copy")
 \t\t\treturn r
-\t\t\t\t.match(bag, { child, package: pkg, path, n, at, identifier, place, value })
-\t\t\t\t.find({ child, package: pkg, path, n, at, variable: identifier, value, count: r.count() })
+\t\t\t\t.match(bag, { child, package: pkg, path, stage, at, identifier, place, value })
+\t\t\t\t.find({ child, package: pkg, path, stage, at, variable: identifier, value, count: r.count() })
 \t\t})
 \t)`;
   }
@@ -370,15 +370,15 @@ export const outcomeMember = (cardinality: keyof typeof CARDINALITY_WRITE): stri
 \t\tquery(Learner).rule((r) => {
 \t\t\tconst out = runOf(session)
 \t\t\tconst attempt = gradableOf(session).bind(bySession(session))
-\t\t\tconst { child, package: pkg, path, n, stage, at } = v(attempt, "attempt")
+\t\t\tconst { child, package: pkg, path, stage, at } = v(attempt, "attempt")
 \t\t\tconst { identifier } = v(out.vars, "outcome")
 \t\t\tconst { value${posv} } = v(out.${head}, "value")
 \t\t\treturn r
-\t\t\t\t.match(attempt, { child, package: pkg, path, n, stage, at })
+\t\t\t\t.match(attempt, { child, package: pkg, path, stage, at })
 \t\t\t\t.match(out.vars, { child, package: pkg, path, stage, holds: "value", kind: "outcome", identifier, card: "${card}" })
 \t\t\t\t.match(out.${head}, { child, package: pkg, path, stage, holds: "value", identifier, ${pos}, value })
 \t\t\t\t.where(r.ne(identifier, "completionStatus"))
-\t\t\t\t.find({ child, package: pkg, path, n, at, variable: identifier${key}, value })
+\t\t\t\t.find({ child, package: pkg, path, stage, at, variable: identifier${key}, value })
 \t\t})
 \t)`;
 };

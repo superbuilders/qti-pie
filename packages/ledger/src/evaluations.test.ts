@@ -10,6 +10,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { QtiLom } from "@qti-pie/pantry/qti/lom.ts";
 import { Duration, Effect, Formatter, Option, Result } from "effect";
 import { EvaluationOutcome } from "#ledger/evaluations.ts";
+import { SittingKey } from "#ledger/keys.ts";
 import { ledgerOf } from "#ledger/ledger.ts";
 import type { GraderVersion } from "#ledger/registry/contract.ts";
 import { registryOf } from "#ledger/registry/levels.ts";
@@ -66,10 +67,10 @@ const application = {
   at: 1_763_600_000_000_000n,
   child: "user_registry",
   evaluated: 1_763_600_000_000_001n,
-  n: 0n,
   operator: 7n,
   package: "registry",
   path: "items/essay.xml",
+  stage: SittingKey(0n),
 } as const;
 
 /**

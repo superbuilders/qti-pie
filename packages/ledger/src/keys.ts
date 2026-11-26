@@ -2,7 +2,7 @@
  * The ledger's keys and texts its writers brand their values with, which load no schema: a
  * learner's id, a sitting's key, a scorer's id and any text.
  */
-import { contract, Num, pg, str } from "@bjornpagen/grizzle";
+import { contract, Num, pg, str, uuid } from "@bjornpagen/grizzle";
 import { named } from "#ledger/laws.ts";
 
 /**
@@ -44,6 +44,13 @@ export const SittingKey = named(
   "Sitting key",
   contract("SittingKey", pg.bigint, (k) => Num.within(k, 0n, 2n ** 63n - 1n)),
 );
+
+/**
+ * A decision's seed: the version 4 UUID an application's decision draws for a sitting, which every
+ * draw the sitting makes keys from (a member's processing seed, a shuffling section's ranks), so
+ * the same sitting draws the same at every read.
+ */
+export const DecisionSeed = named("Decision seed", contract("DecisionSeed", uuid));
 
 /**
  * The most UTF-8 bytes of a scorer's id: the widest id an installation names a person who scores

@@ -66,8 +66,7 @@ const second = 1_000_000n;
  * so the latest is compared with a run's as such.
  */
 const changesOf = (delivery: DeliveryLevel) => {
-  const { HumanOperatorValue, ItemSession, OperatorEvaluation, OutcomeAssertion, TestEnd } =
-    delivery.relations;
+  const { HumanOperatorValue, OperatorEvaluation, OutcomeAssertion, TestEnd } = delivery.relations;
 
   return query(delivery)
     .rule((r) => {
@@ -81,58 +80,73 @@ const changesOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const { child, stage, package: pkg, path, n } = v(ItemSession, "assertedSession");
-      const { at: attempted, variable, asserted } = v(OutcomeAssertion, "assertionChange");
+      const { child, stage } = v(sittings, "assertedSession");
+      const {
+        at: attempted,
+        variable,
+        asserted,
+        package: pkg,
+        path,
+      } = v(OutcomeAssertion, "assertionChange");
 
       return r
         .match(sittings, { child, stage })
-        .match(ItemSession, { child, n, package: pkg, path, stage })
         .match(OutcomeAssertion, {
           asserted,
           at: attempted,
           child,
-          n,
           package: pkg,
           path,
+          stage,
           variable,
         })
         .find({ at: asserted, child, stage });
     })
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const { child, stage, package: pkg, path, n } = v(ItemSession, "evaluatedSession");
-      const { at: attempted, operator, evaluated } = v(OperatorEvaluation, "evaluationChange");
+      const { child, stage } = v(sittings, "evaluatedSession");
+      const {
+        at: attempted,
+        operator,
+        evaluated,
+        package: pkg,
+        path,
+      } = v(OperatorEvaluation, "evaluationChange");
 
       return r
         .match(sittings, { child, stage })
-        .match(ItemSession, { child, n, package: pkg, path, stage })
         .match(OperatorEvaluation, {
           at: attempted,
           child,
           evaluated,
-          n,
           operator,
           package: pkg,
           path,
+          stage,
         })
         .find({ at: evaluated, child, stage });
     })
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const { child, stage, package: pkg, path, n } = v(ItemSession, "scoredSession");
-      const { at: attempted, rubric, asserted } = v(HumanOperatorValue, "humanChange");
+      const { child, stage } = v(sittings, "scoredSession");
+      const {
+        at: attempted,
+        rubric,
+        asserted,
+        package: pkg,
+        path,
+      } = v(HumanOperatorValue, "humanChange");
 
       return r
         .match(sittings, { child, stage })
-        .match(ItemSession, { child, n, package: pkg, path, stage })
         .match(HumanOperatorValue, {
           asserted,
           at: attempted,
           child,
-          n,
           package: pkg,
           path,
           rubric,
+          stage,
         })
         .find({ at: asserted, child, stage });
     });

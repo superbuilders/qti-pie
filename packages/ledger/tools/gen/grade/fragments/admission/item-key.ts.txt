@@ -1,6 +1,6 @@
   const answeredKey = {
     child: param("child", LearnerId),
-    n: param("n", fields.ResponseSnapshot.fields.n),
-    package: param("package", fields.ItemSession.fields.package),
-    path: param("path", fields.ItemSession.fields.path),
+    package: param("package", fields.ResponseSnapshot.fields.package),
+    path: param("path", fields.ResponseSnapshot.fields.path),
+    stage: param("stage", fields.ResponseSnapshot.fields.stage),
   } as const;

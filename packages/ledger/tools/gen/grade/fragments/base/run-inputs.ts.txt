@@ -5,11 +5,11 @@
 const evaluationsOf = (session: GradedSession) =>
 	query(Installed).rule((r) => {
 		const attempt = gradableOf(session).bind(bySession(session))
-		const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt")
+		const { child, package: pkg, path, stage, at } = v(attempt, "attempt")
 		const { operator } = v(fields.OperatorEvaluation, "evaluation")
 		return r
-			.match(attempt, { child, package: pkg, path, n, stage, at })
-			.match(fields.OperatorEvaluation, { child, package: pkg, path, n, at, operator })
+			.match(attempt, { child, package: pkg, path, stage, at })
+			.match(fields.OperatorEvaluation, { child, package: pkg, path, stage, at, operator })
 			.find({ child, package: pkg, path, stage, start: operator })
 	})
 
@@ -18,12 +18,12 @@ const evaluationsOf = (session: GradedSession) =>
 const humanLatestOf = (session: GradedSession) =>
 	query(Installed).rule((r) => {
 		const attempt = gradableOf(session).bind(bySession(session))
-		const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt")
+		const { child, package: pkg, path, stage, at } = v(attempt, "attempt")
 		const { rubric, asserted } = v(fields.HumanOperatorValue, "person")
 		return r
-			.match(attempt, { child, package: pkg, path, n, stage, at })
-			.match(fields.HumanOperatorValue, { child, package: pkg, path, n, at, rubric, asserted })
-			.find({ child, package: pkg, path, n, stage, at, rubric, latest: r.max(asserted) })
+			.match(attempt, { child, package: pkg, path, stage, at })
+			.match(fields.HumanOperatorValue, { child, package: pkg, path, stage, at, rubric, asserted })
+			.find({ child, package: pkg, path, stage, at, rubric, latest: r.max(asserted) })
 	})
 
 /** Each person's value in force of a rubric group of the graded attempt, by the run key and the group's rubric: what
@@ -31,11 +31,11 @@ const humanLatestOf = (session: GradedSession) =>
 const humansOf = (session: GradedSession) =>
 	query(Installed).rule((r) => {
 		const latest = humanLatestOf(session).bind(bySession(session))
-		const { child, package: pkg, path, n, stage, at, rubric, latest: asserted } = v(latest, "latest")
+		const { child, package: pkg, path, stage, at, rubric, latest: asserted } = v(latest, "latest")
 		const { score } = v(fields.HumanOperatorValue, "inForce")
 		return r
-			.match(latest, { child, package: pkg, path, n, stage, at, rubric, latest: asserted })
-			.match(fields.HumanOperatorValue, { child, package: pkg, path, n, at, rubric, asserted, score })
+			.match(latest, { child, package: pkg, path, stage, at, rubric, latest: asserted })
+			.match(fields.HumanOperatorValue, { child, package: pkg, path, stage, at, rubric, asserted, score })
 			.find({ child, package: pkg, path, stage, rubric, score })
 	})
 
@@ -45,11 +45,11 @@ const humansOf = (session: GradedSession) =>
 const humanFeedbacksOf = (session: GradedSession) =>
 	query(Installed).rule((r) => {
 		const latest = humanLatestOf(session).bind(bySession(session))
-		const { child, package: pkg, path, n, stage, at, rubric, latest: asserted } = v(latest, "latestFeedback")
+		const { child, package: pkg, path, stage, at, rubric, latest: asserted } = v(latest, "latestFeedback")
 		const { feedback } = v(fields.HumanOperatorFeedback, "feedbackInForce")
 		return r
-			.match(latest, { child, package: pkg, path, n, stage, at, rubric, latest: asserted })
-			.match(fields.HumanOperatorFeedback, { child, package: pkg, path, n, at, rubric, asserted, feedback })
+			.match(latest, { child, package: pkg, path, stage, at, rubric, latest: asserted })
+			.match(fields.HumanOperatorFeedback, { child, package: pkg, path, stage, at, rubric, asserted, feedback })
 			.find({ child, package: pkg, path, stage, rubric, feedback })
 	})
 
@@ -62,23 +62,23 @@ const repliesOf = (session: GradedSession) =>
 	query(Installed)
 		.rule((r) => {
 			const attempt = gradableOf(session).bind(bySession(session))
-			const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt")
+			const { child, package: pkg, path, stage, at } = v(attempt, "attempt")
 			const { operator, outcome } = v(fields.OperatorEvaluation, "reply")
 			const replied = EvaluationOutcome.arm(outcome, "replied")
 			const { score } = v(replied, "replied")
 			return r
-				.match(attempt, { child, package: pkg, path, n, stage, at })
-				.match(fields.OperatorEvaluation, { child, package: pkg, path, n, at, operator, outcome })
+				.match(attempt, { child, package: pkg, path, stage, at })
+				.match(fields.OperatorEvaluation, { child, package: pkg, path, stage, at, operator, outcome })
 				.match(replied, { score })
 				.find({ child, package: pkg, path, stage, field: Type.literal(DocReply.fields.field, "score"), start: operator, value: QtiValue.make("float", { value: Type.base(score) }) })
 		})
 		.rule((r) => {
 			const attempt = gradableOf(session).bind(bySession(session))
-			const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt")
+			const { child, package: pkg, path, stage, at } = v(attempt, "attempt")
 			const { operator, feedback } = v(fields.OperatorFeedback, "feedback")
 			return r
-				.match(attempt, { child, package: pkg, path, n, stage, at })
-				.match(fields.OperatorFeedback, { child, package: pkg, path, n, at, operator, feedback })
+				.match(attempt, { child, package: pkg, path, stage, at })
+				.match(fields.OperatorFeedback, { child, package: pkg, path, stage, at, operator, feedback })
 				.find({ child, package: pkg, path, stage, field: Type.literal(DocReply.fields.field, "feedback"), start: operator, value: QtiValue.make("string", { value: feedback }) })
 		})
 

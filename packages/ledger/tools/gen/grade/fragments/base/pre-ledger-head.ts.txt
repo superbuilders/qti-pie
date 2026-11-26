@@ -52,7 +52,7 @@
  *
  * Response admission (`#ledger/grading.ts` admissionOf, QTI 3.0.1 §7.19.7) reads the same values of
  * the item session an answer posts to, from the same readers: `admissionArgumentsOf` over the item
- * session by its place and `memberAdmissionArgumentsOf` over a test member by its item ref, one
+ * session by its key and `memberAdmissionArgumentsOf` over a test member by its item ref, one
  * template; with the item's body, its element nodes and the attributes admission reads; the posted
  * responses, from the call's own parameter lists; and the values in force, the latest attempt's
  * outcomes and completion status and the session's template values. An answer's write guards every

@@ -60,13 +60,13 @@ const closingSavesOf = (delivery: DeliveryLevel, { closing, saves }: CloseReads)
     const sittings = r.relation("sittings", sittingHeading);
     const closingAt = closing.bind({ sittings });
     const savesAt = saves.bind({ sittings });
-    const { child, package: pkg, path, n } = v(closingAt, "closing");
+    const { child, package: pkg, path, stage } = v(closingAt, "closing");
     const { at } = v(savesAt, "save");
 
     return r
-      .match(closingAt, { child, n, package: pkg, path })
-      .match(savesAt, { at, child, n, package: pkg, path })
-      .find({ at, child, n, package: pkg, path });
+      .match(closingAt, { child, package: pkg, path, stage })
+      .match(savesAt, { at, child, package: pkg, path, stage })
+      .find({ at, child, package: pkg, path, stage });
   });
 
 /**
@@ -87,52 +87,52 @@ const savedCopiesOf = (delivery: DeliveryLevel, reads: CloseReads) => {
       SnapshotSingle,
       query(delivery).rule((r) => {
         const savedAt = closingSaves.bind({ sittings: r.relation("sittings", sittingHeading) });
-        const { at, child, package: pkg, path, n } = v(savedAt, "closingSave");
+        const { at, child, package: pkg, path, stage } = v(savedAt, "closingSave");
         const { value, variable } = v(SnapshotSingle, "saved");
 
         return r
-          .match(savedAt, { at, child, n, package: pkg, path })
-          .match(SnapshotSingle, { at, child, n, package: pkg, path, value, variable })
-          .find({ child, n, package: pkg, path, value, variable });
+          .match(savedAt, { at, child, package: pkg, path, stage })
+          .match(SnapshotSingle, { at, child, package: pkg, path, stage, value, variable })
+          .find({ child, package: pkg, path, stage, value, variable });
       }),
     )
     .insert(
       SnapshotMultiple,
       query(delivery).rule((r) => {
         const savedAt = closingSaves.bind({ sittings: r.relation("sittings", sittingHeading) });
-        const { at, child, package: pkg, path, n } = v(savedAt, "closingSave");
+        const { at, child, package: pkg, path, stage } = v(savedAt, "closingSave");
         const { count, value, variable } = v(SnapshotMultiple, "saved");
 
         return r
-          .match(savedAt, { at, child, n, package: pkg, path })
-          .match(SnapshotMultiple, { at, child, count, n, package: pkg, path, value, variable })
-          .find({ child, count, n, package: pkg, path, value, variable });
+          .match(savedAt, { at, child, package: pkg, path, stage })
+          .match(SnapshotMultiple, { at, child, count, package: pkg, path, stage, value, variable })
+          .find({ child, count, package: pkg, path, stage, value, variable });
       }),
     )
     .insert(
       SnapshotOrdered,
       query(delivery).rule((r) => {
         const savedAt = closingSaves.bind({ sittings: r.relation("sittings", sittingHeading) });
-        const { at, child, package: pkg, path, n } = v(savedAt, "closingSave");
+        const { at, child, package: pkg, path, stage } = v(savedAt, "closingSave");
         const { place, value, variable } = v(SnapshotOrdered, "saved");
 
         return r
-          .match(savedAt, { at, child, n, package: pkg, path })
-          .match(SnapshotOrdered, { at, child, n, package: pkg, path, place, value, variable })
-          .find({ child, n, package: pkg, path, place, value, variable });
+          .match(savedAt, { at, child, package: pkg, path, stage })
+          .match(SnapshotOrdered, { at, child, package: pkg, path, place, stage, value, variable })
+          .find({ child, package: pkg, path, place, stage, value, variable });
       }),
     )
     .insert(
       SnapshotRecord,
       query(delivery).rule((r) => {
         const savedAt = closingSaves.bind({ sittings: r.relation("sittings", sittingHeading) });
-        const { at, child, package: pkg, path, n } = v(savedAt, "closingSave");
+        const { at, child, package: pkg, path, stage } = v(savedAt, "closingSave");
         const { field, value, variable } = v(SnapshotRecord, "saved");
 
         return r
-          .match(savedAt, { at, child, n, package: pkg, path })
-          .match(SnapshotRecord, { at, child, field, n, package: pkg, path, value, variable })
-          .find({ child, field, n, package: pkg, path, value, variable });
+          .match(savedAt, { at, child, package: pkg, path, stage })
+          .match(SnapshotRecord, { at, child, field, package: pkg, path, stage, value, variable })
+          .find({ child, field, package: pkg, path, stage, value, variable });
       }),
     );
 };
@@ -153,23 +153,23 @@ const closeOf = (delivery: DeliveryLevel) => {
       ResponseSnapshot,
       query(delivery).rule((r) => {
         const closingAt = closing.bind({ sittings: r.relation("sittings", sittingHeading) });
-        const { child, package: pkg, path, n } = v(closingAt, "submitted");
+        const { child, package: pkg, path, stage } = v(closingAt, "submitted");
 
         return r
-          .match(closingAt, { child, n, package: pkg, path })
-          .find({ child, kind: SnapshotKind.handle("attempt"), n, package: pkg, path });
+          .match(closingAt, { child, package: pkg, path, stage })
+          .find({ child, kind: SnapshotKind.handle("attempt"), package: pkg, path, stage });
       }),
     )
     .insert(
       DefaultSubmission,
       query(delivery).rule((r) => {
         const closingAt = closing.bind({ sittings: r.relation("sittings", sittingHeading) });
-        const { child, package: pkg, path, n } = v(closingAt, "defaulted");
+        const { child, package: pkg, path, stage } = v(closingAt, "defaulted");
 
         return r
-          .match(closingAt, { child, n, package: pkg, path })
-          .where(r.not(ResponseSnapshot, { child, kind: "save", n, package: pkg, path }))
-          .find({ child, n, package: pkg, path });
+          .match(closingAt, { child, package: pkg, path, stage })
+          .where(r.not(ResponseSnapshot, { child, kind: "save", package: pkg, path, stage }))
+          .find({ child, package: pkg, path, stage });
       }),
     );
 

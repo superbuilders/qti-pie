@@ -8,13 +8,13 @@
  *
  * - **The attempts**: each item session of the call's sittings (the `sittings` relation parameter,
  *   `#ledger/sitting-queries.ts` sittingHeading) at its latest attempt, the one its review shows.
- * - **Each mark**, by the attempt's key `(child, package, path, n, at)`, read from the evaluation by
- *   its run's key `(child, package, path, stage)`, so two sittings' marks on one item stay apart,
- *   and the part it marks: the response (`variable`), the value's place (an ordered response's
- *   place from 0, else 0, an unordered container's members having none), the value, a cell
- *   (`QtiValue`), its mark (`right` on a value the attempt gave that the correct response in force
- *   holds, `wrong` on one it does not hold, `missed` on a value of the correct response no given
- *   value took) and how many copies of the value the mark covers.
+ * - **Each mark**, by the attempt's key `(child, stage, package, path, at)`, read from the evaluation
+ *   by its run's key `(child, package, path, stage)`, so two sittings' marks on one item stay
+ *   apart, and the part it marks: the response (`variable`), the value's place (an ordered
+ *   response's place from 0, else 0, an unordered container's members having none), the value, a
+ *   cell (`QtiValue`), its mark (`right` on a value the attempt gave that the correct response in
+ *   force holds, `wrong` on one it does not hold, `missed` on a value of the correct response no
+ *   given value took) and how many copies of the value the mark covers.
  *
  * The marks are `attemptMarksOf`'s over the arguments the grading statement's own table builds
  * (`#grade.ts` `attemptArgumentsOf`): the items' declarations and area mappings, and the attempts'
@@ -92,7 +92,7 @@ export const markReadsOf = (delivery: DeliveryLevel) => {
   return query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
     const latest = args.gradable.bind({ sittings });
-    const { child, package: pkg, path, n, stage, at } = v(latest, "marked");
+    const { child, package: pkg, path, stage, at } = v(latest, "marked");
     const { marks } = Fn.row(attemptMarksOf, {
       area_bound: areaBound.bind({ sittings }),
       area_coords: args.area_coords.bind({ sittings }),
@@ -110,8 +110,19 @@ export const markReadsOf = (delivery: DeliveryLevel) => {
     const { identifier, place, value, mark, copies } = v(marks, "mark");
 
     return r
-      .match(latest, { at, child, n, package: pkg, path, stage })
+      .match(latest, { at, child, package: pkg, path, stage })
       .match(marks, { child, copies, identifier, mark, package: pkg, path, place, stage, value })
-      .find({ at, child, copies, mark, n, package: pkg, path, place, value, variable: identifier });
+      .find({
+        at,
+        child,
+        copies,
+        mark,
+        package: pkg,
+        path,
+        place,
+        stage,
+        value,
+        variable: identifier,
+      });
   });
 };
