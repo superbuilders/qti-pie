@@ -12,18 +12,19 @@
  * code: QTI 3.0.1 makes a PCI's `module` "the Module Id which would be passed at runtime to the PCI
  * API to dynamically load the Javascript module" (information model §5.106.2) and a
  * `qti-interaction-module`'s `primary-path` and `fallback-path` its two locations (§7.17.2,
- * §7.17.3), both attributes and its `id` read collapsed, as the XSD types them (reading 7); a
- * location without a protocol is "a QTI content package relative path" with `.js` assumed
- * (implementation guide §3.7.12.2), read as reading 201 reads it, its query and fragment apart and
- * its path percent-decoded; and the guide lets the delivery engine "apply security rules to the
- * URLs from which it will load Javascript files" (§3.7.12.2). This delivery loads modules from the
- * files an item names that its media policy serves, so the owner's rule (edullm-bd, 2026-11-25) is:
- * an item is published only where each of its PCIs writes `module`, lists that module among its
- * `qti-interaction-module`s by its `id`, and every module it lists has a location in the package
- * whose file the media policy serves, from which alone the delivery loads it, and every
- * configuration it writes is such a file too, read for its waits alone (reading 246); a PCI of a
- * stimulus is never run, so it is not held; and a location in the package names a file the package
- * holds (pantry's "File exists", IMS Content Packaging 1.2, InterchangePackage (d)).
+ * §7.17.3), both attributes and its `id` read collapsed, as the XSD types them (reading
+ * `typed-value-whitespace`); a location without a protocol is "a QTI content package relative path"
+ * with `.js` assumed (implementation guide §3.7.12.2), read as reading `pci-module-locations` reads
+ * it, its query and fragment apart and its path percent-decoded; and the guide lets the delivery
+ * engine "apply security rules to the URLs from which it will load Javascript files" (§3.7.12.2).
+ * This delivery loads modules from the files an item names that its media policy serves, so the
+ * owner's rule (edullm-bd, 2026-11-25) is: an item is published only where each of its PCIs writes
+ * `module`, lists that module among its `qti-interaction-module`s by its `id`, and every module it
+ * lists has a location in the package whose file the media policy serves, from which alone the
+ * delivery loads it, and every configuration it writes is such a file too, read for its waits alone
+ * (reading `pci-configuration-waits`); a PCI of a stimulus is never run, so it is not held; and a
+ * location in the package names a file the package holds (pantry's "File exists", IMS Content
+ * Packaging 1.2, InterchangePackage (d)).
  *
  * Each case is a package of its own, drawn by {@link drawnCase}: an item of one or two PCIs under
  * the K–2 forms' names (Bjorn's hard cutover: type identifier `urn:fdc:alpha.school:2026:<name>`,
@@ -114,15 +115,16 @@ const modulesAt = (at: 0 | 1) =>
     : { another: counter, library: blocks, own: marks };
 
 /**
- * The wait of a load no configuration states (the implementation guide §3.7.12.2, reading 246):
- * 7 seconds.
+ * The wait of a load no configuration states (the implementation guide §3.7.12.2, reading
+ * `pci-configuration-waits`): 7 seconds.
  */
 const defaultWaitSeconds = 7;
 
 /**
  * How a location in the package writes its module's file: the `.js` it writes, as written or with
- * its dot percent-encoded (RFC 3986 §2.1: `%2E` is `.`), or none, which reading 201 assumes; and
- * whether a query and a fragment follow it, neither part of the file (reading 201).
+ * its dot percent-encoded (RFC 3986 §2.1: `%2E` is `.`), or none, which reading
+ * `pci-module-locations` assumes; and whether a query and a fragment follow it, neither part of the
+ * file (reading `pci-module-locations`).
  */
 interface Spelling {
   readonly js: Option.Option<{ readonly encoded: boolean }>;
@@ -255,7 +257,8 @@ const sometimes = <A>(generator: Gen<A>): Gen<Option.Option<A>> =>
   ]);
 
 /**
- * A spelling of a module's file in the package, each of reading 201's parts written or not.
+ * A spelling of a module's file in the package, each of reading `pci-module-locations`'s parts
+ * written or not.
  */
 const spelling: Gen<Spelling> = (source) => ({
   fragment: source.draw(boolean),
@@ -288,9 +291,10 @@ const listingOf =
   });
 
 /**
- * A wait a configuration states (reading 246): one a timer holds, from 0, no timeout, to a minute,
- * or one past the longest a browser's timer holds (2,147,483.647 seconds, HTML's `setTimeout`
- * delay as a WebIDL `long` of milliseconds), which the frame holds as no limit.
+ * A wait a configuration states (reading `pci-configuration-waits`): one a timer holds, from 0, no
+ * timeout, to a minute, or one past the longest a browser's timer holds (2,147,483.647 seconds,
+ * HTML's `setTimeout` delay as a WebIDL `long` of milliseconds), which the frame holds as no
+ * limit.
  */
 const waitSeconds: Gen<number> = oneOf([int(0, 60), int(2_147_484, 1_000_000_000)]);
 
@@ -489,9 +493,9 @@ const filesOf = (c: DrawnCase): readonly (readonly [string, string])[] => [
 ];
 
 /**
- * The file a location names in the package, none for one outside it: by reading 201 every
- * spelling names its module's file, its query and fragment no part of it, its path
- * percent-decoded, `.js` assumed where it writes none.
+ * The file a location names in the package, none for one outside it: by reading
+ * `pci-module-locations` every spelling names its module's file, its query and fragment no part of
+ * it, its path percent-decoded, `.js` assumed where it writes none.
  *
  * @param listing The listing that writes it.
  * @param at The location.
@@ -502,7 +506,8 @@ const fileOfLocation = (listing: Listing, at: Location): Option.Option<string> =
 
 /**
  * The file a configuration a PCI writes names in the package: none for one outside it, and none for
- * an empty one, a valid xs:anyURI that names no file the item's media is served as (reading 246).
+ * an empty one, a valid xs:anyURI that names no file the item's media is served as (reading
+ * `pci-configuration-waits`).
  *
  * @param pci The PCI.
  * @param written Its configuration.
@@ -517,14 +522,15 @@ const fileOfConfiguration = (pci: DrawnPci, written: Configuration): Option.Opti
  * `mediaPolicy` and `ServedFile`): `js`, never `json`. An item's PCI holds where it writes `module`
  * naming its own module (information model §5.106.2; a PCI that writes none, or names a module only
  * another PCI of the item lists, does not, since each PCI's own modules child lists what it loads),
- * lists that module, the two NCNames read collapsed (reading 7), every module it lists has a
- * location whose file is served (a CDN's primary beside a package's fallback holds by the fallback,
- * §3.7.12.1; a module listed with no path, which only a configuration file would resolve, does not,
- * §5.77.3), and the configuration it writes, where it writes one, is a served file (reading 246:
- * one outside the package, of an extension the policy withholds, or empty, is not). A stimulus's
- * PCI is never run, so it is not held. An item is published where each of its PCIs holds; else it
- * is refused under "Module held", and under "File exists" too where a location or configuration in
- * the package names a file the package lacks (IMS Content Packaging 1.2, InterchangePackage (d)).
+ * lists that module, the two NCNames read collapsed (reading `typed-value-whitespace`), every
+ * module it lists has a location whose file is served (a CDN's primary beside a package's fallback
+ * holds by the fallback, §3.7.12.1; a module listed with no path, which only a configuration file
+ * would resolve, does not, §5.77.3), and the configuration it writes, where it writes one, is a
+ * served file (reading `pci-configuration-waits`: one outside the package, of an extension the
+ * policy withholds, or empty, is not). A stimulus's PCI is never run, so it is not held. An item is
+ * published where each of its PCIs holds; else it is refused under "Module held", and under "File
+ * exists" too where a location or configuration in the package names a file the package lacks (IMS
+ * Content Packaging 1.2, InterchangePackage (d)).
  *
  * @param c The case.
  * @returns What its publish must do.
@@ -560,12 +566,13 @@ const verdictOf = (c: DrawnCase): Expected => {
 };
 
 /**
- * The waits of a held PCI's own module (reading 246): its primary load's is the wait the
- * configuration it writes states, and 7 seconds where that states none or the PCI writes none (the
- * default configuration, which a case may hold, states 7 too); its fallback load's is the
- * secondary configuration's, which no case writes or holds (`modules/fallback_module_resolution.js`
- * by the XSD's default), so 7. A configuration's `paths` route nothing: the module loads from its
- * own locations alone, the delivery's security rule (implementation guide §3.7.12.2).
+ * The waits of a held PCI's own module (reading `pci-configuration-waits`): its primary load's is
+ * the wait the configuration it writes states, and 7 seconds where that states none or the PCI
+ * writes none (the default configuration, which a case may hold, states 7 too); its fallback load's
+ * is the secondary configuration's, which no case writes or holds
+ * (`modules/fallback_module_resolution.js` by the XSD's default), so 7. A configuration's `paths`
+ * route nothing: the module loads from its own locations alone, the delivery's security rule
+ * (implementation guide §3.7.12.2).
  *
  * @param pci The PCI.
  * @returns Its module's waits.
@@ -608,7 +615,8 @@ const drawnCases = 64;
 const responseOf = (at: number) => `RESPONSE${String(at)}`;
 
 /**
- * A name as a PCI writes it: as it is, or with outer whitespace, which reading 7 collapses.
+ * A name as a PCI writes it: as it is, or with outer whitespace, which reading
+ * `typed-value-whitespace` collapses.
  *
  * @param name The name.
  * @param padded Whether it is written padded.
@@ -896,7 +904,7 @@ describe.skipIf(Option.isNone(lease))("Module held, on the lease's result databa
                 literal: (c) => JSON.stringify(c),
                 oracle: {
                   kind: "specification",
-                  name: "verdictOf and waitsOf: the owner's rule over QTI 3.0.1 §5.106.2, §5.77.1–3 and §7.17.2–3, readings 7, 201 and 246, the implementation guide §3.7.12, IMS Content Packaging 1.2 InterchangePackage (d) and the player's media policy (pantry's mediaPolicy), in this module's header",
+                  name: "verdictOf and waitsOf: the owner's rule over QTI 3.0.1 §5.106.2, §5.77.1–3 and §7.17.2–3, readings `typed-value-whitespace`, `pci-module-locations` and `pci-configuration-waits`, the implementation guide §3.7.12, IMS Content Packaging 1.2 InterchangePackage (d) and the player's media policy (pantry's mediaPolicy), in this module's header",
                 },
                 runs: drawnCases,
                 shrink: completeShrink,
