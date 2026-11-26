@@ -1,0 +1,260 @@
+/**
+ * PENDING, deleted when the stack holds QP-PROC-CORE's car 6: a copy of `@qti-pie/processing`'s
+ * lexical reader and writer (`readValue`, `writeValue`, `LexicalRead`, `Writable`), which that car
+ * exports. Every plate call site of a lexical read or write imports these four names from this
+ * module alone, so repointing them is one change of the import path to `@qti-pie/processing`.
+ *
+ * @module
+ */
+import { collapsed, trimmed } from "@qti-pie/crust/text.ts";
+import { isText, single, textValue } from "@qti-pie/processing";
+import type { BaseType, Null, Single, SingleOf } from "@qti-pie/processing";
+
+/**
+ * `xs:integer`'s lexical space: an optional sign and ASCII digits.
+ */
+const integerLexical = /^[+-]?[0-9]+$/u;
+
+/**
+ * `xs:double`'s lexical space: a decimal with an optional exponent, `INF`, `-INF` or `NaN`.
+ */
+const doubleLexical = /^(?:[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[Ee][+-]?[0-9]+)?|-?INF|NaN)$/u;
+
+/**
+ * Read an `xs:integer`.
+ *
+ * @param lexical - The text, already trimmed or collapsed.
+ * @returns The integer, or `undefined` for text outside the lexical space.
+ */
+const readInteger = (lexical: string): bigint | undefined =>
+  integerLexical.test(lexical) ? BigInt(lexical) : undefined;
+
+/**
+ * Read an `xs:double`: a decimal rounds to the nearest double, ties to even, and beyond the largest
+ * finite double it is an infinity of its sign (reading `bounded-double`).
+ *
+ * @param lexical - The text, already trimmed or collapsed.
+ * @returns The double, or `undefined` for text outside the lexical space.
+ */
+const readDouble = (lexical: string): number | undefined => {
+  if (!doubleLexical.test(lexical)) {
+    return undefined;
+  }
+
+  if (lexical === "INF") {
+    return Number.POSITIVE_INFINITY;
+  }
+
+  return lexical === "-INF" ? Number.NEGATIVE_INFINITY : Number(lexical);
+};
+
+/**
+ * Read a boolean: `true` or `1` is true, `false` or `0` false (reading `boolean-lexical`).
+ *
+ * @param lexical - The text, already trimmed or collapsed.
+ * @returns The boolean, or `undefined` for any other text.
+ */
+const readBoolean = (lexical: string): boolean | undefined => {
+  if (lexical === "true" || lexical === "1") {
+    return true;
+  }
+
+  return lexical === "false" || lexical === "0" ? false : undefined;
+};
+
+/**
+ * The two tokens of a pair's, a directed pair's or a point's text.
+ *
+ * @param lexical - The text.
+ * @returns The two tokens, or `undefined` unless there are exactly two.
+ */
+const twoTokens = (lexical: string): readonly [string, string] | undefined => {
+  const [first, second, ...rest] = collapsed(lexical).split(" ");
+
+  return first === undefined || second === undefined || rest.length > 0
+    ? undefined
+    : [first, second];
+};
+
+/**
+ * Read a pair, a directed pair or a point from its two tokens.
+ *
+ * @param base - The base type.
+ * @param lexical - The trimmed text.
+ * @returns The value, or `undefined` for text that is not two tokens of the type.
+ */
+const readTuple = (
+  base: "directedPair" | "pair" | "point",
+  lexical: string,
+): Single | undefined => {
+  const tokens = twoTokens(lexical);
+  if (tokens === undefined) {
+    return undefined;
+  }
+
+  const [first, second] = tokens;
+  if (base === "point") {
+    const x = readInteger(first);
+    const y = readInteger(second);
+
+    return x === undefined || y === undefined ? undefined : single("point", { x, y });
+  }
+
+  if (!isText(first) || !isText(second)) {
+    return undefined;
+  }
+
+  return base === "pair"
+    ? single("pair", { first, second })
+    : single("directedPair", { source: first, target: second });
+};
+
+/**
+ * Read the single value of a base type from its lexical form. A string is read as written, and the
+ * empty string is NULL (§2.2.2); every other base type's text is read trimmed, as an element's
+ * typed text is (reading `typed-value-whitespace`). A file has no lexical form: a document writes
+ * none.
+ *
+ * @param base - The base type.
+ * @param text - The text as written.
+ * @returns The value, NULL for an empty string, or `undefined` for text outside the lexical space.
+ */
+const readSingle = (base: BaseType, text: string): Null | Single | undefined => {
+  if (base === "string") {
+    return textValue("string", text);
+  }
+
+  const lexical = trimmed(text);
+  switch (base) {
+    case "boolean": {
+      const value = readBoolean(lexical);
+
+      return value === undefined ? undefined : single("boolean", value);
+    }
+    case "integer": {
+      const value = readInteger(lexical);
+
+      return value === undefined ? undefined : single("integer", value);
+    }
+    case "float":
+    case "duration": {
+      const value = readDouble(lexical);
+
+      return value === undefined ? undefined : single(base, value);
+    }
+    case "identifier":
+    case "uri": {
+      return isText(lexical) ? single(base, lexical) : undefined;
+    }
+    case "pair":
+    case "directedPair":
+    case "point": {
+      return readTuple(base, lexical);
+    }
+    case "file": {
+      return undefined;
+    }
+  }
+};
+
+/**
+ * What reading a value's text gives: the value (NULL for an empty string, §2.2.2), or why the text
+ * is no value of its base type: a file has no lexical form, and any other text outside its base
+ * type's lexical space is refused.
+ */
+export type LexicalRead =
+  | {
+      readonly base: BaseType;
+      readonly kind: "refused";
+      readonly reason: "no-lexical-form" | "outside-lexical-space";
+      readonly text: string;
+    }
+  | { readonly kind: "read"; readonly value: Null | Single };
+
+/**
+ * Read a value of a base type from its text, as a document or a candidate writes it: the one reader
+ * of every base type's lexical form (readings `integer-lexical`, `bounded-double`,
+ * `boolean-lexical`, `typed-value-whitespace`).
+ *
+ * @param base - The base type.
+ * @param text - The text as written.
+ * @returns The value, or the refusal with its reason.
+ */
+export const readValue = (base: BaseType, text: string): LexicalRead => {
+  if (base === "file") {
+    return { base, kind: "refused", reason: "no-lexical-form", text };
+  }
+
+  const value = readSingle(base, text);
+
+  return value === undefined
+    ? { base, kind: "refused", reason: "outside-lexical-space", text }
+    : { kind: "read", value };
+};
+
+/**
+ * A single value that has a lexical form: any but a file.
+ */
+export type Writable = Exclude<Single, SingleOf<"file">>;
+
+/**
+ * A float's canonical lexical form in `xs:double`'s space: the shortest digits that read back to
+ * the same double (`String`'s, which `xs:double` admits, `2.5`, `1e+21`), the infinities, NaN and
+ * negative zero by name.
+ *
+ * @param float - The double.
+ * @returns Its text, which {@link readValue} reads back to the same double.
+ */
+const writeDouble = (float: number): string => {
+  if (Number.isNaN(float)) {
+    return "NaN";
+  }
+
+  if (float === Number.POSITIVE_INFINITY) {
+    return "INF";
+  }
+
+  if (float === Number.NEGATIVE_INFINITY) {
+    return "-INF";
+  }
+
+  return Object.is(float, -0) ? "-0" : String(float);
+};
+
+/**
+ * Write a value in its base type's canonical lexical form: an integer's exact decimal digits (no
+ * `+`, no leading zero), a float's and a duration's shortest digits, a boolean `true` or `false`,
+ * a pair's, a directed pair's and a point's two parts separated by one space, a text as it is.
+ * {@link readValue} reads it back to the same value.
+ *
+ * @param value - The value.
+ * @returns Its text.
+ */
+export const writeValue = (value: Writable): string => {
+  switch (value.base) {
+    case "boolean": {
+      return value.value ? "true" : "false";
+    }
+    case "integer": {
+      return value.value.toString(10);
+    }
+    case "float":
+    case "duration": {
+      return writeDouble(value.value);
+    }
+    case "point": {
+      return `${value.value.x.toString(10)} ${value.value.y.toString(10)}`;
+    }
+    case "pair": {
+      return `${value.value.first} ${value.value.second}`;
+    }
+    case "directedPair": {
+      return `${value.value.source} ${value.value.target}`;
+    }
+    case "identifier":
+    case "string":
+    case "uri": {
+      return value.value;
+    }
+  }
+};
