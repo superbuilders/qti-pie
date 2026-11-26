@@ -57,12 +57,12 @@ const UnassembledReference = derived(
 );
 
 /**
- * Each token of an instance's document under the instance's assembly (spec reading 117), by its
- * SHA-256: every {@link catalogReferences} token of the document each `Instance` places, which
- * resolves among its assembly's catalogs. A document is assembled exactly where an instance places
- * it (the laws {@link UnassembledReference} cites), so every token of an assembled document is here
- * once for each assembly that places it, and the join is complete by its definition, with no row
- * stored or counted. It resolves among {@link AssembledCatalog}.
+ * Each token of an instance's document under the instance's assembly (spec reading
+ * `fragment-placement`), by its SHA-256: every {@link catalogReferences} token of the document each
+ * `Instance` places, which resolves among its assembly's catalogs. A document is assembled exactly
+ * where an instance places it (the laws {@link UnassembledReference} cites), so every token of an
+ * assembled document is here once for each assembly that places it, and the join is complete by its
+ * definition, with no row stored or counted. It resolves among {@link AssembledCatalog}.
  */
 const PlacedReference = derived(
   "PlacedReference",
@@ -78,10 +78,11 @@ const PlacedReference = derived(
 );
 
 /**
- * Each catalog's binding in its assembly's ID table (spec reading 117), by the assembly and the
- * id's SHA-256: every `PlacedId` of the assembly whose owner is a {@link CatalogId}'s element, so a
- * catalog of a fragment two items include is bound in each item's assembly, and a catalog placed
- * twice in one assembly is one binding. Its `idDigest` is the catalog's.
+ * Each catalog's binding in its assembly's ID table (spec reading `fragment-placement`), by the
+ * assembly and the id's SHA-256: every `PlacedId` of the assembly whose owner is a
+ * {@link CatalogId}'s element, so a catalog of a fragment two items include is bound in each item's
+ * assembly, and a catalog placed twice in one assembly is one binding. Its `idDigest` is the
+ * catalog's.
  */
 export const AssembledCatalog = derived(
   "AssembledCatalog",
