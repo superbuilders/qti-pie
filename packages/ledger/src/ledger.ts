@@ -64,6 +64,7 @@ import {
   TableBinding,
 } from "#ledger/grading.ts";
 import { anyText, LearnerId, ScorerId, someText } from "#ledger/keys.ts";
+import { timingScopesOf, undeliveredTestsOf } from "#ledger/delivered-tests.ts";
 import { named } from "#ledger/laws.ts";
 import { memberControlsOf } from "#ledger/member-controls.ts";
 import type { RegistryLevel } from "#ledger/registry/levels.ts";
@@ -354,7 +355,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
     TableRole,
     TypedDeclarationName,
   } = qti.relations;
-  const { LateSubmission, TestPart, TestRoot } = qti.relations;
+  const { LateSubmission } = qti.relations;
 
   /**
    * QTI's typed item variables (§2.2.2): every variable an item declares with a base type, by its
@@ -478,27 +479,9 @@ export const ledgerOf = (qti: RegistryLevel) => {
   );
 
   /**
-   * The elements a delivered test's time limits may stand on, by their place: its root, and its one
-   * part (Table 7.40, "Parents: AssessmentItemRef, AssessmentSection, AssessmentTest, TestPart"). A
-   * delivered test times at most one of the two, and for a test of one part the two scopes time the
-   * same span: "the time limits relate to the durations of all the item sessions plus any other
-   * time spent navigating that part of the test" (§2.8.5).
+   * The elements a delivered test's time limits may stand on (`#ledger/delivered-tests.ts`).
    */
-  const timingScopes = query(qti)
-    .rule((r) => {
-      const { package: pkg, path, start } = v(TestRoot, "timingRoot");
-
-      return r
-        .match(TestRoot, { package: pkg, path, start })
-        .find({ package: pkg, path, scope: start });
-    })
-    .rule((r) => {
-      const { package: pkg, path, start } = v(TestPart, "timingPart");
-
-      return r
-        .match(TestPart, { package: pkg, path, start })
-        .find({ package: pkg, path, scope: start });
-    });
+  const timingScopes = timingScopesOf(qti);
 
   const TimingScope = derived("TimingScope", timingScopes);
 
@@ -532,7 +515,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
    *   beside its item's document, what an item session is delivered under, read by its test and
    *   that document (`#ledger/session-control.ts` ItemSessionControl).
    * - **IndividualRef**: each item ref of a part whose submission mode is individual, the only refs
-   *   whose own control a delivered test admits (`#ledger/delivery.ts` undeliveredTests).
+   *   whose own control a delivered test admits (`#ledger/delivered-tests.ts` undeliveredTestsOf).
    * - **ValidatedMember**: each individual ref whose `validate-responses` in force is true, whose
    *   answer is admitted under it (`#ledger/grade.ts` memberAnswerAdmissionOf).
    * - **UnlimitedMember**: each individual ref whose `max-attempts` in force is 0, whose item session
@@ -543,6 +526,13 @@ export const ledgerOf = (qti: RegistryLevel) => {
   const IndividualRef = derived("IndividualRef", controls.individualRefs);
   const ValidatedMember = derived("ValidatedMember", controls.validatedMembers);
   const UnlimitedMember = derived("UnlimitedMember", controls.unlimitedMembers);
+
+  /**
+   * The tests this runtime does not deliver, by their document (`#ledger/delivered-tests.ts`), a
+   * test's content, which the sealed Package stores at publication, so "Delivered shape" reads one
+   * row of it at a take, where every take read each of its test's members again.
+   */
+  const UndeliveredTest = derived("UndeliveredTest", undeliveredTestsOf(qti));
 
   /**
    * QTI's outcome declarations a candidate sees, by the document's place `(package, path)` and the
@@ -2761,6 +2751,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
       IndividualRef,
       ValidatedMember,
       UnlimitedMember,
+      UndeliveredTest,
       StageControl,
       ProgramNodeKind,
       DeclarationNodeKind,
