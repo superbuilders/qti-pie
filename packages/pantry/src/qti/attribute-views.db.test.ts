@@ -560,7 +560,7 @@ describe.skipIf(!hasLease)("qti/attribute-views.db.test.ts, on the lease", () =>
     Layer.mergeAll(AuthorAppLayer, NodeServices.layer, memoryMediaStore).pipe(
       Layer.provideMerge(fileDatabaseOf("views")),
     ),
-    { excludeTestServices: true, timeout: "300 seconds" },
+    { excludeTestServices: true },
   )("the views of Attribute and Node", (it) => {
     it.effect(
       "hold each map key, lookup value, catalog id and binding, header token, cell table, tabled header, rounding operator's figures and mode, tolerance value and usage value the package's trees state",

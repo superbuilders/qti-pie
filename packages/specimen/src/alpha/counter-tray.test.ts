@@ -120,12 +120,6 @@ import type {
 } from "#specimen/alpha/counter-tray.ts";
 
 /**
- * How long one rule may run before vitest stops it: a hang guard, never a budget. Each rule drives
- * Chrome for every move it checks, on a machine that runs many suites at once.
- */
-const ruleHang = 1_200_000;
-
-/**
  * How many trays a rule drives at once, each in a page of its own: one per core, as plate's math
  * entry suite drives its fields.
  */
@@ -837,7 +831,7 @@ const battery = (trays: Trays, module: string) =>
     yield* ringGoes(trays, openMat);
   });
 
-layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (it) => {
+layer(TraysLayer)("the counter tray", (it) => {
   it.effect(
     "CT1, CT2 and CT3: the page holds the counters on the mat after each move, and no count is ever shown",
     (ctx) =>
@@ -899,7 +893,6 @@ layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (i
           ),
         );
       }),
-    ruleHang,
   );
 
   it.effect(
@@ -972,7 +965,6 @@ layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (i
           }),
         );
       }),
-    ruleHang,
   );
 
   it.effect(
@@ -1063,7 +1055,6 @@ layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (i
           { concurrency: trayCount, discard: true },
         );
       }),
-    ruleHang,
   );
 
   it.effect(
@@ -1140,157 +1131,150 @@ layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (i
           { concurrency: trayCount, discard: true },
         );
       }),
-    ruleHang,
   );
 
-  it.effect(
-    "CT6: a malformed item is refused, naming what is wrong",
-    () =>
-      Effect.gen(function* refusedRule() {
-        const trays = yield* TraysService;
-        const openMat = yield* playing(trays, "open-mat", trays.module);
-        const tenFrame = yield* playing(trays, "ten-frame", trays.module);
-        const good = openMat.hosted.properties;
-        const withoutKey = (key: string): Readonly<Record<string, string>> =>
-          Object.fromEntries(Object.entries(good).filter(([name]) => name !== key));
-        const cases: readonly {
-          readonly bound: Given;
-          readonly names: readonly string[];
-          readonly played: Played;
-          readonly properties: Readonly<Record<string, string>>;
-        }[] = [
-          {
-            bound: empty,
-            names: ["data-target", "data-colour", "data-counter"],
-            played: openMat,
-            properties: { ...good, colour: "#f6c344", counter: "round", target: "7" },
-          },
-          ...["0", "07", "ten", "21", "1e1", " 5", "100000000000000000000000"].map((supply) => ({
-            bound: empty,
-            names: [`data-supply is "${supply}"`],
-            played: openMat,
-            properties: { ...good, supply },
-          })),
-          {
-            bound: empty,
-            names: ['data-supply is ""'],
-            played: openMat,
-            properties: withoutKey("supply"),
-          },
-          {
-            bound: empty,
-            names: ['data-supply is "21"'],
-            played: tenFrame,
-            properties: { ...tenFrame.hosted.properties, supply: "21" },
-          },
-          ...(
-            [
-              [{ base: { float: 4, integer: 3 } }, "no integer"],
-              [{ base: { float: 3 } }, "no integer"],
-              [{ base: { integer: 3 }, list: { integer: [1] } }, "no single value"],
-              [{ list: { integer: [3] } }, "no single value"],
-              [{ record: null }, "no single value"],
-              [null, "no single value"],
-            ] as const
-          ).map(([bound, name]) => ({ bound, names: [name], played: openMat, properties: good })),
-          {
-            bound: empty,
-            names: ["data-ssml"],
-            played: openMat,
-            properties: { ...good, ssml: "<speak>x</speak>" },
-          },
-          ...["rows", "ten-frame", "double ten frame", "Open"].map((mat) => ({
-            bound: empty,
-            names: [`data-mat is "${mat}"`],
-            played: openMat,
-            properties: { ...good, mat },
-          })),
-          {
-            bound: empty,
-            names: ['data-mat is ""'],
-            played: openMat,
-            properties: withoutKey("mat"),
-          },
-        ];
+  it.effect("CT6: a malformed item is refused, naming what is wrong", () =>
+    Effect.gen(function* refusedRule() {
+      const trays = yield* TraysService;
+      const openMat = yield* playing(trays, "open-mat", trays.module);
+      const tenFrame = yield* playing(trays, "ten-frame", trays.module);
+      const good = openMat.hosted.properties;
+      const withoutKey = (key: string): Readonly<Record<string, string>> =>
+        Object.fromEntries(Object.entries(good).filter(([name]) => name !== key));
+      const cases: readonly {
+        readonly bound: Given;
+        readonly names: readonly string[];
+        readonly played: Played;
+        readonly properties: Readonly<Record<string, string>>;
+      }[] = [
+        {
+          bound: empty,
+          names: ["data-target", "data-colour", "data-counter"],
+          played: openMat,
+          properties: { ...good, colour: "#f6c344", counter: "round", target: "7" },
+        },
+        ...["0", "07", "ten", "21", "1e1", " 5", "100000000000000000000000"].map((supply) => ({
+          bound: empty,
+          names: [`data-supply is "${supply}"`],
+          played: openMat,
+          properties: { ...good, supply },
+        })),
+        {
+          bound: empty,
+          names: ['data-supply is ""'],
+          played: openMat,
+          properties: withoutKey("supply"),
+        },
+        {
+          bound: empty,
+          names: ['data-supply is "21"'],
+          played: tenFrame,
+          properties: { ...tenFrame.hosted.properties, supply: "21" },
+        },
+        ...(
+          [
+            [{ base: { float: 4, integer: 3 } }, "no integer"],
+            [{ base: { float: 3 } }, "no integer"],
+            [{ base: { integer: 3 }, list: { integer: [1] } }, "no single value"],
+            [{ list: { integer: [3] } }, "no single value"],
+            [{ record: null }, "no single value"],
+            [null, "no single value"],
+          ] as const
+        ).map(([bound, name]) => ({ bound, names: [name], played: openMat, properties: good })),
+        {
+          bound: empty,
+          names: ["data-ssml"],
+          played: openMat,
+          properties: { ...good, ssml: "<speak>x</speak>" },
+        },
+        ...["rows", "ten-frame", "double ten frame", "Open"].map((mat) => ({
+          bound: empty,
+          names: [`data-mat is "${mat}"`],
+          played: openMat,
+          properties: { ...good, mat },
+        })),
+        {
+          bound: empty,
+          names: ['data-mat is ""'],
+          played: openMat,
+          properties: withoutKey("mat"),
+        },
+      ];
 
-        yield* Effect.forEach(
-          cases,
-          ({ bound, names, played, properties }) =>
-            Effect.scoped(
-              Effect.gen(function* refused() {
-                const started = yield* Effect.orDie(
-                  trays.start({ ...played.hosted, properties }, bound),
+      yield* Effect.forEach(
+        cases,
+        ({ bound, names, played, properties }) =>
+          Effect.scoped(
+            Effect.gen(function* refused() {
+              const started = yield* Effect.orDie(
+                trays.start({ ...played.hosted, properties }, bound),
+              );
+
+              assert.strictEqual(
+                started.kind,
+                "failed",
+                `${JSON.stringify(properties)} is refused`,
+              );
+              for (const name of names) {
+                assert.include(
+                  started.kind === "failed" ? started.thrown.join(" ") : "",
+                  name,
+                  `${JSON.stringify(properties)}, bound to ${JSON.stringify(bound)}: the error names ${name}`,
                 );
+              }
+            }),
+          ),
+        { concurrency: trayCount, discard: true },
+      );
 
-                assert.strictEqual(
-                  started.kind,
-                  "failed",
-                  `${JSON.stringify(properties)} is refused`,
-                );
-                for (const name of names) {
-                  assert.include(
-                    started.kind === "failed" ? started.thrown.join(" ") : "",
-                    name,
-                    `${JSON.stringify(properties)}, bound to ${JSON.stringify(bound)}: the error names ${name}`,
-                  );
-                }
-              }),
-            ),
-          { concurrency: trayCount, discard: true },
-        );
+      yield* Effect.scoped(
+        Effect.gen(function* qtiOwn() {
+          const properties = {
+            ...good,
+            catalogIdref: "audio-1",
+            qtiSuppressTts: "computer-read-aloud",
+          };
+          const started = yield* Effect.orDie(
+            trays.start({ ...openMat.hosted, properties }, empty),
+          );
 
-        yield* Effect.scoped(
-          Effect.gen(function* qtiOwn() {
-            const properties = {
-              ...good,
-              catalogIdref: "audio-1",
-              qtiSuppressTts: "computer-read-aloud",
-            };
-            const started = yield* Effect.orDie(
-              trays.start({ ...openMat.hosted, properties }, empty),
-            );
-
-            assert.strictEqual(
-              started.kind,
-              "running",
-              "QTI's own data-catalog-idref and data-qti-suppress-tts are passed over",
-            );
-          }),
-        );
-      }),
-    ruleHang,
+          assert.strictEqual(
+            started.kind,
+            "running",
+            "QTI's own data-catalog-idref and data-qti-suppress-tts are passed over",
+          );
+        }),
+      );
+    }),
   );
 
-  it.effect(
-    "CT7: a tray the child never touched relays nothing",
-    () =>
-      Effect.gen(function* untouchedRule() {
-        const trays = yield* TraysService;
-        const played = yield* Effect.all(
-          trays.items.map((item) => playedOf(trays, item, trays.module)),
-        );
+  it.effect("CT7: a tray the child never touched relays nothing", () =>
+    Effect.gen(function* untouchedRule() {
+      const trays = yield* TraysService;
+      const played = yield* Effect.all(
+        trays.items.map((item) => playedOf(trays, item, trays.module)),
+      );
 
-        yield* Effect.forEach(
-          played,
-          (each) =>
-            Effect.scoped(
-              Effect.gen(function* untouched() {
-                const tray = yield* running(trays, each, empty);
-                const look = yield* Effect.orDie(tray.look);
+      yield* Effect.forEach(
+        played,
+        (each) =>
+          Effect.scoped(
+            Effect.gen(function* untouched() {
+              const tray = yield* running(trays, each, empty);
+              const look = yield* Effect.orDie(tray.look);
 
-                assert.isTrue(
-                  Option.isNone(yield* Effect.orDie(tray.posted)),
-                  `${each.item.id}: nothing relayed`,
-                );
-                assert.strictEqual(look.fired, 0, `${each.item.id}: no change fired`);
-                assert.strictEqual(look.mat, 0, `${each.item.id}: the mat is empty`);
-                assert.strictEqual(look.tray, each.supply, `${each.item.id}: the tray is full`);
-              }),
-            ),
-          { concurrency: trayCount, discard: true },
-        );
-      }),
-    ruleHang,
+              assert.isTrue(
+                Option.isNone(yield* Effect.orDie(tray.posted)),
+                `${each.item.id}: nothing relayed`,
+              );
+              assert.strictEqual(look.fired, 0, `${each.item.id}: no change fired`);
+              assert.strictEqual(look.mat, 0, `${each.item.id}: the mat is empty`);
+              assert.strictEqual(look.tray, each.supply, `${each.item.id}: the tray is full`);
+            }),
+          ),
+        { concurrency: trayCount, discard: true },
+      );
+    }),
   );
 
   it.effect(
@@ -1360,7 +1344,6 @@ layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (i
           { concurrency: trayCount, discard: true },
         );
       }),
-    ruleHang,
   );
 
   it.effect(
@@ -1436,7 +1419,6 @@ layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (i
           { concurrency: trayCount, discard: true },
         );
       }),
-    ruleHang,
   );
 
   it.effect(
@@ -1459,7 +1441,6 @@ layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (i
           { concurrency: trayCount, discard: true },
         );
       }),
-    ruleHang,
   );
 
   it.effect(
@@ -1558,7 +1539,6 @@ layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (i
           { concurrency: trayCount, discard: true },
         );
       }),
-    ruleHang,
   );
 
   it.effect(
@@ -1574,7 +1554,6 @@ layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (i
           kind: "below the tray",
         });
       }),
-    ruleHang,
   );
 
   it.effect(
@@ -1588,7 +1567,6 @@ layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (i
         yield* lostEnd(trays, yield* playing(trays, "open-mat", trays.module), 4);
         yield* lostEnd(trays, yield* playing(trays, "ten-frame", trays.module), 1);
       }),
-    ruleHang,
   );
 
   it.effect(
@@ -1604,41 +1582,34 @@ layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (i
         yield* narrowDrift(trays, openMat, 200, 18);
         yield* narrowDrift(trays, tenFrame, 400, 15);
       }),
-    ruleHang,
   );
 
-  it.effect(
-    "CT14: the chosen counter's ring goes with it when it is dragged",
-    () =>
-      Effect.gen(function* ringRule() {
-        const trays = yield* TraysService;
+  it.effect("CT14: the chosen counter's ring goes with it when it is dragged", () =>
+    Effect.gen(function* ringRule() {
+      const trays = yield* TraysService;
 
-        yield* ringGoes(trays, yield* playing(trays, "open-mat", trays.module));
-        yield* ringGoes(trays, yield* playing(trays, "ten-frame", trays.module));
-      }),
-    ruleHang,
+      yield* ringGoes(trays, yield* playing(trays, "open-mat", trays.module));
+      yield* ringGoes(trays, yield* playing(trays, "ten-frame", trays.module));
+    }),
   );
 
-  it.effect(
-    "its kills: each slip planted in the module's file is caught",
-    () =>
-      Effect.gen(function* killsRule() {
-        const trays = yield* TraysService;
+  it.effect("its kills: each slip planted in the module's file is caught", () =>
+    Effect.gen(function* killsRule() {
+      const trays = yield* TraysService;
 
-        yield* battery(trays, trays.module);
+      yield* battery(trays, trays.module);
 
-        const survivors = yield* Effect.forEach(
-          kills,
-          (kill) =>
-            Effect.map(Effect.exit(battery(trays, planted(trays.module, kill))), (exit) =>
-              Exit.isFailure(exit) ? [] : [kill.why],
-            ),
-          { concurrency: trayCount },
-        );
+      const survivors = yield* Effect.forEach(
+        kills,
+        (kill) =>
+          Effect.map(Effect.exit(battery(trays, planted(trays.module, kill))), (exit) =>
+            Exit.isFailure(exit) ? [] : [kill.why],
+          ),
+        { concurrency: trayCount },
+      );
 
-        assert.deepStrictEqual(survivors.flat(), [], "every slip is caught");
-      }),
-    ruleHang,
+      assert.deepStrictEqual(survivors.flat(), [], "every slip is caught");
+    }),
   );
   it.effect(
     "CT15: on every item the board takes every touch that starts on it: touch-action none",
@@ -1666,6 +1637,5 @@ layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (i
           { concurrency: trayCount, discard: true },
         );
       }),
-    ruleHang,
   );
 });
