@@ -7,17 +7,17 @@
  * `grizzle.result.config.ts` installs it in a run's own database on the shared test cluster, and
  * nothing else does.
  *
- * The login publishes a package (pantry's `insertWrite`); takes a test's sitting through the test
- * runtime's own take (`takeSitting`, and `takeGuarded` under the guard an application states in its
- * `taken`); enters, presents in, saves in and suspends it through the test runtime's own programs
- * (`sittingProgramsOf`); answers and submits it graded in TypeScript, each a clocked read
- * (`answerInputs`, `submitInputs`) and one graded write (`answerGraded`, `submitGraded`); records
- * an evaluator's replies, feedbacks and declines with the completion of what they answer
- * (`evaluationInputs`, the stored reads a pending grade was computed from, and `evaluationGraded`),
- * each of which `#ledger/test/graded-calls.ts` composes around the pure grade; and reads the
- * Delivery relations the suite holds to its table, one child's at a time. Its presence role
- * beacons and pauses on the database's clock and writes a presence window as host rows
- * ({@link presenceWorkload}).
+ * The login publishes a package with its compile's verdicts (`#ledger/publication.ts`); takes a
+ * test's sitting through the test runtime's own take (`takeSitting`, and `takeGuarded` under the
+ * guard an application states in its `taken`); enters, presents in, saves in and suspends it
+ * through the test runtime's own programs (`sittingProgramsOf`); answers and submits it graded in
+ * TypeScript, each a clocked read (`answerInputs`, `submitInputs`) and one graded write
+ * (`answerGraded`, `submitGraded`); records an evaluator's replies, feedbacks and declines with the
+ * completion of what they answer (`evaluationInputs`, the stored reads a pending grade was computed
+ * from, and `evaluationGraded`), each of which `#ledger/test/graded-calls.ts` composes around the
+ * pure grade; and reads the Delivery relations the suite holds to its table, one child's at a
+ * time. Its presence role beacons and pauses on the database's clock and writes a presence window
+ * as host rows ({@link presenceWorkload}).
  *
  * @module
  */
@@ -36,7 +36,7 @@ import {
 } from "@bjornpagen/grizzle";
 import type { Login } from "@bjornpagen/grizzle";
 import { EntryPath, PackageName } from "@qti-pie/pantry/qti/limits.ts";
-import { authorWrites, insertWrite } from "@qti-pie/pantry/qti/logins.ts";
+import { authorWrites } from "@qti-pie/pantry/qti/logins.ts";
 import { QtiLom } from "@qti-pie/pantry/qti/lom.ts";
 import { deliveryOf } from "#ledger/delivery.ts";
 import { evaluationWrites } from "#ledger/evaluation-programs.ts";
@@ -55,6 +55,7 @@ import { registryOf } from "#ledger/registry/levels.ts";
 import { customOperators } from "#ledger/registry/operators.ts";
 import { sessionControlOf } from "#ledger/session-control.ts";
 import { presenceWrites, sittingProgramsOf, sittingWrites } from "#ledger/sitting-programs.ts";
+import { publicationWrites, publishWriteOf } from "#ledger/publication.ts";
 import { attemptRowsOf } from "#ledger/attempt-rows.ts";
 import { savedRowsOf } from "#ledger/saved-rows.ts";
 import { sittingHeading, takenHeading } from "#ledger/sitting-queries.ts";
@@ -130,14 +131,15 @@ const {
 
 /**
  * The suite's role: every relation to read, and each family it writes by the mode the ledger
- * exports it in (pantry's `authorWrites` and the ledger's `*Writes`): a package's relations, an
- * item session's, the evaluations and a person's value, the take's values, grading's, what settling
- * a sitting writes, and what the test runtime's programs write of a sitting. The presence window is
- * {@link PresenceRunner}'s.
+ * exports it in (pantry's `authorWrites` and the ledger's `*Writes`): a package's relations with
+ * its verdicts, an item session's, the evaluations and a person's value, the take's values,
+ * grading's, what settling a sitting writes, and what the test runtime's programs write of a
+ * sitting. The presence window is {@link PresenceRunner}'s.
  */
 const Suite = role(ResultLevel, "result_runner", wholeEntriesOf(ResultLevel), {
   insert: [
     ...authorWrites.insert,
+    ...publicationWrites.insert,
     ...sessionWrites.insert,
     ...evaluationWrites.insert,
     ...gradeWrites.insert,
@@ -145,6 +147,7 @@ const Suite = role(ResultLevel, "result_runner", wholeEntriesOf(ResultLevel), {
   ],
   write: [
     ...authorWrites.write,
+    ...publicationWrites.write,
     ...sessionWrites.write,
     ...evaluationWrites.write,
     ...gradeWrites.write,
@@ -776,7 +779,7 @@ export const ResultSuite = login(ResultLevel, "result_suite", [Suite, PresenceRu
       presentItem,
       presentTimesOf,
       presentationsOf,
-      publish: ChangeSet.union(insertWrite, ChangeSet.empty(ResultLevel)),
+      publish: publishWriteOf(ResultLevel),
       resumeTest: resumedEntry.bind({ sittings: namedSitting }),
       reviewOf,
       saveTestItem,

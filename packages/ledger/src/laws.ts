@@ -42,6 +42,10 @@ export const ledgerLaws = {
   "Candidate session place": {
     source: `${info}#Main2p2 (§2.2.1: 'During each attempt the candidate interacts with the item through one or more candidate sessions'): a sitting's candidate sessions by their place k, a visit, its suspension and its budget one a place (src/sittings.ts TestVisit, TestSuspension, TestBudget)`,
   },
+  "Compiled at publication": {
+    source:
+      "src/ledger.ts CompileVerdict: 'the compile's verdict on each published item and test', written by the transaction that founds its package (src/publication.ts), so a document @qti-pie/processing compiles (CompiledDocument: an item's or a test's) holds exactly one verdict, and a verdict is of such a document",
+  },
   "Credit of a processed attempt": {
     source: "src/ledger.ts AttemptCredit: a credit is of a processed attempt",
   },
@@ -300,6 +304,10 @@ export const ledgerLaws = {
   },
   "One value a place": {
     source: `${info}#Enumerated_CardinalityEnum (§8.17, CardinalityEnum: 'ordered'): 'an ordered's values at their places from 0, gapless', one value a place (src/ledger.ts)`,
+  },
+  "One verdict a document": {
+    source:
+      "src/ledger.ts CompileVerdict: 'the compile's verdict on each published item and test, by its document'",
   },
   "Ordered gapless": {
     source: `${info}#Enumerated_CardinalityEnum (§8.17, CardinalityEnum: 'ordered' - '[A,B,C] is equivalent to a similar one with value [C,B,A] whereas these two values would be considered distinct for containers with cardinality ordered'): 'an ordered's values at their places from 0, gapless' (src/ledger.ts)`,

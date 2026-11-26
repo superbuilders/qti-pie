@@ -40,12 +40,13 @@ class ProgramRefused extends Schema.TaggedError<ProgramRefused>()("ProgramRefuse
 const cacheKeyOf = (key: DocumentKey) => `${key.package}\u001F${key.path}`;
 
 /**
- * The SHA-256 of a document's bytes, which its program's proof names.
+ * The SHA-256 of a document's bytes, which its program's proof names: a grade's and a
+ * publication's alike (`#ledger/publication.ts`).
  *
  * @param bytes - The document's bytes as the export writes them.
  * @returns The digest.
  */
-const digestOf = (bytes: Uint8Array): Digest => ({
+export const digestOf = (bytes: Uint8Array): Digest => ({
   sha256: createHash("sha256").update(bytes).digest("hex"),
 });
 
