@@ -51,7 +51,7 @@ import {
   resultMigrations,
   resultSettingsOf,
 } from "#ledger/test/result-database.ts";
-import { DecisionSeed, SittingKey } from "#ledger/keys.ts";
+import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
 import { lease, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 
 /**
@@ -67,7 +67,7 @@ const run = randomBytes(6).toString("hex");
 /**
  * The decision each sitting is taken under: the seed its members' processing draws from.
  */
-const DECISION = DecisionSeed("7d3c2a4e-58b1-4f6a-9c0d-2b8e5f1a6c34");
+const DECISION = toDecisionSeed("7d3c2a4e-58b1-4f6a-9c0d-2b8e5f1a6c34");
 
 /**
  * A node of PostgreSQL's EXPLAIN (ANALYZE, FORMAT JSON), as far as the count reads it: the relation
@@ -196,7 +196,13 @@ const measuredSitting = (test: string) =>
     const child = `member-reads-${run}-${test}`;
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
-      params: { child, package: choicePackage, path: test, seed: DECISION, stage: SittingKey(1n) },
+      params: {
+        child,
+        package: choicePackage,
+        path: test,
+        seed: DECISION,
+        stage: toSittingKey(1n),
+      },
     });
 
     assert.strictEqual(taken.kind, "accepted", `${test}: taken`);

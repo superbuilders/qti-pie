@@ -68,7 +68,7 @@ import {
   span,
   Type,
 } from "@bjornpagen/grizzle";
-import type { Decimal, Facts, Term } from "@bjornpagen/grizzle";
+import type { Decimal, Facts, Marked, Term } from "@bjornpagen/grizzle";
 import { DecisionSeed, LearnerId, SittingKey } from "#ledger/keys.ts";
 import { named } from "#ledger/laws.ts";
 import type { RegistryLevel } from "#ledger/registry/levels.ts";
@@ -165,6 +165,11 @@ export const Reading = named(
 );
 
 /**
+ * A reading of the database's clock as a test states one, in microseconds since the Unix epoch.
+ */
+export const toReading = mintOf(readingKey);
+
+/**
  * The browser's reading of the database's clock when the candidate gave a response, in
  * microseconds since the Unix epoch, as the application sends it: the browser's estimate, a sensor
  * reading of a clock of its own, which may run ahead of the database's or behind it. A type of its
@@ -183,6 +188,11 @@ export const BrowserReading = named(
  * The browser's reading as the application sends it.
  */
 export const toBrowserReading = mintOf(browserReadingKey);
+
+/**
+ * A browser's reading as a value: a bigint minted under its contract.
+ */
+export type BrowserReadingValue = Marked<bigint, typeof browserReadingKey>;
 
 /**
  * A sitting's standing, in the order a sitting moves through them (§2.2.1, the item session's

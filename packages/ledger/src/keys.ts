@@ -2,7 +2,8 @@
  * The ledger's keys and texts its writers brand their values with, which load no schema: a
  * learner's id, a sitting's key, a scorer's id and any text.
  */
-import { contract, Num, pg, str, uuid } from "@bjornpagen/grizzle";
+import { contract, mintOf, Num, pg, str, uuid } from "@bjornpagen/grizzle";
+import type { Marked } from "@bjornpagen/grizzle";
 import { named } from "#ledger/laws.ts";
 
 /**
@@ -40,17 +41,41 @@ export const LearnerId = named("Learner id", str.bytes(learnerIdBytes, someText)
  * variable: edullm's is its decision's instant, in microseconds since the Unix epoch, a nonnegative
  * bigint; any nonnegative bigint is one.
  */
+export const sittingKeyKey = Symbol("SittingKey");
+
 export const SittingKey = named(
   "Sitting key",
-  contract("SittingKey", pg.bigint, (k) => Num.within(k, 0n, 2n ** 63n - 1n)),
+  contract<typeof sittingKeyKey>()("SittingKey", pg.bigint, (k) =>
+    Num.within(k, 0n, 2n ** 63n - 1n),
+  ),
 );
+
+/**
+ * A sitting's key as an application states it: edullm's decision's instant, any nonnegative bigint.
+ */
+export const toSittingKey = mintOf(sittingKeyKey);
+
+/**
+ * A sitting's key as a value: a bigint minted under the key's contract.
+ */
+export type SittingKeyValue = Marked<bigint, typeof sittingKeyKey>;
 
 /**
  * A decision's seed: the version 4 UUID an application's decision draws for a sitting, which every
  * draw the sitting makes keys from (a member's processing seed, a shuffling section's ranks), so
  * the same sitting draws the same at every read.
  */
-export const DecisionSeed = named("Decision seed", contract("DecisionSeed", uuid));
+const decisionSeedKey = Symbol("DecisionSeed");
+
+export const DecisionSeed = named(
+  "Decision seed",
+  contract<typeof decisionSeedKey>()("DecisionSeed", uuid),
+);
+
+/**
+ * A decision's seed as an application draws it: a version 4 UUID in its canonical lowercase text.
+ */
+export const toDecisionSeed = mintOf(decisionSeedKey);
 
 /**
  * Any text: a value of a text base type (`identifier`, `uri`, a pair's sides, a file's type), or an

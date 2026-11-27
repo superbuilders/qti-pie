@@ -253,6 +253,7 @@ const pendingRowsOf = (delivery: DeliveryLevel) => {
                   stage: pending.stage,
                 });
             })
+            .attach("processed", attempt.processed, "option")
             .attach("single", attempt.single, "array")
             .attach("multiple", attempt.multiple, "array")
             .attach("ordered", attempt.ordered, "array")
@@ -582,6 +583,7 @@ export const evaluationInputsOf = (delivery: DeliveryLevel) => {
               .where(r.eq(child, sitting.child), r.eq(stage, sitting.stage), r.lt(at, end))
               .find({ at: r.max(at), child, package: pkg, path, stage });
           })
+          .attach("processed", attempt.processed, "option")
           .attach("single", attempt.single, "array")
           .attach("multiple", attempt.multiple, "array")
           .attach("ordered", attempt.ordered, "array")

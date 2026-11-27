@@ -9,6 +9,7 @@
  *
  * @module
  */
+import type { SittingKeyValue } from "#ledger/keys.ts";
 import { processingSeed, takeItem, templateDefaults } from "@qti-pie/processing";
 import type {
   CarriedMember,
@@ -20,11 +21,10 @@ import type {
   SittingInput,
   Submitted,
 } from "@qti-pie/processing";
-import { nullOf, single } from "@qti-pie/processing/value.ts";
+import { nullOf, single, textValue } from "@qti-pie/processing/value.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import { Effect, Option, Schema } from "effect";
 import type { DocumentKey } from "#ledger/grading/programs.ts";
-import type { SittingKey } from "#ledger/keys.ts";
 import { valuesOf } from "#ledger/value-cells.ts";
 import type { ValueRows } from "#ledger/value-cells.ts";
 
@@ -55,7 +55,7 @@ export interface SubmitRows {
   readonly readAt: bigint;
   readonly saves: readonly (ValueRows & { readonly at: bigint; readonly path: string })[];
   readonly seed: string;
-  readonly stage: ReturnType<typeof SittingKey>;
+  readonly stage: SittingKeyValue;
   readonly started: bigint;
   readonly test: string;
   readonly validated: readonly { readonly item: string }[];
@@ -72,7 +72,12 @@ export interface PendingRows extends ValueRows {
   readonly defaulted: readonly { readonly defaulted: boolean }[];
   readonly evaluations: readonly { readonly operator: bigint; readonly score: number }[];
   readonly path: string;
-  readonly prior: Option.Option<ValueRows & { readonly at: bigint }>;
+  readonly prior: Option.Option<
+    ValueRows & {
+      readonly at: bigint;
+      readonly processed: Option.Option<{ readonly completionStatus: string }>;
+    }
+  >;
   readonly read: Option.Option<{
     readonly duration: bigint;
     readonly inputDigest: Uint8Array;
@@ -222,14 +227,33 @@ export const takeOf = (
 };
 
 /**
+ * The built-in outcome QTI's completion status is (§2.2.2.3), which a processed attempt's
+ * `ProcessedAttempt` holds and no value row does.
+ */
+export const builtInStatus = "completionStatus";
+
+/**
  * The outcomes among an item's values.
  *
  * @param item - The item's program.
  * @param values - Its values.
- * @returns Those of its outcome variables.
+ * @param processed - Its completion status, where its processing ran, its built-in outcome.
+ * @returns Those of its outcome variables., and its completion status
  */
-export const outcomesOf = (item: CompiledItem, values: ReadonlyMap<string, Value>) =>
-  new Map([...values].filter(([variable]) => item.declarations.get(variable)?.role === "outcome"));
+export const outcomesOf = (
+  item: CompiledItem,
+  values: ReadonlyMap<string, Value>,
+  processed: Option.Option<{ readonly completionStatus: string }>,
+): ReadonlyMap<string, Value> =>
+  new Map([
+    ...[...values].filter(([variable]) => item.declarations.get(variable)?.role === "outcome"),
+    ...Option.match(processed, {
+      onNone: () => [],
+      onSome: ({ completionStatus }) => [
+        [builtInStatus, textValue("identifier", completionStatus)] as const,
+      ],
+    }),
+  ]);
 
 /**
  * An attempt waiting on a demand as the grader's member: the attempt as its grade read it (its
@@ -278,7 +302,7 @@ export const pendingMemberOf = Effect.fnUntraced(function* pendingMemberOf(
       Effect.map(valuesOf(declaredOf(item, ["response", "outcome"]), attempt), (values): Prior => ({
         at: { microseconds: attempt.at },
         kind: "processed",
-        outcomes: outcomesOf(item, values),
+        outcomes: outcomesOf(item, values, attempt.processed),
       })),
   });
 
@@ -355,7 +379,7 @@ export const sittingInputOf = Effect.fnUntraced(function* sittingInputOf<E, R>(
             ? {
                 at: { microseconds: attempt.at },
                 kind: "processed",
-                outcomes: outcomesOf(item, latestValues),
+                outcomes: outcomesOf(item, latestValues, attempt.processed),
               }
             : { kind: "none" },
       });
@@ -383,7 +407,7 @@ export const sittingInputOf = Effect.fnUntraced(function* sittingInputOf<E, R>(
         duration,
         item,
         numAttempts,
-        outcomes: outcomesOf(item, latestValues),
+        outcomes: outcomesOf(item, latestValues, latest.value.processed),
         ref,
         responses: new Map(
           [...latestValues].filter(

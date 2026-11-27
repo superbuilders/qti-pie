@@ -75,6 +75,7 @@
  * on submitting only there); a name of no member enters nothing; and a save of the member entered
  * at is accepted.
  */
+import type { SittingKeyValue } from "#ledger/keys.ts";
 import { factsDecoder } from "@bjornpagen/grizzle/compile";
 import { Sha256 } from "@bjornpagen/grizzle";
 import type { BrokenLaws } from "@bjornpagen/grizzle";
@@ -102,8 +103,8 @@ import {
   Ref,
   Result,
 } from "effect";
-import { ReplyScore } from "#ledger/evaluations.ts";
-import { DecisionSeed, SittingKey } from "#ledger/keys.ts";
+import { toReplyScore } from "#ledger/evaluations.ts";
+import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
 import { operatorTagPrefix } from "#ledger/registry/operators.ts";
 import { reviewShowsOf, sessionFactsOf } from "#ledger/served-item.ts";
 import type { ReviewShows, SessionControl } from "#ledger/served-item.ts";
@@ -112,7 +113,7 @@ import { rowsOf as cellRowsOf, valuesOf } from "#ledger/value-cells.ts";
 import { textValue } from "@qti-pie/processing/value.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import type { QtiSingle } from "#ledger/scalars.ts";
-import { BrowserReading, Reading } from "#ledger/sittings.ts";
+import { toBrowserReading, toReading } from "#ledger/sittings.ts";
 import { inFlightGraceMicros, presenceGraceMicros } from "#ledger/delivery.ts";
 import type { LedgerLawName } from "#ledger/laws.ts";
 import { lease, SuiteLogin, suiteLayerOf } from "#ledger/test/result-suite.ts";
@@ -746,7 +747,7 @@ const rowsOf = <K extends Parameters<typeof decoder.decode>[0]>(
  * The decision seed of every sitting the suite takes through the test runtime's take, from which
  * its members' processing seeds derive (the machine's `processing_seed`).
  */
-const DECISION = DecisionSeed("7d3c2a4e-58b1-4f6a-9c0d-2b8e5f1a6c34");
+const DECISION = toDecisionSeed("7d3c2a4e-58b1-4f6a-9c0d-2b8e5f1a6c34");
 
 /**
  * The laws a refusal names. The suite's login is over the composition's top level, so every law its
@@ -961,7 +962,7 @@ const holdEssay = (c: EssayCase, child: string, note: (situation: EssaySituation
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
     const calls = yield* gradedCallsOf(documents);
-    const sitting = { child, stage: SittingKey(1n) };
+    const sitting = { child, stage: toSittingKey(1n) };
     const test = c.mode === "answer" ? ESSAY_ANSWERED_TEST : ESSAY_ENDED_TEST;
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
@@ -975,7 +976,7 @@ const holdEssay = (c: EssayCase, child: string, note: (situation: EssaySituation
     });
     assert.strictEqual(entered.kind, "accepted", `${c.name}: the entry`);
 
-    const given = BrowserReading(
+    const given = toBrowserReading(
       Option.getOrThrow(Arr.head(Arr.fromIterable(entered.reads.entered))).at,
     );
     const response = stringResponse(c.response);
@@ -1028,7 +1029,7 @@ const holdEssay = (c: EssayCase, child: string, note: (situation: EssaySituation
           ? {
               declines: [],
               feedbacks: [],
-              replies: [{ ...row, score: ReplyScore(evaluation.score) }],
+              replies: [{ ...row, score: toReplyScore(evaluation.score) }],
             }
           : { declines: [{ ...row, reason: "refused" }], feedbacks: [], replies: [] },
       );
@@ -1235,7 +1236,7 @@ const responseSituations = [
   "refused: Response in time",
   "standing: open",
   "standing: suspended",
-  "standing: ended",
+  "standing: final",
   "an unchanged move reads back its standing",
 ] as const;
 
@@ -1273,7 +1274,7 @@ const holdResponse = (
     const db = yield* Db.open(suite.roles.result_runner, {});
     const calls = yield* gradedCallsOf(documents);
     const timing = timings[c.timing];
-    const sitting = { child, stage: SittingKey(1n) };
+    const sitting = { child, stage: toSittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
       params: { ...sitting, package: PACKAGE, path: timing.test, seed: DECISION },
@@ -1323,10 +1324,10 @@ const holdResponse = (
       const ended = yield* calls.submit(sitting, "candidate");
       assert.deepStrictEqual<unknown>(
         { kind: ended.kind, standing: "reads" in ended ? standingsOf(ended.reads) : [] },
-        { kind: "accepted", standing: ["ended"] },
-        `${c.name}: the end, graded, the sitting ended after it`,
+        { kind: "accepted", standing: ["final"] },
+        `${c.name}: the end, graded in the same write, the sitting final after it`,
       );
-      note("standing: ended");
+      note("standing: final");
 
       const again = yield* db.workload.suspendTest.once({ facts: {}, params: sitting });
       assert.deepStrictEqual<unknown>(
@@ -1338,7 +1339,7 @@ const holdResponse = (
     }
 
     const values = yield* cellRowsOf(new Map());
-    const given = BrowserReading(c.when === "unstarted" ? 1n : began + timing.given);
+    const given = toBrowserReading(c.when === "unstarted" ? 1n : began + timing.given);
     const saved = yield* Effect.result(
       db.workload.saveTestItem.once({
         facts: {},
@@ -1724,7 +1725,7 @@ const holdControls = (
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
     const calls = yield* gradedCallsOf(documents);
-    const sitting = { child, stage: SittingKey(1n) };
+    const sitting = { child, stage: toSittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
       params: { ...sitting, package: PACKAGE, path: CONTROLS_TEST, seed: DECISION },
@@ -1757,7 +1758,7 @@ const holdControls = (
         assert.strictEqual(yield* attemptCount, before, `${what}: submits nothing`);
       } else {
         const responses = stringResponse(controlTexts[move.text]);
-        const given = BrowserReading(began);
+        const given = toBrowserReading(began);
         const outcome =
           move.kind === "save"
             ? yield* db.workload.saveTestItem.once({
@@ -1788,8 +1789,8 @@ const holdControls = (
       }
     }
 
-    const ended = yield* calls.submit(sitting, "candidate");
-    assert.strictEqual(ended.kind, "accepted", `${c.name}: the end, graded`);
+    const ended = yield* calls.submit(sitting, "system");
+    assert.strictEqual(ended.kind, "accepted", `${c.name}: the engine's close, graded`);
 
     const attempts = Arr.fromIterable(
       yield* db.workload.attemptsOf.once({ facts: {}, params: { child } }),
@@ -1992,7 +1993,7 @@ const holdShown = (c: ShownCase, child: string, note: (situation: ShownSituation
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
     const calls = yield* gradedCallsOf(documents);
-    const sitting = { child, stage: SittingKey(1n) };
+    const sitting = { child, stage: toSittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
       params: { ...sitting, package: PACKAGE, path: SHOWN_TEST, seed: DECISION },
@@ -2028,7 +2029,7 @@ const holdShown = (c: ShownCase, child: string, note: (situation: ShownSituation
         const outcome = yield* Effect.result(
           db.workload.saveTestItem.once({
             facts: {},
-            params: { ...sitting, given: BrowserReading(began), item: OPEN_REF, ...values },
+            params: { ...sitting, given: toBrowserReading(began), item: OPEN_REF, ...values },
           }),
         );
         if (want === "refused") {
@@ -2054,8 +2055,8 @@ const holdShown = (c: ShownCase, child: string, note: (situation: ShownSituation
       }
     }
 
-    const ended = yield* calls.submit(sitting, "candidate");
-    assert.strictEqual(ended.kind, "accepted", `${c.name}: the end, graded`);
+    const ended = yield* calls.submit(sitting, "system");
+    assert.strictEqual(ended.kind, "accepted", `${c.name}: the engine's close, graded`);
 
     const attempts = Arr.fromIterable(
       yield* db.workload.attemptsOf.once({ facts: {}, params: { child } }),
@@ -2413,7 +2414,7 @@ const holdEntry = (c: EntryCase, child: string, note: (situation: EntrySituation
 
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
-    const sitting = { child, stage: SittingKey(1n) };
+    const sitting = { child, stage: toSittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
       params: { ...sitting, package: PACKAGE, path: c.test, seed: DECISION },
@@ -2472,7 +2473,7 @@ const holdEntry = (c: EntryCase, child: string, note: (situation: EntrySituation
     const values = yield* cellRowsOf(stringResponse(shownText));
     const saved = yield* db.workload.saveTestItem.once({
       facts: {},
-      params: { ...sitting, given: BrowserReading(0n), item, ...values },
+      params: { ...sitting, given: toBrowserReading(0n), item, ...values },
     });
     assert.strictEqual(
       saved.kind,
@@ -2560,7 +2561,7 @@ const holdSupersede = (
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
     const calls = yield* gradedCallsOf(documents);
-    const sitting = { child, stage: SittingKey(1n) };
+    const sitting = { child, stage: toSittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
       params: { ...sitting, package: PACKAGE, path: TIMED_TEST, seed: DECISION },
@@ -2581,7 +2582,7 @@ const holdSupersede = (
         return yield* Effect.result(
           db.workload.saveTestItem.once({
             facts: {},
-            params: { ...sitting, given: BrowserReading(began), item: MEMBER, ...values },
+            params: { ...sitting, given: toBrowserReading(began), item: MEMBER, ...values },
           }),
         );
       });
@@ -2610,8 +2611,8 @@ const holdSupersede = (
       );
     }
 
-    const ended = yield* calls.submit(sitting, "candidate");
-    assert.strictEqual(ended.kind, "accepted", `${c.name}: the end, graded`);
+    const ended = yield* calls.submit(sitting, "system");
+    assert.strictEqual(ended.kind, "accepted", `${c.name}: the engine's close, graded`);
 
     const attempts = Arr.fromIterable(
       yield* db.workload.attemptsOf.once({ facts: {}, params: { child } }),
@@ -2742,7 +2743,7 @@ const holdPresence = (
     const want = presenceExpectedOf(c);
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
-    const sitting = { child, stage: SittingKey(1n) };
+    const sitting = { child, stage: toSittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
       params: { ...sitting, package: PACKAGE, path: TIMED_TEST, seed: DECISION },
@@ -3049,7 +3050,7 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
     const calls = yield* gradedCallsOf(documents);
-    const stage = SittingKey(1n);
+    const stage = toSittingKey(1n);
     const sitting = { child, stage };
     const checkpoint = (k: number) =>
       Effect.gen(function* read() {
@@ -3098,7 +3099,7 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
     const answerMember = (item: string) =>
       Effect.gen(function* answered() {
         const outcome = yield* calls.answer(
-          { ...sitting, given: BrowserReading(began), item, next: [] },
+          { ...sitting, given: toBrowserReading(began), item, next: [] },
           { kind: "posted", values: stringResponse(controlTexts.long) },
         );
         assert.strictEqual(outcome.kind, "accepted", `${c.name}: the answer of ${item}`);
@@ -3137,7 +3138,7 @@ const enteredSitting = (name: string, child: string) =>
   Effect.gen(function* enter() {
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
-    const sitting = { child, stage: SittingKey(1n) };
+    const sitting = { child, stage: toSittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
       params: { ...sitting, package: PACKAGE, path: UNTIMED_TEST, seed: DECISION },
@@ -3335,7 +3336,7 @@ const holdWindow = (c: WindowCase, child: string, note: (situation: WindowSituat
     const at = (reading: bigint) =>
       db.workload.beaconAt.once({
         facts: {},
-        params: { ...sitting, now: Reading(began + reading) },
+        params: { ...sitting, now: toReading(began + reading) },
       });
 
     if (want.kind === "readings") {
@@ -3687,10 +3688,10 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
     ) =>
       Effect.gen(function* walk() {
         const order = shuffledOrderOf(seed);
-        const sitting = { child: learner, stage: SittingKey(1n) };
+        const sitting = { child: learner, stage: toSittingKey(1n) };
         const taken = yield* db.workload.takeSitting.once({
           facts: {},
-          params: { ...sitting, package: PACKAGE, path: SHUFFLED_TEST, seed: DecisionSeed(seed) },
+          params: { ...sitting, package: PACKAGE, path: SHUFFLED_TEST, seed: toDecisionSeed(seed) },
         });
         assert.strictEqual(taken.kind, "accepted", `${seed}: the sitting, as the take writes it`);
 
@@ -3791,10 +3792,10 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
       learner: string,
     ) =>
       Effect.gen(function* start() {
-        const sitting = { child: learner, stage: SittingKey(1n) };
+        const sitting = { child: learner, stage: toSittingKey(1n) };
         const taken = yield* db.workload.takeSitting.once({
           facts: {},
-          params: { ...sitting, package: PACKAGE, path: test, seed: DecisionSeed(seed) },
+          params: { ...sitting, package: PACKAGE, path: test, seed: toDecisionSeed(seed) },
         });
         assert.strictEqual(taken.kind, "accepted", `${test} ${seed}: the take`);
 
@@ -3979,7 +3980,7 @@ const holdBeacons = (run: BeaconRun, child: string, note: (situation: BeaconSitu
       const before = windowsOfReadings(sent.filter((other) => other !== reading)).length;
       const beaconed = yield* db.workload.beaconAt.once({
         facts: {},
-        params: { ...sitting, now: Reading(reading) },
+        params: { ...sitting, now: toReading(reading) },
       });
       assert.include(["accepted", "unchanged"], beaconed.kind, `the beacon at ${String(reading)}`);
       if (windowsOfReadings(sent).length < before) {
@@ -4081,7 +4082,7 @@ const holdGuardedTake = (
   Effect.gen(function* hold() {
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
-    const take = (stage: ReturnType<typeof SittingKey>) =>
+    const take = (stage: SittingKeyValue) =>
       db.workload.takeGuarded.once({
         facts: {},
         params: { child, package: PACKAGE, path: UNTIMED_TEST, seed: DECISION, stage },
@@ -4091,7 +4092,7 @@ const holdGuardedTake = (
       (rows) => Arr.fromIterable(rows).map(({ path }) => path),
     );
 
-    const first = yield* take(SittingKey(1n));
+    const first = yield* take(toSittingKey(1n));
     assert.strictEqual(first.kind, "accepted", `${c.name}: the first take`);
 
     const taken = yield* sessions;
@@ -4100,7 +4101,7 @@ const holdGuardedTake = (
     note("a first take: an item session per member");
 
     if (c.again) {
-      const again = yield* take(SittingKey(2n));
+      const again = yield* take(toSittingKey(2n));
       assert.strictEqual(again.kind, "unchanged", `${c.name}: the second take, guarded`);
       assert.deepStrictEqual<unknown>(yield* sessions, taken, `${c.name}: no item session added`);
       note("a take again: the child's unended sitting guards it, and it writes nothing");

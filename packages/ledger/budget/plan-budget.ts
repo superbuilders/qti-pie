@@ -69,12 +69,12 @@ import { measureActions } from "@qti-pie/plan-budget/run-actions.ts";
 import { textValue } from "@qti-pie/processing/value.ts";
 import { Array as Arr, Config, Effect, Layer, Option, Schema } from "effect";
 import { Client } from "pg";
-import { DecisionSeed, SittingKey } from "#ledger/keys.ts";
+import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
 import { answerItem } from "#ledger/grading/answer.ts";
 import { programsOf } from "#ledger/grading/programs.ts";
 import { submitSitting } from "#ledger/grading/submit.ts";
 import { rowsOf } from "#ledger/value-cells.ts";
-import { BrowserReading } from "#ledger/sittings.ts";
+import { toBrowserReading } from "#ledger/sittings.ts";
 import { resultMigrations } from "#ledger/test/result-database.ts";
 import type { ResultSuite } from "#ledger/test/result-level.ts";
 
@@ -124,7 +124,7 @@ const actionBarMs = 100;
 /**
  * The decision every seeded sitting is taken under: the seed its members' processing draws from.
  */
-const DECISION = DecisionSeed("7d3c2a4e-58b1-4f6a-9c0d-2b8e5f1a6c34");
+const DECISION = toDecisionSeed("7d3c2a4e-58b1-4f6a-9c0d-2b8e5f1a6c34");
 
 const layerOf = Effect.gen(function* layerOfSuite() {
   const connectionOf = yield* loginConnection;
@@ -142,7 +142,7 @@ const openDb = () => Db.open(suite.roles.result_runner, {});
 
 type SuiteDb = Effect.Success<ReturnType<typeof openDb>>;
 
-const sittingOf = (child: string) => ({ child, stage: SittingKey(1n) });
+const sittingOf = (child: string) => ({ child, stage: toSittingKey(1n) });
 
 /**
  * The package's documents, written once where the publish reads them and the grade's programs
@@ -208,7 +208,7 @@ const save = (db: SuiteDb, child: string, item: string, value: string) =>
       "saveTestItem",
       db.workload.saveTestItem.once({
         facts: {},
-        params: { ...sittingOf(child), given: BrowserReading(1n), item, ...given },
+        params: { ...sittingOf(child), given: toBrowserReading(1n), item, ...given },
       }),
     ),
   );
@@ -235,7 +235,7 @@ const gradedAnswer = (
         write: (params) =>
           db.workload.answerGraded.once({
             facts: {},
-            params: { ...sittingOf(child), ...params, given: BrowserReading(1n), item, next },
+            params: { ...sittingOf(child), ...params, given: toBrowserReading(1n), item, next },
           }),
       },
       choice(value),

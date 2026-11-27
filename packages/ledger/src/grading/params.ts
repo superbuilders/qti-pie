@@ -13,6 +13,7 @@ import { Sha256 } from "@bjornpagen/grizzle";
 import { Effect, Schema } from "effect";
 import { CompletionStatus } from "#ledger/ledger.ts";
 import type { QtiSingle } from "#ledger/scalars.ts";
+import { builtInStatus } from "#ledger/grading/sitting-input.ts";
 import { rowsOf } from "#ledger/value-cells.ts";
 import type { CellRows } from "#ledger/value-cells.ts";
 
@@ -143,7 +144,12 @@ export const gradeParamsOf = Effect.fnUntraced(function* gradeParamsOf(
     ),
   );
   const outcomes = yield* Effect.all(
-    done.map(({ path, result }) => Effect.map(rowsOf(result.outcomes), (rows) => ({ path, rows }))),
+    done.map(({ path, result }) =>
+      Effect.map(
+        rowsOf(new Map([...result.outcomes].filter(([variable]) => variable !== builtInStatus))),
+        (rows) => ({ path, rows }),
+      ),
+    ),
   );
   const marks = yield* Effect.all(
     done

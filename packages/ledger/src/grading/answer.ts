@@ -96,7 +96,7 @@ export const answerInputOf = Effect.fnUntraced(function* answerInputOf<E, R>(
         ? {
             at: { microseconds: attempt.at },
             kind: "processed",
-            outcomes: outcomesOf(item, values),
+            outcomes: outcomesOf(item, values, attempt.processed),
           }
         : { kind: "none" },
   });

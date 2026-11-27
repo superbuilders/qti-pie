@@ -18,6 +18,7 @@
  *
  * @module
  */
+import type { SittingKeyValue } from "#ledger/keys.ts";
 import { gradeAnswer, gradeSitting, processingSeed, proofOf } from "@qti-pie/processing";
 import type { CarriedMember, ClosingMember, MemberRef, SittingInput } from "@qti-pie/processing";
 import type { Value } from "@qti-pie/processing/value.ts";
@@ -35,7 +36,6 @@ import {
   takeOf,
 } from "#ledger/grading/sitting-input.ts";
 import type { PendingRows, Programs, SubmitRows } from "#ledger/grading/sitting-input.ts";
-import type { SittingKey } from "#ledger/keys.ts";
 import { rowsOf, valuesOf } from "#ledger/value-cells.ts";
 import type { CellRows, ValueRows } from "#ledger/value-cells.ts";
 
@@ -48,6 +48,7 @@ export interface CompletionRows extends Pick<
 > {
   readonly carried: readonly (ValueRows & {
     readonly at: bigint;
+    readonly processed: Option.Option<{ readonly completionStatus: string }>;
     readonly count: readonly { readonly count: bigint }[];
     readonly path: string;
   })[];
@@ -85,7 +86,7 @@ export interface CompletionParams extends Pick<
   | "outcomeSingles"
   | "processed"
 > {
-  readonly run: readonly { readonly stage: ReturnType<typeof SittingKey> }[];
+  readonly run: readonly { readonly stage: SittingKeyValue }[];
   readonly runFields: CellRows["fields"];
   readonly runMultiples: CellRows["multiples"];
   readonly runOrdereds: CellRows["ordereds"];
@@ -159,7 +160,7 @@ const sameDigest = (path: string, digest: { readonly sha256: string }, stored: U
 const completionParamsOf = Effect.fnUntraced(function* completionParamsOf(
   attempts: readonly GradedAttempt[],
   run: Option.Option<{
-    readonly stage: ReturnType<typeof SittingKey>;
+    readonly stage: SittingKeyValue;
     readonly test: ReadonlyMap<string, Value>;
   }>,
 ) {
@@ -299,7 +300,7 @@ export const completionOf = Effect.fnUntraced(function* completionOf<E, R>(
               1_000_000,
             item,
             numAttempts: each.count[0]?.count ?? 0n,
-            outcomes: outcomesOf(item, values),
+            outcomes: outcomesOf(item, values, each.processed),
             ref: { identifier: member.item, occurrence: 1n },
             responses: new Map(
               [...values].filter(

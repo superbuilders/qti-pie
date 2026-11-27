@@ -9,8 +9,8 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
 import { QtiLom } from "@qti-pie/pantry/qti/lom.ts";
 import { Duration, Effect, Formatter, Option, Result } from "effect";
-import { ReplyScore } from "#ledger/evaluations.ts";
-import { SittingKey } from "#ledger/keys.ts";
+import { toReplyScore } from "#ledger/evaluations.ts";
+import { toSittingKey } from "#ledger/keys.ts";
 import { ledgerOf } from "#ledger/ledger.ts";
 import type { GraderVersion } from "#ledger/registry/contract.ts";
 import { registryOf } from "#ledger/registry/levels.ts";
@@ -70,7 +70,7 @@ const application = {
   operator: 7n,
   package: "registry",
   path: "items/essay.xml",
-  stage: SittingKey(0n),
+  stage: toSittingKey(0n),
 } as const;
 
 /**
@@ -137,7 +137,7 @@ const holdRow = (row: Row, note: (situation: Situation) => void) => {
         class: row.class,
         grader: grader.version,
         request: emptyDigest,
-        score: ReplyScore(1),
+        score: toReplyScore(1),
       }),
     );
     assert.strictEqual(
@@ -172,7 +172,7 @@ const holdRow = (row: Row, note: (situation: Situation) => void) => {
     class: grader.class,
     grader: grader.version,
     request: emptyDigest,
-    score: ReplyScore(row.score),
+    score: toReplyScore(row.score),
   });
   assert.strictEqual(Result.isSuccess(reply), expected, `a reply's score ${String(row.score)}`);
 };

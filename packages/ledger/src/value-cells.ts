@@ -42,7 +42,7 @@ import type {
   ValueType,
 } from "@qti-pie/processing/value.ts";
 import { Effect, Match } from "effect";
-import { QtiInteger } from "#ledger/scalars.ts";
+import { toQtiInteger } from "#ledger/scalars.ts";
 import type { QtiSingle } from "#ledger/scalars.ts";
 
 /**
@@ -97,12 +97,12 @@ const cellOfScalar: CellWriters = {
   duration: (value) => ({ tag: "duration", value }),
   float: (value) => ({ tag: "float", value }),
   identifier: (value) => ({ tag: "identifier", value }),
-  integer: (value) => ({ tag: "integer", value: QtiInteger(value) }),
+  integer: (value) => ({ tag: "integer", value: toQtiInteger(value) }),
   pair: ({ first, second }) =>
     compareCodePoints(first, second) <= 0
       ? { greatest: second, least: first, tag: "pair" }
       : { greatest: first, least: second, tag: "pair" },
-  point: ({ x, y }) => ({ tag: "point", x: QtiInteger(x), y: QtiInteger(y) }),
+  point: ({ x, y }) => ({ tag: "point", x: toQtiInteger(x), y: toQtiInteger(y) }),
   string: (value) => ({ tag: "string", value }),
   uri: (value) => ({ tag: "uri", value }),
 };
@@ -279,7 +279,6 @@ const fieldSingleOf = (cell: QtiSingle): Effect.Effect<CellSingle> =>
       boolean: (it) => singleOf("boolean", it),
       directedPair: (it) => singleOf("directedPair", it),
       duration: (it) => singleOf("duration", it),
-      file: (it) => misdeclared("record field", it),
       float: (it) => singleOf("float", it),
       identifier: (it) => singleOf("identifier", it),
       integer: (it) => singleOf("integer", it),
@@ -335,7 +334,6 @@ export const identityOf = (cell: QtiSingle): string =>
         boolean: ({ tag, value }) => [tag, value],
         directedPair: ({ source, tag, target }) => [tag, source, target],
         duration: ({ tag, value }) => [tag, doubleImage(value)],
-        file: ({ digest, name, tag, type }) => [tag, [...digest], name, type],
         float: ({ tag, value }) => [tag, doubleImage(value)],
         identifier: ({ tag, value }) => [tag, value],
         integer: ({ tag, value }) => [tag, String(value)],

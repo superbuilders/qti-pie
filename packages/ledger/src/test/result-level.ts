@@ -48,7 +48,7 @@ import {
 } from "#ledger/grading/writes.ts";
 import { LearnerId, SittingKey } from "#ledger/keys.ts";
 import { ledgerOf, sessionWrites } from "#ledger/ledger.ts";
-import { Moment } from "#ledger/sittings.ts";
+import { microsKey, Moment, readingKey } from "#ledger/sittings.ts";
 import type { GraderVersion } from "#ledger/registry/contract.ts";
 import { registryOf } from "#ledger/registry/levels.ts";
 import { customOperators } from "#ledger/registry/operators.ts";
@@ -185,7 +185,11 @@ const firstBudget = ChangeSet.empty(ResultLevel).insert(
       .find({
         child,
         k: 0n,
-        remaining: Type.cast(r.param("remaining", pg.numeric(20, 0)), TestBudget.fields.remaining),
+        remaining: Type.cast(
+          r.param("remaining", pg.numeric(20, 0)),
+          TestBudget.fields.remaining,
+          microsKey,
+        ),
         stage,
       });
   }),
@@ -643,9 +647,11 @@ export const ResultSuite = login(ResultLevel, "result_suite", [Suite], {
       applicationsOf,
       attemptsOf,
       beaconAt: sittingPrograms.beaconTest.bind({ sittings: namedSitting }),
-      beaconTest: clocked(sittingPrograms.beaconTest.bind({ sittings: namedSitting }), {
-        now: "micros",
-      }),
+      beaconTest: clocked(
+        sittingPrograms.beaconTest.bind({ sittings: namedSitting }),
+        { now: "micros" },
+        { now: readingKey },
+      ),
       budgetsOf,
       completionsOf,
       creditsOf,
@@ -667,6 +673,7 @@ export const ResultSuite = login(ResultLevel, "result_suite", [Suite], {
           sittings: namedSitting,
         }),
         { now: "micros" },
+        { now: readingKey },
       ),
       placesOf,
       presentItem: sittingPrograms.presentItem.bind({ sittings: namedSitting }),

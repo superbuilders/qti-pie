@@ -1,4 +1,0 @@
-{
-  "extends": "../../tsconfig.json",
-  "include": ["src", "scripts", "grizzle.config.ts", "vite.config.ts"]
-}

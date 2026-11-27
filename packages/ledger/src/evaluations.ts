@@ -1,4 +1,5 @@
-import { closed, contract, Logic, pg, str } from "@bjornpagen/grizzle";
+import { closed, contract, Logic, mintOf, pg, str } from "@bjornpagen/grizzle";
+import type { Marked } from "@bjornpagen/grizzle";
 import { named } from "#ledger/laws.ts";
 
 /**
@@ -22,9 +23,22 @@ export const Feedback = named("Nonempty text", str.regex("^.+$", "su"));
  * custom-operators.md §5.3: "A reply outside that range is a decline, never clamped"). NaN is no
  * score: PostgreSQL orders it above every number, so it is no float below infinity.
  */
+const replyScoreKey = Symbol("ReplyScore");
+
 export const ReplyScore = named(
   "Reply score",
-  contract("ReplyScore", pg["double precision"], (score) =>
-    Logic.and(Logic.ge(score, 0), Logic.lt(score, Number.POSITIVE_INFINITY)),
+  contract<typeof replyScoreKey>()("ReplyScore", pg["double precision"], (score) =>
+    Logic.and([Logic.ge(score, 0), Logic.lt(score, Number.POSITIVE_INFINITY)]),
   ),
 );
+
+/**
+ * A reply's score as the evaluator records it: the model's score, which its class's contract
+ * admitted.
+ */
+export const toReplyScore = mintOf(replyScoreKey);
+
+/**
+ * A reply's score as a value: a number minted under its contract.
+ */
+export type ReplyScoreValue = Marked<number, typeof replyScoreKey>;

@@ -69,6 +69,8 @@ export const refusalCodes = [
   "operand-type",
   "unknown-identifier",
   "unknown-operator",
+  "template-location",
+  "unknown-template",
 ] as const satisfies readonly RefusalCode[];
 
 /**
@@ -602,7 +604,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * foreign key carrying the tag.
    */
   const tagged = (row: { readonly value: Parameters<typeof QtiValue.tag>[0] }) => ({
-    baseType: generated(closedId(BaseType), QtiValue.tag(row.value)),
+    baseType: generated(closedId(BaseType, { except: ["file"] }), QtiValue.tag(row.value)),
   });
 
   /**
@@ -1113,7 +1115,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
   const recordedOf = (cardinality: CardinalityName) =>
     on(
       select(ItemVariable, (i) =>
-        i.and(i.eq(i.cardinality, cardinality), i.in(i.declarationKind, recorded)),
+        i.and([i.eq(i.cardinality, cardinality), i.in(i.declarationKind, recorded)]),
       ),
       "package",
       "path",

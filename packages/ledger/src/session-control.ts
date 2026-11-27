@@ -36,7 +36,7 @@
  *
  * @module
  */
-import type { Facts, Term } from "@bjornpagen/grizzle";
+import type { Facts, Term, DomainOf } from "@bjornpagen/grizzle";
 import { check, contained, derived, Num, on, pg, query, Type, v } from "@bjornpagen/grizzle";
 import type { deliveryOf, LedgerLevel } from "#ledger/delivery.ts";
 import type { SittingKey } from "#ledger/keys.ts";
@@ -228,7 +228,7 @@ type TextTerm = Term<string, unknown, unknown, "text", unknown, Facts, unknown>;
  * A sitting's stage as a parent row carries it.
  */
 type SittingKeyTerm = Term<
-  ReturnType<typeof SittingKey>,
+  DomainOf<typeof SittingKey>,
   unknown,
   unknown,
   "bigint",

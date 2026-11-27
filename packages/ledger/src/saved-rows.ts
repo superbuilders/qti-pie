@@ -12,7 +12,7 @@
  *
  * @module
  */
-import type { Facts, InstantDomain, Term } from "@bjornpagen/grizzle";
+import type { Facts, InstantDomain, Term, DomainOf } from "@bjornpagen/grizzle";
 import { query, v } from "@bjornpagen/grizzle";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 import { latestSavesOf } from "#ledger/sitting-queries.ts";
@@ -27,7 +27,7 @@ type TextTerm = Term<string, unknown, unknown, "text", unknown, Facts, unknown>;
  * A sitting's stage as a parent row carries it.
  */
 type SittingKeyTerm = Term<
-  ReturnType<typeof SittingKey>,
+  DomainOf<typeof SittingKey>,
   unknown,
   unknown,
   "bigint",

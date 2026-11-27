@@ -8,17 +8,19 @@
  *
  * @module
  */
+import type { SittingKeyValue } from "#ledger/keys.ts";
+import type { BrowserReadingValue } from "#ledger/sittings.ts";
+import type { ReplyScoreValue } from "#ledger/evaluations.ts";
 import type { Sha256 } from "@bjornpagen/grizzle";
 import { Db } from "@bjornpagen/grizzle/runtime";
 import { Array as Arr, Effect, Option, Schema } from "effect";
 import { answerItem } from "#ledger/grading/answer.ts";
-import type { DeclineReason, ReplyScore } from "#ledger/evaluations.ts";
+import type { DeclineReason } from "#ledger/evaluations.ts";
 import { completeSitting } from "#ledger/grading/completion.ts";
 import type { Posted } from "#ledger/grading/answer.ts";
 import { programsOf } from "#ledger/grading/programs.ts";
 import { submitSitting } from "#ledger/grading/submit.ts";
-import type { BrowserReading, EndedBy } from "#ledger/sittings.ts";
-import type { SittingKey } from "#ledger/keys.ts";
+import type { EndedBy } from "#ledger/sittings.ts";
 import { SuiteLogin } from "#ledger/test/result-suite.ts";
 
 /**
@@ -45,7 +47,7 @@ interface Application {
   readonly operator: bigint;
   readonly package: string;
   readonly path: string;
-  readonly stage: ReturnType<typeof SittingKey>;
+  readonly stage: SittingKeyValue;
 }
 
 /**
@@ -61,7 +63,7 @@ export interface EvaluationRows {
   readonly replies: readonly (Application & {
     readonly grader: string;
     readonly request: Sha256;
-    readonly score: ReturnType<typeof ReplyScore>;
+    readonly score: ReplyScoreValue;
   })[];
 }
 
@@ -70,7 +72,7 @@ export interface EvaluationRows {
  */
 export interface SittingCall {
   readonly child: string;
-  readonly stage: ReturnType<typeof SittingKey>;
+  readonly stage: SittingKeyValue;
 }
 
 /**
@@ -101,7 +103,7 @@ export const gradedCallsOf = (sources: ReadonlyMap<string, string>) =>
      */
     const answer = (
       call: SittingCall & {
-        readonly given: ReturnType<typeof BrowserReading>;
+        readonly given: BrowserReadingValue;
         readonly item: string;
         readonly next: readonly { readonly item: string }[];
       },

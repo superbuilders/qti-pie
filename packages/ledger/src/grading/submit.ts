@@ -6,6 +6,7 @@
  *
  * @module
  */
+import type { SittingKeyValue } from "#ledger/keys.ts";
 import type { Sha256 } from "@bjornpagen/grizzle";
 import { gradeSitting, proofOf } from "@qti-pie/processing";
 import type { Graded, MemberGrade, SittingGrade, SittingInput } from "@qti-pie/processing";
@@ -15,7 +16,6 @@ import type { GradeParams } from "#ledger/grading/params.ts";
 import { gradedWrite } from "#ledger/grading/shell.ts";
 import type { CallFailure } from "#ledger/grading/shell.ts";
 import { sittingInputOf } from "#ledger/grading/sitting-input.ts";
-import type { SittingKey } from "#ledger/keys.ts";
 import type { Programs, SubmitRows } from "#ledger/grading/sitting-input.ts";
 import { rowsOf } from "#ledger/value-cells.ts";
 import type { CellRows } from "#ledger/value-cells.ts";
@@ -30,7 +30,7 @@ export interface SubmitParams extends GradeParams {
   readonly endDurations: SubmitRows["durations"];
   readonly endPending: readonly { readonly at: bigint; readonly path: string }[];
   readonly endRead: readonly { readonly inputDigest: Sha256; readonly readAt: bigint }[];
-  readonly run: readonly { readonly stage: ReturnType<typeof SittingKey> }[];
+  readonly run: readonly { readonly stage: SittingKeyValue }[];
   readonly runFields: CellRows["fields"];
   readonly runMultiples: CellRows["multiples"];
   readonly runOrdereds: CellRows["ordereds"];

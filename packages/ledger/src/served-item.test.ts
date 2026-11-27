@@ -359,12 +359,20 @@ describe("an attempt's and a save's rows are read as the item declares them", ()
   it.effect("the record after an attempt, its marks and a save's responses", () =>
     Effect.gen(function* readBack() {
       const item = yield* compiled;
-      const chose = { count: 1n, value: { tag: "identifier", value: "c1" }, variable: "RESPONSE" };
+      const chose = {
+        count: 1n,
+        value: { tag: "identifier", value: "c1" } as const,
+        variable: "RESPONSE",
+      };
       const after = yield* recordAfterOf(revealed, item, {
         completionStatus: "completed",
         multiple: [
           chose,
-          { count: 1n, value: { tag: "identifier", value: "model" }, variable: "FEEDBACK" },
+          {
+            count: 1n,
+            value: { tag: "identifier", value: "model" } as const,
+            variable: "FEEDBACK",
+          },
         ],
         ordered: [],
         record: [],
