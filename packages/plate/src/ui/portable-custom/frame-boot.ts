@@ -187,9 +187,11 @@ interface Loading {
 
 /**
  * An echo the frame posted for: the viewport's height it was observed at, the height posted
- * before it, and the root's block size it observed there, unrounded.
+ * before it, and that height as measured there, which a zoom puts within half a host pixel of the
+ * post (`measured`); and the root's block size it observed there, unrounded.
  */
 interface Echoed {
+  readonly at: number;
   readonly content: number;
   readonly viewport: number;
 }
@@ -200,15 +202,28 @@ interface Echoed {
  * two, and samples the second; it has posted the fixed point of the line through that and the
  * estimate's own echo, and samples the estimate's; it has followed a change by the slope its
  * content measured, posting the viewport plus a change at a fixed viewport or a dropped echo a
- * signal posted, and samples the change;
- * or it has stopped, at a height that fits or at its content's own (`postHeight`).
+ * signal posted, and samples the change; it has posted one quantum below its stop, to see whether
+ * the kept slope still holds after a change at a fixed viewport, and samples the change; or it has
+ * stopped, at a height that fits or at its content's own
+ * (`postHeight`).
  */
 type Fit =
   | { readonly sample: Echoed; readonly stage: "estimated" }
   | { readonly sample: Echoed; readonly slope: number; readonly stage: "followed" }
+  | { readonly sample: Echoed; readonly slope: number; readonly stage: "probed" }
   | { readonly sample: Echoed; readonly stage: "refitted" }
   | { readonly sample: Echoed; readonly stage: "sampled" }
   | { readonly stage: "stopped" };
+
+/**
+ * Where the frame's viewport last stood: its height as measured (`measured`), and the post it
+ * stood at, none where it stood at none, before the first post or after a change of the frame's
+ * width.
+ */
+interface Stood {
+  readonly at: number;
+  readonly post: number | undefined;
+}
 
 /**
  * What the frame keeps of the heights it posts: the last, none before its first; whether the
@@ -218,12 +233,14 @@ type Fit =
  * content signal to post, none where there is none to post; whether a content signal has come
  * since the last post; the slope of its content in the viewport's height that its last line
  * measured, kept until the frame's width changes or its content is found off it, none before;
- * whether the chain started because a post's echo was off that slope; and whether a signal has
- * posted a dropped echo since the last post that was no echo's.
+ * whether the chain started because a post's echo was off that slope; whether a signal has posted
+ * a dropped echo since the last post that was no echo's; where the viewport last stood (`Stood`);
+ * and whether a change was seen while a post was on its way.
  */
 interface Followed {
   atPosted: boolean;
   block: number | undefined;
+  deferred: Box | undefined;
   dropped: Echoed | undefined;
   fit: Fit | undefined;
   inline: number | undefined;
@@ -232,6 +249,16 @@ interface Followed {
   signalled: boolean;
   slope: number | undefined;
   spent: boolean;
+  stood: Stood;
+  unseen: boolean;
+}
+
+/**
+ * A box the root's observation reported: its block size and its inline size, in CSS pixels.
+ */
+interface Box {
+  readonly blockSize: number;
+  readonly inlineSize: number;
 }
 
 /**
@@ -286,6 +313,65 @@ export const bootFrame = (): void => {
    * `long`, a 32-bit signed integer.
    */
   const longestTimerMs = 2_147_483_647;
+  /**
+   * Chrome's layout unit, 1/64 CSS px, the finest length its layout and its media queries tell
+   * apart (`LayoutUnit` in Blink).
+   */
+  const layoutUnit = 1 / 64;
+  /**
+   * Chrome's largest layout length, 33,554,432 px, which a frame that grew without end reached.
+   */
+  const layoutLimit = 33_554_432;
+  /**
+   * The properties whose transition moves no box: by their specifications they affect neither
+   * layout nor scrollable overflow, so a box observed while only such transitions run is judged at
+   * once (`transitions`). Opacity and every colour property paint only; box and text shadows "do
+   * not affect layout" and "do not trigger scrolling or increase the size of the scrollable area";
+   * an outline takes up no space and is ink overflow, never scrollable overflow. `filter` and
+   * `backdrop-filter` are not among them: a value other than `none` makes the element a containing
+   * block for its absolutely and fixed positioned descendants, which moves them; nor is
+   * `visibility`, whose `collapse` removes table rows and columns and flex items from layout; nor
+   * `transform`, `translate`, `rotate` and `scale`, which change scrollable overflow; nor `all`, a
+   * custom property, or one unknown.
+   *
+   * @see https://drafts.csswg.org/css-color-4/#transparency
+   * @see https://drafts.csswg.org/css-backgrounds-3/#box-shadow
+   * @see https://drafts.csswg.org/css-text-decor-3/#text-shadow-property
+   * @see https://drafts.csswg.org/css-ui-4/#outline-props
+   * @see https://drafts.csswg.org/css-overflow-3/#ink
+   * @see https://drafts.fxtf.org/filter-effects-1/#FilterProperty
+   * @see https://drafts.csswg.org/css-display-3/#visibility
+   * @see https://drafts.csswg.org/css-overflow-3/#scrollable
+   */
+  const paintOnly: ReadonlySet<string> = new Set([
+    "accent-color",
+    "background-color",
+    "border-block-end-color",
+    "border-block-start-color",
+    "border-bottom-color",
+    "border-inline-end-color",
+    "border-inline-start-color",
+    "border-left-color",
+    "border-right-color",
+    "border-top-color",
+    "box-shadow",
+    "caret-color",
+    "color",
+    "column-rule-color",
+    "fill",
+    "flood-color",
+    "lighting-color",
+    "opacity",
+    "outline-color",
+    "outline-offset",
+    "outline-style",
+    "outline-width",
+    "stop-color",
+    "stroke",
+    "text-decoration-color",
+    "text-emphasis-color",
+    "text-shadow",
+  ]);
   /**
    * The page's own stylesheet, its pins, the document's first as the boot runs: no PCI has written
    * anything yet. None in a document that holds no stylesheet.
@@ -922,6 +1008,72 @@ export const bootFrame = (): void => {
   }
 
   /**
+   * Measure the frame's resolution, its zoom times its device's pixel ratio, by halving the range
+   * of `min-resolution` queries it matches, from nothing to 64 dppx, down to 1/64 dppx.
+   *
+   * @returns The resolution, in dots per CSS pixel, to within 1/64.
+   */
+  const resolution = (): number => {
+    let low = 0;
+    let high = 64;
+
+    while (high - low > layoutUnit) {
+      const middle = (low + high) / 2;
+
+      if (matchMedia(`(min-resolution: ${String(middle)}dppx)`).matches) {
+        low = middle;
+      } else {
+        high = middle;
+      }
+    }
+
+    return Math.max(low, layoutUnit);
+  };
+
+  /**
+   * The least step of a post that moves the viewport: a whole pixel where the resolution, the zoom
+   * times the device's pixel ratio, is 1 or more, so the zoom is 1 or more where the ratio is 1;
+   * or, where it is below 1, the pixels one host pixel takes, `1 / resolution` rounded up, since
+   * two posts less than a host pixel apart can share a viewport of whole host pixels (48 viewports
+   * for 60 posts a pixel apart at a zoom of 0.8). A zoom below 1 on a device ratio above 1 reaches
+   * the frame as their product only, which the step cannot see past.
+   *
+   * @returns The step, in CSS pixels.
+   * @see https://drafts.csswg.org/mediaqueries-4/#resolution
+   */
+  const quantum = (): number =>
+    matchMedia("(min-resolution: 1dppx)").matches ? 1 : Math.ceil(1 / resolution());
+
+  /**
+   * Measure the viewport's height, by halving the range of `min-height` queries it matches, from
+   * nothing to Chrome's layout limit, 33,554,432 px, down to its layout unit, 1/64 px, the finest
+   * length a media query tells apart: the greatest height it matches, less that unit, since a range
+   * query matches a viewport within 1/64 px on the near side of it.
+   *
+   * @returns The height, in CSS pixels, to within 1/64 px below it.
+   * @source Chrome 158, measured through a frame (`car-i7/probe/mq-epsilon.mjs` in the lane's
+   *   directory): a viewport of 300 px matches `(min-height: 300.015625px)` and `(max-height:
+   *   299.984375px)`, and `(height: Xpx)` within 1/64 px either side, on device ratios of 1, 1.25
+   *   and 2.
+   * @see https://drafts.csswg.org/mediaqueries-4/#height
+   */
+  const measured = (): number => {
+    let low = 0;
+    let high = layoutLimit;
+
+    while (high - low > layoutUnit) {
+      const middle = (low + high) / 2;
+
+      if (matchMedia(`(min-height: ${String(middle)}px)`).matches) {
+        low = middle;
+      } else {
+        high = middle;
+      }
+    }
+
+    return low - layoutUnit;
+  };
+  /**
    * The height the frame last posted, none before its first; whether the viewport stood at that
    * height when the frame last looked, at its last observation or in a timer after its last
    * `resize`; the root's inline size at the last observation; and the echoes since the last post
@@ -930,6 +1082,7 @@ export const bootFrame = (): void => {
   const height: Followed = {
     atPosted: false,
     block: undefined,
+    deferred: undefined,
     dropped: undefined,
     fit: undefined,
     inline: undefined,
@@ -938,18 +1091,50 @@ export const bootFrame = (): void => {
     signalled: false,
     slope: undefined,
     spent: false,
+    stood: { at: measured(), post: undefined },
+    unseen: false,
   };
 
   /**
-   * Tell whether the frame's viewport is a given height now, by the `height` media feature, the
-   * viewport's own, its scroll bar included.
+   * Tell whether the frame's viewport stands at a height posted, by the `height` media feature, the
+   * viewport's own, its scroll bar included: whether it has moved from where it last stood, as
+   * measured, toward the post, since a post moves the viewport only toward it; or, where the post
+   * lies within a quantum of the post it stood at (`quantum`), or is that post, it stands there
+   * already, since such a post may move the viewport not at all. A frame's viewport stands at a
+   * post only within its snap, the viewport whole device pixels of a host that may zoom the frame's
+   * element: a post of 321 is a viewport of 321.6 on a device ratio of 1.25, and of 321.6 at a zoom
+   * of 1.25 on a ratio of 2; the snap reaches 0.83 px on a ratio of 1.1, 1.33 px at a zoom of 0.9
+   * on 1.25, and 1.77 px on a ratio of 0.8, always the same way for a post as for the next
+   * (`car-i7/probe/zoom-measure2.mjs`, Chrome's own device scale factor; Playwright's emulated one
+   * reaches no frame of an origin of its own, and had shown half a host pixel). The frame cannot
+   * tell the host's zoom from the device's ratio, since its `devicePixelRatio` and `resolution`
+   * carry their product and `visualViewport` and `innerHeight` round the height to whole pixels; so
+   * no tolerance is taken from them: the snap never moves a viewport against its post. `(height:
+   * 239px)` never matched a viewport of 239.2 at a zoom of 1.25, no echo came, and `V + c` grew
+   * without end, 131,562 px in 9 s (COLD i7); a window of half a pixel about the post missed the
+   * viewports of a probe and of its return on a device ratio of 2 at a zoom of 1.25, 0.6 px off,
+   * and the frame waited for good. A move is told apart from none past the 1/64 px a range query
+   * matches beyond its value (`measured`): a probe found a viewport that had not moved at its own
+   * post, and each probe's echo probed again, from 326 down past 0 in 9 s.
    *
-   * @param pixels The height, in CSS pixels.
-   * @returns Whether it is.
+   * @param pixels The height posted, in CSS pixels.
+   * @returns Whether it stands there.
    * @see https://drafts.csswg.org/mediaqueries-4/#height
+   * @see https://drafts.csswg.org/mediaqueries-4/#mq-range-context
    */
-  const viewportAt = (pixels: number): boolean =>
-    matchMedia(`(height: ${String(pixels)}px)`).matches;
+  const viewportAt = (pixels: number): boolean => {
+    const { stood } = height;
+    const from = stood.post ?? stood.at;
+
+    return (
+      Math.abs(pixels - from) < quantum() ||
+      matchMedia(
+        pixels > from
+          ? `(min-height: ${String(stood.at + 2 * layoutUnit)}px)`
+          : `(max-height: ${String(stood.at - 2 * layoutUnit)}px)`,
+      ).matches
+    );
+  };
 
   /**
    * Post a height, and note it as the last posted, with the viewport where it stands now and no
@@ -965,14 +1150,28 @@ export const bootFrame = (): void => {
   };
 
   /**
-   * Take a content signal, a sign that the document's content changed, and note it: where the
-   * frame dropped an echo that may hold a change of its own, post that echo's height, once until
-   * the next post that is no echo's, its echo checked against the kept slope where one is kept and
-   * the chain did not start off it (`postHeight`). A signal decides no echo: a PCI that writes the
-   * document every frame would leave none.
+   * Note a mutation of the document, a content signal that comes before the observation of the
+   * layout it changes, in the microtask after the script that mutated: it posts no dropped echo,
+   * since the change it signals is observed itself, after it; it only marks that a signal came
+   * since the last post, so a drop that observation makes is posted at once (`held`). A mutation
+   * that posted a dropped echo posted a stale one: under a change made every 400 ms beside two
+   * full-height panels, each toggle's mutation posted the panels' overflow, the frame doubling at
+   * each, to Chrome's 33,554,432 px limit in 9 s (COLD i6).
+   */
+  const noted = (): void => {
+    height.signalled = true;
+  };
+
+  /**
+   * Take a content event, an element's `load` or `error`, a transition's or an animation's end, or
+   * a font face loaded, each of which comes after the observation of the layout it reports, and
+   * note it: where the frame dropped an echo that may hold a change of its own, post that echo's
+   * height, once until the next post that is no echo's, its echo checked against the kept slope
+   * where one is kept and the chain did not start off it (`postHeight`). A signal decides no echo:
+   * a PCI that writes the document every frame would leave none.
    */
   const signal = (): void => {
-    height.signalled = true;
+    noted();
 
     const { dropped, rechained, slope } = height;
 
@@ -991,14 +1190,28 @@ export const bootFrame = (): void => {
 
   /**
    * The slope of the line through two echoes: how much the content grows for each pixel of the
-   * viewport's height.
+   * viewport's height, the viewports as measured; exactly 1 where the content grew as much as the
+   * viewport moved to within what the four measurements resolve, each box and each viewport to its
+   * unit, the layout unit of a device pixel, 1/64 of a CSS pixel or less where the resolution is 1
+   * or more and 1/64 of the quantum or less below it (`quantum`).
    *
    * @param from The earlier echo.
    * @param to The later echo.
    * @returns The slope.
+   * @constraint Content that grows as fast as the viewport, `V + c`, has a slope of 1, no fixed
+   *   point; one a hair below 1 has a fixed point beyond any height, which the bound posts, content
+   *   plus viewport, and each such post's chain posts it again. At a zoom the posts' viewports lie
+   *   up to half a host pixel off the posts, and the viewports measured to 1/64 px: a heading over
+   *   a 100vh block from a viewport of 120 at a zoom of 1.25 read 0.998 from the posts, and 0.9998
+   *   from the viewports measured, and grew to 16,653,994 px in 10 s of a toggle every 400 ms
+   *   (`car-i7/probe/` in the lane's directory). A slope is 1 or not to within what it resolves.
    */
-  const slopeOf = (from: Echoed, to: Echoed): number =>
-    (to.content - from.content) / (to.viewport - from.viewport);
+  const slopeOf = (from: Echoed, to: Echoed): number => {
+    const grown = to.content - from.content;
+    const moved = to.at - from.at;
+
+    return Math.abs(grown - moved) <= 4 * layoutUnit * quantum() ? 1 : grown / moved;
+  };
 
   /**
    * The fixed point of the line of a slope through an echo, `c / (1 − a)`, where the slope `a`
@@ -1009,7 +1222,7 @@ export const bootFrame = (): void => {
    * @returns The fixed point, in CSS pixels, unrounded.
    */
   const fixedPoint = (slope: number, through: Echoed): number | undefined => {
-    const fixed = (through.content - slope * through.viewport) / (1 - slope);
+    const fixed = (through.content - slope * through.at) / (1 - slope);
 
     return slope > 0 && slope < 1 && fixed > 0 ? fixed : undefined;
   };
@@ -1134,7 +1347,7 @@ export const bootFrame = (): void => {
     fit: { readonly sample: Echoed; readonly slope: number },
     sample: Echoed,
   ): void => {
-    const expected = fit.sample.content + fit.slope * (sample.viewport - fit.sample.viewport);
+    const expected = fit.sample.content + fit.slope * (sample.at - fit.sample.at);
 
     if (Math.abs(sample.content - expected) < 1) {
       height.fit = { stage: "stopped" };
@@ -1152,18 +1365,34 @@ export const bootFrame = (): void => {
    * Follow a change of the content at a fixed viewport, the frame's width as it was, by the slope
    * its last line measured, starting no chain: where the content contracts, post the fixed point
    * of the line of that slope through the content now, which its echo checks as an estimate's;
-   * otherwise post the viewport plus the change, which keeps the overflow content sized from the
-   * viewport has, `c` of `V + c`, as it was, and which its echo checks against the slope. Where
-   * that height is none, the content is no longer that line: forget the slope and start a chain.
+   * where it grows at least as fast as the viewport and still overflows the frame, post one
+   * quantum below the stop, whose echo tells whether that slope still holds (`probed`); where the
+   * frame fit its content before the change, post the viewport plus the change, which its echo
+   * checks against the slope. Otherwise, where that height is none, the frame did not fit, or
+   * content that grew with the viewport now fits within it, the content is no longer that line:
+   * forget the slope and start a chain.
    *
    * @param slope The kept slope.
    * @param sample The content now, at the viewport it stands in.
    * @param before The content at the last observation, unrounded.
    * @param pixels The content now, rounded up.
+   * @constraint A following step starts only from a frame that fit its content: after the flip
+   *   the frame stands short, 477 for 877, its kept slope −1, and a change followed from there
+   *   landed below content that no longer depends on the viewport, for good (RED i7: the flip's
+   *   `.x` removed and its block set to 385 px gave a 1 px frame for 401).
+   * @constraint One viewport cannot tell content of slope 1 or more beside a change, which no
+   *   height fits, from content whose slope the change itself changed: a full-height splash
+   *   replaced by 1500 px of the task stayed at 182 for 1516, for good (COLD i7's SC2). So the
+   *   frame takes a second sample one quantum below its stop, the least height whose viewport is
+   *   another: a whole pixel, or, where a zoom below 1 lets two posts share a viewport, the pixels
+   *   one host pixel takes (`quantum`). Where its echo shows the kept line, the frame goes back to
+   *   its stop, two posts and a move of one quantum; where not, a chain starts there, under the
+   *   chain's own bound.
    */
   const changed = (slope: number, sample: Echoed, before: number, pixels: number): void => {
     const fixed = fixedPoint(slope, sample);
     const followed = Math.ceil(sample.viewport + sample.content - before);
+    const fit = Math.ceil(before) === sample.viewport;
 
     height.dropped = undefined;
     height.rechained = false;
@@ -1176,7 +1405,14 @@ export const bootFrame = (): void => {
       return;
     }
 
-    if (followed > 0) {
+    if (slope >= 1 && sample.content > sample.viewport) {
+      height.fit = { sample, slope, stage: "probed" };
+      postPixels(sample.viewport - quantum());
+
+      return;
+    }
+
+    if (slope < 1 && fit && followed > 0) {
       height.fit = { sample, slope, stage: "followed" };
       postPixels(followed);
 
@@ -1188,8 +1424,50 @@ export const bootFrame = (): void => {
   };
 
   /**
-   * Take an echo that checks a post: an estimate's or a refit's (`checked`), or a followed
-   * change's (`matched`).
+   * At the echo of a probe one quantum below the stop, take the line of the content through the
+   * stop and the probe, both past the change, the viewports measured: where it still grows at
+   * least as fast as the viewport, the kept slope holding or a new one the change set, and the
+   * content still overflows the probe, no height fits it, as a chain's own stop rule finds, so go
+   * back to the stop, keeping that slope; otherwise the change made content some height fits, so
+   * forget the slope and start a chain from the content there, under a chain's own bound. Each is
+   * judged to within what the four measurements resolve, each box and each viewport to its unit,
+   * the layout unit of a device pixel, which is 1/64 of a CSS pixel or less where the resolution
+   * is 1 or more, and 1/64 of the quantum or less below it. The probe's echo is its move, a device
+   * pixel at least (`viewportAt`), so its line has a run.
+   *
+   * @param fit The probe.
+   * @param sample This echo.
+   * @param pixels This echo's content, rounded up.
+   * @constraint A chain started at every change whose probe found the kept slope gone re-added the
+   *   overflow of content whose slope the change itself sets: COLD i6's P6, two panels whose
+   *   height is `2V` or `2.5V` in turn, grew from 1248 to 491,536,476 px in ten changes, three posts
+   *   a change, and P2 and P11 alike. A line of slope 1 or more through the stop and the probe has
+   *   no height that fits, so the frame goes back to its stop, two posts a change.
+   */
+  const probedAt = (
+    fit: { readonly sample: Echoed; readonly slope: number },
+    sample: Echoed,
+    pixels: number,
+  ): void => {
+    const moved = fit.sample.at - sample.at;
+    const grown = fit.sample.content - sample.content;
+
+    if (grown >= moved - 4 * layoutUnit * quantum() && sample.content > sample.at) {
+      height.slope = Math.max(grown / moved, 1);
+      height.fit = { stage: "stopped" };
+      height.spent = true;
+      postPixels(fit.sample.viewport);
+
+      return;
+    }
+
+    height.slope = undefined;
+    chained(pixels, false);
+  };
+
+  /**
+   * Take an echo that checks a post: an estimate's or a refit's (`checked`), a followed change's
+   * (`matched`), or a probe's (`probedAt`).
    *
    * @param fit The fit, a post to check.
    * @param sample This echo.
@@ -1206,32 +1484,185 @@ export const bootFrame = (): void => {
       return;
     }
 
+    if (fit.stage === "probed") {
+      probedAt(fit, sample, pixels);
+
+      return;
+    }
+
     checked(fit, sample, pixels);
   };
 
   /**
-   * Look at the viewport: note whether it stands at the height last posted. Where it has come to
-   * stand at a post to check with no observation, the root's box did not change there, so that
-   * post's echo is the content last observed, which is checked as an observed echo is.
+   * The CSS transitions running in the document that can move a box, their property not one that
+   * only paints (`paintOnly`): their frames change the root's box each frame, and one on a
+   * viewport length restarts at each post, since a post moves the viewport. An animation that is
+   * no transition is not among them: an infinite one would never end to be judged at.
+   *
+   * @returns The transitions.
    */
-  const look = (): void => {
-    const { atPosted, block, fit, posted } = height;
+  const transitions = (): readonly Animation[] =>
+    document
+      .getAnimations()
+      .filter(
+        (animation) =>
+          "transitionProperty" in animation &&
+          animation.playState === "running" &&
+          !paintOnly.has(String(animation.transitionProperty)),
+      );
 
-    height.atPosted = posted !== undefined && viewportAt(posted);
+  /**
+   * Take an observation of the root's box (`postHeight`): a change while a post is on its way, a
+   * slope kept, waits for that post's echo; a chain starts where no post is on its way to be
+   * echoed, or the width changed; a change at a fixed viewport follows the kept slope; and an
+   * echo goes on with its chain.
+   *
+   * @param box The root's border box.
+   */
+  const observed = (box: Box): void => {
+    const { atPosted, block, posted, slope } = height;
+    const now = posted !== undefined && viewportAt(posted);
+    const wide = box.inlineSize === height.inline;
+    const pixels = Math.ceil(box.blockSize);
 
-    if (
-      atPosted ||
-      !height.atPosted ||
-      posted === undefined ||
-      block === undefined ||
-      fit === undefined ||
-      fit.stage === "sampled" ||
-      fit.stage === "stopped"
-    ) {
+    height.block = box.blockSize;
+    height.inline = box.inlineSize;
+    height.slope = wide ? slope : undefined;
+
+    if (posted !== undefined && !now && wide) {
+      height.unseen = true;
+
       return;
     }
 
-    verified(fit, { content: block, viewport: posted }, Math.ceil(block));
+    height.atPosted = now;
+    const at = measured();
+
+    height.stood = { at, post: now && wide ? posted : undefined };
+    height.unseen = false;
+
+    if (posted === undefined || !wide) {
+      chained(pixels, false);
+
+      return;
+    }
+
+    const sample = { at, content: box.blockSize, viewport: posted };
+
+    if (atPosted) {
+      if (slope === undefined || block === undefined) {
+        chained(pixels, false);
+
+        return;
+      }
+
+      changed(slope, sample, block, pixels);
+
+      return;
+    }
+
+    const { fit } = height;
+
+    if (fit === undefined) {
+      height.fit = { sample, stage: "sampled" };
+      postPixels(pixels);
+
+      return;
+    }
+
+    if (height.spent && fit.stage !== "followed") {
+      height.dropped = undefined;
+
+      return;
+    }
+
+    height.dropped = undefined;
+
+    if (fit.stage === "sampled") {
+      fitted(fit.sample, sample);
+
+      return;
+    }
+
+    if (fit.stage !== "stopped") {
+      verified(fit, sample, pixels);
+
+      return;
+    }
+
+    if (pixels !== posted) {
+      height.dropped = sample;
+      held();
+    }
+  };
+
+  /**
+   * Look at the viewport: note whether it stands at the height last posted, unless a transition
+   * runs, whose end judges the box (`ended`). Where the viewport has come to stand at the post
+   * with no observation, the root's box did not change there: a change seen while the post was on
+   * its way is judged now, as that post's echo; and a post to check is checked against the
+   * content last observed, as an observed echo is.
+   */
+  const look = (): void => {
+    const { atPosted, block, fit, inline, posted, unseen } = height;
+
+    if (transitions().length > 0) {
+      return;
+    }
+
+    const now = posted !== undefined && viewportAt(posted);
+
+    height.atPosted = now;
+
+    const at = measured();
+
+    if (now) {
+      height.stood = { at, post: posted };
+    }
+
+    if (atPosted || !now || block === undefined || inline === undefined) {
+      return;
+    }
+
+    if (unseen) {
+      height.atPosted = false;
+      observed({ blockSize: block, inlineSize: inline });
+
+      return;
+    }
+
+    if (fit === undefined || fit.stage === "sampled" || fit.stage === "stopped") {
+      return;
+    }
+
+    verified(fit, { at, content: block, viewport: posted }, Math.ceil(block));
+  };
+
+  /**
+   * Once the transitions that ran when a box was deferred have ended, judge the box last deferred,
+   * where no observation since has judged one, whatever transitions run now: a stream of them,
+   * each begun before the last ends, holds no box back for good.
+   */
+  const ended = (): void => {
+    const { deferred } = height;
+
+    if (deferred === undefined) {
+      return;
+    }
+
+    height.deferred = undefined;
+    observed(deferred);
+  };
+
+  /**
+   * Wait for transitions to end, each finished or cancelled, then, in a task after the rendering
+   * they end in, whose own observation may judge the box first, judge the box deferred (`ended`).
+   *
+   * @param running The transitions that ran when the box was deferred.
+   */
+  const endOf = async (running: readonly Animation[]): Promise<void> => {
+    await Promise.allSettled(running.map(({ finished }) => finished));
+    setTimeout(ended, 0);
   };
 
   /**
@@ -1287,9 +1718,11 @@ export const bootFrame = (): void => {
    *   Where the root's box does not change at the estimate, no observation comes, so the timer
    *   after its `resize` checks it against the content last observed. The frame ends at a height
    *   that fits, or at its content's own, never at an estimate that does not fit: exact within
-   *   four posts for content that is a line on each side of one step, and at most nine for a
-   *   change, the content's own height checked against the kept slope and refitted once from its
-   *   own two samples, with one more at a later signal. No post is above the content observed
+   *   four posts for content that is a line on each side of one step, and at most nine a chain:
+   *   its first post, its first echo's, an estimate, a refit and the content's own height, then,
+   *   for a change those find off the kept slope, an estimate, a refit and the content's own height
+   *   once more, and one at a signal (RED i6's `95vh` over 300 px with a late step posts seven and
+   *   one at a signal, held by a test). No post is above the content observed
    *   plus the viewport it was observed in: an estimate beyond that posts that, which its echo
    *   checks (RED i6's uneven staircase, 416 px with 200 more at one height and 198 at another,
    *   reads `a = 0.99` and would post 20,416 for 814).
@@ -1311,15 +1744,54 @@ export const bootFrame = (): void => {
    *   toggle, 3286 px in 6 s. So the slope a line measured is kept, a fact of the content, until
    *   the frame's width changes or the content is found off it; and a change at a fixed viewport
    *   starts no chain. Where the slope contracts, the fixed point of the line of that slope through
-   *   the content now is posted, an estimate its echo checks; otherwise the viewport plus the
-   *   change, which keeps `c` of `V + c` as it was, the frame moving as the content did; and a
-   *   dropped echo a signal posts is followed so too. That post's echo must grow as the slope says,
-   *   to within the pixel a post rounds to. Where it does not, the change's sample and the echo,
+   *   the content now is posted, an estimate its echo checks. Where the content grew at least as
+   *   fast as the viewport and still overflows the frame, no height fits it while it still does,
+   *   and a chain for each change ran COLD i6's P2, P5, P6, P11 and P15, a full-height block or two
+   *   beside a block shown and hidden or resized every 400 ms, to Chrome's limit of 33,554,432 px
+   *   in 9 s; but one viewport cannot tell that content from content the change no longer sizes
+   *   from the viewport, a full-height splash replaced by the task, which stayed short for good
+   *   (COLD i7's SC2). So the frame probes one quantum below its stop, and that echo and the stop
+   *   give the content's line past the change: where it still grows at least as fast and
+   *   overflows, the frame goes back to its stop, two posts a change; otherwise a chain starts
+   *   there (`probedAt`). Where the frame fit its content before the change, the viewport plus the
+   *   change is posted, the frame moving as the content did, and a dropped echo a signal posts is
+   *   followed so too. That post's echo must grow as the slope says, to within the pixel a post
+   *   rounds to. Where it does not, the change's sample and the echo,
    *   both past the change, give the content's line, which is fitted as the first two echoes are,
    *   once for each change: RED i6's picture laid out between the two echoes of `50vh` content
    *   read a slope of -0.55, and its `load` posted a height whose echo was dropped, 34 to 50 px
-   *   short in 13 trials of 24. Where the post would be none, the slope is forgotten and a chain
-   *   starts from the content's own height.
+   *   short in 13 trials of 24. Where the post would be none, or content that grew with the
+   *   viewport now fits within it, the slope is forgotten and a chain starts from the content's
+   *   own height.
+   * @constraint A change observed while a post is on its way, the viewport not yet at it, is the
+   *   content that post's echo will show, so it waits for that echo, or, where the root's box does
+   *   not change when the post lands, for the timer after its `resize`; a chain started for it from
+   *   nothing added the overflow of content sized from the viewport again. Where only a change
+   *   beside a kept slope waited, an echo that never came, at a zoom whose viewport no exact height
+   *   matched, kept the frame from ever keeping a slope, so each change started a chain, and `V +
+   *   c` grew to 131,562 px in 9 s (COLD i7's r4 at a zoom of 1.25): unbounded posts, not a
+   *   freeze, since nothing waited. With every change waiting, an echo that never comes costs no
+   *   post beyond the one on its way.
+   * @constraint A mutation of the document signals before the observation of the layout it
+   *   changes, so it is that observation's, which posts it: it posts no dropped echo, only marks
+   *   that a drop the observation makes is posted at once. A content event (a `load`, an `error`, a
+   *   font face loaded, an animation's or a transition's end) comes after the observation of the
+   *   layout it reports, and posts a dropped echo that may hold it. Each of COLD i6's toggles had
+   *   posted the panels' held drop by its mutation, its own observation then landing in flight.
+   * @constraint While a CSS transition runs, its frames change the root's box each frame, and one
+   *   on a viewport length restarts at each post, since a post moves the viewport: COLD i6's TR2, a
+   *   heading over a full-height block whose height transitions in 300 ms, posted about 5 px a
+   *   frame, 500 posts in 9 s, still growing, and two such panels reached Chrome's limit. So an
+   *   observation while one runs that can move a box (`transitions`) is deferred, and the box
+   *   judged at the first observation after none runs, or, once the transitions that ran at its
+   *   observation have all settled, finished or cancelled, in a timer after (`ended`), whatever runs
+   *   then: a stream of transitions, each begun before the last ends, holds no box back for good.
+   *   The frame's `resize` timer looks at nothing while one runs, so that box is the echo it is. Its
+   *   `transitionend` comes before that last observation, so a drop that box makes is posted at
+   *   once, and checked against the slope: a step that a transition brings in fits (COLD i6's TR3,
+   *   1032), and two full-height panels stop after one post more. A transition that only paints
+   *   defers nothing: COLD i7's TRX2, 300 px with 200 more beside an opacity transition kept
+   *   running, stayed at 316 for 516.
    * @constraint What is left:
    *   - a media query that flips at the posted height, `.x { height: 400px }` under
    *     `@media (min-height: 600px) { .x { height: 0 } }`, whose content shrinks as the frame grows
@@ -1332,9 +1804,27 @@ export const bootFrame = (): void => {
    *     posted;
    *   - a change no signal reports (a stylesheet rule changed through the CSSOM, a hover) that lands
    *     in a dropped echo is not posted until the content next changes;
-   *   - a change that lands while a post is on its way, the viewport not yet at it, starts a
-   *     chain, which re-adds the overflow of content sized from the viewport once; and a dropped
-   *     echo in a chain refitted off the kept slope is posted at a signal with no check;
+   *   - a dropped echo in a chain refitted off the kept slope is posted at a signal with no check;
+   *   - content that grows with the viewport keeps its frame where it stopped while the content
+   *     overflows it, so a block that grows beside it scrolls, and is not followed; each change
+   *     there moves the frame one quantum and back, the probe;
+   *   - a change beside content of slope 1 or more that leaves content whose slope lies within
+   *     what a probe resolves of 1, 1/16 for a probe of a pixel (`97vh` over a block), reads as
+   *     still growing as fast as the viewport, and the frame goes back to its stop, scrolling;
+   *   - a query whose fixed point is more than one post away, stopped one post short, is reached
+   *     only at its next change, whose probe finds it no longer growing there (COLD i6's P10, 616
+   *     for 816, then 836 and 816 in one post a toggle);
+   *   - below a zoom of 1 on a device ratio above 1, which the frame cannot tell from a resolution
+   *     of 1 or more, since only their product reaches it, a probe of one quantum can leave the
+   *     viewport where the stop's was: its echo never comes, and the frame posts nothing more until
+   *     its width changes;
+   *   - a host that holds the frame at a height of its own leaves the frame waiting for its post's
+   *     echo, posting nothing more until its width changes; one that holds it beyond the post is
+   *     taken at its echo there, and the next post waits;
+   *   - a CSS animation (not a transition) on a viewport length restarts at each post too, and is
+   *     not deferred: an infinite one would never end to be judged at;
+   *   - a change while a transition that can move a box runs is posted only once the transitions
+   *     running at its observation have ended;
    *   - a second step between an estimate and its check leaves the refit off by that step; the
    *     content's own height posted then is checked against the kept slope and fitted from its own
    *     two samples, so COLD i6's F18, 60 px at `(min-height: 500px)` and 100 px at 900 on `50vh`
@@ -1351,7 +1841,9 @@ export const bootFrame = (): void => {
    *   observation before the `resize`, each case of content sized from the viewport ending within
    *   two posts, the step query reaching 616, the flipping query stopping (`car-i5/probe/`),
    *   `50vh` over 300 px reaching 632, a step between its echoes ending at 752, and T1 staying
-   *   within 20 px of its first stop (`car-i6/probe/`, in the lane's directory).
+   *   within 20 px of its first stop (`car-i6/probe/`), and COLD i6's runaways and transitions
+   *   bounded, COLD i7's SC, PIC, TRX and zoom cases and RED i7's SH cases (`car-i7/probe/`, in the
+   *   lane's directory).
    * @see https://drafts.csswg.org/resize-observer/#dom-resizeobserverboxoptions-border-box
    * @see https://drafts.csswg.org/resize-observer/#dom-resizeobserverentry-borderboxsize
    * @see https://html.spec.whatwg.org/multipage/webappapis.html#update-the-rendering
@@ -1363,69 +1855,17 @@ export const bootFrame = (): void => {
       return;
     }
 
-    const { atPosted, block, posted, slope } = height;
-    const now = posted !== undefined && viewportAt(posted);
-    const wide = box.inlineSize === height.inline;
-    const pixels = Math.ceil(box.blockSize);
+    const running = transitions();
 
-    height.atPosted = now;
-    height.block = box.blockSize;
-    height.inline = box.inlineSize;
-    height.slope = wide ? slope : undefined;
-
-    if (posted === undefined || !now || !wide) {
-      chained(pixels, false);
+    if (running.length > 0) {
+      height.deferred = { blockSize: box.blockSize, inlineSize: box.inlineSize };
+      void endOf(running);
 
       return;
     }
 
-    const sample = { content: box.blockSize, viewport: posted };
-
-    if (atPosted) {
-      if (slope === undefined || block === undefined) {
-        chained(pixels, false);
-
-        return;
-      }
-
-      changed(slope, sample, block, pixels);
-
-      return;
-    }
-
-    const { fit } = height;
-
-    if (fit === undefined) {
-      height.fit = { sample, stage: "sampled" };
-      postPixels(pixels);
-
-      return;
-    }
-
-    if (height.spent && fit.stage !== "followed") {
-      height.dropped = undefined;
-
-      return;
-    }
-
-    height.dropped = undefined;
-
-    if (fit.stage === "sampled") {
-      fitted(fit.sample, sample);
-
-      return;
-    }
-
-    if (fit.stage !== "stopped") {
-      verified(fit, sample, pixels);
-
-      return;
-    }
-
-    if (pixels !== posted) {
-      height.dropped = sample;
-      held();
-    }
+    height.deferred = undefined;
+    observed(box);
   };
 
   /**
@@ -1532,7 +1972,7 @@ export const bootFrame = (): void => {
 
   new MutationObserver(() => {
     keepPinsFirst();
-    signal();
+    noted();
   }).observe(document, {
     attributes: true,
     characterData: true,
