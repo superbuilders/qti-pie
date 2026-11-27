@@ -6,7 +6,8 @@ import {
   ResponseValueSchema,
   ValueSchema,
 } from "#plate/codec/values.ts";
-import { isRecordValue, nullOf } from "#plate/model/values.ts";
+import { nullOf } from "#plate/model/values.ts";
+import { isRecordValue } from "#plate/model/record-value.ts";
 import type {
   ModelledBaseType,
   RecordValue,
