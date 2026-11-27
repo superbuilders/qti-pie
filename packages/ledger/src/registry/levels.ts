@@ -667,17 +667,17 @@ export const registryOf = (qti: typeof QtiLom, roster: Roster) => {
       })
       .match(Node, { kind, package: pkg, path, start: operand })
       .where(
-        r.or(
-          r.and(
+        r.or([
+          r.and([
             r.ne(baseType, "any"),
             r.eq(Bits.subset(baseTypeBit, FitBase.row(baseType)), false),
-          ),
-          r.and(
+          ]),
+          r.and([
             r.ne(cardinality, "any"),
             r.eq(Bits.subset(cardinalityBit, FitCardinality.row(cardinality)), false),
-          ),
-          r.and(r.ne(form, "any"), Logic.not(FormKind.has(form, kind))),
-        ),
+          ]),
+          r.and([r.ne(form, "any"), Logic.not(FormKind.has(form, kind))]),
+        ]),
       )
       .find({ operator: start, package: pkg, path, rank });
   });
@@ -715,12 +715,12 @@ export const registryOf = (qti: typeof QtiLom, roster: Roster) => {
       })
       .match(Node, { kind, package: pkg, path, start: operand })
       .where(
-        r.or(r.eq(baseType, "any"), r.eq(Bits.subset(baseTypeBit, FitBase.row(baseType)), true)),
-        r.or(
+        r.or([r.eq(baseType, "any"), r.eq(Bits.subset(baseTypeBit, FitBase.row(baseType)), true)]),
+        r.or([
           r.eq(cardinality, "any"),
           r.eq(Bits.subset(cardinalityBit, FitCardinality.row(cardinality)), true),
-        ),
-        r.or(r.eq(form, "any"), FormKind.has(form, kind)),
+        ]),
+        r.or([r.eq(form, "any"), FormKind.has(form, kind)]),
       )
       .where(r.not(misfitOperands, { operator: start, package: pkg, path, rank }))
       .find({ form, operand, operator: start, package: pkg, path, rank });

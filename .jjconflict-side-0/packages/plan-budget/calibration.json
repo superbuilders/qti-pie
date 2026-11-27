@@ -1,0 +1,350 @@
+{
+  "budgetMs": 100,
+  "ceilingKb": 55332,
+  "conditions": "postgres@edullm-planbudget's data (PostgreSQL 19.0 aarch64, localhost:5493) served by a transient unit in priority.slice, the runs in priority.slice, no other client during any round (pg_stat_activity checked before each); phase 1, 2026-11-23 16:11:57 to 16:13:02 UTC at load 210 to 223: edullm staging's qti-database (grizzle 9293fdac, production's published corpus restored) and qti-pie f04300b21's pantry (grizzle c8cf6d6fb); phase 2, 17:47:35 to 17:49:08 UTC at load 199 to 260: the ledger's result composition PRESENCE-LEDGER generated on qti-pie 8ac9c2261a6a (20261123162935_init, grizzle c8cf6d6fb); cassowary, 64 cores shared by many jobs; peak RSS server 1.49 GB, clients 788 MB",
+  "exponent": 0.6442447292300055,
+  "loads": {
+    "least": 198.56,
+    "most": 240.59
+  },
+  "msAtOneMb": 7.651218990042636,
+  "points": [
+    {
+      "action": "author_app.author.packageOf",
+      "coldCpuMs": 1.52206,
+      "coldKb": 40,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.budgetsOf",
+      "coldCpuMs": 1.42906,
+      "coldKb": 64,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.attemptsOf",
+      "coldCpuMs": 1.594893,
+      "coldKb": 71,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.windowsOf",
+      "coldCpuMs": 2.148329,
+      "coldKb": 77,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.snapshotFloatsOf",
+      "coldCpuMs": 1.73583,
+      "coldKb": 84,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.snapshotIdentifiersOf",
+      "coldCpuMs": 1.729901,
+      "coldKb": 84,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.snapshotStringsOf",
+      "coldCpuMs": 1.727322,
+      "coldKb": 84,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.completionsOf",
+      "coldCpuMs": 1.922357,
+      "coldKb": 85,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.snapshotBooleansOf",
+      "coldCpuMs": 1.850507,
+      "coldKb": 87,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.snapshotIdentifierBagsOf",
+      "coldCpuMs": 1.714906,
+      "coldKb": 89,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.takenHeadersOf",
+      "coldCpuMs": 2.111214,
+      "coldKb": 91,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.lastPresencesOf",
+      "coldCpuMs": 2.241072,
+      "coldKb": 96,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.takenIdentifiersOf",
+      "coldCpuMs": 2.165739,
+      "coldKb": 98,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.takenIntegersOf",
+      "coldCpuMs": 2.278586,
+      "coldKb": 98,
+      "runs": 3
+    },
+    {
+      "action": "app.learner.adminGate",
+      "coldCpuMs": 2.403679,
+      "coldKb": 294,
+      "runs": 3
+    },
+    {
+      "action": "author_app.author.entriesOf",
+      "coldCpuMs": 2.568098,
+      "coldKb": 324,
+      "runs": 3
+    },
+    {
+      "action": "app.learner.mediaDigests",
+      "coldCpuMs": 3.891387,
+      "coldKb": 565,
+      "runs": 3
+    },
+    {
+      "action": "app.learner.recordVerifiedSignIn",
+      "coldCpuMs": 4.048974,
+      "coldKb": 941,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.floatsOf",
+      "coldCpuMs": 5.689891,
+      "coldKb": 1115,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.presentTimesOf",
+      "coldCpuMs": 6.504054,
+      "coldKb": 1485,
+      "runs": 3
+    },
+    {
+      "action": "app.learner.contentCourse",
+      "coldCpuMs": 11.331098,
+      "coldKb": 3223,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.durationsOf",
+      "coldCpuMs": 12.738629,
+      "coldKb": 3802,
+      "runs": 3
+    },
+    {
+      "action": "app.learner.decideStage",
+      "coldCpuMs": 14.910649,
+      "coldKb": 4481,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.statusesOf",
+      "coldCpuMs": 11.968249,
+      "coldKb": 4547,
+      "runs": 3
+    },
+    {
+      "action": "app.learner.contentItem",
+      "coldCpuMs": 26.180481,
+      "coldKb": 7888,
+      "runs": 3
+    },
+    {
+      "action": "app.learner.contentPackages",
+      "coldCpuMs": 20.368474,
+      "coldKb": 8525,
+      "runs": 3
+    },
+    {
+      "action": "app.learner.servedItem",
+      "coldCpuMs": 32.51767,
+      "coldKb": 8966,
+      "runs": 3
+    },
+    {
+      "action": "app.learner.latestDecision",
+      "coldCpuMs": 33.346076,
+      "coldKb": 9303,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.drawsOf",
+      "coldCpuMs": 25.136573,
+      "coldKb": 9440,
+      "runs": 3
+    },
+    {
+      "action": "app.learner.contentPackage",
+      "coldCpuMs": 22.365042,
+      "coldKb": 10427,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.creditsOf",
+      "coldCpuMs": 28.371308,
+      "coldKb": 12338,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.deliveredTestsOf",
+      "coldCpuMs": 33.066333,
+      "coldKb": 14727,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.applicationsOf",
+      "coldCpuMs": 53.629307,
+      "coldKb": 19030,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.maximaOf",
+      "coldCpuMs": 51.327047,
+      "coldKb": 19565,
+      "runs": 3
+    },
+    {
+      "action": "app.learner.contentPlay",
+      "coldCpuMs": 57.241247,
+      "coldKb": 20429,
+      "runs": 3
+    },
+    {
+      "action": "app.learner.recordAttempt",
+      "coldCpuMs": 33.378302,
+      "coldKb": 22603,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.sessionsOf",
+      "coldCpuMs": 60.137968,
+      "coldKb": 25937,
+      "runs": 3
+    },
+    {
+      "action": "author_app.author.documentScan",
+      "coldCpuMs": 47.925535,
+      "coldKb": 30051,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.awaitingOf",
+      "coldCpuMs": 95.598646,
+      "coldKb": 31169,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.operandsOf",
+      "coldCpuMs": 349.801103,
+      "coldKb": 41001,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.windowFacts",
+      "coldCpuMs": 100.33593099999999,
+      "coldKb": 89573,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.beaconAt",
+      "coldCpuMs": 87.09024799999999,
+      "coldKb": 93834,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.beaconTest",
+      "coldCpuMs": 87.44468400000002,
+      "coldKb": 93882,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.presentItem",
+      "coldCpuMs": 124.83600499999999,
+      "coldKb": 128529,
+      "runs": 3
+    },
+    {
+      "action": "publisher_app.publisher.sets",
+      "coldCpuMs": 253.079069,
+      "coldKb": 155339,
+      "runs": 3
+    },
+    {
+      "action": "publisher_app.publisher.versions",
+      "coldCpuMs": 292.720587,
+      "coldKb": 165296,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.takeRunIntegersOf",
+      "coldCpuMs": 435.99941,
+      "coldKb": 232755,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.endTest",
+      "coldCpuMs": 236.58975600000002,
+      "coldKb": 271700,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.suspendTest",
+      "coldCpuMs": 240.944998,
+      "coldKb": 284738,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.sittingFacts",
+      "coldCpuMs": 512.7721160000001,
+      "coldKb": 288876,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.facts",
+      "coldCpuMs": 546.333303,
+      "coldKb": 348325,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.pauseTest",
+      "coldCpuMs": 359.44457299999993,
+      "coldKb": 375441,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.saveTestItem",
+      "coldCpuMs": 833.8216290000001,
+      "coldKb": 429300,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.enterTest",
+      "coldCpuMs": 406.770247,
+      "coldKb": 461071,
+      "runs": 3
+    },
+    {
+      "action": "result_suite.result_runner.enterTimedTest",
+      "coldCpuMs": 406.7346239999999,
+      "coldKb": 461709,
+      "runs": 3
+    }
+  ],
+  "r2": 0.9638639640668838,
+  "residualFactor": {
+    "p05": 0.6197148531989425,
+    "p50": 1.0378530594321405,
+    "p95": 1.7279403424489006
+  },
+  "unequalMemory": []
+}

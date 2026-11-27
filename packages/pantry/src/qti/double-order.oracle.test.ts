@@ -86,7 +86,7 @@ const formerRegex = new RegExp(formerForm.source, "u");
  */
 const former = [
   check("Former_slider_bounds", SliderBounds, (s) =>
-    s.or(
+    s.or([
       s.eq(s.lower, "NaN"),
       s.eq(s.upper, "NaN"),
       s.le(
@@ -101,7 +101,7 @@ const former = [
           Number.POSITIVE_INFINITY,
         ),
       ),
-    ),
+    ]),
   ),
 ] as const;
 

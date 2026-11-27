@@ -2765,14 +2765,14 @@ export const UnplacedInclude = derived(
           // Neither both outside every interaction nor both in one interaction: the site stands
           // under another nearest interaction than its target's rows are judged under.
           .where(
-            r.and(
-              r.or(r.ne(nearestKind, "document"), r.ne(targetNearestKind, "document")),
-              r.or(
+            r.and([
+              r.or([r.ne(nearestKind, "document"), r.ne(targetNearestKind, "document")]),
+              r.or([
                 r.ne(path, targetNearestPath),
                 r.ne(nearest, targetNearest),
                 r.ne(nearestKind, targetNearestKind),
-              ),
-            ),
+              ]),
+            ]),
           )
           .find({ cause: UnplacedCause.handle("context"), package: pkg, path, start })
       );

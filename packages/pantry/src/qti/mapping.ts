@@ -115,10 +115,10 @@ const lookupValues = query(QtiBase).rule((r) => {
   return r
     .match(Attribute, { kind, lexical, name, package: pkg, path, start })
     .where(
-      r.or(
-        r.and(r.eq(name, "target-value"), r.in(kind, lookupEntryKinds)),
-        r.and(r.eq(name, "default-value"), r.in(kind, lookupTableKinds)),
-      ),
+      r.or([
+        r.and([r.eq(name, "target-value"), r.in(kind, lookupEntryKinds)]),
+        r.and([r.eq(name, "default-value"), r.in(kind, lookupTableKinds)]),
+      ]),
     )
     .find({ name, package: pkg, path, start, value: lexical });
 });

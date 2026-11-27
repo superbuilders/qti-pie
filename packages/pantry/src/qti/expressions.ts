@@ -392,21 +392,21 @@ const referringKinds = [...new Set(processingReferences.map(({ kind }) => kind))
  * name: an NCName, bare (and no float literal on a float's attribute), or a braced one.
  */
 const references = select(Attribute, (a) =>
-  a.and(
+  a.and([
     a.in(a.kind, referringKinds),
     a.eq(Bits.subset(Bits.singleton(a.name), VariableReference.row(a.kind)), true),
-    a.or(
-      a.and(
+    a.or([
+      a.and([
         a.eq(VariableReference.at("spelling", a.kind, a.name), "bare"),
         Text.matches(a.lexical, namingPattern),
-        a.or(a.not(a.in(a.kind, floatReferenceKinds)), a.not(Text.matches(a.lexical, floatName))),
-      ),
-      a.and(
+        a.or([a.not(a.in(a.kind, floatReferenceKinds)), a.not(Text.matches(a.lexical, floatName))]),
+      ]),
+      a.and([
         a.eq(VariableReference.at("spelling", a.kind, a.name), "braced"),
         Text.matches(a.lexical, bracedReference),
-      ),
-    ),
-  ),
+      ]),
+    ]),
+  ]),
 );
 
 /**
@@ -419,13 +419,13 @@ const references = select(Attribute, (a) =>
  * @returns The predicate.
  */
 const splitsAName = (v: VariableRefRow) =>
-  v.and(
+  v.and([
     Text.matches(v.identifier, namePattern),
-    v.or(
-      v.and(Text.matches(v.before, spacePattern), Text.matches(v.after, spacePattern)),
-      v.and(v.eq(v.before, "{"), v.eq(v.after, "}")),
-    ),
-  );
+    v.or([
+      v.and([Text.matches(v.before, spacePattern), Text.matches(v.after, spacePattern)]),
+      v.and([v.eq(v.before, "{"), v.eq(v.after, "}")]),
+    ]),
+  ]);
 
 /**
  * The literal stand-ins that may name any item variable, of any kind, built-in or declared: an
@@ -484,8 +484,8 @@ const builtInRoots: ReadonlyMap<(typeof NodeKind.handles)[number], readonly stri
  */
 const namesNoBuiltIn = (v: PlacedVariableRefRow) =>
   v.and(
-    ...[...builtInRoots].map(([root, names]) =>
-      v.or(v.ne(v.rootKind, root), v.not(v.in(v.identifier, names))),
+    [...builtInRoots].map(([root, names]) =>
+      v.or([v.ne(v.rootKind, root), v.not(v.in(v.identifier, names))]),
     ),
   );
 
@@ -510,29 +510,29 @@ const namesNoBuiltIn = (v: PlacedVariableRefRow) =>
  * @returns The predicate.
  */
 const resolvedType = (v: PlacedVariableRefRow) =>
-  v.or(
+  v.or([
     v.eq(v.resolution, "declared"),
-    v.and(
+    v.and([
       v.eq(v.resolution, "builtIn"),
       v.or(
-        ...builtIns.map(({ baseType, cardinality, root, variable }) =>
-          v.and(
+        builtIns.map(({ baseType, cardinality, root, variable }) =>
+          v.and([
             v.eq(v.rootKind, root),
             v.eq(v.identifier, variable),
             v.eq(v.baseType, baseType),
             v.eq(v.cardinality, cardinality),
-          ),
+          ]),
         ),
       ),
-    ),
+    ]),
     v.eq(v.resolution, "read"),
-    v.and(
+    v.and([
       v.eq(v.resolution, "unresolved"),
       namesNoBuiltIn(v),
       v.eq(v.baseType, "unknown"),
       v.eq(v.cardinality, "unknown"),
-    ),
-  );
+    ]),
+  ]);
 
 /**
  * The kinds that map a response through a table of its declaration: a map response, through its
@@ -646,18 +646,18 @@ export const expressionLawsByName = {
   ]),
   "Reference type": declared("Reference type", [
     check("Reference_type", PlacedVariableRef, (v) =>
-      v.or(
+      v.or([
         v.eq(v.attribute, "identifier"),
         v.ne(v.resolution, "builtIn"),
-        v.and(
+        v.and([
           v.in(
             v.attribute,
             anyKindStandIns.map(({ attribute }) => attribute),
           ),
           v.eq(v.baseType, "integer"),
           v.eq(v.cardinality, "single"),
-        ),
-      ),
+        ]),
+      ]),
     ),
   ]),
 } as const;

@@ -58,7 +58,7 @@ const mediaKinds = ["audio", "video"] as const;
  * `picture` carries `srcset`.
  */
 const pictureSourceSrcset = check("Picture_source_srcset", Node, (n) =>
-  n.or(n.ne(n.kind, "source"), n.ne(n.parentKind, "picture"), carries(n, "srcset")),
+  n.or([n.ne(n.kind, "source"), n.ne(n.parentKind, "picture"), carries(n, "srcset")]),
 );
 
 /**
@@ -67,7 +67,7 @@ const pictureSourceSrcset = check("Picture_source_srcset", Node, (n) =>
  * parent is an `audio` or a `video` carries `src`.
  */
 const mediaSourceSrc = check("Media_source_src", Node, (n) =>
-  n.or(n.ne(n.kind, "source"), n.not(n.in(n.parentKind, mediaKinds)), carries(n, "src")),
+  n.or([n.ne(n.kind, "source"), n.not(n.in(n.parentKind, mediaKinds)), carries(n, "src")]),
 );
 
 /**
@@ -75,21 +75,21 @@ const mediaSourceSrc = check("Media_source_src", Node, (n) =>
  * writes no `kind` is in the subtitles state, so it carries `srclang`.
  */
 const defaultTrackSrclang = check("Track_srclang", Node, (n) =>
-  n.or(n.ne(n.kind, "track"), carries(n, "kind"), carries(n, "srclang")),
+  n.or([n.ne(n.kind, "track"), carries(n, "kind"), carries(n, "srclang")]),
 );
 
 /**
  * A `track`'s `kind` written as `subtitles`, the one lexical form of the subtitles state.
  */
 const subtitleKinds = select(Attribute, (a) =>
-  a.and(a.eq(a.kind, "track"), a.eq(a.name, "kind"), a.eq(a.lexical, "subtitles")),
+  a.and([a.eq(a.kind, "track"), a.eq(a.name, "kind"), a.eq(a.lexical, "subtitles")]),
 );
 
 /**
  * A `track`'s `srclang`, one per element.
  */
 const trackSrclangs = select(Attribute, (a) =>
-  a.and(a.eq(a.kind, "track"), a.eq(a.name, "srclang")),
+  a.and([a.eq(a.kind, "track"), a.eq(a.name, "srclang")]),
 );
 
 /**

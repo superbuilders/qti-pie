@@ -181,7 +181,7 @@ type TextTerm = Term<string, unknown, unknown, "text">;
  * @returns The predicate.
  */
 export const doublesInOrder = (low: TextTerm, high: TextTerm) =>
-  Logic.or(
+  Logic.or([
     Logic.not(Text.matches(low, doublePattern)),
     Logic.not(Text.matches(high, doublePattern)),
     Logic.eq(low, "NaN"),
@@ -190,4 +190,4 @@ export const doublesInOrder = (low: TextTerm, high: TextTerm) =>
       Logic.when(Text.matches(low, doublePattern), (form) => Text.parseDouble(form), 0),
       Logic.when(Text.matches(high, doublePattern), (form) => Text.parseDouble(form), 0),
     ),
-  );
+  ]);

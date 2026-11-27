@@ -652,7 +652,7 @@ const WeightedRead = derived("WeightedRead", variableReadRows(true));
  */
 export const placedTableReaders = (kind: (typeof tableReaders)[number]["kind"]) =>
   select(PlacedVariableRefDeclaration, (d) =>
-    d.and(d.eq(d.kind, kind), d.eq(d.attribute, "identifier")),
+    d.and([d.eq(d.kind, kind), d.eq(d.attribute, "identifier")]),
   );
 
 /**
@@ -671,11 +671,11 @@ type ReferenceNodeRow = RowScalars<typeof PlacedVariableRefNode>;
  * @returns The predicate.
  */
 const looksUpNoBuiltIn = (n: ReferenceNodeRow) =>
-  n.or(
+  n.or([
     n.ne(n.kind, lookupKindHandle),
     n.ne(n.attribute, "identifier"),
     n.ne(n.resolution, "builtIn"),
-  );
+  ]);
 
 /**
  * State that a reference by `identifier` from a map response or a map response point names no
@@ -687,18 +687,18 @@ const looksUpNoBuiltIn = (n: ReferenceNodeRow) =>
  * @returns The predicate.
  */
 const mapsNoBuiltIn = (n: ReferenceNodeRow) =>
-  n.or(
+  n.or([
     n.ne(n.attribute, "identifier"),
     n.not(n.in(n.kind, mappedKinds)),
     n.ne(n.resolution, "builtIn"),
     n.not(
       n.or(
-        ...builtInResponses.map(({ root, variable }) =>
-          n.and(n.eq(n.rootKind, root), n.eq(n.identifier, variable)),
+        builtInResponses.map(({ root, variable }) =>
+          n.and([n.eq(n.rootKind, root), n.eq(n.identifier, variable)]),
         ),
       ),
     ),
-  );
+  ]);
 
 /**
  * State that an item's reference resolves, or is braced: a braced reference is a string
@@ -712,11 +712,11 @@ const mapsNoBuiltIn = (n: ReferenceNodeRow) =>
  * @returns The predicate.
  */
 const resolvedUnlessBraced = (n: ReferenceNodeRow) =>
-  n.or(
+  n.or([
     n.ne(n.rootKind, itemKind),
     n.ne(n.resolution, "unresolved"),
     n.eq(VariableReference.at("spelling", n.kind, n.attribute), "braced"),
-  );
+  ]);
 
 /**
  * State that a reference by `identifier` to a built-in variable names one its element may: a kind
@@ -727,13 +727,13 @@ const resolvedUnlessBraced = (n: ReferenceNodeRow) =>
  * @returns The predicate.
  */
 const namesAllowedBuiltIn = (n: ReferenceNodeRow) =>
-  n.or(
+  n.or([
     n.ne(n.attribute, "identifier"),
     n.ne(n.resolution, "builtIn"),
     ...builtInReferrers.map(({ kinds, root, variable }) =>
-      n.and(n.eq(n.rootKind, root), n.eq(n.identifier, variable), n.in(n.kind, kinds)),
+      n.and([n.eq(n.rootKind, root), n.eq(n.identifier, variable), n.in(n.kind, kinds)]),
     ),
-  );
+  ]);
 
 /**
  * State a content reference's resolution: an own reference that names no built-in variable of its
@@ -811,7 +811,7 @@ export const referenceOverlayLawsByName = {
     // spells its attribute's references braced (`VariableReference`), the split a name between
     // whitespace or braces (`#pantry/qti/expressions.ts`).
     check("E1_derived", VariableRefNode, (n) =>
-      n.and(
+      n.and([
         n.eq(
           n.lexical,
           Text.concat(
@@ -819,17 +819,17 @@ export const referenceOverlayLawsByName = {
             Type.base(n.after),
           ),
         ),
-        n.or(
-          n.and(
+        n.or([
+          n.and([
             n.eq(VariableReference.at("spelling", n.kind, n.attribute), "bare"),
             n.ne(n.before, "{"),
-          ),
-          n.and(
+          ]),
+          n.and([
             n.eq(VariableReference.at("spelling", n.kind, n.attribute), "braced"),
             n.eq(n.before, "{"),
-          ),
-        ),
-      ),
+          ]),
+        ]),
+      ]),
     ),
     // Its element's language is its expression's, or its rule's.
     contained(
@@ -891,16 +891,16 @@ export const referenceOverlayLawsByName = {
     ),
     // An element that reads a variable as its own value is typed as it, a weighted one promoted.
     check("E1_derived", UnweightedRead, (n) =>
-      n.and(n.eq(n.elementBase, n.baseType), n.eq(n.elementCardinality, n.cardinality)),
+      n.and([n.eq(n.elementBase, n.baseType), n.eq(n.elementCardinality, n.cardinality)]),
     ),
     check("E1_derived", WeightedRead, (n) =>
-      n.and(
-        n.or(
-          n.and(n.eq(n.baseType, "integer"), n.eq(n.elementBase, "float")),
-          n.and(n.ne(n.baseType, "integer"), n.eq(n.elementBase, n.baseType)),
-        ),
+      n.and([
+        n.or([
+          n.and([n.eq(n.baseType, "integer"), n.eq(n.elementBase, "float")]),
+          n.and([n.ne(n.baseType, "integer"), n.eq(n.elementBase, n.baseType)]),
+        ]),
         n.eq(n.elementCardinality, n.cardinality),
-      ),
+      ]),
     ),
   ]),
   "Feedback outcome type": declared("Feedback outcome type", [
@@ -920,60 +920,63 @@ export const referenceOverlayLawsByName = {
     // A declared map response maps a response, and a map response point a response of points
     // (§2.11.3.29, §2.11.3.30).
     check("Mapped_response", PlacedVariableRefDeclaration, (d) =>
-      d.or(
+      d.or([
         d.ne(d.attribute, "identifier"),
         d.not(d.in(d.kind, mappedKinds)),
-        d.and(
+        d.and([
           d.eq(d.declarationKind, "qti-response-declaration"),
-          d.or(d.ne(d.kind, "qti-map-response-point"), d.in(d.baseType, ["point", ...silentBases])),
-        ),
-      ),
+          d.or([
+            d.ne(d.kind, "qti-map-response-point"),
+            d.in(d.baseType, ["point", ...silentBases]),
+          ]),
+        ]),
+      ]),
     ),
   ]),
   "Reference type": declared("Reference type", [
     check("Reference_type", PlacedVariableRefDeclaration, (d) =>
-      d.or(
+      d.or([
         d.eq(d.attribute, "identifier"),
-        d.and(
-          d.or(
+        d.and([
+          d.or([
             d.in(d.declarationKind, ["qti-outcome-declaration", "qti-template-declaration"]),
             ...anyKindStandIns.map(({ attribute, kind }) =>
-              d.and(d.eq(d.kind, kind), d.eq(d.attribute, attribute)),
+              d.and([d.eq(d.kind, kind), d.eq(d.attribute, attribute)]),
             ),
-          ),
-          d.or(
+          ]),
+          d.or([
             d.eq(d.baseType, ReferenceBase.at("base", d.kind, d.attribute)),
             d.in(d.baseType, silentBases),
-          ),
+          ]),
           d.in(d.cardinality, ["single", "unknown"]),
-        ),
-      ),
+        ]),
+      ]),
     ),
   ]),
   "Template reads": declared("Template reads", [
     // A template expression reads no built-in variable but the context.
     check("Template_reads", PlacedVariableRefNode, (n) =>
-      n.or(
+      n.or([
         n.ne(n.language, "template"),
         n.not(n.in(n.kind, expressionKinds)),
         n.ne(n.resolution, "builtIn"),
         n.eq(n.identifier, "QTI_CONTEXT"),
-      ),
+      ]),
     ),
     check("Template_reads", PlacedVariableRefDeclaration, (d) =>
-      d.or(
+      d.or([
         d.ne(d.language, "template"),
         d.not(d.in(d.kind, expressionKinds)),
         d.not(d.in(d.declarationKind, ["qti-outcome-declaration", "qti-response-declaration"])),
-      ),
+      ]),
     ),
   ]),
   "Template variable type": declared("Template variable type", [
     check("Template_variable_type", TemplateRefCardinality, (t) =>
-      t.or(t.eq(t.kind, templateVariableKind), t.in(t.cardinality, feedbackCardinalities)),
+      t.or([t.eq(t.kind, templateVariableKind), t.in(t.cardinality, feedbackCardinalities)]),
     ),
     check("Template_variable_type", TemplateRefBaseType, (t) =>
-      t.or(t.eq(t.kind, templateVariableKind), t.eq(t.baseType, "identifier")),
+      t.or([t.eq(t.kind, templateVariableKind), t.eq(t.baseType, "identifier")]),
     ),
   ]),
   "Variable declared": declared("Variable declared", [

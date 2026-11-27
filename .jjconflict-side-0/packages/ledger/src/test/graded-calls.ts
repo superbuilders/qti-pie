@@ -1,0 +1,185 @@
+/**
+ * The suite's graded calls, as an application makes them: an answer or a skip (`answerItem`), a
+ * sitting's submit (`submitSitting`) and an evaluator's call with the completion it makes
+ * (`completeSitting`), each the served read clocked on the database's instant, the
+ * pure grade and the one graded write, over the suite's login, the programs compiled from the
+ * documents the suite published (`#ledger/grading/programs.ts` programsOf), by their path in the
+ * suite's one package.
+ *
+ * @module
+ */
+import type { Sha256 } from "@bjornpagen/grizzle";
+import { Db } from "@bjornpagen/grizzle/runtime";
+import { Array as Arr, Effect, Option, Schema } from "effect";
+import { answerItem } from "#ledger/grading/answer.ts";
+import type { DeclineReason, ReplyScore } from "#ledger/evaluations.ts";
+import { completeSitting } from "#ledger/grading/completion.ts";
+import type { Posted } from "#ledger/grading/answer.ts";
+import { programsOf } from "#ledger/grading/programs.ts";
+import { submitSitting } from "#ledger/grading/submit.ts";
+import type { BrowserReading, EndedBy } from "#ledger/sittings.ts";
+import type { SittingKey } from "#ledger/keys.ts";
+import { SuiteLogin } from "#ledger/test/result-suite.ts";
+
+/**
+ * A document the suite's programs read that it never published: the suite's defect.
+ */
+class UnpublishedDocument extends Schema.TaggedError<UnpublishedDocument>()("UnpublishedDocument", {
+  path: Schema.String,
+}) {}
+
+/**
+ * A submit of a sitting the ledger holds no visit of: the suite's defect.
+ */
+class NoSitting extends Schema.TaggedError<NoSitting>()("NoSitting", {
+  child: Schema.String,
+}) {}
+
+/**
+ * An application of an attempt as an evaluator's row names it: the attempt's key, its instant the
+ * bigint a read gave it, and its operator's place in the item's document.
+ */
+interface Application {
+  readonly at: bigint;
+  readonly child: string;
+  readonly operator: bigint;
+  readonly package: string;
+  readonly path: string;
+  readonly stage: ReturnType<typeof SittingKey>;
+}
+
+/**
+ * An evaluator's call's rows: its replies, each reply's feedback, and its declines.
+ */
+export interface EvaluationRows {
+  readonly declines: readonly (Application & {
+    readonly grader: string;
+    readonly reason: (typeof DeclineReason.handles)[number];
+    readonly request: Sha256;
+  })[];
+  readonly feedbacks: readonly (Application & { readonly feedback: string })[];
+  readonly replies: readonly (Application & {
+    readonly grader: string;
+    readonly request: Sha256;
+    readonly score: ReturnType<typeof ReplyScore>;
+  })[];
+}
+
+/**
+ * A sitting as a call names it.
+ */
+export interface SittingCall {
+  readonly child: string;
+  readonly stage: ReturnType<typeof SittingKey>;
+}
+
+/**
+ * The suite's graded calls over its login.
+ *
+ * @param sources - Each published document's source text, by its path.
+ * @returns `answer`, `evaluate` and `submit`.
+ */
+export const gradedCallsOf = (sources: ReadonlyMap<string, string>) =>
+  Effect.gen(function* gradedCalls() {
+    const { suite } = yield* SuiteLogin;
+    const db = yield* Db.open(suite.roles.result_runner, {});
+    const encoder = new TextEncoder();
+    const programs = programsOf(({ path }) =>
+      Option.match(Option.fromNullishOr(sources.get(path)), {
+        onNone: () => Effect.die(new UnpublishedDocument({ path })),
+        onSome: (text) => Effect.succeed(encoder.encode(text)),
+      }),
+    );
+
+    /**
+     * An answer, or a skip where `posted` is the default submission, to the member whose item ref
+     * is `item`, moving to the member `next` names where it names one.
+     *
+     * @param call - The sitting, the item ref, the browser's reading and the next member.
+     * @param posted - What the candidate submitted.
+     * @returns The write's outcome, the refusal or the closed session.
+     */
+    const answer = (
+      call: SittingCall & {
+        readonly given: ReturnType<typeof BrowserReading>;
+        readonly item: string;
+        readonly next: readonly { readonly item: string }[];
+      },
+      posted: Posted,
+    ) =>
+      answerItem(
+        {
+          read: Effect.map(
+            db.workload.answerInputs.once({
+              facts: {},
+              params: { child: call.child, item: call.item, stage: call.stage },
+            }),
+            (rows) => Arr.head(Arr.fromIterable(rows)),
+          ),
+          write: (params) =>
+            db.workload.answerGraded.once({ facts: {}, params: { ...call, ...params } }),
+        },
+        posted,
+        programs,
+      );
+
+    /**
+     * A sitting's submit: its end, graded.
+     *
+     * @param call - The sitting.
+     * @param endedBy - Who ends it: its candidate, or the system at its deadline.
+     * @returns The write's outcome.
+     */
+    const submit = (call: SittingCall, endedBy: (typeof EndedBy.handles)[number]) =>
+      submitSitting(
+        {
+          read: Effect.flatMap(db.workload.submitInputs.once({ facts: {}, params: call }), (rows) =>
+            Option.match(Arr.head(Arr.fromIterable(rows)), {
+              onNone: () => Effect.die(new NoSitting({ child: call.child })),
+              onSome: Effect.succeed,
+            }),
+          ),
+          write: (params) =>
+            db.workload.submitGraded.once({ facts: {}, params: { ...call, ...params, endedBy } }),
+        },
+        programs,
+        endedBy,
+      );
+
+    /**
+     * An evaluator's call on the sitting: its replies, feedbacks and declines, and the completion
+     * of every pending grade its replies answer, in one write. A decline is never the grade's
+     * input: what it declines stays pending.
+     *
+     * @param call - The sitting.
+     * @param rows - The call's rows, as the evaluator's write takes them.
+     * @returns The write's outcome.
+     */
+    const evaluate = (call: SittingCall, rows: EvaluationRows) =>
+      completeSitting(
+        {
+          read: Effect.flatMap(
+            db.workload.evaluationInputs.once({ facts: {}, params: call }),
+            (found) =>
+              Option.match(Arr.head(Arr.fromIterable(found)), {
+                onNone: () => Effect.die(new NoSitting({ child: call.child })),
+                onSome: Effect.succeed,
+              }),
+          ),
+          write: (params) =>
+            db.workload.evaluationGraded.once({
+              facts: {},
+              params: { ...call, ...rows, ...params },
+            }),
+        },
+        rows.replies.map(({ at, operator, path, score }) => ({
+          at,
+          operator,
+          path,
+          score,
+        })),
+        programs,
+      );
+
+    return { answer, evaluate, submit } as const;
+  });
