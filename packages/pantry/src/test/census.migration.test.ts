@@ -1,14 +1,13 @@
 /**
- * The census of the committed migration (plan-qti-pie Q6.02): one `_init` folder drafted from
- * nothing, and no other, since no installation is ever carried forward from an older one: a schema
- * change or a repin purges the folder and drafts it again (migration bankruptcy at grizzle's PIN
- * 3). Beside it stand the snapshot's two files, `served/` and `openapi/`, which hold the author
- * login's served workload (`#pantry/db/served.ts`) and its OpenAPI document as `grizzle generate`
- * writes them. Its census, taken by `#pantry/test/census.ts`, meets fin.md §13's zero targets
- * except the validate files and constraint triggers. The test states no count of tables or
- * triggers, which are the schema's, not targets. It lands with the migration it reads, so it is a
- * file of its own: the census's parser and its targets are `census.test.ts`'s, which need no
- * migration.
+ * The census of the committed migrations (plan-qti-pie Q6.02): the `_init` folder drafted from
+ * nothing, then each folder a change of the live QTI database has added since, in the order grizzle
+ * applies them (its repins and schema changes). Beside them stand the snapshot's two files,
+ * `served/` and `openapi/`, which hold the author login's served workload (`#pantry/db/served.ts`)
+ * and its OpenAPI document as `grizzle generate` writes them. Its census, taken by
+ * `#pantry/test/census.ts`, meets fin.md §13's zero targets except the validate files and
+ * constraint triggers. The test states no count of tables or triggers, which are the schema's, not
+ * targets. It lands with the migration it reads, so it is a file of its own: the census's parser
+ * and its targets are `census.test.ts`'s, which need no migration.
  */
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
@@ -27,7 +26,7 @@ const membersOf = (kind: "closed"): number =>
 
 describe("the committed migration", () => {
   it.effect(
-    "are one _init folder drafted from nothing, its snapshot's two files and the author login's served file and OpenAPI document, and meet the zero targets but validate files and constraint triggers",
+    "are the _init folder drafted from nothing and the folders added since, its snapshot's two files and the author login's served file and OpenAPI document, and meet the zero targets but validate files and constraint triggers",
     () =>
       // Oracle: the specification as a checker, fin.md §13's zero targets (the ones
       // `census.test.ts` states as predicates), over the committed migration's census; the
@@ -42,8 +41,11 @@ describe("the committed migration", () => {
         const held = yield* censusOf(qtiMigrations);
 
         const folders = entries.slice(0, -4);
-        assert.strictEqual(folders.length, 1, entries.join(", "));
+        assert.isAbove(folders.length, 0, entries.join(", "));
         assert.match(folders[0] ?? "", /^\d{14}_init$/u);
+        for (const folder of folders) {
+          assert.match(folder, /^\d{14}_[a-z0-9]+(?:[_-][a-z0-9]+)*$/u, entries.join(", "));
+        }
         assert.deepStrictEqual(entries.slice(-4), [
           "manifest.json",
           "openapi",
