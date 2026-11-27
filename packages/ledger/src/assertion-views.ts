@@ -334,13 +334,13 @@ export const assertionViewsOf = (ledger: LedgerLevel) => {
    * An attempt's numeric outcome in force, as a plain query: each single float in force as itself,
    * and each single integer in force as its double where that double is the integer exactly, so no
    * number is rounded, each read through its cell's arm (`QtiValue.arm`, a row only where the cell
-   * is a value of that arm). QTI 3.0.1 states no
-   * range for the integer base type, so the ledger holds one unbounded (`QtiInteger`); every
-   * integer of magnitude at most 2^53 is a double exactly (IEEE 754's binary64 has a 53-bit
-   * significand), and a wider one has no number here, as a value of any other base type has none:
-   * no value is coerced. What credit reads (`AttemptCredit`, `#credit-relations.ts`) of SCORE and
-   * MAXSCORE whatever base type the item declares them with, since no normative rule of QTI 3.0.1
-   * types either (PANTRY-CONFORM's J1 ruling).
+   * is a value of that arm). QTI 3.0.1 states no range for the integer base type, so the ledger
+   * holds one unbounded (the cell's exact integer); every integer of magnitude at most 2^53 is a
+   * double exactly (IEEE 754's binary64 has a 53-bit significand), and a wider one has no number
+   * here, as a value of any other base type has none: no value is coerced. What credit reads
+   * (`AttemptCredit`, `#credit-relations.ts`) of SCORE and MAXSCORE whatever base type the item
+   * declares them with, since no normative rule of QTI 3.0.1 types either (PANTRY-CONFORM's J1
+   * ruling).
    */
   const outcomeInForceNumber = query(ledger)
     .rule((r) => {
