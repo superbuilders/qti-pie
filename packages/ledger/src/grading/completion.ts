@@ -62,11 +62,12 @@ export interface CompletionRows extends Pick<
 }
 
 /**
- * A reply the call records: its attempt by its item document and instant, its operator's place and
- * its score.
+ * A reply the call records: its attempt by its item document and instant, its operator's place, its
+ * score and its feedback (empty for none).
  */
 export interface Reply {
   readonly at: bigint;
+  readonly feedback: string;
   readonly operator: bigint;
   readonly path: string;
   readonly score: number;
@@ -109,21 +110,37 @@ class CompletionFailed extends Schema.TaggedError<CompletionFailed>()("Completio
 }) {}
 
 /**
- * A pending attempt's rows with the call's replies to it laid over the recorded ones.
+ * A pending attempt's rows with the call's replies to it laid over the recorded ones: a reply the
+ * call makes to an operator replaces every recorded reply of it and its feedback, and is later than
+ * every one recorded, as its write records it.
  *
  * @param pending - The attempt's rows.
  * @param replies - The call's replies.
  * @returns The rows, every reply in.
  */
 export const withReplies = (pending: PendingRows, replies: readonly Reply[]): PendingRows => {
-  const recorded = new Map(pending.evaluations.map((each) => [each.operator, each]));
-  for (const reply of replies) {
-    if (reply.path === pending.path && reply.at === pending.at) {
-      recorded.set(reply.operator, { operator: reply.operator, score: reply.score });
+  const own = replies.filter(({ at, path }) => path === pending.path && at === pending.at);
+  const replied = new Set(own.map(({ operator }) => operator));
+  let later = 1n;
+  for (const { evaluated } of pending.evaluations) {
+    if (evaluated >= later) {
+      later = evaluated + 1n;
     }
   }
 
-  return { ...pending, evaluations: [...recorded.values()] };
+  return {
+    ...pending,
+    evaluations: [
+      ...pending.evaluations.filter(({ operator }) => !replied.has(operator)),
+      ...own.map(({ operator, score }) => ({ evaluated: later, operator, score })),
+    ],
+    feedbacks: [
+      ...pending.feedbacks.filter(({ operator }) => !replied.has(operator)),
+      ...own.flatMap(({ feedback, operator }) =>
+        feedback === "" ? [] : [{ evaluated: later, feedback, operator }],
+      ),
+    ],
+  };
 };
 
 /**

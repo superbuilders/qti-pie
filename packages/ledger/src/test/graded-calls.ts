@@ -195,6 +195,10 @@ export const gradedCallsOf = (read: QtiPackage) =>
         },
         rows.replies.map(({ at, operator, path, score }) => ({
           at,
+          feedback:
+            rows.feedbacks.find(
+              (each) => each.at === at && each.operator === operator && each.path === path,
+            )?.feedback ?? "",
           operator,
           path,
           score,

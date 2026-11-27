@@ -10,7 +10,13 @@
  * @module
  */
 import type { SittingKeyValue } from "#ledger/keys.ts";
-import { processingSeed, startOf, takeItem, templateDefaults } from "@qti-pie/processing";
+import {
+  processingSeed,
+  recordedReply,
+  startOf,
+  takeItem,
+  templateDefaults,
+} from "@qti-pie/processing";
 import type {
   CarriedMember,
   ClosingMember,
@@ -22,7 +28,7 @@ import type {
   Submitted,
   Take,
 } from "@qti-pie/processing";
-import { single, textValue } from "@qti-pie/processing/value.ts";
+import { textValue } from "@qti-pie/processing/value.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import { Effect, Option, Schema } from "effect";
 import type { DocumentKey } from "#ledger/grading/programs.ts";
@@ -71,7 +77,21 @@ export interface PendingRows extends ValueRows {
   readonly atEnd: boolean;
   readonly count: readonly { readonly count: bigint }[];
   readonly defaulted: readonly { readonly defaulted: boolean }[];
-  readonly evaluations: readonly { readonly operator: bigint; readonly score: number }[];
+  readonly evaluations: readonly {
+    readonly evaluated: bigint;
+    readonly operator: bigint;
+    readonly score: number;
+  }[];
+  readonly feedbacks: readonly {
+    readonly evaluated: bigint;
+    readonly feedback: string;
+    readonly operator: bigint;
+  }[];
+  readonly maximums: readonly {
+    readonly definition: string;
+    readonly maximum: number;
+    readonly operator: bigint;
+  }[];
   readonly path: string;
   readonly prior: Option.Option<
     ValueRows & {
@@ -170,6 +190,72 @@ export const everyResponse = (
  */
 const atPath = <T extends { readonly path: string }>(rows: readonly T[], path: string) =>
   Option.fromNullishOr(rows.find((row) => row.path === path));
+
+/**
+ * A pending attempt's replies as its grade reads them: each operator's latest (its greatest
+ * `evaluated`), with the feedback recorded with it (empty for none), in operator order.
+ *
+ * @param pending - The attempt's rows.
+ * @returns Each operator's reply.
+ */
+export const latestReplies = (pending: PendingRows) => {
+  const latest = new Map<bigint, PendingRows["evaluations"][number]>();
+  for (const each of pending.evaluations) {
+    const held = latest.get(each.operator);
+    if (held === undefined || held.evaluated < each.evaluated) {
+      latest.set(each.operator, each);
+    }
+  }
+
+  return [...latest.values()]
+    .toSorted((left, right) => (left.operator < right.operator ? -1 : 1))
+    .map(({ evaluated, operator, score }) => ({
+      feedback:
+        pending.feedbacks.find((each) => each.operator === operator && each.evaluated === evaluated)
+          ?.feedback ?? "",
+      operator,
+      score,
+    }));
+};
+
+/**
+ * A pending attempt's recorded answers in, by its operators' places: each operator's latest reply
+ * ({@link latestReplies}) as its operator, by the definition its document stores, records a reply
+ * (`@qti-pie/processing` recordedReply) under the maximum the grade stored of its application. A
+ * reply the operator declines (a score not finite or outside [0, maximum]) is no input, so its
+ * application stays pending; the laws refuse such a reply at its write (`ReplyScore`, "Reply within
+ * maximum"), so a recorded one never declines.
+ *
+ * @param pending - The attempt's rows.
+ * @returns Its answers in, by place.
+ */
+const answersOf = (pending: PendingRows): ReadonlyMap<number, Value> => {
+  const answers = new Map<number, Value>();
+  for (const { feedback, operator, score } of latestReplies(pending)) {
+    const maximum = pending.maximums.find((each) => each.operator === operator);
+    if (maximum !== undefined) {
+      const answer = recordedReply(maximum.definition, {
+        feedback,
+        maximum: maximum.maximum,
+        score,
+      });
+      switch (answer.kind) {
+        case "reply": {
+          answers.set(Number(operator), answer.value);
+          break;
+        }
+        case "decline": {
+          break;
+        }
+        default: {
+          answer satisfies never;
+        }
+      }
+    }
+  }
+
+  return answers;
+};
 
 /**
  * A sitting's programs: each member's item's, by its item ref, and its test's.
@@ -321,9 +407,7 @@ export const pendingMemberOf = Effect.fnUntraced(function* pendingMemberOf(
   });
 
   return {
-    evaluations: new Map(
-      pending.evaluations.map(({ operator, score }) => [Number(operator), single("float", score)]),
-    ),
+    evaluations: answersOf(pending),
     item,
     ref,
     responses,

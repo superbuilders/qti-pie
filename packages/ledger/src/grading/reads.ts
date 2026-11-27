@@ -149,12 +149,13 @@ const sittingReadsOf = (delivery: DeliveryLevel) => {
  * an individual part's answer); once it has ended, each attempt its end's grade read as pending
  * (`EndPending`, completed since or not), both `atEnd` false, and each attempt its end wrote
  * (`atEnd` true, processed or not: the members its end's grade closed); each by its key, with what
- * its grade read
- * (`read`: `GradedRead`, its read's instant, presented time and input's digest), the processed
- * attempt it followed (`prior`, with that attempt's values), the save it submitted (`save`, with
- * the save's values) or its default submission (`defaulted`), its own values (an answer's responses
- * as graded), the attempts `numAttempts` counted before it (`count`) and the replies recorded of
- * its applications (`evaluations`).
+ * its grade read (`read`: `GradedRead`, its read's instant, presented time and input's digest), the
+ * processed attempt it followed (`prior`, with that attempt's values), the save it submitted
+ * (`save`, with the save's values) or its default submission (`defaulted`), its own values (an
+ * answer's responses as graded), the attempts `numAttempts` counted before it (`count`) and the
+ * replies recorded of its applications (`evaluations`), each with its instant, the feedback
+ * recorded with each (`feedbacks`), and each application's maximum its grade stored with its
+ * operator's `definition`, as its document stores it (`maximums`).
  *
  * @param delivery - The Delivery level.
  * @returns The attachment, an `"array"` one.
@@ -162,12 +163,15 @@ const sittingReadsOf = (delivery: DeliveryLevel) => {
 const pendingRowsOf = (delivery: DeliveryLevel) => {
   const {
     ApplicationDemand,
+    ApplicationMaximum,
+    Attribute,
     CountedAttempt,
     DefaultSubmission,
     EndPending,
     GradedOn,
     GradedRead,
     OperatorEvaluation,
+    OperatorFeedback,
     ProcessedAttempt,
     ResponseSnapshot,
     SubmittedSave,
@@ -333,19 +337,70 @@ const pendingRowsOf = (delivery: DeliveryLevel) => {
         "evaluations",
         (pending) =>
           query(delivery).rule((r) => {
-            const { operator, score } = v(OperatorEvaluation, "pendingReply");
+            const { evaluated, operator, score } = v(OperatorEvaluation, "pendingReply");
 
             return r
               .match(OperatorEvaluation, {
                 at: pending.at,
                 child: pending.child,
+                evaluated,
                 operator,
                 package: pending.package,
                 path: pending.path,
                 score,
                 stage: pending.stage,
               })
-              .find({ operator, score });
+              .find({ evaluated, operator, score });
+          }),
+        "array",
+      )
+      .attach(
+        "feedbacks",
+        (pending) =>
+          query(delivery).rule((r) => {
+            const { evaluated, feedback, operator } = v(OperatorFeedback, "pendingFeedback");
+
+            return r
+              .match(OperatorFeedback, {
+                at: pending.at,
+                child: pending.child,
+                evaluated,
+                feedback,
+                operator,
+                package: pending.package,
+                path: pending.path,
+                stage: pending.stage,
+              })
+              .find({ evaluated, feedback, operator });
+          }),
+        "array",
+      )
+      .attach(
+        "maximums",
+        (pending) =>
+          query(delivery).rule((r) => {
+            const { maximum, operator } = v(ApplicationMaximum, "pendingMaximum");
+            const { value: definition } = v(Attribute, "pendingDefinition");
+
+            return r
+              .match(ApplicationMaximum, {
+                at: pending.at,
+                child: pending.child,
+                maximum,
+                operator,
+                package: pending.package,
+                path: pending.path,
+                stage: pending.stage,
+              })
+              .match(Attribute, {
+                kind: "qti-custom-operator",
+                name: "definition",
+                package: pending.package,
+                path: pending.path,
+                start: operator,
+                value: definition,
+              })
+              .find({ definition, maximum, operator });
           }),
         "array",
       );
