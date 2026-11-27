@@ -1,7 +1,8 @@
 import { assert, describe, it } from "@effect/vitest";
 import { alphaDefinitionPrefix, inlineOperator, recordedOperator } from "#processing/operator.ts";
 import type { BoundOperator, InlineEntry } from "#processing/operator.ts";
-import { registered } from "#processing/registry.ts";
+import { BrokenContractError } from "#processing/invariant.ts";
+import { recordedReply, registered } from "#processing/registry.ts";
 import { container, isText, nullOf, single, textValue } from "#processing/value.ts";
 import type { Text, Value } from "#processing/value.ts";
 
@@ -141,12 +142,36 @@ describe("custom operators", () => {
           type: { base: "integer", cardinality: "single" },
         },
       ],
+      reply: ({ score }) => ({ kind: "reply", value: single("float", score) }),
       result: { cardinality: "record" },
     });
     assert.isTrue(rubric.admits([undefined, undefined, single("integer", 2n)]));
     assert.isFalse(rubric.admits([undefined, undefined, single("integer", 0n)]));
     assert.isFalse(rubric.admits([undefined, undefined, undefined]));
     assert.isFalse(rubric.admits([textValue("string", "a"), undefined, single("integer", 2n)]));
+  });
+
+  it("turns a grader's reply into its recorded operator's value by the operator's own reply rule, none for a decline, and a definition no recorded operator holds is a broken contract", () => {
+    const definition = `${alphaDefinitionPrefix}rubric-score`;
+    assert.deepStrictEqual(recordedReply(definition, { feedback: "", maximum: 4, score: 3 }), {
+      kind: "reply",
+      value: { fields: [{ name: "score", value: single("float", 3) }], kind: "record" },
+    });
+    assert.deepStrictEqual(recordedReply(definition, { feedback: "", maximum: 4, score: 5 }), {
+      kind: "decline",
+      reason: "out-of-range",
+    });
+    assert.deepStrictEqual(
+      recordedReply(definition, { feedback: "", maximum: 4, score: Number.NaN }),
+      { kind: "decline", reason: "not-finite" },
+    );
+    assert.throws(() => {
+      recordedReply(`${alphaDefinitionPrefix}no-such-operator`, {
+        feedback: "",
+        maximum: 4,
+        score: 3,
+      });
+    }, BrokenContractError);
   });
 
   it("lists each definition once in the registry", () => {

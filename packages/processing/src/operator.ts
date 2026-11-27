@@ -169,9 +169,35 @@ export interface InlineOperator<
 }
 
 /**
- * A recorded operator as its module writes it: its operands and result type, and which operand is
- * the most its answer may score. A literal operand is checked by its `parse` at publication, as an
- * inline operator's is, and its value as written is carried into the demand.
+ * A grader's reply to a recorded operator's demand: the score it gave, the most the answer may
+ * score (the demand's `maximum`, which the ledger stores per application), and the feedback it
+ * wrote.
+ */
+export interface RecordedReply {
+  readonly feedback: string;
+  readonly maximum: number;
+  readonly score: number;
+}
+
+/**
+ * Why a reply is a decline, each a fact of the reply the caller can report: a score that is no
+ * finite number, or one outside [0, the demand's maximum].
+ */
+export type DeclineReason = "not-finite" | "out-of-range";
+
+/**
+ * What a grader's reply is to a recorded operator: its recorded value, which the run reads; or a
+ * decline, which is no input, so the demand keeps waiting.
+ */
+export type RecordedAnswer =
+  | { readonly kind: "decline"; readonly reason: DeclineReason }
+  | { readonly kind: "reply"; readonly value: Value };
+
+/**
+ * A recorded operator as its module writes it: its operands and result type, which operand is the
+ * most its answer may score, and how a grader's reply becomes its recorded value. A literal operand
+ * is checked by its `parse` at publication, as an inline operator's is, and its value as written is
+ * carried into the demand.
  */
 export interface RecordedOperator<
   Definition extends string,
@@ -185,6 +211,11 @@ export interface RecordedOperator<
    */
   readonly maximum: number;
   readonly operands: Operands;
+  /**
+   * A grader's reply as the operator's recorded value, of its result type, or the decline it is (a
+   * score that is no input), which leaves the demand waiting.
+   */
+  readonly reply: (reply: RecordedReply) => RecordedAnswer;
   readonly result: R;
 }
 
@@ -232,6 +263,7 @@ export interface RecordedEntry<Definition extends string = string> {
   readonly kind: "recorded";
   readonly maximum: number;
   readonly operands: readonly OperandSpec[];
+  readonly reply: (reply: RecordedReply) => RecordedAnswer;
   readonly result: ValueType;
 }
 
@@ -422,5 +454,6 @@ export const recordedOperator = <
   kind: "recorded",
   maximum: operator.maximum,
   operands: operator.operands,
+  reply: operator.reply,
   result: operator.result,
 });
