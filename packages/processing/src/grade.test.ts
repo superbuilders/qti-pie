@@ -635,6 +635,10 @@ const essayScore = recordedOperator({
     { form: "expression", name: "essay", type: { base: "string", cardinality: "single" } },
     { form: "expression", name: "maximum", type: { base: "float", cardinality: "single" } },
   ],
+  reply: ({ maximum, score }) =>
+    Number.isFinite(score) && score >= 0 && score <= maximum
+      ? { kind: "reply", value: single("float", score) }
+      : { kind: "decline", reason: "out-of-range" },
   result: { base: "float", cardinality: "single" },
 });
 
