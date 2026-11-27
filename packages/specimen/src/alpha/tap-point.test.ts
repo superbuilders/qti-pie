@@ -27,8 +27,9 @@
  * - TP3, the response: a line's tick place `{ base: { integer: k } }`, a grid's `{ list: { integer:
  *   [x, y] } }`, NULL with nothing marked; `match_correct` scores the key 1 and a swapped pair 0;
  *   the last change relayed is the response completed with.
- * - TP4, coming back: bound to a point the PCI marks it and gives it back; NULL, or a grid's empty
- *   list (an empty container is NULL), marks none.
+ * - TP4, coming back: bound to a point the PCI marks it and gives it back, and so with no binding
+ *   does a state stored as the response object; NULL, or a grid's empty list (an empty container is
+ *   NULL), marks none.
  * - TP5, refusals: properties it cannot read, the other kind's property, one title without the other,
  *   or markup fail it.
  * - TP6, the keyboard: the figure is a tab stop, the arrows move, Enter or Space taps.
@@ -39,6 +40,11 @@
  *   and every name the record holds; and a property the kind always writes left out, one title
  *   without the other, or one of the other kind's, is refused naming it; and a value just outside
  *   its property's grammar is refused (`#specimen/alpha/pci-contract.ts`).
+ * - TP9, what a host and a screen reader are told (QTI 3.0.1 Impl 3.7.19): the state is an opaque
+ *   text that marks again the point it was taken from; the change event bubbles and is cancelable;
+ *   a grid is a grid of rows of cells, each named "a point" (R90f) and each carrying aria-selected,
+ *   true on the marked one alone and false on every other, and the square the keyboard is on is the
+ *   grid's active cell, the cell of that point.
  *
  * @module
  */
@@ -417,17 +423,17 @@ const tapped = (page: HostedPage, figure: Figure, points: readonly (readonly [nu
   );
 
 /**
- * Complete the frame: the response it completed with and the last change it relayed.
+ * Complete the frame: the response and the state it completed with, and the last change it relayed.
  *
  * @param page The page.
- * @returns Both, as the frame posted them.
+ * @returns All three, as the frame posted them.
  */
 const finished = Effect.fnUntraced(function* finished(page: HostedPage) {
   const completed = yield* Effect.orDie(page.complete);
   const messages = yield* Effect.orDie(page.messages);
   const last = messages.findLast((message) => message.kind === "changed")?.value;
 
-  return { last, response: completed.response };
+  return { last, response: completed.response, state: completed.state };
 });
 
 /**
@@ -811,6 +817,12 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
       assert.strictEqual(lineFigure.marks.length, 1);
       assertLineNames(lineFigure, 5, true, "bound to a tick");
       assert.deepStrictEqual((yield* finished(page)).response, lineJson(2));
+      yield* started(page, line, { state: lineJson(4) });
+      assert.deepStrictEqual(
+        (yield* finished(page)).response,
+        lineJson(4),
+        "a state stored as the response object marks its tick",
+      );
 
       const gridFigure = yield* started(page, grid, { boundTo: { list: { integer: [3, 6] } } });
       const at = placeOf(gridFigure, [3, 6]);
@@ -822,6 +834,12 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
         1,
       );
       assert.deepStrictEqual((yield* finished(page)).response, gridJson([3, 6]));
+      yield* started(page, grid, { state: gridJson([7, 2]) });
+      assert.deepStrictEqual(
+        (yield* finished(page)).response,
+        gridJson([7, 2]),
+        "a state stored as the response object marks its point",
+      );
       assert.deepStrictEqual((yield* started(page, grid, { boundTo: { list: null } })).marks, []);
       assert.deepStrictEqual(
         (yield* started(page, grid, { boundTo: { list: { integer: [] } } })).marks,
@@ -978,6 +996,107 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
                 );
               }),
           ),
+        );
+      }),
+  );
+
+  it.effect(
+    "TP9: the host and a screen reader are told the state, the change and each square",
+    () =>
+      Effect.gen(function* toldTheGrid() {
+        const page = yield* Hosted;
+        const grid = yield* Effect.orDie(hostedItem(tapPoint, "grid-10"));
+
+        yield* started(page, grid, {});
+        yield* Effect.orDie(
+          page.read(() => {
+            document.querySelector("[data-pci-dom]")?.addEventListener(
+              "qti-interaction-changed",
+              (event) => {
+                document.body.dataset["seen"] =
+                  `${String(event.bubbles)} ${String(event.cancelable)}`;
+              },
+              { once: true },
+            );
+
+            return true;
+          }),
+        );
+        yield* Effect.orDie(page.tabIn);
+        yield* Effect.orDie(
+          page.press([
+            ...Array.from({ length: 3 }, () => "ArrowRight"),
+            ...Array.from({ length: 6 }, () => "ArrowUp"),
+            "Space",
+          ]),
+        );
+
+        const told = yield* Effect.orDie(
+          page.read(() => {
+            const figure = document.querySelector('[role="grid"]');
+            const rows = figure === null ? [] : [...figure.querySelectorAll('[role="row"]')];
+            const gridcells = [...document.querySelectorAll('[role="gridcell"]')];
+            const active = figure?.querySelector(
+              `[id="${figure.getAttribute("aria-activedescendant") ?? ""}"]`,
+            );
+
+            return {
+              active:
+                active instanceof SVGElement
+                  ? `${active.dataset["x"] ?? ""},${active.dataset["y"] ?? ""}`
+                  : "",
+              cells: rows.map((row) =>
+                [...row.querySelectorAll('[role="gridcell"]')].map((cell) =>
+                  cell instanceof SVGElement
+                    ? `${cell.dataset["x"] ?? ""},${cell.dataset["y"] ?? ""}`
+                    : "",
+                ),
+              ),
+              seen: document.body.dataset["seen"] ?? "",
+              selected: gridcells
+                .filter((cell) => cell.getAttribute("aria-selected") === "true")
+                .map((cell) =>
+                  cell instanceof SVGElement
+                    ? `${cell.dataset["x"] ?? ""},${cell.dataset["y"] ?? ""}`
+                    : "",
+                ),
+              selection: {
+                false: gridcells.filter((cell) => cell.getAttribute("aria-selected") === "false")
+                  .length,
+                none: gridcells.filter((cell) => !cell.hasAttribute("aria-selected")).length,
+                true: gridcells.filter((cell) => cell.getAttribute("aria-selected") === "true")
+                  .length,
+              },
+            };
+          }),
+        );
+        const { state } = yield* finished(page);
+
+        assert.deepStrictEqual(
+          told.cells,
+          Array.from({ length: 11 }, (_unused, row) =>
+            Array.from({ length: 11 }, (_also, x) => `${String(x)},${String(10 - row)}`),
+          ),
+          "a row for each y from 10 at the top down to 0, its cells x from 0 to 10",
+        );
+        assert.strictEqual(told.seen, "true true", "the change bubbles and is cancelable");
+        assert.deepStrictEqual(
+          told.selection,
+          { false: 120, none: 0, true: 1 },
+          "every cell says whether it is selected, the marked one alone true",
+        );
+        assert.deepStrictEqual(told.selected, ["3,6"], "the marked square is the point tapped");
+        assert.strictEqual(
+          told.active,
+          "3,6",
+          "the active cell is the square the keyboard is on, at the point the keys reached",
+        );
+        assert.isString(state, "the state is a text");
+        yield* started(page, grid, { state });
+        assert.deepStrictEqual(
+          (yield* finished(page)).response,
+          gridJson([3, 6]),
+          "the text marks its point again",
         );
       }),
   );
