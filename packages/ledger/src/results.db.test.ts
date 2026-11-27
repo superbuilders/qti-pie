@@ -1294,6 +1294,7 @@ const responseSpace: Gen<ResponseCase> = element(responseCases);
  */
 type ResponseExpected =
   | Readonly<{ kind: "accepted" }>
+  | Readonly<{ kind: "unchanged" }>
   | Readonly<{
       kind: "refused";
       laws: readonly ("Test snapshot of its session" | "Shown before saved" | "Response in time")[];
@@ -1310,13 +1311,19 @@ type ResponseExpected =
  * 7.40.3: "The allow-late-submission attribute regulates whether a candidate's response that is
  * beyond the max-time should still be accepted"); the browser's reading `given` decides nothing, so
  * a save it reads past the deadline that arrives within the grace is accepted. Every other save is
- * accepted.
+ * accepted. A save after the end writes nothing: the end, graded, submitted the member it saves,
+ * so its item session takes no other attempt (`responseTarget`), and the save has no row for a law
+ * to refuse.
  *
  * @param c - The case.
  */
 const responseExpectedOf = (c: ResponseCase): ResponseExpected => {
   if (c.when === "unstarted") {
     return { kind: "refused", laws: ["Test snapshot of its session", "Shown before saved"] };
+  }
+
+  if (c.when === "ended") {
+    return { kind: "unchanged" };
   }
 
   if (c.when !== "open") {
@@ -1337,11 +1344,12 @@ const responseSituations = [
   "accepted though the browser read it past its deadline: the database's stamp decides",
   "accepted though the browser's reading runs ahead of the database's stamp: no law relates the two clocks",
   "refused: Inside a candidate session",
+  "unchanged: a save after the end, its member submitted",
   "refused: before the sitting's first candidate session",
   "refused: Response in time",
   "standing: open",
   "standing: suspended",
-  "standing: ended",
+  "standing: final",
   "an unchanged move reads back its standing",
 ] as const;
 
@@ -1439,10 +1447,10 @@ const holdResponse = (
       const ended = yield* at(began + 3n * tenth, movedSubmit(db, programs, sitting, "candidate"));
       assert.deepStrictEqual<unknown>(
         { kind: ended.kind, standing: "reads" in ended ? standingsOf(ended.reads) : [] },
-        { kind: "accepted", standing: ["ended"] },
-        `${c.name}: the end, graded, the sitting ended after it`,
+        { kind: "accepted", standing: ["final"] },
+        `${c.name}: the end, graded in the same write, the sitting final after it`,
       );
-      note("standing: ended");
+      note("standing: final");
 
       const again = yield* at(
         began + 4n * tenth,
@@ -1450,8 +1458,8 @@ const holdResponse = (
       );
       assert.deepStrictEqual<unknown>(
         { kind: again.kind, standing: standingsOf(again.reads) },
-        { kind: "unchanged", standing: ["ended"] },
-        `${c.name}: a suspension of the ended sitting writes nothing and reads back its standing`,
+        { kind: "unchanged", standing: ["final"] },
+        `${c.name}: a suspension of the final sitting writes nothing and reads back its standing`,
       );
       note("an unchanged move reads back its standing");
     }
@@ -1482,6 +1490,16 @@ const holdResponse = (
       } else {
         note("refused: Inside a candidate session");
       }
+
+      return;
+    }
+    if (want.kind === "unchanged") {
+      assert.strictEqual(
+        Result.isSuccess(saved) ? saved.success.kind : "failed",
+        "unchanged",
+        `${c.name}: a save after the end writes nothing, its member submitted`,
+      );
+      note("unchanged: a save after the end, its member submitted");
 
       return;
     }
@@ -1910,8 +1928,8 @@ const holdControls = (
       }
     }
 
-    const ended = yield* calls.submit(sitting, "candidate");
-    assert.strictEqual(ended.kind, "accepted", `${c.name}: the end, graded`);
+    const ended = yield* calls.submit(sitting, "system");
+    assert.strictEqual(ended.kind, "accepted", `${c.name}: the engine's close, graded`);
 
     const attempts = Arr.fromIterable(
       yield* db.workload.attemptsOf.once({ facts: {}, params: { child } }),
@@ -2176,8 +2194,8 @@ const holdShown = (c: ShownCase, child: string, note: (situation: ShownSituation
       }
     }
 
-    const ended = yield* calls.submit(sitting, "candidate");
-    assert.strictEqual(ended.kind, "accepted", `${c.name}: the end, graded`);
+    const ended = yield* calls.submit(sitting, "system");
+    assert.strictEqual(ended.kind, "accepted", `${c.name}: the engine's close, graded`);
 
     const attempts = Arr.fromIterable(
       yield* db.workload.attemptsOf.once({ facts: {}, params: { child } }),

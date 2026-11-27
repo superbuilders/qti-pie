@@ -177,7 +177,7 @@ export const toReading = mintOf(readingKey);
  * relates it to either: the two clocks share no order, so a reading ahead of the database's stamp
  * is evidence of skew, never a refusal.
  */
-const browserReadingKey = Symbol("BrowserReading");
+export const browserReadingKey = Symbol("BrowserReading");
 
 export const BrowserReading = named(
   "Browser reading",

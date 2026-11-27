@@ -115,7 +115,7 @@ class CompletionFailed extends Schema.TaggedError<CompletionFailed>()("Completio
  * @param replies - The call's replies.
  * @returns The rows, every reply in.
  */
-const withReplies = (pending: PendingRows, replies: readonly Reply[]): PendingRows => {
+export const withReplies = (pending: PendingRows, replies: readonly Reply[]): PendingRows => {
   const recorded = new Map(pending.evaluations.map((each) => [each.operator, each]));
   for (const reply of replies) {
     if (reply.path === pending.path && reply.at === pending.at) {

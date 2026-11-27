@@ -65,7 +65,7 @@ export type SittingKeyValue = Marked<bigint, typeof sittingKeyKey>;
  * draw the sitting makes keys from (a member's processing seed, a shuffling section's ranks), so
  * the same sitting draws the same at every read.
  */
-const decisionSeedKey = Symbol("DecisionSeed");
+export const decisionSeedKey = Symbol("DecisionSeed");
 
 export const DecisionSeed = named(
   "Decision seed",
