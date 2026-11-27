@@ -25,8 +25,10 @@
  *   } }` for a `single` `integer` declaration; on a grid its coordinates, `{ list: { integer: [x,
  *   y] } }` for an `ordered` `integer` declaration, so `match_correct` scores `(3, 6)` right and
  *   its swap `(6, 3)` wrong.
- * - **Coming back.** The state, which is the response, or else the response the PCI is bound to,
- *   marks its point; NULL or nothing marks none. A value no point of the figure has is refused.
+ * - **Coming back.** The state, which is the response's JSON text (opaque to the host, QTI 3.0.1 Impl
+ *   3.7.19.3; a state stored as the response object reads the same), or else the response the PCI
+ *   is bound to, marks its point; NULL or nothing marks none. A value no point of the figure has is
+ *   refused.
  *
  * **Properties.** A closed set, each a `data-*` attribute of the `qti-portable-custom-interaction`:
  * `data-kind` (`line` or `grid`); for a line `data-start` and `data-end` (whole numbers from 0, no
@@ -55,7 +57,7 @@ import type { PciFrameConfiguration } from "#plate/pci/frame-protocol.ts";
  */
 interface TapPointConfiguration extends PciFrameConfiguration {
   readonly boundTo: Readonly<Record<string, unknown>>;
-  readonly onready: (interaction: TapPointInstance, state: TapPointResponse) => void;
+  readonly onready: (interaction: TapPointInstance, state: string) => void;
 }
 
 /**
@@ -69,11 +71,11 @@ type TapPointResponse =
 
 /**
  * The PCI object `getInstance` returns: the two readers the host calls (the state is the
- * response), and `oncompleted`, which the host calls before the PCI's markup goes.
+ * response's JSON text), and `oncompleted`, which the host calls before the PCI's markup goes.
  */
 interface TapPointInstance {
   readonly getResponse: () => TapPointResponse;
-  readonly getState: () => TapPointResponse;
+  readonly getState: () => string;
   readonly oncompleted: () => void;
 }
 
@@ -847,6 +849,16 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
           });
     const focus = svgElement(document, "rect", { height: target, width: target });
 
+    /**
+     * The id of a point's target, unique in the frame's document by the response it answers: the
+     * grid names its focused square by it (`aria-activedescendant`), so moving the square says it.
+     *
+     * @param point The point.
+     * @returns The id.
+     */
+    const cellId = (point: Point): string =>
+      `tap-point-${responseIdentifier}-${String(point[0])}-${String(point[1])}`;
+
     focus.dataset["tap"] = "cursor";
     drawnMark.setAttribute("pointer-events", "none");
     drawnMark.setAttribute("aria-hidden", "true");
@@ -868,7 +880,8 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
 
     /**
      * Show the mark where the point is, or none, the focus square on the keyboard's point, and
-     * whether the figure takes taps.
+     * whether the figure takes taps; on a grid, which square is selected and which one the focus
+     * square names, so a screen reader says both.
      */
     const show = (): void => {
       if (mark.kind === "none") {
@@ -888,6 +901,23 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
         focus.setAttribute("y", String(at.cy - target / 2));
       }
 
+      if (figure.kind === "grid") {
+        for (const cell of svg.querySelectorAll<SVGElement>('[data-tap="target"]')) {
+          const marked =
+            mark.kind === "at" &&
+            cell.dataset["x"] === String(mark.point[0]) &&
+            cell.dataset["y"] === String(mark.point[1]);
+
+          cell.setAttribute("aria-selected", String(marked));
+        }
+
+        if (phase.kind === "answering") {
+          svg.setAttribute("aria-activedescendant", cellId(phase.cursor));
+        } else {
+          svg.removeAttribute("aria-activedescendant");
+        }
+      }
+
       svg.setAttribute("aria-disabled", String(phase.kind === "closed"));
       svg.setAttribute("tabindex", phase.kind === "answering" ? "0" : "-1");
       svg.setAttribute(
@@ -898,7 +928,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
 
     const instance: TapPointInstance = {
       getResponse,
-      getState: getResponse,
+      getState: () => JSON.stringify(getResponse()),
       oncompleted: () => {
         phase = { kind: "closed" };
         show();
@@ -924,13 +954,18 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
       dom.dispatchEvent(
         new CustomEvent("qti-interaction-changed", {
           bubbles: true,
+          cancelable: true,
           detail: { interaction: instance, responseIdentifier, value: getResponse() },
         }),
       );
     };
 
-    for (let x = 0; x <= xMost; x += 1) {
-      for (let y = 0; y <= yMost; y += 1) {
+    for (let y = yMost; y >= 0; y -= 1) {
+      const row = svgElement(document, "g", {});
+
+      row.setAttribute("role", figure.kind === "grid" ? "row" : "presentation");
+
+      for (let x = 0; x <= xMost; x += 1) {
         const { cx, cy } = placeOf(figure, [x, y]);
         const [width, height] =
           figure.kind === "line" ? [target, 2 * target] : [grid.unit, grid.unit];
@@ -942,19 +977,22 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
         });
 
         hit.dataset["tap"] = "target";
-        hit.setAttribute("role", "button");
+        hit.id = cellId([x, y]);
+        hit.setAttribute("role", figure.kind === "grid" ? "gridcell" : "button");
         hit.setAttribute("aria-label", pointName(figure, [x, y]));
         hit.dataset["x"] = String(x);
         hit.dataset["y"] = String(y);
         hit.addEventListener("click", () => {
           tap([x, y]);
         });
-        svg.append(hit);
+        row.append(hit);
       }
+
+      svg.append(row);
     }
 
     svg.append(focus);
-    svg.setAttribute("role", "group");
+    svg.setAttribute("role", figure.kind === "grid" ? "grid" : "group");
     svg.addEventListener("keydown", (event) => {
       if (event.altKey || event.ctrlKey || event.metaKey) {
         return;
@@ -1005,7 +1043,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
       });
     }).observe(svg);
     show();
-    configuration.onready(instance, getResponse());
+    configuration.onready(instance, instance.getState());
 
     return instance;
   };

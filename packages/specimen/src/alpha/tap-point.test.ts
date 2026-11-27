@@ -22,6 +22,10 @@
  *   or markup fail it.
  * - TP6, the keyboard: the figure is a tab stop, the arrows move, Enter or Space taps.
  * - TP7, review: a PCI not interacting takes no tap.
+ * - TP8, what a host and a screen reader are told (QTI 3.0.1 Impl 3.7.19): the state is an opaque
+ *   text that marks again the point it was taken from; the change event bubbles and is cancelable;
+ *   a grid is a grid of rows of cells, each named by its point, the marked one selected, and the
+ *   square the keyboard is on named as the grid's active cell.
  *
  * @module
  */
@@ -212,17 +216,17 @@ const tapped = (page: HostedPage, figure: Figure, points: readonly (readonly [nu
   );
 
 /**
- * Complete the frame: the response it completed with and the last change it relayed.
+ * Complete the frame: the response and the state it completed with, and the last change it relayed.
  *
  * @param page The page.
- * @returns Both, as the frame posted them.
+ * @returns All three, as the frame posted them.
  */
 const finished = Effect.fnUntraced(function* finished(page: HostedPage) {
   const completed = yield* Effect.orDie(page.complete);
   const messages = yield* Effect.orDie(page.messages);
   const last = messages.findLast((message) => message.kind === "changed")?.value;
 
-  return { last, response: completed.response };
+  return { last, response: completed.response, state: completed.state };
 });
 
 /**
@@ -646,5 +650,89 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
         1,
       );
     }),
+  );
+
+  it.effect(
+    "TP8: the host and a screen reader are told the state, the change and each square",
+    () =>
+      Effect.gen(function* toldTheGrid() {
+        const page = yield* Hosted;
+        const grid = yield* Effect.orDie(hostedItem(tapPoint, "grid-10"));
+
+        yield* started(page, grid, {});
+        yield* Effect.orDie(
+          page.read(() => {
+            document.querySelector("[data-pci-dom]")?.addEventListener(
+              "qti-interaction-changed",
+              (event) => {
+                document.body.dataset["seen"] =
+                  `${String(event.bubbles)} ${String(event.cancelable)}`;
+              },
+              { once: true },
+            );
+
+            return true;
+          }),
+        );
+        yield* Effect.orDie(page.tabIn);
+        yield* Effect.orDie(
+          page.press([
+            ...Array.from({ length: 3 }, () => "ArrowRight"),
+            ...Array.from({ length: 6 }, () => "ArrowUp"),
+            "Space",
+          ]),
+        );
+
+        const told = yield* Effect.orDie(
+          page.read(() => {
+            const figure = document.querySelector('[role="grid"]');
+            const rows = figure === null ? [] : [...figure.querySelectorAll('[role="row"]')];
+            const selected = [
+              ...document.querySelectorAll('[role="gridcell"][aria-selected="true"]'),
+            ];
+            const active = figure?.getAttribute("aria-activedescendant") ?? "";
+
+            return {
+              active: figure?.querySelector(`[id="${active}"]`)?.getAttribute("aria-label") ?? "",
+              cells: rows.map((row) =>
+                [...row.querySelectorAll('[role="gridcell"]')].map((cell) =>
+                  cell instanceof SVGElement
+                    ? `${cell.dataset["x"] ?? ""},${cell.dataset["y"] ?? ""}`
+                    : "",
+                ),
+              ),
+              seen: document.body.dataset["seen"] ?? "",
+              selected: selected.map((cell) => cell.getAttribute("aria-label") ?? ""),
+            };
+          }),
+        );
+        const { state } = yield* finished(page);
+
+        assert.deepStrictEqual(
+          told.cells,
+          Array.from({ length: 11 }, (_unused, row) =>
+            Array.from({ length: 11 }, (_also, x) => `${String(x)},${String(10 - row)}`),
+          ),
+          "a row for each y from 10 at the top down to 0, its cells x from 0 to 10",
+        );
+        assert.strictEqual(told.seen, "true true", "the change bubbles and is cancelable");
+        assert.strictEqual(told.selected.length, 1, "the marked square alone is selected");
+        assert.strictEqual(
+          told.active,
+          told.selected[0],
+          "the square the keyboard is on is active",
+        );
+        assert.strictEqual(
+          state,
+          JSON.stringify(gridJson([3, 6])),
+          "the state is the response's text",
+        );
+        yield* started(page, grid, { state });
+        assert.deepStrictEqual(
+          (yield* finished(page)).response,
+          gridJson([3, 6]),
+          "it marks again",
+        );
+      }),
   );
 });

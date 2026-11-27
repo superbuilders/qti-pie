@@ -64,8 +64,10 @@
  *
  * **Markup.** One or more `p` elements and nothing else; each holds text, `math` elements (the
  * MathML of a fraction in the line, drawn by the browser) and the entry's marks, each an empty
- * `span` whose only attribute is `class="alpha-entry"`. A `whole` entry has two to four marks, any
- * other kind exactly one. Anything else refuses.
+ * `span` of `class="alpha-entry"` and, where the item names what is typed there, a non-empty
+ * `aria-label` (HTML's own attribute): a `whole` entry's box is named by its mark's label, and a
+ * fraction's, a mixed number's or a decimal's entry by its one mark's, as a group its boxes stand
+ * in. A `whole` entry has two to four marks, any other kind exactly one. Anything else refuses.
  *
  * **Why a script.** This file is the module file with types (`#plate/alpha/pci-modules.ts` says
  * why): it imports no value and exports nothing, its one statement is the AMD `define` the frame's
@@ -88,12 +90,11 @@ interface EnterNumbersConfiguration extends PciFrameConfiguration {
 }
 
 /**
- * The PCI's state: the text of each box, in box order (a mixed number's whole-number box, its
- * numerator, its denominator).
+ * The PCI's state, opaque to the host (QTI 3.0.1 Impl 3.7.19.3): the JSON text of `{ boxes }`, the
+ * text of each box in box order (a mixed number's whole-number box, its numerator, its
+ * denominator).
  */
-interface EnterNumbersState {
-  readonly boxes: readonly string[];
-}
+type EnterNumbersState = string;
 
 /**
  * The Appendix C JSON of the response: an ordered list of integers, NULL for none.
@@ -426,13 +427,17 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
     const malformed = marks.find(
       (mark) =>
         mark.childNodes.length > 0 ||
-        mark.attributes.length !== 1 ||
-        mark.getAttribute("class") !== markClass,
+        mark.getAttribute("class") !== markClass ||
+        [...mark.attributes].some(
+          (attribute) =>
+            attribute.name !== "class" &&
+            !(attribute.name === "aria-label" && attribute.value.trim() !== ""),
+        ),
     );
 
     if (malformed !== undefined) {
       return refuse(
-        `a span of its markup is not the entry's mark; a mark is an empty span whose only attribute is class="${markClass}".`,
+        `a span of its markup is not the entry's mark; a mark is an empty span of class="${markClass}" and at most a non-empty aria-label.`,
       );
     }
 
@@ -697,7 +702,9 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
   };
 
   /**
-   * Read the boxes' texts from the state the PCI is handed: `{ boxes }`, or its JSON text.
+   * Read the boxes' texts from the state the PCI is handed: the JSON text its `getState` gives, or
+   * the `{ boxes }` object a state stored before the state was a text holds, so every stored state
+   * still restores.
    *
    * @param state The state, as the host hands it, never `undefined` or `null`.
    * @param plans The boxes.
@@ -777,7 +784,10 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
   /**
    * Write the PCI's stylesheet into the frame's document, keyed on its `data-enter` parts: the
    * lines and the keypad beneath them, the lines in large type, each box a tap target that neither
-   * drags nor selects, the chosen one ringed, a fraction's boxes stacked over its bar.
+   * drags nor selects, the chosen one ringed, a fraction's boxes stacked over its bar; the keys in
+   * the face and weight of AlphaTest's own keypad for a typed number (Inter at 400), so a child
+   * meets one keypad in a test (a frame inherits no font from its host, so the face is named); and
+   * the status that says each key's effect, read by a screen reader and never drawn.
    *
    * @param document The frame's document.
    */
@@ -797,13 +807,15 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
       `${part("box")}[data-chosen]{border-color:${look.chosen};box-shadow:0 0 0 2px ${look.chosen}}`,
       `${part("box")}[aria-disabled="true"]{cursor:default}`,
       `${part("box")}:focus-visible{outline:3px dashed #555;outline-offset:3px}`,
+      `${part("group")}{display:inline-flex;align-items:center}`,
       `${part("number")}{display:inline-flex;align-items:center;gap:10px}`,
       `${part("fraction")}{display:inline-flex;flex-direction:column;align-items:stretch;gap:6px}`,
       `${part("bar")}{height:${String(look.bar)}px;background:${look.ink};border-radius:1px}`,
       `${part("keypad")}{display:grid;grid-template-columns:repeat(3,${String(size.key.width)}px);gap:${String(size.gap)}px;width:${String(keypadWidth)}px}`,
-      `${part("key")}{box-sizing:border-box;height:${String(size.key.height)}px;width:${String(size.key.width)}px;border:${String(look.stroke)}px solid ${look.outline};border-radius:${String(look.radius)}px;background:#fff;color:${look.ink};font:600 ${String(size.key.text)}px/1 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;touch-action:manipulation;-webkit-tap-highlight-color:transparent;padding:0;cursor:pointer}`,
+      `${part("key")}{box-sizing:border-box;height:${String(size.key.height)}px;width:${String(size.key.width)}px;border:${String(look.stroke)}px solid ${look.outline};border-radius:${String(look.radius)}px;background:#fff;color:${look.ink};font:400 ${String(size.key.text)}px/1 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;touch-action:manipulation;-webkit-tap-highlight-color:transparent;padding:0;cursor:pointer}`,
       `${part("key")}:active{background:${look.pressed}}`,
       `${part("key")}:disabled{cursor:default}`,
+      `${part("said")}{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}`,
     ].join("\n");
     document.head.append(sheet);
   };
@@ -829,7 +841,10 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
     const entry = entryOf(properties);
     const digits = digitsOf(properties, entry);
     const { lines, marks } = markupOf(dom, entry);
-    const plans = plansOf(entry, marks.length);
+    const labels = marks.map((mark) => mark.getAttribute("aria-label") ?? undefined);
+    const plans = plansOf(entry, marks.length).map((plan, index) =>
+      entry === "whole" ? { ...plan, name: labels[index] ?? plan.name } : plan,
+    );
     const document = dom.ownerDocument;
     const bound = valueOfBound(configuration.boundTo[responseIdentifier]);
     const stateTexts =
@@ -859,6 +874,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
     ];
     const whole = document.createElement("div");
     const keypad = document.createElement("div");
+    const said = document.createElement("span");
     const boxes = plans.map((plan) => {
       const box = document.createElement("span");
 
@@ -866,7 +882,6 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
       box.dataset["box"] = plan.role;
       box.setAttribute("role", "textbox");
       box.setAttribute("aria-label", plan.name);
-      box.setAttribute("aria-readonly", "true");
       box.style.minWidth = `${String(digits * size.digit + 2 * size.pad)}px`;
 
       return box;
@@ -903,11 +918,11 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
     };
 
     /**
-     * Give the state: the text of each box, in box order.
+     * Give the state: the JSON text of each box's text, in box order.
      *
      * @returns The state.
      */
-    const getState = (): EnterNumbersState => ({ boxes: [...texts] });
+    const getState = (): EnterNumbersState => JSON.stringify({ boxes: [...texts] });
 
     /**
      * Show every box's text, the chosen one ringed, and whether the boxes and keys take input.
@@ -917,7 +932,16 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
 
       for (const [index, box] of boxes.entries()) {
         box.textContent = texts[index] ?? "";
-        box.toggleAttribute("data-chosen", phase.kind === "answering" && index === phase.chosen);
+        const chosen = phase.kind === "answering" && index === phase.chosen;
+
+        box.toggleAttribute("data-chosen", chosen);
+
+        if (chosen) {
+          box.setAttribute("aria-current", "true");
+        } else {
+          box.removeAttribute("aria-current");
+        }
+
         box.setAttribute("aria-disabled", String(!answering));
         box.setAttribute("tabindex", answering ? "0" : "-1");
       }
@@ -939,8 +963,9 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
     };
 
     /**
-     * Type a key into the chosen box where its rule keeps it, and tell the host the response
-     * changed; nothing once the PCI no longer takes input, or for a key the box refuses.
+     * Type a key into the chosen box where its rule keeps it, say the box's new text, and tell the
+     * host the response changed; nothing once the PCI no longer takes input, or for a key the box
+     * refuses.
      *
      * @param key The key: a digit, the point or backspace.
      */
@@ -959,10 +984,12 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
       }
 
       texts[chosen] = after;
+      said.textContent = `${plans[chosen]?.name ?? ""} ${after === "" ? "empty" : after}`;
       show();
       dom.dispatchEvent(
         new CustomEvent("qti-interaction-changed", {
           bubbles: true,
+          cancelable: true,
           detail: { interaction: instance, responseIdentifier, value: getResponse() },
         }),
       );
@@ -1053,15 +1080,13 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
     }
 
     /**
-     * The entry as it stands at a mark: a box, a fraction's boxes over its bar, or a mixed number's
-     * whole-number box before its fraction.
+     * The boxes a fraction's, a mixed number's or a decimal's one mark stands for, as drawn.
      *
-     * @param at The mark's place.
      * @returns The entry's element.
      */
-    const entryAt = (at: number): HTMLElement => {
-      if (entry === "whole" || entry === "decimal") {
-        return boxes[at] ?? document.createElement("span");
+    const drawnAt = (): HTMLElement => {
+      if (entry === "decimal") {
+        return boxes[0] ?? document.createElement("span");
       }
 
       const [first, second, third] = boxes;
@@ -1086,6 +1111,35 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
       return number;
     };
 
+    /**
+     * The entry as it stands at a mark: a whole entry's box, or a fraction's, a mixed number's or a
+     * decimal's boxes as drawn, in a group named by the mark's label where it carries one.
+     *
+     * @param at The mark's place.
+     * @returns The entry's element.
+     */
+    const entryAt = (at: number): HTMLElement => {
+      if (entry === "whole") {
+        return boxes[at] ?? document.createElement("span");
+      }
+
+      const drawn = drawnAt();
+      const label = labels[at];
+
+      if (label === undefined) {
+        return drawn;
+      }
+
+      const group = document.createElement("span");
+
+      group.dataset["enter"] = "group";
+      group.setAttribute("role", "group");
+      group.setAttribute("aria-label", label);
+      group.append(drawn);
+
+      return group;
+    };
+
     for (const [at, mark] of marks.entries()) {
       mark.replaceWith(entryAt(at));
     }
@@ -1107,8 +1161,10 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
     }
 
     style(document);
+    said.dataset["enter"] = "said";
+    said.setAttribute("role", "status");
     whole.dataset["enter"] = "whole";
-    whole.append(column, keypad);
+    whole.append(column, keypad, said);
     dom.replaceChildren(whole);
     show();
     configuration.onready(instance, getState());

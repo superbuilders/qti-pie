@@ -32,6 +32,11 @@
  * - EN9, every answer comes back: each value an entry of few digits can write, bound again while
  *   answering or in review, is shown as boxes writing that value and given back unchanged (a host
  *   that keeps only the response rebinds every answer the PCI gave).
+ * - EN10, what a host and a screen reader are told (QTI 3.0.1 Impl 3.7.19): the state is an opaque
+ *   text that restores the boxes it was taken from; the change event bubbles and is cancelable; no
+ *   box is read-only, and the chosen one alone is current; a mark's label names its whole box, or
+ *   the group a fraction's boxes stand in; each key's effect is said as the box's name and its
+ *   text; and the keys are drawn in Inter at 400, as AlphaTest's own keypad for a typed number.
  *
  * @module
  */
@@ -698,6 +703,25 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
           {},
         ],
         ["text outside a line", { ...item, markup: '5/7 <span class="alpha-entry"></span>' }, {}],
+        [
+          "a mark with another attribute",
+          {
+            ...item,
+            markup: item.markup.replace('class="alpha-entry"', 'class="alpha-entry" id="x"'),
+          },
+          {},
+        ],
+        [
+          "a mark with an empty label",
+          {
+            ...item,
+            markup: item.markup.replace(
+              'class="alpha-entry"',
+              'class="alpha-entry" aria-label=" "',
+            ),
+          },
+          {},
+        ],
         ["a bound value not in lowest terms", item, { boundTo: { list: { integer: [10, 14] } } }],
         ["a bound zero denominator", item, { boundTo: { list: { integer: [5, 0] } } }],
         ["a bound single value", item, { boundTo: { base: { integer: 5 } } }],
@@ -817,6 +841,124 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
       yield* typed(page, ["9", ""]).pipe(Effect.ignore);
       yield* Effect.orDie(page.press(["9"]));
       assert.deepStrictEqual(yield* boxTexts(page), ["5", "7"]);
+    }),
+  );
+
+  it.effect("EN10: the host and a screen reader are told the state, the change and each box", () =>
+    Effect.gen(function* told() {
+      const page = yield* Hosted;
+      const fraction = yield* Effect.orDie(hostedItem(enterNumbers, "fraction-sum"));
+      const pair = yield* Effect.orDie(hostedItem(enterNumbers, "quotient-remainder"));
+
+      yield* started(page, fraction, {});
+      yield* Effect.orDie(
+        page.read(() => {
+          document.querySelector("[data-pci-dom]")?.addEventListener(
+            "qti-interaction-changed",
+            (event) => {
+              document.body.dataset["seen"] =
+                `${String(event.bubbles)} ${String(event.cancelable)}`;
+            },
+            { once: true },
+          );
+
+          return true;
+        }),
+      );
+
+      const opened = yield* Effect.orDie(
+        page.read(() =>
+          [...document.querySelectorAll('[role="textbox"]')].map((box) => [
+            box.getAttribute("aria-current"),
+            box.hasAttribute("aria-readonly"),
+          ]),
+        ),
+      );
+
+      assert.deepStrictEqual(
+        opened,
+        [
+          ["true", false],
+          [null, false],
+        ],
+        "the numerator alone is current, and no box is read-only",
+      );
+      yield* typed(page, ["5", ""]);
+      assert.deepStrictEqual(
+        yield* Effect.orDie(
+          page.read(() =>
+            [...document.querySelectorAll('[role="textbox"]')].map((box) =>
+              box.getAttribute("aria-current"),
+            ),
+          ),
+        ),
+        [null, "true"],
+        "the choice moved to the denominator, which alone is current now",
+      );
+
+      const after = yield* Effect.orDie(
+        page.read(() => {
+          const key = document.querySelector("[data-pci-dom] button");
+          const style = key === null ? undefined : getComputedStyle(key);
+
+          return {
+            face: style?.fontFamily.split(",")[0]?.trim() ?? "",
+            said: document.querySelector('[role="status"]')?.textContent ?? "",
+            seen: document.body.dataset["seen"] ?? "",
+            weight: style?.fontWeight ?? "",
+          };
+        }),
+      );
+
+      assert.deepStrictEqual(
+        after,
+        { face: "Inter", said: "numerator 5", seen: "true true", weight: "400" },
+        "the change bubbles and is cancelable, the key's effect is said, the keys are AlphaTest's",
+      );
+
+      const { state } = yield* finished(page);
+
+      assert.strictEqual(state, JSON.stringify({ boxes: ["5", ""] }), "the state is a text");
+      yield* started(page, fraction, { state });
+      assert.deepStrictEqual(yield* boxTexts(page), ["5", ""], "the text restores its boxes");
+
+      yield* started(
+        page,
+        {
+          ...pair,
+          markup: pair.markup
+            .replace('class="alpha-entry"', 'class="alpha-entry" aria-label="quotient"')
+            .replace(/class="alpha-entry"(?! aria)/u, 'class="alpha-entry" aria-label="remainder"'),
+        },
+        {},
+      );
+      assert.deepStrictEqual(
+        (yield* Effect.orDie(page.read(readScreen))).boxes.map((box) => box.label),
+        ["quotient", "remainder"],
+        "each whole box is named by its mark",
+      );
+      yield* started(
+        page,
+        {
+          ...fraction,
+          markup: fraction.markup.replace(
+            'class="alpha-entry"',
+            'class="alpha-entry" aria-label="the sum"',
+          ),
+        },
+        {},
+      );
+      assert.deepStrictEqual(
+        yield* Effect.orDie(
+          page.read(() =>
+            [...document.querySelectorAll('[role="group"]')].map(
+              (group) => group.getAttribute("aria-label") ?? "",
+            ),
+          ),
+        ),
+        ["the sum", "Number keypad"],
+        "a fraction's boxes stand in a group named by its mark",
+      );
     }),
   );
 });
