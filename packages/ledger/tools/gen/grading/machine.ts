@@ -964,6 +964,15 @@ interface MachineModules {
 }
 
 /**
+ * Each contract a machine function's signature may hold, with the key the module declaring it
+ * holds.
+ */
+const contractKeys: readonly (readonly [string, string])[] = [
+  ["QtiInteger", "qtiIntegerKey"],
+  ["SittingKey", "sittingKeyKey"],
+];
+
+/**
  * The machine's module, from the SQL of machine/ as it is now.
  *
  * @returns The module and the bodies it must read back.
@@ -978,6 +987,40 @@ export const machineModules = (): MachineModules => {
     admissionRosters(read("admission.sql"));
   const types = rowTypes(typesSql);
   const typeNames = new Set(types.map((t) => t.name));
+  const typesByPascal = new Map(types.map((t) => [pascal(t.name), t] as const));
+  /**
+   * The contracts a spelling holds: each it names, the cell's integers where it names the cell, and
+   * each a row type it names holds through its fields, each row type read once.
+   */
+  const heldBy = (spelling: string, seen: Set<string>): ReadonlySet<string> => {
+    const held = new Set<string>();
+
+    for (const [name] of contractKeys) {
+      if (new RegExp(`\\b${name}\\b`, "u").test(spelling)) {
+        held.add(name);
+      }
+    }
+
+    if (/\bQtiValue\b/u.test(spelling)) {
+      held.add("QtiInteger");
+    }
+
+    for (const token of spelling.match(/\b[A-Z]\w*\b/gu) ?? []) {
+      const type = typesByPascal.get(token);
+
+      if (type !== undefined && !seen.has(token)) {
+        seen.add(token);
+
+        for (const field of type.fields) {
+          for (const name of heldBy(fieldOf(type.name, field.name, field.sql), seen)) {
+            held.add(name);
+          }
+        }
+      }
+    }
+
+    return held;
+  };
   const fns = declaredFunctions(fnSql);
   const fnNames = new Set(fns.map((f) => f.name));
   const lines: string[] = [];
@@ -993,8 +1036,8 @@ export const machineModules = (): MachineModules => {
     `import { admissionCodes } from "@qti-pie/plate/admission-codes"`,
     `import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts"`,
     `import { CreditKind } from "#ledger/credit.ts"`,
-    `import { anyText, LearnerId, SittingKey } from "#ledger/keys.ts"`,
-    `import { QtiInteger, QtiValue } from "#ledger/scalars.ts"`,
+    `import { anyText, LearnerId, SittingKey, sittingKeyKey } from "#ledger/keys.ts"`,
+    `import { QtiInteger, qtiIntegerKey, QtiValue } from "#ledger/scalars.ts"`,
     ``,
     `/** A number's exact value, a float's rational one among them: a signature's numeric, which no typmod bounds. */
 const exactNumber = pg.numeric
@@ -1187,6 +1230,12 @@ const AdmissionNumberName = str.regex("^(${admissionNumbers.join("|")})$")`,
       .toSorted((a, b) => codePointOrder(a.name, b.name))
       .map((a) => `${a.name}: ${sigType(a.type, `${f.name}.${a.name}`)}`)
       .join(", ");
+    const returns = sigType(f.returns, f.name);
+    // The keys of the contracts the function's result holds, through the row types it names and the cell's
+    // integers, which a declared function whose result holds a contract takes, so grizzle makes those values
+    // in the database under their key.
+    const held = heldBy(returns, new Set());
+    const keys = contractKeys.filter(([name]) => held.has(name));
     // The descriptor's keys in sorted order, which carries no meaning; the args' in code point order, the order grizzle
     // installs them in (KEYORDER), which every body's call names (named notation) rather than counts.
     lines.push(
@@ -1197,9 +1246,9 @@ const AdmissionNumberName = str.regex("^(${admissionNumbers.join("|")})$")`,
 \tcalls: [${calls.join(", ")}],
 \tlanguage: "${f.language}",
 \tnullInput: "${f.nullInput}",
-\treturns: ${sigType(f.returns, f.name)},
+\treturns: ${returns},
 \tvolatility: "immutable"
-})`,
+}${keys.length === 0 ? "" : `, { ${keys.map(([name, key]) => `${name}: ${key}`).join(", ")} }`})`,
     );
   }
 

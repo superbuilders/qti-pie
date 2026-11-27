@@ -77,7 +77,7 @@ import {
   seedStreamKey,
 } from "#ledger/grading.ts";
 import { LearnerId, SittingKey } from "#ledger/keys.ts";
-import { QtiInteger, QtiValue } from "#ledger/scalars.ts";
+import { QtiInteger, QtiValue, qtiIntegerKey } from "#ledger/scalars.ts";
 
 /**
  * The Delivery level, which the grading statement reads and writes: the ledger's relations and

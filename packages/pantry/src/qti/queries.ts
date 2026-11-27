@@ -396,7 +396,7 @@ const TextReferenceStringValue = derived(
 const packageQueryLawsByName = {
   "Document entry": declared("Document entry", [
     check("Document_entry", TypedHref, (h) =>
-      h.or(h.not(h.in(h.type, documentTypes)), h.eq(h.scope, "entry")),
+      h.or([h.not(h.in(h.type, documentTypes)), h.eq(h.scope, "entry")]),
     ),
     contained(
       on(documentHrefs, "package", "target", "type"),
@@ -740,7 +740,7 @@ const MatchedTitle = derived(
         .match(titledStrings, { document, package: pkg, path, record, root, string })
         .match(LangValue, { package: pkg, path: document, start: root, value })
         .match(Attribute, { lexical, name: "language", package: pkg, path, start: string })
-        .where(r.or(r.eq(lexical, noLanguage), r.eq(Text.lowerAscii(lexical), value)))
+        .where(r.or([r.eq(lexical, noLanguage), r.eq(Text.lowerAscii(lexical), value)]))
         .find({ package: pkg, path, record });
     })
     .rule((r) => {
@@ -845,11 +845,11 @@ const identityQueryLawsByName = {
   "Key text bound": declared("Key text bound", [
     check("Key_text_bound", LangValue, (l) => l.le(Text.octetLength(l.value), langTextBytes)),
     check("Key_text_bound", RecordNode, (n) =>
-      n.or(
+      n.or([
         n.ne(n.kind, "lom:language"),
         n.ne(n.parentKind, "lom:general"),
         n.le(Text.octetLength(n.stringValue), langTextBytes),
-      ),
+      ]),
     ),
   ]),
 } as const;
@@ -876,9 +876,7 @@ const ForbiddenResourceType = derived(
         path,
         stringValue: text,
       })
-      .where(
-        r.or(...forbiddenResourceTypes.map((forbidden) => r.eq(Text.collapse(text), forbidden))),
-      )
+      .where(r.or(forbiddenResourceTypes.map((forbidden) => r.eq(Text.collapse(text), forbidden))))
       .find({ package: pkg, path, type });
   }),
 );
@@ -904,7 +902,7 @@ const OtherVocabularyType = derived(
         path,
         stringValue: text,
       })
-      .where(r.and(...lomVocabularySources.map((source) => r.ne(Text.collapse(text), source))))
+      .where(r.and(lomVocabularySources.map((source) => r.ne(Text.collapse(text), source))))
       .find({ package: pkg, path, type });
   }),
 );
@@ -943,10 +941,10 @@ const metadataQueryLawsByName = {
   ]),
   "Usage typed value": declared("Usage typed value", [
     check("Usage_typed_value", UsageValueBaseType, (u) =>
-      u.or(
+      u.or([
         u.in(u.baseType, unjudgedBaseTypes),
         Text.matches(u.text, BaseTypePattern.at("pattern", u.baseType)),
-      ),
+      ]),
     ),
   ]),
 } as const;
@@ -1382,13 +1380,13 @@ const expressionQueryLawsByName = {
   ]),
   "Lookup type": declared("Lookup type", [
     check("Lookup_type", HeldType, (h) =>
-      h.or(
+      h.or([
         h.ne(h.kind, lookupKindHandle),
-        h.and(
+        h.and([
           h.in(h.heldCardinality, ["single", "unknown"]),
           h.in(h.heldBase, ["duration", "float", "integer", ...silentBases]),
-        ),
-      ),
+        ]),
+      ]),
     ),
     // A match table maps an integer: a declared lookup of a value of another base reads an
     // interpolation table of its declaration, its one lookup table (§2.5.1.4).
@@ -1410,21 +1408,21 @@ const expressionQueryLawsByName = {
   ]),
   "Set type": declared("Set type", [
     check("Set_type", HeldType, (h) =>
-      h.or(
+      h.or([
         h.not(h.in(h.kind, setKindHandles)),
-        h.and(
-          h.or(
+        h.and([
+          h.or([
             h.eq(h.heldBase, h.baseType),
             h.in(h.heldBase, silentBases),
             h.in(h.baseType, silentBases),
-          ),
-          h.or(
+          ]),
+          h.or([
             h.eq(h.heldCardinality, h.cardinality),
             h.eq(h.heldCardinality, "unknown"),
             h.eq(h.cardinality, "unknown"),
-          ),
-        ),
-      ),
+          ]),
+        ]),
+      ]),
     ),
   ]),
   "Template needs": declared("Template needs", [
@@ -1437,7 +1435,7 @@ const expressionQueryLawsByName = {
         ),
         on(
           select(NamedDeclaration, (d) =>
-            d.and(d.eq(d.identifier, identifier), d.in(d.declarationKind, kinds)),
+            d.and([d.eq(d.identifier, identifier), d.in(d.declarationKind, kinds)]),
           ),
           "package",
           "path",
@@ -1762,7 +1760,7 @@ const UnclaimedName = derived(
         .match(choicesAndHottexts, { identifier, package: pkg, path })
         .match(Document, { package: pkg, path, rootKind })
         .where(r.not(NamedDeclaration, { identifier, package: pkg, path }))
-        .where(r.or(r.ne(rootKind, itemKind), Logic.not(r.in(identifier, itemBuiltInNames))))
+        .where(r.or([r.ne(rootKind, itemKind), Logic.not(r.in(identifier, itemBuiltInNames))]))
         .find({ identifier, package: pkg, path });
     })
     .rule((r) => {
@@ -1773,7 +1771,7 @@ const UnclaimedName = derived(
         .match(placedChoicesAndHottexts, { assembly, identifier, package: pkg })
         .match(Document, { package: pkg, path: assembly, rootKind })
         .where(r.not(NamedDeclaration, { identifier, package: pkg, path: assembly }))
-        .where(r.or(r.ne(rootKind, itemKind), Logic.not(r.in(identifier, itemBuiltInNames))))
+        .where(r.or([r.ne(rootKind, itemKind), Logic.not(r.in(identifier, itemBuiltInNames))]))
         .find({ identifier, package: pkg, path: assembly });
     }),
 );
@@ -1911,10 +1909,10 @@ const interactionQueryLawsByName = {
   ]),
   "Printed variable type": declared("Printed variable type", [
     check("Printed_variable_type", PrintedIntegerCardinality, (p) =>
-      p.or(p.not(p.in(p.attribute, printedIntegers)), p.eq(p.cardinality, "single")),
+      p.or([p.not(p.in(p.attribute, printedIntegers)), p.eq(p.cardinality, "single")]),
     ),
     check("Printed_variable_type", PrintedIntegerBaseType, (p) =>
-      p.or(p.not(p.in(p.attribute, printedIntegers)), p.eq(p.baseType, "integer")),
+      p.or([p.not(p.in(p.attribute, printedIntegers)), p.eq(p.baseType, "integer")]),
     ),
   ]),
 } as const;

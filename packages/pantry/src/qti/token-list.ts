@@ -242,7 +242,7 @@ type WhitespaceTokens = AnyRelation & {
  */
 export const whitespaceTokens = <T extends WhitespaceTokens>(tokens: T) =>
   check("E1_derived", tokens, (t) =>
-    t.and(Text.matches(t.token, tokenPattern), t.or(t.eq(t.at, 0n), t.ne(t.before, ""))),
+    t.and([Text.matches(t.token, tokenPattern), t.or([t.eq(t.at, 0n), t.ne(t.before, "")])]),
   );
 
 /**

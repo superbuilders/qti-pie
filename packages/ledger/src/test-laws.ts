@@ -266,7 +266,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
         stage,
       })
       .where(r.lt(at, later.at))
-      .where(r.or(r.ne(pkg, later.package), r.ne(path, later.path)))
+      .where(r.or([r.ne(pkg, later.package), r.ne(path, later.path)]))
       .match(sittingMembers, { child, package: pkg, part, path, stage, test })
       .match(TestPart, {
         navigation: NavigationMode.handle("linear"),

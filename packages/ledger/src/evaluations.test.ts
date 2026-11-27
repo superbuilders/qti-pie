@@ -9,7 +9,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
 import { QtiLom } from "@qti-pie/pantry/qti/lom.ts";
 import { Duration, Effect, Formatter, Option, Result } from "effect";
-import { EvaluationOutcome } from "#ledger/evaluations.ts";
+import { toReplyScore } from "#ledger/evaluations.ts";
 import { ledgerOf } from "#ledger/ledger.ts";
 import type { GraderVersion } from "#ledger/registry/contract.ts";
 import { registryOf } from "#ledger/registry/levels.ts";
@@ -135,7 +135,7 @@ const holdRow = (row: Row, note: (situation: Situation) => void) => {
         ...application,
         class: row.class,
         grader: grader.version,
-        outcome: { score: EvaluationOutcome.arms.replied.score(1), tag: "replied" },
+        outcome: { score: toReplyScore(1), tag: "replied" },
         request: emptyDigest,
       }),
     );
@@ -155,7 +155,7 @@ const holdRow = (row: Row, note: (situation: Situation) => void) => {
     ...application,
     class: grader.class,
     grader: grader.version,
-    outcome: { score: EvaluationOutcome.arms.replied.score(row.score), tag: "replied" },
+    outcome: { score: toReplyScore(row.score), tag: "replied" },
     request: emptyDigest,
   });
   assert.strictEqual(Result.isSuccess(reply), expected, `a reply's score ${String(row.score)}`);

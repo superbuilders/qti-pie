@@ -60,7 +60,14 @@ import {
   xsBoolean,
   xsdCompile,
 } from "#ledger/grading.ts";
-import { integerDigits, QtiFloat, QtiInteger, QtiValue } from "#ledger/scalars.ts";
+import {
+  integerDigits,
+  QtiFloat,
+  QtiInteger,
+  qtiIntegerKey,
+  QtiValue,
+  toQtiInteger,
+} from "#ledger/scalars.ts";
 
 /**
  * An element kind, as pantry's roster names it.
@@ -196,7 +203,7 @@ export const no = Type.literal(pg.boolean, false);
  * What a guarded parse gives where its guard does not hold, which the query's own guard keeps from
  * standing: no row holds it.
  */
-export const noInteger = Type.literal(QtiInteger, 0n);
+export const noInteger = Type.literal(QtiInteger, toQtiInteger(0n));
 
 export const noFloat = Type.literal(QtiFloat, 0);
 
@@ -810,7 +817,7 @@ export const walksOf = (ledger: LedgerLevel) => {
                     () =>
                       Logic.when(
                         Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                        (integer) => Type.cast(integer, QtiInteger),
+                        (integer) => Type.cast(integer, QtiInteger, qtiIntegerKey),
                         noInteger,
                       ),
                     noInteger,
@@ -840,7 +847,7 @@ export const walksOf = (ledger: LedgerLevel) => {
         package: pkg,
         path,
         start,
-        value: Type.literal(QtiInteger, absent),
+        value: Type.literal(QtiInteger, toQtiInteger(absent)),
       });
     };
 
@@ -1239,7 +1246,7 @@ export const walksOf = (ledger: LedgerLevel) => {
                 (digits) =>
                   Logic.when(
                     Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                    (integer) => Type.cast(integer, QtiInteger),
+                    (integer) => Type.cast(integer, QtiInteger, qtiIntegerKey),
                     noInteger,
                   ),
                 noInteger,
@@ -1259,7 +1266,7 @@ export const walksOf = (ledger: LedgerLevel) => {
           start,
           value: QtiValue.make("boolean", {
             value: Logic.cond(
-              Logic.or(Logic.eq(Text.collapse(text), "true"), Logic.eq(Text.collapse(text), "1")),
+              Logic.or([Logic.eq(Text.collapse(text), "true"), Logic.eq(Text.collapse(text), "1")]),
               yes,
               no,
             ),
@@ -1354,7 +1361,7 @@ export const walksOf = (ledger: LedgerLevel) => {
                 (digits) =>
                   Logic.when(
                     Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                    (integer) => Type.cast(integer, QtiInteger),
+                    (integer) => Type.cast(integer, QtiInteger, qtiIntegerKey),
                     noInteger,
                   ),
                 noInteger,
@@ -1364,7 +1371,7 @@ export const walksOf = (ledger: LedgerLevel) => {
                 (digits) =>
                   Logic.when(
                     Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                    (integer) => Type.cast(integer, QtiInteger),
+                    (integer) => Type.cast(integer, QtiInteger, qtiIntegerKey),
                     noInteger,
                   ),
                 noInteger,

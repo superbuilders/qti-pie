@@ -2,7 +2,7 @@
  * The ledger's keys and texts its writers brand their values with, which load no schema: a
  * learner's id, a sitting's key, a scorer's id and any text.
  */
-import { contract, Num, pg, str } from "@bjornpagen/grizzle";
+import { contract, mintOf, Num, pg, str } from "@bjornpagen/grizzle";
 import { named } from "#ledger/laws.ts";
 
 /**
@@ -40,10 +40,19 @@ export const LearnerId = named("Learner id", str.bytes(learnerIdBytes, someText)
  * variable: edullm's is its decision's instant, in microseconds since the Unix epoch, a nonnegative
  * bigint; any nonnegative bigint is one.
  */
+export const sittingKeyKey = Symbol("SittingKey");
+
 export const SittingKey = named(
   "Sitting key",
-  contract("SittingKey", pg.bigint, (k) => Num.within(k, 0n, 2n ** 63n - 1n)),
+  contract<typeof sittingKeyKey>()("SittingKey", pg.bigint, (k) =>
+    Num.within(k, 0n, 2n ** 63n - 1n),
+  ),
 );
+
+/**
+ * A sitting's key as an application states it: edullm's decision's instant, any nonnegative bigint.
+ */
+export const toSittingKey = mintOf(sittingKeyKey);
 
 /**
  * The most UTF-8 bytes of a scorer's id: the widest id an installation names a person who scores

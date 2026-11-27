@@ -160,7 +160,7 @@ const cnNodes = select(Node, (n) => n.eq(n.kind, "m:cn"));
  * @returns The selection.
  */
 const cnAttributes = (name: "base" | "type") =>
-  select(Attribute, (a) => a.and(a.eq(a.kind, "m:cn"), a.eq(a.name, name)));
+  select(Attribute, (a) => a.and([a.eq(a.kind, "m:cn"), a.eq(a.name, name)]));
 
 /**
  * The {@link MathCn} rows of a `cn` that writes a `type`.
@@ -217,16 +217,16 @@ export const cnLaws = [
   ),
   cnCountLaws.judgedParts,
   check("E1_derived", MathCn, (c) =>
-    c.and(
-      c.or(
-        c.and(c.eq(c.typeLexical, ""), c.eq(c.type, "real")),
+    c.and([
+      c.or([
+        c.and([c.eq(c.typeLexical, ""), c.eq(c.type, "real")]),
         c.eq(Text.collapse(c.typeLexical), CnTypeLexical.at("lexical", c.type)),
-      ),
-      c.or(
-        c.and(c.eq(c.baseLexical, ""), c.eq(c.base, "10")),
+      ]),
+      c.or([
+        c.and([c.eq(c.baseLexical, ""), c.eq(c.base, "10")]),
         Text.matches(c.baseLexical, CnBaseSpelling.at("pattern", c.base)),
-      ),
-    ),
+      ]),
+    ]),
   ),
 
   partFamily,

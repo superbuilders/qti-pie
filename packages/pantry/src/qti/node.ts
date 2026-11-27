@@ -305,7 +305,7 @@ const element = (n: NodeRow) => n.not(n.in(n.kind, nonElementKinds));
  * @param n - The row.
  * @returns The predicate.
  */
-const modeled = (n: NodeRow) => n.or(element(n), n.eq(n.kind, "document"));
+const modeled = (n: NodeRow) => n.or([element(n), n.eq(n.kind, "document")]);
 
 /**
  * State that a row is a vocabulary element: an element of no foreign kind, which a declaration
@@ -315,7 +315,7 @@ const modeled = (n: NodeRow) => n.or(element(n), n.eq(n.kind, "document"));
  * @returns The predicate.
  */
 const vocabularyElement = (n: NodeRow) =>
-  n.and(element(n), n.not(n.in(n.kind, openElementClasses)));
+  n.and([element(n), n.not(n.in(n.kind, openElementClasses))]);
 
 /**
  * State that a vocabulary element has a named governing type, its {@link ElementType}: its kind's
@@ -326,7 +326,8 @@ const vocabularyElement = (n: NodeRow) =>
  * @param n - The row.
  * @returns The predicate.
  */
-const namedlyTyped = (n: NodeRow) => n.and(vocabularyElement(n), n.not(AnonymousType.has(n.kind)));
+const namedlyTyped = (n: NodeRow) =>
+  n.and([vocabularyElement(n), n.not(AnonymousType.has(n.kind))]);
 
 /**
  * Read the admission map of a member's parent's family (`ContentModelOf`'s `admission`).
@@ -371,7 +372,8 @@ const positionOf = (n: NodeRow) => AdmissionIn.at("position", admissionOf(n), n.
  * @param n - The row.
  * @returns The predicate.
  */
-const positioned = (n: NodeRow) => n.and(admitsHere(n), n.or(element(n), n.ne(positionOf(n), "0")));
+const positioned = (n: NodeRow) =>
+  n.and([admitsHere(n), n.or([element(n), n.ne(positionOf(n), "0")])]);
 
 /**
  * State that a row is an element whose text TextDomain checks: its governor is one of
@@ -453,7 +455,7 @@ const foldedLangStrings = [
  * @returns The predicate.
  */
 export const copiedLangStringText = (n: NodeRow) =>
-  n.and(n.eq(n.parentKind, "lom:string"), n.in(n.parentParentKind, foldedLangStrings));
+  n.and([n.eq(n.parentKind, "lom:string"), n.in(n.parentParentKind, foldedLangStrings)]);
 
 /**
  * State that a member's characters make its parent's string value: it is a member, and its parent's
@@ -464,10 +466,10 @@ export const copiedLangStringText = (n: NodeRow) =>
  * @returns The predicate.
  */
 const inStringValue = (n: NodeRow) =>
-  n.and(
+  n.and([
     member(n),
-    n.or(inCheckedText(n), n.in(n.parentKind, copiedTextKinds), copiedLangStringText(n)),
-  );
+    n.or([inCheckedText(n), n.in(n.parentKind, copiedTextKinds), copiedLangStringText(n)]),
+  ]);
 
 /**
  * State that a foreign element is governed by a simple type: its governor is the (kind, type)
@@ -537,7 +539,7 @@ const elementsFold = fold(
   nodeTree,
   Monoid.count,
   on(
-    select(Node, (n) => n.and(member(n), element(n))),
+    select(Node, (n) => n.and([member(n), element(n)])),
     "package",
     "path",
     "parent",
@@ -557,12 +559,12 @@ const countedFold = fold(
   Monoid.count,
   on(
     select(Node, (n) =>
-      n.and(
+      n.and([
         member(n),
         element(n),
         CountedOf.has(n.parentKind),
         n.eq(n.state, CountedOf.at("position", n.parentKind)),
-      ),
+      ]),
     ),
     "package",
     "path",
@@ -579,11 +581,11 @@ const countedFold = fold(
  * so the key holds the kind to one child of the family.
  */
 const cappedChildren = select(Node, (n) =>
-  n.and(
+  n.and([
     member(n),
     element(n),
     n.eq(Bits.subset(Bits.singleton(n.state), Capped.row(n.parentKind)), true),
-  ),
+  ]),
 );
 
 /**
@@ -595,12 +597,12 @@ const barredFold = fold(
   Monoid.count,
   on(
     select(Node, (n) =>
-      n.and(
+      n.and([
         member(n),
         element(n),
         BarredOf.has(n.parentKind),
         n.eq(n.state, BarredOf.at("position", n.parentKind)),
-      ),
+      ]),
     ),
     "package",
     "path",
@@ -700,24 +702,27 @@ const stringValueFold = fold(
 export const nodeLawsByName = {
   "E1 derived": declared("E1 derived", [
     check("E1_derived", Node, (n) =>
-      n.and(
-        n.or(n.eq(n.start, 0n), n.eq(n.ancestry, Bits.union(n.parentAncestry, Enters.row(n.kind)))),
-        n.or(
+      n.and([
+        n.or([
+          n.eq(n.start, 0n),
+          n.eq(n.ancestry, Bits.union(n.parentAncestry, Enters.row(n.kind))),
+        ]),
+        n.or([
           n.eq(n.governor, KindGovernor.at("governor", n.kind)),
           n.in(n.kind, openElementClasses),
           namedlyTyped(n),
-        ),
-        n.or(n.in(n.kind, ["text", "ws", "entityRef"]), n.eq(n.chars, "")),
-        n.or(
-          n.and(n.eq(n.chars, ""), n.eq(n.first, ""), n.eq(n.last, "")),
-          n.and(
+        ]),
+        n.or([n.in(n.kind, ["text", "ws", "entityRef"]), n.eq(n.chars, "")]),
+        n.or([
+          n.and([n.eq(n.chars, ""), n.eq(n.first, ""), n.eq(n.last, "")]),
+          n.and([
             n.ne(n.first, ""),
             n.ne(n.last, ""),
             n.eq(Text.startsWith(n.chars, n.first), true),
             n.eq(Text.endsWith(n.chars, n.last), true),
-          ),
-        ),
-      ),
+          ]),
+        ]),
+      ]),
     ),
     stringValueFold,
     contained(
@@ -728,31 +733,31 @@ export const nodeLawsByName = {
   ]),
   "Foreign simple content": declared("Foreign simple content", [
     check("Foreign_simple_content", Node, (n) =>
-      n.or(
+      n.or([
         n.not(n.in(n.kind, openElementClasses)),
         n.not(simplyGoverned(n)),
         n.eq(n.elementChildren, 0n),
-      ),
+      ]),
     ),
   ]),
   "N1 sentinel": declared("N1 sentinel", [
     check("N1_sentinel", Node, (n) =>
-      n.or(
-        n.and(member(n), n.ne(n.kind, "document")),
-        n.and(
+      n.or([
+        n.and([member(n), n.ne(n.kind, "document")]),
+        n.and([
           n.eq(n.start, 0n),
           n.eq(n.kind, "document"),
           n.eq(n.parent, n.start),
           n.eq(n.state, "0"),
           n.eq(n.governor, "document"),
-        ),
-      ),
+        ]),
+      ]),
     ),
   ]),
   "N2 tree": declared("N2 tree", [nodeTree]),
   "N5 Follow": declared("N5 Follow", [
     check("N5_Follow", Node, (n) =>
-      n.or(
+      n.or([
         n.not(member(n)),
         n.not(positioned(n)),
         n.eq(
@@ -764,16 +769,16 @@ export const nodeLawsByName = {
           ),
           true,
         ),
-      ),
+      ]),
     ),
   ]),
   "N5 admitted": declared("N5 admitted", [
     check("N5_admitted", Node, (n) =>
-      n.or(
+      n.or([
         n.eq(n.start, 0n),
-        n.and(n.ne(positionOf(n), "0"), n.eq(n.state, positionOf(n))),
-        n.and(n.eq(positionOf(n), "0"), n.not(element(n)), n.eq(n.state, n.was)),
-        n.and(
+        n.and([n.ne(positionOf(n), "0"), n.eq(n.state, positionOf(n))]),
+        n.and([n.eq(positionOf(n), "0"), n.not(element(n)), n.eq(n.state, n.was)]),
+        n.and([
           n.eq(positionOf(n), "0"),
           element(n),
           SharedModelOf.has(n.parentKind),
@@ -787,8 +792,8 @@ export const nodeLawsByName = {
             ),
             true,
           ),
-        ),
-      ),
+        ]),
+      ]),
     ),
   ]),
   "N5 fold": declared("N5 fold", [
@@ -800,46 +805,46 @@ export const nodeLawsByName = {
   ]),
   "N6 ancestry": declared("N6 ancestry", [
     check("N6_ancestry", Node, (n) =>
-      n.and(
+      n.and([
         n.eq(Bits.disjoint(n.parentAncestry, Banned.row(n.kind)), true),
         n.eq(Bits.subset(Needs.row(n.kind), n.parentAncestry), true),
-      ),
+      ]),
     ),
   ]),
   "N7 Counted": declared("N7 Counted", [
     countedFold,
     check("N7_Counted", Node, (n) =>
-      n.or(
+      n.or([
         n.not(modeled(n)),
         n.not(CountedOf.has(n.kind)),
-        n.and(
+        n.and([
           n.ge(n.countedChildren, CountedOf.at("min", n.kind)),
-          n.or(
+          n.or([
             n.not(CountedMax.has(n.kind)),
             n.le(n.countedChildren, CountedMax.at("max", n.kind)),
-          ),
-        ),
-      ),
+          ]),
+        ]),
+      ]),
     ),
     key(on(cappedChildren, "package", "path", "parent", "state")),
   ]),
   "N7 Last": declared("N7 Last", [
     check("N7_Last", Node, (n) =>
-      n.or(
+      n.or([
         n.not(modeled(n)),
         n.eq(FollowSetOf.at("ends", ContentModelOf.at("model", n.kind), n.lastState), true),
-      ),
+      ]),
     ),
   ]),
   "N7 barred by": declared("N7 barred by", [
     barredFold,
     check("N7_barred_by", Node, (n) =>
-      n.or(
+      n.or([
         n.not(modeled(n)),
         n.not(BarredOf.has(n.kind)),
         n.eq(Bits.disjoint(Bits.singleton(BarredOf.at("slot", n.kind)), n.attrs), true),
         n.eq(n.barredChildren, 0n),
-      ),
+      ]),
     ),
   ]),
   "N7 last slot": declared("N7 last slot", [
@@ -850,21 +855,21 @@ export const nodeLawsByName = {
   ]),
   "N8 nearest": declared("N8 nearest", [
     check("N8_nearest", Node, (n) =>
-      n.or(
+      n.or([
         n.eq(n.start, 0n),
-        n.and(
+        n.and([
           n.in(n.parentKind, interactionKinds),
           n.eq(n.nearest, n.parent),
           n.eq(n.nearestKind, n.parentKind),
           n.eq(n.nearestPath, n.path),
-        ),
-        n.and(
+        ]),
+        n.and([
           n.not(n.in(n.parentKind, interactionKinds)),
           n.eq(n.nearest, n.parentNearest),
           n.eq(n.nearestKind, n.parentNearestKind),
           n.eq(n.nearestPath, n.parentNearestPath),
-        ),
-      ),
+        ]),
+      ]),
     ),
   ]),
   "T3 first child": declared("T3 first child", [

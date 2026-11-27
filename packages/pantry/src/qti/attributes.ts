@@ -275,10 +275,10 @@ export const Attribute = law(
         AttributeModelOf.at("model", a.governor),
         a.name,
       );
-      const leading = Logic.and(
+      const leading = Logic.and([
         LeadingMembers.has(domain),
         Text.matches(a.lexical, LeadingMembers.at("pattern", domain)),
-      );
+      ]);
       const leadingClass = LeadingMembers.at("whiteSpace", domain);
       const normalized = (whiteSpace: typeof leadingClass) =>
         Logic.cond(
@@ -509,7 +509,7 @@ export const namedOn = (
   a: AttributeRow,
   name: (typeof AttributeName.handles)[number],
   kinds: SelectedKinds,
-) => a.and(a.eq(a.name, name), a.in(a.kind, kinds));
+) => a.and([a.eq(a.name, name), a.in(a.kind, kinds)]);
 
 /**
  * Select the attributes of one name on the elements of some kinds ({@link namedOn}), as a law of
@@ -622,10 +622,10 @@ export const identityIn = (
   a: AttributeRow,
   identities: readonly (typeof Identity.handles)[number][],
 ) =>
-  a.and(
+  a.and([
     ValueIdentity.has(domainOf(a)),
     a.in(ValueIdentity.at("identity", domainOf(a)), identities),
-  );
+  ]);
 
 /**
  * State that an attribute's domain is an `xs:IDREF` or `xs:IDREFS` one, whose tokens are `Idref`
@@ -739,32 +739,32 @@ export const attributeLawsByName = {
   ]),
   "AL4 data name": declared("AL4 data name", [
     check("AL4_data_name", OpenAttribute, (o) =>
-      o.and(
-        o.or(o.ne(o.class, "data-*"), Text.matches(o.local, dataNamePattern)),
-        o.or(
+      o.and([
+        o.or([o.ne(o.class, "data-*"), Text.matches(o.local, dataNamePattern)]),
+        o.or([
           o.ne(o.class, "no-namespace"),
           o.in(o.kind, openElementClasses),
           o.eq(Text.startsWith(o.local, "data-"), false),
-        ),
-      ),
+        ]),
+      ]),
     ),
   ]),
   "AL4 declared data name": declared("AL4 declared data name", [
     check("AL4_declared_data_name", OpenAttribute, (o) =>
-      o.or(
+      o.or([
         o.ne(o.class, "data-*"),
         o.and(
-          ...declaredDataNames.map((name) =>
-            o.or(
+          declaredDataNames.map((name) =>
+            o.or([
               o.ne(o.local, name),
               o.eq(
                 Bits.disjoint(AttributeGrammar.row(openModelOf(o)), Bits.of(AttributeName, [name])),
                 true,
               ),
-            ),
+            ]),
           ),
         ),
-      ),
+      ]),
     ),
   ]),
   "AL4 open name key": declared("AL4 open name key", [
@@ -779,28 +779,28 @@ export const attributeLawsByName = {
         Bits.difference(n.attrs, Bits.difference(n.attrs, CountedSlot.row(model))),
       );
 
-      return n.or(
+      return n.or([
         n.not(AttributeCountOf.has(model)),
-        n.and(
+        n.and([
           n.ge(held, AttributeCountOf.at("min", model)),
           n.le(held, AttributeCountOf.at("max", model)),
-        ),
-      );
+        ]),
+      ]);
     }),
   ]),
   "Attribute prefix": declared("Attribute prefix", [
     check("Attribute_prefix", Attribute, (a) =>
-      a.or(
-        a.and(a.in(a.name, xmlNames), a.eq(a.prefix, "xml")),
-        a.and(a.in(a.name, boundNames), a.not(a.in(a.prefix, unboundPrefixes))),
-        a.and(a.not(a.in(a.name, [...xmlNames, ...boundNames])), a.eq(a.prefix, "")),
-      ),
+      a.or([
+        a.and([a.in(a.name, xmlNames), a.eq(a.prefix, "xml")]),
+        a.and([a.in(a.name, boundNames), a.not(a.in(a.prefix, unboundPrefixes))]),
+        a.and([a.not(a.in(a.name, [...xmlNames, ...boundNames])), a.eq(a.prefix, "")]),
+      ]),
     ),
     check("Attribute_prefix", OpenAttribute, (o) =>
-      o.or(
-        o.and(o.in(o.class, boundClasses), o.not(o.in(o.prefix, unboundPrefixes))),
-        o.and(o.not(o.in(o.class, boundClasses)), o.eq(o.prefix, "")),
-      ),
+      o.or([
+        o.and([o.in(o.class, boundClasses), o.not(o.in(o.prefix, unboundPrefixes))]),
+        o.and([o.not(o.in(o.class, boundClasses)), o.eq(o.prefix, "")]),
+      ]),
     ),
   ]),
   "AttributeEntity owner": declared("AttributeEntity owner", [
@@ -823,28 +823,28 @@ export const attributeLawsByName = {
         0,
       );
 
-      return a.or(
+      return a.or([
         a.not(
-          a.and(
+          a.and([
             admitted(a),
             DoubleBound.has(domain),
             Text.matches(a.lexical, ValueDomainOf.at("pattern", domain)),
-          ),
+          ]),
         ),
-        a.and(
+        a.and([
           Text.matches(form, doubleText),
-          a.or(
-            a.and(
+          a.or([
+            a.and([
               a.eq(DoubleBound.at("facet", domain), "minInclusive"),
               a.ge(value, DoubleBound.at("value", domain)),
-            ),
-            a.and(
+            ]),
+            a.and([
               a.eq(DoubleBound.at("facet", domain), "minExclusive"),
               a.gt(value, DoubleBound.at("value", domain)),
-            ),
-          ),
-        ),
-      );
+            ]),
+          ]),
+        ]),
+      ]);
     }),
     check("Double_bound", OpenAttribute, (o) => {
       const domain = openDomainOf(o);
@@ -855,28 +855,28 @@ export const attributeLawsByName = {
         0,
       );
 
-      return o.or(
+      return o.or([
         o.not(
-          o.and(
+          o.and([
             openAdmitted(o),
             DoubleBound.has(domain),
             Text.matches(o.lexical, ValueDomainOf.at("pattern", domain)),
-          ),
+          ]),
         ),
-        o.and(
+        o.and([
           Text.matches(form, doubleText),
-          o.or(
-            o.and(
+          o.or([
+            o.and([
               o.eq(DoubleBound.at("facet", domain), "minInclusive"),
               o.ge(value, DoubleBound.at("value", domain)),
-            ),
-            o.and(
+            ]),
+            o.and([
               o.eq(DoubleBound.at("facet", domain), "minExclusive"),
               o.gt(value, DoubleBound.at("value", domain)),
-            ),
-          ),
-        ),
-      );
+            ]),
+          ]),
+        ]),
+      ]);
     }),
     check("Double_bound", Node, (n) => {
       const domain = textDomainOf(n);
@@ -887,28 +887,28 @@ export const attributeLawsByName = {
         0,
       );
 
-      return n.or(
+      return n.or([
         n.not(
-          n.and(
+          n.and([
             holdsCheckedText(n),
             DoubleBound.has(domain),
             Text.matches(n.stringValue, ValueDomainOf.at("pattern", domain)),
-          ),
+          ]),
         ),
-        n.and(
+        n.and([
           Text.matches(form, doubleText),
-          n.or(
-            n.and(
+          n.or([
+            n.and([
               n.eq(DoubleBound.at("facet", domain), "minInclusive"),
               n.ge(value, DoubleBound.at("value", domain)),
-            ),
-            n.and(
+            ]),
+            n.and([
               n.eq(DoubleBound.at("facet", domain), "minExclusive"),
               n.gt(value, DoubleBound.at("value", domain)),
-            ),
-          ),
-        ),
-      );
+            ]),
+          ]),
+        ]),
+      ]);
     }),
   ]),
   "E1 derived": declared("E1 derived", [
@@ -918,22 +918,22 @@ export const attributeLawsByName = {
       on(Node, "package", "path", "start", "parent"),
     ),
     check("E1_derived", Attribute, (a) =>
-      a.or(
+      a.or([
         a.not(admitted(a)),
-        a.and(
+        a.and([
           a.eq(a.slot, Bits.singleton(slotOf(a))),
-          a.or(
-            a.and(carriesIdrefs(a), a.eq(a.lexical, a.idrefText)),
-            a.and(a.not(carriesIdrefs(a)), a.eq(a.idrefs, 0n)),
-          ),
-        ),
-      ),
+          a.or([
+            a.and([carriesIdrefs(a), a.eq(a.lexical, a.idrefText)]),
+            a.and([a.not(carriesIdrefs(a)), a.eq(a.idrefs, 0n)]),
+          ]),
+        ]),
+      ]),
     ),
     check("E1_derived", OpenAttribute, (o) =>
-      o.or(
+      o.or([
         o.not(openAdmitted(o)),
         o.eq(o.slot, Bits.singleton(AttributeGrammar.at("slot", openModelOf(o), o.class))),
-      ),
+      ]),
     ),
     fold(
       idrefFamily,
@@ -954,17 +954,17 @@ export const attributeLawsByName = {
   ]),
   "Foreign attribute class": declared("Foreign attribute class", [
     check("Foreign_attribute_class", OpenAttribute, (o) =>
-      o.and(
-        o.or(
-          o.and(o.in(o.class, ["data-*", "no-namespace"]), o.eq(o.uri, "")),
-          o.and(o.eq(o.class, "own-namespace"), o.ne(o.uri, ""), o.eq(o.uri, o.elementNamespace)),
-          o.and(o.eq(o.class, "foreign"), o.ne(o.uri, ""), o.ne(o.uri, o.elementNamespace)),
-        ),
-        o.or(
+      o.and([
+        o.or([
+          o.and([o.in(o.class, ["data-*", "no-namespace"]), o.eq(o.uri, "")]),
+          o.and([o.eq(o.class, "own-namespace"), o.ne(o.uri, ""), o.eq(o.uri, o.elementNamespace)]),
+          o.and([o.eq(o.class, "foreign"), o.ne(o.uri, ""), o.ne(o.uri, o.elementNamespace)]),
+        ]),
+        o.or([
           o.in(o.kind, openElementClasses),
           o.eq(o.elementNamespace, KindNamespace.at("namespace", o.kind)),
-        ),
-      ),
+        ]),
+      ]),
     ),
     contained(
       on(
@@ -979,26 +979,26 @@ export const attributeLawsByName = {
   ]),
   TextDomain: declared("TextDomain", [
     check("TextDomain", Node, (n) =>
-      n.or(
+      n.or([
         n.not(holdsCheckedText(n)),
         Text.matches(n.stringValue, ValueDomainOf.at("pattern", textDomainOf(n))),
-      ),
+      ]),
     ),
   ]),
   "value domain": declared("value domain", [
     check("value_domain", Attribute, (a) =>
-      a.or(
+      a.or([
         a.not(admitted(a)),
         a.in(domainOf(a), universalDomains),
         Text.matches(a.lexical, ValueDomainOf.at("pattern", domainOf(a))),
-      ),
+      ]),
     ),
     check("value_domain", OpenAttribute, (o) =>
-      o.or(
+      o.or([
         o.not(openAdmitted(o)),
         o.in(openDomainOf(o), universalDomains),
         Text.matches(o.lexical, ValueDomainOf.at("pattern", openDomainOf(o))),
-      ),
+      ]),
     ),
   ]),
 } as const;

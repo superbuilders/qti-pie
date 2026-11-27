@@ -102,9 +102,9 @@ import {
   templateLabel,
   templateProcessingOf,
 } from "#ledger/grading.ts";
-import { LearnerId } from "#ledger/keys.ts";
+import { LearnerId, toSittingKey } from "#ledger/keys.ts";
 import { SessionValueKind } from "#ledger/ledger.ts";
-import { QtiInteger, QtiValue } from "#ledger/scalars.ts";
+import { QtiInteger, QtiValue, qtiIntegerKey, toQtiInteger } from "#ledger/scalars.ts";
 import { sittingHeading } from "#ledger/sitting-queries.ts";
 
 /**
@@ -1635,7 +1635,9 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         package: pkg,
         path,
         stage,
-        value: QtiValue.make("integer", { value: Type.cast(attempts, QtiInteger) }),
+        value: QtiValue.make("integer", {
+          value: Type.cast(attempts, QtiInteger, qtiIntegerKey),
+        }),
       });
     })
     .rule((r) => {
@@ -5185,7 +5187,9 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         package: pkg,
         path,
         stage,
-        value: QtiValue.make("integer", { value: Type.cast(attempts, QtiInteger) }),
+        value: QtiValue.make("integer", {
+          value: Type.cast(attempts, QtiInteger, qtiIntegerKey),
+        }),
       });
     })
     .rule((r) => {
@@ -8274,7 +8278,9 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         package: pkg,
         path,
         stage,
-        value: QtiValue.make("integer", { value: Type.cast(attempts, QtiInteger) }),
+        value: QtiValue.make("integer", {
+          value: Type.cast(attempts, QtiInteger, qtiIntegerKey),
+        }),
       });
     })
     .rule((r) => {
@@ -9267,36 +9273,36 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
    * The start run's arguments that hold no rows.
    */
   const noEvaluations = query(delivery).rule((r) =>
-    r.where(r.or()).find({
+    r.where(r.or([])).find({
       child: Type.literal(DocEvaluation.fields.child, "x"),
       package: Type.literal(DocEvaluation.fields.package, ""),
       path: Type.literal(DocEvaluation.fields.path, ""),
-      stage: Type.literal(DocEvaluation.fields.stage, 0n),
+      stage: Type.literal(DocEvaluation.fields.stage, toSittingKey(0n)),
       start: Type.literal(DocEvaluation.fields.start, 0n),
     }),
   );
   const noHumanFeedbacks = query(delivery).rule((r) =>
-    r.where(r.or()).find({
+    r.where(r.or([])).find({
       child: Type.literal(DocHumanFeedback.fields.child, "x"),
       feedback: Type.literal(DocHumanFeedback.fields.feedback, ""),
       package: Type.literal(DocHumanFeedback.fields.package, ""),
       path: Type.literal(DocHumanFeedback.fields.path, ""),
       rubric: Type.literal(DocHumanFeedback.fields.rubric, ""),
-      stage: Type.literal(DocHumanFeedback.fields.stage, 0n),
+      stage: Type.literal(DocHumanFeedback.fields.stage, toSittingKey(0n)),
     }),
   );
   const noHumans = query(delivery).rule((r) =>
-    r.where(r.or()).find({
+    r.where(r.or([])).find({
       child: Type.literal(DocHuman.fields.child, "x"),
       package: Type.literal(DocHuman.fields.package, ""),
       path: Type.literal(DocHuman.fields.path, ""),
       rubric: Type.literal(DocHuman.fields.rubric, ""),
       score: Type.literal(DocHuman.fields.score, 0),
-      stage: Type.literal(DocHuman.fields.stage, 0n),
+      stage: Type.literal(DocHuman.fields.stage, toSittingKey(0n)),
     }),
   );
   const noPrograms = query(delivery).rule((r) =>
-    r.where(r.or()).find({
+    r.where(r.or([])).find({
       end: Type.literal(ProgramNode.fields.end, 0n),
       kind: Type.literal(ProgramNode.fields.kind, "qti-response-processing"),
       package: Type.literal(ProgramNode.fields.package, ""),
@@ -9306,7 +9312,7 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
     }),
   );
   const noWalkAreas = query(delivery).rule((r) =>
-    r.where(r.or()).find({
+    r.where(r.or([])).find({
       kind: Type.literal(DocWalkArea.fields.kind, "everywhere"),
       package: Type.literal(DocWalkArea.fields.package, ""),
       path: Type.literal(DocWalkArea.fields.path, ""),
@@ -9314,7 +9320,7 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
     }),
   );
   const noWalkCategories = query(delivery).rule((r) =>
-    r.where(r.or()).find({
+    r.where(r.or([])).find({
       category: Type.literal(DocWalkCategory.fields.category, ""),
       filter: Type.literal(DocWalkCategory.fields.filter, "include"),
       package: Type.literal(DocWalkCategory.fields.package, ""),
@@ -9324,7 +9330,7 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
     }),
   );
   const noWalkCoords = query(delivery).rule((r) =>
-    r.where(r.or()).find({
+    r.where(r.or([])).find({
       c: Type.literal(DocWalkCoord.fields.c, 0),
       package: Type.literal(DocWalkCoord.fields.package, ""),
       path: Type.literal(DocWalkCoord.fields.path, ""),
@@ -9333,7 +9339,7 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
     }),
   );
   const noWalkCustoms = query(delivery).rule((r) =>
-    r.where(r.or()).find({
+    r.where(r.or([])).find({
       class: Type.literal(DocWalkCustom.fields.class, "rubric-score"),
       package: Type.literal(DocWalkCustom.fields.package, ""),
       path: Type.literal(DocWalkCustom.fields.path, ""),
@@ -9341,7 +9347,7 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
     }),
   );
   const noWalkEquals = query(delivery).rule((r) =>
-    r.where(r.or()).find({
+    r.where(r.or([])).find({
       lower_in: Type.literal(DocWalkEqual.fields.lower_in, true),
       mode: Type.literal(DocWalkEqual.fields.mode, "exact"),
       package: Type.literal(DocWalkEqual.fields.package, ""),
@@ -9351,7 +9357,7 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
     }),
   );
   const noWalkFilters = query(delivery).rule((r) =>
-    r.where(r.or()).find({
+    r.where(r.or([])).find({
       filter: Type.literal(DocWalkFilter.fields.filter, "include"),
       package: Type.literal(DocWalkFilter.fields.package, ""),
       path: Type.literal(DocWalkFilter.fields.path, ""),
@@ -9359,7 +9365,7 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
     }),
   );
   const noWalkFloats = query(delivery).rule((r) =>
-    r.where(r.or()).find({
+    r.where(r.or([])).find({
       field: Type.literal(DocWalkFloat.fields.field, "frange.lo"),
       package: Type.literal(DocWalkFloat.fields.package, ""),
       path: Type.literal(DocWalkFloat.fields.path, ""),
@@ -9368,7 +9374,7 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
     }),
   );
   const noWalkIdents = query(delivery).rule((r) =>
-    r.where(r.or()).find({
+    r.where(r.or([])).find({
       identifier: Type.literal(DocWalkIdent.fields.identifier, ""),
       package: Type.literal(DocWalkIdent.fields.package, ""),
       path: Type.literal(DocWalkIdent.fields.path, ""),
@@ -9376,16 +9382,16 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
     }),
   );
   const noWalkIntegers = query(delivery).rule((r) =>
-    r.where(r.or()).find({
+    r.where(r.or([])).find({
       field: Type.literal(DocWalkInteger.fields.field, "range.lo"),
       package: Type.literal(DocWalkInteger.fields.package, ""),
       path: Type.literal(DocWalkInteger.fields.path, ""),
       start: Type.literal(DocWalkInteger.fields.start, 0n),
-      value: Type.literal(DocWalkInteger.fields.value, 0n),
+      value: Type.literal(DocWalkInteger.fields.value, toQtiInteger(0n)),
     }),
   );
   const noWalkLiterals = query(delivery).rule((r) =>
-    r.where(r.or()).find({
+    r.where(r.or([])).find({
       package: Type.literal(DocWalkLiteral.fields.package, ""),
       path: Type.literal(DocWalkLiteral.fields.path, ""),
       start: Type.literal(DocWalkLiteral.fields.start, 0n),
@@ -9393,7 +9399,7 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
     }),
   );
   const noWalkNames = query(delivery).rule((r) =>
-    r.where(r.or()).find({
+    r.where(r.or([])).find({
       field: Type.literal(DocWalkName.fields.field, "base"),
       package: Type.literal(DocWalkName.fields.package, ""),
       path: Type.literal(DocWalkName.fields.path, ""),
@@ -9402,7 +9408,7 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
     }),
   );
   const noWalkPatterns = query(delivery).rule((r) =>
-    r.where(r.or()).find({
+    r.where(r.or([])).find({
       package: Type.literal(DocWalkPattern.fields.package, ""),
       path: Type.literal(DocWalkPattern.fields.path, ""),
       program: Type.literal(DocWalkPattern.fields.program, ""),
@@ -9410,7 +9416,7 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
     }),
   );
   const noWalkRefs = query(delivery).rule((r) =>
-    r.where(r.or()).find({
+    r.where(r.or([])).find({
       field: Type.literal(DocWalkRef.fields.field, "pattern"),
       package: Type.literal(DocWalkRef.fields.package, ""),
       path: Type.literal(DocWalkRef.fields.path, ""),
@@ -9419,7 +9425,7 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
     }),
   );
   const noWalkRounds = query(delivery).rule((r) =>
-    r.where(r.or()).find({
+    r.where(r.or([])).find({
       mode: Type.literal(DocWalkRound.fields.mode, "significantFigures"),
       package: Type.literal(DocWalkRound.fields.package, ""),
       path: Type.literal(DocWalkRound.fields.path, ""),
@@ -9427,7 +9433,7 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
     }),
   );
   const noWalkTexts = query(delivery).rule((r) =>
-    r.where(r.or()).find({
+    r.where(r.or([])).find({
       case_sensitive: Type.literal(DocWalkText.fields.case_sensitive, true),
       package: Type.literal(DocWalkText.fields.package, ""),
       path: Type.literal(DocWalkText.fields.path, ""),

@@ -272,7 +272,7 @@ const otherVocabularies = query(QtiLomVocabulary).rule((r) => {
 
   return r
     .match(RecordNode, { kind: "lom:source", package: pkg, parent, path, stringValue })
-    .where(r.and(...lomVocabularySources.map((source) => r.ne(Text.collapse(stringValue), source))))
+    .where(r.and(lomVocabularySources.map((source) => r.ne(Text.collapse(stringValue), source))))
     .find({ package: pkg, parent, path });
 });
 
@@ -1111,31 +1111,31 @@ export const lomLawsByName = {
   ]),
   "LOM vCard": declared("LOM vCard", [
     check("LOM_vCard", RecordNode, (n) =>
-      n.or(
+      n.or([
         n.ne(n.kind, "lom:entity"),
-        n.and(
+        n.and([
           Text.matches(n.stringValue, vcardFrame),
           Text.matches(n.stringValue, versionLine),
           Text.matches(n.stringValue, nameLine),
           Text.matches(n.stringValue, formattedNameLine),
-        ),
-      ),
+        ]),
+      ]),
     ),
   ]),
   "LOM vocabulary": declared("LOM vocabulary", [
     check("LOM_vocabulary", LomTerm, (t) =>
-      t.or(
-        t.and(t.eq(t.parentKind, "lom:status"), t.in(t.stringValue, LifeCycleStatus.handles)),
-        t.and(
+      t.or([
+        t.and([t.eq(t.parentKind, "lom:status"), t.in(t.stringValue, LifeCycleStatus.handles)]),
+        t.and([
           t.eq(t.parentKind, "lom:role"),
           t.in(t.stringValue, [...ContributeRole.handles, ...metaMetadataRoles]),
-        ),
-        t.and(t.eq(t.parentKind, "lom:kind"), t.in(t.stringValue, RelationKind.handles)),
-        t.and(
+        ]),
+        t.and([t.eq(t.parentKind, "lom:kind"), t.in(t.stringValue, RelationKind.handles)]),
+        t.and([
           t.eq(t.parentKind, "lom:purpose"),
           t.in(t.stringValue, ClassificationPurpose.handles),
-        ),
-      ),
+        ]),
+      ]),
     ),
   ]),
 } as const;

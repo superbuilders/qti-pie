@@ -576,7 +576,7 @@ const pciModuleFamily = counted(
  * The `module` attribute of a portable custom interaction: the attribute form of its module.
  */
 const moduleAttributes = select(Attribute, (a) =>
-  a.and(a.eq(a.kind, pciKind), a.eq(a.name, "module")),
+  a.and([a.eq(a.kind, pciKind), a.eq(a.name, "module")]),
 );
 
 /**
@@ -584,7 +584,7 @@ const moduleAttributes = select(Attribute, (a) =>
  * element form of its module.
  */
 const moduleElements = select(Node, (n) =>
-  n.and(n.eq(n.kind, modulesKind), n.eq(n.parentKind, pciKind)),
+  n.and([n.eq(n.kind, modulesKind), n.eq(n.parentKind, pciKind)]),
 );
 
 /**
@@ -1107,10 +1107,10 @@ export const itemBuiltInNames: readonly string[] = [
  * `Attribute.lexical` out of every index.
  */
 const o3Attributes = select(Attribute, (a) =>
-  a.or(
+  a.or([
     a.in(a.name, ariaNames),
     ...[...readAttributes].map(([name, kinds]) => namedOn(a, name, kinds)),
-  ),
+  ]),
 );
 
 /**
@@ -1121,7 +1121,7 @@ const o3Attributes = select(Attribute, (a) =>
  * @returns The selection of `InteractionAttribute`.
  */
 const readOf = (names: readonly Name[], kinds: readonly Kind[]) =>
-  select(InteractionAttribute, (v) => v.and(v.in(v.name, names), v.in(v.kind, kinds)));
+  select(InteractionAttribute, (v) => v.and([v.in(v.name, names), v.in(v.kind, kinds)]));
 
 /**
  * State that a read attribute is an interaction's binding that names a variable
@@ -1131,11 +1131,11 @@ const readOf = (names: readonly Name[], kinds: readonly Kind[]) =>
  * @returns The predicate.
  */
 const namedBinding = (v: AttributeRow) =>
-  v.and(
+  v.and([
     v.in(v.name, bindingAttributes),
     v.in(v.kind, interactionKinds),
     Text.matches(v.value, namePattern),
-  );
+  ]);
 
 /**
  * The bindings that name a variable, in every document: {@link BindingName}'s source.
@@ -1146,7 +1146,7 @@ const namedBindings = select(InteractionAttribute, namedBinding);
  * The bindings that name a variable in item documents: {@link BoundVariable}'s source.
  */
 const itemBindings = select(InteractionAttribute, (v) =>
-  v.and(namedBinding(v), v.eq(v.rootKind, itemKind)),
+  v.and([namedBinding(v), v.eq(v.rootKind, itemKind)]),
 );
 
 /**
@@ -1159,12 +1159,12 @@ const itemBindings = select(InteractionAttribute, (v) =>
  */
 const referenceReadOf = (names: readonly Name[], kinds: readonly Kind[]) =>
   select(InteractionAttribute, (v) =>
-    v.and(
+    v.and([
       v.in(v.name, names),
       v.in(v.kind, kinds),
       v.in(v.rootKind, referringRoots),
       Text.matches(v.value, namePattern),
-    ),
+    ]),
   );
 
 /**
@@ -1196,12 +1196,12 @@ const countSign = Text.pattern("^(?:[^-]|-0+$)");
  */
 export const integerReadOf = (names: readonly Name[]) =>
   select(InteractionAttribute, (v) =>
-    v.and(
+    v.and([
       v.in(v.name, names),
       v.in(v.kind, boundKinds),
       Text.matches(v.value, countSign),
       Text.matches(v.value, bigintForm),
-    ),
+    ]),
   );
 
 /**
@@ -1218,10 +1218,10 @@ const responseIdentifiers = readOf(["response-identifier"], interactionKinds);
  * interaction enters no `fb`, so its `ancestry` holds `fb` exactly where an ancestor is feedback.
  */
 const outsideFeedback = select(Node, (n) =>
-  n.and(
+  n.and([
     n.in(n.kind, interactionKinds),
     n.eq(Bits.disjoint(n.ancestry, Enters.row(feedbackKind)), true),
-  ),
+  ]),
 );
 
 /**
@@ -1229,15 +1229,15 @@ const outsideFeedback = select(Node, (n) =>
  * {@link booleanTrue}'s.
  */
 const adaptiveTrue = select(InteractionAttribute, (v) =>
-  v.and(
+  v.and([
     v.eq(v.name, adaptiveName),
     v.eq(v.kind, itemKind),
     v.or(
-      ...booleanTrue.map((form) =>
+      booleanTrue.map((form) =>
         v.eq(v.valueDigest, Crypto.sha256(Type.literal(matchedText, form))),
       ),
     ),
-  ),
+  ]),
 );
 
 /**
@@ -1248,13 +1248,16 @@ const adaptiveTrue = select(InteractionAttribute, (v) =>
  * @returns The predicate.
  */
 const printedReference = (v: AttributeRow) =>
-  v.and(
+  v.and([
     Text.matches(v.value, namePattern),
-    v.or(
-      v.and(v.in(v.name, references.printed.attributes), v.in(v.kind, references.printed.kinds)),
-      v.and(v.in(v.name, references.variable.attributes), v.in(v.kind, references.variable.kinds)),
-    ),
-  );
+    v.or([
+      v.and([v.in(v.name, references.printed.attributes), v.in(v.kind, references.printed.kinds)]),
+      v.and([
+        v.in(v.name, references.variable.attributes),
+        v.in(v.kind, references.variable.kinds),
+      ]),
+    ]),
+  ]);
 
 /**
  * The read attributes each content reference relation holds: those that name a variable, in items
@@ -1264,7 +1267,7 @@ const referenceSources = {
   context: referenceReadOf(references.context.attributes, references.context.kinds),
   feedback: referenceReadOf(references.feedback.attributes, references.feedback.kinds),
   printed: select(InteractionAttribute, (v) =>
-    v.and(v.in(v.rootKind, referringRoots), printedReference(v)),
+    v.and([v.in(v.rootKind, referringRoots), printedReference(v)]),
   ),
   template: referenceReadOf(references.template.attributes, references.template.kinds),
 };
@@ -1282,12 +1285,12 @@ const fragmentReferenceOf = (reference: {
   readonly kinds: readonly Kind[];
 }) =>
   select(InteractionAttribute, (v) =>
-    v.and(
+    v.and([
       v.not(v.in(v.rootKind, referringRoots)),
       v.in(v.name, reference.attributes),
       v.in(v.kind, reference.kinds),
       Text.matches(v.value, namePattern),
-    ),
+    ]),
   );
 
 /**
@@ -1298,7 +1301,7 @@ const fragmentSources = {
   context: fragmentReferenceOf(references.context),
   feedback: fragmentReferenceOf(references.feedback),
   printed: select(InteractionAttribute, (v) =>
-    v.and(v.not(v.in(v.rootKind, referringRoots)), printedReference(v)),
+    v.and([v.not(v.in(v.rootKind, referringRoots)), printedReference(v)]),
   ),
   template: fragmentReferenceOf(references.template),
 };
@@ -1311,7 +1314,7 @@ const fragmentSources = {
  * resolves nothing.
  */
 const fragmentPlacements = select(Instance, (i) =>
-  i.and(i.in(i.assemblyKind, referringRoots), i.not(i.in(i.rootKind, referringRoots))),
+  i.and([i.in(i.assemblyKind, referringRoots), i.not(i.in(i.rootKind, referringRoots))]),
 );
 
 /**
@@ -1374,8 +1377,8 @@ const builtInRoots: readonly (readonly [Kind, readonly string[]])[] = [
  */
 export const namesNoBuiltIn = (r: ReferenceRow) =>
   r.and(
-    ...builtInRoots.map(([root, names]) =>
-      r.or(r.ne(r.assemblyKind, root), r.not(r.in(r.identifier, names))),
+    builtInRoots.map(([root, names]) =>
+      r.or([r.ne(r.assemblyKind, root), r.not(r.in(r.identifier, names))]),
     ),
   );
 
@@ -1409,17 +1412,17 @@ const builtInReferrers = BuiltInVariable.rows.flatMap(({ declaration, root, vari
  * @returns The predicate.
  */
 const namesAllowedBuiltIn = (r: ReferenceRow) =>
-  r.or(
+  r.or([
     namesNoBuiltIn(r),
     ...builtInReferrers.map(({ attribute, kinds, root, variable }) =>
-      r.and(
+      r.and([
         r.eq(r.assemblyKind, root),
         r.eq(r.identifier, variable),
         r.eq(r.attribute, attribute),
         r.in(r.kind, kinds),
-      ),
+      ]),
     ),
-  );
+  ]);
 
 /**
  * State one content reference's law over its relations, the half no query reads (the other,
@@ -1546,7 +1549,7 @@ export const interactionLawsByName = {
     contained(
       on(
         select(BoundVariable, (r) =>
-          r.and(r.eq(r.attribute, "response-identifier"), r.eq(r.adaptive, false)),
+          r.and([r.eq(r.attribute, "response-identifier"), r.eq(r.adaptive, false)]),
         ),
         "package",
         "path",
@@ -1557,7 +1560,7 @@ export const interactionLawsByName = {
     contained(
       on(
         select(PlacedBinding, (r) =>
-          r.and(r.eq(r.attribute, "response-identifier"), r.eq(r.adaptive, false)),
+          r.and([r.eq(r.attribute, "response-identifier"), r.eq(r.adaptive, false)]),
         ),
         "package",
         "path",
@@ -1729,28 +1732,28 @@ export const interactionLawsByName = {
       on(CountBound, "package", "path", "start"),
     ),
     check("E1_derived", LeastCount, (l) =>
-      l.and(
+      l.and([
         Text.matches(l.least, countSign),
         Text.matches(l.least, bigintForm),
         l.eq(
           l.leastValue,
           Logic.when(Text.matches(l.least, bigintForm), (least) => Type.cast(least, pg.bigint), 0n),
         ),
-      ),
+      ]),
     ),
     contained(
       on(MostCount, "package", "path", "start"),
       on(CountBound, "package", "path", "start"),
     ),
     check("E1_derived", MostCount, (m) =>
-      m.and(
+      m.and([
         Text.matches(m.most, countSign),
         Text.matches(m.most, bigintForm),
         m.eq(
           m.mostValue,
           Logic.when(Text.matches(m.most, bigintForm), (most) => Type.cast(most, pg.bigint), 0n),
         ),
-      ),
+      ]),
     ),
     contained(
       on(

@@ -35,7 +35,7 @@
  *
  * @module
  */
-import type { Facts, NaturalDomain, Term } from "@bjornpagen/grizzle";
+import type { DomainOf, Facts, NaturalDomain, Term } from "@bjornpagen/grizzle";
 import { query, v } from "@bjornpagen/grizzle";
 import type { deliveryOf } from "#ledger/delivery.ts";
 import type { SittingKey } from "#ledger/keys.ts";
@@ -59,7 +59,7 @@ type NaturalTerm = Term<NaturalDomain, unknown, unknown, "bigint", unknown, Fact
  * A stage's key as a parent row carries it.
  */
 type SittingKeyTerm = Term<
-  ReturnType<typeof SittingKey>,
+  DomainOf<typeof SittingKey>,
   unknown,
   unknown,
   "bigint",

@@ -502,11 +502,11 @@ type MasteryCeilingRow = RowScalars<typeof MasteryCeiling>;
  * @returns The predicate.
  */
 const floorCheck = (r: MasteryFloorRow) =>
-  r.or(
+  r.or([
     r.eq(r.normalMinimum, Number.NaN),
     r.eq(r.masteryValue, Number.NaN),
     r.le(r.normalMinimum, r.masteryValue),
-  );
+  ]);
 
 /**
  * State `Mastery_range` over a mastery value and a normal maximum, each read as {@link floorCheck}
@@ -516,11 +516,11 @@ const floorCheck = (r: MasteryFloorRow) =>
  * @returns The predicate.
  */
 const ceilingCheck = (r: MasteryCeilingRow) =>
-  r.or(
+  r.or([
     r.eq(r.masteryValue, Number.NaN),
     r.eq(r.normalMaximum, Number.NaN),
     r.le(r.masteryValue, r.normalMaximum),
-  );
+  ]);
 
 /**
  * Each named declaration beside its document's root kind, by the declaration's place: what the
@@ -596,10 +596,10 @@ export const declarationOverlayLawsByName = {
   ]),
   "Declaration not reserved": declared("Declaration not reserved", [
     check("Declaration_not_reserved", RootedDeclaration, (d) =>
-      d.or(
-        d.and(d.eq(d.rootKind, testKind), d.not(d.in(d.identifier, testSessionVariables))),
-        d.and(d.ne(d.rootKind, testKind), d.not(d.in(d.identifier, itemSessionVariables))),
-      ),
+      d.or([
+        d.and([d.eq(d.rootKind, testKind), d.not(d.in(d.identifier, testSessionVariables))]),
+        d.and([d.ne(d.rootKind, testKind), d.not(d.in(d.identifier, itemSessionVariables))]),
+      ]),
     ),
   ]),
   "Key text bound": declared("Key text bound", [
@@ -629,63 +629,63 @@ export const declarationOverlayLawsByName = {
   ]),
   "Reserved type": declared("Reserved type", [
     check("Reserved_type", NamedDeclaration, (d) =>
-      d.or(
+      d.or([
         d.ne(d.identifier, contextVariable.identifier),
         d.eq(d.declarationKind, contextVariable.kind),
-      ),
+      ]),
     ),
     check("Reserved_type", DeclarationName, (d) =>
-      d.or(
+      d.or([
         d.ne(d.identifier, contextVariable.identifier),
         d.eq(d.cardinality, contextVariable.cardinality),
-      ),
+      ]),
     ),
   ]),
   "Typed attribute value": declared("Typed attribute value", [
     check("Typed_attribute_value", MapKeyType, (k) =>
-      k.or(
-        k.and(
+      k.or([
+        k.and([
           k.eq(k.baseType, "string"),
           Text.matches(k.key, BaseTypePattern.at("pattern", k.baseType)),
-        ),
-        k.and(
+        ]),
+        k.and([
           k.ne(k.baseType, "string"),
           Text.matches(Text.collapse(k.key), BaseTypePattern.at("pattern", k.baseType)),
-        ),
-      ),
+        ]),
+      ]),
     ),
     check("Typed_attribute_value", LookupValueType, (l) =>
-      l.or(
-        l.and(
+      l.or([
+        l.and([
           l.eq(l.baseType, "string"),
           Text.matches(l.value, BaseTypePattern.at("pattern", l.baseType)),
-        ),
-        l.and(
+        ]),
+        l.and([
           l.ne(l.baseType, "string"),
           Text.matches(Text.collapse(l.value), BaseTypePattern.at("pattern", l.baseType)),
-        ),
-      ),
+        ]),
+      ]),
     ),
   ]),
   "Typed value": declared("Typed value", [
     check("Typed_value", TypedValueText, (t) =>
-      t.or(
+      t.or([
         t.eq(t.cardinality, "record"),
         t.in(t.baseType, unjudgedBaseTypes),
         Text.matches(t.text, BaseTypePattern.at("pattern", t.baseType)),
-      ),
+      ]),
     ),
     check("Typed_value", FieldValueText, (f) =>
-      f.or(
+      f.or([
         f.ne(f.cardinality, "record"),
         f.in(f.baseType, unjudgedBaseTypes),
         Text.matches(f.text, BaseTypePattern.at("pattern", f.baseType)),
-      ),
+      ]),
     ),
   ]),
   "Value cardinality": declared("Value cardinality", [
     check("Value_cardinality", SetCardinality, (c) =>
-      c.or(c.ne(c.cardinality, "single"), c.eq(c.elementChildren, 1n)),
+      c.or([c.ne(c.cardinality, "single"), c.eq(c.elementChildren, 1n)]),
     ),
     contained(
       on(RecordSetValue, "package", "path", "start"),

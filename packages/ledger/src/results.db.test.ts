@@ -140,7 +140,7 @@
  */
 import { Sha256 } from "@bjornpagen/grizzle";
 import { factsDecoder } from "@bjornpagen/grizzle/compile";
-import type { BrokenLaws } from "@bjornpagen/grizzle";
+import type { BrokenLaws, Infer } from "@bjornpagen/grizzle";
 import { Db } from "@bjornpagen/grizzle/runtime";
 import { drawn as drawnBy, exhaust, explore } from "@bjornpagen/testing/explore";
 import { required, requiredInSpace } from "@bjornpagen/testing/features";
@@ -176,16 +176,16 @@ import {
   Ref,
   Result,
 } from "effect";
-import { DeclineReason, EvaluationOutcome } from "#ledger/evaluations.ts";
-import { SittingKey } from "#ledger/keys.ts";
+import { DeclineReason, toReplyScore } from "#ledger/evaluations.ts";
+import { SittingKey, toSittingKey } from "#ledger/keys.ts";
 import { operatorTagPrefix } from "#ledger/registry/operators.ts";
 import { reviewShowsOf, sessionFactsOf } from "#ledger/served-item.ts";
 import type { ReviewShows, SessionControl } from "#ledger/served-item.ts";
 import { judgedOfRows, responseParamsOf, responsesOfRows } from "#ledger/served-values.ts";
 import type { AttemptRows } from "#ledger/served-values.ts";
-import { QtiInteger } from "#ledger/scalars.ts";
+import { toQtiInteger } from "#ledger/scalars.ts";
 import type { QtiSingle } from "#ledger/scalars.ts";
-import { BrowserReading } from "#ledger/sittings.ts";
+import { toBrowserReading } from "#ledger/sittings.ts";
 import { inFlightGraceMicros, presenceGraceMicros } from "#ledger/delivery.ts";
 import type { LedgerLawName } from "#ledger/laws.ts";
 import { MovedSuite, movedSuiteLayer, onMovedClock } from "#ledger/test/result-clock.ts";
@@ -1749,7 +1749,6 @@ const cellTextOf = (cell: QtiSingle): string =>
       boolean: ({ value }) => String(value),
       directedPair: ({ source, target }) => `${source} ${target}`,
       duration: ({ value }) => String(value),
-      file: ({ name }) => name,
       float: ({ value }) => String(value),
       identifier: ({ value }) => value,
       integer: ({ value }) => String(value),
@@ -1782,7 +1781,7 @@ const holdCase = (c: Case, child: string, note: (situation: Situation) => void) 
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
     const key = { child, n: 0n, package: PACKAGE, path: ESSAY };
-    const stage = SittingKey(1n);
+    const stage = toSittingKey(1n);
     yield* db.workload.begin.once({
       facts: {
         insert: {
@@ -1871,7 +1870,7 @@ const holdCase = (c: Case, child: string, note: (situation: Situation) => void) 
                         replies: [
                           {
                             ...application,
-                            score: EvaluationOutcome.arms.replied.score(step.evaluation.score),
+                            score: toReplyScore(step.evaluation.score),
                           },
                         ],
                       }
@@ -2017,10 +2016,10 @@ const takeExpectedOf = (t: bigint): TakeExpected => {
       ...(setsDefault ? [["default", "RESPONSE"] as const] : []),
     ],
     singles: [
-      ["template", "T", { tag: "integer", value: QtiInteger(t) }],
-      ["correct", "RESPONSE", { tag: "integer", value: QtiInteger(t) }],
+      ["template", "T", { tag: "integer", value: toQtiInteger(t) }],
+      ["correct", "RESPONSE", { tag: "integer", value: toQtiInteger(t) }],
       ...(setsDefault
-        ? [["default", "RESPONSE", { tag: "integer", value: QtiInteger(t) }] as const]
+        ? [["default", "RESPONSE", { tag: "integer", value: toQtiInteger(t) }] as const]
         : []),
     ],
   };
@@ -2052,7 +2051,7 @@ const holdTake = (c: TakeCase, child: string, note: (situation: TakeSituation) =
   Effect.gen(function* hold() {
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
-    const stage = SittingKey(1n);
+    const stage = toSittingKey(1n);
     const taken = yield* db.workload.begin.once({
       facts: {
         insert: {
@@ -2203,7 +2202,7 @@ const holdOperators = (
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
     const key = { child, n: 0n, package: PACKAGE, path: OPERATORS };
-    const stage = SittingKey(1n);
+    const stage = toSittingKey(1n);
     yield* db.workload.begin.once({
       facts: {
         insert: {
@@ -2336,7 +2335,7 @@ const holdPatterns = (
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
     const key = { child, n: 0n, package: PACKAGE, path };
-    const stage = SittingKey(1n);
+    const stage = toSittingKey(1n);
     yield* db.workload.begin.once({
       facts: {
         insert: {
@@ -2413,7 +2412,7 @@ const holdDrawCase = (c: DrawCase, child: string, note: (situation: DrawSituatio
     const db = yield* Db.open(suite.roles.result_runner, {});
     const path = drawPathOf(c.adaptive);
     const key = { child, n: 0n, package: PACKAGE, path };
-    const stage = SittingKey(1n);
+    const stage = toSittingKey(1n);
     const atChild = { facts: {}, params: { child } };
     for (const [k, ending] of c.endings.entries()) {
       const { drawn, ticked } = responsesOf(ending);
@@ -2657,9 +2656,9 @@ const holdReview = (c: ReviewCase, child: string, note: (situation: ReviewSituat
 
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
-    const stage = SittingKey(1n);
-    const other = SittingKey(2n);
-    const beginAt = (path: string, at: ReturnType<typeof SittingKey>, control: boolean) =>
+    const stage = toSittingKey(1n);
+    const other = toSittingKey(2n);
+    const beginAt = (path: string, at: Infer<typeof SittingKey>, control: boolean) =>
       db.workload.begin.once({
         facts: {
           insert: {
@@ -3113,7 +3112,7 @@ const holdResponse = (
   Effect.gen(function* hold() {
     const { at, db } = yield* clockedDb;
     const timing = timings[c.timing];
-    const sitting = { child, stage: SittingKey(1n) };
+    const sitting = { child, stage: toSittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
       params: { ...sitting, package: PACKAGE, path: timing.test, seed: DECISION },
@@ -3207,7 +3206,7 @@ const holdResponse = (
     }
 
     const values = yield* responseParamsOf({});
-    const given = BrowserReading(c.when === "unstarted" ? 1n : began + timing.given);
+    const given = toBrowserReading(c.when === "unstarted" ? 1n : began + timing.given);
     const saved = yield* Effect.result(
       at(
         began + timing.arrives,
@@ -3590,7 +3589,7 @@ const holdControls = (
 
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
-    const sitting = { child, stage: SittingKey(1n) };
+    const sitting = { child, stage: toSittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
       params: { ...sitting, package: PACKAGE, path: CONTROLS_TEST, seed: DECISION },
@@ -3630,7 +3629,7 @@ const holdControls = (
           },
         } as const;
         const values = yield* responseParamsOf(responses);
-        const params = { ...sitting, given: BrowserReading(began), item: move.ref, ...values };
+        const params = { ...sitting, given: toBrowserReading(began), item: move.ref, ...values };
         const outcome =
           move.kind === "save"
             ? yield* db.workload.saveTestItem.once({ facts: {}, params })
@@ -3860,7 +3859,7 @@ const holdShown = (c: ShownCase, child: string, note: (situation: ShownSituation
 
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
-    const sitting = { child, stage: SittingKey(1n) };
+    const sitting = { child, stage: toSittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
       params: { ...sitting, package: PACKAGE, path: SHOWN_TEST, seed: DECISION },
@@ -3902,7 +3901,7 @@ const holdShown = (c: ShownCase, child: string, note: (situation: ShownSituation
         const outcome = yield* Effect.result(
           db.workload.saveTestItem.once({
             facts: {},
-            params: { ...sitting, given: BrowserReading(began), item: HUMAN_REF, ...values },
+            params: { ...sitting, given: toBrowserReading(began), item: HUMAN_REF, ...values },
           }),
         );
         if (want === "refused") {
@@ -4284,7 +4283,7 @@ const holdEntry = (c: EntryCase, child: string, note: (situation: EntrySituation
 
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
-    const sitting = { child, stage: SittingKey(1n) };
+    const sitting = { child, stage: toSittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
       params: { ...sitting, package: PACKAGE, path: c.test, seed: DECISION },
@@ -4349,7 +4348,7 @@ const holdEntry = (c: EntryCase, child: string, note: (situation: EntrySituation
     });
     const saved = yield* db.workload.saveTestItem.once({
       facts: {},
-      params: { ...sitting, given: BrowserReading(0n), item, ...values },
+      params: { ...sitting, given: toBrowserReading(0n), item, ...values },
     });
     assert.strictEqual(
       saved.kind,
@@ -4437,7 +4436,7 @@ const holdSupersede = (
     );
 
     const { at, db } = yield* clockedDb;
-    const sitting = { child, stage: SittingKey(1n) };
+    const sitting = { child, stage: toSittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
       params: { ...sitting, package: PACKAGE, path: TIMED_TEST, seed: DECISION },
@@ -4471,7 +4470,7 @@ const holdSupersede = (
         return yield* Effect.result(
           db.workload.saveTestItem.once({
             facts: {},
-            params: { ...sitting, given: BrowserReading(began), item: MEMBER, ...values },
+            params: { ...sitting, given: toBrowserReading(began), item: MEMBER, ...values },
           }),
         );
       });
@@ -4634,7 +4633,7 @@ const holdPresence = (
   Effect.gen(function* hold() {
     const want = presenceExpectedOf(c);
     const { at, db, presence } = yield* clockedDb;
-    const sitting = { child, stage: SittingKey(1n) };
+    const sitting = { child, stage: toSittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
       params: { ...sitting, package: PACKAGE, path: TIMED_TEST, seed: DECISION },
@@ -5046,7 +5045,7 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
 
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
-    const stage = SittingKey(1n);
+    const stage = toSittingKey(1n);
     const sitting = { child, stage };
     const checkpoint = (k: number) =>
       Effect.gen(function* read() {
@@ -5156,7 +5155,7 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
       Effect.gen(function* answered() {
         const outcome = yield* db.workload.answerTestItem.once({
           facts: {},
-          params: { ...sitting, given: BrowserReading(began), item, next: [], ...values },
+          params: { ...sitting, given: toBrowserReading(began), item, next: [], ...values },
         });
         assert.strictEqual(outcome.kind, "accepted", `${c.name}: the answer of ${item}`);
       });
@@ -5211,7 +5210,7 @@ type ClockedDb = Effect.Success<typeof clockedDb>;
 const enteredSitting = (name: string, child: string) =>
   Effect.gen(function* enter() {
     const { at, db, presence } = yield* clockedDb;
-    const sitting = { child, stage: SittingKey(1n) };
+    const sitting = { child, stage: toSittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
       params: { ...sitting, package: PACKAGE, path: UNTIMED_TEST, seed: DECISION },
@@ -5443,7 +5442,7 @@ type WindowSituation = (typeof windowSituations)[number];
 const windowMoveOf = (
   db: ClockedDb["db"],
   presence: ClockedDb["presence"],
-  sitting: Readonly<{ child: string; stage: bigint }>,
+  sitting: Readonly<{ child: string; stage: Infer<typeof SittingKey> }>,
   move: WindowMove["move"],
 ) =>
   Effect.gen(function* windowMove() {
@@ -5757,7 +5756,7 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
     ) =>
       Effect.gen(function* walk() {
         const order = shuffledOrderOf(seed);
-        const sitting = { child: learner, stage: SittingKey(1n) };
+        const sitting = { child: learner, stage: toSittingKey(1n) };
         const taken = yield* db.workload.takeSitting.once({
           facts: {},
           params: { ...sitting, package: PACKAGE, path: SHUFFLED_TEST, seed },
@@ -5861,7 +5860,7 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
       learner: string,
     ) =>
       Effect.gen(function* start() {
-        const sitting = { child: learner, stage: SittingKey(1n) };
+        const sitting = { child: learner, stage: toSittingKey(1n) };
         const taken = yield* db.workload.takeSitting.once({
           facts: {},
           params: { ...sitting, package: PACKAGE, path: test, seed },
@@ -6157,7 +6156,7 @@ const holdGuardedTake = (
   Effect.gen(function* hold() {
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
-    const take = (stage: ReturnType<typeof SittingKey>) =>
+    const take = (stage: Infer<typeof SittingKey>) =>
       db.workload.takeGuarded.once({
         facts: {},
         params: { child, package: PACKAGE, path: UNTIMED_TEST, seed: DECISION, stage },
@@ -6167,7 +6166,7 @@ const holdGuardedTake = (
       (rows) => Arr.fromIterable(rows).map(({ path }) => path),
     );
 
-    const first = yield* take(SittingKey(1n));
+    const first = yield* take(toSittingKey(1n));
     assert.strictEqual(first.kind, "accepted", `${c.name}: the first take`);
 
     const taken = yield* sessions;
@@ -6186,7 +6185,7 @@ const holdGuardedTake = (
     note("a first take: every member's item session begins with its start");
 
     if (c.again) {
-      const again = yield* take(SittingKey(2n));
+      const again = yield* take(toSittingKey(2n));
       assert.strictEqual(again.kind, "unchanged", `${c.name}: the second take, guarded`);
       assert.deepStrictEqual<unknown>(yield* sessions, taken, `${c.name}: no item session added`);
       note("a take again: the child's unended sitting guards it, and it writes nothing");
@@ -6242,7 +6241,7 @@ const holdWave = (c: WaveCase, child: string, note: (situation: WaveSituation) =
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
     const key = { child, n: 0n, package: PACKAGE, path: WAVE };
-    const stage = SittingKey(1n);
+    const stage = toSittingKey(1n);
     yield* db.workload.begin.once({
       facts: {
         insert: {
@@ -6302,7 +6301,7 @@ const holdWave = (c: WaveCase, child: string, note: (situation: WaveSituation) =
               grader: grader.version,
               operator,
               request: requestOf(operator),
-              score: EvaluationOutcome.arms.replied.score(score),
+              score: toReplyScore(score),
             },
           ],
         },
@@ -6429,7 +6428,7 @@ const holdOutcomeBounds = (
 
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
-    const sitting = { child, stage: SittingKey(1n) };
+    const sitting = { child, stage: toSittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
       params: { ...sitting, package: PACKAGE, path: OUTCOME_BOUNDS_TEST, seed: DECISION },

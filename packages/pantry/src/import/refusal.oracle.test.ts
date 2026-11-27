@@ -163,7 +163,7 @@ const scratch = (() => {
     nodeTree,
     Monoid.count,
     on(
-      select(Node, (n) => n.and(n.gt(n.start, 0n), n.eq(n.state, "2"))),
+      select(Node, (n) => n.and([n.gt(n.start, 0n), n.eq(n.state, "2")])),
       "path",
       "parent",
     ),
@@ -196,7 +196,7 @@ const scratch = (() => {
     lastSlot,
     elementCount,
     countedCount,
-    check("N1_sentinel", Node, (n) => n.or(n.gt(n.start, 0n), n.eq(n.state, "0"))),
+    check("N1_sentinel", Node, (n) => n.or([n.gt(n.start, 0n), n.eq(n.state, "0")])),
     attributeFamily,
     attributeOwner,
     attrsFold,

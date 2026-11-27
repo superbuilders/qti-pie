@@ -73,7 +73,7 @@ import {
 import { templateProcessingOf } from "#ledger/grading.ts";
 import { LearnerId, SittingKey } from "#ledger/keys.ts";
 import { ledgerOf, sessionWrites } from "#ledger/ledger.ts";
-import { Moment } from "#ledger/sittings.ts";
+import { microsKey, Moment, readingKey } from "#ledger/sittings.ts";
 import type { GraderVersion } from "#ledger/registry/contract.ts";
 import { registryOf } from "#ledger/registry/levels.ts";
 import { customOperators } from "#ledger/registry/operators.ts";
@@ -256,7 +256,11 @@ const firstBudget = ChangeSet.empty(ResultLevel).insert(
       .find({
         child,
         k: 0n,
-        remaining: Type.cast(r.param("remaining", pg.numeric(20, 0)), TestBudget.fields.remaining),
+        remaining: Type.cast(
+          r.param("remaining", pg.numeric(20, 0)),
+          TestBudget.fields.remaining,
+          microsKey,
+        ),
         stage,
       });
   }),
@@ -975,9 +979,11 @@ const deliveredTestsOf = query(ResultLevel).rule((r) => {
 /**
  * The open candidate session's presence beacon on the database's clock.
  */
-const beaconTest = clocked(sittingPrograms.beaconTest.bind({ sittings: namedSitting }), {
-  now: "micros",
-});
+const beaconTest = clocked(
+  sittingPrograms.beaconTest.bind({ sittings: namedSitting }),
+  { now: "micros" },
+  { now: readingKey },
+);
 
 /**
  * The end of the sitting the call names.
@@ -1009,6 +1015,7 @@ const pauseTest = clocked(
     sittings: namedSitting,
   }),
   { now: "micros" },
+  { now: readingKey },
 );
 
 /**
@@ -1121,7 +1128,7 @@ export const clockedWorkload = workload(Suite, {
   presentTimesOf,
   saveTestItem,
   sittingFacts,
-  snapshotStringsOf,
+  snapshotSinglesOf,
   suspendTest,
   takeSitting,
   windowsOf,

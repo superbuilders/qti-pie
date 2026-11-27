@@ -37,6 +37,7 @@ import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import { Array as Arr, Duration, Effect, FileSystem, Option, Result } from "effect";
 import { lease, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 import { grader, ResultLevel, rubricUse } from "#ledger/test/result-level.ts";
+import { toSittingKey } from "#ledger/keys.ts";
 
 /**
  * How long one case may run before it is stopped and reported, the file's one guard on time: a
@@ -202,7 +203,7 @@ const holdCase = (c: Case, child: string, note: (situation: Situation) => void) 
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
     const key = { child, n: 0n, package: PACKAGE, path: ITEM };
-    const stage = 1n;
+    const stage = toSittingKey(1n);
     yield* db.workload.begin.once({
       facts: {
         insert: { StageControl: rowsOf("StageControl", [{ child, stage, ...directControl }]) },
@@ -212,15 +213,16 @@ const holdCase = (c: Case, child: string, note: (situation: Situation) => void) 
     yield* db.workload.facts.once({
       facts: {
         insert: {
-          Attempt: rowsOf("Attempt", [key]),
           ProcessedAttempt: rowsOf("ProcessedAttempt", []),
           ResponseSnapshot: rowsOf("ResponseSnapshot", [{ ...key, kind: "attempt" }]),
-          SnapshotMultipleIdentifier: rowsOf("SnapshotMultipleIdentifier", []),
-          SnapshotSingleBoolean: rowsOf("SnapshotSingleBoolean", []),
-          SnapshotSingleFloat: rowsOf("SnapshotSingleFloat", []),
-          SnapshotSingleString: rowsOf(
-            "SnapshotSingleString",
-            RESPONSES.map((response) => ({ ...key, value: c.texts[response], variable: response })),
+          SnapshotMultiple: rowsOf("SnapshotMultiple", []),
+          SnapshotSingle: rowsOf(
+            "SnapshotSingle",
+            RESPONSES.map((response) => ({
+              ...key,
+              value: { tag: "string", value: c.texts[response] },
+              variable: response,
+            })),
           ),
         },
       },

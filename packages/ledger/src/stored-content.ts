@@ -63,7 +63,7 @@ import { BaseType } from "@qti-pie/pantry/grammar/install.ts";
 import type { AttributeName, NodeKind } from "@qti-pie/pantry/grammar/install.ts";
 import type { LedgerLevel } from "#ledger/delivery.ts";
 import { areaKindOf, coordsOf, DocAreaEntry, DocLookup, xsBoolean } from "#ledger/grading.ts";
-import { QtiFloat, QtiInteger, QtiValue } from "#ledger/scalars.ts";
+import { QtiFloat, QtiInteger, qtiIntegerKey, QtiValue } from "#ledger/scalars.ts";
 import {
   integerBound,
   integerText,
@@ -663,7 +663,7 @@ export const storedContentOf = (ledger: LedgerLevel) => {
                     () =>
                       Logic.when(
                         Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                        (integer) => Type.cast(integer, QtiInteger),
+                        (integer) => Type.cast(integer, QtiInteger, qtiIntegerKey),
                         noInteger,
                       ),
                     noInteger,
@@ -934,7 +934,7 @@ export const storedContentOf = (ledger: LedgerLevel) => {
                         () =>
                           Logic.when(
                             Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                            (integer) => Type.cast(integer, QtiInteger),
+                            (integer) => Type.cast(integer, QtiInteger, qtiIntegerKey),
                             noInteger,
                           ),
                         noInteger,
@@ -958,7 +958,7 @@ export const storedContentOf = (ledger: LedgerLevel) => {
           start,
           value: QtiValue.make("boolean", {
             value: Logic.cond(
-              Logic.or(Logic.eq(Text.collapse(text), "true"), Logic.eq(Text.collapse(text), "1")),
+              Logic.or([Logic.eq(Text.collapse(text), "true"), Logic.eq(Text.collapse(text), "1")]),
               yes,
               no,
             ),
@@ -1079,7 +1079,7 @@ export const storedContentOf = (ledger: LedgerLevel) => {
                         () =>
                           Logic.when(
                             Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                            (integer) => Type.cast(integer, QtiInteger),
+                            (integer) => Type.cast(integer, QtiInteger, qtiIntegerKey),
                             noInteger,
                           ),
                         noInteger,
@@ -1099,7 +1099,7 @@ export const storedContentOf = (ledger: LedgerLevel) => {
                         () =>
                           Logic.when(
                             Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                            (integer) => Type.cast(integer, QtiInteger),
+                            (integer) => Type.cast(integer, QtiInteger, qtiIntegerKey),
                             noInteger,
                           ),
                         noInteger,

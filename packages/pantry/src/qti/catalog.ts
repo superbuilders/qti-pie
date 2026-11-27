@@ -57,7 +57,7 @@ export const catalogLawsByName = {
     key(
       on(
         select(Attribute, (a) =>
-          a.and(namedOn(a, "default", ["qti-card-entry"]), a.in(a.value, booleanTrue)),
+          a.and([namedOn(a, "default", ["qti-card-entry"]), a.in(a.value, booleanTrue)]),
         ),
         "package",
         "path",

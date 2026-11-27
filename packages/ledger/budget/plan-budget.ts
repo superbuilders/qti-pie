@@ -66,9 +66,9 @@ import { copyUnits } from "@qti-pie/plan-budget/population.ts";
 import { measureActions } from "@qti-pie/plan-budget/run-actions.ts";
 import { Config, Effect, Layer } from "effect";
 import { Client } from "pg";
-import { SittingKey } from "#ledger/keys.ts";
+import { toSittingKey } from "#ledger/keys.ts";
 import { responseParamsOf } from "#ledger/served-values.ts";
-import { BrowserReading } from "#ledger/sittings.ts";
+import { toBrowserReading } from "#ledger/sittings.ts";
 import { resultMigrations } from "#ledger/test/result-database.ts";
 import type { ResultSuite } from "#ledger/test/result-level.ts";
 
@@ -143,7 +143,7 @@ const openPresenceDb = () => Db.open(suite.roles.presence_runner, {});
 
 type PresenceDb = Effect.Success<ReturnType<typeof openPresenceDb>>;
 
-const sittingOf = (child: string) => ({ child, stage: SittingKey(1n) });
+const sittingOf = (child: string) => ({ child, stage: toSittingKey(1n) });
 
 const choice = (value: string) =>
   responseParamsOf({
@@ -189,7 +189,7 @@ const save = (db: SuiteDb, child: string, item: string, value: string) =>
       "saveTestItem",
       db.workload.saveTestItem.once({
         facts: {},
-        params: { ...sittingOf(child), given: BrowserReading(1n), item, ...given },
+        params: { ...sittingOf(child), given: toBrowserReading(1n), item, ...given },
       }),
     ),
   );
@@ -202,7 +202,7 @@ const answer = (db: SuiteDb, child: string, item: string, value: string) =>
         facts: {},
         params: {
           ...sittingOf(child),
-          given: BrowserReading(1n),
+          given: toBrowserReading(1n),
           item,
           next: nextOf(item),
           ...given,
@@ -256,7 +256,7 @@ const answerPlaced = (
       "answerTestItem",
       db.workload.answerTestItem.once({
         facts: {},
-        params: { ...sittingOf(child), given: BrowserReading(1n), item, next, ...given },
+        params: { ...sittingOf(child), given: toBrowserReading(1n), item, next, ...given },
       }),
     ),
   );

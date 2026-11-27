@@ -665,7 +665,8 @@ const TARGET_NAMES: ReadonlySet<string> = new Set(TARGETS);
 /**
  * The sittings import, beside the scalars' import it follows.
  */
-const SCALARS_IMPORT = 'import { QtiInteger, QtiValue } from "#ledger/scalars.ts";\n';
+const SCALARS_IMPORT =
+  'import { QtiInteger, QtiValue, qtiIntegerKey, toQtiInteger } from "#ledger/scalars.ts";\n';
 
 /**
  * The sittings stage: every target builder over the call's sittings, and the heading's import.

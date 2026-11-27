@@ -292,7 +292,7 @@ const cells = select(Node, (n) => n.eq(n.kind, "m:mtd"));
  * The `selection` attributes of an `m:maction`, the source of {@link MathAction}'s lexical form.
  */
 const selectionAttributes = select(Attribute, (a) =>
-  a.and(a.eq(a.kind, "m:maction"), a.eq(a.name, "selection")),
+  a.and([a.eq(a.kind, "m:maction"), a.eq(a.name, "selection")]),
 );
 
 /**
@@ -345,7 +345,7 @@ export const alignLaws = [
     on(selectionAttributes, "package", "path", "start"),
   ),
   check("E1_derived", MathAction, (m) =>
-    m.or(m.eq(m.selectionWritten, true), m.eq(m.selectionLexical, "")),
+    m.or([m.eq(m.selectionWritten, true), m.eq(m.selectionLexical, "")]),
   ),
 
   contained(on(MathAlignScope, "package", "path", "start"), on(Node, "package", "path", "start")),

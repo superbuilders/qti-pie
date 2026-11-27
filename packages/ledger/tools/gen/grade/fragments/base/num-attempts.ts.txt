@@ -8,6 +8,6 @@
 				stage,
 				holds: Type.literal(DocGiven.fields.holds, "value"),
 				identifier: Type.literal(DocGiven.fields.identifier, "numAttempts"),
-				value: QtiValue.make("integer", { value: Type.cast(attempts, QtiInteger) })
+				value: QtiValue.make("integer", { value: Type.cast(attempts, QtiInteger, qtiIntegerKey) })
 			})
 		})

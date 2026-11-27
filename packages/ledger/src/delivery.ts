@@ -175,9 +175,13 @@ const dayMicros = 86_400_000_000n;
  * end, so never past the last microsecond of the clock's top; its lower end the one before a
  * window's earliest end ({@link Moment}).
  */
+const lastBeaconKey = Symbol("LastBeacon");
+
 const LastBeacon = named(
   "Last beacon",
-  contract("LastBeacon", pg.bigint, (t) => Num.within(t, -1n, clockTop - 1n)),
+  contract<typeof lastBeaconKey>()("LastBeacon", pg.bigint, (t) =>
+    Num.within(t, -1n, clockTop - 1n),
+  ),
 );
 
 /**
@@ -185,9 +189,13 @@ const LastBeacon = named(
  * its window's first beacon and its presentation's instant, so never before the clock's 0, which a
  * window's start is not ({@link Moment}).
  */
+const pieceStartKey = Symbol("PieceStart");
+
 const PieceStart = named(
   "Piece start",
-  contract("PieceStart", pg.bigint, (t) => Num.within(t, 0n, 2n ** 63n - 1n)),
+  contract<typeof pieceStartKey>()("PieceStart", pg.bigint, (t) =>
+    Num.within(t, 0n, 2n ** 63n - 1n),
+  ),
 );
 
 /**
@@ -195,9 +203,13 @@ const PieceStart = named(
  * microsecond: the earlier of its window's last beacon and its presentation's end, so never past
  * the last microsecond of the clock's top, which a window's end is not ({@link Moment}).
  */
+const pieceEndKey = Symbol("PieceEnd");
+
 const PieceEnd = named(
   "Piece end",
-  contract("PieceEnd", pg.bigint, (t) => Num.within(t, -(2n ** 63n), clockTop - 1n)),
+  contract<typeof pieceEndKey>()("PieceEnd", pg.bigint, (t) =>
+    Num.within(t, -(2n ** 63n), clockTop - 1n),
+  ),
 );
 
 /**
@@ -310,7 +322,7 @@ export const deliveryOf = (ledger: LedgerLevel) => {
       return r
         .match(TimingScope, { package: pkg, path, scope: start })
         .match(MaxTime, { package: pkg, path, scope: start, seconds })
-        .where(r.or(r.lt(seconds, 0), r.gt(seconds, longestMaxTime)))
+        .where(r.or([r.lt(seconds, 0), r.gt(seconds, longestMaxTime)]))
         .find({ package: pkg, path });
     })
     .rule((r) => {
@@ -829,12 +841,12 @@ export const deliveryOf = (ledger: LedgerLevel) => {
         .find({
           at,
           child,
-          from: Type.cast(from, PieceStart),
+          from: Type.cast(from, PieceStart, pieceStartKey),
           k,
           package: pkg,
           path,
           stage,
-          to: Type.cast(to, PieceEnd),
+          to: Type.cast(to, PieceEnd, pieceEndKey),
         });
     })
     .rule((r) => {
@@ -851,12 +863,12 @@ export const deliveryOf = (ledger: LedgerLevel) => {
         .find({
           at,
           child,
-          from: Type.cast(from, PieceStart),
+          from: Type.cast(from, PieceStart, pieceStartKey),
           k,
           package: pkg,
           path,
           stage,
-          to: Type.cast(to, PieceEnd),
+          to: Type.cast(to, PieceEnd, pieceEndKey),
         });
     });
 
@@ -917,7 +929,13 @@ export const deliveryOf = (ledger: LedgerLevel) => {
         .match(TestSession, { child, stage })
         .match(Presence, { child, during, stage })
         .find({
-          at: r.max(Type.cast(Num.sub(Type.base(Range.upper(during, Moment)), 1n), LastBeacon)),
+          at: r.max(
+            Type.cast(
+              Num.sub(Type.base(Range.upper(during, Moment)), 1n),
+              LastBeacon,
+              lastBeaconKey,
+            ),
+          ),
           child,
           stage,
         });
@@ -1264,7 +1282,7 @@ export const deliveryOf = (ledger: LedgerLevel) => {
     named(
       "Sitting order",
       check("Sitting_order", SittingOrder, (o) =>
-        o.or(o.gt(o.later, o.earlier), o.and(o.eq(o.strict, false), o.eq(o.later, o.earlier))),
+        o.or([o.gt(o.later, o.earlier), o.and([o.eq(o.strict, false), o.eq(o.later, o.earlier)])]),
       ),
     ),
     named(

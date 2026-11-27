@@ -470,12 +470,12 @@ export const textIdentityOf = (governor: Parameters<typeof TextDomain.at>[1]) =>
  */
 // GRIZZLE-PENDING: CLOSEDID2 (follow-up 6): one `eq` per roster kind, not namedOn, until grizzle canonicalizes a one-member `in [v]` as `eq v`, as layer 0's 18 single-kind selections wait; then idTyped reads namedOn.
 const idTyped = (a: AttributeRow) =>
-  a.or(
+  a.or([
     identityIn(a, ["ID"]),
     ...idSpaceAttributes.flatMap(([name, kinds]) =>
-      kinds.map((kind) => a.and(a.eq(a.kind, kind), a.eq(a.name, name))),
+      kinds.map((kind) => a.and([a.eq(a.kind, kind), a.eq(a.name, name)])),
     ),
-  );
+  ]);
 
 /**
  * The ID-typed attributes, each the source of a {@link DocumentId}, which the key over their
@@ -557,14 +557,14 @@ const labelAttributes = attributesOf("label", toolLabelKinds);
  * An item root's `tool-name`, one per item document.
  */
 const toolNames = select(Attribute, (a) =>
-  a.and(a.eq(a.name, "tool-name"), a.eq(a.kind, itemKind)),
+  a.and([a.eq(a.name, "tool-name"), a.eq(a.kind, itemKind)]),
 );
 
 /**
  * An item root's `tool-version`, one per item document.
  */
 const toolVersions = select(Attribute, (a) =>
-  a.and(a.eq(a.name, "tool-version"), a.eq(a.kind, itemKind)),
+  a.and([a.eq(a.name, "tool-version"), a.eq(a.kind, itemKind)]),
 );
 
 /**
@@ -572,7 +572,7 @@ const toolVersions = select(Attribute, (a) =>
  * {@link SsmlScope}.
  */
 const ssmlAttributes = select(Attribute, (a) =>
-  a.or(...ssmlReads.map(([name, kinds]) => namedOn(a, name, kinds))),
+  a.or(ssmlReads.map(([name, kinds]) => namedOn(a, name, kinds))),
 );
 
 /**

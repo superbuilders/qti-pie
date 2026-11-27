@@ -282,7 +282,7 @@ const SESSION_EMPTIES = [
       ["child", '"x"'],
       ["package", '""'],
       ["path", '""'],
-      ["stage", "0n"],
+      ["stage", "toSittingKey(0n)"],
       ["start", "0n"],
     ],
   ],
@@ -295,7 +295,7 @@ const SESSION_EMPTIES = [
       ["package", '""'],
       ["path", '""'],
       ["rubric", '""'],
-      ["stage", "0n"],
+      ["stage", "toSittingKey(0n)"],
     ],
   ],
   [
@@ -307,7 +307,7 @@ const SESSION_EMPTIES = [
       ["path", '""'],
       ["rubric", '""'],
       ["score", "0"],
-      ["stage", "0n"],
+      ["stage", "toSittingKey(0n)"],
     ],
   ],
 ] as const;
@@ -523,7 +523,7 @@ const startWrite = (binds: readonly string[]) => {
       )
       .join(", ");
 
-    return `\tconst ${emptyName(name)} = query(delivery).rule((r) => r.where(r.or()).find({ ${literals} }))`;
+    return `\tconst ${emptyName(name)} = query(delivery).rule((r) => r.where(r.or([])).find({ ${literals} }))`;
   }).join("\n");
   const values = [...CARDINALITIES, "Record" as const].map((cardinality) => ({
     name: `start${cardinality}s`,
@@ -732,7 +732,24 @@ const withGradingNames = (src: string, added: readonly string[]): string => {
  * The scalars module's import, as the stages before leave it, which the ledger module's comes
  * before.
  */
-const SCALARS_IMPORT = 'import { QtiInteger, QtiValue } from "#ledger/scalars.ts";\n';
+const SCALARS_IMPORT =
+  'import { QtiInteger, QtiValue, qtiIntegerKey } from "#ledger/scalars.ts";\n';
+
+/**
+ * The scalars module's import once the walk's empty rows mint their integer values.
+ */
+const SCALARS_TAKEN =
+  'import { QtiInteger, QtiValue, qtiIntegerKey, toQtiInteger } from "#ledger/scalars.ts";\n';
+
+/**
+ * The keys module's import, as the stages before leave it.
+ */
+const KEYS_IMPORT = 'import { LearnerId, SittingKey } from "#ledger/keys.ts";\n';
+
+/**
+ * The keys module's import once the session's empty rows mint their stage.
+ */
+const KEYS_TAKEN = 'import { LearnerId, SittingKey, toSittingKey } from "#ledger/keys.ts";\n';
 
 /**
  * The take stage: takeArgumentsOf, hoisted, and takeValuesOf appended to the admission stage, and
@@ -748,14 +765,19 @@ export const takeStage = (stage: string, fragment: Fragments): string => {
   const src = `${stage.replace(/\n+$/u, "")}\n${hoist(takeArguments(fragment))}${takeValues(fragment)}${takeTables()}`;
   must(count(src, GRADING_IMPORT_END) === 1, "the grading module's one import");
   must(count(src, SCALARS_IMPORT) === 1, "the scalars module's one import");
+  must(count(src, KEYS_IMPORT) === 1, "the keys module's one import");
 
   return replaceFirst(
-    withGradingNames(src, [
-      "templateLabel",
-      "templateProcessingOf",
-      ...START_EMPTIES.map(([, heading]) => heading),
-    ]),
-    SCALARS_IMPORT,
-    `import { SessionValueKind } from "#ledger/ledger.ts";\n${SCALARS_IMPORT}`,
+    replaceFirst(
+      withGradingNames(src, [
+        "templateLabel",
+        "templateProcessingOf",
+        ...START_EMPTIES.map(([, heading]) => heading),
+      ]),
+      SCALARS_IMPORT,
+      `import { SessionValueKind } from "#ledger/ledger.ts";\n${SCALARS_TAKEN}`,
+    ),
+    KEYS_IMPORT,
+    KEYS_TAKEN,
   );
 };

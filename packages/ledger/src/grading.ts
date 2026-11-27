@@ -20,8 +20,8 @@ import {
 import { admissionCodes } from "@qti-pie/plate/admission-codes";
 import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
 import { CreditKind } from "#ledger/credit.ts";
-import { anyText, LearnerId, SittingKey } from "#ledger/keys.ts";
-import { QtiInteger, QtiValue } from "#ledger/scalars.ts";
+import { anyText, LearnerId, SittingKey, sittingKeyKey } from "#ledger/keys.ts";
+import { QtiInteger, qtiIntegerKey, QtiValue } from "#ledger/scalars.ts";
 
 /**
  * A number's exact value, a float's rational one among them: a signature's numeric, which no typmod
@@ -8853,176 +8853,228 @@ end `,
   volatility: "immutable",
 });
 
-export const sText = fn("sText", {
-  args: { base: BaseType, t: anyText },
-  body: fn.body`
+export const sText = fn(
+  "sText",
+  {
+    args: { base: BaseType, t: anyText },
+    body: fn.body`
 begin
   if base not in ('identifier', 'string', 'uri') or t is null or t = '' then raise exception 'no % single of text %', base, t; end if;
   return row(null, base, null, null, null, null, null, t, null, null)::${Single};
 end `,
-  calls: [],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(Single),
-  volatility: "immutable",
-});
+    calls: [],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(Single),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const sInt = fn("sInt", {
-  args: { n: exactNumber },
-  body: fn.body`
+export const sInt = fn(
+  "sInt",
+  {
+    args: { n: exactNumber },
+    body: fn.body`
 begin
   if n is null or n <> trunc(n) then raise exception 'no integer single of %', n; end if;
   return row(null, 'integer', null, null, null, null, n, null, null, null)::${Single};
 end `,
-  calls: [],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(Single),
-  volatility: "immutable",
-});
+    calls: [],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(Single),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const sFloat = fn("sFloat", {
-  args: { base: BaseType, f: pg["double precision"] },
-  body: fn.body`
+export const sFloat = fn(
+  "sFloat",
+  {
+    args: { base: BaseType, f: pg["double precision"] },
+    body: fn.body`
 begin
   if base not in ('float', 'duration') or f is null then raise exception 'no % single of %', base, f; end if;
   return row(null, base, null, f, null, null, null, null, null, null)::${Single};
 end `,
-  calls: [],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(Single),
-  volatility: "immutable",
-});
+    calls: [],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(Single),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const sBool = fn("sBool", {
-  args: { b: pg.boolean },
-  body: fn.body`
+export const sBool = fn(
+  "sBool",
+  {
+    args: { b: pg.boolean },
+    body: fn.body`
 begin
   if b is null then raise exception 'no boolean single of NULL'; end if;
   return row(b, 'boolean', null, null, null, null, null, null, null, null)::${Single};
 end `,
-  calls: [],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(Single),
-  volatility: "immutable",
-});
+    calls: [],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(Single),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const sPair = fn("sPair", {
-  args: { a: anyText, b: anyText },
-  body: fn.body`
+export const sPair = fn(
+  "sPair",
+  {
+    args: { a: anyText, b: anyText },
+    body: fn.body`
 begin
   if a is null or b is null then raise exception 'no pair single of % %', a, b; end if;
   return row(null, 'pair', null, null, null, null, null, least(a, b), greatest(a, b), null)::${Single};
 end `,
-  calls: [],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(Single),
-  volatility: "immutable",
-});
+    calls: [],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(Single),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const sDpair = fn("sDpair", {
-  args: { a: anyText, b: anyText },
-  body: fn.body`
+export const sDpair = fn(
+  "sDpair",
+  {
+    args: { a: anyText, b: anyText },
+    body: fn.body`
 begin
   if a is null or b is null then raise exception 'no directedPair single of % %', a, b; end if;
   return row(null, 'directedPair', null, null, null, null, null, a, b, null)::${Single};
 end `,
-  calls: [],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(Single),
-  volatility: "immutable",
-});
+    calls: [],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(Single),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const sFile = fn("sFile", {
-  args: { content_type: anyText, digest: sha256, filename: anyText },
-  body: fn.body`
+export const sFile = fn(
+  "sFile",
+  {
+    args: { content_type: anyText, digest: sha256, filename: anyText },
+    body: fn.body`
 begin
   if digest is null or content_type is null or filename is null then raise exception 'no file single of % % %', digest, content_type, filename; end if;
   return row(null, 'file', digest, null, null, null, null, null, content_type, filename)::${Single};
 end `,
-  calls: [],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(Single),
-  volatility: "immutable",
-});
+    calls: [],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(Single),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const sPoint = fn("sPoint", {
-  args: { x: exactNumber, y: exactNumber },
-  body: fn.body`
+export const sPoint = fn(
+  "sPoint",
+  {
+    args: { x: exactNumber, y: exactNumber },
+    body: fn.body`
 begin
   if x is null or y is null or x <> trunc(x) or y <> trunc(y) then raise exception 'no point single of % %', x, y; end if;
   return row(null, 'point', null, null, null, y, x, null, null, null)::${Single};
 end `,
-  calls: [],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(Single),
-  volatility: "immutable",
-});
+    calls: [],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(Single),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const sField = fn("sField", {
-  args: { field: anyText, s: row(Single) },
-  body: fn.body`
+export const sField = fn(
+  "sField",
+  {
+    args: { field: anyText, s: row(Single) },
+    body: fn.body`
 begin
   if field is null then raise exception 'no record field of NULL'; end if;
   s.field := field;
   return s;
 end `,
-  calls: [],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(Single),
-  volatility: "immutable",
-});
+    calls: [],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(Single),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const unfielded = fn("unfielded", {
-  args: { s: row(Single) },
-  body: fn.body`
+export const unfielded = fn(
+  "unfielded",
+  {
+    args: { s: row(Single) },
+    body: fn.body`
 begin
   s.field := null;
   return s;
 end `,
-  calls: [],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(Single),
-  volatility: "immutable",
-});
+    calls: [],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(Single),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const vSingle = fn("vSingle", {
-  args: { s: row(Single) },
-  body: fn.body` select row('single', array[s])::${Val} `,
-  calls: [],
-  language: "sql",
-  nullInput: "called",
-  returns: row(Val),
-  volatility: "immutable",
-});
+export const vSingle = fn(
+  "vSingle",
+  {
+    args: { s: row(Single) },
+    body: fn.body` select row('single', array[s])::${Val} `,
+    calls: [],
+    language: "sql",
+    nullInput: "called",
+    returns: row(Val),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const vNull = fn("vNull", {
-  args: {},
-  body: fn.body` select row('single', '{}')::${Val} `,
-  calls: [],
-  language: "sql",
-  nullInput: "called",
-  returns: row(Val),
-  volatility: "immutable",
-});
+export const vNull = fn(
+  "vNull",
+  {
+    args: {},
+    body: fn.body` select row('single', '{}')::${Val} `,
+    calls: [],
+    language: "sql",
+    nullInput: "called",
+    returns: row(Val),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const vBool = fn("vBool", {
-  args: { b: pg.boolean },
-  body: fn.body` select row('single', case when b is null then '{}'::${Single}[] else array[s_bool(b => b)] end)::${Val} `,
-  calls: [sBool],
-  language: "sql",
-  nullInput: "called",
-  returns: row(Val),
-  volatility: "immutable",
-});
+export const vBool = fn(
+  "vBool",
+  {
+    args: { b: pg.boolean },
+    body: fn.body` select row('single', case when b is null then '{}'::${Single}[] else array[s_bool(b => b)] end)::${Val} `,
+    calls: [sBool],
+    language: "sql",
+    nullInput: "called",
+    returns: row(Val),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
 export const isNull = fn("isNull", {
   args: { v: row(Val) },
@@ -9160,15 +9212,19 @@ export const same = fn("same", {
   volatility: "immutable",
 });
 
-export const bag = fn("bag", {
-  args: { v: Single },
-  body: fn.body` select s.b, s.base, s.d, s.f, s.m, s.n, s.t, s.u, s.w from unnest(v) s `,
-  calls: [],
-  language: "sql",
-  nullInput: "called",
-  returns: BagRow,
-  volatility: "immutable",
-});
+export const bag = fn(
+  "bag",
+  {
+    args: { v: Single },
+    body: fn.body` select s.b, s.base, s.d, s.f, s.m, s.n, s.t, s.u, s.w from unnest(v) s `,
+    calls: [],
+    language: "sql",
+    nullInput: "called",
+    returns: BagRow,
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
 export const hasNan = fn("hasNan", {
   args: { v: Single },
@@ -9218,9 +9274,11 @@ export const slotsOf = fn("slotsOf", {
   volatility: "immutable",
 });
 
-export const lookup = fn("lookup", {
-  args: { id: anyText, vars: Var },
-  body: fn.body`
+export const lookup = fn(
+  "lookup",
+  {
+    args: { id: anyText, vars: Var },
+    body: fn.body`
 declare v ${Var};
 begin
   foreach v in array vars loop
@@ -9228,38 +9286,48 @@ begin
   end loop;
   raise exception 'undeclared variable %', id;
 end `,
-  calls: [],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(Var),
-  volatility: "immutable",
-});
+    calls: [],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(Var),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const valueOf = fn("valueOf", {
-  args: { id: anyText, vars: Var },
-  body: fn.body`
+export const valueOf = fn(
+  "valueOf",
+  {
+    args: { id: anyText, vars: Var },
+    body: fn.body`
   select row(l.card, l.vals)::${Val} from lookup(vars => vars, id => id) l
 `,
-  calls: [lookup],
-  language: "sql",
-  nullInput: "called",
-  returns: row(Val),
-  volatility: "immutable",
-});
+    calls: [lookup],
+    language: "sql",
+    nullInput: "called",
+    returns: row(Val),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const setTo = fn("setTo", {
-  args: { v: row(Var), x: row(Val) },
-  body: fn.body`
+export const setTo = fn(
+  "setTo",
+  {
+    args: { v: row(Var), x: row(Val) },
+    body: fn.body`
   select row(v.base, v.card, v.identifier, case when v.base = 'float'
     then array(select case s.base when 'integer' then s_float(base => 'float', f => ieee(x => s.n)) else s end from unnest(x.vals) s)
     else x.vals end)::${Var}
 `,
-  calls: [sFloat, ieee],
-  language: "sql",
-  nullInput: "called",
-  returns: row(Var),
-  volatility: "immutable",
-});
+    calls: [sFloat, ieee],
+    language: "sql",
+    nullInput: "called",
+    returns: row(Var),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
 export const ident = fn("ident", {
   args: { nd: row(WalkNode) },
@@ -9271,19 +9339,23 @@ export const ident = fn("ident", {
   volatility: "immutable",
 });
 
-export const valueAt = fn("valueAt", {
-  args: { id: anyText, places: Child, vars: Var },
-  body: fn.body`
+export const valueAt = fn(
+  "valueAt",
+  {
+    args: { id: anyText, places: Child, vars: Var },
+    body: fn.body`
 begin
   if cardinality(places) = 0 then raise exception 'undeclared variable %', id; end if;
   return row((vars[(places[1]).i]).card, (vars[(places[1]).i]).vals)::${Val};
 end `,
-  calls: [],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(Val),
-  volatility: "immutable",
-});
+    calls: [],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(Val),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
 export const resolveInt = fn("resolveInt", {
   args: { r: row(IntRef), vars: Var },
@@ -9400,33 +9472,41 @@ export const fMax = fn("fMax", {
   volatility: "immutable",
 });
 
-export const bounded = fn("bounded", {
-  args: { n: exactNumber },
-  body: fn.body`
+export const bounded = fn(
+  "bounded",
+  {
+    args: { n: exactNumber },
+    body: fn.body`
 begin
   return v_single(s => s_int(n => n));
 exception when numeric_value_out_of_range then
   raise exception 'an integer of % digits passes the integer the ledger stores (QtiInteger); the grade aborts', length(trunc(abs(n))::text)
     using errcode = 'program_limit_exceeded';
 end `,
-  calls: [sInt, vSingle],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(Val),
-  volatility: "immutable",
-});
+    calls: [sInt, vSingle],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(Val),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const numbered = fn("numbered", {
-  args: { v: row(Val) },
-  body: fn.body`
+export const numbered = fn(
+  "numbered",
+  {
+    args: { v: row(Val) },
+    body: fn.body`
   select case when v.card = 'single' and cardinality(v.vals) = 1 and (v.vals[1]).base in ('integer', 'float') then v else v_null() end
 `,
-  calls: [vNull],
-  language: "sql",
-  nullInput: "called",
-  returns: row(Val),
-  volatility: "immutable",
-});
+    calls: [vNull],
+    language: "sql",
+    nullInput: "called",
+    returns: row(Val),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
 export const integerOf = fn("integerOf", {
   args: { v: row(Val) },
@@ -9499,9 +9579,11 @@ end `,
   volatility: "immutable",
 });
 
-export const drawBelow = fn("drawBelow", {
-  args: { count: exactNumber, drawn: pg.integer, label: anyText, seed: anyText },
-  body: fn.body`
+export const drawBelow = fn(
+  "drawBelow",
+  {
+    args: { count: exactNumber, drawn: pg.integer, label: anyText, seed: anyText },
+    body: fn.body`
 declare largest numeric not null := count - 1; bits int := 0; whole numeric not null := 0; k int; result numeric not null := 0;
   span numeric := 1;
 begin
@@ -9519,12 +9601,14 @@ begin
   end loop;
   return row(drawn, result)::${Drawing};
 end `,
-  calls: [fdlibmIpow, word],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(Drawing),
-  volatility: "immutable",
-});
+    calls: [fdlibmIpow, word],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(Drawing),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
 export const edges = fn("edges", {
   args: { coords: Coord },
@@ -9659,9 +9743,11 @@ export const jsPow = fn("jsPow", {
   volatility: "immutable",
 });
 
-export const membersOf = fn("membersOf", {
-  args: { vs: Val },
-  body: fn.body`
+export const membersOf = fn(
+  "membersOf",
+  {
+    args: { vs: Val },
+    body: fn.body`
   select true, array(select (vs[i]).vals[k] from generate_subscripts(vs, 1) i, generate_subscripts((vs[i]).vals, 1) k order by i, k)
     where not exists (select 1 from unnest(vs) v where cardinality(v.vals) = 0)
       and not exists (select 1 from unnest(vs) v, unnest(v.vals) s where s.base <> 'integer')
@@ -9671,16 +9757,20 @@ export const membersOf = fn("membersOf", {
       and exists (select 1 from unnest(vs) v, unnest(v.vals) s where s.base <> 'integer')
       and not exists (select 1 from unnest(vs) v, unnest(v.vals) s where s.base not in ('integer', 'float'))
 `,
-  calls: [sFloat, floatOf],
-  language: "sql",
-  nullInput: "called",
-  returns: Numbers,
-  volatility: "immutable",
-});
+    calls: [sFloat, floatOf],
+    language: "sql",
+    nullInput: "called",
+    returns: Numbers,
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const distinctSingles = fn("distinctSingles", {
-  args: { v: Single },
-  body: fn.body`
+export const distinctSingles = fn(
+  "distinctSingles",
+  {
+    args: { v: Single },
+    body: fn.body`
   select unfielded(s => v[d.k])
   from (select k, row_number() over (partition by (v[k]).base, (v[k]).d, (v[k]).t, (v[k]).u, (v[k]).w,
           (v[k]).n, (v[k]).m, (v[k]).f, (v[k]).b order by k) as first
@@ -9688,12 +9778,14 @@ export const distinctSingles = fn("distinctSingles", {
   where d.first = 1 or (v[d.k]).f = 'NaN'
   order by d.k
 `,
-  calls: [unfielded],
-  language: "sql",
-  nullInput: "called",
-  returns: Single,
-  volatility: "immutable",
-});
+    calls: [unfielded],
+    language: "sql",
+    nullInput: "called",
+    returns: Single,
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
 export const pastDouble = fn("pastDouble", {
   args: { vs: Val },
@@ -9727,17 +9819,21 @@ export const exactSum = fn("exactSum", {
   volatility: "immutable",
 });
 
-export const floatResult = fn("floatResult", {
-  args: { x: exactNumber },
-  body: fn.body`
+export const floatResult = fn(
+  "floatResult",
+  {
+    args: { x: exactNumber },
+    body: fn.body`
   select case when ieee(x => x) in ('Infinity', '-Infinity', 'NaN') then v_null() else v_single(s => s_float(base => 'float', f => ieee(x => x))) end
 `,
-  calls: [sFloat, vSingle, vNull, ieee],
-  language: "sql",
-  nullInput: "called",
-  returns: row(Val),
-  volatility: "immutable",
-});
+    calls: [sFloat, vSingle, vNull, ieee],
+    language: "sql",
+    nullInput: "called",
+    returns: row(Val),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
 export const productOf = fn("productOf", {
   args: { z: Single },
@@ -9784,9 +9880,11 @@ end `,
   volatility: "immutable",
 });
 
-export const mathValue = fn("mathValue", {
-  args: { op: MathOperator, ops: Val },
-  body: fn.body`
+export const mathValue = fn(
+  "mathValue",
+  {
+    args: { op: MathOperator, ops: Val },
+    body: fn.body`
 declare xv ${Val} := numbered(v => ops[1]); yv ${Val} := case when cardinality(ops) > 1 then numbered(v => ops[2]) else v_null() end;
   xs ${Single}; r float8;
 begin
@@ -9807,16 +9905,20 @@ begin
     return case when r = 'NaN' then v_null() else v_single(s => s_float(base => 'float', f => r)) end;
   end case;
 end `,
-  calls: [sInt, sFloat, vSingle, vNull, isNull, exact, floatOf, numbered, jsMath],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(Val),
-  volatility: "immutable",
-});
+    calls: [sInt, sFloat, vSingle, vNull, isNull, exact, floatOf, numbered, jsMath],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(Val),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const statValue = fn("statValue", {
-  args: { members: Single, op: StatOperator },
-  body: fn.body`
+export const statValue = fn(
+  "statValue",
+  {
+    args: { members: Single, op: StatOperator },
+    body: fn.body`
 declare z float8[] := array(select float_of(s => members[k]) from generate_subscripts(members, 1) k order by k);
   scale float8 := 1; e float8; s float8 := 0; mean float8; sq float8 := 0; d float8; n int := cardinality(z); r float8;
 begin
@@ -9836,12 +9938,14 @@ begin
   end if;
   return case when r = 'NaN' then v_null() else v_single(s => s_float(base => 'float', f => r)) end;
 end `,
-  calls: [sFloat, vSingle, vNull, floatOf, fAdd, fSub, fMul, fDiv],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(Val),
-  volatility: "immutable",
-});
+    calls: [sFloat, vSingle, vNull, floatOf, fAdd, fSub, fMul, fDiv],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(Val),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
 export const boundOrder = fn("boundOrder", {
   args: {
@@ -9878,15 +9982,17 @@ end `,
   volatility: "immutable",
 });
 
-export const equalValue = fn("equalValue", {
-  args: {
-    eq: row(PEqual),
-    t0: pg["double precision"],
-    t1: pg["double precision"],
-    x: row(Val),
-    y: row(Val),
-  },
-  body: fn.body`
+export const equalValue = fn(
+  "equalValue",
+  {
+    args: {
+      eq: row(PEqual),
+      t0: pg["double precision"],
+      t1: pg["double precision"],
+      x: row(Val),
+      y: row(Val),
+    },
+    body: fn.body`
 declare xs ${Single}; ys ${Single};
 begin
   if eq.mode = 'exact' then
@@ -9899,12 +10005,14 @@ begin
     b => coalesce(bound_order(mode => eq.mode, xs => xs, ys => ys, t => t0, side => 'lower') >= case when eq.lower_in then 0 else 1 end, false)
     and coalesce(bound_order(mode => eq.mode, xs => xs, ys => ys, t => t1, side => 'upper') <= case when eq.upper_in then 0 else -1 end, false));
 end `,
-  calls: [vBool, isNull, number, boundOrder],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(Val),
-  volatility: "immutable",
-});
+    calls: [vBool, isNull, number, boundOrder],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(Val),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
 export const fold = fn("fold", {
   args: { t: anyText },
@@ -11044,17 +11152,21 @@ export const markupText = fn("markupText", {
   volatility: "immutable",
 });
 
-export const whenPresent = fn("whenPresent", {
-  args: { probe: row(Val), value: row(Val) },
-  body: fn.body`
+export const whenPresent = fn(
+  "whenPresent",
+  {
+    args: { probe: row(Val), value: row(Val) },
+    body: fn.body`
   select case when cardinality(probe.vals) = 0 then row(value.card, '{}'::${Single}[])::${Val} else value end
 `,
-  calls: [],
-  language: "sql",
-  nullInput: "called",
-  returns: row(Val),
-  volatility: "immutable",
-});
+    calls: [],
+    language: "sql",
+    nullInput: "called",
+    returns: row(Val),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
 export const readNumber = fn("readNumber", {
   args: { t: anyText },
@@ -12588,17 +12700,21 @@ end `,
   volatility: "immutable",
 });
 
-export const stringVal = fn("stringVal", {
-  args: { t: anyText },
-  body: fn.body`
+export const stringVal = fn(
+  "stringVal",
+  {
+    args: { t: anyText },
+    body: fn.body`
   select row('single', case when t is null or t = '' then '{}'::${Single}[] else array[s_text(base => 'string', t => t)] end)::${Val}
 `,
-  calls: [sText],
-  language: "sql",
-  nullInput: "called",
-  returns: row(Val),
-  volatility: "immutable",
-});
+    calls: [sText],
+    language: "sql",
+    nullInput: "called",
+    returns: row(Val),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
 export const boundPairs = fn("boundPairs", {
   args: { inp: row(Inputs), operator_class: CustomOperatorClass, table_role: TableRole },
@@ -12641,15 +12757,17 @@ export const literalParts = fn("literalParts", {
   volatility: "immutable",
 });
 
-export const customValue = fn("customValue", {
-  args: {
-    drawn: pg.integer,
-    inp: row(Inputs),
-    operator_class: CustomOperatorClass,
-    ops: Val,
-    start: pg.integer,
-  },
-  body: fn.body`
+export const customValue = fn(
+  "customValue",
+  {
+    args: {
+      drawn: pg.integer,
+      inp: row(Inputs),
+      operator_class: CustomOperatorClass,
+      ops: Val,
+      start: pg.integer,
+    },
+    body: fn.body`
 declare t text := case when cardinality((ops[1]).vals) = 0 then null else ((ops[1]).vals[1]).t end;
   q ${Quantity}; nr ${Near}; f float8; d integer; acc ${Single}[]; v ${Val}; demanded ${Application}[] := '{}';
   reached ${ReachedApplication}[] := '{}'; h ${HumanValue}; evaluated boolean;
@@ -12714,34 +12832,36 @@ begin
   end if;
   return row(v.card, demanded, drawn, reached, v.vals)::${Evaluation};
 end `,
-  calls: [
-    sText,
-    sInt,
-    sFloat,
-    sField,
-    vNull,
-    normalizeSpace,
-    markupText,
-    whenPresent,
-    readNumber,
-    numeralNormal,
-    tokenized,
-    translated,
-    texNormal,
-    mathCanonical,
-    quantityOf,
-    unitNear,
-    phraseDistance,
-    stringVal,
-    boundPairs,
-    boundWords,
-    literalParts,
-  ],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(Evaluation),
-  volatility: "immutable",
-});
+    calls: [
+      sText,
+      sInt,
+      sFloat,
+      sField,
+      vNull,
+      normalizeSpace,
+      markupText,
+      whenPresent,
+      readNumber,
+      numeralNormal,
+      tokenized,
+      translated,
+      texNormal,
+      mathCanonical,
+      quantityOf,
+      unitNear,
+      phraseDistance,
+      stringVal,
+      boundPairs,
+      boundWords,
+      literalParts,
+    ],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(Evaluation),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
 export const cased = fn("cased", {
   args: { p: row(PText), t: anyText },
@@ -12827,9 +12947,11 @@ end `,
   volatility: "immutable",
 });
 
-export const lookedUp = fn("lookedUp", {
-  args: { id: anyText, inp: row(Inputs), x: row(Val) },
-  body: fn.body`
+export const lookedUp = fn(
+  "lookedUp",
+  {
+    args: { id: anyText, inp: row(Inputs), x: row(Val) },
+    body: fn.body`
 declare tb ${LookupTable} := (select l from unnest(inp.lookups) l where l.identifier = id); s ${Single}; xv numeric;
   hit ${Single}[]; matched boolean := false;
 begin
@@ -12853,12 +12975,14 @@ begin
   end if;
   return row('single', case when matched then hit else tb.dflt end)::${Val};
 end `,
-  calls: [exact],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(Val),
-  volatility: "immutable",
-});
+    calls: [exact],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(Val),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
 export const attempts = fn("attempts", {
   args: { inp: row(Inputs), r: anyText },
@@ -12877,18 +13001,22 @@ end `,
   volatility: "immutable",
 });
 
-export const declaredResponses = fn("declaredResponses", {
-  args: { inp: row(Inputs), r: anyText },
-  body: fn.body`
+export const declaredResponses = fn(
+  "declaredResponses",
+  {
+    args: { inp: row(Inputs), r: anyText },
+    body: fn.body`
   select mv.* from unnest(inp.member_vars) mv
   where mv.ref = r and mv.kind = 'response' and mv.identifier not in ('numAttempts', 'duration')
 `,
-  calls: [],
-  language: "sql",
-  nullInput: "called",
-  returns: MemberVar,
-  volatility: "immutable",
-});
+    calls: [],
+    language: "sql",
+    nullInput: "called",
+    returns: MemberVar,
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
 export const responded = fn("responded", {
   args: { inp: row(Inputs), r: anyText },
@@ -12944,21 +13072,27 @@ end `,
   volatility: "immutable",
 });
 
-export const counted = fn("counted", {
-  args: { inp: row(Inputs), kind: ProcessingKind, nd: row(WalkNode) },
-  body: fn.body`
+export const counted = fn(
+  "counted",
+  {
+    args: { inp: row(Inputs), kind: ProcessingKind, nd: row(WalkNode) },
+    body: fn.body`
   select v_single(s => s_int(n => (select count(*) from kept(nd => nd, inp => inp) m where counts(kind => kind, inp => inp, r => m.ref))))
 `,
-  calls: [sInt, vSingle, kept, counts],
-  language: "sql",
-  nullInput: "called",
-  returns: row(Val),
-  volatility: "immutable",
-});
+    calls: [sInt, vSingle, kept, counts],
+    language: "sql",
+    nullInput: "called",
+    returns: row(Val),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const named = fn("named", {
-  args: { held: MemberVar, inp: row(Inputs), nm: anyText, r: anyText },
-  body: fn.body`
+export const named = fn(
+  "named",
+  {
+    args: { held: MemberVar, inp: row(Inputs), nm: anyText, r: anyText },
+    body: fn.body`
 declare hits ${MemberVar}[];
 begin
   hits := array(select mv from unnest(inp.ref_mappings) mp, unnest(held) mv
@@ -12967,12 +13101,14 @@ begin
   if cardinality(hits) > 1 then raise exception 'name % names % variables of item ref %', nm, cardinality(hits), r; end if;
   return query select * from unnest(hits);
 end `,
-  calls: [],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: MemberVar,
-  volatility: "immutable",
-});
+    calls: [],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: MemberVar,
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
 export const weightOf = fn("weightOf", {
   args: { inp: row(Inputs), r: anyText, w: anyText },
@@ -12986,9 +13122,11 @@ export const weightOf = fn("weightOf", {
   volatility: "immutable",
 });
 
-export const outcomeBounds = fn("outcomeBounds", {
-  args: { inp: row(Inputs), kind: ProcessingKind, nd: row(WalkNode) },
-  body: fn.body`
+export const outcomeBounds = fn(
+  "outcomeBounds",
+  {
+    args: { inp: row(Inputs), kind: ProcessingKind, nd: row(WalkNode) },
+    body: fn.body`
 declare m ${Member}; mv ${MemberVar}; x float8; acc ${Single}[] := '{}';
   nm text := ident(nd => nd);
   w text := (nd.weights[1]).weight;
@@ -13008,28 +13146,36 @@ begin
   end loop;
   return row('multiple', acc)::${Val};
 end `,
-  calls: [sFloat, ident, fMul, kept, named, weightOf],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(Val),
-  volatility: "immutable",
-});
+    calls: [sFloat, ident, fMul, kept, named, weightOf],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(Val),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const weighted = fn("weighted", {
-  args: { w: pg["double precision"], x: row(Single) },
-  body: fn.body`
+export const weighted = fn(
+  "weighted",
+  {
+    args: { w: pg["double precision"], x: row(Single) },
+    body: fn.body`
   select s_float(base => 'float', f => f_mul(a => float_of(s => x), b => w))
 `,
-  calls: [sFloat, floatOf, fMul],
-  language: "sql",
-  nullInput: "called",
-  returns: row(Single),
-  volatility: "immutable",
-});
+    calls: [sFloat, floatOf, fMul],
+    language: "sql",
+    nullInput: "called",
+    returns: row(Single),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const testVariables = fn("testVariables", {
-  args: { inp: row(Inputs), nd: row(WalkNode) },
-  body: fn.body`
+export const testVariables = fn(
+  "testVariables",
+  {
+    args: { inp: row(Inputs), nd: row(WalkNode) },
+    body: fn.body`
 declare m ${Member}; mv ${MemberVar}; acc ${Single}[] := '{}'; refs text[] := '{}';
   nm text := ident(nd => nd);
   w text := (nd.weights[1]).weight;
@@ -13055,16 +13201,20 @@ begin
   return row('multiple', array(select case when w is null then s_float(base => 'float', f => float_of(s => acc[k])) else weighted(x => acc[k], w => weight_of(inp => inp, r => refs[k], w => w)) end
     from generate_subscripts(acc, 1) k order by k))::${Val};
 end `,
-  calls: [sFloat, floatOf, ident, kept, named, weightOf, weighted],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(Val),
-  volatility: "immutable",
-});
+    calls: [sFloat, floatOf, ident, kept, named, weightOf, weighted],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(Val),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const prefixed = fn("prefixed", {
-  args: { held: MemberVar, id: anyText, inp: row(Inputs) },
-  body: fn.body`
+export const prefixed = fn(
+  "prefixed",
+  {
+    args: { held: MemberVar, id: anyText, inp: row(Inputs) },
+    body: fn.body`
 declare hits ${MemberVar}[] := '{}'; d int; mv ${MemberVar}; rest text;
 begin
   for d in select p from generate_series(1, length(id)) p where substr(id, p, 1) = '.' loop
@@ -13077,16 +13227,20 @@ begin
   if cardinality(hits) <> 1 then raise exception 'variable % resolves % ways in the test''s processing', id, cardinality(hits); end if;
   return hits[1];
 end `,
-  calls: [named],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(MemberVar),
-  volatility: "immutable",
-});
+    calls: [named],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(MemberVar),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const readVariable = fn("readVariable", {
-  args: { held: MemberVar, inps: Inputs, nd: row(WalkNode), places: Child, vars: Var },
-  body: fn.body`
+export const readVariable = fn(
+  "readVariable",
+  {
+    args: { held: MemberVar, inps: Inputs, nd: row(WalkNode), places: Child, vars: Var },
+    body: fn.body`
 declare id text := ident(nd => nd); w text := (nd.weights[1]).weight; mv ${MemberVar};
 begin
   if cardinality((inps[1]).members) = 0 or cardinality(places) > 0 then return value_at(id => id, places => places, vars => vars); end if;
@@ -13094,27 +13248,31 @@ begin
   if w is null or mv.base not in ('integer', 'float') then return row(mv.card, mv.vals)::${Val}; end if;
   return row(mv.card, array(select weighted(x => mv.vals[k], w => weight_of(inp => inps[1], r => mv.ref, w => w)) from generate_subscripts(mv.vals, 1) k order by k))::${Val};
 end `,
-  calls: [ident, valueAt, weightOf, weighted, prefixed],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(Val),
-  volatility: "immutable",
-});
-
-export const evaluated = fn("evaluated", {
-  args: {
-    correct: Var,
-    defaults: Var,
-    drawn: pg.integer,
-    i: pg.integer,
-    inps: Inputs,
-    label: anyText,
-    seed: anyText,
-    slots: Slot,
-    vars: Var,
-    walk: WalkNode,
+    calls: [ident, valueAt, weightOf, weighted, prefixed],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(Val),
+    volatility: "immutable",
   },
-  body: fn.body`
+  { QtiInteger: qtiIntegerKey },
+);
+
+export const evaluated = fn(
+  "evaluated",
+  {
+    args: {
+      correct: Var,
+      defaults: Var,
+      drawn: pg.integer,
+      i: pg.integer,
+      inps: Inputs,
+      label: anyText,
+      seed: anyText,
+      slots: Slot,
+      vars: Var,
+      walk: WalkNode,
+    },
+    body: fn.body`
 declare
   nd ${WalkNode} := walk[i];
   ks int[] := '{}'; kc ${Child};
@@ -13441,77 +13599,81 @@ begin
   end case;
   return row(v.card, demanded, drawn, reached, v.vals)::${Evaluation};
 end `,
-  calls: [
-    sInt,
-    sFloat,
-    unfielded,
-    vSingle,
-    vNull,
-    vBool,
-    isNull,
-    truth,
-    exact,
-    ieee,
-    number,
-    floatOf,
-    same,
-    bag,
-    hasNan,
-    matches,
-    valueOf,
-    valueAt,
-    resolveInt,
-    resolveFloat,
-    fAdd,
-    fSub,
-    fMul,
-    fDiv,
-    fMin,
-    fMax,
-    bounded,
-    numbered,
-    integerOf,
-    rounded,
-    word,
-    drawBelow,
-    holds,
-    jsPow,
-    membersOf,
-    pastDouble,
-    exactSum,
-    floatResult,
-    productOf,
-    gcdOf,
-    lcmOf,
-    mathValue,
-    statValue,
-    equalValue,
-    xsdCompile,
-    xsdRun,
-    customValue,
-    textHolds,
-    mapped,
-    mappedPoints,
-    counted,
-    outcomeBounds,
-    testVariables,
-    readVariable,
-  ],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(Evaluation),
-  volatility: "immutable",
-});
-
-export const runRules = fn("runRules", {
-  args: {
-    from_kid: pg.integer,
-    i: pg.integer,
-    inp: row(Inputs),
-    st: row(RunState),
-    walk: WalkNode,
+    calls: [
+      sInt,
+      sFloat,
+      unfielded,
+      vSingle,
+      vNull,
+      vBool,
+      isNull,
+      truth,
+      exact,
+      ieee,
+      number,
+      floatOf,
+      same,
+      bag,
+      hasNan,
+      matches,
+      valueOf,
+      valueAt,
+      resolveInt,
+      resolveFloat,
+      fAdd,
+      fSub,
+      fMul,
+      fDiv,
+      fMin,
+      fMax,
+      bounded,
+      numbered,
+      integerOf,
+      rounded,
+      word,
+      drawBelow,
+      holds,
+      jsPow,
+      membersOf,
+      pastDouble,
+      exactSum,
+      floatResult,
+      productOf,
+      gcdOf,
+      lcmOf,
+      mathValue,
+      statValue,
+      equalValue,
+      xsdCompile,
+      xsdRun,
+      customValue,
+      textHolds,
+      mapped,
+      mappedPoints,
+      counted,
+      outcomeBounds,
+      testVariables,
+      readVariable,
+    ],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(Evaluation),
+    volatility: "immutable",
   },
-  body: fn.body`
+  { QtiInteger: qtiIntegerKey },
+);
+
+export const runRules = fn(
+  "runRules",
+  {
+    args: {
+      from_kid: pg.integer,
+      i: pg.integer,
+      inp: row(Inputs),
+      st: row(RunState),
+      walk: WalkNode,
+    },
+    body: fn.body`
 declare
   vars ${Var}[] := st.vars; correct ${Var}[] := st.correct; defaults ${Var}[] := st.defaults; drawn int := st.drawn; flow text := st.flow;
   demanded ${Application}[] := st.demanded; reached ${ReachedApplication}[] := st.reached;
@@ -13567,44 +13729,52 @@ begin
   return row(correct, st.declared, st.declared_correct, st.declared_defaults, defaults, demanded, drawn, flow, st.label, reached, st.seed, st.spent,
     vars)::${RunState};
 end `,
-  calls: [truth, slotsOf, setTo, ident, lookedUp, evaluated],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(RunState),
-  volatility: "immutable",
-});
-
-export const responseProcessing = fn("responseProcessing", {
-  args: {
-    correct: Var,
-    defaults: Var,
-    inp: row(Inputs),
-    label: anyText,
-    seed: anyText,
-    vars: Var,
-    walk: WalkNode,
+    calls: [truth, slotsOf, setTo, ident, lookedUp, evaluated],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(RunState),
+    volatility: "immutable",
   },
-  body: fn.body`
+  { QtiInteger: qtiIntegerKey },
+);
+
+export const responseProcessing = fn(
+  "responseProcessing",
+  {
+    args: {
+      correct: Var,
+      defaults: Var,
+      inp: row(Inputs),
+      label: anyText,
+      seed: anyText,
+      vars: Var,
+      walk: WalkNode,
+    },
+    body: fn.body`
   select run_rules(walk => walk, inp => inp, i => 1, from_kid => 1, st => row(correct, vars, correct, defaults, defaults, '{}', 0, 'run', label, '{}', seed, false, vars)::${RunState})
 `,
-  calls: [runRules],
-  language: "sql",
-  nullInput: "called",
-  returns: row(RunState),
-  volatility: "immutable",
-});
-
-export const templateProcessing = fn("templateProcessing", {
-  args: {
-    correct: Var,
-    defaults: Var,
-    inp: row(Inputs),
-    label: anyText,
-    seed: anyText,
-    vars: Var,
-    walk: WalkNode,
+    calls: [runRules],
+    language: "sql",
+    nullInput: "called",
+    returns: row(RunState),
+    volatility: "immutable",
   },
-  body: fn.body`
+  { QtiInteger: qtiIntegerKey },
+);
+
+export const templateProcessing = fn(
+  "templateProcessing",
+  {
+    args: {
+      correct: Var,
+      defaults: Var,
+      inp: row(Inputs),
+      label: anyText,
+      seed: anyText,
+      vars: Var,
+      walk: WalkNode,
+    },
+    body: fn.body`
 declare state ${RunState}; restarts int := 0; drawn int := 0;
 begin
   loop
@@ -13614,16 +13784,20 @@ begin
   end loop;
   return state;
 end `,
-  calls: [runRules],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(RunState),
-  volatility: "immutable",
-});
+    calls: [runRules],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(RunState),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const initial = fn("initial", {
-  args: { declared: Var },
-  body: fn.body`
+export const initial = fn(
+  "initial",
+  {
+    args: { declared: Var },
+    body: fn.body`
   select d.base, d.card, d.identifier, case
     when cardinality(d.vals) > 0 or d.card <> 'single' then d.vals
     when d.base = 'integer' then array[s_int(n => 0)]
@@ -13631,16 +13805,20 @@ export const initial = fn("initial", {
     else d.vals end
   from unnest(declared) d
 `,
-  calls: [sInt, sFloat],
-  language: "sql",
-  nullInput: "called",
-  returns: Var,
-  volatility: "immutable",
-});
+    calls: [sInt, sFloat],
+    language: "sql",
+    nullInput: "called",
+    returns: Var,
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const boundContexts = fn("boundContexts", {
-  args: { bound: Var, contexts: Var },
-  body: fn.body`
+export const boundContexts = fn(
+  "boundContexts",
+  {
+    args: { bound: Var, contexts: Var },
+    body: fn.body`
 declare b ${Var};
 begin
   foreach b in array bound loop
@@ -13651,46 +13829,53 @@ begin
   return query select c.base, c.card, c.identifier, coalesce((select x.vals from unnest(bound) x where x.identifier = c.identifier), c.vals)
     from unnest(contexts) c;
 end `,
-  calls: [],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: Var,
-  volatility: "immutable",
-});
-
-export const outcomeProcessing = fn("outcomeProcessing", {
-  args: {
-    bound: Var,
-    builtins: Var,
-    contexts: Var,
-    inp: row(Inputs),
-    label: anyText,
-    outcomes: Var,
-    seed: anyText,
-    walk: WalkNode,
+    calls: [],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: Var,
+    volatility: "immutable",
   },
-  body: fn.body`
+  { QtiInteger: qtiIntegerKey },
+);
+
+export const outcomeProcessing = fn(
+  "outcomeProcessing",
+  {
+    args: {
+      bound: Var,
+      builtins: Var,
+      contexts: Var,
+      inp: row(Inputs),
+      label: anyText,
+      outcomes: Var,
+      seed: anyText,
+      walk: WalkNode,
+    },
+    body: fn.body`
   select run_rules(walk => walk, inp => inp, i => 1, from_kid => 1, st => row(
     '{}'::${Var}[], array(select v from unnest(array(select i from initial(declared => outcomes) i) || array(select c from bound_contexts(contexts => contexts, bound => bound) c) || builtins) v order by v.identifier),
     '{}'::${Var}[], array(select v from unnest(outcomes || contexts) v order by v.identifier), array(select v from unnest(outcomes || contexts) v order by v.identifier), '{}', 0, 'run', label, '{}',
     seed,
     false, array(select v from unnest(array(select i from initial(declared => outcomes) i) || array(select c from bound_contexts(contexts => contexts, bound => bound) c) || builtins) v order by v.identifier))::${RunState})
 `,
-  calls: [runRules, initial, boundContexts],
-  language: "sql",
-  nullInput: "called",
-  returns: row(RunState),
-  volatility: "immutable",
-});
+    calls: [runRules, initial, boundContexts],
+    language: "sql",
+    nullInput: "called",
+    returns: row(RunState),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const singleOf = fn("singleOf", {
-  args: { v: QtiValue },
-  body: fn.body`
+export const singleOf = fn(
+  "singleOf",
+  {
+    args: { v: QtiValue },
+    body: fn.body`
   select case (v).tag
     when ${QtiValue.code("boolean")} then s_bool(b => (v).${QtiValue.attribute("boolean", "value")})
     when ${QtiValue.code("directedPair")} then s_dpair(a => (v).${QtiValue.attribute("directedPair", "source")}, b => (v).${QtiValue.attribute("directedPair", "target")})
     when ${QtiValue.code("duration")} then s_float(base => 'duration', f => (v).${QtiValue.attribute("duration", "value")})
-    when ${QtiValue.code("file")} then s_file(content_type => (v).${QtiValue.attribute("file", "type")}, digest => (v).${QtiValue.attribute("file", "digest")}, filename => (v).${QtiValue.attribute("file", "name")})
     when ${QtiValue.code("float")} then s_float(base => 'float', f => (v).${QtiValue.attribute("float", "value")})
     when ${QtiValue.code("identifier")} then s_text(base => 'identifier', t => (v).${QtiValue.attribute("identifier", "value")})
     when ${QtiValue.code("integer")} then s_int(n => (v).${QtiValue.attribute("integer", "value")})
@@ -13700,21 +13885,24 @@ export const singleOf = fn("singleOf", {
     when ${QtiValue.code("uri")} then s_text(base => 'uri', t => (v).${QtiValue.attribute("uri", "value")})
   end
 `,
-  calls: [sText, sInt, sFloat, sBool, sPair, sDpair, sFile, sPoint],
-  language: "sql",
-  nullInput: "called",
-  returns: row(Single),
-  volatility: "immutable",
-});
+    calls: [sText, sInt, sFloat, sBool, sPair, sDpair, sPoint],
+    language: "sql",
+    nullInput: "called",
+    returns: row(Single),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const cellOf = fn("cellOf", {
-  args: { s: row(Single) },
-  body: fn.body`
+export const cellOf = fn(
+  "cellOf",
+  {
+    args: { s: row(Single) },
+    body: fn.body`
   select case (s).base
     when 'boolean' then ${QtiValue.of("boolean", { value: "(s).b" })}
     when 'directedPair' then ${QtiValue.of("directedPair", { source: "(s).t", target: "(s).u" })}
     when 'duration' then ${QtiValue.of("duration", { value: "(s).f" })}
-    when 'file' then ${QtiValue.of("file", { digest: "(s).d", name: "(s).w", type: "(s).u" })}
     when 'float' then ${QtiValue.of("float", { value: "(s).f" })}
     when 'identifier' then ${QtiValue.of("identifier", { value: "(s).t" })}
     when 'integer' then ${QtiValue.of("integer", { value: "(s).n" })}
@@ -13724,28 +13912,34 @@ export const cellOf = fn("cellOf", {
     when 'uri' then ${QtiValue.of("uri", { value: "(s).t" })}
   end
 `,
-  calls: [],
-  language: "sql",
-  nullInput: "called",
-  returns: QtiValue,
-  volatility: "immutable",
-});
+    calls: [],
+    language: "sql",
+    nullInput: "called",
+    returns: QtiValue,
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const varsIn = fn("varsIn", {
-  args: { h: Holds, i: row(InValues) },
-  body: fn.body`
+export const varsIn = fn(
+  "varsIn",
+  {
+    args: { h: Holds, i: row(InValues) },
+    body: fn.body`
   select (select b.base from unnest(i.bases) b where b.identifier = d.identifier), d.card, d.identifier,
     case when d.card = 'record'
       then array(select s_field(s => single_of(v => f.value), field => f.field) from unnest(i.fields) f where f.holds = h and f.identifier = d.identifier order by f.field)
       else array(select single_of(v => p.value) from unnest(i.placed) p where p.holds = h and p.identifier = d.identifier order by p.place) end
   from unnest(i.vars) d where d.holds = h
 `,
-  calls: [sField, singleOf],
-  language: "sql",
-  nullInput: "called",
-  returns: Var,
-  volatility: "immutable",
-});
+    calls: [sField, singleOf],
+    language: "sql",
+    nullInput: "called",
+    returns: Var,
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
 export const credit = fn("credit", {
   args: { maximum: pg["double precision"], score: pg["double precision"] },
@@ -13773,9 +13967,11 @@ export const trimXml = fn("trimXml", {
   volatility: "immutable",
 });
 
-export const parse = fn("parse", {
-  args: { base: anyText, lexical: anyText },
-  body: fn.body`
+export const parse = fn(
+  "parse",
+  {
+    args: { base: anyText, lexical: anyText },
+    body: fn.body`
 declare parts text[];
 begin
   case base
@@ -13794,25 +13990,31 @@ begin
     end case;
   end case;
 end `,
-  calls: [sText, sInt, sFloat, sBool, sPair, sDpair, sPoint],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(Single),
-  volatility: "immutable",
-});
+    calls: [sText, sInt, sFloat, sBool, sPair, sDpair, sPoint],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(Single),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const xmlSingle = fn("xmlSingle", {
-  args: { base: anyText, txt: anyText },
-  body: fn.body`
+export const xmlSingle = fn(
+  "xmlSingle",
+  {
+    args: { base: anyText, txt: anyText },
+    body: fn.body`
   select case when txt is not null
     then parse(base => base, lexical => case when base = 'string' then txt else regexp_replace(trim_xml(t => txt), '[ \\t\\n\\r]+', ' ', 'g') end) end
 `,
-  calls: [trimXml, parse],
-  language: "sql",
-  nullInput: "called",
-  returns: row(Single),
-  volatility: "immutable",
-});
+    calls: [trimXml, parse],
+    language: "sql",
+    nullInput: "called",
+    returns: row(Single),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
 export const xsBoolean = fn("xsBoolean", {
   args: { dflt: pg.boolean, t: anyText },
@@ -13858,28 +14060,30 @@ end `,
   volatility: "immutable",
 });
 
-export const walkFrom = fn("walkFrom", {
-  args: {
-    areas: DocWalkArea,
-    categories: DocWalkCategory,
-    coords: DocWalkCoord,
-    customs: DocWalkCustom,
-    equals: DocWalkEqual,
-    filters: DocWalkFilter,
-    floats: DocWalkFloat,
-    idents: DocWalkIdent,
-    integers: DocWalkInteger,
-    literals: DocWalkLiteral,
-    names: DocWalkName,
-    nodes: ProgramNode,
-    package: anyText,
-    path: anyText,
-    patterns: DocWalkPattern,
-    refs: DocWalkRef,
-    rounds: DocWalkRound,
-    texts: DocWalkText,
-  },
-  body: fn.body`
+export const walkFrom = fn(
+  "walkFrom",
+  {
+    args: {
+      areas: DocWalkArea,
+      categories: DocWalkCategory,
+      coords: DocWalkCoord,
+      customs: DocWalkCustom,
+      equals: DocWalkEqual,
+      filters: DocWalkFilter,
+      floats: DocWalkFloat,
+      idents: DocWalkIdent,
+      integers: DocWalkInteger,
+      literals: DocWalkLiteral,
+      names: DocWalkName,
+      nodes: ProgramNode,
+      package: anyText,
+      path: anyText,
+      patterns: DocWalkPattern,
+      refs: DocWalkRef,
+      rounds: DocWalkRound,
+      texts: DocWalkText,
+    },
+    body: fn.body`
   with x as (select y.* from unnest(nodes) y where y.package = walk_from.package and y.path = walk_from.path),
   o as (select array_agg(x.start order by x.start) as starts from x),
   t as (
@@ -13991,24 +14195,30 @@ export const walkFrom = fn("walkFrom", {
         then array[row(p.place, p.nweight)::${PWeight}] else '{}' end)::${WalkNode}
     from p order by p.place))::${Walk}
 `,
-  calls: [singleOf],
-  language: "sql",
-  nullInput: "called",
-  returns: row(Walk),
-  volatility: "immutable",
-});
+    calls: [singleOf],
+    language: "sql",
+    nullInput: "called",
+    returns: row(Walk),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const nodeValues = fn("nodeValues", {
-  args: { declared_values: DocDeclaredValue, package: anyText, path: anyText },
-  body: fn.body`
+export const nodeValues = fn(
+  "nodeValues",
+  {
+    args: { declared_values: DocDeclaredValue, package: anyText, path: anyText },
+    body: fn.body`
   select z.start, single_of(v => z.value) from unnest(declared_values) z where (z.package, z.path) = (node_values.package, node_values.path)
 `,
-  calls: [singleOf],
-  language: "sql",
-  nullInput: "called",
-  returns: NodeValue,
-  volatility: "immutable",
-});
+    calls: [singleOf],
+    language: "sql",
+    nullInput: "called",
+    returns: NodeValue,
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
 export const areaEntriesOf = fn("areaEntriesOf", {
   args: { area_coords: DocAreaCoord, area_entries: DocAreaEntry, package: anyText, path: anyText },
@@ -14025,21 +14235,23 @@ export const areaEntriesOf = fn("areaEntriesOf", {
   volatility: "immutable",
 });
 
-export const inputsOf = fn("inputsOf", {
-  args: {
-    area_coords: DocAreaCoord,
-    area_entries: DocAreaEntry,
-    area_mappings: DocMapping,
-    declared_values: DocDeclaredValue,
-    interpolation_entries: DocInterpolationEntry,
-    lookups: DocLookup,
-    map_entries: DocMapEntry,
-    mappings: DocMapping,
-    match_entries: DocMatchEntry,
-    package: anyText,
-    path: anyText,
-  },
-  body: fn.body`
+export const inputsOf = fn(
+  "inputsOf",
+  {
+    args: {
+      area_coords: DocAreaCoord,
+      area_entries: DocAreaEntry,
+      area_mappings: DocMapping,
+      declared_values: DocDeclaredValue,
+      interpolation_entries: DocInterpolationEntry,
+      lookups: DocLookup,
+      map_entries: DocMapEntry,
+      mappings: DocMapping,
+      match_entries: DocMatchEntry,
+      package: anyText,
+      path: anyText,
+    },
+    body: fn.body`
   with v as materialized (
     select x.* from node_values(package => inputs_of.package, path => inputs_of.path, declared_values => declared_values) x
   )
@@ -14069,22 +14281,26 @@ export const inputsOf = fn("inputsOf", {
     '{}'::${Reply}[], '{}'::${TableEntry}[], '{}'::${TableValue}[]
   )::${Inputs}
 `,
-  calls: [nodeValues, areaEntriesOf],
-  language: "sql",
-  nullInput: "called",
-  returns: row(Inputs),
-  volatility: "immutable",
-});
-
-export const declared = fn("declared", {
-  args: {
-    attributes: DocumentAttribute,
-    declarations: DeclarationNode,
-    holder: DeclarationPart,
-    kind: DeclarationPart,
-    texts: DocumentText,
+    calls: [nodeValues, areaEntriesOf],
+    language: "sql",
+    nullInput: "called",
+    returns: row(Inputs),
+    volatility: "immutable",
   },
-  body: fn.body`
+  { QtiInteger: qtiIntegerKey },
+);
+
+export const declared = fn(
+  "declared",
+  {
+    args: {
+      attributes: DocumentAttribute,
+      declarations: DeclarationNode,
+      holder: DeclarationPart,
+      kind: DeclarationPart,
+      texts: DocumentText,
+    },
+    body: fn.body`
   with a as (
     select y.start,
       max(y.value) filter (where y.name = 'identifier') as identifier,
@@ -14107,46 +14323,60 @@ export const declared = fn("declared", {
     coalesce((select array_agg(v.x order by v.start) from v where v.decl = d.start and (v.x).base is not null), '{}')
   from d
 `,
-  calls: [sField, trimXml, xmlSingle],
-  language: "sql",
-  nullInput: "called",
-  returns: Var,
-  volatility: "immutable",
-});
+    calls: [sField, trimXml, xmlSingle],
+    language: "sql",
+    nullInput: "called",
+    returns: Var,
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const qtiContext = fn("qtiContext", {
-  args: {},
-  body: fn.body` select row(null, 'record', 'QTI_CONTEXT', '{}')::${Var} `,
-  calls: [],
-  language: "sql",
-  nullInput: "called",
-  returns: row(Var),
-  volatility: "immutable",
-});
+export const qtiContext = fn(
+  "qtiContext",
+  {
+    args: {},
+    body: fn.body` select row(null, 'record', 'QTI_CONTEXT', '{}')::${Var} `,
+    calls: [],
+    language: "sql",
+    nullInput: "called",
+    returns: row(Var),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const builtinResponses = fn("builtinResponses", {
-  args: {},
-  body: fn.body`
+export const builtinResponses = fn(
+  "builtinResponses",
+  {
+    args: {},
+    body: fn.body`
   select * from (values ('integer'::text, 'single'::text, 'numAttempts'::text, '{}'::${Single}[]), ('float', 'single', 'duration', '{}')) b
 `,
-  calls: [],
-  language: "sql",
-  nullInput: "called",
-  returns: Var,
-  volatility: "immutable",
-});
+    calls: [],
+    language: "sql",
+    nullInput: "called",
+    returns: Var,
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const builtinOutcomes = fn("builtinOutcomes", {
-  args: {},
-  body: fn.body`
+export const builtinOutcomes = fn(
+  "builtinOutcomes",
+  {
+    args: {},
+    body: fn.body`
   select 'identifier'::text, 'single'::text, 'completionStatus'::text, '{}'::${Single}[]
 `,
-  calls: [],
-  language: "sql",
-  nullInput: "called",
-  returns: Var,
-  volatility: "immutable",
-});
+    calls: [],
+    language: "sql",
+    nullInput: "called",
+    returns: Var,
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
 export const kindsOf = fn("kindsOf", {
   args: { kinds: DocVarKind, package: anyText, path: anyText },
@@ -14161,18 +14391,22 @@ export const kindsOf = fn("kindsOf", {
   volatility: "immutable",
 });
 
-export const overridden = fn("overridden", {
-  args: { declared: Var, given: Var },
-  body: fn.body`
+export const overridden = fn(
+  "overridden",
+  {
+    args: { declared: Var, given: Var },
+    body: fn.body`
   select (coalesce((select g from unnest(given) g where g.identifier = d.identifier), d)).* from unnest(declared) d
   union all select g.* from unnest(given) g where not exists (select 1 from unnest(declared) d where d.identifier = g.identifier)
 `,
-  calls: [],
-  language: "sql",
-  nullInput: "called",
-  returns: Var,
-  volatility: "immutable",
-});
+    calls: [],
+    language: "sql",
+    nullInput: "called",
+    returns: Var,
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
 export const varTypes = fn("varTypes", {
   args: { attributes: DocumentAttribute, declarations: DeclarationNode },
@@ -14197,22 +14431,24 @@ export const varTypes = fn("varTypes", {
   volatility: "immutable",
 });
 
-export const valuesOf = fn("valuesOf", {
-  args: {
-    child: LearnerId,
-    declaration_attributes: DocumentAttribute,
-    declarations: DeclarationNode,
-    defaulted: pg.boolean,
-    fields: DocField,
-    multiples: DocMultiple,
-    ordereds: DocPlaced,
-    package: anyText,
-    path: anyText,
-    singles: DocSingle,
-    stage: SittingKey,
-    vars: DocGiven,
-  },
-  body: fn.body`
+export const valuesOf = fn(
+  "valuesOf",
+  {
+    args: {
+      child: LearnerId,
+      declaration_attributes: DocumentAttribute,
+      declarations: DeclarationNode,
+      defaulted: pg.boolean,
+      fields: DocField,
+      multiples: DocMultiple,
+      ordereds: DocPlaced,
+      package: anyText,
+      path: anyText,
+      singles: DocSingle,
+      stage: SittingKey,
+      vars: DocGiven,
+    },
+    body: fn.body`
   with t as (select x.* from var_types(attributes => declaration_attributes, declarations => declarations) x),
   given as (
     select x.holds, x.identifier from unnest(vars) x where (x.child, x.package, x.path, x.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)
@@ -14233,12 +14469,14 @@ export const valuesOf = fn("valuesOf", {
     array(select row(t.card, g.holds, g.identifier)::${InVar} from given g left join t on t.identifier = g.identifier)
   )::${InValues}
 `,
-  calls: [singleOf, builtinResponses, varTypes],
-  language: "sql",
-  nullInput: "called",
-  returns: row(InValues),
-  volatility: "immutable",
-});
+    calls: [singleOf, builtinResponses, varTypes],
+    language: "sql",
+    nullInput: "called",
+    returns: row(InValues),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
 export const heldIdentical = fn("heldIdentical", {
   args: { a: Single, b: Single, card: Cardinality },
@@ -14261,9 +14499,11 @@ export const heldIdentical = fn("heldIdentical", {
   volatility: "immutable",
 });
 
-export const docValuesOf = fn("docValuesOf", {
-  args: { delta: pg.boolean, kinds: VarKind, run: row(DocumentRun), st: row(RunState) },
-  body: fn.body`
+export const docValuesOf = fn(
+  "docValuesOf",
+  {
+    args: { delta: pg.boolean, kinds: VarKind, run: row(DocumentRun), st: row(RunState) },
+    body: fn.body`
   with v as (
     select 'value'::text as holds, x.identifier, x.base, x.card, x.vals from unnest(st.vars) x
     where not delta or not held_identical(a => x.vals, card => x.card,
@@ -14288,47 +14528,59 @@ export const docValuesOf = fn("docValuesOf", {
     array(select row(v.card, (run).child, v.holds, v.identifier, (select k.kind from unnest(kinds) k where k.identifier = v.identifier), (run).package, (run).path, (run).stage)::${DocVar} from v)
   )::${DocValues}
 `,
-  calls: [cellOf, heldIdentical],
-  language: "sql",
-  nullInput: "called",
-  returns: row(DocValues),
-  volatility: "immutable",
-});
+    calls: [cellOf, heldIdentical],
+    language: "sql",
+    nullInput: "called",
+    returns: row(DocValues),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey, SittingKey: sittingKeyKey },
+);
 
-export const docValuesJoined = fn("docValuesJoined", {
-  args: { a: row(DocValues), b: row(DocValues) },
-  body: fn.body`
+export const docValuesJoined = fn(
+  "docValuesJoined",
+  {
+    args: { a: row(DocValues), b: row(DocValues) },
+    body: fn.body`
   select row(a.bases || b.bases, a.demand_maxima || b.demand_maxima, a.demands || b.demands, a.ends || b.ends, a.fields || b.fields,
     a.human_demand_maxima || b.human_demand_maxima, a.human_demands || b.human_demands, a.values || b.values, a.vars || b.vars)::${DocValues}
 `,
-  calls: [],
-  language: "sql",
-  nullInput: "called",
-  returns: row(DocValues),
-  volatility: "immutable",
-});
+    calls: [],
+    language: "sql",
+    nullInput: "called",
+    returns: row(DocValues),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey, SittingKey: sittingKeyKey },
+);
 
-export const noDocValues = fn("noDocValues", {
-  args: {},
-  body: fn.body`
+export const noDocValues = fn(
+  "noDocValues",
+  {
+    args: {},
+    body: fn.body`
   select row('{}'::${DocBase}[], '{}'::${DocDemandMaximum}[], '{}'::${DocDemand}[], '{}'::${DocEnd}[], '{}'::${DocField}[],
     '{}'::${DocHumanDemandMaximum}[], '{}'::${DocHumanDemand}[], '{}'::${DocPlaced}[], '{}'::${DocVar}[])::${DocValues}
 `,
-  calls: [],
-  language: "sql",
-  nullInput: "called",
-  returns: row(DocValues),
-  volatility: "immutable",
-});
-
-export const defaultsOf = fn("defaultsOf", {
-  args: {
-    attributes: DocumentAttribute,
-    declarations: DeclarationNode,
-    given: row(InValues),
-    texts: DocumentText,
+    calls: [],
+    language: "sql",
+    nullInput: "called",
+    returns: row(DocValues),
+    volatility: "immutable",
   },
-  body: fn.body`
+  { QtiInteger: qtiIntegerKey, SittingKey: sittingKeyKey },
+);
+
+export const defaultsOf = fn(
+  "defaultsOf",
+  {
+    args: {
+      attributes: DocumentAttribute,
+      declarations: DeclarationNode,
+      given: row(InValues),
+      texts: DocumentText,
+    },
+    body: fn.body`
   select x.* from overridden(
     declared => array(select y from declared(declarations => declarations, attributes => attributes, texts => texts, kind => 'qti-response-declaration', holder => 'qti-default-value') y)
       || array(select y from declared(declarations => declarations, attributes => attributes, texts => texts, kind => 'qti-outcome-declaration', holder => 'qti-default-value') y)
@@ -14336,21 +14588,25 @@ export const defaultsOf = fn("defaultsOf", {
       || array(select y from builtin_responses() y) || array(select y from builtin_outcomes() y),
     given => array(select y from vars_in(i => given, h => 'default') y)) x
 `,
-  calls: [varsIn, declared, builtinResponses, builtinOutcomes, overridden],
-  language: "sql",
-  nullInput: "called",
-  returns: Var,
-  volatility: "immutable",
-});
-
-export const startOf = fn("startOf", {
-  args: {
-    attributes: DocumentAttribute,
-    declarations: DeclarationNode,
-    given: row(InValues),
-    texts: DocumentText,
+    calls: [varsIn, declared, builtinResponses, builtinOutcomes, overridden],
+    language: "sql",
+    nullInput: "called",
+    returns: Var,
+    volatility: "immutable",
   },
-  body: fn.body`
+  { QtiInteger: qtiIntegerKey },
+);
+
+export const startOf = fn(
+  "startOf",
+  {
+    args: {
+      attributes: DocumentAttribute,
+      declarations: DeclarationNode,
+      given: row(InValues),
+      texts: DocumentText,
+    },
+    body: fn.body`
   select x.* from overridden(
     declared => array(select y from initial(declared => array(select d from overridden(
         declared => array(select e from declared(declarations => declarations, attributes => attributes, texts => texts, kind => 'qti-outcome-declaration', holder => 'qti-default-value') e),
@@ -14365,45 +14621,53 @@ export const startOf = fn("startOf", {
   union all select y.* from declared(declarations => declarations, attributes => attributes, texts => texts, kind => 'qti-context-declaration', holder => 'qti-default-value') y
   union all select (qti_context()).*
 `,
-  calls: [sText, initial, varsIn, declared, qtiContext, overridden, defaultsOf],
-  language: "sql",
-  nullInput: "called",
-  returns: Var,
-  volatility: "immutable",
-});
-
-export const correctOf = fn("correctOf", {
-  args: {
-    attributes: DocumentAttribute,
-    declarations: DeclarationNode,
-    given: row(InValues),
-    texts: DocumentText,
+    calls: [sText, initial, varsIn, declared, qtiContext, overridden, defaultsOf],
+    language: "sql",
+    nullInput: "called",
+    returns: Var,
+    volatility: "immutable",
   },
-  body: fn.body`
+  { QtiInteger: qtiIntegerKey },
+);
+
+export const correctOf = fn(
+  "correctOf",
+  {
+    args: {
+      attributes: DocumentAttribute,
+      declarations: DeclarationNode,
+      given: row(InValues),
+      texts: DocumentText,
+    },
+    body: fn.body`
   select x.* from overridden(
     declared => array(select y from declared(declarations => declarations, attributes => attributes, texts => texts, kind => 'qti-response-declaration', holder => 'qti-correct-response') y)
       || array(select y from builtin_responses() y),
     given => array(select y from vars_in(i => given, h => 'correct') y)) x
 `,
-  calls: [varsIn, declared, builtinResponses, overridden],
-  language: "sql",
-  nullInput: "called",
-  returns: Var,
-  volatility: "immutable",
-});
-
-export const responseState = fn("responseState", {
-  args: {
-    attributes: DocumentAttribute,
-    declarations: DeclarationNode,
-    given: row(InValues),
-    inp: row(Inputs),
-    label: anyText,
-    seed: anyText,
-    texts: DocumentText,
-    walk: WalkNode,
+    calls: [varsIn, declared, builtinResponses, overridden],
+    language: "sql",
+    nullInput: "called",
+    returns: Var,
+    volatility: "immutable",
   },
-  body: fn.body`
+  { QtiInteger: qtiIntegerKey },
+);
+
+export const responseState = fn(
+  "responseState",
+  {
+    args: {
+      attributes: DocumentAttribute,
+      declarations: DeclarationNode,
+      given: row(InValues),
+      inp: row(Inputs),
+      label: anyText,
+      seed: anyText,
+      texts: DocumentText,
+      walk: WalkNode,
+    },
+    body: fn.body`
 declare
   vars ${Var}[] := array(select x from start_of(declarations => declarations, attributes => attributes, texts => texts, given => given) x order by x.identifier);
   correct ${Var}[] := array(select x from correct_of(declarations => declarations, attributes => attributes, texts => texts, given => given) x order by x.identifier);
@@ -14414,25 +14678,29 @@ begin
   end if;
   return response_processing(walk => walk, inp => inp, vars => vars, correct => correct, defaults => defaults, seed => seed, label => label);
 end `,
-  calls: [responseProcessing, defaultsOf, startOf, correctOf],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(RunState),
-  volatility: "immutable",
-});
-
-export const templateState = fn("templateState", {
-  args: {
-    attributes: DocumentAttribute,
-    declarations: DeclarationNode,
-    given: row(InValues),
-    inp: row(Inputs),
-    label: anyText,
-    seed: anyText,
-    texts: DocumentText,
-    walk: WalkNode,
+    calls: [responseProcessing, defaultsOf, startOf, correctOf],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(RunState),
+    volatility: "immutable",
   },
-  body: fn.body`
+  { QtiInteger: qtiIntegerKey },
+);
+
+export const templateState = fn(
+  "templateState",
+  {
+    args: {
+      attributes: DocumentAttribute,
+      declarations: DeclarationNode,
+      given: row(InValues),
+      inp: row(Inputs),
+      label: anyText,
+      seed: anyText,
+      texts: DocumentText,
+      walk: WalkNode,
+    },
+    body: fn.body`
 declare
   vars ${Var}[] := array(select v from unnest(array(select x from overridden(
     declared => array(select y from declared(declarations => declarations, attributes => attributes, texts => texts, kind => 'qti-template-declaration', holder => 'qti-default-value') y)
@@ -14446,26 +14714,32 @@ begin
   end if;
   return template_processing(walk => walk, inp => inp, vars => vars, correct => correct, defaults => defaults, seed => seed, label => label);
 end `,
-  calls: [templateProcessing, varsIn, declared, qtiContext, overridden, defaultsOf, correctOf],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(RunState),
-  volatility: "immutable",
-});
+    calls: [templateProcessing, varsIn, declared, qtiContext, overridden, defaultsOf, correctOf],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(RunState),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const repliesOf = fn("repliesOf", {
-  args: { nodes: ProgramNode, replies: DocReply, run: row(DocumentRun) },
-  body: fn.body`
+export const repliesOf = fn(
+  "repliesOf",
+  {
+    args: { nodes: ProgramNode, replies: DocReply, run: row(DocumentRun) },
+    body: fn.body`
   with o as (select array_agg(x.start order by x.start) as starts from unnest(nodes) x)
   select r.field, width_bucket(r.start, (select o.starts from o)), single_of(v => r.value) from unnest(replies) r
   where (r.child, r.package, r.path, r.stage) = ((run).child, (run).package, (run).path, (run).stage)
 `,
-  calls: [singleOf],
-  language: "sql",
-  nullInput: "called",
-  returns: Reply,
-  volatility: "immutable",
-});
+    calls: [singleOf],
+    language: "sql",
+    nullInput: "called",
+    returns: Reply,
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
 export const evaluatedOf = fn("evaluatedOf", {
   args: { evaluations: DocEvaluation, nodes: ProgramNode, run: row(DocumentRun) },
@@ -14495,32 +14769,38 @@ export const humansOf = fn("humansOf", {
   volatility: "immutable",
 });
 
-export const withRegistry = fn("withRegistry", {
-  args: {
-    evaluated: Application,
-    humans: HumanValue,
-    inp: row(Inputs),
-    replies: Reply,
-    table_bindings: TableBinding,
-    table_entries: TableEntry,
-    table_values: TableValue,
-  },
-  body: fn.body`
+export const withRegistry = fn(
+  "withRegistry",
+  {
+    args: {
+      evaluated: Application,
+      humans: HumanValue,
+      inp: row(Inputs),
+      replies: Reply,
+      table_bindings: TableBinding,
+      table_entries: TableEntry,
+      table_values: TableValue,
+    },
+    body: fn.body`
 begin
   inp.bindings := table_bindings; inp.table_entries := table_entries; inp.table_values := table_values; inp.evaluated := evaluated;
   inp.humans := humans; inp.replies := replies;
   return inp;
 end `,
-  calls: [],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(Inputs),
-  volatility: "immutable",
-});
+    calls: [],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(Inputs),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const responseValuesOf = fn("responseValuesOf", {
-  args: { kinds: VarKind, nodes: ProgramNode, run: row(DocumentRun), st: row(RunState) },
-  body: fn.body`
+export const responseValuesOf = fn(
+  "responseValuesOf",
+  {
+    args: { kinds: VarKind, nodes: ProgramNode, run: row(DocumentRun), st: row(RunState) },
+    body: fn.body`
 declare result ${DocValues} := no_doc_values(); starts bigint[];
 begin
   starts := array(select x.start from unnest(nodes) x order by x.start);
@@ -14539,59 +14819,63 @@ begin
   if cardinality(result.human_demands) > 0 then return result; end if;
   return doc_values_of(delta => false, kinds => kinds, run => run, st => st);
 end `,
-  calls: [docValuesOf, noDocValues],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(DocValues),
-  volatility: "immutable",
-});
-
-export const responseProcessingOf = fn("responseProcessingOf", {
-  args: {
-    area_coords: DocAreaCoord,
-    area_entries: DocAreaEntry,
-    area_mappings: DocMapping,
-    declaration_attributes: DocumentAttribute,
-    declaration_texts: DocumentText,
-    declarations: DeclarationNode,
-    declared_values: DocDeclaredValue,
-    evaluations: DocEvaluation,
-    fields: DocField,
-    human_feedbacks: DocHumanFeedback,
-    humans: DocHuman,
-    interpolation_entries: DocInterpolationEntry,
-    kinds: DocVarKind,
-    lookups: DocLookup,
-    map_entries: DocMapEntry,
-    mappings: DocMapping,
-    match_entries: DocMatchEntry,
-    multiples: DocMultiple,
-    ordereds: DocPlaced,
-    programs: ProgramNode,
-    replies: DocReply,
-    runs: DocumentRun,
-    singles: DocSingle,
-    table_bindings: TableBinding,
-    table_entries: TableEntry,
-    table_values: TableValue,
-    vars: DocGiven,
-    walk_areas: DocWalkArea,
-    walk_categories: DocWalkCategory,
-    walk_coords: DocWalkCoord,
-    walk_customs: DocWalkCustom,
-    walk_equals: DocWalkEqual,
-    walk_filters: DocWalkFilter,
-    walk_floats: DocWalkFloat,
-    walk_idents: DocWalkIdent,
-    walk_integers: DocWalkInteger,
-    walk_literals: DocWalkLiteral,
-    walk_names: DocWalkName,
-    walk_patterns: DocWalkPattern,
-    walk_refs: DocWalkRef,
-    walk_rounds: DocWalkRound,
-    walk_texts: DocWalkText,
+    calls: [docValuesOf, noDocValues],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(DocValues),
+    volatility: "immutable",
   },
-  body: fn.body`
+  { QtiInteger: qtiIntegerKey, SittingKey: sittingKeyKey },
+);
+
+export const responseProcessingOf = fn(
+  "responseProcessingOf",
+  {
+    args: {
+      area_coords: DocAreaCoord,
+      area_entries: DocAreaEntry,
+      area_mappings: DocMapping,
+      declaration_attributes: DocumentAttribute,
+      declaration_texts: DocumentText,
+      declarations: DeclarationNode,
+      declared_values: DocDeclaredValue,
+      evaluations: DocEvaluation,
+      fields: DocField,
+      human_feedbacks: DocHumanFeedback,
+      humans: DocHuman,
+      interpolation_entries: DocInterpolationEntry,
+      kinds: DocVarKind,
+      lookups: DocLookup,
+      map_entries: DocMapEntry,
+      mappings: DocMapping,
+      match_entries: DocMatchEntry,
+      multiples: DocMultiple,
+      ordereds: DocPlaced,
+      programs: ProgramNode,
+      replies: DocReply,
+      runs: DocumentRun,
+      singles: DocSingle,
+      table_bindings: TableBinding,
+      table_entries: TableEntry,
+      table_values: TableValue,
+      vars: DocGiven,
+      walk_areas: DocWalkArea,
+      walk_categories: DocWalkCategory,
+      walk_coords: DocWalkCoord,
+      walk_customs: DocWalkCustom,
+      walk_equals: DocWalkEqual,
+      walk_filters: DocWalkFilter,
+      walk_floats: DocWalkFloat,
+      walk_idents: DocWalkIdent,
+      walk_integers: DocWalkInteger,
+      walk_literals: DocWalkLiteral,
+      walk_names: DocWalkName,
+      walk_patterns: DocWalkPattern,
+      walk_refs: DocWalkRef,
+      walk_rounds: DocWalkRound,
+      walk_texts: DocWalkText,
+    },
+    body: fn.body`
 declare r ${DocumentRun}; pn ${ProgramNode}[]; dn ${DeclarationNode}[]; da ${DocumentAttribute}[]; dt ${DocumentText}[];
   result ${DocValues} := no_doc_values(); st ${RunState};
 begin
@@ -14616,69 +14900,73 @@ begin
   end loop;
   return result;
 end `,
-  calls: [
-    walkFrom,
-    inputsOf,
-    kindsOf,
-    valuesOf,
-    docValuesJoined,
-    noDocValues,
-    responseState,
-    repliesOf,
-    evaluatedOf,
-    humansOf,
-    withRegistry,
-    responseValuesOf,
-  ],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(DocValues),
-  volatility: "immutable",
-});
-
-export const templateProcessingOf = fn("templateProcessingOf", {
-  args: {
-    area_coords: DocAreaCoord,
-    area_entries: DocAreaEntry,
-    area_mappings: DocMapping,
-    declaration_attributes: DocumentAttribute,
-    declaration_texts: DocumentText,
-    declarations: DeclarationNode,
-    declared_values: DocDeclaredValue,
-    fields: DocField,
-    interpolation_entries: DocInterpolationEntry,
-    kinds: DocVarKind,
-    lookups: DocLookup,
-    map_entries: DocMapEntry,
-    mappings: DocMapping,
-    match_entries: DocMatchEntry,
-    multiples: DocMultiple,
-    ordereds: DocPlaced,
-    programs: ProgramNode,
-    replies: DocReply,
-    runs: DocumentRun,
-    singles: DocSingle,
-    table_bindings: TableBinding,
-    table_entries: TableEntry,
-    table_values: TableValue,
-    vars: DocGiven,
-    walk_areas: DocWalkArea,
-    walk_categories: DocWalkCategory,
-    walk_coords: DocWalkCoord,
-    walk_customs: DocWalkCustom,
-    walk_equals: DocWalkEqual,
-    walk_filters: DocWalkFilter,
-    walk_floats: DocWalkFloat,
-    walk_idents: DocWalkIdent,
-    walk_integers: DocWalkInteger,
-    walk_literals: DocWalkLiteral,
-    walk_names: DocWalkName,
-    walk_patterns: DocWalkPattern,
-    walk_refs: DocWalkRef,
-    walk_rounds: DocWalkRound,
-    walk_texts: DocWalkText,
+    calls: [
+      walkFrom,
+      inputsOf,
+      kindsOf,
+      valuesOf,
+      docValuesJoined,
+      noDocValues,
+      responseState,
+      repliesOf,
+      evaluatedOf,
+      humansOf,
+      withRegistry,
+      responseValuesOf,
+    ],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(DocValues),
+    volatility: "immutable",
   },
-  body: fn.body`
+  { QtiInteger: qtiIntegerKey, SittingKey: sittingKeyKey },
+);
+
+export const templateProcessingOf = fn(
+  "templateProcessingOf",
+  {
+    args: {
+      area_coords: DocAreaCoord,
+      area_entries: DocAreaEntry,
+      area_mappings: DocMapping,
+      declaration_attributes: DocumentAttribute,
+      declaration_texts: DocumentText,
+      declarations: DeclarationNode,
+      declared_values: DocDeclaredValue,
+      fields: DocField,
+      interpolation_entries: DocInterpolationEntry,
+      kinds: DocVarKind,
+      lookups: DocLookup,
+      map_entries: DocMapEntry,
+      mappings: DocMapping,
+      match_entries: DocMatchEntry,
+      multiples: DocMultiple,
+      ordereds: DocPlaced,
+      programs: ProgramNode,
+      replies: DocReply,
+      runs: DocumentRun,
+      singles: DocSingle,
+      table_bindings: TableBinding,
+      table_entries: TableEntry,
+      table_values: TableValue,
+      vars: DocGiven,
+      walk_areas: DocWalkArea,
+      walk_categories: DocWalkCategory,
+      walk_coords: DocWalkCoord,
+      walk_customs: DocWalkCustom,
+      walk_equals: DocWalkEqual,
+      walk_filters: DocWalkFilter,
+      walk_floats: DocWalkFloat,
+      walk_idents: DocWalkIdent,
+      walk_integers: DocWalkInteger,
+      walk_literals: DocWalkLiteral,
+      walk_names: DocWalkName,
+      walk_patterns: DocWalkPattern,
+      walk_refs: DocWalkRef,
+      walk_rounds: DocWalkRound,
+      walk_texts: DocWalkText,
+    },
+    body: fn.body`
 declare r ${DocumentRun}; pn ${ProgramNode}[]; dn ${DeclarationNode}[]; da ${DocumentAttribute}[]; dt ${DocumentText}[];
   result ${DocValues} := no_doc_values(); st ${RunState};
 begin
@@ -14701,23 +14989,25 @@ begin
   end loop;
   return result;
 end `,
-  calls: [
-    walkFrom,
-    inputsOf,
-    kindsOf,
-    valuesOf,
-    docValuesOf,
-    docValuesJoined,
-    noDocValues,
-    templateState,
-    repliesOf,
-    withRegistry,
-  ],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(DocValues),
-  volatility: "immutable",
-});
+    calls: [
+      walkFrom,
+      inputsOf,
+      kindsOf,
+      valuesOf,
+      docValuesOf,
+      docValuesJoined,
+      noDocValues,
+      templateState,
+      repliesOf,
+      withRegistry,
+    ],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(DocValues),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey, SittingKey: sittingKeyKey },
+);
 
 export const copies = fn("copies", {
   args: { count: natural },
@@ -14823,64 +15113,70 @@ export const sittingSeed = fn("sittingSeed", {
   volatility: "immutable",
 });
 
-export const memberState = fn("memberState", {
-  args: { kinds: VarKind, ref: anyText, vars: Var },
-  body: fn.body`
+export const memberState = fn(
+  "memberState",
+  {
+    args: { kinds: VarKind, ref: anyText, vars: Var },
+    body: fn.body`
   select x.base, x.card, x.identifier, (select k.kind from unnest(kinds) k where k.identifier = x.identifier), ref, x.vals
   from unnest(vars) x
 `,
-  calls: [],
-  language: "sql",
-  nullInput: "called",
-  returns: MemberVar,
-  volatility: "immutable",
-});
-
-export const testOutcomeProcessingOf = fn("testOutcomeProcessingOf", {
-  args: {
-    area_coords: DocAreaCoord,
-    area_entries: DocAreaEntry,
-    area_mappings: DocMapping,
-    declaration_attributes: DocumentAttribute,
-    declaration_texts: DocumentText,
-    declarations: DeclarationNode,
-    declared_values: DocDeclaredValue,
-    fields: DocField,
-    interpolation_entries: DocInterpolationEntry,
-    kinds: DocVarKind,
-    lookups: DocLookup,
-    map_entries: DocMapEntry,
-    mappings: DocMapping,
-    match_entries: DocMatchEntry,
-    member_bounds: TestMemberBound,
-    members: TestMember,
-    multiples: DocMultiple,
-    ordereds: DocPlaced,
-    programs: ProgramNode,
-    ref_categories: TestRefCategory,
-    ref_mappings: TestRefMapping,
-    ref_sections: TestRefSection,
-    ref_weights: TestRefWeight,
-    runs: DocumentRun,
-    singles: DocSingle,
-    vars: DocGiven,
-    walk_areas: DocWalkArea,
-    walk_categories: DocWalkCategory,
-    walk_coords: DocWalkCoord,
-    walk_customs: DocWalkCustom,
-    walk_equals: DocWalkEqual,
-    walk_filters: DocWalkFilter,
-    walk_floats: DocWalkFloat,
-    walk_idents: DocWalkIdent,
-    walk_integers: DocWalkInteger,
-    walk_literals: DocWalkLiteral,
-    walk_names: DocWalkName,
-    walk_patterns: DocWalkPattern,
-    walk_refs: DocWalkRef,
-    walk_rounds: DocWalkRound,
-    walk_texts: DocWalkText,
+    calls: [],
+    language: "sql",
+    nullInput: "called",
+    returns: MemberVar,
+    volatility: "immutable",
   },
-  body: fn.body`
+  { QtiInteger: qtiIntegerKey },
+);
+
+export const testOutcomeProcessingOf = fn(
+  "testOutcomeProcessingOf",
+  {
+    args: {
+      area_coords: DocAreaCoord,
+      area_entries: DocAreaEntry,
+      area_mappings: DocMapping,
+      declaration_attributes: DocumentAttribute,
+      declaration_texts: DocumentText,
+      declarations: DeclarationNode,
+      declared_values: DocDeclaredValue,
+      fields: DocField,
+      interpolation_entries: DocInterpolationEntry,
+      kinds: DocVarKind,
+      lookups: DocLookup,
+      map_entries: DocMapEntry,
+      mappings: DocMapping,
+      match_entries: DocMatchEntry,
+      member_bounds: TestMemberBound,
+      members: TestMember,
+      multiples: DocMultiple,
+      ordereds: DocPlaced,
+      programs: ProgramNode,
+      ref_categories: TestRefCategory,
+      ref_mappings: TestRefMapping,
+      ref_sections: TestRefSection,
+      ref_weights: TestRefWeight,
+      runs: DocumentRun,
+      singles: DocSingle,
+      vars: DocGiven,
+      walk_areas: DocWalkArea,
+      walk_categories: DocWalkCategory,
+      walk_coords: DocWalkCoord,
+      walk_customs: DocWalkCustom,
+      walk_equals: DocWalkEqual,
+      walk_filters: DocWalkFilter,
+      walk_floats: DocWalkFloat,
+      walk_idents: DocWalkIdent,
+      walk_integers: DocWalkInteger,
+      walk_literals: DocWalkLiteral,
+      walk_names: DocWalkName,
+      walk_patterns: DocWalkPattern,
+      walk_refs: DocWalkRef,
+      walk_rounds: DocWalkRound,
+      walk_texts: DocWalkText,
+    },
+    body: fn.body`
 declare r ${DocumentRun}; m ${TestMember}; pn ${ProgramNode}[]; dn ${DeclarationNode}[]; da ${DocumentAttribute}[]; dt ${DocumentText}[];
   given ${InValues}; mkinds ${VarKind}[]; tkinds ${VarKind}[]; mvars ${MemberVar}[]; mcorrect ${MemberVar}[]; mdefaults ${MemberVar}[];
   inp ${Inputs}; outcomes ${Var}[]; st ${RunState}; result ${DocValues} := no_doc_values();
@@ -14941,34 +15237,38 @@ begin
   end loop;
   return result;
 end `,
-  calls: [
-    initial,
-    outcomeProcessing,
-    varsIn,
-    walkFrom,
-    inputsOf,
-    declared,
-    qtiContext,
-    kindsOf,
-    overridden,
-    valuesOf,
-    docValuesOf,
-    docValuesJoined,
-    noDocValues,
-    defaultsOf,
-    startOf,
-    correctOf,
-    memberState,
-  ],
-  language: "plpgsql",
-  nullInput: "called",
-  returns: row(DocValues),
-  volatility: "immutable",
-});
+    calls: [
+      initial,
+      outcomeProcessing,
+      varsIn,
+      walkFrom,
+      inputsOf,
+      declared,
+      qtiContext,
+      kindsOf,
+      overridden,
+      valuesOf,
+      docValuesOf,
+      docValuesJoined,
+      noDocValues,
+      defaultsOf,
+      startOf,
+      correctOf,
+      memberState,
+    ],
+    language: "plpgsql",
+    nullInput: "called",
+    returns: row(DocValues),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey, SittingKey: sittingKeyKey },
+);
 
-export const bagMarks = fn("bagMarks", {
-  args: { card: Cardinality, correct: Single, given: Single, id: anyText },
-  body: fn.body`
+export const bagMarks = fn(
+  "bagMarks",
+  {
+    args: { card: Cardinality, correct: Single, given: Single, id: anyText },
+    body: fn.body`
   with g as (
     select k, given[k] as x, case when card = 'ordered' then k - 1 else 0 end::bigint as place from generate_subscripts(given, 1) k
   ), c as (
@@ -14991,16 +15291,20 @@ export const bagMarks = fn("bagMarks", {
   from m, lateral bag(v => array[m.x]) b
   group by m.place, m.mark, b.base, b.d, b.t, b.u, b.w, b.n, b.m, b.f, b.b
 `,
-  calls: [same, bag],
-  language: "sql",
-  nullInput: "called",
-  returns: Marked,
-  volatility: "immutable",
-});
+    calls: [same, bag],
+    language: "sql",
+    nullInput: "called",
+    returns: Marked,
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey },
+);
 
-export const areaMarks = fn("areaMarks", {
-  args: { correct: Single, entries: AreaEntry, given: Single, id: anyText },
-  body: fn.body`
+export const areaMarks = fn(
+  "areaMarks",
+  {
+    args: { correct: Single, entries: AreaEntry, given: Single, id: anyText },
+    body: fn.body`
   with g as (
     select x, count(*) as copies from unnest(given) x group by x
   ), ga as (
@@ -15022,29 +15326,33 @@ export const areaMarks = fn("areaMarks", {
   union all
   select 1::bigint, id, 'missed', 0::bigint, missed.x from missed
 `,
-  calls: [pointArea],
-  language: "sql",
-  nullInput: "called",
-  returns: Marked,
-  volatility: "immutable",
-});
-
-export const attemptMarksOf = fn("attemptMarksOf", {
-  args: {
-    area_bound: DocumentResponse,
-    area_coords: DocAreaCoord,
-    area_entries: DocAreaEntry,
-    area_mappings: DocMapping,
-    declaration_attributes: DocumentAttribute,
-    declaration_texts: DocumentText,
-    declarations: DeclarationNode,
-    multiples: DocMultiple,
-    ordereds: DocPlaced,
-    runs: DocumentRun,
-    singles: DocSingle,
-    vars: DocGiven,
+    calls: [pointArea],
+    language: "sql",
+    nullInput: "called",
+    returns: Marked,
+    volatility: "immutable",
   },
-  body: fn.body`
+  { QtiInteger: qtiIntegerKey },
+);
+
+export const attemptMarksOf = fn(
+  "attemptMarksOf",
+  {
+    args: {
+      area_bound: DocumentResponse,
+      area_coords: DocAreaCoord,
+      area_entries: DocAreaEntry,
+      area_mappings: DocMapping,
+      declaration_attributes: DocumentAttribute,
+      declaration_texts: DocumentText,
+      declarations: DeclarationNode,
+      multiples: DocMultiple,
+      ordereds: DocPlaced,
+      runs: DocumentRun,
+      singles: DocSingle,
+      vars: DocGiven,
+    },
+    body: fn.body`
   with parts as (
     select r.child, r.package, r.path, r.stage, t.ds, t.das, t.dts,
       array(select a from area_entries_of(area_coords => area_coords, area_entries => area_entries, package => r.package, path => r.path) a
@@ -15075,12 +15383,14 @@ export const attemptMarksOf = fn("attemptMarksOf", {
     array(select row(m.child, m.copies, m.identifier, m.mark, m.package, m.path, m.place, m.stage, cell_of(s => m.value))::${ValueMark} from m)
   )::${MarkValues}
 `,
-  calls: [cellOf, varsIn, areaEntriesOf, declared, overridden, valuesOf, bagMarks, areaMarks],
-  language: "sql",
-  nullInput: "called",
-  returns: row(MarkValues),
-  volatility: "immutable",
-});
+    calls: [cellOf, varsIn, areaEntriesOf, declared, overridden, valuesOf, bagMarks, areaMarks],
+    language: "sql",
+    nullInput: "called",
+    returns: row(MarkValues),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey, SittingKey: sittingKeyKey },
+);
 
 export const admissionDefect = fn("admissionDefect", {
   args: { what: anyText },
@@ -15246,15 +15556,17 @@ export const xhtmlText = fn("xhtmlText", {
   volatility: "immutable",
 });
 
-export const admissionOne = fn("admissionOne", {
-  args: {
-    attributes: BodyAttribute,
-    body: BodyNode,
-    held: Var,
-    responses: Var,
-    run: row(AdmissionRun),
-  },
-  body: fn.body`
+export const admissionOne = fn(
+  "admissionOne",
+  {
+    args: {
+      attributes: BodyAttribute,
+      body: BodyNode,
+      held: Var,
+      responses: Var,
+      run: row(AdmissionRun),
+    },
+    body: fn.body`
   with n as materialized (select b.start, b."end", b.parent, b.kind from unnest(body) b),
   -- Each element with the attributes admission reads, parsed once where a check reads them; QTI's defaults are each
   -- check's own, stated where it reads the element.
@@ -16111,40 +16423,44 @@ export const admissionOne = fn("admissionOne", {
       from judged j where j.name in ('subject', 'other', 'group', 'axis') order by j.ord, j.name, j.place)
   )::${Admission}
 `,
-  calls: [
-    xsdCompile,
-    xsdRun,
-    trimXml,
-    xsBoolean,
-    admissionDefect,
-    admissionTokens,
-    admissionPixels,
-    admissionRound,
-    floatText,
-    xhtmlText,
-  ],
-  language: "sql",
-  nullInput: "called",
-  returns: row(Admission),
-  volatility: "immutable",
-});
-
-export const admissionOf = fn("admissionOf", {
-  args: {
-    body: BodyNode,
-    body_attributes: BodyAttribute,
-    declaration_attributes: DocumentAttribute,
-    declaration_texts: DocumentText,
-    declarations: DeclarationNode,
-    fields: DocField,
-    kinds: DocVarKind,
-    multiples: DocMultiple,
-    ordereds: DocPlaced,
-    runs: AdmissionRun,
-    singles: DocSingle,
-    vars: DocGiven,
+    calls: [
+      xsdCompile,
+      xsdRun,
+      trimXml,
+      xsBoolean,
+      admissionDefect,
+      admissionTokens,
+      admissionPixels,
+      admissionRound,
+      floatText,
+      xhtmlText,
+    ],
+    language: "sql",
+    nullInput: "called",
+    returns: row(Admission),
+    volatility: "immutable",
   },
-  body: fn.body`
+  { QtiInteger: qtiIntegerKey, SittingKey: sittingKeyKey },
+);
+
+export const admissionOf = fn(
+  "admissionOf",
+  {
+    args: {
+      body: BodyNode,
+      body_attributes: BodyAttribute,
+      declaration_attributes: DocumentAttribute,
+      declaration_texts: DocumentText,
+      declarations: DeclarationNode,
+      fields: DocField,
+      kinds: DocVarKind,
+      multiples: DocMultiple,
+      ordereds: DocPlaced,
+      runs: AdmissionRun,
+      singles: DocSingle,
+      vars: DocGiven,
+    },
+    body: fn.body`
   with one as (
     select admission_one(run => r,
       body => array(select b from unnest(body) b where b.package = r.package and b.path = r.path),
@@ -16168,12 +16484,14 @@ export const admissionOf = fn("admissionOf", {
     array(select r from one, unnest((one.x).words) r)
   )::${Admission}
 `,
-  calls: [varsIn, kindsOf, valuesOf, startOf, admissionOne],
-  language: "sql",
-  nullInput: "called",
-  returns: row(Admission),
-  volatility: "immutable",
-});
+    calls: [varsIn, kindsOf, valuesOf, startOf, admissionOne],
+    language: "sql",
+    nullInput: "called",
+    returns: row(Admission),
+    volatility: "immutable",
+  },
+  { QtiInteger: qtiIntegerKey, SittingKey: sittingKeyKey },
+);
 
 /**
  * Every function of the machine, callees first: what the ledger's level lists beside its relations.

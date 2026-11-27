@@ -54,6 +54,7 @@ import {
   instant,
   key,
   Logic,
+  mintOf,
   mutable,
   natural,
   Num,
@@ -79,7 +80,14 @@ import type { RegistryLevel } from "#ledger/registry/levels.ts";
  * deadline. Twenty digits hold every applied limit DeliveredTest admits, about 4 × 10^18
  * microseconds, and its difference with an instant.
  */
-export const Micros = named("Micros", contract("Micros", pg.numeric(20, 0)));
+export const microsKey = Symbol("Micros");
+
+export const Micros = named("Micros", contract<typeof microsKey>()("Micros", pg.numeric(20, 0)));
+
+/**
+ * A timed sitting's time as an application states it, in microseconds.
+ */
+export const toMicros = mintOf(microsKey);
 
 /**
  * The reach of every span of microseconds the ledger computes, either way: a budget less the time
@@ -110,8 +118,8 @@ type NumericTerm = Term<Decimal, unknown, unknown, "numeric", Decimal, Facts, De
 export const asMicros = (micros: NumericTerm) =>
   Logic.when(
     Num.within(micros, -microsReach, microsReach),
-    (bounded) => Type.cast(Type.cast(bounded, pg.numeric(20, 0)), Micros),
-    Type.literal(Micros, 0n),
+    (bounded) => Type.cast(Type.cast(bounded, pg.numeric(20, 0)), Micros, microsKey),
+    Type.literal(Micros, toMicros(0n)),
   );
 
 /**
@@ -136,9 +144,11 @@ export const clockTop = 253_402_300_800_000_000n;
  * is one past its last reading, so the top is an end and no reading. It and a stamped instant
  * compare as readings of one clock (`Type.base` of the instant), never as one clock's order.
  */
+export const momentKey = Symbol("Moment");
+
 export const Moment = named(
   "Presence moment",
-  contract("Moment", pg.bigint, (t) => Num.within(t, 0n, clockTop)),
+  contract<typeof momentKey>()("Moment", pg.bigint, (t) => Num.within(t, 0n, clockTop)),
 );
 
 /**
@@ -146,9 +156,11 @@ export const Moment = named(
  * transaction began (`clocked(…, { now: "micros" })`, `transaction_timestamp()`): one below
  * {@link Moment}'s top, so the microsecond past it is a window's end with no guard.
  */
+export const readingKey = Symbol("Reading");
+
 export const Reading = named(
   "Presence reading",
-  contract("Reading", pg.bigint, (t) => Num.within(t, 0n, clockTop - 1n)),
+  contract<typeof readingKey>()("Reading", pg.bigint, (t) => Num.within(t, 0n, clockTop - 1n)),
 );
 
 /**
@@ -159,7 +171,17 @@ export const Reading = named(
  * relates it to either: the two clocks share no order, so a reading ahead of the database's stamp
  * is evidence of skew, never a refusal.
  */
-export const BrowserReading = named("Browser reading", contract("BrowserReading", pg.bigint));
+const browserReadingKey = Symbol("BrowserReading");
+
+export const BrowserReading = named(
+  "Browser reading",
+  contract<typeof browserReadingKey>()("BrowserReading", pg.bigint),
+);
+
+/**
+ * The browser's reading as the application sends it.
+ */
+export const toBrowserReading = mintOf(browserReadingKey);
 
 /**
  * A sitting's standing, in the order a sitting moves through them (§2.2.1, the item session's
@@ -416,7 +438,7 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
     named(
       "Placed from the first",
       check("Placed_from_first", MemberPlace, (p) =>
-        p.and(p.ge(p.place, 1n), p.eq(Num.sub(Type.base(p.place), Type.base(p.prior)), 1n)),
+        p.and([p.ge(p.place, 1n), p.eq(Num.sub(Type.base(p.place), Type.base(p.prior)), 1n)]),
       ),
     ),
     // Each prior of a place after a sitting's first is a member's place, so with the check above a
