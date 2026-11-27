@@ -34,7 +34,6 @@
 import type { ItemRecord, RecordValue, Responses, ResponseValue, Value } from "@qti-pie/plate";
 import type { AnswerMark, Credit, PartMark } from "@qti-pie/plate/ui/props";
 import { Effect, Match, Option, Schema } from "effect";
-import { toQtiInteger } from "#ledger/scalars.ts";
 import type { QtiSingle } from "#ledger/scalars.ts";
 
 /**
@@ -70,7 +69,7 @@ const cellOf = (variable: string, single: Single): Effect.Effect<QtiSingle> => {
       return Effect.succeed({ tag: "boolean", value: single.value });
     }
     case "integer": {
-      return Effect.succeed({ tag: "integer", value: toQtiInteger(single.value) });
+      return Effect.succeed({ tag: "integer", value: single.value });
     }
     case "float": {
       return Effect.succeed({ tag: "float", value: single.value });
@@ -81,7 +80,7 @@ const cellOf = (variable: string, single: Single): Effect.Effect<QtiSingle> => {
     case "point": {
       const [x, y] = single.value;
 
-      return Effect.succeed({ tag: "point", x: toQtiInteger(x), y: toQtiInteger(y) });
+      return Effect.succeed({ tag: "point", x, y });
     }
     case "pair": {
       const [first, second] = single.value;

@@ -52,7 +52,7 @@ import {
   TestMemberBound,
   testOutcomeProcessingOf,
 } from "#ledger/grading.ts";
-import { QtiValue, toQtiInteger } from "#ledger/scalars.ts";
+import { QtiValue } from "#ledger/scalars.ts";
 
 /**
  * The microseconds of a second, the instants' resolution.
@@ -619,7 +619,7 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
           package: pkg,
           path: item,
           stage,
-          value: QtiValue.make("integer", { value: toQtiInteger(1n) }),
+          value: QtiValue.make("integer", { value: 1n }),
         });
     })
     .rule((r) => {
@@ -641,7 +641,7 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
           package: pkg,
           path: item,
           stage,
-          value: QtiValue.make("integer", { value: toQtiInteger(0n) }),
+          value: QtiValue.make("integer", { value: 0n }),
         });
     });
 

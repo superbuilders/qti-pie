@@ -732,14 +732,12 @@ const withGradingNames = (src: string, added: readonly string[]): string => {
  * The scalars module's import, as the stages before leave it, which the ledger module's comes
  * before.
  */
-const SCALARS_IMPORT =
-  'import { QtiInteger, QtiValue, qtiIntegerKey } from "#ledger/scalars.ts";\n';
+const SCALARS_IMPORT = 'import { QtiValue } from "#ledger/scalars.ts";\n';
 
 /**
  * The scalars module's import once the walk's empty rows mint their integer values.
  */
-const SCALARS_TAKEN =
-  'import { QtiInteger, QtiValue, qtiIntegerKey, toQtiInteger } from "#ledger/scalars.ts";\n';
+const SCALARS_TAKEN = 'import { QtiValue, toQtiInteger } from "#ledger/scalars.ts";\n';
 
 /**
  * The keys module's import, as the stages before leave it.

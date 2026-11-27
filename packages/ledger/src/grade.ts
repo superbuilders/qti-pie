@@ -104,7 +104,7 @@ import {
 } from "#ledger/grading.ts";
 import { LearnerId, toSittingKey } from "#ledger/keys.ts";
 import { SessionValueKind } from "#ledger/ledger.ts";
-import { QtiInteger, QtiValue, qtiIntegerKey, toQtiInteger } from "#ledger/scalars.ts";
+import { QtiValue, toQtiInteger } from "#ledger/scalars.ts";
 import { sittingHeading } from "#ledger/sitting-queries.ts";
 
 /**
@@ -1636,7 +1636,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         path,
         stage,
         value: QtiValue.make("integer", {
-          value: Type.cast(attempts, QtiInteger, qtiIntegerKey),
+          value: Type.cast(attempts, QtiValue.arms.integer.value),
         }),
       });
     })
@@ -5188,7 +5188,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         path,
         stage,
         value: QtiValue.make("integer", {
-          value: Type.cast(attempts, QtiInteger, qtiIntegerKey),
+          value: Type.cast(attempts, QtiValue.arms.integer.value),
         }),
       });
     })
@@ -8279,7 +8279,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         path,
         stage,
         value: QtiValue.make("integer", {
-          value: Type.cast(attempts, QtiInteger, qtiIntegerKey),
+          value: Type.cast(attempts, QtiValue.arms.integer.value),
         }),
       });
     })

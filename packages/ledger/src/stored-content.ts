@@ -65,9 +65,11 @@ import type { LedgerLevel } from "#ledger/delivery.ts";
 import { areaKindOf, coordsOf, DocAreaEntry, DocLookup, xsBoolean } from "#ledger/grading.ts";
 import { QtiFloat, QtiInteger, qtiIntegerKey, QtiValue } from "#ledger/scalars.ts";
 import {
+  cellInteger,
   integerBound,
   integerText,
   no,
+  noCellInteger,
   noFloat,
   noInteger,
   nonEmptyText,
@@ -934,14 +936,14 @@ export const storedContentOf = (ledger: LedgerLevel) => {
                         () =>
                           Logic.when(
                             Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                            (integer) => Type.cast(integer, QtiInteger, qtiIntegerKey),
-                            noInteger,
+                            (integer) => Type.cast(integer, cellInteger),
+                            noCellInteger,
                           ),
-                        noInteger,
+                        noCellInteger,
                       ),
-                    noInteger,
+                    noCellInteger,
                   ),
-                noInteger,
+                noCellInteger,
               ),
             }),
           });
@@ -1079,14 +1081,14 @@ export const storedContentOf = (ledger: LedgerLevel) => {
                         () =>
                           Logic.when(
                             Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                            (integer) => Type.cast(integer, QtiInteger, qtiIntegerKey),
-                            noInteger,
+                            (integer) => Type.cast(integer, cellInteger),
+                            noCellInteger,
                           ),
-                        noInteger,
+                        noCellInteger,
                       ),
-                    noInteger,
+                    noCellInteger,
                   ),
-                noInteger,
+                noCellInteger,
               ),
               y: Logic.when(
                 Num.within(Text.octetLength(y), 0, regexTextMaxBytes),
@@ -1099,14 +1101,14 @@ export const storedContentOf = (ledger: LedgerLevel) => {
                         () =>
                           Logic.when(
                             Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                            (integer) => Type.cast(integer, QtiInteger, qtiIntegerKey),
-                            noInteger,
+                            (integer) => Type.cast(integer, cellInteger),
+                            noCellInteger,
                           ),
-                        noInteger,
+                        noCellInteger,
                       ),
-                    noInteger,
+                    noCellInteger,
                   ),
-                noInteger,
+                noCellInteger,
               ),
             }),
           });

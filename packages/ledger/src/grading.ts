@@ -13894,11 +13894,9 @@ export const singleOf = fn(
   { QtiInteger: qtiIntegerKey },
 );
 
-export const cellOf = fn(
-  "cellOf",
-  {
-    args: { s: row(Single) },
-    body: fn.body`
+export const cellOf = fn("cellOf", {
+  args: { s: row(Single) },
+  body: fn.body`
   select case (s).base
     when 'boolean' then ${QtiValue.of("boolean", { value: "(s).b" })}
     when 'directedPair' then ${QtiValue.of("directedPair", { source: "(s).t", target: "(s).u" })}
@@ -13912,14 +13910,12 @@ export const cellOf = fn(
     when 'uri' then ${QtiValue.of("uri", { value: "(s).t" })}
   end
 `,
-    calls: [],
-    language: "sql",
-    nullInput: "called",
-    returns: QtiValue,
-    volatility: "immutable",
-  },
-  { QtiInteger: qtiIntegerKey },
-);
+  calls: [],
+  language: "sql",
+  nullInput: "called",
+  returns: QtiValue,
+  volatility: "immutable",
+});
 
 export const varsIn = fn(
   "varsIn",
@@ -14431,24 +14427,22 @@ export const varTypes = fn("varTypes", {
   volatility: "immutable",
 });
 
-export const valuesOf = fn(
-  "valuesOf",
-  {
-    args: {
-      child: LearnerId,
-      declaration_attributes: DocumentAttribute,
-      declarations: DeclarationNode,
-      defaulted: pg.boolean,
-      fields: DocField,
-      multiples: DocMultiple,
-      ordereds: DocPlaced,
-      package: anyText,
-      path: anyText,
-      singles: DocSingle,
-      stage: SittingKey,
-      vars: DocGiven,
-    },
-    body: fn.body`
+export const valuesOf = fn("valuesOf", {
+  args: {
+    child: LearnerId,
+    declaration_attributes: DocumentAttribute,
+    declarations: DeclarationNode,
+    defaulted: pg.boolean,
+    fields: DocField,
+    multiples: DocMultiple,
+    ordereds: DocPlaced,
+    package: anyText,
+    path: anyText,
+    singles: DocSingle,
+    stage: SittingKey,
+    vars: DocGiven,
+  },
+  body: fn.body`
   with t as (select x.* from var_types(attributes => declaration_attributes, declarations => declarations) x),
   given as (
     select x.holds, x.identifier from unnest(vars) x where (x.child, x.package, x.path, x.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)
@@ -14469,14 +14463,12 @@ export const valuesOf = fn(
     array(select row(t.card, g.holds, g.identifier)::${InVar} from given g left join t on t.identifier = g.identifier)
   )::${InValues}
 `,
-    calls: [singleOf, builtinResponses, varTypes],
-    language: "sql",
-    nullInput: "called",
-    returns: row(InValues),
-    volatility: "immutable",
-  },
-  { QtiInteger: qtiIntegerKey },
-);
+  calls: [singleOf, builtinResponses, varTypes],
+  language: "sql",
+  nullInput: "called",
+  returns: row(InValues),
+  volatility: "immutable",
+});
 
 export const heldIdentical = fn("heldIdentical", {
   args: { a: Single, b: Single, card: Cardinality },
@@ -14534,7 +14526,7 @@ export const docValuesOf = fn(
     returns: row(DocValues),
     volatility: "immutable",
   },
-  { QtiInteger: qtiIntegerKey, SittingKey: sittingKeyKey },
+  { SittingKey: sittingKeyKey },
 );
 
 export const docValuesJoined = fn(
@@ -14551,7 +14543,7 @@ export const docValuesJoined = fn(
     returns: row(DocValues),
     volatility: "immutable",
   },
-  { QtiInteger: qtiIntegerKey, SittingKey: sittingKeyKey },
+  { SittingKey: sittingKeyKey },
 );
 
 export const noDocValues = fn(
@@ -14568,7 +14560,7 @@ export const noDocValues = fn(
     returns: row(DocValues),
     volatility: "immutable",
   },
-  { QtiInteger: qtiIntegerKey, SittingKey: sittingKeyKey },
+  { SittingKey: sittingKeyKey },
 );
 
 export const defaultsOf = fn(
@@ -14825,7 +14817,7 @@ end `,
     returns: row(DocValues),
     volatility: "immutable",
   },
-  { QtiInteger: qtiIntegerKey, SittingKey: sittingKeyKey },
+  { SittingKey: sittingKeyKey },
 );
 
 export const responseProcessingOf = fn(
@@ -14919,7 +14911,7 @@ end `,
     returns: row(DocValues),
     volatility: "immutable",
   },
-  { QtiInteger: qtiIntegerKey, SittingKey: sittingKeyKey },
+  { SittingKey: sittingKeyKey },
 );
 
 export const templateProcessingOf = fn(
@@ -15006,7 +14998,7 @@ end `,
     returns: row(DocValues),
     volatility: "immutable",
   },
-  { QtiInteger: qtiIntegerKey, SittingKey: sittingKeyKey },
+  { SittingKey: sittingKeyKey },
 );
 
 export const copies = fn("copies", {
@@ -15261,7 +15253,7 @@ end `,
     returns: row(DocValues),
     volatility: "immutable",
   },
-  { QtiInteger: qtiIntegerKey, SittingKey: sittingKeyKey },
+  { SittingKey: sittingKeyKey },
 );
 
 export const bagMarks = fn(
@@ -15389,7 +15381,7 @@ export const attemptMarksOf = fn(
     returns: row(MarkValues),
     volatility: "immutable",
   },
-  { QtiInteger: qtiIntegerKey, SittingKey: sittingKeyKey },
+  { SittingKey: sittingKeyKey },
 );
 
 export const admissionDefect = fn("admissionDefect", {

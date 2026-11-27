@@ -989,8 +989,9 @@ export const machineModules = (): MachineModules => {
   const typeNames = new Set(types.map((t) => t.name));
   const typesByPascal = new Map(types.map((t) => [pascal(t.name), t] as const));
   /**
-   * The contracts a spelling holds: each it names, the cell's integers where it names the cell, and
-   * each a row type it names holds through its fields, each row type read once.
+   * The contracts a spelling holds: each it names, and each a row type it names holds through its
+   * fields, each row type read once. The cell holds none: its integers are exact integers of any
+   * size, no contract's.
    */
   const heldBy = (spelling: string, seen: Set<string>): ReadonlySet<string> => {
     const held = new Set<string>();
@@ -999,10 +1000,6 @@ export const machineModules = (): MachineModules => {
       if (new RegExp(`\\b${name}\\b`, "u").test(spelling)) {
         held.add(name);
       }
-    }
-
-    if (/\bQtiValue\b/u.test(spelling)) {
-      held.add("QtiInteger");
     }
 
     for (const token of spelling.match(/\b[A-Z]\w*\b/gu) ?? []) {
@@ -1231,9 +1228,8 @@ const AdmissionNumberName = str.regex("^(${admissionNumbers.join("|")})$")`,
       .map((a) => `${a.name}: ${sigType(a.type, `${f.name}.${a.name}`)}`)
       .join(", ");
     const returns = sigType(f.returns, f.name);
-    // The keys of the contracts the function's result holds, through the row types it names and the cell's
-    // integers, which a declared function whose result holds a contract takes, so grizzle makes those values
-    // in the database under their key.
+    // The keys of the contracts the function's result holds, through the row types it names, which a declared
+    // function whose result holds a contract takes, so grizzle makes those values in the database under their key.
     const held = heldBy(returns, new Set());
     const keys = contractKeys.filter(([name]) => held.has(name));
     // The descriptor's keys in sorted order, which carries no meaning; the args' in code point order, the order grizzle

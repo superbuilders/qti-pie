@@ -183,7 +183,6 @@ import { reviewShowsOf, sessionFactsOf } from "#ledger/served-item.ts";
 import type { ReviewShows, SessionControl } from "#ledger/served-item.ts";
 import { judgedOfRows, responseParamsOf, responsesOfRows } from "#ledger/served-values.ts";
 import type { AttemptRows } from "#ledger/served-values.ts";
-import { toQtiInteger } from "#ledger/scalars.ts";
 import type { QtiSingle } from "#ledger/scalars.ts";
 import { toBrowserReading } from "#ledger/sittings.ts";
 import { inFlightGraceMicros, presenceGraceMicros } from "#ledger/delivery.ts";
@@ -2016,11 +2015,9 @@ const takeExpectedOf = (t: bigint): TakeExpected => {
       ...(setsDefault ? [["default", "RESPONSE"] as const] : []),
     ],
     singles: [
-      ["template", "T", { tag: "integer", value: toQtiInteger(t) }],
-      ["correct", "RESPONSE", { tag: "integer", value: toQtiInteger(t) }],
-      ...(setsDefault
-        ? [["default", "RESPONSE", { tag: "integer", value: toQtiInteger(t) }] as const]
-        : []),
+      ["template", "T", { tag: "integer", value: t }],
+      ["correct", "RESPONSE", { tag: "integer", value: t }],
+      ...(setsDefault ? [["default", "RESPONSE", { tag: "integer", value: t }] as const] : []),
     ],
   };
 };

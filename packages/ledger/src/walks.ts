@@ -205,6 +205,14 @@ export const no = Type.literal(pg.boolean, false);
  */
 export const noInteger = Type.literal(QtiInteger, toQtiInteger(0n));
 
+/**
+ * A cell's integer, an exact integer of any size: what a parse into a cell's integer or a point's
+ * coordinate is cast to, and what it gives where its guard does not hold.
+ */
+export const cellInteger = QtiValue.arms.integer.value;
+
+export const noCellInteger = Type.literal(cellInteger, 0n);
+
 export const noFloat = Type.literal(QtiFloat, 0);
 
 export const noText = Type.literal(QtiValue.arms.string.value, "-");
@@ -1246,10 +1254,10 @@ export const walksOf = (ledger: LedgerLevel) => {
                 (digits) =>
                   Logic.when(
                     Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                    (integer) => Type.cast(integer, QtiInteger, qtiIntegerKey),
-                    noInteger,
+                    (integer) => Type.cast(integer, cellInteger),
+                    noCellInteger,
                   ),
-                noInteger,
+                noCellInteger,
               ),
             }),
           });
@@ -1361,20 +1369,20 @@ export const walksOf = (ledger: LedgerLevel) => {
                 (digits) =>
                   Logic.when(
                     Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                    (integer) => Type.cast(integer, QtiInteger, qtiIntegerKey),
-                    noInteger,
+                    (integer) => Type.cast(integer, cellInteger),
+                    noCellInteger,
                   ),
-                noInteger,
+                noCellInteger,
               ),
               y: Logic.when(
                 Text.matches(y, integerText),
                 (digits) =>
                   Logic.when(
                     Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                    (integer) => Type.cast(integer, QtiInteger, qtiIntegerKey),
-                    noInteger,
+                    (integer) => Type.cast(integer, cellInteger),
+                    noCellInteger,
                   ),
-                noInteger,
+                noCellInteger,
               ),
             }),
           });
