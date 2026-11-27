@@ -42,7 +42,6 @@ import type {
   ValueType,
 } from "@qti-pie/processing/value.ts";
 import { Effect, Match } from "effect";
-import { toQtiInteger } from "#ledger/scalars.ts";
 import type { QtiSingle } from "#ledger/scalars.ts";
 
 /**
@@ -97,12 +96,12 @@ const cellOfScalar: CellWriters = {
   duration: (value) => ({ tag: "duration", value }),
   float: (value) => ({ tag: "float", value }),
   identifier: (value) => ({ tag: "identifier", value }),
-  integer: (value) => ({ tag: "integer", value: toQtiInteger(value) }),
+  integer: (value) => ({ tag: "integer", value }),
   pair: ({ first, second }) =>
     compareCodePoints(first, second) <= 0
       ? { greatest: second, least: first, tag: "pair" }
       : { greatest: first, least: second, tag: "pair" },
-  point: ({ x, y }) => ({ tag: "point", x: toQtiInteger(x), y: toQtiInteger(y) }),
+  point: ({ x, y }) => ({ tag: "point", x, y }),
   string: (value) => ({ tag: "string", value }),
   uri: (value) => ({ tag: "uri", value }),
 };

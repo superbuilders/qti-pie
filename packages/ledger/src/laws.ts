@@ -367,10 +367,6 @@ export const ledgerLaws = {
     source:
       "src/ledger.ts ProcessedAttempt: 'An attempt whose response processing ran', with QTI's built-in completion status after it",
   },
-  "QTI integer": {
-    source:
-      "src/scalars.ts QtiInteger: 'QTI's integer, exact ... an integral numeric of integerDigits digits' (825), at scale 0 no NaN",
-  },
   "Rank of its test session": {
     source:
       "src/sittings.ts ShuffleRank: the rank a member takes 'in its sitting's order', of a sitting's test session",
