@@ -103,10 +103,9 @@ export const authorReads = {
  *   (`OutsideRole`, an update or a delete among them) and a stratum no order of its statements
  *   keeps every key at (`UnorderableStratum`).
  *
- * Its name is the one every earlier installation used, so a migration from scratch needs no
- * `--rename @…`. Where it is installed, its PostgreSQL role is the one grizzle's `roleNameOf` gives
- * it. A login over `Qti` is a login of any installation whose levels include `Qti`, so an
- * application that stacks a level over `Qti` (`#pantry/qti/media.ts`) lists it as it is.
+ * Where it is installed, its PostgreSQL role is the one grizzle's `roleNameOf` gives it. A login
+ * over `Qti` is a login of any installation whose levels include `Qti`, so an application that
+ * stacks a level over `Qti` (`#pantry/qti/media.ts`) lists it as it is.
  *
  * @see https://github.com/bjornpagen/grizzle/blob/eb56d58bb3191b6645f1334dc55f63c7a73c2dc4/packages/engine/src/program/names.ts#L61-L76
  */

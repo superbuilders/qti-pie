@@ -23,27 +23,17 @@ no submodule). Take every API spelling from there; this file holds the recipes a
 
 ## The loop
 
+No installation is carried forward from an older one: every schema change and every repin purges the migrations
+folder and drafts one `_init` from nothing (migration bankruptcy at grizzle's PIN 3), and a database takes it whole.
+
 1. Edit the schema, roles, logins and workloads. Every program the application runs is a member of its login's
    workload. Fix lint first: `sort-keys` orders a relation's fields, and field order is column order.
-2. `pnpm grizzle generate grizzle.config.ts`, with `--rename <old>=<new>` or `--drop <old>` for every name the schema
-   no longer holds (a relation `Task`, a field `Task.title`, a handle `Status#done`, a login `@web`). `--name` is
-   lowercase words joined by `_` or `-`.
-3. Read every drafted SQL file and resolve each marker:
-   - `-- grizzle: placeholder`: write the value, or an UPDATE right after the file's `SET CONSTRAINTS ALL IMMEDIATE`,
-     where every data step goes; delete the marker line.
-   - `-- grizzle: confirm:`: keep every statement as drafted; delete the two marker lines.
-   - `-- grizzle: data loss:` (a schema renamed in code): uncomment the `CREATE SCHEMA` to start it empty, or keep the
-     old name and delete the folder to keep the rows.
-4. qti-pie writes no other SQL by hand. grizzle accepts any SQL that ends at `snapshot.json`; name PostgreSQL types
-   and functions as the drafts do (`"pg_catalog"."text"`, or a keyword like `bigint`).
-5. `pnpm grizzle check grizzle.config.ts` until it prints `<schema>: ok`.
-6. Commit the folder with `snapshot.json`, `manifest.json`, `served/` and `openapi/`.
-7. `scripts/db.sh migrate`.
-
-Data work the schema doesn't describe: `pnpm grizzle generate grizzle.config.ts --custom --name <name>`, add
-`01-<words>.sql`…, check, commit, migrate. After a grizzle bump that changes the snapshot format, every command
-refuses at stage `format`: run `grizzle upgrade grizzle.config.ts` against the live database, from the deployed
-commit, with the new grizzle.
+2. `rm -rf migrations/qti && pnpm grizzle generate grizzle.config.ts --name init`.
+3. Read the drafted SQL. qti-pie writes no SQL by hand.
+4. `pnpm grizzle check grizzle.config.ts` until it prints `<schema>: ok`.
+5. Commit the folder with `snapshot.json`, `manifest.json`, `served/` and `openapi/`; the census
+   (`src/test/census.migration.test.ts`) holds it to the one `_init`.
+6. `scripts/db.sh reset`.
 
 When grizzle behaves wrongly or a limit blocks a correct model, triage it as AGENTS.md says and record it in
 `docs/grizzle-findings.md`. Never code around it here.
@@ -52,7 +42,6 @@ When grizzle behaves wrongly or a limit blocks a correct model, triage it as AGE
 
 - `snapshot.json`, `manifest.json`, `served/<login>.json`, `openapi/<login>.json`, `meta.json`: generate writes them;
   restore them from git.
-- An applied migration: put new steps in a new migration.
 - Transaction control (`BEGIN`, `COMMIT`, `ROLLBACK`, `END`, `ABORT`, `PREPARE TRANSACTION`). `SAVEPOINT` and
   `ROLLBACK TO` are allowed.
 - The drafted violation checks (a closed rule's in Setup, a query rule's in Validate), a closed constant's hex
@@ -72,11 +61,6 @@ When grizzle behaves wrongly or a limit blocks a correct model, triage it as AGE
   query; anything else is `LevelRefused`.
 - grizzle mints no ids: no `pg.serial` or `pg.uuidv7`. Key a relation by its fact's natural key, a content SHA-256, or
   an outside system's id under a contract naming that system.
-- grizzle never guesses a rename and drops nothing undeclared.
-- Roster handles are appended, never reordered: a code never changes meaning. A dropped handle leaves a hole; change or
-  delete the rows holding it in a data step first. Ids moved to another roster are converted at a placeholder by what
-  they mean, never by a cast.
-- A schema renamed in code is a new, empty schema.
 - generate prints why a role runs SERIALIZABLE. Clear a condition by changing the schema or the workload; there is no
   flag.
 - A role that only inserts lists its entries as `insert`, not `write`. A role inserting rows that reference content
@@ -133,7 +117,7 @@ When grizzle behaves wrongly or a limit blocks a correct model, triage it as AGE
   with ids from `lawsOf(schema)` or `lawsByStatement(schema)`, never from a list of laws you keep.
 - In tests, build failures with grizzle's exported error and reason classes, never a cast or an object literal.
 - Take role, schema and constraint names from `roleNameOf`, `schemaNameOf` and `constraintNamesOf`, never spelled.
-  Drafted SQL names a role as `:"<stem>"` and the database as `:"DBNAME"`; write a data step the same way.
+  Drafted SQL names a role as `:"<stem>"` and the database as `:"DBNAME"`.
   `grizzle names` maps each hidden `__…_<digest>` object.
 - Every transaction runs SERIALIZABLE, the database's default. A direct SQL writer runs
   `BEGIN ISOLATION LEVEL SERIALIZABLE`, `SET ROLE` to `roleNameOf(role, connection)`, sets claims with
