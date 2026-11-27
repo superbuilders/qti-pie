@@ -837,11 +837,11 @@ const roundingFigures = check("Rounding_figures", RoundingModeFigures, (m) =>
       Num.within(Text.octetLength(m.figures), 0, matchedTextBytes),
       () =>
         Logic.cond(
-          m.or(
+          m.or([
             m.not(Text.matches(m.figures, integerForm)),
             m.and(
-              ...roundingModes.map((mode) =>
-                m.or(
+              roundingModes.map((mode) =>
+                m.or([
                   m.ne(m.mode, mode),
                   m.ge(
                     Logic.when(
@@ -851,10 +851,10 @@ const roundingFigures = check("Rounding_figures", RoundingModeFigures, (m) =>
                     ),
                     leastFigures[mode],
                   ),
-                ),
+                ]),
               ),
             ),
-          ),
+          ]),
           matched,
           unmatched,
         ),
@@ -882,17 +882,17 @@ const toleranceFirst = contained(
  * One check states both, since a relation's checks are named apart.
  */
 const toleranceValue = check("Equal_tolerance", ToleranceToken, (x) =>
-  x.and(
+  x.and([
     x.lt(x.at, 2n),
     x.eq(
       Logic.when(
         Num.within(Text.octetLength(x.token), 0, matchedTextBytes),
         () =>
           Logic.cond(
-            x.or(
+            x.or([
               x.not(Text.matches(x.token, doublePattern)),
               Text.matches(x.token, positivePattern),
-            ),
+            ]),
             matched,
             unmatched,
           ),
@@ -900,7 +900,7 @@ const toleranceValue = check("Equal_tolerance", ToleranceToken, (x) =>
       ),
       true,
     ),
-  ),
+  ]),
 );
 
 /**
@@ -1222,7 +1222,7 @@ const innerScopes = select(ScopeNode, (s) => s.ne(s.kind, "m:mtd"));
  * The scope rows below an `m:maction`, each of which copies that action's selection.
  */
 const actionChildren = select(ScopeNode, (s) =>
-  s.and(s.ne(s.kind, "m:mtd"), s.eq(s.parentKind, "m:maction")),
+  s.and([s.ne(s.kind, "m:mtd"), s.eq(s.parentKind, "m:maction")]),
 );
 
 /**
@@ -1230,7 +1230,7 @@ const actionChildren = select(ScopeNode, (s) =>
  * {@link MathAlignGroup} row.
  */
 const openGroups = select(ScopeNode, (s) =>
-  s.and(s.eq(s.kind, "m:maligngroup"), s.eq(s.state, "open")),
+  s.and([s.eq(s.kind, "m:maligngroup"), s.eq(s.state, "open")]),
 );
 
 /**
@@ -1238,7 +1238,7 @@ const openGroups = select(ScopeNode, (s) =>
  * {@link CellLeaf} row.
  */
 const leafScopes = select(ScopeNode, (s) =>
-  s.and(s.eq(s.elementChildren, 0n), s.ne(s.kind, "m:mtd")),
+  s.and([s.eq(s.elementChildren, 0n), s.ne(s.kind, "m:mtd")]),
 );
 
 /**
@@ -1557,7 +1557,7 @@ const HeadQualifierPair = derived(
  * `unknown` for a kind whose attribute must spell one.
  */
 const resultTyped = select(PlacedExpressionNode, (e) =>
-  e.or(e.not(e.in(e.kind, attributeTypedKinds)), e.ne(e.baseType, "unknown")),
+  e.or([e.not(e.in(e.kind, attributeTypedKinds)), e.ne(e.baseType, "unknown")]),
 );
 
 /**
@@ -1570,7 +1570,7 @@ const baseValues = select(PlacedExpressionNode, (e) => e.eq(e.kind, "qti-base-va
  * value of an `unknown` base has none, since its text has no type to be read in.
  */
 const typedBaseValues = select(PlacedExpressionNode, (e) =>
-  e.and(e.eq(e.kind, "qti-base-value"), e.ne(e.baseType, "unknown")),
+  e.and([e.eq(e.kind, "qti-base-value"), e.ne(e.baseType, "unknown")]),
 );
 
 /**
@@ -1608,10 +1608,10 @@ const expressionLawsByName = {
     ),
     // At most its greatest: no operand past it.
     check("Arity", ExpressionOperand, (o) =>
-      o.or(
+      o.or([
         o.not(OperatorMax.has(o.operatorKind)),
         o.le(o.rank, OperatorMax.at("max", o.operatorKind)),
-      ),
+      ]),
     ),
     // A math operator's name fixes its count (spec reading 242): two sub-expressions for atan2,
     // one for every other name.
@@ -1625,18 +1625,18 @@ const expressionLawsByName = {
       ),
     ),
     check("Arity", MathOperand, (o) =>
-      o.or(o.le(o.rank, 1n), o.and(o.in(o.name, binaryMathOperators), o.le(o.rank, 2n))),
+      o.or([o.le(o.rank, 1n), o.and([o.in(o.name, binaryMathOperators), o.le(o.rank, 2n)])]),
     ),
   ]),
   "Condition type": declared("Condition type", [
     check("Condition_type", PlacedExpressionNode, (e) =>
-      e.or(
+      e.or([
         e.not(e.in(e.parentKind, conditionKindHandles)),
-        e.and(
+        e.and([
           e.in(e.baseType, ["boolean", ...silentBases]),
           e.in(e.cardinality, ["single", "unknown"]),
-        ),
-      ),
+        ]),
+      ]),
     ),
   ]),
   "E1 derived": declared("E1 derived", [
@@ -1669,48 +1669,48 @@ const expressionLawsByName = {
       on(ResultCardinality, "kind", "cardinality"),
     ),
     check("E1_derived", ExpressionNode, (e) =>
-      e.or(
+      e.or([
         e.in(e.parentKind, ruleKindHandles),
         e.in(e.parentKind, expressionKinds),
         e.eq(e.language, "none"),
-      ),
+      ]),
     ),
     // The result type each dependent typing derives from its operands, operand by operand: a
     // numeric aggregate is unknown where an operand is, integer only where every operand is
     // integer or any; a container's, an Index's or a Random's base is each operand's that is not
     // any, else unknown; a Delete's base and cardinality are its later operands' the same way.
     check("E1_derived", OperandOf, (o) =>
-      o.and(
-        o.or(
+      o.and([
+        o.or([
           o.not(o.in(o.operatorKind, numericKinds)),
-          o.and(
-            o.or(o.ne(o.baseType, "unknown"), o.eq(o.operatorBase, "unknown")),
-            o.or(o.ne(o.operatorBase, "integer"), o.in(o.baseType, ["integer", "any"])),
-          ),
-        ),
-        o.or(
+          o.and([
+            o.or([o.ne(o.baseType, "unknown"), o.eq(o.operatorBase, "unknown")]),
+            o.or([o.ne(o.operatorBase, "integer"), o.in(o.baseType, ["integer", "any"])]),
+          ]),
+        ]),
+        o.or([
           o.not(o.in(o.operatorKind, baseTypedKinds)),
           o.eq(o.baseType, "any"),
           o.eq(o.operatorBase, o.baseType),
           o.eq(o.operatorBase, "unknown"),
-        ),
-        o.or(
+        ]),
+        o.or([
           o.not(o.in(o.operatorKind, secondKinds)),
           o.le(o.rank, 1n),
-          o.and(
-            o.or(
+          o.and([
+            o.or([
               o.eq(o.baseType, "any"),
               o.eq(o.operatorBase, o.baseType),
               o.eq(o.operatorBase, "unknown"),
-            ),
-            o.or(
+            ]),
+            o.or([
               o.eq(o.cardinality, "unknown"),
               o.eq(o.operatorCardinality, o.cardinality),
               o.eq(o.operatorCardinality, "unknown"),
-            ),
-          ),
-        ),
-      ),
+            ]),
+          ]),
+        ]),
+      ]),
     ),
     // A numeric aggregate that is unknown has an unknown operand, and one that is integer an
     // integer operand; one whose every operand is integer or any, one of them integer, is integer.
@@ -1720,7 +1720,7 @@ const expressionLawsByName = {
     contained(
       on(
         select(PlacedExpressionNode, (e) =>
-          e.and(e.in(e.kind, numericKinds), e.eq(e.baseType, "unknown")),
+          e.and([e.in(e.kind, numericKinds), e.eq(e.baseType, "unknown")]),
         ),
         "package",
         "assembly",
@@ -1740,7 +1740,7 @@ const expressionLawsByName = {
     contained(
       on(
         select(PlacedExpressionNode, (e) =>
-          e.and(e.in(e.kind, numericKinds), e.eq(e.baseType, "integer")),
+          e.and([e.in(e.kind, numericKinds), e.eq(e.baseType, "integer")]),
         ),
         "package",
         "assembly",
@@ -1763,7 +1763,7 @@ const expressionLawsByName = {
     contained(
       on(
         select(PlacedExpressionNode, (e) =>
-          e.and(e.in(e.kind, baseTypedKinds), e.ne(e.baseType, "any")),
+          e.and([e.in(e.kind, baseTypedKinds), e.ne(e.baseType, "any")]),
         ),
         "package",
         "assembly",
@@ -1783,7 +1783,7 @@ const expressionLawsByName = {
     contained(
       on(
         select(PlacedExpressionNode, (e) =>
-          e.and(e.in(e.kind, baseTypedKinds), e.eq(e.baseType, "unknown")),
+          e.and([e.in(e.kind, baseTypedKinds), e.eq(e.baseType, "unknown")]),
         ),
         "package",
         "assembly",
@@ -1798,7 +1798,7 @@ const expressionLawsByName = {
     contained(
       on(
         select(PlacedExpressionNode, (e) =>
-          e.and(e.in(e.kind, secondKinds), e.ne(e.baseType, "any")),
+          e.and([e.in(e.kind, secondKinds), e.ne(e.baseType, "any")]),
         ),
         "package",
         "assembly",
@@ -1807,7 +1807,7 @@ const expressionLawsByName = {
         "start",
       ),
       on(
-        select(OperandOf, (o) => o.and(o.gt(o.rank, 1n), o.ne(o.baseType, "any"))),
+        select(OperandOf, (o) => o.and([o.gt(o.rank, 1n), o.ne(o.baseType, "any")])),
         "package",
         "assembly",
         "instance",
@@ -1818,7 +1818,7 @@ const expressionLawsByName = {
     contained(
       on(
         select(PlacedExpressionNode, (e) =>
-          e.and(e.in(e.kind, secondKinds), e.eq(e.baseType, "unknown")),
+          e.and([e.in(e.kind, secondKinds), e.eq(e.baseType, "unknown")]),
         ),
         "package",
         "assembly",
@@ -1831,7 +1831,7 @@ const expressionLawsByName = {
     contained(
       on(
         select(PlacedExpressionNode, (e) =>
-          e.and(e.in(e.kind, secondKinds), e.ne(e.cardinality, "unknown")),
+          e.and([e.in(e.kind, secondKinds), e.ne(e.cardinality, "unknown")]),
         ),
         "package",
         "assembly",
@@ -1840,7 +1840,7 @@ const expressionLawsByName = {
         "start",
       ),
       on(
-        select(OperandOf, (o) => o.and(o.gt(o.rank, 1n), o.ne(o.cardinality, "unknown"))),
+        select(OperandOf, (o) => o.and([o.gt(o.rank, 1n), o.ne(o.cardinality, "unknown")])),
         "package",
         "assembly",
         "instance",
@@ -1862,7 +1862,7 @@ const expressionLawsByName = {
     contained(
       on(
         select(ProcessingNode, (p) =>
-          p.and(p.not(p.in(p.kind, rootKinds)), p.in(p.parentKind, ruleKindHandles)),
+          p.and([p.not(p.in(p.kind, rootKinds)), p.in(p.parentKind, ruleKindHandles)]),
         ),
         "package",
         "path",
@@ -1873,7 +1873,7 @@ const expressionLawsByName = {
     ),
     contained(
       on(
-        select(MathRankNode, (m) => m.and(m.ne(m.kind, "m:math"), m.ne(m.start, m.parent))),
+        select(MathRankNode, (m) => m.and([m.ne(m.kind, "m:math"), m.ne(m.start, m.parent)])),
         "package",
         "path",
         "parent",
@@ -1881,11 +1881,11 @@ const expressionLawsByName = {
       on(MathRank, "package", "path", "start"),
     ),
     check("E1_derived", MathRankStep, (m) =>
-      m.or(m.eq(m.kind, "m:math"), m.eq(m.start, m.parent), m.lt(m.rank, m.parentRank)),
+      m.or([m.eq(m.kind, "m:math"), m.eq(m.start, m.parent), m.lt(m.rank, m.parentRank)]),
     ),
     contained(
       on(
-        select(PlacedMathRankNode, (m) => m.and(m.ne(m.kind, "m:math"), m.ne(m.start, m.parent))),
+        select(PlacedMathRankNode, (m) => m.and([m.ne(m.kind, "m:math"), m.ne(m.start, m.parent)])),
         "package",
         "assembly",
         "instance",
@@ -1894,7 +1894,7 @@ const expressionLawsByName = {
       on(PlacedMathRank, "package", "assembly", "instance", "start"),
     ),
     check("E1_derived", PlacedMathRankStep, (m) =>
-      m.or(m.eq(m.kind, "m:math"), m.eq(m.start, m.parent), m.lt(m.rank, m.parentRank)),
+      m.or([m.eq(m.kind, "m:math"), m.eq(m.start, m.parent), m.lt(m.rank, m.parentRank)]),
     ),
     contained(
       on(innerScopes, "package", "path", "parent", "cell", "received", "inherited"),
@@ -1905,45 +1905,45 @@ const expressionLawsByName = {
       on(MathAction, "package", "path", "start", "selection"),
     ),
     check("E1_derived", ScopeNode, (s) =>
-      s.and(
-        s.or(
-          s.and(s.eq(s.kind, "m:mtd"), s.eq(s.cell, s.start), s.eq(s.state, "open")),
-          s.and(
+      s.and([
+        s.or([
+          s.and([s.eq(s.kind, "m:mtd"), s.eq(s.cell, s.start), s.eq(s.state, "open")]),
+          s.and([
             s.ne(s.kind, "m:mtd"),
             s.ne(s.cell, s.start),
-            s.or(s.eq(s.parentKind, "m:maction"), s.eq(s.chosen, 0n)),
-            s.or(
-              s.and(
+            s.or([s.eq(s.parentKind, "m:maction"), s.eq(s.chosen, 0n)]),
+            s.or([
+              s.and([
                 s.eq(s.parentKind, "m:maction"),
                 s.ne(s.elements, s.chosen),
                 s.eq(s.state, "unjudged"),
-              ),
-              s.and(
-                s.or(s.ne(s.parentKind, "m:maction"), s.eq(s.elements, s.chosen)),
+              ]),
+              s.and([
+                s.or([s.ne(s.parentKind, "m:maction"), s.eq(s.elements, s.chosen)]),
                 s.eq(s.state, s.received),
-              ),
-            ),
-          ),
-        ),
-        s.or(
-          s.and(s.eq(s.state, "unjudged"), s.eq(s.passes, "unjudged")),
-          s.and(s.eq(s.state, "closed"), s.eq(s.passes, "closed")),
-          s.and(
+              ]),
+            ]),
+          ]),
+        ]),
+        s.or([
+          s.and([s.eq(s.state, "unjudged"), s.eq(s.passes, "unjudged")]),
+          s.and([s.eq(s.state, "closed"), s.eq(s.passes, "closed")]),
+          s.and([
             s.eq(s.state, "open"),
             s.eq(s.passes, "open"),
-            s.or(
+            s.or([
               s.in(s.kind, letKinds),
-              s.and(s.in(s.kind, directedKinds), s.eq(s.own, s.inherited)),
-            ),
-          ),
-          s.and(
+              s.and([s.in(s.kind, directedKinds), s.eq(s.own, s.inherited)]),
+            ]),
+          ]),
+          s.and([
             s.eq(s.state, "open"),
             s.eq(s.passes, "closed"),
             s.not(s.in(s.kind, letKinds)),
-            s.or(s.not(s.in(s.kind, directedKinds)), s.ne(s.own, s.inherited)),
-          ),
-        ),
-      ),
+            s.or([s.not(s.in(s.kind, directedKinds)), s.ne(s.own, s.inherited)]),
+          ]),
+        ]),
+      ]),
     ),
     contained(
       on(MathAlignGroup, "package", "path", "start"),
@@ -1956,28 +1956,28 @@ const expressionLawsByName = {
     contained(on(CellLeaf, "package", "path", "start"), on(leafScopes, "package", "path", "start")),
     contained(on(leafScopes, "package", "path", "start"), on(CellLeaf, "package", "path", "start")),
     check("E1_derived", ProcessingNode, (p) =>
-      p.or(
+      p.or([
         ...rootLanguages.map(([kind, language]) =>
-          p.and(p.eq(p.kind, kind), p.eq(p.language, language)),
+          p.and([p.eq(p.kind, kind), p.eq(p.language, language)]),
         ),
-        p.and(p.not(p.in(p.kind, rootKinds)), p.in(p.parentKind, ruleKindHandles)),
-        p.and(
+        p.and([p.not(p.in(p.kind, rootKinds)), p.in(p.parentKind, ruleKindHandles)]),
+        p.and([
           p.not(p.in(p.kind, rootKinds)),
           p.not(p.in(p.parentKind, ruleKindHandles)),
           p.eq(p.language, "none"),
-        ),
-      ),
+        ]),
+      ]),
     ),
   ]),
   "Equal tolerance": declared("Equal tolerance", [toleranceFirst, toleranceValue]),
   "MathML align first": declared("MathML align first", [
     check("MathML_align_first", CellLeafNode, (l) =>
-      l.or(l.ne(l.at, 0n), l.eq(l.groups, 0n), l.eq(l.kind, "m:maligngroup")),
+      l.or([l.ne(l.at, 0n), l.eq(l.groups, 0n), l.eq(l.kind, "m:maligngroup")]),
     ),
   ]),
   "MathML align placement": declared("MathML align placement", [
     check("MathML_align_placement", ScopeNode, (s) =>
-      s.or(s.ne(s.kind, "m:maligngroup"), s.ne(s.state, "closed")),
+      s.or([s.ne(s.kind, "m:maligngroup"), s.ne(s.state, "closed")]),
     ),
   ]),
   "MathML arity": declared("MathML arity", [
@@ -2000,11 +2000,11 @@ const expressionLawsByName = {
   ]),
   "MathML maction selection": declared("MathML maction selection", [
     check("MathML_maction_selection", MathActionNode, (m) =>
-      m.and(
+      m.and([
         m.gt(m.elementChildren, 0n),
         m.ge(m.selection, 1n),
         m.le(m.selection, m.elementChildren),
-      ),
+      ]),
     ),
   ]),
   "MathML share cycle": declared("MathML share cycle", [
@@ -2017,22 +2017,22 @@ const expressionLawsByName = {
   ]),
   "Operand fit": declared("Operand fit", [
     check("Operand_fit", OperandOf, (o) =>
-      o.and(
+      o.and([
         o.eq(Bits.subset(o.baseTypeBit, OperandBase.row(o.operatorKind)), true),
-        o.or(
+        o.or([
           o.ne(o.rank, 1n),
           o.eq(Bits.subset(o.cardinalityBit, LeadCardinality.row(o.operatorKind)), true),
-        ),
-        o.or(
+        ]),
+        o.or([
           o.le(o.rank, 1n),
           o.eq(Bits.subset(o.cardinalityBit, TailCardinality.row(o.operatorKind)), true),
-        ),
-      ),
+        ]),
+      ]),
     ),
   ]),
   "Outcome only": declared("Outcome only", [
     check("Outcome_only", ExpressionNode, (e) =>
-      e.or(e.not(e.in(e.kind, outcomeOnlyKinds)), e.eq(e.language, "outcome")),
+      e.or([e.not(e.in(e.kind, outcomeOnlyKinds)), e.eq(e.language, "outcome")]),
     ),
   ]),
   "Rounding figures": declared("Rounding figures", [roundingFigures]),

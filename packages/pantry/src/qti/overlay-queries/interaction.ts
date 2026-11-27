@@ -678,7 +678,7 @@ const defaultedMost = defaultedValues("max");
  * @returns The predicate.
  */
 const hasDefault = (b: RowScalars<typeof CountBoundNode>, defaulted: typeof defaultedLeast) =>
-  b.or(...defaulted.map(({ kinds }) => b.in(b.kind, kinds)));
+  b.or(defaulted.map(({ kinds }) => b.in(b.kind, kinds)));
 
 /**
  * State "Choice bounds" over a least count where the law reads it alone (reading 18): a counted
@@ -688,12 +688,12 @@ const hasDefault = (b: RowScalars<typeof CountBoundNode>, defaulted: typeof defa
  * @returns The predicate.
  */
 const leastBounds = (l: RowScalars<typeof LeastChoiceBound>) =>
-  l.or(
+  l.or([
     l.ne(ChoiceBound.at("zero", l.kind), "counted"),
     l.eq(l.minWritten, false),
     l.not(l.in(l.kind, choiceCountKinds)),
     l.le(l.leastValue, Type.base(l.choices)),
-  );
+  ]);
 
 /**
  * State "Choice bounds" over a most count where the law reads it alone (reading 18): a counted
@@ -703,12 +703,12 @@ const leastBounds = (l: RowScalars<typeof LeastChoiceBound>) =>
  * @returns The predicate.
  */
 const mostBounds = (m: RowScalars<typeof MostChoiceBound>) =>
-  m.or(
+  m.or([
     m.ne(ChoiceBound.at("zero", m.kind), "counted"),
     m.eq(m.minWritten, false),
     m.not(m.in(m.kind, choiceCountKinds)),
     m.le(m.mostValue, Type.base(m.choices)),
-  );
+  ]);
 
 /**
  * State "Choice bounds" over a bound both of whose counts have a value, as the oracle reads
@@ -726,16 +726,16 @@ const mostBounds = (m: RowScalars<typeof MostChoiceBound>) =>
  * @returns The predicate.
  */
 const rangeBounds = (r: RowScalars<typeof BoundRange>) =>
-  r.or(
-    r.and(
+  r.or([
+    r.and([
       r.eq(ChoiceBound.at("zero", r.kind), "unbounded"),
-      r.or(r.eq(r.mostValue, 0n), r.le(r.leastValue, r.mostValue)),
-    ),
-    r.and(
+      r.or([r.eq(r.mostValue, 0n), r.le(r.leastValue, r.mostValue)]),
+    ]),
+    r.and([
       r.eq(ChoiceBound.at("zero", r.kind), "counted"),
-      r.or(r.eq(r.minWritten, false), r.le(r.leastValue, r.mostValue)),
-    ),
-  );
+      r.or([r.eq(r.minWritten, false), r.le(r.leastValue, r.mostValue)]),
+    ]),
+  ]);
 
 /**
  * State the default-hotspot law of each `LastWhere` rule over `shape` (reading 80): a hotspot of
@@ -748,15 +748,15 @@ const rangeBounds = (r: RowScalars<typeof BoundRange>) =>
  */
 const lastWhere = (h: RowScalars<typeof HotspotNode>) =>
   h.and(
-    ...lastWhereRules
+    lastWhereRules
       .filter(({ attribute }) => attribute === "shape")
       .map(({ kind, parents, value }) =>
-        h.or(
+        h.or([
           h.ne(h.kind, kind),
           h.not(h.in(h.parentKind, parents)),
           h.ne(h.area, value),
           h.eq(h.elements, h.parentElementChildren),
-        ),
+        ]),
       ),
   );
 
@@ -859,7 +859,7 @@ export const PatternText = derived(
 export const interactionOverlayLawsByName = {
   "Aria value range": declared("Aria value range", [
     check("Aria_value_range", AriaBounds, (r) =>
-      r.or(
+      r.or([
         r.not(Text.matches(r.min, decimalText)),
         r.not(Text.matches(r.max, decimalText)),
         r.gt(Text.octetLength(r.min), parsedDecimalBytes),
@@ -886,7 +886,7 @@ export const interactionOverlayLawsByName = {
             0n,
           ),
         ),
-      ),
+      ]),
     ),
   ]),
   "Binding cardinality": declared("Binding cardinality", [
@@ -900,25 +900,25 @@ export const interactionOverlayLawsByName = {
     // having no base type, is not: its whole value is judged by its cardinality alone, and a
     // typed variable's base type by its declaration's.
     check("BindingFit", BindingCardinalityNode, (r) =>
-      r.or(r.ne(r.attribute, "string-identifier"), r.ne(r.cardinality, "record")),
+      r.or([r.ne(r.attribute, "string-identifier"), r.ne(r.cardinality, "record")]),
     ),
     check("BindingFit", BindingBaseTypeNode, (r) =>
-      r.or(r.ne(r.attribute, "string-identifier"), r.eq(r.baseType, "string")),
+      r.or([r.ne(r.attribute, "string-identifier"), r.eq(r.baseType, "string")]),
     ),
     check("BindingFit", PlacedBindingCardinalityNode, (r) =>
-      r.or(r.ne(r.attribute, "string-identifier"), r.ne(r.cardinality, "record")),
+      r.or([r.ne(r.attribute, "string-identifier"), r.ne(r.cardinality, "record")]),
     ),
     check("BindingFit", PlacedBindingBaseTypeNode, (r) =>
-      r.or(r.ne(r.attribute, "string-identifier"), r.eq(r.baseType, "string")),
+      r.or([r.ne(r.attribute, "string-identifier"), r.eq(r.baseType, "string")]),
     ),
     contained(
       on(
         select(BindingBaseTypeNode, (r) =>
-          r.and(
+          r.and([
             r.eq(r.attribute, "response-identifier"),
             r.ne(r.cardinality, "record"),
             r.not(r.in(r.kind, anyTypeKinds)),
-          ),
+          ]),
         ),
         "baseType",
         "cardinality",
@@ -929,11 +929,11 @@ export const interactionOverlayLawsByName = {
     contained(
       on(
         select(PlacedBindingBaseTypeNode, (r) =>
-          r.and(
+          r.and([
             r.eq(r.attribute, "response-identifier"),
             r.ne(r.cardinality, "record"),
             r.not(r.in(r.kind, anyTypeKinds)),
-          ),
+          ]),
         ),
         "baseType",
         "cardinality",
@@ -951,10 +951,10 @@ export const interactionOverlayLawsByName = {
     check("E1_derived", InteractionNode, (i) => i.in(i.kind, interactionKinds)),
     check("E1_derived", ChoiceNode, (c) => c.in(c.kind, choiceKinds)),
     check("E1_derived", HottextNode, (h) =>
-      h.or(
-        h.and(h.eq(h.nearest, 0n), h.eq(h.nearestKind, "document")),
-        h.and(h.ne(h.nearest, 0n), h.in(h.nearestKind, interactionKinds)),
-      ),
+      h.or([
+        h.and([h.eq(h.nearest, 0n), h.eq(h.nearestKind, "document")]),
+        h.and([h.ne(h.nearest, 0n), h.in(h.nearestKind, interactionKinds)]),
+      ]),
     ),
     contained(
       on(
@@ -975,15 +975,15 @@ export const interactionOverlayLawsByName = {
       on(CountBound, "package", "path", "start"),
     ),
     check("E1_derived", CountBoundNode, (b) =>
-      b.and(
+      b.and([
         b.eq(b.minName, ChoiceBound.at("min", b.kind)),
         b.eq(b.maxName, ChoiceBound.at("max", b.kind)),
-      ),
+      ]),
     ),
     contained(
       on(
         select(CountBoundNode, (b) =>
-          b.and(b.eq(b.minWritten, false), hasDefault(b, defaultedLeast)),
+          b.and([b.eq(b.minWritten, false), hasDefault(b, defaultedLeast)]),
         ),
         "package",
         "path",
@@ -1003,17 +1003,17 @@ export const interactionOverlayLawsByName = {
       ),
     ),
     check("E1_derived", LeastCountNode, (l) =>
-      l.or(
+      l.or([
         l.eq(l.minWritten, true),
         ...defaultedLeast.map(({ kinds, value }) =>
-          l.and(l.in(l.kind, kinds), l.eq(l.least, value)),
+          l.and([l.in(l.kind, kinds), l.eq(l.least, value)]),
         ),
-      ),
+      ]),
     ),
     contained(
       on(
         select(CountBoundNode, (b) =>
-          b.and(b.eq(b.maxWritten, false), hasDefault(b, defaultedMost)),
+          b.and([b.eq(b.maxWritten, false), hasDefault(b, defaultedMost)]),
         ),
         "package",
         "path",
@@ -1033,19 +1033,21 @@ export const interactionOverlayLawsByName = {
       ),
     ),
     check("E1_derived", MostCountNode, (m) =>
-      m.or(
+      m.or([
         m.eq(m.maxWritten, true),
-        ...defaultedMost.map(({ kinds, value }) => m.and(m.in(m.kind, kinds), m.eq(m.most, value))),
-      ),
+        ...defaultedMost.map(({ kinds, value }) =>
+          m.and([m.in(m.kind, kinds), m.eq(m.most, value)]),
+        ),
+      ]),
     ),
   ]),
   "Graphic gap match default hotspot": declared("Graphic gap match default hotspot", [
     check("Graphic_gap_match_default_hotspot", HotspotNode, (h) =>
-      h.or(
+      h.or([
         h.ne(h.kind, "qti-associable-hotspot"),
         h.ne(h.parentKind, graphicGapMatch),
         h.ne(h.area, defaultArea),
-      ),
+      ]),
     ),
   ]),
   "Key text bound": declared("Key text bound", [
@@ -1053,27 +1055,27 @@ export const interactionOverlayLawsByName = {
       t.le(Text.octetLength(t.text), patternTextBytes),
     ),
     check("Key_text_bound", AriaBounds, (r) =>
-      r.and(
-        r.or(
+      r.and([
+        r.or([
           r.not(Text.matches(r.min, decimalText)),
           r.le(Text.octetLength(r.min), parsedDecimalBytes),
-        ),
-        r.or(
+        ]),
+        r.or([
           r.not(Text.matches(r.max, decimalText)),
           r.le(Text.octetLength(r.max), parsedDecimalBytes),
-        ),
-      ),
+        ]),
+      ]),
     ),
   ]),
   "Max strings required": declared("Max strings required", [
     contained(
       on(
         select(BindingCardinalityNode, (r) =>
-          r.and(
+          r.and([
             r.eq(r.attribute, "response-identifier"),
             r.eq(r.kind, extendedTextKind),
             r.in(r.cardinality, ["multiple", "ordered"]),
-          ),
+          ]),
         ),
         "package",
         "path",
@@ -1089,11 +1091,11 @@ export const interactionOverlayLawsByName = {
     contained(
       on(
         select(PlacedBindingCardinalityNode, (r) =>
-          r.and(
+          r.and([
             r.eq(r.attribute, "response-identifier"),
             r.eq(r.kind, extendedTextKind),
             r.in(r.cardinality, ["multiple", "ordered"]),
-          ),
+          ]),
         ),
         "package",
         "path",
@@ -1135,7 +1137,7 @@ export const interactionOverlayLawsByName = {
   ]),
   "PCI module source": declared("PCI module source", [
     check("PCI_module_source", InteractionNode, (i) =>
-      i.or(i.ne(i.kind, pciKind), i.gt(i.moduleForms, 0n)),
+      i.or([i.ne(i.kind, pciKind), i.gt(i.moduleForms, 0n)]),
     ),
   ]),
   "Pattern language": declared("Pattern language", [
@@ -1145,11 +1147,11 @@ export const interactionOverlayLawsByName = {
     contained(
       on(
         select(BindingCardinalityNode, (r) =>
-          r.and(
+          r.and([
             r.eq(r.attribute, "response-identifier"),
             r.eq(r.cardinality, "record"),
             r.not(r.in(r.kind, anyTypeKinds)),
-          ),
+          ]),
         ),
         "kind",
       ),
@@ -1158,11 +1160,11 @@ export const interactionOverlayLawsByName = {
     contained(
       on(
         select(PlacedBindingCardinalityNode, (r) =>
-          r.and(
+          r.and([
             r.eq(r.attribute, "response-identifier"),
             r.eq(r.cardinality, "record"),
             r.not(r.in(r.kind, anyTypeKinds)),
-          ),
+          ]),
         ),
         "kind",
       ),

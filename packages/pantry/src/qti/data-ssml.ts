@@ -162,23 +162,23 @@ export const dataSsmlLawsByName = {
     ),
     check("Data_SSML", DataSsmlMember, (m) => m.in(m.member, memberNames)),
     check("Data_SSML", DataSsmlProperty, (p) =>
-      p.and(
+      p.and([
         p.or(
-          ...listedProperties.map(({ member, name }) =>
-            p.and(p.eq(p.memberName, member), p.eq(p.name, name)),
+          listedProperties.map(({ member, name }) =>
+            p.and([p.eq(p.memberName, member), p.eq(p.name, name)]),
           ),
         ),
         ...enumeratedProperties.map(({ member, name, values }) =>
-          p.or(p.ne(p.memberName, member), p.ne(p.name, name), p.in(p.value, values)),
+          p.or([p.ne(p.memberName, member), p.ne(p.name, name), p.in(p.value, values)]),
         ),
         ...normalizedProperties.map(({ member, name }) =>
-          p.or(
+          p.or([
             p.ne(p.memberName, member),
             p.ne(p.name, name),
             Text.matches(p.value, normalizedValue),
-          ),
+          ]),
         ),
-      ),
+      ]),
     ),
   ]),
   "E1 derived": declared("E1 derived", [

@@ -566,14 +566,14 @@ export const OpenElementType = law(
  * document node is a doctype, a comment or an instruction.
  */
 const rootElements = select(Node, (n) =>
-  n.and(n.eq(n.parentKind, "document"), n.not(n.in(n.kind, nonElementKinds))),
+  n.and([n.eq(n.parentKind, "document"), n.not(n.in(n.kind, nonElementKinds))]),
 );
 
 /**
  * The document nodes, one per document at start 0 (N1), read at `(package, path)`: a fixed target,
  * its `start` and `kind` fixed by the selection, so `Node`'s key keys it.
  */
-const documentNodes = select(Node, (n) => n.and(n.eq(n.kind, "document"), n.eq(n.start, 0n)));
+const documentNodes = select(Node, (n) => n.and([n.eq(n.kind, "document"), n.eq(n.start, 0n)]));
 
 /**
  * Every statement over the document layer's character data, documents, namespaces and foreign
@@ -657,12 +657,12 @@ export const chardataLawsByName = {
       ),
       on(
         select(Node, (n) =>
-          n.and(
+          n.and([
             n.eq(n.governor, "document"),
             n.eq(n.kind, "document"),
             n.eq(n.parentKind, "document"),
             n.eq(n.start, 0n),
-          ),
+          ]),
         ),
         "package",
         "path",
@@ -674,14 +674,14 @@ export const chardataLawsByName = {
       ),
     ),
     check("E1_derived", Document, (d) =>
-      d.or(
-        d.and(
+      d.or([
+        d.and([
           d.eq(d.contextNearestKind, "document"),
           d.eq(d.contextNearest, 0n),
           d.eq(d.contextPath, d.path),
-        ),
-        d.and(d.in(d.contextNearestKind, interactionKinds), d.gt(d.targetedBy, 0n)),
-      ),
+        ]),
+        d.and([d.in(d.contextNearestKind, interactionKinds), d.gt(d.targetedBy, 0n)]),
+      ]),
     ),
     contained(
       on(OpenElementType, "package", "path", "start"),
@@ -690,10 +690,10 @@ export const chardataLawsByName = {
     contained(
       on(
         select(Node, (n) =>
-          n.and(
+          n.and([
             n.in(n.kind, openElementClasses),
             n.ne(n.governor, KindGovernor.at("governor", n.kind)),
-          ),
+          ]),
         ),
         "package",
         "path",
@@ -704,7 +704,7 @@ export const chardataLawsByName = {
   ]),
   "Foreign element class": declared("Foreign element class", [
     check("Foreign_element_class", Node, (n) =>
-      n.or(n.ne(n.kind, "no-namespace-element"), n.eq(n.prefix, "")),
+      n.or([n.ne(n.kind, "no-namespace-element"), n.eq(n.prefix, "")]),
     ),
   ]),
   "MathML foreign element": declared("MathML foreign element", [
@@ -753,7 +753,7 @@ export const chardataLawsByName = {
   ]),
   "entityRef arm": declared("entityRef arm", [
     check("entityRef_arm", Node, (n) =>
-      n.or(n.ne(n.kind, "entityRef"), Text.matches(n.chars, entityRefChars)),
+      n.or([n.ne(n.kind, "entityRef"), Text.matches(n.chars, entityRefChars)]),
     ),
   ]),
   "pi arm": declared("pi arm", [
@@ -768,10 +768,12 @@ export const chardataLawsByName = {
     ),
   ]),
   "text arm": declared("text arm", [
-    check("text_arm", Node, (n) => n.or(n.ne(n.kind, "text"), Text.matches(n.chars, textChars))),
+    check("text_arm", Node, (n) => n.or([n.ne(n.kind, "text"), Text.matches(n.chars, textChars)])),
   ]),
   "ws arm": declared("ws arm", [
-    check("ws_arm", Node, (n) => n.or(n.ne(n.kind, "ws"), Text.matches(n.chars, whitespaceChars))),
+    check("ws_arm", Node, (n) =>
+      n.or([n.ne(n.kind, "ws"), Text.matches(n.chars, whitespaceChars)]),
+    ),
   ]),
 } as const;
 

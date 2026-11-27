@@ -1,0 +1,1139 @@
+/**
+ * The test runtime's writes over a learner's sittings, as builders over the delivery level
+ * (`#delivery.ts`), which an application's workload over its own role takes and composes with
+ * `ChangeSet.union` and `ChangeSet.sequence`: what a candidate does to a sitting, exactly
+ * to QTI 3.0.1, written once for every application (edullm's QTI app, metis).
+ *
+ * - `take` { taken }: each sitting the application's decision made (`taken`, its key, its test and
+ *   its decision's seed), its test session with that seed, of which each member's item session "in
+ *   the initial state for all items at the start of the test" (§2.2.1: "In effect") is derived,
+ *   never written (`#ledger/ledger.ts` ItemSession), the rank each member of a shuffling section
+ *   takes in the sitting's order (`ShuffleRank`, §5.98.1) and every member's place in it
+ *   (`MemberPlace`), all in one stratum, so `taken` is read once. Its template processing is the
+ *   TypeScript grade's and render's (`@qti-pie/processing` takeItem), under the seed it draws from
+ *   the sitting's decision seed, and nothing of it is stored. The application binds `taken` to its
+ *   query of what its decision wrote, in the stratum after it, its guard in that query
+ *   (`ChangeSet.sequence(appDecide, take.bind({ taken: appTaken }))`).
+ * - `enterTest` { sittings, entries }: the sitting's next candidate session (§1.5, §2.2.1), its `k`
+ *   the count of the sessions before it, presenting the member its entry names by its item
+ *   document, at the start and on a resumption alike, the application binding `entries` to the
+ *   entries its call makes (`resumedEntries`, where its candidate left it; `namedEntries`, the
+ *   member a call names by its item ref's identifier): in a nonlinear part "the candidate is free
+ *   to navigate to any item in the test at any time" (the overview, from TestPart's
+ *   `navigation-mode`, Table 5.159.4), and in a linear part the delivery level's laws hold it to
+ *   the member order ("Linear in order", "Linear never back") and, in an individual part, to the
+ *   member the candidate is on ("In turn"); a timed sitting's later budget is what its suspended
+ *   session left (`NextBudget`). The start's budget is the application's applied limit, which it
+ *   unions in.
+ * - `presentItem` { sittings, item }: the candidate moves to the member whose item ref is `item`.
+ * - `saveTestItem` { sittings, item, given, …values }: a response given and not submitted, QTI's
+ *   suspended values (§2.2.4). Its values are four lists, one a cardinality, each row a cell
+ *   (`QtiValue`) with its variable and where it stands: `singles` { variable, value }, `multiples`
+ *   { variable, value, count }, each distinct value once, `ordereds` { variable, place, value } and
+ *   `fields` { variable, field, value }, a record's.
+ * - `answerAttempt` { sittings, item, given, next } with `snapshotValues` { …values }: an individual
+ *   part's attempt (Table 7.19.1: one attempt for a non-adaptive item, any number for an item ref
+ *   whose `max-attempts` is 0) with its values, and the member `next` names presented where it
+ *   names one: the rows of an answer and of a skip, which the graded answer write
+ *   (`#ledger/grading/writes.ts` answerGradedOf) writes once its TypeScript grade admitted it.
+ * - `beaconTest` { sittings, now }: the open candidate session's presence beacon at `now`, the
+ *   database's clock (served `clocked(…, { now: "micros" })`), the application's sign that its
+ *   candidate is there: one put of the sitting's presence window, grown or opened (`Presence`),
+ *   which the session's time is charged up to (`#delivery.ts`, H10) and time credit is read from.
+ * - `suspendTest` { sittings }, `endTest` { sittings, endedBy }: the open candidate session
+ *   suspended; the sitting's part ended, by its candidate or the engine's close (`EndedBy`), which
+ *   the graded submit write sequences its grade after (`#ledger/grading/writes.ts` submitGradedOf).
+ *   A pause the candidate makes is `beaconTest`, then `suspendTest`, in one transaction, charged to
+ *   the pause; an application that finds a session abandoned suspends it alone, charged to its last
+ *   sign of presence.
+ *
+ * `sittings` is the relation parameter every builder but the take reads
+ * (`#ledger/sitting-queries.ts` sittingHeading), which the application binds once per program to
+ * its own query of the sittings it may act on, edullm's the authenticated child's, so a sitting it
+ * names nothing of is unreachable, and every rule matches each with its test session. An item is
+ * named by its `qti-assessment-item-ref`'s identifier, resolved through the sitting's test to its
+ * document and item session; a candidate session's `k` is read in
+ * the statement, never passed. A move of a sitting's candidate sessions (entering, presenting,
+ * suspending, ending) whose sitting is not in the state it needs writes nothing and answers
+ * `unchanged`: a second tab, a double start. A response is the delivery level's to judge: one
+ * outside a candidate session, or arriving past its time and the in-flight grace, is refused,
+ * naming "Inside a candidate session" or "Response in time" (`#delivery.ts`), whoever writes it.
+ * Each program reads back what it wrote, and `standing`, each of its sittings' standing after it
+ * (`#ledger/sitting-queries.ts` sittingStandingOf), so a caller maps an `unchanged` outcome in the
+ * call's own transaction.
+ *
+ * Why builders over the delivery level, not a role's: grizzle checks a write against its role
+ * (WritableCheck), and that check defers over a role type parameter, so a helper generic over the
+ * application's role does not typecheck, and a write-permission token threaded through it was
+ * rejected as a second, weaker statement of the role's grants. A ChangeSet over the level below
+ * every application's role is one any of them takes; an application's own facts (its decision, its
+ * applied limit, its bookmarks) union in from its own level. A level's rule reads no level above
+ * it, so an application's guard enters these statements through the relation parameters it binds
+ * (`ChangeSet.bind`), its query run inside each statement with no read before it.
+ *
+ * Instants are microseconds on the database's clock, which stamps every row these programs write;
+ * `given` is the browser's reading, recorded beside a response, never ordered by and never
+ * admitting one: what arrives by a timed session's deadline and the in-flight grace, by the
+ * database's stamp, is admitted, the latest save winning.
+ */
+import { ChangeSet, Fn, Logic, Num, pg, query, Range, Type, v } from "@bjornpagen/grizzle";
+import { presenceGraceMicros } from "#ledger/delivery.ts";
+import type { deliveryOf } from "#ledger/delivery.ts";
+import { orderingRank } from "#ledger/ordering.ts";
+import { SnapshotKind } from "#ledger/ledger.ts";
+import {
+  shownMemberOf,
+  sittingHeading,
+  sittingStandingOf,
+  takenHeading,
+} from "#ledger/sitting-queries.ts";
+import { BrowserReading, Moment, momentKey, Reading } from "#ledger/sittings.ts";
+
+/**
+ * The relations the test runtime's programs write of a sitting beside its item sessions, by name
+ * and by the mode a role writes each by: its test session, its moments, candidate sessions,
+ * suspensions, budgets, presentations and end, a snapshot's given reading, the close's
+ * `DefaultSubmission` of a presented member with no save, and its take's ranks of a shuffling
+ * section's members, each closed, so a role's insert list names it. A save is its snapshot alone,
+ * of kind `save` (the ledger's `sessionWrites`).
+ */
+export const sittingWrites = {
+  insert: [
+    "TestSession",
+    "TestMoment",
+    "TestVisit",
+    "TestSuspension",
+    "TestBudget",
+    "TestPresented",
+    "TestEnd",
+    "SnapshotGiven",
+    "DefaultSubmission",
+    "SubmittedSave",
+    "GradedOn",
+    "GradedFirst",
+    "ShuffleRank",
+    "MemberPlace",
+  ],
+  write: [],
+} as const;
+
+/**
+ * The relation the presence beacon puts, by name and by the mode a role writes it by: `Presence`,
+ * the ledger's one open relation, whose window a beacon's put displaces (`beaconTest`), so a role's
+ * write list names it.
+ */
+export const presenceWrites = { insert: [], write: ["Presence"] } as const;
+
+/**
+ * The delivery level the builders write over.
+ */
+export type DeliveryLevel = ReturnType<typeof deliveryOf>;
+
+/**
+ * The test runtime's builders over a delivery level.
+ *
+ * @param delivery The delivery level, the installation's composition of qti-pie's levels, whose
+ *   laws judge every response these programs write (`#delivery.ts`).
+ * @returns The queries and ChangeSets of a sitting.
+ */
+export const sittingProgramsOf = (delivery: DeliveryLevel) => {
+  const f = delivery.relations;
+  const ItemRef = f.Named.fields.identifier;
+
+  /**
+   * Each sitting's open candidate session: its visit with no suspension, the sitting not ended.
+   */
+  const openVisit = query(delivery).rule((r) => {
+    const sittings = r.relation("sittings", sittingHeading);
+    const { child, stage } = v(sittings, "openSitting");
+    const { k } = v(f.TestVisit, "openVisit");
+
+    return r
+      .match(sittings, { child, stage })
+      .match(f.TestVisit, { child, k, stage })
+      .where(r.not(f.TestSuspension, { child, k, stage }), r.not(f.TestEnd, { child, stage }))
+      .find({ child, k, stage });
+  });
+
+  /**
+   * The member a call names by its item ref's identifier, in its sitting, with its item session.
+   */
+  const sittingMember = query(delivery).rule((r) => {
+    const sittings = r.relation("sittings", sittingHeading);
+    const { child, stage } = v(sittings, "memberSitting");
+    const { package: pkg, path: test } = v(f.TestSession, "memberTest");
+    const { document } = v(f.TestMember, "member");
+
+    return r
+      .match(sittings, { child, stage })
+      .match(f.TestSession, { child, package: pkg, path: test, stage })
+      .match(f.TestMember, { document, item: r.param("item", ItemRef), package: pkg, path: test })
+      .find({ child, package: pkg, path: document, stage });
+  });
+
+  /**
+   * The member a call names ({@link sittingMember}) in its sitting's open candidate session: what
+   * a presentation shows, in that session's `k`.
+   */
+  const memberTarget = query(delivery).rule((r) => {
+    const sittings = r.relation("sittings", sittingHeading);
+    const open = openVisit.bind({ sittings });
+    const member = sittingMember.bind({ item: r.param("item", ItemRef), sittings });
+    const { child, stage, k } = v(open, "memberOpen");
+    const { package: pkg, path } = v(member, "memberShown");
+
+    return r
+      .match(open, { child, k, stage })
+      .match(member, { child, package: pkg, path, stage })
+      .find({ child, k, package: pkg, path, stage });
+  });
+
+  /**
+   * The item session a response is given in, while it takes another attempt: the member's ({@link
+   * sittingMember}), one rule per way. A member under QTI's default `max-attempts`, 1, has no
+   * attempt yet, since its one attempt closes it (Table 7.19.1) and "Once in the closed state the
+   * values of the response variables are fixed" (§2.2.1); an unlimited member (`UnlimitedMember`,
+   * its item ref's `max-attempts` 0: "A value of 0 indicates no limit", Table 7.19.1) takes one
+   * after each. Its sitting's state is the delivery level's laws': a response lies inside a
+   * candidate session, and a timed one's arrives within its time and the in-flight grace
+   * (`#delivery.ts`), each refused, naming it, where it does not.
+   */
+  const responseTarget = query(delivery)
+    .rule((r) => {
+      const member = sittingMember.bind({
+        item: r.param("item", ItemRef),
+        sittings: r.relation("sittings", sittingHeading),
+      });
+      const { child, stage, package: pkg, path } = v(member, "response");
+
+      return r
+        .match(member, { child, package: pkg, path, stage })
+        .where(r.not(f.ResponseSnapshot, { child, kind: "attempt", package: pkg, path, stage }))
+        .find({ child, package: pkg, path, stage });
+    })
+    .rule((r) => {
+      const item = r.param("item", ItemRef);
+      const member = sittingMember.bind({
+        item,
+        sittings: r.relation("sittings", sittingHeading),
+      });
+      const { child, stage, package: pkg, path } = v(member, "unlimitedResponse");
+      const { path: test } = v(f.TestSession, "unlimitedTest");
+
+      return r
+        .match(member, { child, package: pkg, path, stage })
+        .match(f.TestSession, { child, package: pkg, path: test, stage })
+        .match(f.UnlimitedMember, { item, package: pkg, path: test })
+        .find({ child, package: pkg, path, stage });
+    });
+
+  /**
+   * Each of the call's sittings with its standing after the call ({@link sittingStandingOf}): the
+   * read-back every program carries as `standing`.
+   */
+  const standing = sittingStandingOf(delivery);
+
+  /**
+   * Each of the call's timed sittings' latest suspended session, by its `k`, bound to the call's
+   * sittings before its maximum, so it reads their budgets alone.
+   */
+  const lastNext = query(delivery).rule((r) => {
+    const sittings = r.relation("sittings", sittingHeading);
+    const { child, stage } = v(sittings, "budgetedSitting");
+    const { k, left } = v(f.NextBudget, "lastNextBudget");
+
+    return r
+      .match(sittings, { child, stage })
+      .match(f.NextBudget, { child, k, left, stage })
+      .find({ child, k: r.max(k), stage });
+  });
+
+  /**
+   * What each of the call's timed sittings' last candidate session left ({@link lastNext}).
+   */
+  const lastLeft = query(delivery).rule((r) => {
+    const lastAt = lastNext.bind({ sittings: r.relation("sittings", sittingHeading) });
+    const { child, stage, k } = v(lastAt, "lastNext");
+    const { left } = v(f.NextBudget, "lastLeft");
+
+    return r
+      .match(lastAt, { child, k, stage })
+      .match(f.NextBudget, { child, k, left, stage })
+      .find({ child, left, stage });
+  });
+
+  /**
+   * A sitting of `sittings` that has no open candidate session and has not ended, with its test.
+   */
+  const closedSitting = query(delivery).rule((r) => {
+    const sittings = r.relation("sittings", sittingHeading);
+    const { child, stage } = v(sittings, "closedSitting");
+    const { package: pkg, path } = v(f.TestSession, "closedTest");
+    const open = openVisit.bind({ sittings });
+
+    return r
+      .match(sittings, { child, stage })
+      .match(f.TestSession, { child, package: pkg, path, stage })
+      .where(r.not(open, { child, stage }), r.not(f.TestEnd, { child, stage }))
+      .find({ child, package: pkg, path, stage });
+  });
+
+  /**
+   * The ranks of the take's members in shuffling sections, each with its section's place: each
+   * member's from its decision's seed over the test's package and its item ref's identifier (the
+   * `#ledger/ordering.ts` orderingRank, keyed as plate's digests are), so its sitting presents the
+   * section in a draw of its own, the same at every read of the sitting.
+   */
+  const takenRanked = query(delivery).rule((r) => {
+    const taken = r.relation("taken", takenHeading);
+    const { child, stage, package: pkg, path: test, seed: decision } = v(taken, "rankedSitting");
+    const { document, item, section } = v(f.TestMember, "rankedMember");
+
+    return r
+      .match(taken, { child, package: pkg, path: test, seed: decision, stage })
+      .match(f.TestMember, { document, item, package: pkg, path: test, section })
+      .match(f.SectionShuffle, { package: pkg, path: test, section })
+      .find({
+        child,
+        package: pkg,
+        path: document,
+        rank: Fn.call(orderingRank, {
+          decision: Type.base(decision),
+          identifier: item,
+          package: pkg,
+        }),
+        section,
+        stage,
+      });
+  });
+
+  /**
+   * {@link takenRanked} as `ShuffleRank` holds it.
+   */
+  const takenRanks = query(delivery).rule((r) => {
+    const ranked = takenRanked.bind({ taken: r.relation("taken", takenHeading) });
+    const { child, stage, package: pkg, path, rank } = v(ranked, "rank");
+
+    return r
+      .match(ranked, { child, package: pkg, path, rank, stage })
+      .find({ child, package: pkg, path, rank, stage });
+  });
+  /**
+   * Each member of the take's sittings that its sitting presents at or before a member of a
+   * shuffling section (`predecessor`, by its item document): every member of the test whose place
+   * is before the section's, and every member of the section whose rank ({@link takenRanks}) is at
+   * or below its own, itself among them. A shuffling section holds item refs alone, so its members
+   * are one run of places and no member outside it is placed between two of them.
+   */
+  const takenPredecessors = query(delivery)
+    .rule((r) => {
+      const taken = r.relation("taken", takenHeading);
+      const { child, stage, package: pkg, path: test } = v(taken, "precededSitting");
+      const { document, section } = v(f.TestMember, "precededMember");
+      const before = v(f.TestMember, "beforeSection");
+
+      return r
+        .match(taken, { child, package: pkg, path: test, stage })
+        .match(f.TestMember, { document, package: pkg, path: test, section })
+        .match(f.SectionShuffle, { package: pkg, path: test, section })
+        .match(f.TestMember, {
+          document: before.document,
+          package: pkg,
+          path: test,
+          start: before.start,
+        })
+        .where(r.lt(before.start, section))
+        .find({ child, package: pkg, path: document, predecessor: before.document, stage });
+    })
+    .rule((r) => {
+      const ranked = takenRanked.bind({ taken: r.relation("taken", takenHeading) });
+      const { child, stage, package: pkg, path, rank, section } = v(ranked, "rankedMember");
+      const lower = v(ranked, "lowerMember");
+
+      return r
+        .match(ranked, { child, package: pkg, path, rank, section, stage })
+        .match(ranked, { child, package: pkg, path: lower.path, rank: lower.rank, section, stage })
+        .where(r.le(lower.rank, rank))
+        .find({ child, package: pkg, path, predecessor: lower.path, stage });
+    });
+
+  /**
+   * The place of each member of the take's sittings in its sitting's order: a member of no
+   * shuffling section at its test's own position, the count of the test's members at or before its
+   * item ref's place (§5.98: "If no ordering rule is given, assume that the elements are to be
+   * ordered in the order in which they are defined"; pantry's memberPositions counts the same, here
+   * for the unshuffled members alone); a member of one at the count of the members its sitting
+   * presents at or before it ({@link takenPredecessors}), so a shuffling section's members take the
+   * positions its run holds, in ascending rank (§5.98.1). grizzle has no window function at run
+   * time, so a place is the count it is, once, at the take.
+   */
+  const takenCounts = query(delivery)
+    .rule((r) => {
+      const taken = r.relation("taken", takenHeading);
+      const { child, stage, package: pkg, path: test, seed } = v(taken, "placedSitting");
+      const placed = v(f.TestMember, "placedRef");
+      const earlier = v(f.TestMember, "placedAfter");
+
+      // The query's key is not proven at the type level, so the count binds its sources' whole headings.
+      return r
+        .match(taken, { child, package: pkg, path: test, seed, stage })
+        .match(f.TestMember, {
+          document: placed.document,
+          item: placed.item,
+          package: pkg,
+          part: placed.part,
+          path: test,
+          section: placed.section,
+          start: placed.start,
+          test: placed.test,
+        })
+        .match(f.TestMember, {
+          document: earlier.document,
+          item: earlier.item,
+          package: pkg,
+          part: earlier.part,
+          path: test,
+          section: earlier.section,
+          start: earlier.start,
+          test: placed.test,
+        })
+        .where(
+          r.not(f.SectionShuffle, { package: pkg, path: test, section: placed.section }),
+          r.le(earlier.start, placed.start),
+        )
+        .find({ child, package: pkg, path: placed.document, place: r.count(), stage });
+    })
+    .rule((r) => {
+      const predecessors = takenPredecessors.bind({ taken: r.relation("taken", takenHeading) });
+      const { child, stage, package: pkg, path, predecessor } = v(predecessors, "placedShuffled");
+
+      // The query's key is not proven at the type level, so the count binds its source's whole heading.
+      return r
+        .match(predecessors, { child, package: pkg, path, predecessor, stage })
+        .find({ child, package: pkg, path, place: r.count(), stage });
+    });
+
+  /**
+   * {@link takenCounts} as `MemberPlace` holds them, each with the place before it: written once,
+   * beside the ranks, so every reader of the order reads one number by the sitting's key, and a
+   * member's neighbour is one key probe.
+   */
+  const takenPlaces = query(delivery).rule((r) => {
+    const counts = takenCounts.bind({ taken: r.relation("taken", takenHeading) });
+    const { child, stage, package: pkg, path, place } = v(counts, "counted");
+
+    return r.match(counts, { child, package: pkg, path, place, stage }).find({
+      child,
+      package: pkg,
+      path,
+      place,
+      // A count of a sitting's members is far inside bigint; one past it would take prior -1, which
+      // "Placed from the first" refuses, so the take fails rather than place a member wrongly.
+      prior: Logic.when(
+        Num.within(Num.sub(Type.base(place), 1n), 0n, 2n ** 62n),
+        (before) => Type.cast(before, pg.bigint),
+        -1n,
+      ),
+      stage,
+    });
+  });
+
+  const take = ChangeSet.empty(delivery)
+    .insert(
+      f.TestSession,
+      query(delivery).rule((r) => {
+        const taken = r.relation("taken", takenHeading);
+        const { child, stage, package: pkg, path, seed } = v(taken, "takenTest");
+
+        return r
+          .match(taken, { child, package: pkg, path, seed, stage })
+          .find({ child, package: pkg, path, seed, stage });
+      }),
+    )
+    .insert(f.ShuffleRank, takenRanks)
+    .insert(f.MemberPlace, takenPlaces);
+
+  /**
+   * The entries a call makes, the `entries` relation parameter its entry reads ({@link enterTest}):
+   * each a sitting by its key ({@link sittingHeading}) with the item document of the member its
+   * next candidate session presents, the member as the ledger names it (`TestPresented`,
+   * `MemberPlace`, `ItemSession`). An application binds it to the entries its call makes:
+   * {@link resumedEntries}, or {@link namedEntries}.
+   */
+  const entryHeading = { ...sittingHeading, path: f.TestPresented.fields.path } as const;
+
+  /**
+   * Each of the call's sittings' member last presented: where {@link resumedEntries} resumes it.
+   */
+  const lastPresented = shownMemberOf(delivery);
+
+  /**
+   * The entries that resume each of the call's sittings where its candidate left it: the member
+   * last presented, where a candidate session showed one, else the member its sitting places first
+   * (`MemberPlace` 1: the test's first member, or, where that is a member of a shuffling section,
+   * the section's least-ranked). QTI names no member a start or a resumption opens at ("Test
+   * delivery systems are free to implement their own user interface elements to facilitate
+   * navigation provided they honour the navigation mode currently in effect", §2.8.2), so this is a
+   * delivery's choice, stated once for every application that makes it, and the delivery level's
+   * laws judge it as any other entry. Each is a member of the sitting by the row it is read from,
+   * so neither reads the test's members.
+   */
+  const resumedEntries = query(delivery)
+    .rule((r) => {
+      const shown = lastPresented.bind({ sittings: r.relation("sittings", sittingHeading) });
+      const { child, stage, path } = v(shown, "resumedAt");
+
+      return r.match(shown, { child, path, stage }).find({ child, path, stage });
+    })
+    .rule((r) => {
+      const sittings = r.relation("sittings", sittingHeading);
+      const { child, stage } = v(sittings, "startedAt");
+      const { path } = v(f.MemberPlace, "firstPlaced");
+
+      return r
+        .match(sittings, { child, stage })
+        .match(f.MemberPlace, { child, path, place: 1n, stage })
+        .where(r.not(f.TestPresented, { child, stage }))
+        .find({ child, path, stage });
+    });
+
+  /**
+   * The entries that present, in each of the call's sittings, the member a call names by its item
+   * ref's identifier, `item`, by its item document: a page that shows a member of a sitting outside
+   * its candidate sessions. An identifier that names no member of the sitting's test names no
+   * entry.
+   */
+  const namedEntries = query(delivery).rule((r) => {
+    const sittings = r.relation("sittings", sittingHeading);
+    const { child, stage } = v(sittings, "namedAt");
+    const { package: pkg, path: test } = v(f.TestSession, "namedTest");
+    const { document } = v(f.TestMember, "namedMember");
+
+    return r
+      .match(sittings, { child, stage })
+      .match(f.TestSession, { child, package: pkg, path: test, stage })
+      .match(f.TestMember, { document, item: r.param("item", ItemRef), package: pkg, path: test })
+      .find({ child, path: document, stage });
+  });
+
+  /**
+   * A sitting of `sittings` the call enters ({@link closedSitting}) with the member its entry names
+   * (`entries`, {@link entryHeading}): the member the candidate session presents, by its item
+   * document.
+   */
+  const enteringSitting = query(delivery).rule((r) => {
+    const closed = closedSitting.bind({ sittings: r.relation("sittings", sittingHeading) });
+    const entries = r.relation("entries", entryHeading);
+    const { child, stage, package: pkg, path: test } = v(closed, "enteringTest");
+    const { path } = v(entries, "entry");
+
+    return r
+      .match(closed, { child, package: pkg, path: test, stage })
+      .match(entries, { child, path, stage })
+      .find({ child, package: pkg, path, stage, test });
+  });
+
+  /**
+   * A candidate session's beginning: the sitting's moment, the visit `k`, the count of the visits
+   * before it (they run gapless from 0, each after the one before it was suspended), the member it
+   * presents, the one the call names ({@link enteringSitting}), and a timed resumption's budget,
+   * what the suspended session left (`NextBudget`). The start's budget is the application's applied
+   * limit, unioned in. Each fold binds its source's whole key.
+   */
+  const enterTest = ChangeSet.empty(delivery)
+    .insert(
+      f.TestMoment,
+      query(delivery).rule((r) => {
+        const entering = enteringSitting.bind({
+          entries: r.relation("entries", entryHeading),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const { child, stage } = v(entering, "entered");
+
+        return r.match(entering, { child, stage }).find({ child, stage });
+      }),
+    )
+    .insert(
+      f.TestVisit,
+      query(delivery)
+        .rule((r) => {
+          const entering = enteringSitting.bind({
+            entries: r.relation("entries", entryHeading),
+            sittings: r.relation("sittings", sittingHeading),
+          });
+          const { child, stage } = v(entering, "started");
+
+          return r
+            .match(entering, { child, stage })
+            .where(r.not(f.TestVisit, { child, stage }))
+            .find({ child, k: 0n, stage });
+        })
+        .rule((r) => {
+          const entering = enteringSitting.bind({
+            entries: r.relation("entries", entryHeading),
+            sittings: r.relation("sittings", sittingHeading),
+          });
+          const { child, stage, package: pkg, path, test } = v(entering, "resumed");
+          const { k: visited, at } = v(f.TestVisit, "visited");
+
+          return r
+            .match(entering, { child, package: pkg, path, stage, test })
+            .match(f.TestVisit, { at, child, k: visited, stage })
+            .find({ child, k: r.count(), stage });
+        }),
+    )
+    .insert(
+      f.TestPresented,
+      query(delivery)
+        .rule((r) => {
+          const entering = enteringSitting.bind({
+            entries: r.relation("entries", entryHeading),
+            sittings: r.relation("sittings", sittingHeading),
+          });
+          const { child, stage, package: pkg, path } = v(entering, "startedMember");
+
+          return r
+            .match(entering, { child, package: pkg, path, stage })
+            .where(r.not(f.TestVisit, { child, stage }))
+            .find({ child, k: 0n, package: pkg, path, stage });
+        })
+        .rule((r) => {
+          const entering = enteringSitting.bind({
+            entries: r.relation("entries", entryHeading),
+            sittings: r.relation("sittings", sittingHeading),
+          });
+          const { child, stage, package: pkg, path, test } = v(entering, "resumedMember");
+          const { k: visited, at } = v(f.TestVisit, "resumedVisit");
+
+          return r
+            .match(entering, { child, package: pkg, path, stage, test })
+            .match(f.TestVisit, { at, child, k: visited, stage })
+            .find({ child, k: r.count(), package: pkg, path, stage });
+        }),
+    )
+    .insert(
+      f.TestBudget,
+      query(delivery).rule((r) => {
+        const sittings = r.relation("sittings", sittingHeading);
+        const entering = enteringSitting.bind({
+          entries: r.relation("entries", entryHeading),
+          sittings,
+        });
+        const leftOf = lastLeft.bind({ sittings });
+        const { child, stage, package: pkg, path, test } = v(entering, "resumedBudget");
+        const { k: visited, at } = v(f.TestVisit, "budgetVisit");
+        const { left } = v(leftOf, "left");
+
+        return r
+          .match(entering, { child, package: pkg, path, stage, test })
+          .match(f.TestVisit, { at, child, k: visited, stage })
+          .match(leftOf, { child, left, stage })
+          .find({
+            child,
+            k: r.count(),
+            remaining: left,
+            stage,
+          });
+      }),
+    )
+    .read("entered", (delta) =>
+      query(delivery).rule((r) => {
+        const { child, stage, k, at } = v(delta.added(f.TestVisit), "enteredVisit");
+
+        return r
+          .match(delta.added(f.TestVisit), { at, child, k, stage })
+          .find({ at, child, k, stage });
+      }),
+    )
+    .read("standing", () => standing);
+
+  /**
+   * The candidate's move to the member `item` names, in its sitting's open candidate session.
+   */
+  const presentItem = ChangeSet.empty(delivery)
+    .insert(
+      f.TestMoment,
+      query(delivery).rule((r) => {
+        const member = memberTarget.bind({
+          item: r.param("item", ItemRef),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const { child, stage } = v(member, "moving");
+
+        return r.match(member, { child, stage }).find({ child, stage });
+      }),
+    )
+    .insert(
+      f.TestPresented,
+      query(delivery).rule((r) => {
+        const member = memberTarget.bind({
+          item: r.param("item", ItemRef),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const { child, stage, k, package: pkg, path } = v(member, "moved");
+
+        return r
+          .match(member, { child, k, package: pkg, path, stage })
+          .find({ child, k, package: pkg, path, stage });
+      }),
+    )
+    .read("presented", (delta) =>
+      query(delivery).rule((r) => {
+        const {
+          child,
+          stage,
+          k,
+          package: pkg,
+          path,
+        } = v(delta.added(f.TestPresented), "presentedMember");
+
+        return r
+          .match(delta.added(f.TestPresented), { child, k, package: pkg, path, stage })
+          .find({ child, k, package: pkg, path, stage });
+      }),
+    )
+    .read("standing", () => standing);
+
+  /**
+   * The open candidate session's suspension, AlphaTest's pause, or an application's close of a
+   * session it found abandoned: charged up to the session's last sign of presence, and refused
+   * where that ran past its deadline and the test allows no late submission ("Suspended in time").
+   * A pause the candidate makes sequences `beaconTest` before it, so it is charged to the
+   * pause.
+   */
+  const suspendTest = ChangeSet.empty(delivery)
+    .insert(
+      f.TestMoment,
+      query(delivery).rule((r) => {
+        const open = openVisit.bind({ sittings: r.relation("sittings", sittingHeading) });
+        const { child, stage } = v(open, "suspending");
+
+        return r.match(open, { child, stage }).find({ child, stage });
+      }),
+    )
+    .insert(
+      f.TestSuspension,
+      query(delivery).rule((r) => {
+        const open = openVisit.bind({ sittings: r.relation("sittings", sittingHeading) });
+        const { child, stage, k } = v(open, "suspended");
+
+        return r.match(open, { child, k, stage }).find({ child, k, stage });
+      }),
+    )
+    .read("suspended", (delta) =>
+      query(delivery).rule((r) => {
+        const { child, stage, k } = v(delta.added(f.TestSuspension), "suspendedVisit");
+
+        return r
+          .match(delta.added(f.TestSuspension), { child, k, stage })
+          .find({ child, k, stage });
+      }),
+    )
+    .read("standing", () => standing);
+
+  /**
+   * What a beacon at `now`, the database's clock as the call reads it, joins into one window, each
+   * by its ends, half-open in microseconds: its reading, `[now, now + 1 µs)`, and every window of
+   * its sitting within the grace of it on either side (`presenceGraceMicros`). Only an open
+   * candidate session's sitting has any.
+   */
+  const beaconNear = query(delivery)
+    .rule((r) => {
+      const open = openVisit.bind({ sittings: r.relation("sittings", sittingHeading) });
+      const { child, stage } = v(open, "beaconReading");
+      const now = Type.base(r.param("now", Reading));
+
+      return r.match(open, { child, stage }).find({
+        child,
+        end: Type.cast(Num.add(now, 1n), Moment, momentKey),
+        stage,
+        start: Type.cast(now, Moment, momentKey),
+      });
+    })
+    .rule((r) => {
+      const open = openVisit.bind({ sittings: r.relation("sittings", sittingHeading) });
+      const { child, stage } = v(open, "beaconNearWindow");
+      const { during } = v(f.Presence, "nearWindow");
+      const now = Type.base(r.param("now", Reading));
+      const start = Range.lower(during, Moment);
+      const end = Range.upper(during, Moment);
+
+      return r
+        .match(open, { child, stage })
+        .match(f.Presence, { child, during, stage })
+        .where(
+          r.gt(Num.add(Type.base(end), presenceGraceMicros), now),
+          r.lt(Type.base(start), Num.add(now, 1n + presenceGraceMicros)),
+        )
+        .find({ child, end, stage, start });
+    });
+
+  /**
+   * The window a beacon puts, by its sitting: the hull of what it joins ({@link beaconNear}), from
+   * the least start to the greatest end.
+   */
+  const beaconHull = query(delivery).rule((r) => {
+    const near = beaconNear.bind({
+      now: r.param("now", Reading),
+      sittings: r.relation("sittings", sittingHeading),
+    });
+    const { child, stage, start, end } = v(near, "hullOf");
+
+    return r
+      .match(near, { child, end, stage, start })
+      .find({ child, end: r.max(end), stage, start: r.min(start) });
+  });
+
+  /**
+   * The open candidate session's presence beacon at `now`, the database's clock as the call reads
+   * it (an application serves it `clocked(…, { now: "micros" })`): the application's sign that its
+   * candidate is there, which a session's time is charged up to (`#delivery.ts`'s presence signs,
+   * H10) and every application's time credit is read from (`#delivery.ts` PresentTime). One put of
+   * the sitting's window (`Presence`), the hull of its reading and every window within the grace of
+   * it ({@link beaconHull}), which displaces each window it covers: with its readings in order, it
+   * grows the latest window to `now` where that window's last beacon is within the grace, and
+   * opens `[now, now + 1 µs)` otherwise, so a sitting holds one row a stretch of presence, never
+   * one a beacon; with a reading out of order (a call's clock is read at its BEGIN, before its
+   * borrow), it still keeps every reading inside a window and none overlapping. A window is no
+   * moment of the sitting's clock, so it ends no presentation's span; a sitting with no open
+   * candidate session writes nothing and reads back `unchanged`.
+   */
+  const beaconTest = ChangeSet.empty(delivery)
+    .put(
+      f.Presence,
+      query(delivery).rule((r) => {
+        const hull = beaconHull.bind({
+          now: r.param("now", Reading),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const { child, stage, start, end } = v(hull, "beaconWindow");
+
+        return r
+          .match(hull, { child, end, stage, start })
+          .find({ child, during: r.span(start, end), stage });
+      }),
+    )
+    .read("presence", (delta) =>
+      query(delivery).rule((r) => {
+        const { child, stage, during } = v(delta.added(f.Presence), "beaconed");
+
+        return r.match(delta.added(f.Presence), { child, during, stage }).find({
+          child,
+          end: Range.upper(during, Moment),
+          stage,
+          start: Range.lower(during, Moment),
+        });
+      }),
+    )
+    .read("standing", () => standing);
+
+  /**
+   * The end of the sitting's part in its open candidate session: the candidate's submission, or the
+   * close at the deadline, which may come after it (§2.2.4: an attempt ends "in response to some
+   * expected event, such as the end of a test"). Its attempts and their processing are the grader's
+   * statement, sequenced after it.
+   */
+  const endTest = ChangeSet.empty(delivery)
+    .insert(
+      f.TestMoment,
+      query(delivery).rule((r) => {
+        const open = openVisit.bind({ sittings: r.relation("sittings", sittingHeading) });
+        const { child, stage } = v(open, "ending");
+
+        return r.match(open, { child, stage }).find({ child, stage });
+      }),
+    )
+    .insert(
+      f.TestEnd,
+      query(delivery).rule((r) => {
+        const open = openVisit.bind({ sittings: r.relation("sittings", sittingHeading) });
+        const { child, stage, k } = v(open, "ended");
+
+        return r
+          .match(open, { child, k, stage })
+          .find({ by: r.param("endedBy", f.TestEnd.fields.by), child, k, stage });
+      }),
+    )
+    .read("ended", (delta) =>
+      query(delivery).rule((r) => {
+        const { child, stage, k } = v(delta.added(f.TestEnd), "endedSitting");
+
+        return r.match(delta.added(f.TestEnd), { child, k, stage }).find({ child, k, stage });
+      }),
+    )
+    .read("standing", () => standing);
+
+  /**
+   * A response snapshot's values: each cardinality's rows from its parameter list (`singles`,
+   * `multiples`, `ordereds`, `fields`, each a cell with its variable and where it stands), of the
+   * response's item session (`responseTarget`), at its stamped instant: a save's; an answer's are
+   * the same rows.
+   */
+  const snapshotValues = ChangeSet.empty(delivery)
+    .insert(
+      f.SnapshotSingle,
+      query(delivery).rule((r) => {
+        const response = responseTarget.bind({
+          item: r.param("item", ItemRef),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const { child, package: pkg, path, stage } = v(response, "valued");
+        const given = r.relation("singles", {
+          value: f.SnapshotSingle.fields.value,
+          variable: f.SnapshotSingle.fields.variable,
+        });
+        const { value, variable } = v(given, "given");
+
+        return r
+          .match(response, { child, package: pkg, path, stage })
+          .match(given, { value, variable })
+          .find({ child, package: pkg, path, stage, value, variable });
+      }),
+    )
+    .insert(
+      f.SnapshotMultiple,
+      query(delivery).rule((r) => {
+        const response = responseTarget.bind({
+          item: r.param("item", ItemRef),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const { child, package: pkg, path, stage } = v(response, "valued");
+        const given = r.relation("multiples", {
+          count: f.SnapshotMultiple.fields.count,
+          value: f.SnapshotMultiple.fields.value,
+          variable: f.SnapshotMultiple.fields.variable,
+        });
+        const { count, value, variable } = v(given, "given");
+
+        return r
+          .match(response, { child, package: pkg, path, stage })
+          .match(given, { count, value, variable })
+          .find({ child, count, package: pkg, path, stage, value, variable });
+      }),
+    )
+    .insert(
+      f.SnapshotOrdered,
+      query(delivery).rule((r) => {
+        const response = responseTarget.bind({
+          item: r.param("item", ItemRef),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const { child, package: pkg, path, stage } = v(response, "valued");
+        const given = r.relation("ordereds", {
+          place: f.SnapshotOrdered.fields.place,
+          value: f.SnapshotOrdered.fields.value,
+          variable: f.SnapshotOrdered.fields.variable,
+        });
+        const { place, value, variable } = v(given, "given");
+
+        return r
+          .match(response, { child, package: pkg, path, stage })
+          .match(given, { place, value, variable })
+          .find({ child, package: pkg, path, place, stage, value, variable });
+      }),
+    )
+    .insert(
+      f.SnapshotRecord,
+      query(delivery).rule((r) => {
+        const response = responseTarget.bind({
+          item: r.param("item", ItemRef),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const { child, package: pkg, path, stage } = v(response, "valued");
+        const given = r.relation("fields", {
+          field: f.SnapshotRecord.fields.field,
+          value: f.SnapshotRecord.fields.value,
+          variable: f.SnapshotRecord.fields.variable,
+        });
+        const { field, value, variable } = v(given, "given");
+
+        return r
+          .match(response, { child, package: pkg, path, stage })
+          .match(given, { field, value, variable })
+          .find({ child, field, package: pkg, path, stage, value, variable });
+      }),
+    );
+
+  /**
+   * A save's response rows, every one reading the response's item session (`responseTarget`): its
+   * snapshot, of kind `save`, and the browser's reading `given` beside it.
+   */
+  const saveSnapshot = ChangeSet.empty(delivery)
+    .insert(
+      f.ResponseSnapshot,
+      query(delivery).rule((r) => {
+        const response = responseTarget.bind({
+          item: r.param("item", ItemRef),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const { child, package: pkg, path, stage } = v(response, "snapshot");
+
+        return r
+          .match(response, { child, package: pkg, path, stage })
+          .find({ child, kind: SnapshotKind.handle("save"), package: pkg, path, stage });
+      }),
+    )
+    .insert(
+      f.SnapshotGiven,
+      query(delivery).rule((r) => {
+        const response = responseTarget.bind({
+          item: r.param("item", ItemRef),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const { child, package: pkg, path, stage } = v(response, "given");
+
+        return r
+          .match(response, { child, package: pkg, path, stage })
+          .find({ child, given: r.param("given", BrowserReading), package: pkg, path, stage });
+      }),
+    )
+    .read("snapshot", (delta) =>
+      query(delivery).rule((r) => {
+        const {
+          child,
+          package: pkg,
+          path,
+          stage,
+          at,
+        } = v(delta.added(f.ResponseSnapshot), "written");
+
+        return r
+          .match(delta.added(f.ResponseSnapshot), { at, child, package: pkg, path, stage })
+          .find({ at, child, package: pkg, path, stage });
+      }),
+    )
+    .read("standing", () => standing);
+
+  /**
+   * An answer's response rows: the snapshot of kind `attempt` and the browser's reading `given`
+   * beside it.
+   */
+  const answerSnapshot = ChangeSet.empty(delivery)
+    .insert(
+      f.ResponseSnapshot,
+      query(delivery).rule((r) => {
+        const response = responseTarget.bind({
+          item: r.param("item", ItemRef),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const { child, package: pkg, path, stage } = v(response, "snapshot");
+
+        return r
+          .match(response, { child, package: pkg, path, stage })
+          .find({ child, kind: SnapshotKind.handle("attempt"), package: pkg, path, stage });
+      }),
+    )
+    .insert(
+      f.SnapshotGiven,
+      query(delivery).rule((r) => {
+        const response = responseTarget.bind({
+          item: r.param("item", ItemRef),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const { child, package: pkg, path, stage } = v(response, "given");
+
+        return r
+          .match(response, { child, package: pkg, path, stage })
+          .find({ child, given: r.param("given", BrowserReading), package: pkg, path, stage });
+      }),
+    )
+    .read("snapshot", (delta) =>
+      query(delivery).rule((r) => {
+        const {
+          child,
+          package: pkg,
+          path,
+          stage,
+          at,
+        } = v(delta.added(f.ResponseSnapshot), "written");
+
+        return r
+          .match(delta.added(f.ResponseSnapshot), { at, child, package: pkg, path, stage })
+          .find({ at, child, package: pkg, path, stage });
+      }),
+    )
+    .read("standing", () => standing);
+
+  /**
+   * A response given and not submitted: a `save` snapshot with its values, which the delivery
+   * level's laws hold inside a candidate session, in time, and to a member the candidate was shown
+   * ("Shown before saved", `#ledger/test-laws.ts`), so a save of a member never presented is
+   * refused, naming it, never stored for the end to drop. QTI's suspended values: "An item
+   * session that enters the suspended state may have values for the response variables that have
+   * yet to be submitted for response processing" (§2.2.4). The latest save of an item session is
+   * its responses now: what a reopened item restores and what the end of a simultaneous part
+   * submits. A save with no value is an answer the candidate cleared.
+   */
+  const saveTestItem = ChangeSet.union(saveSnapshot, snapshotValues);
+
+  /**
+   * The attempt an answer and a skip in an individual part record, which the delivery level's laws
+   * hold inside a candidate session and in time; and, where the candidate moves on, the member
+   * `next` names presented, at most one row. Its admission (QTI 3.0.1 §7.19.7) is the TypeScript
+   * grade's (`@qti-pie/processing` gradeAnswer), which writes nothing of an answer it refuses.
+   */
+  const attemptAndMove = answerSnapshot
+    .insert(
+      f.TestMoment,
+      query(delivery).rule((r) => {
+        const response = responseTarget.bind({
+          item: r.param("item", ItemRef),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const { child } = v(response, "movingOn");
+        const next = r.relation("next", { item: ItemRef });
+        const { item: nextItem } = v(next, "nextItem");
+        const member = memberTarget.bind({
+          item: nextItem,
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const { stage } = v(member, "nextMember");
+
+        return r
+          .match(response, { child })
+          .match(next, { item: nextItem })
+          .match(member, { child, stage })
+          .find({ child, stage });
+      }),
+    )
+    .insert(
+      f.TestPresented,
+      query(delivery).rule((r) => {
+        const response = responseTarget.bind({
+          item: r.param("item", ItemRef),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const { child } = v(response, "movedOn");
+        const next = r.relation("next", { item: ItemRef });
+        const { item: nextItem } = v(next, "nextPresented");
+        const member = memberTarget.bind({
+          item: nextItem,
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const { stage, k, package: pkg, path } = v(member, "presentedNext");
+
+        return r
+          .match(response, { child })
+          .match(next, { item: nextItem })
+          .match(member, { child, k, package: pkg, path, stage })
+          .find({ child, k, package: pkg, path, stage });
+      }),
+    );
+
+  return {
+    answerAttempt: attemptAndMove,
+    beaconTest,
+    endTest,
+    enterTest,
+    memberTarget,
+    namedEntries,
+    openVisit,
+    presentItem,
+    responseTarget,
+    resumedEntries,
+    saveTestItem,
+    snapshotValues,
+    suspendTest,
+    take,
+  };
+};

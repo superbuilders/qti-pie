@@ -1,0 +1,420 @@
+/**
+ * A sitting's submit read ({@link SubmitRows}, `#ledger/grading/reads.ts` submitInputsOf) as the
+ * pure grader's input (`@qti-pie/processing` SittingInput): every member of the sitting's test
+ * once, as the member its end closes now (`closing`), one processed before (`carried`) or one never
+ * presented (`unpresented`), each with its item's compiled program, its session's take, attempts,
+ * duration and seed, and the values the ledger holds of it, read by the ledger's one cell codec
+ * (`#ledger/value-cells.ts` valuesOf). Seeds are the machine's `processing_seed` of the sitting's
+ * decision seed, computed here as the database derives them (`SessionSeed`).
+ *
+ * @module
+ */
+import { processingSeed, takeItem, templateDefaults } from "@qti-pie/processing";
+import type {
+  CarriedMember,
+  ClosingMember,
+  CompiledItem,
+  CompiledTest,
+  ItemSession,
+  Prior,
+  SittingInput,
+  Submitted,
+} from "@qti-pie/processing";
+import { nullOf, single } from "@qti-pie/processing/value.ts";
+import type { Value } from "@qti-pie/processing/value.ts";
+import { Effect, Option, Schema } from "effect";
+import type { DocumentKey } from "#ledger/grading/programs.ts";
+import type { SittingKey } from "#ledger/keys.ts";
+import { valuesOf } from "#ledger/value-cells.ts";
+import type { ValueRows } from "#ledger/value-cells.ts";
+
+/**
+ * The submit read's row, as `submitInputsOf` gives it.
+ */
+export interface SubmitRows {
+  readonly attempts: readonly (ValueRows & {
+    readonly at: bigint;
+    readonly path: string;
+    readonly processed: Option.Option<{ readonly completionStatus: string }>;
+  })[];
+  readonly child: string;
+  readonly closing: readonly { readonly path: string }[];
+  readonly contexts: readonly {
+    readonly identifier: string;
+    readonly value: ValueRows["single"][number]["value"];
+  }[];
+  readonly counts: readonly { readonly count: bigint; readonly path: string }[];
+  readonly durations: readonly { readonly micros: bigint; readonly path: string }[];
+  readonly members: readonly {
+    readonly item: string;
+    readonly path: string;
+    readonly start: bigint;
+  }[];
+  readonly pending: readonly PendingRows[];
+  readonly package: string;
+  readonly readAt: bigint;
+  readonly saves: readonly (ValueRows & { readonly at: bigint; readonly path: string })[];
+  readonly seed: string;
+  readonly stage: ReturnType<typeof SittingKey>;
+  readonly started: bigint;
+  readonly test: string;
+  readonly validated: readonly { readonly item: string }[];
+}
+
+/**
+ * An attempt waiting on a demand, as the read gives it (`#ledger/grading/reads.ts` pendingRowsOf):
+ * its key, its own values, and what a rebuild of its grade reads.
+ */
+export interface PendingRows extends ValueRows {
+  readonly at: bigint;
+  readonly atEnd: boolean;
+  readonly count: readonly { readonly count: bigint }[];
+  readonly defaulted: readonly { readonly defaulted: boolean }[];
+  readonly evaluations: readonly { readonly operator: bigint; readonly score: number }[];
+  readonly path: string;
+  readonly prior: Option.Option<ValueRows & { readonly at: bigint }>;
+  readonly read: Option.Option<{
+    readonly duration: bigint;
+    readonly inputDigest: Uint8Array;
+    readonly readAt: bigint;
+  }>;
+  readonly save: Option.Option<ValueRows & { readonly at: bigint }>;
+}
+
+/**
+ * A graded attempt the ledger holds no read of, or a sitting's member whose latest attempt waits
+ * on a demand the read did not give: a broken contract ("Graded on a read").
+ */
+class UnreadAttempt extends Schema.TaggedError<UnreadAttempt>()("UnreadAttempt", {
+  path: Schema.String,
+}) {}
+
+/**
+ * A take or a template default the grader refused: a stated limit, never the candidate's.
+ */
+class TakeFailed extends Schema.TaggedError<TakeFailed>()("TakeFailed", {
+  identifier: Schema.String,
+  reason: Schema.String,
+}) {}
+
+/**
+ * The compiled programs a grade reads, by document key.
+ */
+export interface Programs<E, R> {
+  readonly item: (key: DocumentKey) => Effect.Effect<CompiledItem, E, R>;
+  readonly test: (
+    key: DocumentKey,
+    members: ReadonlyMap<string, CompiledItem>,
+  ) => Effect.Effect<CompiledTest, E, R>;
+}
+
+/**
+ * An item's declared variables of the roles a stored snapshot holds, by role.
+ *
+ * @param item - The item's program.
+ * @param roles - The roles.
+ * @returns Each variable with its declared type.
+ */
+export const declaredOf = (item: CompiledItem, roles: readonly string[]) =>
+  [...item.declarations.values()]
+    .filter((declaration) => roles.includes(declaration.role))
+    .map((declaration) => ({ type: declaration.type, variable: declaration.identifier }));
+
+/**
+ * A response map as a grade reads it: every response the item declares, each at the value given,
+ * else NULL of its declared type. The ledger holds no NULL (no row is NULL), so a response given
+ * NULL and one not given are one, and every map a grade reads names every response: the boundary
+ * an application's posted values cross, and the shape every read of a snapshot's values has by
+ * construction (`#ledger/value-cells.ts` valuesOf).
+ *
+ * @param item - The item's program.
+ * @param values - The values given, by response.
+ * @returns Every response's value.
+ */
+export const everyResponse = (
+  item: CompiledItem,
+  values: ReadonlyMap<string, Value>,
+): ReadonlyMap<string, Value> =>
+  new Map(
+    declaredOf(item, ["response"]).map(({ type, variable }) => [
+      variable,
+      values.get(variable) ?? nullOf(type),
+    ]),
+  );
+
+/**
+ * The rows of one item session, by its item document.
+ *
+ * @param rows - Every session's rows.
+ * @param path - The session's item document.
+ * @returns Its row, where it has one.
+ */
+const atPath = <T extends { readonly path: string }>(rows: readonly T[], path: string) =>
+  Option.fromNullishOr(rows.find((row) => row.path === path));
+
+/**
+ * A sitting's programs: each member's item's, by its item ref, and its test's.
+ *
+ * @param rows - The sitting's package, test and members.
+ * @param programs - The compiled programs.
+ * @returns The items and the test.
+ */
+export const sittingProgramsFor = Effect.fnUntraced(function* sittingProgramsFor<E, R>(
+  rows: Pick<SubmitRows, "members" | "package" | "test">,
+  programs: Programs<E, R>,
+) {
+  const items = new Map<string, CompiledItem>();
+  for (const member of rows.members) {
+    items.set(member.item, yield* programs.item({ package: rows.package, path: member.path }));
+  }
+  const test = yield* programs.test({ package: rows.package, path: rows.test }, items);
+
+  return { items, test } as const;
+});
+
+/**
+ * A sitting's context values, by the test's context declarations.
+ *
+ * @param test - The test's program.
+ * @param contexts - The sitting's context rows.
+ * @returns The values.
+ */
+export const contextOf = (test: CompiledTest, contexts: SubmitRows["contexts"]) =>
+  valuesOf(
+    [...test.declarations.values()]
+      .filter((declaration) => declaration.role === "context")
+      .map((declaration) => ({ type: declaration.type, variable: declaration.identifier })),
+    {
+      multiple: [],
+      ordered: [],
+      record: [],
+      single: contexts.map(({ identifier, value }) => ({ value, variable: identifier })),
+    },
+  );
+
+/**
+ * A member's take: its template defaults and its template processing under its session's seed.
+ *
+ * @param test - The test's program.
+ * @param item - The member's item's program.
+ * @param identifier - The member's item ref.
+ * @param context - The sitting's context values.
+ * @param seed - The session's seed.
+ * @returns The take; a refused one dies, a stated limit, never the candidate's.
+ */
+export const takeOf = (
+  test: CompiledTest,
+  item: CompiledItem,
+  identifier: string,
+  context: ReadonlyMap<string, Value>,
+  seed: ReturnType<typeof processingSeed>,
+) => {
+  const defaults = templateDefaults(test, identifier, context, seed);
+  if ("kind" in defaults) {
+    return Effect.die(new TakeFailed({ identifier, reason: defaults.failure.kind }));
+  }
+
+  const take = takeItem(item, seed, defaults, context);
+
+  return "kind" in take
+    ? Effect.die(new TakeFailed({ identifier, reason: take.failure.kind }))
+    : Effect.succeed(take);
+};
+
+/**
+ * The outcomes among an item's values.
+ *
+ * @param item - The item's program.
+ * @param values - Its values.
+ * @returns Those of its outcome variables.
+ */
+export const outcomesOf = (item: CompiledItem, values: ReadonlyMap<string, Value>) =>
+  new Map([...values].filter(([variable]) => item.declarations.get(variable)?.role === "outcome"));
+
+/**
+ * An attempt waiting on a demand as the grader's member: the attempt as its grade read it (its
+ * responses, its session as of its read) with the replies recorded so far, so a rebuild of its
+ * grade reads what the pending grade did ("Graded on a read").
+ *
+ * @param item - Its item's program.
+ * @param ref - Its member's item ref.
+ * @param take - Its session's take.
+ * @param seed - Its session's seed.
+ * @param pending - Its rows.
+ * @param validate - Its item ref's validate-responses in force.
+ * @returns The member.
+ */
+export const pendingMemberOf = Effect.fnUntraced(function* pendingMemberOf(
+  item: CompiledItem,
+  ref: { readonly identifier: string; readonly occurrence: bigint },
+  take: ItemSession["take"],
+  seed: ItemSession["seed"],
+  pending: PendingRows,
+  validate: boolean,
+) {
+  const read = yield* Option.match(pending.read, {
+    onNone: () => Effect.die(new UnreadAttempt({ path: pending.path })),
+    onSome: Effect.succeed,
+  });
+  const responsesDeclared = declaredOf(item, ["response"]);
+  const responses: Submitted = yield* Option.match(pending.save, {
+    onNone: () =>
+      pending.defaulted.length > 0
+        ? Effect.succeed<Submitted>({ kind: "default" })
+        : Effect.map(valuesOf(responsesDeclared, pending), (values): Submitted => ({
+            kind: "posted",
+            values,
+          })),
+    onSome: (save) =>
+      Effect.map(valuesOf(responsesDeclared, save), (values): Submitted => ({
+        at: { microseconds: save.at },
+        kind: "save",
+        values,
+      })),
+  });
+  const prior: Prior = yield* Option.match(pending.prior, {
+    onNone: () => Effect.succeed<Prior>({ kind: "none" }),
+    onSome: (attempt) =>
+      Effect.map(valuesOf(declaredOf(item, ["response", "outcome"]), attempt), (values): Prior => ({
+        at: { microseconds: attempt.at },
+        kind: "processed",
+        outcomes: outcomesOf(item, values),
+      })),
+  });
+
+  return {
+    evaluations: new Map(
+      pending.evaluations.map(({ operator, score }) => [Number(operator), single("float", score)]),
+    ),
+    item,
+    ref,
+    responses,
+    session: {
+      duration: Number(read.duration) / 1_000_000,
+      numAttempts: pending.count[0]?.count ?? 0n,
+      prior,
+      seed,
+      take,
+    },
+    validate,
+  } satisfies ClosingMember;
+});
+
+/**
+ * The sitting's submit, as the pure grader's input.
+ *
+ * @param rows - The submit read's row.
+ * @param programs - The compiled programs.
+ * @param endedBy - Who ends the sitting: its candidate, whose submission its members'
+ *   validate-responses holds back, or the engine's close.
+ * @returns The grader's input.
+ */
+export const sittingInputOf = Effect.fnUntraced(function* sittingInputOf<E, R>(
+  rows: SubmitRows,
+  programs: Programs<E, R>,
+  endedBy: SittingInput["endedBy"],
+) {
+  const validated = new Set(rows.validated.map(({ item }) => item));
+  const { items, test } = yield* sittingProgramsFor(rows, programs);
+  const context = yield* contextOf(test, rows.contexts);
+  const closing = new Set(rows.closing.map(({ path }) => path));
+  const closingMembers: ClosingMember[] = [];
+  const carried: CarriedMember[] = [];
+  const unpresented: { item: CompiledItem; ref: { identifier: string; occurrence: bigint } }[] = [];
+  const pendingMembers: ClosingMember[] = [];
+
+  for (const member of rows.members) {
+    const item = items.get(member.item);
+    if (item === undefined) {
+      continue;
+    }
+
+    const ref = { identifier: member.item, occurrence: 1n };
+    const seed = processingSeed(rows.seed, rows.package, member.item);
+    const take = yield* takeOf(test, item, member.item, context, seed);
+    const duration = Option.match(atPath(rows.durations, member.path), {
+      onNone: () => 0,
+      onSome: ({ micros }) => Number(micros) / 1_000_000,
+    });
+    const numAttempts = Option.match(atPath(rows.counts, member.path), {
+      onNone: () => 0n,
+      onSome: ({ count }) => count,
+    });
+    const latest = atPath(rows.attempts, member.path);
+    const recorded = declaredOf(item, ["response", "outcome"]);
+    const latestValues = yield* Option.match(latest, {
+      onNone: () => Effect.succeed(new Map<string, Value>()),
+      onSome: (attempt) => valuesOf(recorded, attempt),
+    });
+
+    if (closing.has(member.path)) {
+      const prior: Prior = Option.match(latest, {
+        onNone: () => ({ kind: "none" }),
+        onSome: (attempt) =>
+          Option.isSome(attempt.processed)
+            ? {
+                at: { microseconds: attempt.at },
+                kind: "processed",
+                outcomes: outcomesOf(item, latestValues),
+              }
+            : { kind: "none" },
+      });
+      const session: ItemSession = { duration, numAttempts, prior, seed, take };
+      const save = atPath(rows.saves, member.path);
+      const responses: Submitted = yield* Option.match(save, {
+        onNone: () => Effect.succeed<Submitted>({ kind: "default" }),
+        onSome: (saved) =>
+          Effect.map(valuesOf(declaredOf(item, ["response"]), saved), (values): Submitted => ({
+            at: { microseconds: saved.at },
+            kind: "save",
+            values,
+          })),
+      });
+      closingMembers.push({
+        evaluations: new Map(),
+        item,
+        ref,
+        responses,
+        session,
+        validate: validated.has(member.item),
+      });
+    } else if (Option.isSome(latest) && Option.isSome(latest.value.processed)) {
+      carried.push({
+        duration,
+        item,
+        numAttempts,
+        outcomes: outcomesOf(item, latestValues),
+        ref,
+        responses: new Map(
+          [...latestValues].filter(
+            ([variable]) => item.declarations.get(variable)?.role === "response",
+          ),
+        ),
+        take,
+      });
+    } else if (Option.isNone(latest)) {
+      unpresented.push({ item, ref });
+    } else {
+      const pending = yield* Option.match(atPath(rows.pending, member.path), {
+        onNone: () => Effect.die(new UnreadAttempt({ path: member.path })),
+        onSome: Effect.succeed,
+      });
+      pendingMembers.push(
+        yield* pendingMemberOf(item, ref, take, seed, pending, validated.has(member.item)),
+      );
+    }
+  }
+
+  return {
+    carried,
+    closing: closingMembers,
+    context,
+    endedBy,
+    pending: pendingMembers,
+    readAt: { microseconds: rows.readAt },
+    startedAt: { microseconds: rows.started },
+    test,
+    testSeed: processingSeed(rows.seed, rows.package, test.identifier),
+    unpresented,
+  } satisfies SittingInput;
+});

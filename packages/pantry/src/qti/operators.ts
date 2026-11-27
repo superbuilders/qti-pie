@@ -90,7 +90,7 @@ export const toleranceAttributes = attributesOf("tolerance", ["qti-equal"]);
  * of its value.
  */
 const rangeModeAttributes = select(Attribute, (a) =>
-  a.and(a.eq(a.kind, "qti-equal"), a.eq(a.name, "tolerance-mode"), a.in(a.lexical, rangeModes)),
+  a.and([a.eq(a.kind, "qti-equal"), a.eq(a.name, "tolerance-mode"), a.in(a.lexical, rangeModes)]),
 );
 
 /**

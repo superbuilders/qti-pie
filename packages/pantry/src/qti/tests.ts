@@ -632,7 +632,9 @@ const entryPaths = select(SitePath, (s) => s.eq(s.entry, true));
  * (spec reading 115). An include whose href resolves outside it is stored as written and never
  * fetched, so it names none.
  */
-const includeSites = select(Site, (s) => s.and(s.eq(s.kind, includeKind), s.eq(s.external, false)));
+const includeSites = select(Site, (s) =>
+  s.and([s.eq(s.kind, includeKind), s.eq(s.external, false)]),
+);
 
 /**
  * The section refs whose href stays in the package, each with an href that names a path of the
@@ -640,14 +642,14 @@ const includeSites = select(Site, (s) => s.and(s.eq(s.kind, includeKind), s.eq(s
  * (spec reading 115), and no section of the package stands for it.
  */
 const sectionRefSites = select(Site, (s) =>
-  s.and(s.eq(s.kind, sectionRefKind), s.eq(s.external, false)),
+  s.and([s.eq(s.kind, sectionRefKind), s.eq(s.external, false)]),
 );
 
 /**
  * The section refs' hrefs whose path an entry holds, each naming a document of the package.
  */
 const sectionRefPaths = select(SitePath, (s) =>
-  s.and(s.eq(s.kind, sectionRefKind), s.eq(s.entry, true)),
+  s.and([s.eq(s.kind, sectionRefKind), s.eq(s.entry, true)]),
 );
 
 /**
@@ -660,7 +662,7 @@ const sectionRefPaths = select(SitePath, (s) =>
  * is (reading 35), and no law reads its item (SV-LAW-02).
  */
 const internalItemRefHrefs = select(Reference, (r) =>
-  r.and(r.eq(r.name, "href"), r.eq(r.kind, itemRefKind), r.ne(r.scope, "external")),
+  r.and([r.eq(r.name, "href"), r.eq(r.kind, itemRefKind), r.ne(r.scope, "external")]),
 );
 
 /**
@@ -678,7 +680,7 @@ const externalSites = select(Site, (s) => s.eq(s.external, true));
  * keyed by its element: the side a site's external mark is proven by (readings 35 and 102).
  */
 const externalHrefs = select(Reference, (r) =>
-  r.and(r.eq(r.name, "href"), r.eq(r.scope, "external")),
+  r.and([r.eq(r.name, "href"), r.eq(r.scope, "external")]),
 );
 
 /**
@@ -695,13 +697,13 @@ type InclusionRow = RowScalars<typeof Inclusion>;
  * @returns The predicate.
  */
 const standsFor = (i: InclusionRow) =>
-  i.and(
+  i.and([
     IncludeSetOf.has(i.parentKind),
     i.eq(
       Bits.subset(Bits.singleton(i.root), IncludeMember.row(IncludeSetOf.at("set", i.parentKind))),
       true,
     ),
-  );
+  ]);
 
 /**
  * State that an include's target root is a kind the composition splits by context whose split kind
@@ -717,7 +719,7 @@ const standsFor = (i: InclusionRow) =>
  * @returns The predicate.
  */
 const standsSplit = (i: InclusionRow) =>
-  i.and(
+  i.and([
     SplitRoot.has(i.root),
     IncludeSetOf.has(i.parentKind),
     i.eq(
@@ -727,7 +729,7 @@ const standsSplit = (i: InclusionRow) =>
       ),
       true,
     ),
-  );
+  ]);
 
 /**
  * Select the nodes of one kind, a constant selection, whose containments share `Node`'s one
@@ -821,37 +823,37 @@ export const testLawsByName = {
     siteTargetFamily,
     contextFold,
     check("E1_derived", Inclusion, (i) =>
-      i.and(
-        i.or(
-          i.and(i.eq(i.splices, true), i.in(i.parentKind, splicingParents), standsFor(i)),
-          i.and(
+      i.and([
+        i.or([
+          i.and([i.eq(i.splices, true), i.in(i.parentKind, splicingParents), standsFor(i)]),
+          i.and([
             i.eq(i.splices, false),
-            i.or(i.not(i.in(i.parentKind, splicingParents)), i.not(standsFor(i))),
-          ),
-        ),
-        i.or(
-          i.and(i.eq(i.places, true), standsFor(i)),
-          i.and(i.eq(i.places, false), i.not(standsFor(i))),
-        ),
-      ),
+            i.or([i.not(i.in(i.parentKind, splicingParents)), i.not(standsFor(i))]),
+          ]),
+        ]),
+        i.or([
+          i.and([i.eq(i.places, true), standsFor(i)]),
+          i.and([i.eq(i.places, false), i.not(standsFor(i))]),
+        ]),
+      ]),
     ),
     check("E1_derived", Site, (s) =>
-      s.or(
-        s.and(s.eq(s.kind, includeKind), s.in(s.parentKind, includeParentKinds)),
+      s.or([
+        s.and([s.eq(s.kind, includeKind), s.in(s.parentKind, includeParentKinds)]),
         s.eq(s.kind, sectionRefKind),
-      ),
+      ]),
     ),
     check("E1_derived", SiteTarget, (s) =>
-      s.or(
+      s.or([
         s.ne(s.kind, sectionRefKind),
-        s.and(
+        s.and([
           s.eq(s.splices, false),
-          s.or(
-            s.and(s.eq(s.places, true), s.eq(s.targetRoot, sectionKind)),
-            s.and(s.eq(s.places, false), s.ne(s.targetRoot, sectionKind)),
-          ),
-        ),
-      ),
+          s.or([
+            s.and([s.eq(s.places, true), s.eq(s.targetRoot, sectionKind)]),
+            s.and([s.eq(s.places, false), s.ne(s.targetRoot, sectionKind)]),
+          ]),
+        ]),
+      ]),
     ),
     contained(on(AssembledDocument, "package", "path"), on(assembledDocuments, "package", "path")),
     contained(
@@ -864,19 +866,19 @@ export const testLawsByName = {
     ),
     check("E1_derived", LinkReading, (l) => Text.matches(l.variable, namePattern)),
     check("E1_derived", Instance, (i) =>
-      i.and(
-        i.or(i.eq(i.assemblyKind, itemKind), i.eq(i.bindings, 0n)),
-        i.or(
-          i.and(
+      i.and([
+        i.or([i.eq(i.assemblyKind, itemKind), i.eq(i.bindings, 0n)]),
+        i.or([
+          i.and([
             i.eq(i.start, 0n),
             i.eq(i.document, i.assembly),
             i.eq(i.assemblyKind, i.rootKind),
             i.eq(i.siteDocument, i.document),
             i.eq(i.site, 0n),
-          ),
+          ]),
           i.gt(i.start, 0n),
-        ),
-      ),
+        ]),
+      ]),
     ),
   ]),
   "File exists": declared("File exists", [
@@ -884,7 +886,7 @@ export const testLawsByName = {
     contained(on(entryPaths, "package", "target"), on(Entry, "package", "path")),
   ]),
   "Include root": declared("Include root", [
-    check("Include_root", Inclusion, (i) => i.or(standsFor(i), standsSplit(i))),
+    check("Include_root", Inclusion, (i) => i.or([standsFor(i), standsSplit(i)])),
   ]),
   "Include target": declared("Include target", [
     contained(
@@ -959,7 +961,7 @@ export const testLawsByName = {
       on(SiteTarget, "package", "path", "start"),
     ),
     check("Section_ref_target", SiteTarget, (s) =>
-      s.or(s.ne(s.kind, sectionRefKind), s.eq(s.targetRoot, sectionKind)),
+      s.or([s.ne(s.kind, sectionRefKind), s.eq(s.targetRoot, sectionKind)]),
     ),
   ]),
   "Stimulus ref key": declared("Stimulus ref key", [

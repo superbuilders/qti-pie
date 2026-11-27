@@ -647,7 +647,7 @@ export const CandidatePath = law(
  * @returns The predicate.
  */
 const inManifest = (a: RowScalars<typeof Attribute>, kind: "cp:file" | "cp:resource") =>
-  a.and(namedOn(a, "href", [kind]), a.eq(a.path, manifestPath));
+  a.and([namedOn(a, "href", [kind]), a.eq(a.path, manifestPath)]);
 
 /**
  * Select the `href`s of the elements of one kind in the package's manifest. The manifest
@@ -860,30 +860,30 @@ export const packageLawsByName = {
     check("E1_derived", ResourceHrefPath, (h) => Text.matches(h.target, resolvedPathPattern)),
     check("E1_derived", FilePath, (f) => Text.matches(f.target, resolvedPathPattern)),
     check("E1_derived", Reference, (r) =>
-      r.and(
+      r.and([
         Text.matches(r.target, hrefPathPattern),
-        r.or(r.not(Text.matches(r.target, externalHrefPattern)), r.eq(r.scope, "external")),
-        r.or(r.ne(r.scope, "document"), r.eq(r.target, "")),
-      ),
+        r.or([r.not(Text.matches(r.target, externalHrefPattern)), r.eq(r.scope, "external")]),
+        r.or([r.ne(r.scope, "document"), r.eq(r.target, "")]),
+      ]),
     ),
     check("E1_derived", ReferencePath, (p) => Text.matches(p.target, resolvedPathPattern)),
     check("E1_derived", TextReference, (r) =>
-      r.and(
+      r.and([
         Text.matches(r.target, hrefPathPattern),
-        r.or(r.not(Text.matches(r.target, externalHrefPattern)), r.eq(r.scope, "external")),
-        r.or(r.ne(r.scope, "document"), r.eq(r.target, "")),
-      ),
+        r.or([r.not(Text.matches(r.target, externalHrefPattern)), r.eq(r.scope, "external")]),
+        r.or([r.ne(r.scope, "document"), r.eq(r.target, "")]),
+      ]),
     ),
     check("E1_derived", TextReferencePath, (p) => Text.matches(p.target, resolvedPathPattern)),
     ...tokenList(
       SrcsetCandidate,
       Srcset,
       check("E1_derived", SrcsetCandidate, (c) =>
-        c.and(
-          c.or(c.eq(c.at, 0n), Text.matches(c.lead, srcsetSeparator)),
-          c.or(c.not(Text.matches(c.url, externalHrefPattern)), c.eq(c.scope, "external")),
+        c.and([
+          c.or([c.eq(c.at, 0n), Text.matches(c.lead, srcsetSeparator)]),
+          c.or([c.not(Text.matches(c.url, externalHrefPattern)), c.eq(c.scope, "external")]),
           c.ne(c.scope, "document"),
-        ),
+        ]),
       ),
     ),
     check("E1_derived", CandidatePath, (p) => Text.matches(p.target, resolvedPathPattern)),
@@ -924,7 +924,7 @@ export const packageLawsByName = {
   ]),
   "Include fragment identifier": declared("Include fragment identifier", [
     check("Include_fragment_identifier", Reference, (r) =>
-      r.or(r.ne(r.kind, includeKind), r.not(Text.matches(r.params, fragmentMark))),
+      r.or([r.ne(r.kind, includeKind), r.not(Text.matches(r.params, fragmentMark))]),
     ),
   ]),
   "Manifest overlay": declared("Manifest overlay", [
@@ -1023,10 +1023,10 @@ export const packageLawsByName = {
   ]),
   RootOfType: declared("RootOfType", [
     check("RootOfType", Document, (d) =>
-      d.or(
-        d.and(d.eq(d.documentType, "manifest"), d.eq(d.path, manifestPath)),
-        d.and(d.ne(d.documentType, "manifest"), d.ne(d.path, manifestPath)),
-      ),
+      d.or([
+        d.and([d.eq(d.documentType, "manifest"), d.eq(d.path, manifestPath)]),
+        d.and([d.ne(d.documentType, "manifest"), d.ne(d.path, manifestPath)]),
+      ]),
     ),
     contained(on(ResourceDocument, "type", "rootKind"), on(RootOfType, "type", "root")),
   ]),

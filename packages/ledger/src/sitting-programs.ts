@@ -87,7 +87,7 @@ import {
   sittingStandingOf,
   takenHeading,
 } from "#ledger/sitting-queries.ts";
-import { BrowserReading, Moment, Reading } from "#ledger/sittings.ts";
+import { BrowserReading, Moment, momentKey, Reading } from "#ledger/sittings.ts";
 
 /**
  * The relations the test runtime's programs write of a sitting beside its item sessions, by name
@@ -745,9 +745,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
 
       return r.match(open, { child, stage }).find({
         child,
-        end: Type.cast(Num.add(now, 1n), Moment),
+        end: Type.cast(Num.add(now, 1n), Moment, momentKey),
         stage,
-        start: Type.cast(now, Moment),
+        start: Type.cast(now, Moment, momentKey),
       });
     })
     .rule((r) => {

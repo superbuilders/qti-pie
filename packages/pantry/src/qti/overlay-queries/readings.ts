@@ -1490,12 +1490,12 @@ const rivalReadings = query(QtiViews).rule((r) => {
       variable: otherVariable,
     })
     .where(
-      r.or(
+      r.or([
         r.ne(scope, otherScope),
         r.ne(scopeInstance, otherInstance),
         r.ne(scopePath, otherPath),
         r.ne(variable, otherVariable),
-      ),
+      ]),
     )
     .find({ assembly, attribute, package: pkg, path, start });
 });
@@ -1692,28 +1692,28 @@ export const readingLawsByName = {
     ),
     check("E1_derived", ItemRead, (b) =>
       b.or(
-        ...builtIns
+        builtIns
           .filter(({ root }) => root === itemKind)
           .map(({ baseType, cardinality, variable }) =>
-            b.and(
+            b.and([
               b.eq(b.variable, variable),
               b.eq(b.baseType, baseType),
               b.eq(b.cardinality, cardinality),
-            ),
+            ]),
           ),
       ),
     ),
     check("E1_derived", ScopeDurationRead, (b) => {
       const { baseType, cardinality } = builtInTypeOf(testKind, "duration");
 
-      return b.and(b.eq(b.baseType, baseType), b.eq(b.cardinality, cardinality));
+      return b.and([b.eq(b.baseType, baseType), b.eq(b.cardinality, cardinality)]);
     }),
     contained(
       on(NumberedReading, "package", "assembly", "path", "start", "attribute"),
       on(PlacedTestReference, "package", "assembly", "path", "start", "attribute"),
     ),
     check("E1_derived", NumberedSpelling, (n) =>
-      n.and(
+      n.and([
         n.eq(
           n.identifier,
           Text.concat(
@@ -1722,7 +1722,7 @@ export const readingLawsByName = {
           ),
         ),
         Text.matches(n.number, instanceNumber),
-      ),
+      ]),
     ),
     contained(
       on(NumberedReading, "package", "assembly", "scopeInstance", "scopePath", "scope"),

@@ -236,7 +236,7 @@ const shareSources = query(QtiBase).rule((r) => {
 
   return r
     .match(shareSrcs, { package: pkg, path, start, value, valueDigest })
-    .where(r.and(r.eq(Text.startsWith(value, "#"), true), r.ne(value, "#")))
+    .where(r.and([r.eq(Text.startsWith(value, "#"), true), r.ne(value, "#")]))
     .find({ package: pkg, path, start, value, valueDigest });
 });
 
@@ -303,7 +303,7 @@ const speakTrims = select(SsmlValue, (t) => t.eq(t.kind, "ssml:speak"));
  * document's root.
  */
 const inheritedScopes = select(SsmlScopeNode, (s) =>
-  s.and(s.ne(s.kind, "ssml:speak"), s.ne(s.parent, documentStart)),
+  s.and([s.ne(s.kind, "ssml:speak"), s.ne(s.parent, documentStart)]),
 );
 
 /**
@@ -311,7 +311,7 @@ const inheritedScopes = select(SsmlScopeNode, (s) =>
  * root.
  */
 const inheritedCatalogScopes = select(CatalogScopeNode, (s) =>
-  s.and(s.ne(s.kind, "qti-catalog-info"), s.ne(s.parent, documentStart)),
+  s.and([s.ne(s.kind, "qti-catalog-info"), s.ne(s.parent, documentStart)]),
 );
 
 /**
@@ -372,36 +372,36 @@ export const identityOverlayLawsByName = {
     check("E1_derived", IdentityTextNode, (t) => {
       const identity = textIdentityOf(t.governor);
 
-      return t.or(
-        t.and(t.eq(identity, "ID"), t.eq(t.tokens, 0n)),
-        t.and(t.in(identity, referenceIdentities), t.eq(t.stringValue, t.tokenText)),
-      );
+      return t.or([
+        t.and([t.eq(identity, "ID"), t.eq(t.tokens, 0n)]),
+        t.and([t.in(identity, referenceIdentities), t.eq(t.stringValue, t.tokenText)]),
+      ]);
     }),
     check("E1_derived", CatalogScopeNode, (s) =>
-      s.or(
-        s.and(s.eq(s.kind, "qti-catalog-info"), s.eq(s.scope, s.start)),
-        s.and(
+      s.or([
+        s.and([s.eq(s.kind, "qti-catalog-info"), s.eq(s.scope, s.start)]),
+        s.and([
           s.ne(s.kind, "qti-catalog-info"),
           s.eq(s.parent, documentStart),
           s.eq(s.scope, documentStart),
-        ),
-        s.and(s.ne(s.kind, "qti-catalog-info"), s.ne(s.parent, documentStart)),
-      ),
+        ]),
+        s.and([s.ne(s.kind, "qti-catalog-info"), s.ne(s.parent, documentStart)]),
+      ]),
     ),
     contained(
       on(inheritedCatalogScopes, "package", "path", "parent", "scope"),
       on(CatalogScope, "package", "path", "start", "scope"),
     ),
     check("E1_derived", SsmlScopeNode, (s) =>
-      s.or(
-        s.and(s.eq(s.kind, "ssml:speak"), s.eq(s.fragment, s.start)),
-        s.and(
+      s.or([
+        s.and([s.eq(s.kind, "ssml:speak"), s.eq(s.fragment, s.start)]),
+        s.and([
           s.ne(s.kind, "ssml:speak"),
           s.eq(s.parent, documentStart),
           s.eq(s.fragment, documentStart),
-        ),
-        s.and(s.ne(s.kind, "ssml:speak"), s.ne(s.parent, documentStart)),
-      ),
+        ]),
+        s.and([s.ne(s.kind, "ssml:speak"), s.ne(s.parent, documentStart)]),
+      ]),
     ),
     contained(
       on(inheritedScopes, "package", "path", "parent", "fragment"),

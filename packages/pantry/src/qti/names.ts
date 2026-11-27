@@ -117,10 +117,10 @@ export const namedIn = (
   name: (typeof AttributeName.handles)[number],
   kinds: SelectedKinds,
 ) =>
-  Logic.and(
+  Logic.and([
     Logic.eq(attribute.name, name),
-    Logic.or(...kinds.map((each) => Logic.eq(attribute.kind, each))),
-  );
+    Logic.or(kinds.map((each) => Logic.eq(attribute.kind, each))),
+  ]);
 
 /**
  * State that an attribute a rule over a query matches is ID-typed: its domain under its element's
@@ -141,10 +141,10 @@ export const idTypedIn = (attribute: Pick<AttributeTerms, "governor" | "kind" | 
     attribute.name,
   );
 
-  return Logic.or(
-    Logic.and(ValueIdentity.has(domain), Logic.eq(ValueIdentity.at("identity", domain), "ID")),
+  return Logic.or([
+    Logic.and([ValueIdentity.has(domain), Logic.eq(ValueIdentity.at("identity", domain), "ID")]),
     ...idSpaceAttributes.map(([name, kinds]) => namedIn(attribute, name, kinds)),
-  );
+  ]);
 };
 
 /**
@@ -682,7 +682,7 @@ export const SsmlValue = derived(
     return r
       .match(Attribute, { kind, name, package: pkg, path, start, value, valueDigest })
       .match(SsmlScope, { fragment, package: pkg, path, start })
-      .where(Logic.or(...ssmlReads.map(([read, kinds]) => namedIn(attribute, read, kinds))))
+      .where(Logic.or(ssmlReads.map(([read, kinds]) => namedIn(attribute, read, kinds))))
       .find({ fragment, kind, package: pkg, path, start, valueDigest });
   }),
 );
@@ -867,7 +867,7 @@ export const LocatedTemplate = derived(
         .where(r.eq(elementChildren, 0n))
         .match(Document, { package: pkg, path: target, rootKind: responseProcessingKind })
         .match(Attribute, { name: "template", package: pkg, path, start, value })
-        .where(r.and(...urisOf(publishedTemplates).map((uri) => r.ne(value, uri))))
+        .where(r.and(urisOf(publishedTemplates).map((uri) => r.ne(value, uri))))
         .find({ package: pkg, path, template: target });
     }),
 );

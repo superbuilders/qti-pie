@@ -1,0 +1,698 @@
+/**
+ * The composition the result relations' database suite (`#ledger/results.db.test.ts`) runs on, and
+ * its one login: pantry's QTI levels, the registry of qti-pie's general-purpose operators with one
+ * grader version of `rubric-score` and the `ext:criteria` rubric use registered, as an application
+ * that grades essays registers its own (metis's alphatest-operators; `#ledger/evaluations.test.ts`
+ * composes the same), and the ledger and the delivery level over them.
+ * `grizzle.result.config.ts` installs it in a run's own database on the shared test cluster, and
+ * nothing else does.
+ *
+ * The login publishes a package with its compile's verdicts (`#ledger/publication.ts`); takes a
+ * test's sitting through the test runtime's own take (`takeSitting`, and `takeGuarded` under the
+ * guard an application states in its `taken`); enters, presents in, saves in, beacons in (on the
+ * database's clock, and at a reading the call gives), pauses (a beacon, then a suspension, in one
+ * transaction) and suspends it through the test runtime's own programs (`sittingProgramsOf`);
+ * answers and submits it graded in TypeScript, each a clocked read (`answerInputs`, `submitInputs`)
+ * and one graded write (`answerGraded`, `submitGraded`), which and records an evaluator's replies,
+ * feedbacks and declines with the completion of what they answer (`evaluationInputs`, the stored
+ * reads a pending grade was computed from, and `evaluationGraded`), each of which *
+ * `#ledger/test/graded-calls.ts` composes around the pure grade; writes a presence window as host
+ * rows; and reads the Delivery relations the suite holds to its table, one child's at a time.
+ *
+ * @module
+ */
+import {
+  ChangeSet,
+  clocked,
+  login,
+  pg,
+  query,
+  Range,
+  role,
+  Type,
+  v,
+  wholeEntriesOf,
+  workload,
+} from "@bjornpagen/grizzle";
+import { EntryPath, PackageName } from "@qti-pie/pantry/qti/limits.ts";
+import { authorWrites } from "@qti-pie/pantry/qti/logins.ts";
+import { QtiLom } from "@qti-pie/pantry/qti/lom.ts";
+import { deliveryOf } from "#ledger/delivery.ts";
+import { evaluationWrites } from "#ledger/evaluation-programs.ts";
+import { answerInputsOf, evaluationInputsOf, submitInputsOf } from "#ledger/grading/reads.ts";
+import {
+  answerGradedOf,
+  evaluationGradedOf,
+  gradeWrites,
+  submitGradedOf,
+} from "#ledger/grading/writes.ts";
+import { LearnerId, SittingKey } from "#ledger/keys.ts";
+import { ledgerOf, sessionWrites } from "#ledger/ledger.ts";
+import { Moment } from "#ledger/sittings.ts";
+import type { GraderVersion } from "#ledger/registry/contract.ts";
+import { registryOf } from "#ledger/registry/levels.ts";
+import { customOperators } from "#ledger/registry/operators.ts";
+import { sessionControlOf } from "#ledger/session-control.ts";
+import { presenceWrites, sittingProgramsOf, sittingWrites } from "#ledger/sitting-programs.ts";
+import { publicationWrites, publishWriteOf } from "#ledger/publication.ts";
+import { attemptRowsOf } from "#ledger/attempt-rows.ts";
+import { savedRowsOf } from "#ledger/saved-rows.ts";
+import { sittingHeading, takenHeading } from "#ledger/sitting-queries.ts";
+import { itemRowsOf } from "#ledger/served-reads.ts";
+
+/**
+ * The grader version of `rubric-score` the composition registers, in force for every item that
+ * applies it.
+ */
+export const grader = {
+  class: "rubric-score",
+  criteria: "{{rubric}} {{response}}",
+  effort: "high",
+  endpoint: "https://grader.invalid/v1",
+  instructions: "Score from 0 to {{maximum}}.",
+  maxOutputTokens: 1,
+  model: "grader",
+  prompt: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  vendor: "grader",
+  version: "rubric-score-1",
+} as const satisfies GraderVersion;
+
+/**
+ * The rubric use the composition registers, the one an item's scorer rubric block names for
+ * `rubric-score`.
+ */
+export const rubricUse = "ext:criteria";
+
+/**
+ * The delivery level over a registry with {@link grader} and {@link rubricUse}.
+ */
+export const ResultLevel = deliveryOf(
+  ledgerOf(
+    registryOf(QtiLom, {
+      bindings: [],
+      graders: [grader],
+      operators: customOperators,
+      rubricUses: [rubricUse],
+      tables: [],
+    }).Registry,
+  ),
+);
+
+const {
+  ApplicationDraw,
+  ApplicationMaximum,
+  ApplicationOperands,
+  AttemptCredit,
+  DeliveredTest,
+  ItemDuration,
+  ItemSession,
+  ItemSessionStatus,
+  LastPresence,
+  MemberPlace,
+  Package,
+  PendingApplication,
+  Presence,
+  PresentTime,
+  ProcessedAttempt,
+  ResponseSnapshot,
+  SittingFinal,
+  SnapshotMultiple,
+  SnapshotSingle,
+  SubmittedSave,
+  TestBudget,
+  TestOutcomeSingle,
+  TestPresented,
+  TestSession,
+  TestVisit,
+  UnendedSitting,
+} = ResultLevel.relations;
+
+/**
+ * The suite's role: every relation to read, and each family it writes by the mode the ledger
+ * exports it in (pantry's `authorWrites` and the ledger's `*Writes`): a package's relations with
+ * its verdicts, an item session's, the evaluations and a person's value, the take's values,
+ * grading's, what settling a sitting writes, what the test runtime's programs write of a sitting,
+ * and the presence window.
+ */
+const Suite = role(ResultLevel, "result_runner", wholeEntriesOf(ResultLevel), {
+  insert: [
+    ...authorWrites.insert,
+    ...publicationWrites.insert,
+    ...sessionWrites.insert,
+    ...evaluationWrites.insert,
+    ...gradeWrites.insert,
+    ...sittingWrites.insert,
+    ...presenceWrites.insert,
+  ],
+  write: [
+    ...authorWrites.write,
+    ...publicationWrites.write,
+    ...sessionWrites.write,
+    ...evaluationWrites.write,
+    ...gradeWrites.write,
+    ...sittingWrites.write,
+    ...presenceWrites.write,
+  ],
+});
+
+/**
+ * The test runtime's programs over the composition.
+ */
+const sittingPrograms = sittingProgramsOf(ResultLevel);
+
+/**
+ * The sitting a call names by its key, `child` and `stage`: what every sitting program's
+ * `sittings` is bound to.
+ */
+const namedSitting = query(ResultLevel).rule((r) =>
+  r.find({ child: r.param("child", LearnerId), stage: r.param("stage", SittingKey) }),
+);
+
+/**
+ * A timed sitting's first budget, `remaining`, beside its start: what an application's level
+ * writes from its applied limit (edullm's `firstBudget`), here the call's.
+ */
+const firstBudget = ChangeSet.empty(ResultLevel).insert(
+  TestBudget,
+  query(ResultLevel).rule((r) => {
+    const sittings = r.relation("sittings", sittingHeading);
+    const { child, stage } = v(sittings, "budgetedSitting");
+
+    return r
+      .match(sittings, { child, stage })
+      .match(TestSession, { child, stage })
+      .where(r.not(TestVisit, { child, stage }))
+      .find({
+        child,
+        k: 0n,
+        remaining: Type.cast(r.param("remaining", pg.numeric(20, 0)), TestBudget.fields.remaining),
+        stage,
+      });
+  }),
+);
+
+/**
+ * The sitting a call names as an application's decision makes one, by its key, its test and its
+ * decision's seed (`takenHeading`): what the test runtime's take reads.
+ */
+const namedTaken = query(ResultLevel).rule((r) =>
+  r.find({
+    child: r.param("child", takenHeading.child),
+    package: r.param("package", takenHeading.package),
+    path: r.param("path", takenHeading.path),
+    seed: r.param("seed", takenHeading.seed),
+    stage: r.param("stage", takenHeading.stage),
+  }),
+);
+
+/**
+ * The sitting a call names as {@link namedTaken} does, only where the child holds no unended sitting
+ * of the test (`UnendedSitting`): the guard an application states in the query it binds `taken` to,
+ * as edullm's QTI app (`appTaken`) and metis (`ownTaken`) do, which the sitting the take writes
+ * makes false.
+ */
+const guardedTaken = query(ResultLevel).rule((r) => {
+  const child = r.param("child", takenHeading.child);
+  const pkg = r.param("package", takenHeading.package);
+  const path = r.param("path", takenHeading.path);
+
+  return r
+    .match(DeliveredTest, { package: pkg, path })
+    .where(r.not(UnendedSitting, { child, package: pkg, path }))
+    .find({
+      child,
+      package: pkg,
+      path,
+      seed: r.param("seed", takenHeading.seed),
+      stage: r.param("stage", takenHeading.stage),
+    });
+});
+
+/**
+ * The child's attempts, each with its status and its item session's stage.
+ */
+const statusesOf = query(ResultLevel).rule((r) => {
+  const { package: pkg, path, at, stage, status } = v(ItemSessionStatus, "status");
+
+  return r
+    .match(ItemSessionStatus, {
+      at,
+      child: r.param("child", LearnerId),
+      package: pkg,
+      path,
+      stage,
+      status,
+    })
+    .find({ at, package: pkg, path, stage, status });
+});
+
+/**
+ * The child's recorded applications that wait for their evaluation.
+ */
+const applicationsOf = query(ResultLevel).rule((r) => {
+  const { package: pkg, path, at, operator, stage } = v(PendingApplication, "application");
+
+  return r
+    .match(PendingApplication, {
+      at,
+      child: r.param("child", LearnerId),
+      operator,
+      package: pkg,
+      path,
+      stage,
+    })
+    .find({ at, operator, package: pkg, path, stage });
+});
+
+/**
+ * The child's recorded applications' request operands.
+ */
+const operandsOf = query(ResultLevel).rule((r) => {
+  const {
+    package: pkg,
+    path,
+    at,
+    operator,
+    stage,
+    response,
+    rubric,
+    grader: version,
+  } = v(ApplicationOperands, "operands");
+
+  return r
+    .match(ApplicationOperands, {
+      at,
+      child: r.param("child", LearnerId),
+      grader: version,
+      operator,
+      package: pkg,
+      path,
+      response,
+      rubric,
+      stage,
+    })
+    .find({ at, grader: version, operator, package: pkg, path, response, rubric, stage });
+});
+
+/**
+ * The child's recorded applications' maxima.
+ */
+const maximaOf = query(ResultLevel).rule((r) => {
+  const { package: pkg, path, stage, at, operator, maximum } = v(ApplicationMaximum, "maximum");
+
+  return r
+    .match(ApplicationMaximum, {
+      at,
+      child: r.param("child", LearnerId),
+      maximum,
+      operator,
+      package: pkg,
+      path,
+      stage,
+    })
+    .find({ at, maximum, operator, package: pkg, path, stage });
+});
+
+/**
+ * A package's recorded applications' draws.
+ */
+const drawsOf = query(ResultLevel).rule((r) => {
+  const { path, operator, draw } = v(ApplicationDraw, "draw");
+
+  return r
+    .match(ApplicationDraw, {
+      draw,
+      operator,
+      package: r.param("package", Package.fields.package),
+      path,
+    })
+    .find({ draw, operator, path });
+});
+
+/**
+ * The credit of the attempts of the item session a call names (`child`, `package`, `path`, `n`),
+ * the session it graded.
+ */
+const creditsOf = query(ResultLevel).rule((r) => {
+  const { at, earned, maximum, kind } = v(AttemptCredit, "credit");
+
+  return r
+    .match(AttemptCredit, {
+      at,
+      child: r.param("child", LearnerId),
+      earned,
+      kind,
+      maximum,
+      package: r.param("package", ResponseSnapshot.fields.package),
+      path: r.param("path", ResponseSnapshot.fields.path),
+      stage: r.param("stage", ResponseSnapshot.fields.stage),
+    })
+    .find({ at, earned, kind, maximum });
+});
+
+/**
+ * The child's processed attempts, each with the completion status its response processing left.
+ */
+const completionsOf = query(ResultLevel).rule((r) => {
+  const { package: pkg, path, stage, at, completionStatus } = v(ProcessedAttempt, "processed");
+
+  return r
+    .match(ProcessedAttempt, {
+      at,
+      child: r.param("child", LearnerId),
+      completionStatus,
+      package: pkg,
+      path,
+      stage,
+    })
+    .find({ at, completionStatus, package: pkg, path, stage });
+});
+
+/**
+ * The child's snapshots' single values, each a cell, as they hold them.
+ */
+const snapshotSinglesOf = query(ResultLevel).rule((r) => {
+  const { package: pkg, path, stage, at, variable, value } = v(SnapshotSingle, "single");
+
+  return r
+    .match(SnapshotSingle, {
+      at,
+      child: r.param("child", LearnerId),
+      package: pkg,
+      path,
+      stage,
+      value,
+      variable,
+    })
+    .find({ at, package: pkg, path, stage, value, variable });
+});
+
+/**
+ * The child's attempts' multiple values, each distinct value a cell with its count, as their
+ * snapshots hold them.
+ */
+const snapshotMultiplesOf = query(ResultLevel).rule((r) => {
+  const { package: pkg, path, stage, at, variable, value, count } = v(SnapshotMultiple, "bag");
+
+  return r
+    .match(SnapshotMultiple, {
+      at,
+      child: r.param("child", LearnerId),
+      count,
+      package: pkg,
+      path,
+      stage,
+      value,
+      variable,
+    })
+    .find({ at, count, package: pkg, path, stage, value, variable });
+});
+
+/**
+ * The child's test outcome runs' single values (`TestOutcomeSingle`), each a cell, by its
+ * sitting's stage, its run's instant and its variable.
+ */
+const testOutcomeSinglesOf = query(ResultLevel).rule((r) => {
+  const { stage, at, variable, value } = v(TestOutcomeSingle, "single");
+
+  return r
+    .match(TestOutcomeSingle, {
+      at,
+      child: r.param("child", LearnerId),
+      stage,
+      value,
+      variable,
+    })
+    .find({ at, stage, value, variable });
+});
+
+/**
+ * The save each of the child's attempts submitted (`SubmittedSave`), by the attempt and the save's
+ * instant: an end's attempt names the save its values are, and copies none of them.
+ */
+const submittedSavesOf = query(ResultLevel).rule((r) => {
+  const { package: pkg, path, stage, at, saved } = v(SubmittedSave, "submitted");
+
+  return r
+    .match(SubmittedSave, {
+      at,
+      child: r.param("child", LearnerId),
+      package: pkg,
+      path,
+      saved,
+      stage,
+    })
+    .find({ at, package: pkg, path, saved, stage });
+});
+
+/**
+ * The child's attempts, each by its item session and its instant.
+ */
+const attemptsOf = query(ResultLevel).rule((r) => {
+  const { package: pkg, path, stage, at } = v(ResponseSnapshot, "attempt");
+
+  return r
+    .match(ResponseSnapshot, {
+      at,
+      child: r.param("child", LearnerId),
+      kind: "attempt",
+      package: pkg,
+      path,
+      stage,
+    })
+    .find({ at, package: pkg, path, stage });
+});
+
+/**
+ * The child's members' built-in `duration` (`ItemDuration`), in microseconds, each by its sitting
+ * and its item.
+ */
+const durationsOf = query(ResultLevel).rule((r) => {
+  const { stage, package: pkg, path, micros } = v(ItemDuration, "duration");
+
+  return r
+    .match(ItemDuration, { child: r.param("child", LearnerId), micros, package: pkg, path, stage })
+    .find({ micros, package: pkg, path, stage });
+});
+
+/**
+ * The child's sittings' presence windows (`Presence`), each by its sitting and its ends, half-open
+ * in microseconds on the database's clock.
+ */
+const windowsOf = query(ResultLevel).rule((r) => {
+  const { stage, during } = v(Presence, "window");
+
+  return r.match(Presence, { child: r.param("child", LearnerId), during, stage }).find({
+    from: Range.lower(during, Moment),
+    stage,
+    to: Range.upper(during, Moment),
+  });
+});
+
+/**
+ * The child's present time (`PresentTime`), each by its sitting, its question visit's instant
+ * read as microseconds, and its UTC day.
+ */
+const presentTimesOf = query(ResultLevel).rule((r) => {
+  const { stage, at, day, micros, path } = v(PresentTime, "presentTime");
+
+  return r
+    .match(PresentTime, { at, child: r.param("child", LearnerId), day, micros, path, stage })
+    .find({ at: Type.base(at), day, micros, path, stage });
+});
+
+/**
+ * The child's sittings' last beacons (`LastPresence`).
+ */
+const lastPresencesOf = query(ResultLevel).rule((r) => {
+  const { stage, at } = v(LastPresence, "lastPresence");
+
+  return r
+    .match(LastPresence, { at, child: r.param("child", LearnerId), stage })
+    .find({ at, stage });
+});
+
+/**
+ * A presence window as host rows, written as no beacon writes one: the overlap its key refuses.
+ */
+const windowFacts = ChangeSet.empty(ResultLevel).insert(Presence, []);
+
+/**
+ * The child's sittings' candidate session budgets (`TestBudget`), each by its sitting and place.
+ */
+const budgetsOf = query(ResultLevel).rule((r) => {
+  const { stage, k, remaining } = v(TestBudget, "budgetRow");
+
+  return r
+    .match(TestBudget, { child: r.param("child", LearnerId), k, remaining, stage })
+    .find({ k, remaining, stage });
+});
+
+/**
+ * The child's item sessions, each with its control and its state as every application reads them
+ * (`sessionControlOf`, the read an application attaches under its own read of a session).
+ */
+const sessionsOf = query(ResultLevel)
+  .rule((r) => {
+    const { package: pkg, path, stage } = v(ItemSession, "served");
+
+    return r
+      .match(ItemSession, { child: r.param("child", LearnerId), package: pkg, path, stage })
+      .find({ child: r.param("child", LearnerId), package: pkg, path, stage });
+  })
+  .attach("control", sessionControlOf(ResultLevel), "array");
+
+/**
+ * The child's sittings, each with the latest save of each of its item sessions and every value it
+ * holds (`savedRowsOf`, the read an application attaches under its own read of a sitting).
+ */
+const savesOf = query(ResultLevel)
+  .rule((r) => {
+    const { stage } = v(TestSession, "savedSitting");
+
+    return r
+      .match(TestSession, { child: r.param("child", LearnerId), stage })
+      .find({ child: r.param("child", LearnerId), stage });
+  })
+  .attach("saves", savedRowsOf(ResultLevel), "array");
+
+/**
+ * The sitting a call names by its key, `child` and `stage`, with each of its item sessions at its
+ * latest attempt, its values as they stand, its credit and its marks (`attemptRowsOf`, the read an
+ * application attaches under its own read of a sitting, as a review of it reads it).
+ */
+const reviewOf = query(ResultLevel)
+  .rule((r) => r.find({ child: r.param("child", LearnerId), stage: r.param("stage", SittingKey) }))
+  .attach("attempts", attemptRowsOf(ResultLevel).sitting, "array");
+
+/**
+ * The entry at the member a call names (`namedEntries`, its `item`), and the entry where its
+ * candidate left the sitting (`resumedEntries`): each the ledger's one entry, its `entries` bound
+ * on its own part.
+ */
+const namedEntry = sittingPrograms.enterTest.bind({ entries: sittingPrograms.namedEntries });
+
+const resumedEntry = sittingPrograms.enterTest.bind({ entries: sittingPrograms.resumedEntries });
+
+/**
+ * The child's presentations (`TestPresented`), each by its sitting, its candidate session and its
+ * item document.
+ */
+const presentationsOf = query(ResultLevel).rule((r) => {
+  const { stage, at, k, path } = v(TestPresented, "presentation");
+
+  return r
+    .match(TestPresented, { at, child: r.param("child", LearnerId), k, path, stage })
+    .find({ at, k, path, stage });
+});
+
+/**
+ * The members of the child's sittings in the order each presents them (`MemberPlace`): by stage,
+ * then place, each with its item's document.
+ */
+const placesOf = query(ResultLevel)
+  .rule((r) => {
+    const { stage, place, path } = v(MemberPlace, "placed");
+
+    return r
+      .match(MemberPlace, { child: r.param("child", LearnerId), path, place, stage })
+      .find({ path, place, stage });
+  })
+  .orderBy(["stage", "asc"], ["place", "asc"]);
+
+/**
+ * The child's final sittings (`SittingFinal`), each by its stage: an ended sitting none of whose
+ * attempts waits for its response processing or an external score.
+ */
+const finalsOf = query(ResultLevel).rule((r) => {
+  const { stage } = v(SittingFinal, "final");
+
+  return r.match(SittingFinal, { child: r.param("child", LearnerId), stage }).find({ stage });
+});
+
+/**
+ * The item document the call names, as opening it reads it (`itemRowsOf`, the read every
+ * application attaches under its own read of the item it serves): what served-item opens and
+ * routes its PCIs from.
+ */
+const servedItemOf = query(ResultLevel)
+  .rule((r) =>
+    r.find({ package: r.param("package", PackageName), path: r.param("path", EntryPath) }),
+  )
+  .attach("item", (found) => itemRowsOf(found), "array");
+
+/**
+ * The tests of the call's package this runtime delivers (`DeliveredTest`), by their path.
+ */
+const deliveredTestsOf = query(ResultLevel).rule((r) => {
+  const { path } = v(DeliveredTest, "delivered");
+
+  return r.match(DeliveredTest, { package: r.param("package", PackageName), path }).find({ path });
+});
+
+/**
+ * The suite's login, `result_suite`, acting as its one role, `result_runner`.
+ */
+export const ResultSuite = login(ResultLevel, "result_suite", [Suite], {
+  workload: [
+    workload(Suite, {
+      answerGraded: answerGradedOf(ResultLevel).bind({ sittings: namedSitting }),
+      answerInputs: clocked(answerInputsOf(ResultLevel), {
+        readAt: "micros",
+      }),
+      applicationsOf,
+      attemptsOf,
+      beaconAt: sittingPrograms.beaconTest.bind({ sittings: namedSitting }),
+      beaconTest: clocked(sittingPrograms.beaconTest.bind({ sittings: namedSitting }), {
+        now: "micros",
+      }),
+      budgetsOf,
+      completionsOf,
+      creditsOf,
+      deliveredTestsOf,
+      drawsOf,
+      durationsOf,
+      enterTest: namedEntry.bind({ sittings: namedSitting }),
+      enterTimedTest: ChangeSet.union(namedEntry, firstBudget).bind({
+        sittings: namedSitting,
+      }),
+      evaluationGraded: evaluationGradedOf(ResultLevel).bind({ sittings: namedSitting }),
+      evaluationInputs: evaluationInputsOf(ResultLevel),
+      finalsOf,
+      lastPresencesOf,
+      maximaOf,
+      operandsOf,
+      pauseTest: clocked(
+        ChangeSet.sequence(sittingPrograms.beaconTest, sittingPrograms.suspendTest).bind({
+          sittings: namedSitting,
+        }),
+        { now: "micros" },
+      ),
+      placesOf,
+      presentItem: sittingPrograms.presentItem.bind({ sittings: namedSitting }),
+      presentTimesOf,
+      presentationsOf,
+      publish: publishWriteOf(ResultLevel),
+      resumeTest: resumedEntry.bind({ sittings: namedSitting }),
+      reviewOf,
+      saveTestItem: sittingPrograms.saveTestItem.bind({ sittings: namedSitting }),
+      savesOf,
+      servedItemOf,
+      sessionsOf,
+      snapshotMultiplesOf,
+      snapshotSinglesOf,
+      statusesOf,
+      submitGraded: submitGradedOf(ResultLevel).bind({ sittings: namedSitting }),
+      submitInputs: clocked(submitInputsOf(ResultLevel), {
+        readAt: "micros",
+      }),
+      submittedSavesOf,
+      suspendTest: sittingPrograms.suspendTest.bind({ sittings: namedSitting }),
+      takeGuarded: sittingPrograms.take.bind({ taken: guardedTaken }),
+      takeSitting: sittingPrograms.take.bind({ taken: namedTaken }),
+      testOutcomeSinglesOf,
+      windowFacts,
+      windowsOf,
+    }),
+  ],
+});
