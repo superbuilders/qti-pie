@@ -51,8 +51,9 @@ type Refused = Extract<AnswerGrade["result"], { readonly kind: "refused" }>;
 /**
  * What the candidate submitted: an answer's posted values, or a skip, every response at its
  * default (Table 7.19.6). The ledger holds no NULL (no row is NULL), so a posted answer names every
- * response it submits, and one it omits is submitted NULL: the grade reads exactly what the
- * attempt's snapshot holds, and a completion rebuilt from it reads the same.
+ * response it submits, and one it omits is submitted at its current value (`everyResponse`): the
+ * grade reads exactly what the attempt's snapshot holds, and a completion rebuilt from it reads the
+ * same.
  */
 export type Posted =
   | { readonly kind: "posted"; readonly values: ReadonlyMap<string, Value> }
@@ -108,7 +109,10 @@ export const answerInputOf = Effect.fnUntraced(function* answerInputOf<E, R>(
     readAt: { microseconds: rows.readAt },
     responses:
       posted.kind === "posted"
-        ? { kind: "posted", values: everyResponse(item, posted.values) }
+        ? {
+            kind: "posted",
+            values: everyResponse(item, posted.values, Option.as(latest, values), take),
+          }
         : posted,
     session: {
       duration: Number(rows.duration[0]?.micros ?? 0n) / 1_000_000,

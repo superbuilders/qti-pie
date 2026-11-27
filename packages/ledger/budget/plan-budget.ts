@@ -72,6 +72,7 @@ import { Client } from "pg";
 import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
 import { answerItem } from "#ledger/grading/answer.ts";
 import { programsOf } from "#ledger/grading/programs.ts";
+import { packageInputOf } from "#ledger/test/graded-calls.ts";
 import { submitSitting } from "#ledger/grading/submit.ts";
 import { rowsOf } from "#ledger/value-cells.ts";
 import { toBrowserReading } from "#ledger/sittings.ts";
@@ -160,10 +161,13 @@ const packageDir = mkdtempSync(path.join(os.tmpdir(), `${choicePackage}-`));
 writeChoicePackage(packageDir);
 
 /**
- * The programs the graded calls run, compiled once a document from the package's bytes.
+ * The programs the graded calls run, compiled once a document from its tree as the import reads it,
+ * the tree the publish stores.
  */
 const programs = programsOf(({ path: document }) =>
-  Effect.sync(() => new Uint8Array(readFileSync(path.join(packageDir, document)))),
+  Effect.flatMap(Effect.orDie(readPackage(packageDir, choicePackage)), (listed) =>
+    packageInputOf(listed, document),
+  ).pipe(Effect.provide(NodeServices.layer)),
 );
 
 /**

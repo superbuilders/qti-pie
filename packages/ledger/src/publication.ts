@@ -6,7 +6,8 @@
  *
  * The verdict is `@qti-pie/processing`'s, the one compiler every grade runs (`compileItem` and
  * `compileTest`, as `#ledger/grading/programs.ts` compiles a stored document): each document is
- * read as XML as the export writes it (pantry's `treeXml`), by crust, and compiled; an item that
+ * read from the rows the import writes of it, each element at the `start` it is stored at
+ * (`treeInputOf`), and compiled; an item that
  * compiles is a program the grade runs, and one the compiler refuses is stored as written and never
  * served, its refusal's code its verdict. A test is compiled against the items its refs name, each
  * by the item document pantry resolved its href to (`ItemRefDocument`) and keyed by that item's
@@ -20,8 +21,6 @@
  * @module
  */
 import { ChangeSet, param } from "@bjornpagen/grizzle";
-import { readXml } from "@qti-pie/crust/read.ts";
-import { treeXml } from "@qti-pie/pantry/export/render.ts";
 import { importRowsOf } from "@qti-pie/pantry/import/program.ts";
 import type { QtiPackage } from "@qti-pie/pantry/import/read.ts";
 import { PackageName } from "@qti-pie/pantry/qti/limits.ts";
@@ -29,7 +28,7 @@ import { insertWrite } from "@qti-pie/pantry/qti/logins.ts";
 import { compileItem, compileTest } from "@qti-pie/processing";
 import type { CompiledItem } from "@qti-pie/processing";
 import { Effect } from "effect";
-import { digestOf } from "#ledger/grading/programs.ts";
+import { treeInputOf } from "#ledger/grading/programs.ts";
 import { compiledOutcomeOf } from "#ledger/ledger.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 
@@ -57,22 +56,6 @@ interface ItemRefTarget {
 }
 
 /**
- * A document of the package as the compiler reads it: its root element, read by crust from the
- * bytes the export writes of it, and the SHA-256 of those bytes, which its program names.
- *
- * @param listed - The document, as the import read it.
- * @returns Its root and digest. The bytes are pantry's own writing of a tree crust read, so a read
- *   that fails is a defect.
- */
-const compiledInputOf = (listed: ListedDocument) =>
-  Effect.flatMap(treeXml(listed.tree), (bytes) =>
-    Effect.map(Effect.orDie(readXml(bytes)), (document) => ({
-      digest: digestOf(bytes),
-      root: document.root,
-    })),
-  );
-
-/**
  * The compile's verdict on every item and test of a package, by its path: each item compiled, then
  * each test against the items its refs name.
  *
@@ -91,7 +74,7 @@ export const verdictsOf = Effect.fn("publication.verdicts")(function* verdictsOf
   }[] = [];
 
   for (const listed of documents.filter(({ tree }) => tree.root.kind === "qti-assessment-item")) {
-    const { digest, root } = yield* compiledInputOf(listed);
+    const { digest, root } = yield* treeInputOf(listed.tree);
     const checked = compileItem(root, digest);
 
     if (checked.ok) {
@@ -104,7 +87,7 @@ export const verdictsOf = Effect.fn("publication.verdicts")(function* verdictsOf
   const refs = [...itemRefs];
 
   for (const listed of documents.filter(({ tree }) => tree.root.kind === "qti-assessment-test")) {
-    const { digest, root } = yield* compiledInputOf(listed);
+    const { digest, root } = yield* treeInputOf(listed.tree);
     const members = new Map(
       refs
         .filter(({ path }) => path === listed.path)

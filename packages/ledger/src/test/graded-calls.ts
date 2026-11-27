@@ -16,7 +16,8 @@ import { answerItem } from "#ledger/grading/answer.ts";
 import type { DeclineReason, ReplyScoreValue } from "#ledger/evaluations.ts";
 import { completeSitting } from "#ledger/grading/completion.ts";
 import type { Posted } from "#ledger/grading/answer.ts";
-import { programsOf } from "#ledger/grading/programs.ts";
+import { programsOf, treeInputOf } from "#ledger/grading/programs.ts";
+import type { QtiPackage } from "@qti-pie/pantry/import/read.ts";
 import { submitSitting } from "#ledger/grading/submit.ts";
 import type { BrowserReadingValue, EndedBy } from "#ledger/sittings.ts";
 import { SuiteLogin } from "#ledger/test/result-suite.ts";
@@ -74,33 +75,42 @@ export interface SittingCall {
 }
 
 /**
- * The compiled programs of the suite's published documents, each from its source text by its path.
+ * A document of a package as the compiler reads it, from its tree as the import read it, the tree
+ * its publish stores, so each element compiles at the `start` it is stored at.
  *
- * @param sources - Each published document's source text, by its path.
+ * @param read - The package, as the import read it.
+ * @param path - The document's path.
+ * @returns Its root and digest; a path the package holds no document at dies, the suite's defect.
+ */
+export const packageInputOf = (read: QtiPackage, path: string) =>
+  Option.match(
+    Arr.findFirst(read.documents, (listed) => listed.path === path),
+    {
+      onNone: () => Effect.die(new UnpublishedDocument({ path })),
+      onSome: (listed) => treeInputOf(listed.tree),
+    },
+  );
+
+/**
+ * The compiled programs of a package's documents ({@link packageInputOf}).
+ *
+ * @param read - The package, as the import read it.
  * @returns The programs.
  */
-export const programsOfSources = (sources: ReadonlyMap<string, string>) => {
-  const encoder = new TextEncoder();
-
-  return programsOf(({ path }) =>
-    Option.match(Option.fromNullishOr(sources.get(path)), {
-      onNone: () => Effect.die(new UnpublishedDocument({ path })),
-      onSome: (text) => Effect.succeed(encoder.encode(text)),
-    }),
-  );
-};
+export const programsOfPackage = (read: QtiPackage) =>
+  programsOf(({ path }) => packageInputOf(read, path));
 
 /**
  * The suite's graded calls over its login.
  *
- * @param sources - Each published document's source text, by its path.
+ * @param read - The suite's package, as the import read it.
  * @returns `answer`, `evaluate` and `submit`.
  */
-export const gradedCallsOf = (sources: ReadonlyMap<string, string>) =>
+export const gradedCallsOf = (read: QtiPackage) =>
   Effect.gen(function* gradedCalls() {
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
-    const programs = programsOfSources(sources);
+    const programs = programsOfPackage(read);
 
     /**
      * An answer, or a skip where `posted` is the default submission, to the member whose item ref

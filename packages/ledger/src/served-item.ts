@@ -22,7 +22,6 @@
  * @module
  */
 import type { Sha256 } from "@bjornpagen/grizzle";
-import { readXml } from "@qti-pie/crust/read.ts";
 import { documentXml } from "@qti-pie/pantry/export/render.ts";
 import { MediaStore } from "@qti-pie/pantry/package/media.ts";
 import {
@@ -58,7 +57,8 @@ import type { CompiledItem, Declaration, Take } from "@qti-pie/processing";
 import { nullOf, textValue } from "@qti-pie/processing/value.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import { Effect, Option, Schema } from "effect";
-import { digestOf } from "#ledger/grading/programs.ts";
+import { scannedInputOf } from "#ledger/grading/programs.ts";
+import type { DocumentRows } from "#ledger/grading/programs.ts";
 import { declaredOf } from "#ledger/grading/sitting-input.ts";
 import type { QtiSingle } from "#ledger/scalars.ts";
 import { declaredSingleOf, isCellBase, valuesOf } from "#ledger/value-cells.ts";
@@ -289,12 +289,6 @@ class StimulusNotRenderable extends Schema.TaggedError<StimulusNotRenderable>()(
   "StimulusNotRenderable",
   { package: Schema.String, path: Schema.String, verdict: Schema.String },
 ) {}
-
-/**
- * The rows of one document's scan, which an application's read carries for an item or a stimulus,
- * as pantry writes the document back from them.
- */
-export type DocumentRows = Parameters<typeof documentXml>[1];
 
 /**
  * A document as a read carries it, an item's or a stimulus's an item's refs name, the row
@@ -726,16 +720,15 @@ const begunOf = (item: CompiledItem, take: Take): ItemRecord => ({
 });
 
 /**
- * Compile an item from the XML its read writes back, as publication compiled it
- * (`#ledger/publication.ts`).
+ * Compile an item from the rows its read carries, each element at its `start`, as publication
+ * compiled it (`#ledger/publication.ts`).
  *
  * @param rows The item's read.
- * @param xml Its XML.
  * @returns Its program; a refusal dies as {@link ItemNotCompiled}.
  */
-const compiledOf = (rows: ItemRows, xml: Uint8Array) =>
-  Effect.flatMap(Effect.orDie(readXml(xml)), (document) => {
-    const checked = compileItem(document.root, digestOf(xml));
+const compiledOf = (rows: ItemRows) =>
+  Effect.flatMap(scannedInputOf(rows, rows.document), ({ digest, root }) => {
+    const checked = compileItem(root, digest);
 
     return checked.ok
       ? Effect.succeed(checked.value)
@@ -784,7 +777,7 @@ export const openSessionItem = Effect.fn("qti.item.session.open")(function* open
   const shuffle = shuffleSeed(session.seed, { identifier: rows.identifier, package: rows.package });
   const opened = yield* openedAs(rows, xml, shuffle, { readAloud: session.readAloud }, host);
   const facts = yield* sessionFactsOf(session.control);
-  const item = yield* compiledOf(rows, xml);
+  const item = yield* compiledOf(rows);
   const take = takeItem(
     item,
     processingSeed(session.seed, rows.package, rows.identifier),

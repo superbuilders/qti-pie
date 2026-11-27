@@ -114,7 +114,7 @@ import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
 import { operatorTagPrefix } from "#ledger/registry/operators.ts";
 import { reviewShowsOf, sessionFactsOf } from "#ledger/served-item.ts";
 import type { ReviewShows, SessionControl } from "#ledger/served-item.ts";
-import { gradedCallsOf, programsOfSources } from "#ledger/test/graded-calls.ts";
+import { gradedCallsOf, programsOfPackage } from "#ledger/test/graded-calls.ts";
 import { submitSitting } from "#ledger/grading/submit.ts";
 import { rowsOf as cellRowsOf, valuesOf } from "#ledger/value-cells.ts";
 import { textValue } from "@qti-pie/processing/value.ts";
@@ -685,20 +685,29 @@ const documents: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
+ * The one package's {@link documents} as the import reads them, the tree its publish stores and its
+ * programs compile from, each element at the `start` it is stored at.
+ */
+const suiteRead = Effect.scoped(
+  Effect.gen(function* read() {
+    const fs = yield* FileSystem.FileSystem;
+    const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${PACKAGE}-` });
+    yield* fs.makeDirectory(`${dir}/items`, { recursive: true });
+    yield* fs.writeFileString(`${dir}/imsmanifest.xml`, manifest);
+    for (const [path, xml] of documents) {
+      yield* fs.writeFileString(`${dir}/${path}`, xml);
+    }
+
+    return yield* readPackage(dir, PACKAGE);
+  }),
+);
+
+/**
  * The one package's {@link documents}, published through the suite's login.
  */
 const published = Effect.gen(function* publish() {
   const { suite } = yield* SuiteLogin;
-  const fs = yield* FileSystem.FileSystem;
-  const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${PACKAGE}-` });
-  yield* fs.makeDirectory(`${dir}/items`, { recursive: true });
-  yield* fs.writeFileString(`${dir}/imsmanifest.xml`, manifest);
-  for (const [path, xml] of documents) {
-    yield* fs.writeFileString(`${dir}/${path}`, xml);
-  }
-
-  const read = yield* readPackage(dir, PACKAGE);
-  const rows = yield* publicationRowsOf(read);
+  const rows = yield* publicationRowsOf(yield* suiteRead);
   const db = yield* Db.open(suite.roles.result_runner, {});
   const outcome = yield* db.workload.publish.once({
     facts: { insert: rows.insert },
@@ -969,7 +978,7 @@ const holdEssay = (c: EssayCase, child: string, note: (situation: EssaySituation
     const expected = essayExpectedOf(c);
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
-    const calls = yield* gradedCallsOf(documents);
+    const calls = yield* gradedCallsOf(yield* suiteRead);
     const sitting = { child, stage: toSittingKey(1n) };
     const test = c.mode === "answer" ? ESSAY_ANSWERED_TEST : ESSAY_ENDED_TEST;
     const taken = yield* db.workload.takeSitting.once({
@@ -1150,7 +1159,7 @@ const clockedDb = Effect.gen(function* openClocked() {
  */
 const movedSubmit = (
   db: ClockedDb["db"],
-  programs: ReturnType<typeof programsOfSources>,
+  programs: ReturnType<typeof programsOfPackage>,
   sitting: Readonly<{ child: string; stage: SittingKeyValue }>,
   endedBy: "candidate" | "system",
 ) =>
@@ -1386,7 +1395,7 @@ const holdResponse = (
 ) =>
   Effect.gen(function* hold() {
     const { at, db } = yield* clockedDb;
-    const programs = programsOfSources(documents);
+    const programs = programsOfPackage(yield* suiteRead);
     const timing = timings[c.timing];
     const sitting = { child, stage: toSittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
@@ -1493,6 +1502,7 @@ const holdResponse = (
 
       return;
     }
+
     if (want.kind === "unchanged") {
       assert.strictEqual(
         Result.isSuccess(saved) ? saved.success.kind : "failed",
@@ -1863,7 +1873,7 @@ const holdControls = (
 
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
-    const calls = yield* gradedCallsOf(documents);
+    const calls = yield* gradedCallsOf(yield* suiteRead);
     const sitting = { child, stage: toSittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
@@ -2131,7 +2141,7 @@ const holdShown = (c: ShownCase, child: string, note: (situation: ShownSituation
 
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
-    const calls = yield* gradedCallsOf(documents);
+    const calls = yield* gradedCallsOf(yield* suiteRead);
     const sitting = { child, stage: toSittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
@@ -2700,7 +2710,7 @@ const holdSupersede = (
     );
 
     const { at, db } = yield* clockedDb;
-    const programs = programsOfSources(documents);
+    const programs = programsOfPackage(yield* suiteRead);
     const sitting = { child, stage: toSittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
@@ -3200,7 +3210,7 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
 
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
-    const calls = yield* gradedCallsOf(documents);
+    const calls = yield* gradedCallsOf(yield* suiteRead);
     const stage = toSittingKey(1n);
     const sitting = { child, stage };
     const checkpoint = (k: number) =>

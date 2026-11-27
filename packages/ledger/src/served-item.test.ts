@@ -29,6 +29,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { readXml } from "@qti-pie/crust/read.ts";
 import { acceptedItem, configure, noSupports, openAdmitted } from "@qti-pie/plate";
 import { compileItem } from "@qti-pie/processing";
+import { numbered } from "@qti-pie/processing/testing.ts";
 import type { ItemRecord } from "@qti-pie/plate";
 import { container, isText, nullOf, single } from "@qti-pie/processing/value.ts";
 import type { Text } from "@qti-pie/processing/value.ts";
@@ -345,12 +346,13 @@ describe("what an item session shows is derived from its control and its state",
 });
 
 /**
- * The item compiled as publication compiles it.
+ * The item compiled from its text, each element numbered as pantry numbers a stored document's
+ * nodes (`@qti-pie/processing/testing.ts` numbered): no row of it is stored here.
  */
 const compiled = Effect.gen(function* compiled() {
   const bytes = new TextEncoder().encode(drawn);
   const document = yield* readXml(bytes);
-  const checked = compileItem(document.root, digestOf(bytes));
+  const checked = compileItem(numbered(document.root), digestOf(bytes));
 
   return checked.ok ? checked.value : assert.fail(`the item compiles: ${checked.refusal.detail}`);
 });

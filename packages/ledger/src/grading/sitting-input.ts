@@ -10,7 +10,7 @@
  * @module
  */
 import type { SittingKeyValue } from "#ledger/keys.ts";
-import { processingSeed, takeItem, templateDefaults } from "@qti-pie/processing";
+import { processingSeed, startOf, takeItem, templateDefaults } from "@qti-pie/processing";
 import type {
   CarriedMember,
   ClosingMember,
@@ -20,8 +20,9 @@ import type {
   Prior,
   SittingInput,
   Submitted,
+  Take,
 } from "@qti-pie/processing";
-import { nullOf, single, textValue } from "@qti-pie/processing/value.ts";
+import { single, textValue } from "@qti-pie/processing/value.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import { Effect, Option, Schema } from "effect";
 import type { DocumentKey } from "#ledger/grading/programs.ts";
@@ -127,24 +128,37 @@ export const declaredOf = (item: CompiledItem, roles: readonly string[]) =>
 
 /**
  * A response map as a grade reads it: every response the item declares, each at the value given,
- * else NULL of its declared type. The ledger holds no NULL (no row is NULL), so a response given
- * NULL and one not given are one, and every map a grade reads names every response: the boundary
- * an application's posted values cross, and the shape every read of a snapshot's values has by
- * construction (`#ledger/value-cells.ts` valuesOf).
+ * else at its current value, the session's own, never a NULL of the boundary's: its value at its
+ * latest attempt, else, at the session's first attempt, its start (`startOf`, its default where it
+ * declares one, which template processing may set). The ledger holds no NULL (no row is NULL),
+ * so every map a grade reads names every response: the boundary an application's posted values
+ * cross, and the shape every read of a snapshot's values has by construction
+ * (`#ledger/value-cells.ts` valuesOf).
  *
  * @param item - The item's program.
  * @param values - The values given, by response.
+ * @param current - The session's current values: its latest attempt's, else none.
+ * @param take - The session's take, whose defaults a first attempt's responses start at.
  * @returns Every response's value.
  */
 export const everyResponse = (
   item: CompiledItem,
   values: ReadonlyMap<string, Value>,
+  current: Option.Option<ReadonlyMap<string, Value>>,
+  take: Take,
 ): ReadonlyMap<string, Value> =>
   new Map(
-    declaredOf(item, ["response"]).map(({ type, variable }) => [
-      variable,
-      values.get(variable) ?? nullOf(type),
-    ]),
+    [...item.declarations.values()]
+      .filter((declaration) => declaration.role === "response")
+      .map((declaration) => [
+        declaration.identifier,
+        values.get(declaration.identifier) ??
+          Option.match(current, {
+            onNone: () => startOf(declaration, take.defaults),
+            onSome: (held) =>
+              held.get(declaration.identifier) ?? startOf(declaration, take.defaults),
+          }),
+      ]),
   );
 
 /**
