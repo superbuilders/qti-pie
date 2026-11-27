@@ -38,6 +38,11 @@
  *   its kind's marks; a property outside the record is refused naming it and every name the record
  *   holds; a property left out is refused naming it; and a value just outside its property's
  *   grammar is refused (`#specimen/alpha/pci-contract.ts`).
+ * - EN11, what a host and a screen reader are told (QTI 3.0.1 Impl 3.7.19): the state is an opaque
+ *   text that restores the boxes it was taken from; the change event bubbles and is cancelable; no
+ *   box is read-only, and the chosen one alone is current; each key's effect is said as the box's
+ *   name and its text; and the keys are drawn in Inter at 400, as AlphaTest's own keypad for a
+ *   typed number.
  *
  * @module
  */
@@ -893,5 +898,84 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
           ),
         );
       }),
+  );
+
+  it.effect("EN11: the host and a screen reader are told the state, the change and each box", () =>
+    Effect.gen(function* told() {
+      const page = yield* Hosted;
+      const fraction = yield* Effect.orDie(hostedItem(enterNumbers, "fraction-sum"));
+
+      yield* started(page, fraction, {});
+      yield* Effect.orDie(
+        page.read(() => {
+          document.querySelector("[data-pci-dom]")?.addEventListener(
+            "qti-interaction-changed",
+            (event) => {
+              document.body.dataset["seen"] =
+                `${String(event.bubbles)} ${String(event.cancelable)}`;
+            },
+            { once: true },
+          );
+
+          return true;
+        }),
+      );
+
+      const opened = yield* Effect.orDie(
+        page.read(() =>
+          [...document.querySelectorAll('[role="textbox"]')].map((box) => [
+            box.getAttribute("aria-current"),
+            box.hasAttribute("aria-readonly"),
+          ]),
+        ),
+      );
+
+      assert.deepStrictEqual(
+        opened,
+        [
+          ["true", false],
+          [null, false],
+        ],
+        "the numerator alone is current, and no box is read-only",
+      );
+      yield* typed(page, ["5", ""]);
+      assert.deepStrictEqual(
+        yield* Effect.orDie(
+          page.read(() =>
+            [...document.querySelectorAll('[role="textbox"]')].map((box) =>
+              box.getAttribute("aria-current"),
+            ),
+          ),
+        ),
+        [null, "true"],
+        "the choice moved to the denominator, which alone is current now",
+      );
+
+      const after = yield* Effect.orDie(
+        page.read(() => {
+          const key = document.querySelector("[data-pci-dom] button");
+          const style = key === null ? undefined : getComputedStyle(key);
+
+          return {
+            face: style?.fontFamily.split(",")[0]?.trim() ?? "",
+            said: document.querySelector('[role="status"]')?.textContent ?? "",
+            seen: document.body.dataset["seen"] ?? "",
+            weight: style?.fontWeight ?? "",
+          };
+        }),
+      );
+
+      assert.deepStrictEqual(
+        after,
+        { face: "Inter", said: "numerator 5", seen: "true true", weight: "400" },
+        "the change bubbles and is cancelable, the key's effect is said, the keys are AlphaTest's",
+      );
+
+      const { state } = yield* finished(page);
+
+      assert.isString(state, "the state is a text");
+      yield* started(page, fraction, { state });
+      assert.deepStrictEqual(yield* boxTexts(page), ["5", ""], "the text restores its boxes");
+    }),
   );
 });

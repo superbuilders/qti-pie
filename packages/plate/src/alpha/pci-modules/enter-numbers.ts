@@ -89,15 +89,7 @@ import type { PciFrameConfiguration } from "#plate/pci/frame-protocol.ts";
  */
 interface EnterNumbersConfiguration extends PciFrameConfiguration {
   readonly boundTo: Readonly<Record<string, unknown>>;
-  readonly onready: (interaction: EnterNumbersInstance, state: EnterNumbersState) => void;
-}
-
-/**
- * The PCI's state: the text of each box, in box order (a mixed number's whole-number box, its
- * numerator, its denominator).
- */
-interface EnterNumbersState {
-  readonly boxes: readonly string[];
+  readonly onready: (interaction: EnterNumbersInstance, state: string) => void;
 }
 
 /**
@@ -109,11 +101,13 @@ type EnterNumbersResponse =
 
 /**
  * The PCI object `getInstance` returns: the two readers the host calls, and `oncompleted`, which
- * the host calls before the PCI's markup goes.
+ * the host calls before the PCI's markup goes. The state is opaque to the host (QTI 3.0.1 Impl
+ * 3.7.19.3): the JSON text of `{ boxes }`, the text of each box in box order (a mixed number's
+ * whole-number box, its numerator, its denominator).
  */
 interface EnterNumbersInstance {
   readonly getResponse: () => EnterNumbersResponse;
-  readonly getState: () => EnterNumbersState;
+  readonly getState: () => string;
   readonly oncompleted: () => void;
 }
 
@@ -713,7 +707,9 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
   };
 
   /**
-   * Read the boxes' texts from the state the PCI is handed: `{ boxes }`, or its JSON text.
+   * Read the boxes' texts from the state the PCI is handed: the JSON text its `getState` gives, or
+   * the `{ boxes }` object a state stored before the state was a text holds, so every stored state
+   * still restores.
    *
    * @param state The state, as the host hands it, never `undefined` or `null`.
    * @param plans The boxes.
@@ -793,7 +789,10 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
   /**
    * Write the PCI's stylesheet into the frame's document, keyed on its `data-enter` parts: the
    * lines and the keypad beneath them, the lines in large type, each box a tap target that neither
-   * drags nor selects, the chosen one ringed, a fraction's boxes stacked over its bar.
+   * drags nor selects, the chosen one ringed, a fraction's boxes stacked over its bar; the keys in
+   * the face and weight of AlphaTest's own keypad for a typed number (Inter at 400), so a child
+   * meets one keypad in a test (a frame inherits no font from its host, so the face is named); and
+   * the status that says each key's effect, read by a screen reader and never drawn.
    *
    * @param document The frame's document.
    */
@@ -817,9 +816,10 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
       `${part("fraction")}{display:inline-flex;flex-direction:column;align-items:stretch;gap:6px}`,
       `${part("bar")}{height:${String(look.bar)}px;background:${look.ink};border-radius:1px}`,
       `${part("keypad")}{display:grid;grid-template-columns:repeat(3,${String(size.key.width)}px);gap:${String(size.gap)}px;width:${String(keypadWidth)}px}`,
-      `${part("key")}{box-sizing:border-box;height:${String(size.key.height)}px;width:${String(size.key.width)}px;border:${String(look.stroke)}px solid ${look.outline};border-radius:${String(look.radius)}px;background:#fff;color:${look.ink};font:600 ${String(size.key.text)}px/1 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;touch-action:manipulation;-webkit-tap-highlight-color:transparent;padding:0;cursor:pointer}`,
+      `${part("key")}{box-sizing:border-box;height:${String(size.key.height)}px;width:${String(size.key.width)}px;border:${String(look.stroke)}px solid ${look.outline};border-radius:${String(look.radius)}px;background:#fff;color:${look.ink};font:400 ${String(size.key.text)}px/1 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;touch-action:manipulation;-webkit-tap-highlight-color:transparent;padding:0;cursor:pointer}`,
       `${part("key")}:active{background:${look.pressed}}`,
       `${part("key")}:disabled{cursor:default}`,
+      `${part("said")}{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}`,
     ].join("\n");
     document.head.append(sheet);
   };
@@ -875,6 +875,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
     ];
     const whole = document.createElement("div");
     const keypad = document.createElement("div");
+    const said = document.createElement("span");
     const boxes = plans.map((plan) => {
       const box = document.createElement("span");
 
@@ -882,7 +883,6 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
       box.dataset["box"] = plan.role;
       box.setAttribute("role", "textbox");
       box.setAttribute("aria-label", plan.name);
-      box.setAttribute("aria-readonly", "true");
       box.style.minWidth = `${String(digits * size.digit + 2 * size.pad)}px`;
 
       return box;
@@ -919,11 +919,11 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
     };
 
     /**
-     * Give the state: the text of each box, in box order.
+     * Give the state: the JSON text of each box's text, in box order.
      *
      * @returns The state.
      */
-    const getState = (): EnterNumbersState => ({ boxes: [...texts] });
+    const getState = (): string => JSON.stringify({ boxes: [...texts] });
 
     /**
      * Show every box's text, the chosen one ringed, and whether the boxes and keys take input.
@@ -933,7 +933,16 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
 
       for (const [index, box] of boxes.entries()) {
         box.textContent = texts[index] ?? "";
-        box.toggleAttribute("data-chosen", phase.kind === "answering" && index === phase.chosen);
+        const chosen = phase.kind === "answering" && index === phase.chosen;
+
+        box.toggleAttribute("data-chosen", chosen);
+
+        if (chosen) {
+          box.setAttribute("aria-current", "true");
+        } else {
+          box.removeAttribute("aria-current");
+        }
+
         box.setAttribute("aria-disabled", String(!answering));
         box.setAttribute("tabindex", answering ? "0" : "-1");
       }
@@ -955,8 +964,9 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
     };
 
     /**
-     * Type a key into the chosen box where its rule keeps it, and tell the host the response
-     * changed; nothing once the PCI no longer takes input, or for a key the box refuses.
+     * Type a key into the chosen box where its rule keeps it, say the box's new text, and tell the
+     * host the response changed; nothing once the PCI no longer takes input, or for a key the box
+     * refuses.
      *
      * @param key The key: a digit, the point or backspace.
      */
@@ -975,10 +985,12 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
       }
 
       texts[chosen] = after;
+      said.textContent = `${plans[chosen]?.name ?? ""} ${after === "" ? "empty" : after}`;
       show();
       dom.dispatchEvent(
         new CustomEvent("qti-interaction-changed", {
           bubbles: true,
+          cancelable: true,
           detail: { interaction: instance, responseIdentifier, value: getResponse() },
         }),
       );
@@ -1123,8 +1135,10 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
     }
 
     style(document);
+    said.dataset["enter"] = "said";
+    said.setAttribute("role", "status");
     whole.dataset["enter"] = "whole";
-    whole.append(column, keypad);
+    whole.append(column, keypad, said);
     dom.replaceChildren(whole);
     show();
     configuration.onready(instance, getState());
