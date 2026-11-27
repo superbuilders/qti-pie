@@ -298,7 +298,31 @@ export const contextOf = (test: CompiledTest, contexts: SubmitRows["contexts"]) 
   );
 
 /**
- * A member's take: its template defaults and its template processing under its session's seed.
+ * A member's template defaults (§5.146), the test's for its item ref under its session's seed: the
+ * one derivation of them, which a grade's take and an opening of the member alike read.
+ *
+ * @param test - The test's program.
+ * @param identifier - The member's item ref.
+ * @param context - The sitting's context values.
+ * @param seed - The session's seed.
+ * @returns The defaults; a refused one dies, a stated limit, never the candidate's.
+ */
+export const memberDefaultsOf = (
+  test: CompiledTest,
+  identifier: string,
+  context: ReadonlyMap<string, Value>,
+  seed: ReturnType<typeof processingSeed>,
+) => {
+  const defaults = templateDefaults(test, identifier, context, seed);
+
+  return "kind" in defaults
+    ? Effect.die(new TakeFailed({ identifier, reason: defaults.failure.kind }))
+    : Effect.succeed(defaults);
+};
+
+/**
+ * A member's take: its template defaults ({@link memberDefaultsOf}) and its template processing
+ * under its session's seed.
  *
  * @param test - The test's program.
  * @param item - The member's item's program.
@@ -313,18 +337,14 @@ export const takeOf = (
   identifier: string,
   context: ReadonlyMap<string, Value>,
   seed: ReturnType<typeof processingSeed>,
-) => {
-  const defaults = templateDefaults(test, identifier, context, seed);
-  if ("kind" in defaults) {
-    return Effect.die(new TakeFailed({ identifier, reason: defaults.failure.kind }));
-  }
+) =>
+  Effect.flatMap(memberDefaultsOf(test, identifier, context, seed), (defaults) => {
+    const take = takeItem(item, seed, defaults, context);
 
-  const take = takeItem(item, seed, defaults, context);
-
-  return "kind" in take
-    ? Effect.die(new TakeFailed({ identifier, reason: take.failure.kind }))
-    : Effect.succeed(take);
-};
+    return "kind" in take
+      ? Effect.die(new TakeFailed({ identifier, reason: take.failure.kind }))
+      : Effect.succeed(take);
+  });
 
 /**
  * The built-in outcome QTI's completion status is (§2.2.2.3), which a processed attempt's

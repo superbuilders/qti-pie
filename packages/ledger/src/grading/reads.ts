@@ -40,13 +40,15 @@ import { closeReadsOf } from "#ledger/sitting-queries.ts";
 type TestTerm = Term<string, unknown, InputOrigin, "text", unknown, Facts, unknown>;
 
 /**
- * The reads a grade attaches under a sitting's row, keyed by the sitting.
+ * The reads a grade attaches under a sitting's row, keyed by the sitting, and an application's own
+ * sitting read attaches to open a member as the grade takes it (`#ledger/grading/open.ts`
+ * openSittingItem: `membersOf` and `contextsOf`).
  *
  * @param delivery - The Delivery level.
  * @returns Each attached read: the test's members, the members closing now, every item session's
  *   attempt count and presented time, and the context values.
  */
-const sittingReadsOf = (delivery: DeliveryLevel) => {
+export const sittingReadsOf = (delivery: DeliveryLevel) => {
   const { CountedAttempt, ItemDuration, SessionContext, TestMember, TestSession, ValidatedMember } =
     delivery.relations;
   const { closing } = closeReadsOf(delivery);

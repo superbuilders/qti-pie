@@ -3,7 +3,7 @@
  * sitting's submit (`submitSitting`) and an evaluator's call with the completion it makes
  * (`completeSitting`), each the served read clocked on the database's instant, the
  * pure grade and the one graded write, over the suite's login, the programs compiled from the
- * documents the suite published (`#ledger/grading/programs.ts` programsOf), by their path in the
+ * documents the suite published (`#ledger/grading/programs.ts` programCache), by their path in the
  * suite's one package.
  *
  * @module
@@ -16,7 +16,7 @@ import { answerItem } from "#ledger/grading/answer.ts";
 import type { DeclineReason, ReplyScoreValue } from "#ledger/evaluations.ts";
 import { completeSitting } from "#ledger/grading/completion.ts";
 import type { Posted } from "#ledger/grading/answer.ts";
-import { programsOf, treeInputOf } from "#ledger/grading/programs.ts";
+import { programCache, treeInputOf } from "#ledger/grading/programs.ts";
 import type { QtiPackage } from "@qti-pie/pantry/import/read.ts";
 import { submitSitting } from "#ledger/grading/submit.ts";
 import type { BrowserReadingValue, EndedBy } from "#ledger/sittings.ts";
@@ -98,7 +98,7 @@ export const packageInputOf = (read: QtiPackage, path: string) =>
  * @returns The programs.
  */
 export const programsOfPackage = (read: QtiPackage) =>
-  programsOf(({ path }) => packageInputOf(read, path));
+  programCache().over(({ path }) => packageInputOf(read, path));
 
 /**
  * The suite's graded calls over its login.

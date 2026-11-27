@@ -100,57 +100,59 @@ export const treeInputOf = (
   Effect.map(treeXml(tree), (bytes) => ({ digest: digestOf(bytes), root: treeElementOf(tree) }));
 
 /**
- * The programs of a process: compiled once a document, from what the application's read of it
- * gives.
+ * A process's compiled programs, one cache a process: each document compiled once, whichever
+ * reader gave it, since a document's key names one program forever.
  *
- * @param inputOf - The application's read of a published document, as the compiler reads it
- *   ({@link scannedInputOf} over its scan's rows).
- * @returns The item and test programs by document key.
+ * @returns The cache: `over` reads through one reader, a call's own (its login's read of a
+ *   published document, {@link scannedInputOf} over its scan's rows), and gives the item and test
+ *   programs by document key.
  */
-export const programsOf = <E, R>(
-  inputOf: (key: DocumentKey) => Effect.Effect<ProgramInput, E, R>,
-) => {
+export const programCache = () => {
   const items = new Map<string, CompiledItem>();
   const tests = new Map<string, CompiledTest>();
 
-  const item = (key: DocumentKey): Effect.Effect<CompiledItem, E, R> => {
-    const cached = items.get(cacheKeyOf(key));
+  const over = <E, R>(inputOf: (key: DocumentKey) => Effect.Effect<ProgramInput, E, R>) => {
+    const item = (key: DocumentKey): Effect.Effect<CompiledItem, E, R> => {
+      const cached = items.get(cacheKeyOf(key));
 
-    return cached === undefined
-      ? Effect.flatMap(inputOf(key), ({ digest, root }) => {
-          const checked = compileItem(root, digest);
+      return cached === undefined
+        ? Effect.flatMap(inputOf(key), ({ digest, root }) => {
+            const checked = compileItem(root, digest);
 
-          if (!checked.ok) {
-            return Effect.die(new ProgramRefused({ ...key, reason: checked.refusal.code }));
-          }
+            if (!checked.ok) {
+              return Effect.die(new ProgramRefused({ ...key, reason: checked.refusal.code }));
+            }
 
-          items.set(cacheKeyOf(key), checked.value);
+            items.set(cacheKeyOf(key), checked.value);
 
-          return Effect.succeed(checked.value);
-        })
-      : Effect.succeed(cached);
+            return Effect.succeed(checked.value);
+          })
+        : Effect.succeed(cached);
+    };
+
+    const test = (
+      key: DocumentKey,
+      members: ReadonlyMap<string, CompiledItem>,
+    ): Effect.Effect<CompiledTest, E, R> => {
+      const cached = tests.get(cacheKeyOf(key));
+
+      return cached === undefined
+        ? Effect.flatMap(inputOf(key), ({ digest, root }) => {
+            const checked = compileTest(root, digest, members);
+
+            if (!checked.ok) {
+              return Effect.die(new ProgramRefused({ ...key, reason: checked.refusal.code }));
+            }
+
+            tests.set(cacheKeyOf(key), checked.value);
+
+            return Effect.succeed(checked.value);
+          })
+        : Effect.succeed(cached);
+    };
+
+    return { item, test } as const;
   };
 
-  const test = (
-    key: DocumentKey,
-    members: ReadonlyMap<string, CompiledItem>,
-  ): Effect.Effect<CompiledTest, E, R> => {
-    const cached = tests.get(cacheKeyOf(key));
-
-    return cached === undefined
-      ? Effect.flatMap(inputOf(key), ({ digest, root }) => {
-          const checked = compileTest(root, digest, members);
-
-          if (!checked.ok) {
-            return Effect.die(new ProgramRefused({ ...key, reason: checked.refusal.code }));
-          }
-
-          tests.set(cacheKeyOf(key), checked.value);
-
-          return Effect.succeed(checked.value);
-        })
-      : Effect.succeed(cached);
-  };
-
-  return { item, test } as const;
+  return { over } as const;
 };

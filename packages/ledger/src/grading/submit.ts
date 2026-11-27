@@ -134,7 +134,7 @@ export type SubmitRefused = Extract<SittingGrade, { readonly kind: "refused" }>;
  * @param call.read - Its submit read (`#ledger/grading/reads.ts` submitInputsOf), served clocked.
  * @param call.write - Its submit write, given the grade's parameters (the call binds `endedBy`
  *   beside them, the same it gives here).
- * @param programs - The compiled programs (`#ledger/grading/programs.ts` programsOf).
+ * @param programs - The compiled programs (`#ledger/grading/programs.ts` programCache).
  * @param endedBy - Who ends the sitting (`#ledger/sittings.ts` EndedBy).
  * @returns The write's outcome, or the refusal, which wrote nothing.
  */
