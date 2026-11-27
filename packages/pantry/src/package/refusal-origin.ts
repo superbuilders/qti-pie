@@ -19,6 +19,7 @@ import { Schema } from "effect";
  * `Witness` both ways: a kind it adds or drops fails to compile here.
  */
 const witnessKinds = {
+  drawn: "drawn",
   key: "key",
   unreported: "unreported",
   unreproduced: "unreproduced",
@@ -26,10 +27,12 @@ const witnessKinds = {
 
 /**
  * How a database refusal names the row that broke its laws: `key`, grizzle's key witness, the
- * violating row's key fields, a deferred foreign key's among them; `unreported`, no row, for a
- * constraint PostgreSQL checks by itself or a law no stated row breaks as grizzle judges it;
- * `unreproduced`, no row, for a deferred foreign key whose unmatched row a concurrent commit
- * changed before grizzle read it, the law named alone.
+ * violating row's key fields, a deferred foreign key's among them; `drawn`, the same where the
+ * database draws a field of that key as its statement writes the row (an instant its clock stamps,
+ * a place its insert stamps), each such field named by what draws it, never by a value;
+ * `unreported`, no row, for a constraint PostgreSQL checks by itself or a law no stated row breaks
+ * as grizzle judges it; `unreproduced`, no row, for a deferred foreign key whose unmatched row a
+ * concurrent commit changed before grizzle read it, the law named alone.
  */
 export const WitnessKind = Schema.Literals(Object.values(witnessKinds));
 

@@ -936,7 +936,7 @@ export const storedContentOf = (ledger: LedgerLevel) => {
                         () =>
                           Logic.when(
                             Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                            (integer) => Type.cast(integer, cellInteger),
+                            () => Type.cast(digits, cellInteger),
                             noCellInteger,
                           ),
                         noCellInteger,
@@ -1081,7 +1081,7 @@ export const storedContentOf = (ledger: LedgerLevel) => {
                         () =>
                           Logic.when(
                             Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                            (integer) => Type.cast(integer, cellInteger),
+                            () => Type.cast(digits, cellInteger),
                             noCellInteger,
                           ),
                         noCellInteger,
@@ -1101,7 +1101,7 @@ export const storedContentOf = (ledger: LedgerLevel) => {
                         () =>
                           Logic.when(
                             Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                            (integer) => Type.cast(integer, cellInteger),
+                            () => Type.cast(digits, cellInteger),
                             noCellInteger,
                           ),
                         noCellInteger,

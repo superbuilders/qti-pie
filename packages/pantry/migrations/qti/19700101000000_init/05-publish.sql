@@ -2013,7 +2013,7 @@ GRANT EXECUTE ON FUNCTION "qti"."__borrow"(bigint[], boolean[]) TO :"qti_queries
 
 GRANT EXECUTE ON FUNCTION "qti"."__constant_6tq4po7nw6"(), "qti"."__constant_gycrnsqroh"(), "qti"."__constant_6zxej4abb2"(), "qti"."__constant_ypukpkuwst"(), "qti"."__constant_cwrnerdt7h"(), "qti"."__constant_a25vjoggqy"(), "qti"."__constant_ibiapjhixk"(), "qti"."__constant_pt2nlf5tfe"(), "qti"."__constant_ehpdwuazfp"(), "qti"."__constant_ilsmlrv4rn"(), "qti"."__constant_lt5gyzu2ie"(), "qti"."__constant_bxnkl4gomg"(), "qti"."__constant_dfraxxfmoi"(), "qti"."__constant_25xukdesgx"(), "qti"."__constant_bdwwwf3twj"(), "qti"."__constant_hmibfx5gyk"(), "qti"."__constant_fdpedxdpft"(), "qti"."__constant_hzkon4sbpv"(), "qti"."__constant_oveviyqvht"(), "qti"."__constant_ttedx5vn3k"(), "qti"."__constant_o22zavrrtl"(), "qti"."__constant_6elmo3tsbj"(), "qti"."__constant_ryr7pz77db"(), "qti"."__constant_oqkq7bbbtf"(), "qti"."__constant_6a44geeoht"(), "qti"."__constant_2dcoyzngxn"(), "qti"."__constant_kzeitfadmd"(), "qti"."__constant_jcrhrb7n2a"(), "qti"."__constant_6q2e63bhto"(), "qti"."__constant_g6oyyfttzw"(), "qti"."__constant_gpsojklyfc"(), "qti"."__constant_wfzm5kdfvy"(), "qti"."__constant_pcgb5latkm"(), "qti"."__constant_w2xzlqaryb"(), "qti"."__constant_csx3c5jera"(), "qti"."__constant_buwj6qbmap"(), "qti"."__constant_3irab4cub2"(), "qti"."__constant_qnicfbtyhh"(), "qti"."__constant_cvrzwozguy"(), "qti"."__constant_ciuqwbhuta"(), "qti"."__constant_arhuab2szk"(), "qti"."__constant_cz5a2jxuz5"(), "qti"."__constant_454uuzhqfx"(), "qti"."__constant_oqtke4h5mu"(), "qti"."__constant_2qqn5wzl7u"(), "qti"."__constant_m4hpl7rh2v"(), "qti"."__constant_tq43p2kwpb"(), "qti"."__constant_rxqruxgxt6"(), "qti"."__constant_eufobqzn7j"(), "qti"."__constant_ctookwgtko"(), "qti"."__constant_yg6vkuovwv"(), "qti"."__constant_4rkhabvc5a"(), "qti"."__constant_qrpsoa4uqr"(), "qti"."__constant_ibjzqrmu43"(), "qti"."__constant_kxfbda5drm"(), "qti"."__constant_2xctpszff4"(), "qti"."__constant_kclguiw7tp"(), "qti"."__constant_zkoyt4vrk5"(), "qti"."__constant_sywdwb244e"(), "qti"."__constant_bqoq27hf4b"(), "qti"."__constant_dzjfphbnei"(), "qti"."__constant_2vjqk3ym75"(), "qti"."__constant_rnitcynfss"(), "qti"."__constant_jliv5ybd5f"(), "qti"."__constant_omoipacrlm"(), "qti"."__constant_wrlwssqvsp"(), "qti"."__constant_5vczbwx7y7"(), "qti"."__constant_ou2t6op6bu"(), "qti"."__constant_l2aceonlkt"(), "qti"."__constant_e66hiikbrr"(), "qti"."__constant_evyd7rljhw"(), "qti"."__constant_o5olztrwj3"(), "qti"."__constant_drya55lgvi"(), "qti"."__constant_ctyalchk7x"(), "qti"."__constant_6ywqvozu2t"(), "qti"."__constant_clkl2ozih5"(), "qti"."__constant_62agn6ra2l"(), "qti"."__constant_xsnkv3y3un"(), "qti"."__constant_hceanuyjz4"(), "qti"."__constant_2q2jviefor"(), "qti"."__constant_gkrzvuqpdw"(), "qti"."__constant_wlajmt22p5"(), "qti"."__constant_iogyvkhbbn"(), "qti"."__constant_xem42aq3by"(), "qti"."__constant_b7gaby5cp5"(), "qti"."__constant_hnm2zjjqct"(), "qti"."__constant_kfdglmgwkg"(), "qti"."__constant_iuohhkid6z"(), "qti"."__constant_yzjewq3gl4"(), "qti"."__constant_ck6xbijk2a"(), "qti"."__constant_f2peqlhxow"(), "qti"."__constant_msdavlzjqv"(), "qti"."__constant_7tung7crtg"(), "qti"."__constant_u74ar6arnc"(), "qti"."__constant_zei655nkpr"(), "qti"."__constant_tviujcq2wb"(), "qti"."__constant_fhvqv42slo"(), "qti"."__constant_5g4tvuqimr"(), "qti"."__constant_ekoivjlftu"(), "qti"."__constant_74s5vidd2f"(), "qti"."__constant_zld7kjwz77"(), "qti"."__constant_tjbel3wcju"(), "qti"."__constant_lix7a2qgpc"(), "qti"."__constant_gj4ty3mmm6"(), "qti"."__constant_qdsptpwpdn"(), "qti"."__constant_k66yk4eyrd"(), "qti"."__constant_vynzho76eo"(), "qti"."__constant_dqbnkda3gg"(), "qti"."__constant_idqixm5mfr"(), "qti"."__constant_ki7x6htob4"(), "qti"."__constant_vmztpnm7jl"(), "qti"."__constant_knqq7teaua"(), "qti"."__constant_on7irbswfh"(), "qti"."__constant_expkozj4sr"(), "qti"."__constant_wvuca46fcu"(), "qti"."__constant_e4ftofy4tw"(), "qti"."__constant_5rxec3s5g5"(), "qti"."__constant_l6v6mdqq6b"(), "qti"."__constant_7n2gpfboh6"(), "qti"."__constant_ejkw66w2je"(), "qti"."__constant_ougbyryzef"(), "qti"."__constant_syf46bbkfx"(), "qti"."__constant_w6ooxfv4ym"(), "qti"."__constant_ro353pncb2"(), "qti"."__constant_nugza34qyx"(), "qti"."__constant_yuqao2rftg"(), "qti"."__constant_isjwka4zqg"(), "qti"."__constant_2kq4algrsr"(), "qti"."__constant_zycshrf7wo"(), "qti"."__constant_6bq3qwxfoa"(), "qti"."__constant_zyvz7ew5kw"(), "qti"."__constant_abnivfsahd"(), "qti"."__constant_k6jwhkzeju"(), "qti"."__constant_jjczpizw62"(), "qti"."__constant_luys6mkawb"(), "qti"."__constant_tjrh4tk22y"(), "qti"."__constant_wuqtd2dywh"(), "qti"."__constant_ihq7f766ro"(), "qti"."__constant_okfqkrtnqs"(), "qti"."__constant_nauygyylpv"(), "qti"."__constant_hczbxpm5lv"(), "qti"."__constant_omna7jx3ps"(), "qti"."__constant_6dinz7u2yi"(), "qti"."__constant_kk3tbfzgkz"(), "qti"."__constant_3ja5lqhbu3"(), "qti"."__constant_eltdht6njd"(), "qti"."__constant_74sws3a536"(), "qti"."__constant_cmomvytsjq"(), "qti"."__constant_xqtuffyay5"(), "qti"."__constant_eh2p6pjltu"(), "qti"."__constant_obvdrq3725"(), "qti"."__constant_akedz6pilr"(), "qti"."__constant_taww2a5tgr"(), "qti"."__constant_gqyrbuxeym"(), "qti"."__constant_sgpkb6hk7w"(), "qti"."__constant_t7fktrlslv"(), "qti"."__constant_j3cmb4thc2"(), "qti"."__constant_hygd7nfdcf"(), "qti"."__constant_4hs7fzokws"(), "qti"."__constant_tzvpybzw74"(), "qti"."__closed_row_cq3qq2e2aa"(bigint[], bigint, bigint, bit varying), "qti"."__is_xsd_pattern_whbkjpmzxc"("pg_catalog"."text"), "qti"."__text_digest_2x5x4iwe4m"("pg_catalog"."text"), "qti"."__align_direction_names_vluq7iazdg"(), "qti"."__align_state_names_ffk37slxn3"(), "qti"."__attribute_name_names_q6tmzcty4e"(), "qti"."__base_type_names_ok3nu5nck4"(), "qti"."__cardinality_names_kqiairsoqa"(), "qti"."__cn_base_names_2wtzhyubck"(), "qti"."__cn_part_names_6db2fcgfhy"(), "qti"."__cn_part_form_names_te7u7jycdu"(), "qti"."__cn_type_names_wmjelllvhg"(), "qti"."__declaration_kind_names_o62wpad2p7"(), "qti"."__document_type_names_ot37qp5org"(), "qti"."__entry_kind_names_km5xejbmwu"(), "qti"."__governor_names_d7jfyla3na"(), "qti"."__href_scope_names_y4pbuo4f5q"(), "qti"."__language_names_pvmtywwssv"(), "qti"."__navigation_mode_names_uhf5rddglr"(), "qti"."__node_kind_names_ulbko553n7"(), "qti"."__position_names_sglcn7ygpg"(), "qti"."__reference_resolution_names_zfbhfhou4v"(), "qti"."__resource_type_names_2tbbvn3ion"(), "qti"."__submission_mode_names_ihmg3iyv22"(), "qti"."__type_name_names_ksmacbo3df"(), "qti"."__unplaced_cause_names_p5tit5zgq3"(), "qti"."__value_base_names_pjzlcpdwvv"(), "qti"."__value_cardinality_names_wzwznoycgf"(), "qti"."__xml_standalone_names_psf7bszcug"(), "qti"."__admission_map_live_xrc2h3fveq"(), "qti"."__align_direction_live_2lezvj35h2"(), "qti"."__align_state_live_lhmmdyh7ap"(), "qti"."__attribute_model_live_4rpyw2wqfh"(), "qti"."__attribute_name_live_mghzolknn3"(), "qti"."__attribute_slot_live_3plwjx3sjc"(), "qti"."__base_type_live_y3pmvhj7zb"(), "qti"."__bound_facet_live_kux6fr53gv"(), "qti"."__bound_zero_live_5rlfzns3wq"(), "qti"."__built_in_live_f6bja7a4kg"(), "qti"."__cardinality_live_qwvqhyiu3t"(), "qti"."__cn_base_live_46ek53retw"(), "qti"."__cn_part_live_d7vk6cnszc"(), "qti"."__cn_part_form_live_hivm5ovjjn"(), "qti"."__cn_type_live_mftnyibli4"(), "qti"."__content_model_live_36z72epzkf"(), "qti"."__declaration_kind_live_uyajfwbwph"(), "qti"."__document_type_live_5oxlw6me3c"(), "qti"."__domain_primitive_live_7z4e7dri7p"(), "qti"."__entry_kind_live_iwotf6s2yf"(), "qti"."__flag_live_skpa5hsl6r"(), "qti"."__follow_set_live_ym66qqil5n"(), "qti"."__governor_live_gktrkb66r6"(), "qti"."__href_scope_live_zgj2x26s76"(), "qti"."__identity_live_z64zgxl2uo"(), "qti"."__include_set_live_mtgrllg3lw"(), "qti"."__language_live_y2rauuuzos"(), "qti"."__navigation_mode_live_6xkdepk5cz"(), "qti"."__node_kind_live_b7rifmc6m4"(), "qti"."__position_live_pi53civw33"(), "qti"."__reference_form_live_sckdmazr47"(), "qti"."__reference_resolution_live_6hzgo5pknw"(), "qti"."__reference_spelling_live_ke2xl66eo4"(), "qti"."__resource_type_live_m5qnrkbzgq"(), "qti"."__shared_model_live_37zbpyitfj"(), "qti"."__submission_mode_live_zjnwusihdh"(), "qti"."__symbol_set_live_3wo3lzfzqb"(), "qti"."__type_name_live_dizeay3gzc"(), "qti"."__unplaced_cause_live_7eeinprrjn"(), "qti"."__use_live_qqc6fbn3jc"(), "qti"."__value_base_live_pesuextzp2"(), "qti"."__value_cardinality_live_img3c6yzn6"(), "qti"."__value_domain_live_fpcln73bij"(), "qti"."__white_space_live_ywok3yue3q"(), "qti"."__xml_standalone_live_ql62ubmw6y"(), "qti"."__row_aw25pqvtpa"("qti"."__text_tfkvgtjblt"), "qti"."__row_nd6jocdab7"("pg_catalog"."text", "qti"."cn_base", "qti"."cn_type", "pg_catalog"."text"), "qti"."__row_mt4s3rmjwa"("qti"."__text_c6iptmtj2x", "qti"."node_kind", "qti"."attribute_name"), "qti"."__row_budsd6lx3f"("qti"."resource_type", "qti"."node_kind"), "qti"."__row_mjocgtt3c3"("qti"."governor", "qti"."__text_tfkvgtjblt"), "qti"."__row_mf5tbjlvzq"("qti"."__text_c6iptmtj2x"), "qti"."__row_bwtlabtuhh"("qti"."__text_c6iptmtj2x"), "qti"."__row_zelh2sd7nh"("qti"."__text_r2monji6i2"), "qti"."__row_a35tnn67mt"("qti"."__text_tfkvgtjblt"), "qti"."__row_dlooifa33s"("qti"."node_kind", "qti"."__text_xj3zno7u3h", "qti"."attribute_name"), "qti"."__row_lhaguf6fdy"("qti"."governor", "qti"."node_kind", "qti"."type_name"), "qti"."__row_rpz66ebjgw"("qti"."__attribute_slot_bits_112_aecznthxg5", "qti"."governor"), "qti"."__row_daqe3iivcx"("pg_catalog"."text", "qti"."cn_part_form", "qti"."cn_base"), "qti"."__row_fblgl67sgl"("qti"."node_kind", "qti"."__flag_bits_16_llpdtzgaon"), "qti"."__row_govjmx34hj"("qti"."governor", "qti"."__text_tfkvgtjblt"), "qti"."__row_uq7s4scxr7"("qti"."node_kind", "qti"."node_kind", "qti"."governor", "qti"."__domain_gfw43vigph", "qti"."__text_tfkvgtjblt", "qti"."__text_tfkvgtjblt", "qti"."__text_c6iptmtj2x"), "qti"."__row_jufhya6ohq"("qti"."governor", "qti"."attribute_name"), "qti"."__row_wczkl5jgfh"("qti"."document_type", "qti"."__text_tn2inwix7f"), "qti"."__row_zun4m4fg4n"(boolean, "qti"."__text_tfkvgtjblt"), "qti"."__row_atcormr3u4"("qti"."node_kind", "qti"."node_kind", "qti"."attribute_name", "qti"."__text_r2monji6i2"), "qti"."__row_xshfiwaotx"("qti"."cn_part", "qti"."cn_type", "qti"."cn_part_form"), "qti"."__row_5qufizp4rm"("qti"."governor", "qti"."attribute_name", "qti"."__text_c6iptmtj2x"), "qti"."__row_ubxkzqopf2"("qti"."__text_nhrekaddjj", "qti"."base_type"), "qti"."__row_wbcfqyplew"("qti"."governor", "qti"."__attribute_slot_bits_112_aecznthxg5"), "qti"."__row_h6vjucvz3t"("qti"."__text_kgtzfmq7x6"), "qti"."__row_z6apnjaxe4"("qti"."node_kind", "qti"."type_name"), "qti"."__row_whdasjrjsa"("pg_catalog"."text", "qti"."href_scope"), "qti"."__row_k6acbzbnax"("qti"."node_kind", "qti"."__attribute_slot_bits_112_aecznthxg5"), "qti"."__row_h27dbn7u5w"("qti"."node_kind", "qti"."node_kind", "qti"."position", "qti"."__domain_gfw43vigph", bigint, bigint), "qti"."__row_fy74txqgtz"("qti"."governor", "qti"."attribute_name", "qti"."__domain_gfw43vigph", "pg_catalog"."text", "qti"."__text_c6iptmtj2x", "qti"."__attribute_slot_bits_112_aecznthxg5"), "qti"."__row_cphscp5lzn"("qti"."governor", "qti"."attribute_name"), "qti"."__row_lryxyr4c6w"("qti"."resource_type"), "qti"."__row_jmlc7ncyzs"("qti"."node_kind", "qti"."node_kind", boolean, boolean), "qti"."__row_3mihl6wrac"("qti"."governor", "qti"."attribute_name", "qti"."__text_c6iptmtj2x"), "qti"."__row_4gzkek3omc"("qti"."value_base"), "qti"."__row_ubecu46dj5"("qti"."node_kind", "qti"."__text_dtweupoh47", "qti"."attribute_name", "qti"."__text_c6iptmtj2x"), "qti"."__row_7b7kgqz54i"("qti"."__text_tfkvgtjblt"), "qti"."__row_zowi3yosa3"("pg_catalog"."text", "qti"."__text_c6iptmtj2x", "qti"."__text_c6iptmtj2x"), "qti"."__row_rlmxw6tihw"("qti"."__text_c6iptmtj2x"), "qti"."__row_mis3yqyzxq"("qti"."__text_tn2inwix7f"), "qti"."__row_atwyv7vmnv"("qti"."__attribute_slot_bits_112_aecznthxg5", "qti"."governor"), "qti"."__row_eilsstqyjd"("qti"."node_kind", "qti"."position"), "qti"."__row_c47fsjaxws"("qti"."__text_3dlgl63rv6", "qti"."__text_3dlgl63rv6", "qti"."__text_r2monji6i2"), "qti"."__row_qqd72edapd"("qti"."__text_k5kwygzatl"), "qti"."__row_k2jasr26qa"("qti"."governor", "qti"."attribute_name", "qti"."__text_c6iptmtj2x"), "qti"."__row_mnvtoctuvm"("qti"."__attribute_slot_bits_112_aecznthxg5", "qti"."governor"), "qti"."__row_f633qllcrb"("qti"."node_kind", "qti"."node_kind"), "qti"."__row_repvasr7mb"("qti"."node_kind", "qti"."governor", "qti"."__text_c6iptmtj2x", "qti"."__text_gke7uypkov", "qti"."__text_gke7uypkov", "qti"."__flag_bits_16_llpdtzgaon", "qti"."__flag_bits_16_llpdtzgaon", "qti"."__domain_gfw43vigph"), "qti"."__row_sqzhxeibj4"("qti"."__text_netnsfkgs7", "qti"."href_scope", "qti"."__text_b6ykamoeho", "qti"."__domain_gfw43vigph"), "qti"."__row_w2gdubljff"("qti"."__text_c6iptmtj2x"), "qti"."__row_44dtlrt4fb"("qti"."governor", "qti"."__attribute_slot_bits_112_aecznthxg5"), "qti"."__row_tcceykpijd"("qti"."governor", "qti"."attribute_name", "qti"."__text_c6iptmtj2x"), "qti"."__row_osqjk7nnh2"("qti"."node_kind", "qti"."node_kind", "qti"."position", "qti"."__domain_gfw43vigph", bigint, bigint), "qti"."__row_oa2ad3ae5z"("qti"."node_kind", "qti"."node_kind", "qti"."position", "qti"."position"), "qti"."__row_b5wnhkqk7l"("qti"."governor", "qti"."__text_xj3zno7u3h"), "qti"."__row_tkhdy7thpe"("qti"."node_kind", "qti"."__domain_gfw43vigph"), "qti"."__row_t34g4u262u"("qti"."governor", "qti"."attribute_name", "qti"."__text_c6iptmtj2x"), "qti"."__row_4bpx7xcjar"("qti"."__text_r2monji6i2", "qti"."node_kind", "qti"."value_base", "qti"."value_cardinality", "qti"."reference_resolution"), "qti"."__row_rqknubyw5p"("qti"."cn_type", "qti"."__domain_gfw43vigph"), "qti"."__row_ud4ftg3q7k"("qti"."base_type"), "qti"."__row_tj2g3klipi"("qti"."value_cardinality"), "qti"."__row_4vybx43xpe"("qti"."position", "qti"."node_kind"), "qti"."__row_ukt5skmgw4"("pg_catalog"."text", bigint), "qti"."__row_5qzzsze2bv"("qti"."governor", "qti"."attribute_name", "qti"."__attribute_slot_bits_112_aecznthxg5"), "qti"."__row_uskzq3eryy"("qti"."node_kind", "qti"."node_kind", "qti"."position", "qti"."position") TO :"qti_queries__author";
 
-GRANT EXECUTE ON FUNCTION "qti"."__stand_assembled_document_hwwdv6cnpm"(), "qti"."__stand_attribute_ibvutlmrai"(), "qti"."__stand_binding_name_ye63gc6vro"(), "qti"."__stand_bound_variable_7vtgjbh6hv"(), "qti"."__stand_candidate_path_qhg7xli4wt"(), "qti"."__stand_catalog_scope_vudqbkxslz"(), "qti"."__stand_cell_leaf_ptjwgogbl7"(), "qti"."__stand_choice_xzzdvjuvsd"(), "qti"."__stand_choice_interaction_c645kfugmv"(), "qti"."__stand_comment_3l7okcxyxf"(), "qti"."__stand_context_ref_ujo5dooa7f"(), "qti"."__stand_count_bound_2z6orlcix6"(), "qti"."__stand_data_ssml_k52kzmf2vn"(), "qti"."__stand_data_ssml_member_2xkysqbugo"(), "qti"."__stand_data_ssml_property_6yi5in6iis"(), "qti"."__stand_doctype_gj2wct2uyg"(), "qti"."__stand_document_pondgr3rqo"(), "qti"."__stand_document_id_633p5hpydz"(), "qti"."__stand_element_type_7tgopoucgl"(), "qti"."__stand_entry_pmmpk3imf3"(), "qti"."__stand_expression_u7lcjyvsn7"(), "qti"."__stand_feedback_ref_d7224uniti"(), "qti"."__stand_file_tcw2ukyhyi"(), "qti"."__stand_file_outside_lhyrdnu5ai"(), "qti"."__stand_file_path_7r6oexjmsr"(), "qti"."__stand_fragment_context_ref_h4natgpneo"(), "qti"."__stand_fragment_feedback_ref_gojudisgmf"(), "qti"."__stand_fragment_printed_ref_g5dbleutzc"(), "qti"."__stand_fragment_scope_2oggx422cm"(), "qti"."__stand_fragment_template_ref_mqrpgto2fj"(), "qti"."__stand_hottext_apulsizq3w"(), "qti"."__stand_identity_text_b52n3op6xe"(), "qti"."__stand_idref_aho5h2elqy"(), "qti"."__stand_idref_target_jjhutks3nm"(), "qti"."__stand_inclusion_km3rxqqunr"(), "qti"."__stand_instance_fxskpasuzx"(), "qti"."__stand_interaction_3potcpsocf"(), "qti"."__stand_interaction_attribute_wmzckdz5tm"(), "qti"."__stand_item_ref_document_i66s3vh6ga"(), "qti"."__stand_item_ref_href_jrjueitx27"(), "qti"."__stand_label_use_o4brmrb7aq"(), "qti"."__stand_least_count_ya6wrr6a3v"(), "qti"."__stand_link_reading_uenjcz5dvs"(), "qti"."__stand_literal_tiziliumbt"(), "qti"."__stand_literal_typed_2ilx4mlegz"(), "qti"."__stand_math_action_f5wwzdrvm5"(), "qti"."__stand_math_align_group_6xltg6lxo2"(), "qti"."__stand_math_align_scope_u2bech2ml5"(), "qti"."__stand_math_cell_7pwv53nkxm"(), "qti"."__stand_math_cn_d6ecu3zp5g"(), "qti"."__stand_math_rank_nqeqnb4u7t"(), "qti"."__stand_media_5bf42f2xah"(), "qti"."__stand_most_count_2kgjd3owwn"(), "qti"."__stand_named_rt75iqktd4"(), "qti"."__stand_node_ufvsoeyzmq"(), "qti"."__stand_numbered_reading_em4eroit7v"(), "qti"."__stand_open_attribute_kus4ehgwz4"(), "qti"."__stand_open_element_name_yc423a5h3x"(), "qti"."__stand_open_element_type_ntz3lqtaqc"(), "qti"."__stand_pci_module_form_yzlgznmelb"(), "qti"."__stand_pi_xg74jk6xwy"(), "qti"."__stand_placed_binding_rbegxbfbcg"(), "qti"."__stand_placed_choice_54ymy46b3e"(), "qti"."__stand_placed_expression_eajdtujnrh"(), "qti"."__stand_placed_hottext_donabbhxss"(), "qti"."__stand_placed_id_kbkipg3veh"(), "qti"."__stand_placed_idref_64inmhwtyc"(), "qti"."__stand_placed_math_rank_5572svkpcq"(), "qti"."__stand_placed_share_target_bt6g4coqwv"(), "qti"."__stand_placed_variable_ref_m4ro6tg5kc"(), "qti"."__stand_printed_variable_ref_e7jd2rdh3z"(), "qti"."__stand_processing_fc2mn4yln3"(), "qti"."__stand_reference_5zvivb5s2f"(), "qti"."__stand_reference_path_wo5g5edty7"(), "qti"."__stand_resource_document_j6gjtwm5zs"(), "qti"."__stand_resource_href_m3jxi2ub6r"(), "qti"."__stand_resource_href_outside_h5ayb4ywy5"(), "qti"."__stand_resource_href_path_cetda5wlcb"(), "qti"."__stand_share_fragment_vlshgysorq"(), "qti"."__stand_share_target_uodbsrbtr7"(), "qti"."__stand_site_tjfl6cjoct"(), "qti"."__stand_site_path_5texh73t5e"(), "qti"."__stand_site_target_7dcfpspkwp"(), "qti"."__stand_srcset_rftu4ffapo"(), "qti"."__stand_srcset_candidate_rjuo7n5ahk"(), "qti"."__stand_ssml_scope_qlkcnlkody"(), "qti"."__stand_stimulus_ref_3r7jqd3al5"(), "qti"."__stand_template_ref_5rw7gnm6ga"(), "qti"."__stand_text_reference_xbgifadnt4"(), "qti"."__stand_text_reference_path_ijtliptx3w"(), "qti"."__stand_variable_ref_htgoqewgip"() TO :"qti_queries__author";
+GRANT EXECUTE ON FUNCTION "qti"."__stand_assembled_document_hwwdv6cnpm"(), "qti"."__stand_attribute_ibvutlmrai"(), "qti"."__stand_binding_name_ye63gc6vro"(), "qti"."__stand_bound_variable_7vtgjbh6hv"(), "qti"."__stand_candidate_path_qhg7xli4wt"(), "qti"."__stand_catalog_scope_vudqbkxslz"(), "qti"."__stand_cell_leaf_ptjwgogbl7"(), "qti"."__stand_choice_xzzdvjuvsd"(), "qti"."__stand_choice_interaction_c645kfugmv"(), "qti"."__stand_comment_3l7okcxyxf"(), "qti"."__stand_context_ref_ujo5dooa7f"(), "qti"."__stand_count_bound_2z6orlcix6"(), "qti"."__stand_data_ssml_k52kzmf2vn"(), "qti"."__stand_data_ssml_member_2xkysqbugo"(), "qti"."__stand_doctype_gj2wct2uyg"(), "qti"."__stand_document_pondgr3rqo"(), "qti"."__stand_document_id_633p5hpydz"(), "qti"."__stand_entry_pmmpk3imf3"(), "qti"."__stand_expression_u7lcjyvsn7"(), "qti"."__stand_feedback_ref_d7224uniti"(), "qti"."__stand_file_tcw2ukyhyi"(), "qti"."__stand_file_outside_lhyrdnu5ai"(), "qti"."__stand_file_path_7r6oexjmsr"(), "qti"."__stand_fragment_context_ref_h4natgpneo"(), "qti"."__stand_fragment_feedback_ref_gojudisgmf"(), "qti"."__stand_fragment_printed_ref_g5dbleutzc"(), "qti"."__stand_fragment_template_ref_mqrpgto2fj"(), "qti"."__stand_hottext_apulsizq3w"(), "qti"."__stand_identity_text_b52n3op6xe"(), "qti"."__stand_idref_aho5h2elqy"(), "qti"."__stand_idref_target_jjhutks3nm"(), "qti"."__stand_inclusion_km3rxqqunr"(), "qti"."__stand_instance_fxskpasuzx"(), "qti"."__stand_interaction_3potcpsocf"(), "qti"."__stand_interaction_attribute_wmzckdz5tm"(), "qti"."__stand_item_ref_document_i66s3vh6ga"(), "qti"."__stand_item_ref_href_jrjueitx27"(), "qti"."__stand_label_use_o4brmrb7aq"(), "qti"."__stand_least_count_ya6wrr6a3v"(), "qti"."__stand_link_reading_uenjcz5dvs"(), "qti"."__stand_math_action_f5wwzdrvm5"(), "qti"."__stand_math_align_group_6xltg6lxo2"(), "qti"."__stand_math_align_scope_u2bech2ml5"(), "qti"."__stand_math_cell_7pwv53nkxm"(), "qti"."__stand_math_cn_d6ecu3zp5g"(), "qti"."__stand_math_rank_nqeqnb4u7t"(), "qti"."__stand_media_5bf42f2xah"(), "qti"."__stand_most_count_2kgjd3owwn"(), "qti"."__stand_named_rt75iqktd4"(), "qti"."__stand_node_ufvsoeyzmq"(), "qti"."__stand_numbered_reading_em4eroit7v"(), "qti"."__stand_open_attribute_kus4ehgwz4"(), "qti"."__stand_open_element_name_yc423a5h3x"(), "qti"."__stand_open_element_type_ntz3lqtaqc"(), "qti"."__stand_pci_module_form_yzlgznmelb"(), "qti"."__stand_pi_xg74jk6xwy"(), "qti"."__stand_placed_binding_rbegxbfbcg"(), "qti"."__stand_placed_choice_54ymy46b3e"(), "qti"."__stand_placed_expression_eajdtujnrh"(), "qti"."__stand_placed_hottext_donabbhxss"(), "qti"."__stand_placed_id_kbkipg3veh"(), "qti"."__stand_placed_idref_64inmhwtyc"(), "qti"."__stand_placed_math_rank_5572svkpcq"(), "qti"."__stand_placed_share_target_bt6g4coqwv"(), "qti"."__stand_placed_variable_ref_m4ro6tg5kc"(), "qti"."__stand_printed_variable_ref_e7jd2rdh3z"(), "qti"."__stand_processing_fc2mn4yln3"(), "qti"."__stand_reference_5zvivb5s2f"(), "qti"."__stand_reference_path_wo5g5edty7"(), "qti"."__stand_resource_document_j6gjtwm5zs"(), "qti"."__stand_resource_href_m3jxi2ub6r"(), "qti"."__stand_resource_href_outside_h5ayb4ywy5"(), "qti"."__stand_resource_href_path_cetda5wlcb"(), "qti"."__stand_share_fragment_vlshgysorq"(), "qti"."__stand_share_target_uodbsrbtr7"(), "qti"."__stand_site_tjfl6cjoct"(), "qti"."__stand_site_path_5texh73t5e"(), "qti"."__stand_site_target_7dcfpspkwp"(), "qti"."__stand_srcset_rftu4ffapo"(), "qti"."__stand_srcset_candidate_rjuo7n5ahk"(), "qti"."__stand_ssml_scope_qlkcnlkody"(), "qti"."__stand_stimulus_ref_3r7jqd3al5"(), "qti"."__stand_template_ref_5rw7gnm6ga"(), "qti"."__stand_text_reference_xbgifadnt4"(), "qti"."__stand_text_reference_path_ijtliptx3w"(), "qti"."__stand_variable_ref_htgoqewgip"() TO :"qti_queries__author";
 
 SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
 GRANT USAGE ON SCHEMA "qti" TO :"qti_queries__author_app";
@@ -5634,179 +5634,395 @@ COMMENT ON TABLE "qti"."__package_founding_uhrajutine" IS 'founding of unit Pack
 
 COMMENT ON CONSTRAINT "__package_founding_pk_bsmr6ynr7m" ON "qti"."__package_founding_uhrajutine" IS 'key of the founding of unit Package';
 
-COMMENT ON INDEX "qti"."__attribute_ix_name_path_start_package_a_4_p_2_u_7_hk4lma32u7" IS 'btree index Attribute(name, path, start, __package_a4p2u7pv6l)';
-
 COMMENT ON INDEX "qti"."__attribute_ix_package_name_kind_path_start_fp4zfdf3ca" IS 'btree index Attribute(package, name, kind, path, start)';
 
-COMMENT ON INDEX "qti"."__attribute_ix_package_path_kind_start_valygnjito" IS 'btree index Attribute(package, path, kind, start)';
+COMMENT ON INDEX "qti"."__attribute_ix_path_package_kind_name_uz5nhunnfa" IS 'btree index Attribute(path, package, kind, name)';
 
-COMMENT ON INDEX "qti"."__attribute_ix_package_start_path_lexical_digest_wry36v6gao" IS 'btree index Attribute(package, start, path, lexicalDigest)';
+COMMENT ON INDEX "qti"."__attribute_ix_path_parent_value_digest_toirooubca" IS 'btree index Attribute(path, parent, valueDigest)';
+
+COMMENT ON INDEX "qti"."__attribute_ix_path_start_name_package_a_4_p_2_u_7_frbvvwnt64" IS 'btree index Attribute(path, start, name, __package_a4p2u7pv6l)';
+
+COMMENT ON INDEX "qti"."__bound_variable_ix_package_pyofn_3_cand_path_start_msbzzspyze" IS 'btree index BoundVariable(__package_pyofn3cand, path, start)';
 
 COMMENT ON INDEX "qti"."__bound_variable_ix_adaptive_package_path_vykdhcnses" IS 'btree index BoundVariable(adaptive, package, path)';
 
-COMMENT ON INDEX "qti"."__bound_variable_ix_package_attribute_a7jairb7iq" IS 'btree index BoundVariable(package, attribute)';
+COMMENT ON INDEX "qti"."__bound_variable_ix_package_attribute_path_ej2y7oq7v2" IS 'btree index BoundVariable(package, attribute, path)';
 
-COMMENT ON INDEX "qti"."__bound_variable_ix_path_start_package_pyofn_3_cand_ggzllvtzhh" IS 'btree index BoundVariable(path, start, __package_pyofn3cand)';
+COMMENT ON INDEX "qti"."__candidate_path_ix_target_package_ydg7i4sc5k" IS 'btree index CandidatePath(target, package)';
 
-COMMENT ON INDEX "qti"."__candidate_path_ix_package_target_6vqzdz37df" IS 'btree index CandidatePath(package, target)';
-
-COMMENT ON INDEX "qti"."__choice_interaction_ix_interaction_interaction_path_eltlb3fxvv" IS 'btree index ChoiceInteraction(interaction, interactionPath, package, path)';
-
-COMMENT ON INDEX "qti"."__data_ssml_property_ix_member_package_path_start_yctyt4mr3r" IS 'btree index DataSsmlProperty(member, package, path, start, memberNameDigest)';
+COMMENT ON INDEX "qti"."__choice_interaction_ix_package_interaction_sfyshep6dr" IS 'btree index ChoiceInteraction(package, interaction, interactionPath)';
 
 COMMENT ON INDEX "qti"."__data_ssml_property_ix_member_package_path_start_3ibi7dhxxr" IS 'btree index DataSsmlProperty(member, package, path, start, nameDigest)';
+
+COMMENT ON INDEX "qti"."__data_ssml_property_ix_member_name_digest_member_jek6gxpskm" IS 'btree index DataSsmlProperty(memberNameDigest, member, package, path, start)';
 
 COMMENT ON INDEX "qti"."__document_ix_package_assembled_path_6hx6cticyt" IS 'btree index Document(package, assembled, path)';
 
 COMMENT ON INDEX "qti"."__file_ix_package_path_scope_7xmywfgdth" IS 'btree index File(package, path, scope)';
 
-COMMENT ON INDEX "qti"."__file_ix_package_start_aqru7izr7y" IS 'btree index File(package, start)';
+COMMENT ON INDEX "qti"."__file_path_ix_target_package_euzxh5izjs" IS 'btree index FilePath(target, package)';
 
-COMMENT ON INDEX "qti"."__file_path_ix_package_target_bcslhqdpz7" IS 'btree index FilePath(package, target)';
+COMMENT ON INDEX "qti"."__fragment_context_ref_ix_identifier_attribute_kind_zc24j6fg6m" IS 'btree index FragmentContextRef(identifier, attribute, kind, package, path, start)';
 
-COMMENT ON INDEX "qti"."__fragment_context_ref_ix_attribute_identifier_kind_pwcxnr27km" IS 'btree index FragmentContextRef(attribute, identifier, kind, package, path, start)';
+COMMENT ON INDEX "qti"."__fragment_feedback_ref_ix_identifier_attribute_kind_spdldcohv2" IS 'btree index FragmentFeedbackRef(identifier, attribute, kind, package, path, start)';
 
-COMMENT ON INDEX "qti"."__fragment_feedback_ref_ix_attribute_identifier_kind_seb6fwpevd" IS 'btree index FragmentFeedbackRef(attribute, identifier, kind, package, path, start)';
-
-COMMENT ON INDEX "qti"."__fragment_printed_ref_ix_attribute_identifier_kind_rvyu6hyn5x" IS 'btree index FragmentPrintedRef(attribute, identifier, kind, package, path, start)';
+COMMENT ON INDEX "qti"."__fragment_printed_ref_ix_identifier_attribute_kind_soxdgpjt3n" IS 'btree index FragmentPrintedRef(identifier, attribute, kind, package, path, start)';
 
 COMMENT ON INDEX "qti"."__fragment_scope_ix_contexts_document_feedbacks_7o6ndg23f4" IS 'btree index FragmentScope(contexts, document, feedbacks, package, prints, templates)';
 
-COMMENT ON INDEX "qti"."__fragment_template_ref_ix_attribute_identifier_kind_ypbawdd6ec" IS 'btree index FragmentTemplateRef(attribute, identifier, kind, package, path, start)';
+COMMENT ON INDEX "qti"."__fragment_template_ref_ix_identifier_attribute_kind_trldrfloam" IS 'btree index FragmentTemplateRef(identifier, attribute, kind, package, path, start)';
 
-COMMENT ON INDEX "qti"."__idref_ix_package_path_token_digest_32nufrmpv6" IS 'btree index Idref(package, path, tokenDigest)';
+COMMENT ON INDEX "qti"."__idref_ix_token_digest_package_path_fa4oezqv26" IS 'btree index Idref(tokenDigest, package, path)';
+
+COMMENT ON INDEX "qti"."__instance_ix_assembly_at_package_zzxukd2f2n" IS 'btree index Instance(assembly, at, package)';
+
+COMMENT ON INDEX "qti"."__instance_ix_assembly_package_parent_l_4_ckjnvwat_wvxqgmdau6" IS 'btree index Instance(assembly, package, __parent_l4ckjnvwat)';
 
 COMMENT ON INDEX "qti"."__instance_ix_assembly_package_assembly_kind_site_nhmgknmijm" IS 'btree index Instance(assembly, package, assemblyKind, siteDocument)';
 
-COMMENT ON INDEX "qti"."__instance_ix_bindings_document_package_4o7kjzmdy5" IS 'btree index Instance(bindings, document, package)';
+COMMENT ON INDEX "qti"."__instance_ix_assembly_parent_site_feq3e2gkbx" IS 'btree index Instance(assembly, parent, site)';
 
-COMMENT ON INDEX "qti"."__instance_ix_choices_document_hottexts_idref_5im6kvrdif" IS 'btree index Instance(choices, document, hottexts, idrefTargets, ids, package)';
+COMMENT ON INDEX "qti"."__instance_ix_package_assembly_parent_site_document_fi5smwhsv3" IS 'btree index Instance(package, assembly, parent, siteDocument)';
 
-COMMENT ON INDEX "qti"."__instance_ix_document_package_root_kind_nkgaklmucx" IS 'btree index Instance(document, package, rootKind)';
+COMMENT ON INDEX "qti"."__instance_ix_package_assembly_kind_start_assembly_ciber2ecr4" IS 'btree index Instance(package, assemblyKind, start, assembly)';
 
-COMMENT ON INDEX "qti"."__instance_ix_package_assembly_kind_assembly_start_vtst2tcdoj" IS 'btree index Instance(package, assemblyKind, assembly, start)';
-
-COMMENT ON INDEX "qti"."__instance_ix_package_site_site_document_document_bjipxfrcbk" IS 'btree index Instance(package, site, siteDocument, document)';
+COMMENT ON INDEX "qti"."__instance_ix_package_document_choices_hottexts_qlg6xqawz7" IS 'btree index Instance(package, document, choices, hottexts, idrefTargets, ids)';
 
 COMMENT ON INDEX "qti"."__instance_ix_package_start_document_assembly_rmwvqsnjiw" IS 'btree index Instance(package, start, document, assembly)';
 
-COMMENT ON INDEX "qti"."__interaction_attribute_ix_kind_name_path_root_kind_vikix6lasa" IS 'btree index InteractionAttribute(kind, name, path, rootKind, start, __package_23kaj6k72g)';
+COMMENT ON INDEX "qti"."__instance_ix_root_kind_document_package_yflhxsuvi2" IS 'btree index Instance(rootKind, document, package)';
 
-COMMENT ON INDEX "qti"."__interaction_attribute_ix_kind_name_path_root_kind_ekx7mv2pwx" IS 'btree index InteractionAttribute(kind, name, path, rootKind, start, __package_mh3ihjeic4)';
-
-COMMENT ON INDEX "qti"."__interaction_attribute_ix_kind_name_path_root_kind_s2cghdj5s6" IS 'btree index InteractionAttribute(kind, name, path, rootKind, start, __package_u66bjij63r)';
-
-COMMENT ON INDEX "qti"."__interaction_attribute_ix_kind_name_path_root_kind_o3a4plelvq" IS 'btree index InteractionAttribute(kind, name, path, rootKind, start, __package_vavgyyjccm)';
-
-COMMENT ON INDEX "qti"."__interaction_attribute_ix_kind_name_path_start_l2s7ywszoy" IS 'btree index InteractionAttribute(kind, name, path, start, __package_em5smlkv7y)';
-
-COMMENT ON INDEX "qti"."__interaction_attribute_ix_kind_name_path_start_7udfl4bz3c" IS 'btree index InteractionAttribute(kind, name, path, start, __package_ml42oesjn5)';
-
-COMMENT ON INDEX "qti"."__interaction_attribute_ix_kind_name_path_start_v22vf6pmu6" IS 'btree index InteractionAttribute(kind, name, path, start, __package_ph3lmj2a3i)';
-
-COMMENT ON INDEX "qti"."__interaction_attribute_ix_kind_name_path_start_6ekwrewu4j" IS 'btree index InteractionAttribute(kind, name, path, start, __package_sl6clonewv)';
-
-COMMENT ON INDEX "qti"."__interaction_attribute_ix_name_path_start_package_4kzzuik4c4" IS 'btree index InteractionAttribute(name, path, start, __package_py2hqgnzbf)';
-
-COMMENT ON INDEX "qti"."__interaction_attribute_ix_name_path_start_package_u_h45ljcxfzp" IS 'btree index InteractionAttribute(name, path, start, __package_u7v2jd53lp)';
+COMMENT ON INDEX "qti"."__instance_ix_start_package_capwbknxpj_i3wmes3nbl" IS 'btree index Instance(start, __package_capwbknxpj)';
 
 COMMENT ON INDEX "qti"."__interaction_attribute_ix_package_path_name_start_utwa5pk7qt" IS 'btree index InteractionAttribute(package, path, name, start)';
 
 COMMENT ON INDEX "qti"."__interaction_attribute_ix_package_path_root_kind_tqpqhhqjmc" IS 'btree index InteractionAttribute(package, path, rootKind)';
 
-COMMENT ON INDEX "qti"."__interaction_attribute_ix_package_path_start_okwqw3px67" IS 'btree index InteractionAttribute(package, path, start, lexicalDigest)';
+COMMENT ON INDEX "qti"."__interaction_attribute_ix_path_kind_name_root_kind_laszgbtoqj" IS 'btree index InteractionAttribute(path, kind, name, rootKind, start, __package_23kaj6k72g)';
 
-COMMENT ON INDEX "qti"."__interaction_attribute_ix_package_path_start_value_2fgyzv7b6f" IS 'btree index InteractionAttribute(package, path, start, valueDigest), value filtered beside it, not indexed: no byte bound fits the entry';
+COMMENT ON INDEX "qti"."__interaction_attribute_ix_path_kind_name_root_kind_56har2b3lw" IS 'btree index InteractionAttribute(path, kind, name, rootKind, start, __package_mh3ihjeic4)';
 
-COMMENT ON INDEX "qti"."__item_ref_document_ix_package_target_path_start_ib4pwlpych" IS 'btree index ItemRefDocument(package, target, path, start)';
+COMMENT ON INDEX "qti"."__interaction_attribute_ix_path_kind_name_root_kind_rhdbsl6bl5" IS 'btree index InteractionAttribute(path, kind, name, rootKind, start, __package_u66bjij63r)';
+
+COMMENT ON INDEX "qti"."__interaction_attribute_ix_path_kind_name_root_kind_z4kl2ertv6" IS 'btree index InteractionAttribute(path, kind, name, rootKind, start, __package_vavgyyjccm)';
+
+COMMENT ON INDEX "qti"."__interaction_attribute_ix_path_kind_name_start_s4jcg7dvoo" IS 'btree index InteractionAttribute(path, kind, name, start, __package_em5smlkv7y)';
+
+COMMENT ON INDEX "qti"."__interaction_attribute_ix_path_kind_name_start_gcbtaabqte" IS 'btree index InteractionAttribute(path, kind, name, start, __package_ml42oesjn5)';
+
+COMMENT ON INDEX "qti"."__interaction_attribute_ix_path_kind_name_start_imklt7rwoa" IS 'btree index InteractionAttribute(path, kind, name, start, __package_ph3lmj2a3i)';
+
+COMMENT ON INDEX "qti"."__interaction_attribute_ix_path_kind_name_start_zzcdk2dj2f" IS 'btree index InteractionAttribute(path, kind, name, start, __package_sl6clonewv)';
+
+COMMENT ON INDEX "qti"."__interaction_attribute_ix_path_name_start_package_kzgbpchs4g" IS 'btree index InteractionAttribute(path, name, start, __package_py2hqgnzbf)';
+
+COMMENT ON INDEX "qti"."__interaction_attribute_ix_path_name_start_package_u_6odc5mncqs" IS 'btree index InteractionAttribute(path, name, start, __package_u7v2jd53lp)';
 
 COMMENT ON INDEX "qti"."__item_ref_href_ix_package_target_6kwzgt4wre" IS 'btree index ItemRefHref(package, target)';
 
-COMMENT ON INDEX "qti"."__label_use_ix_package_path_root_kind_gkglyfua6p" IS 'btree index LabelUse(package, path, rootKind)';
+COMMENT ON INDEX "qti"."__label_use_ix_root_kind_package_path_cxrbmn7d4k" IS 'btree index LabelUse(rootKind, package, path)';
 
-COMMENT ON INDEX "qti"."__node_ix_children_nearest_nearest_path_package_path_k46hof5l43" IS 'btree index Node(children, nearest, nearestPath, package, path), ancestry filtered beside it, not indexed: no byte bound fits the entry';
+COMMENT ON INDEX "qti"."__math_align_group_ix_cell_package_path_start_nuu6ij763o" IS 'btree index MathAlignGroup(cell, package, path, start)';
 
-COMMENT ON INDEX "qti"."__node_ix_package_kind_parent_kind_path_parent_sjivlxvh5q" IS 'btree index Node(package, kind, parentKind, path, parent)';
+COMMENT ON INDEX "qti"."__node_ix_package_kind_element_children_parent_kind_jwij6bj5oc" IS 'btree index Node(package, kind, elementChildren, parentKind, path)';
 
-COMMENT ON INDEX "qti"."__node_ix_package_path_elements_parent_qxap7pquy7" IS 'btree index Node(package, path, elements, parent)';
+COMMENT ON INDEX "qti"."__node_ix_package_path_parent_l_4_ckjnvwat_iafq4woj3h" IS 'btree index Node(package, path, __parent_l4ckjnvwat)';
 
-COMMENT ON INDEX "qti"."__node_ix_package_path_kind_parent_ctzjat3gnu" IS 'btree index Node(package, path, kind, parent)';
+COMMENT ON INDEX "qti"."__node_ix_package_path_at_parent_rafmcwol76" IS 'btree index Node(package, path, at, parent)';
 
-COMMENT ON INDEX "qti"."__node_ix_package_path_kind_parent_kind_start_xf6rta5dnu" IS 'btree index Node(package, path, kind, parentKind, start)';
+COMMENT ON INDEX "qti"."__node_ix_package_path_elements_kind_parent_kind_h6pqesh3cp" IS 'btree index Node(package, path, elements, kind, parentKind)';
 
-COMMENT ON INDEX "qti"."__node_ix_package_path_parent_at_3js7ucei5d" IS 'btree index Node(package, path, parent, at)';
+COMMENT ON INDEX "qti"."__node_ix_package_path_kind_end_7lds4y6b42" IS 'btree index Node(package, path, kind, end)';
 
-COMMENT ON INDEX "qti"."__node_ix_package_path_parent_kind_elements_t2d3kq2wm4" IS 'btree index Node(package, path, parentKind, elements)';
+COMMENT ON INDEX "qti"."__node_ix_package_path_kind_parent_parent_kind_rg5l3fmim3" IS 'btree index Node(package, path, kind, parent, parentKind)';
 
-COMMENT ON INDEX "qti"."__numbered_reading_ix_package_assembly_scope_scope_3jdhtpwvdv" IS 'btree index NumberedReading(package, assembly, scope, scopeInstance, scopePath, variable)';
+COMMENT ON INDEX "qti"."__node_ix_package_path_parent_elements_kind_feymw22f5e" IS 'btree index Node(package, path, parent, elements, kind)';
 
-COMMENT ON INDEX "qti"."__open_attribute_ix_element_namespace_package_path_3lbm4sso3k" IS 'btree index OpenAttribute(elementNamespace, package, path, start)';
+COMMENT ON INDEX "qti"."__node_ix_package_path_parent_kind_kind_element_j4bvncolbi" IS 'btree index Node(package, path, parentKind, kind, elementChildren)';
+
+COMMENT ON INDEX "qti"."__node_ix_parent_path_state_lmmvmvdand" IS 'btree index Node(parent, path, state)';
+
+COMMENT ON INDEX "qti"."__numbered_reading_ix_package_variable_assembly_tccmv2dxlr" IS 'btree index NumberedReading(package, variable, assembly, scope, scopeInstance, scopePath)';
 
 COMMENT ON INDEX "qti"."__placed_binding_ix_adaptive_assembly_package_7gm4mjnnud" IS 'btree index PlacedBinding(adaptive, assembly, package)';
-
-COMMENT ON INDEX "qti"."__placed_binding_ix_assembly_instance_package_path_lpkwyl5gz4" IS 'btree index PlacedBinding(assembly, instance, package, path)';
 
 COMMENT ON INDEX "qti"."__placed_binding_ix_package_attribute_identifier_j5spedbipc" IS 'btree index PlacedBinding(package, attribute, identifier, path, start)';
 
 COMMENT ON INDEX "qti"."__placed_binding_ix_path_start_package_pyofn_3_cand_2mhddflj74" IS 'btree index PlacedBinding(path, start, __package_pyofn3cand)';
 
-COMMENT ON INDEX "qti"."__placed_choice_ix_identifier_package_path_start_b4qfx73qw3" IS 'btree index PlacedChoice(identifier, package, path, start)';
+COMMENT ON INDEX "qti"."__placed_choice_ix_path_identifier_package_start_kucwg46eic" IS 'btree index PlacedChoice(path, identifier, package, start)';
 
-COMMENT ON INDEX "qti"."__placed_choice_ix_kind_package_path_start_mldz5gffdb" IS 'btree index PlacedChoice(kind, package, path, start)';
+COMMENT ON INDEX "qti"."__placed_choice_ix_path_kind_package_start_xoz3oa3ok4" IS 'btree index PlacedChoice(path, kind, package, start)';
 
 COMMENT ON INDEX "qti"."__placed_expression_ix_package_path_start_assembly_js2cxw5c7t" IS 'btree index PlacedExpression(package, path, start, assembly, instance)';
 
-COMMENT ON INDEX "qti"."__placed_hottext_ix_identifier_package_path_start_6mrbhc7y7h" IS 'btree index PlacedHottext(identifier, package, path, start)';
+COMMENT ON INDEX "qti"."__placed_hottext_ix_path_identifier_package_start_ci3yaydzzt" IS 'btree index PlacedHottext(path, identifier, package, start)';
 
-COMMENT ON INDEX "qti"."__placed_idref_ix_id_digest_package_path_ru3szdlp65" IS 'btree index PlacedIdref(idDigest, package, path)';
+COMMENT ON INDEX "qti"."__placed_idref_ix_path_id_digest_package_vkicx62vvx" IS 'btree index PlacedIdref(path, idDigest, package)';
 
-COMMENT ON INDEX "qti"."__placed_math_rank_ix_assembly_instance_package_path_sbwh2q74x2" IS 'btree index PlacedMathRank(assembly, instance, package, path)';
+COMMENT ON INDEX "qti"."__placed_math_rank_ix_path_assembly_instance_package_aa5azi7pgs" IS 'btree index PlacedMathRank(path, assembly, instance, package)';
 
-COMMENT ON INDEX "qti"."__placed_math_rank_ix_package_path_start_v42fxoxi7w" IS 'btree index PlacedMathRank(package, path, start)';
+COMMENT ON INDEX "qti"."__placed_math_rank_ix_path_package_start_y4b7gcpqa3" IS 'btree index PlacedMathRank(path, package, start)';
 
-COMMENT ON INDEX "qti"."__placed_share_target_ix_assembly_assembly_kind_aq6uuxrfxp" IS 'btree index PlacedShareTarget(assembly, assemblyKind, instance, package, path)';
+COMMENT ON INDEX "qti"."__placed_share_target_ix_assembly_kind_assembly_be44zcd7ev" IS 'btree index PlacedShareTarget(assemblyKind, assembly, instance, package, path)';
 
-COMMENT ON INDEX "qti"."__placed_share_target_ix_assembly_package_target_l6gfxbsrsm" IS 'btree index PlacedShareTarget(assembly, package, target, targetInstance)';
+COMMENT ON INDEX "qti"."__placed_share_target_ix_package_path_start_g3s2mk57a5" IS 'btree index PlacedShareTarget(package, path, start)';
 
-COMMENT ON INDEX "qti"."__placed_share_target_ix_assembly_package_target_2xc2tepmfu" IS 'btree index PlacedShareTarget(assembly, package, targetInstance, targetStart)';
+COMMENT ON INDEX "qti"."__placed_share_target_ix_target_assembly_package_msthz6cwnd" IS 'btree index PlacedShareTarget(target, assembly, package, targetInstance)';
 
-COMMENT ON INDEX "qti"."__placed_variable_ref_ix_assembly_package_root_kind_56g44g5h5b" IS 'btree index PlacedVariableRef(assembly, package, rootKind)';
+COMMENT ON INDEX "qti"."__placed_share_target_ix_target_instance_assembly_4z3khn4lp7" IS 'btree index PlacedShareTarget(targetInstance, assembly, package, targetStart)';
 
-COMMENT ON INDEX "qti"."__placed_variable_ref_ix_package_assembly_attribute_nv54pqenb4" IS 'btree index PlacedVariableRef(package, assembly, attribute, path, resolution, start)';
+COMMENT ON INDEX "qti"."__placed_variable_ref_ix_package_assembly_resolution_ftelzmq36e" IS 'btree index PlacedVariableRef(package, assembly, resolution, attribute, path, start)';
 
-COMMENT ON INDEX "qti"."__reference_path_ix_package_target_path_start_37so7ufnoh" IS 'btree index ReferencePath(package, target, path, start)';
+COMMENT ON INDEX "qti"."__placed_variable_ref_ix_root_kind_assembly_package_paryurbtmy" IS 'btree index PlacedVariableRef(rootKind, assembly, package)';
 
-COMMENT ON INDEX "qti"."__resource_href_ix_package_start_path_4pwmm76jbn" IS 'btree index ResourceHref(package, start, path)';
+COMMENT ON INDEX "qti"."__reference_path_ix_target_package_n6osnm7ebk" IS 'btree index ReferencePath(target, package)';
 
 COMMENT ON INDEX "qti"."__share_fragment_ix_assembled_package_path_ctg2qnh64x" IS 'btree index ShareFragment(assembled, package, path)';
 
 COMMENT ON INDEX "qti"."__share_fragment_ix_id_digest_package_path_jpajpi2hz2" IS 'btree index ShareFragment(idDigest, package, path)';
 
-COMMENT ON INDEX "qti"."__share_fragment_ix_package_path_placements_cmqcrp3aq4" IS 'btree index ShareFragment(package, path, placements)';
-
-COMMENT ON INDEX "qti"."__share_target_ix_package_path_target_start_vj2n53ubgi" IS 'btree index ShareTarget(package, path, targetStart)';
+COMMENT ON INDEX "qti"."__share_target_ix_target_start_package_path_sz6ehbelem" IS 'btree index ShareTarget(targetStart, package, path)';
 
 COMMENT ON INDEX "qti"."__site_ix_package_external_kind_path_start_z6n3kpl2eq" IS 'btree index Site(package, external, kind, path, start)';
 
-COMMENT ON INDEX "qti"."__site_path_ix_package_target_ptmjzzsm7m" IS 'btree index SitePath(package, target)';
+COMMENT ON INDEX "qti"."__site_target_ix_package_target_splices_ufrlh7idlc" IS 'btree index SiteTarget(package, target, splices)';
 
-COMMENT ON INDEX "qti"."__site_target_ix_package_splices_target_24yg3jerix" IS 'btree index SiteTarget(package, splices, target)';
+COMMENT ON INDEX "qti"."__text_idref_ix_token_digest_package_path_wtzxuimaoe" IS 'btree index TextIdref(tokenDigest, package, path)';
 
-COMMENT ON INDEX "qti"."__text_idref_ix_package_path_token_digest_6rnu6d6nqb" IS 'btree index TextIdref(package, path, tokenDigest)';
+COMMENT ON INDEX "qti"."__text_reference_path_ix_target_package_o27v7sb46h" IS 'btree index TextReferencePath(target, package)';
 
-COMMENT ON INDEX "qti"."__text_reference_path_ix_package_target_zlcnodi5ns" IS 'btree index TextReferencePath(package, target)';
+COMMENT ON INDEX "qti"."__variable_ref_ix_root_kind_package_path_2giibg4e7a" IS 'btree index VariableRef(rootKind, package, path)';
 
-COMMENT ON INDEX "qti"."__variable_ref_ix_package_path_root_kind_merm4oeh73" IS 'btree index VariableRef(package, path, rootKind)';
+COMMENT ON INDEX "qti"."__canonical_3_e_9_fbe_96_eacfbd_57_ix_package_bwwlevxihg" IS 'btree index __canonical_3e9fbe96eacfbd57(package, assembly, parent)';
+
+COMMENT ON INDEX "qti"."__canonical_3_e_9_fbe_96_eacfbd_57_ix_package_path_ikggfii42e" IS 'btree index __canonical_3e9fbe96eacfbd57(package, path)';
+
+COMMENT ON INDEX "qti"."__canonical_3_e_9_fbe_96_eacfbd_57_ix_package_site_yjdws2436j" IS 'btree index __canonical_3e9fbe96eacfbd57(package, site, siteDocument)';
+
+COMMENT ON INDEX "qti"."__canonical_41_fd_7785_ec_9_eaad_8_ix_package_wv7wlktxkc" IS 'btree index __canonical_41fd7785ec9eaad8(package, assembly, attribute, identifier)';
+
+COMMENT ON INDEX "qti"."__canonical_43973_a_0_a_8_cce_4_bee_ix_path_package_c3aiyqclt3" IS 'btree index __canonical_43973a0a8cce4bee(path, package, identifier)';
+
+COMMENT ON INDEX "qti"."__canonical_4_a_93_fe_0_e_43428674_ix_package_path_7q4zd5qz2m" IS 'btree index __canonical_4a93fe0e43428674(package, path, section)';
+
+COMMENT ON INDEX "qti"."__canonical_6_b_70_a_001097_cc_909_ix_package_path_ivj4siycjv" IS 'btree index __canonical_6b70a001097cc909(package, path, valueDigest)';
+
+COMMENT ON INDEX "qti"."__canonical_6_c_66061_fee_1_e_7_bc_0_ix_package_path_w5rwfnhf2e" IS 'btree index __canonical_6c66061fee1e7bc0(package, path, valueDigest)';
+
+COMMENT ON INDEX "qti"."__canonical_70_cfdcaad_3072988_ix_package_assembly_n2mzbqbvxb" IS 'btree index __canonical_70cfdcaad3072988(package, assembly, identifier)';
+
+COMMENT ON INDEX "qti"."__canonical_948062_b_0814_e_796_f_ix_package_path_jjiwgpyb6x" IS 'btree index __canonical_948062b0814e796f(package, path, identifier, declarationKind)';
+
+COMMENT ON INDEX "qti"."__canonical_b_326_de_92_f_1153_c_52_ix_package_4uyub7ouj5" IS 'btree index __canonical_b326de92f1153c52(package, identifier)';
+
+COMMENT ON INDEX "qti"."__canonical_e_0_fc_093249_ad_434_d_ix_package_owner_wgzdo44igl" IS 'btree index __canonical_e0fc093249ad434d(package, owner, path, end)';
+
+COMMENT ON INDEX "qti"."__canonical_eaa_88065_dad_13_c_72_ix_package_kind_6ghr63qxfb" IS 'btree index __canonical_eaa88065dad13c72(package, kind, assembly)';
+
+COMMENT ON INDEX "qti"."__canonical_f_73_a_2_ffeeec_8_fe_73_ix_path_package_riaxwljdqh" IS 'btree index __canonical_f73a2ffeeec8fe73(path, package, section)';
+
+COMMENT ON INDEX "qti"."__canonical_fa_25484_d_1_f_25_a_902_ix_path_package_y3lqfnim3b" IS 'btree index __canonical_fa25484d1f25a902(path, package, section)';
+
+COMMENT ON INDEX "qti"."__canonical_fc_1494_e_0740_ddd_8_c_ix_path_package_2funxcys2h" IS 'btree index __canonical_fc1494e0740ddd8c(path, package, cn)';
+
+COMMENT ON INDEX "qti_queries"."__apply_argument_ix_path_package_apply_3vmo54zmv3" IS 'btree index ApplyArgument(path, package, apply)';
+
+COMMENT ON INDEX "qti_queries"."__apply_argument_pair_ix_path_package_apply_hcn6akobdt" IS 'btree index ApplyArgumentPair(path, package, apply)';
+
+COMMENT ON INDEX "qti_queries"."__assembled_id_ix_assembly_package_id_digest_g7itlruxrs" IS 'btree index AssembledId(assembly, package, idDigest)';
+
+COMMENT ON INDEX "qti_queries"."__binding_cardinality_node_ix_path_package_attribute_7fc3zk5iml" IS 'btree index BindingCardinalityNode(path, package, attribute, cardinality, kind)';
+
+COMMENT ON INDEX "qti_queries"."__branch_resolution_ix_package_assembly_instance_lu6qdzh2z2" IS 'btree index BranchResolution(package, assembly, instance, path)';
+
+COMMENT ON INDEX "qti_queries"."__expression_node_ix_path_package_parent_kind_2g7wgyieaw" IS 'btree index ExpressionNode(path, package, parentKind)';
+
+COMMENT ON INDEX "qti_queries"."__expression_operand_ix_path_package_operator_rank_it7maunv3a" IS 'btree index ExpressionOperand(path, package, operator, rank)';
+
+COMMENT ON INDEX "qti_queries"."__expression_operand_ix_path_package_operator_kind_a5otdfqzpp" IS 'btree index ExpressionOperand(path, package, operatorKind)';
+
+COMMENT ON INDEX "qti_queries"."__forward_branch_rule_ix_assembly_instance_package_uxu62dauhe" IS 'btree index ForwardBranchRule(assembly, instance, package, start)';
+
+COMMENT ON INDEX "qti_queries"."__held_type_ix_assembly_package_kind_resolution_ilswljhk53" IS 'btree index HeldType(assembly, package, kind, resolution)';
+
+COMMENT ON INDEX "qti_queries"."__hottext_node_ix_package_nearest_kind_bwxriu7qcl" IS 'btree index HottextNode(package, nearestKind)';
+
+COMMENT ON INDEX "qti_queries"."__item_ref_target_ix_path_package_start_type_fq6elgy5uw" IS 'btree index ItemRefTarget(path, package, start, type)';
+
+COMMENT ON INDEX "qti_queries"."__operand_of_ix_assembly_instance_package_path_base_hxbxbbyvsr" IS 'btree index OperandOf(assembly, instance, package, path, baseType, operatorKind, rank)';
+
+COMMENT ON INDEX "qti_queries"."__operand_of_ix_assembly_instance_package_path_h57gtddez2" IS 'btree index OperandOf(assembly, instance, package, path, operatorKind, rank)';
+
+COMMENT ON INDEX "qti_queries"."__operand_of_ix_instance_assembly_package_path_base_h7g443jifj" IS 'btree index OperandOf(instance, assembly, package, path, baseType, operator)';
+
+COMMENT ON INDEX "qti_queries"."__operand_of_ix_path_assembly_instance_package_xaizla7xbv" IS 'btree index OperandOf(path, assembly, instance, package, operator, rank)';
+
+COMMENT ON INDEX "qti_queries"."__placed_binding_cardinality_node_ix_package_uwlju5y4lb" IS 'btree index PlacedBindingCardinalityNode(package, attribute, cardinality, kind)';
+
+COMMENT ON INDEX "qti_queries"."__placed_expression_node_ix_assembly_instance_cohhzf5cc7" IS 'btree index PlacedExpressionNode(assembly, instance, package, path, kind, baseType, start)';
+
+COMMENT ON INDEX "qti_queries"."__placed_expression_node_ix_package_kind_assembly_d63t6kvx3o" IS 'btree index PlacedExpressionNode(package, kind, assembly, instance, path, start)';
+
+COMMENT ON INDEX "qti_queries"."__placed_variable_ref_declaration_ix_assembly_pjytxhyagh" IS 'btree index PlacedVariableRefDeclaration(assembly, package, attribute, kind)';
+
+COMMENT ON INDEX "qti_queries"."__processing_node_ix_path_package_parent_kind_ivwkh7fqla" IS 'btree index ProcessingNode(path, package, parentKind)';
+
+COMMENT ON INDEX "qti_queries"."__scope_node_ix_package_path_parent_kind_eelmnex2sn" IS 'btree index ScopeNode(package, path, parentKind)';
+
+COMMENT ON INDEX "qti_queries"."__scope_node_ix_path_package_element_children_zrwkwoznvy" IS 'btree index ScopeNode(path, package, elementChildren)';
+
+COMMENT ON INDEX "qti_queries"."__section_selection_ix_path_package_select_xs5faxnsco" IS 'btree index SectionSelection(path, package, select)';
+
+COMMENT ON INDEX "qti_queries"."__structure_node_ix_package_kind_path_start_lofc7pmnlv" IS 'btree index StructureNode(package, kind, path, start)';
+
+COMMENT ON INDEX "qti_queries"."__structure_node_ix_path_package_kind_start_s5i5vwbo6v" IS 'btree index StructureNode(path, package, kind, start)';
+
+COMMENT ON INDEX "qti_queries"."__test_identifier_ix_path_package_kind_c6ww7pnhvn" IS 'btree index TestIdentifier(path, package, kind)';
+
+COMMENT ON INDEX "qti_queries"."__test_member_ix_path_package_start_cphrb2kwmh" IS 'btree index TestMember(path, package, start)';
+
+COMMENT ON INDEX "qti_queries"."__typed_path_ix_package_type_target_agpteqvglu" IS 'btree index TypedPath(package, type, target)';
+
+COMMENT ON INDEX "qti_queries"."__unread_type_href_ix_package_target_poe3n47uay" IS 'btree index UnreadTypeHref(package, target)';
+
+COMMENT ON INDEX "qti_queries"."__variable_mapping_ix_package_path_ref_7qimiak23m" IS 'btree index VariableMapping(package, path, ref)';
+
+COMMENT ON INDEX "qti_views"."__declaration_cardinality_ix_path_package_code_coivinlemu" IS 'btree index DeclarationCardinality(path, package, code)';
+
+COMMENT ON INDEX "qti_views"."__declaration_name_ix_package_declaration_kind_lcqkfw23er" IS 'btree index DeclarationName(package, declarationKind, cardinality, path)';
+
+COMMENT ON INDEX "qti_views"."__declaration_name_ix_package_identifier_path_s2tpegtiht" IS 'btree index DeclarationName(package, identifier, path, cardinality, declarationKind)';
+
+COMMENT ON INDEX "qti_views"."__declaration_name_ix_path_package_declaration_kind_byy72nh3ga" IS 'btree index DeclarationName(path, package, declarationKind, cardinality)';
+
+COMMENT ON INDEX "qti_views"."__id_value_ix_package_id_digest_owner_path_start_t4p5ii5cos" IS 'btree index IdValue(package, idDigest, owner, path, start)';
+
+COMMENT ON INDEX "qti_views"."__id_value_ix_path_package_admitted_ag7ipcbtum" IS 'btree index IdValue(path, package, admitted)';
+
+COMMENT ON INDEX "qti_views"."__lang_value_ix_package_scope_path_vqr2n255nc" IS 'btree index LangValue(package, scope, path)';
+
+COMMENT ON INDEX "qti_views"."__placed_variable_ref_node_ix_assembly_package_3y4tavocel" IS 'btree index PlacedVariableRefNode(assembly, package, resolution)';
+
+COMMENT ON INDEX "qti_views"."__placed_variable_ref_node_ix_package_attribute_kind_haysnk5iiz" IS 'btree index PlacedVariableRefNode(package, attribute, kind)';
+
+COMMENT ON INDEX "qti_views"."__record_node_ix_package_kind_parent_kind_path_atx7ixntuw" IS 'btree index RecordNode(package, kind, parentKind, path)';
+
+COMMENT ON INDEX "qti_views"."__record_node_ix_path_package_kind_parent_kind_gmhbxspsw4" IS 'btree index RecordNode(path, package, kind, parentKind)';
+
+COMMENT ON INDEX "qti_views"."__ssml_value_ix_path_package_kind_fragment_value_u3n4pbgtuv" IS 'btree index SsmlValue(path, package, kind, fragment, valueDigest)';
+
+COMMENT ON INDEX "qti_views"."__typed_declaration_name_ix_package_path_identifier_kvwjcn37f3" IS 'btree index TypedDeclarationName(package, path, identifier)';
+
+COMMENT ON INDEX "qti_views"."__variable_ref_node_ix_path_package_start_kind_dsw2vylojj" IS 'btree index VariableRefNode(path, package, start, kind)';
+
+COMMENT ON INDEX "qti_views"."__canonical_24_d_87_c_0319_fa_5_e_02_ix_assembly_cx4tp42ad6" IS 'btree index __canonical_24d87c0319fa5e02(assembly, package, path)';
+
+COMMENT ON INDEX "qti_views"."__canonical_63_dec_81_e_9_c_2_b_7_bbd_ix_package_c3d3peaywt" IS 'btree index __canonical_63dec81e9c2b7bbd(package, document, root)';
+
+COMMENT ON INDEX "qti_views"."__canonical_63_dec_81_e_9_c_2_b_7_bbd_ix_package_sbj5rrw5ec" IS 'btree index __canonical_63dec81e9c2b7bbd(package, path, string)';
+
+COMMENT ON INDEX "qti_views"."__canonical_fb_6_f_2_baff_5_cb_4323_ix_package_2orsvorfur" IS 'btree index __canonical_fb6f2baff5cb4323(package, document)';
+
+COMMENT ON STATISTICS "qti"."__attribute_dep_package_path_37ouah6cle" IS 'dependencies Attribute(package, path)';
+
+COMMENT ON STATISTICS "qti"."__bound_variable_dep_package_package_pyofn_3_cand_k2y6im4who" IS 'dependencies BoundVariable(package, __package_pyofn3cand)';
+
+COMMENT ON STATISTICS "qti"."__choice_dep_package_identifier_fmyrqteq65" IS 'dependencies Choice(package, identifier)';
+
+COMMENT ON STATISTICS "qti"."__choice_interaction_dep_package_interaction_path_bz6zrnj7u5" IS 'dependencies ChoiceInteraction(package, interactionPath)';
+
+COMMENT ON STATISTICS "qti"."__instance_dep_package_document_xljfxqq2fl" IS 'dependencies Instance(package, document)';
+
+COMMENT ON STATISTICS "qti"."__instance_dep_package_parent_l_4_ckjnvwat_kn2q2px7nu" IS 'dependencies Instance(package, __parent_l4ckjnvwat)';
+
+COMMENT ON STATISTICS "qti"."__interaction_attribute_dep_package_path_dh4uatylra" IS 'dependencies InteractionAttribute(package, path)';
+
+COMMENT ON STATISTICS "qti"."__math_align_group_dep_package_cell_kws7xmb6d2" IS 'dependencies MathAlignGroup(package, cell)';
+
+COMMENT ON STATISTICS "qti"."__node_dep_package_parent_l_4_ckjnvwat_nrbbcjc73o" IS 'dependencies Node(package, __parent_l4ckjnvwat)';
+
+COMMENT ON STATISTICS "qti"."__node_dep_package_parent_3hrf2eppgz" IS 'dependencies Node(package, parent)';
+
+COMMENT ON STATISTICS "qti"."__placed_binding_dep_package_identifier_xdeytgw5e2" IS 'dependencies PlacedBinding(package, identifier)';
+
+COMMENT ON STATISTICS "qti"."__placed_binding_dep_package_path_dophpbeiv2" IS 'dependencies PlacedBinding(package, path)';
+
+COMMENT ON STATISTICS "qti"."__placed_hottext_dep_package_identifier_sfmqwsocd3" IS 'dependencies PlacedHottext(package, identifier)';
+
+COMMENT ON STATISTICS "qti"."__placed_share_target_dep_package_path_ky233l6p6h" IS 'dependencies PlacedShareTarget(package, path)';
+
+COMMENT ON STATISTICS "qti"."__site_target_dep_package_target_iinfkvuzoq" IS 'dependencies SiteTarget(package, target)';
+
+COMMENT ON STATISTICS "qti"."__canonical_43973_a_0_a_8_cce_4_bee_dep_package_path_7dexsqwmts" IS 'dependencies __canonical_43973a0a8cce4bee(package, path)';
 
 COMMENT ON STATISTICS "qti"."__canonical_d_2144_a_49203_dfe_1_f_dep_package_jrx2kr3lxl" IS 'dependencies __canonical_d2144a49203dfe1f(package, assembly)';
 
 COMMENT ON STATISTICS "qti"."__canonical_eaa_88065_dad_13_c_72_dep_package_ssh22hylb6" IS 'dependencies __canonical_eaa88065dad13c72(package, assembly)';
 
+COMMENT ON STATISTICS "qti"."__canonical_f_73_a_2_ffeeec_8_fe_73_dep_package_path_7dyrxcfxm7" IS 'dependencies __canonical_f73a2ffeeec8fe73(package, path)';
+
+COMMENT ON STATISTICS "qti"."__canonical_fa_25484_d_1_f_25_a_902_dep_package_path_d3eo6e3zoh" IS 'dependencies __canonical_fa25484d1f25a902(package, path)';
+
+COMMENT ON STATISTICS "qti"."__canonical_fc_1494_e_0740_ddd_8_c_dep_package_path_n2kjle62hh" IS 'dependencies __canonical_fc1494e0740ddd8c(package, path)';
+
+COMMENT ON STATISTICS "qti_queries"."__test_member_dep_package_path_m3twsa3oku" IS 'dependencies TestMember(package, path)';
+
+COMMENT ON STATISTICS "qti_queries"."__section_selection_dep_package_path_qrz5ztjd2z" IS 'dependencies SectionSelection(package, path)';
+
+COMMENT ON STATISTICS "qti_queries"."__item_ref_target_dep_package_path_lxmpasd5rz" IS 'dependencies ItemRefTarget(package, path)';
+
+COMMENT ON STATISTICS "qti_queries"."__scope_node_dep_package_path_32twaicm3z" IS 'dependencies ScopeNode(package, path)';
+
+COMMENT ON STATISTICS "qti_queries"."__assembled_id_dep_package_assembly_2oom3cp3l7" IS 'dependencies AssembledId(package, assembly)';
+
+COMMENT ON STATISTICS "qti_queries"."__operand_of_dep_package_assembly_bmsivqmkea" IS 'dependencies OperandOf(package, assembly)';
+
+COMMENT ON STATISTICS "qti_queries"."__structure_node_dep_package_path_miqbhzbzlr" IS 'dependencies StructureNode(package, path)';
+
+COMMENT ON STATISTICS "qti_queries"."__expression_node_dep_package_path_oc3uqssbzi" IS 'dependencies ExpressionNode(package, path)';
+
+COMMENT ON STATISTICS "qti_queries"."__placed_expression_node_dep_package_assembly_tn3qxaz6cs" IS 'dependencies PlacedExpressionNode(package, assembly)';
+
+COMMENT ON STATISTICS "qti_queries"."__binding_cardinality_node_dep_package_path_3ub62eoodn" IS 'dependencies BindingCardinalityNode(package, path)';
+
+COMMENT ON STATISTICS "qti_queries"."__forward_branch_rule_dep_package_assembly_augszk4a55" IS 'dependencies ForwardBranchRule(package, assembly)';
+
+COMMENT ON STATISTICS "qti_queries"."__placed_variable_ref_declaration_dep_package_fb6ceik5xh" IS 'dependencies PlacedVariableRefDeclaration(package, assembly)';
+
+COMMENT ON STATISTICS "qti_queries"."__expression_operand_dep_package_path_mwm4t4wf26" IS 'dependencies ExpressionOperand(package, path)';
+
+COMMENT ON STATISTICS "qti_queries"."__apply_argument_dep_package_path_3256vbbtri" IS 'dependencies ApplyArgument(package, path)';
+
 COMMENT ON STATISTICS "qti_queries"."__assembled_name_dep_package_assembly_ej2kt2665q" IS 'dependencies AssembledName(package, assembly)';
+
+COMMENT ON STATISTICS "qti_queries"."__held_type_dep_package_assembly_t6hjuszcsx" IS 'dependencies HeldType(package, assembly)';
+
+COMMENT ON STATISTICS "qti_queries"."__processing_node_dep_package_path_vygzc7esl5" IS 'dependencies ProcessingNode(package, path)';
 
 COMMENT ON STATISTICS "qti_queries"."__link_scope_dep_package_assembly_55fsw5zrkr" IS 'dependencies LinkScope(package, assembly)';
 
+COMMENT ON STATISTICS "qti_queries"."__test_identifier_dep_package_path_gmcptmnhov" IS 'dependencies TestIdentifier(package, path)';
+
+COMMENT ON STATISTICS "qti_queries"."__apply_argument_pair_dep_package_path_zhjpf4huqj" IS 'dependencies ApplyArgumentPair(package, path)';
+
 COMMENT ON STATISTICS "qti_queries"."__anchored_name_dep_package_assembly_mzwdvrthfk" IS 'dependencies AnchoredName(package, assembly)';
+
+COMMENT ON STATISTICS "qti_views"."__canonical_24_d_87_c_0319_fa_5_e_02_dep_package_dumftkslgl" IS 'dependencies __canonical_24d87c0319fa5e02(package, assembly)';
+
+COMMENT ON STATISTICS "qti_views"."__ssml_value_dep_package_path_7oatgdmcxi" IS 'dependencies SsmlValue(package, path)';
+
+COMMENT ON STATISTICS "qti_views"."__variable_ref_node_dep_package_path_gcsrmbmlxa" IS 'dependencies VariableRefNode(package, path)';
+
+COMMENT ON STATISTICS "qti_views"."__declaration_cardinality_dep_package_path_qkofo7a525" IS 'dependencies DeclarationCardinality(package, path)';
+
+COMMENT ON STATISTICS "qti_views"."__placed_variable_ref_node_dep_package_assembly_5wahqgdzy6" IS 'dependencies PlacedVariableRefNode(package, assembly)';
+
+COMMENT ON STATISTICS "qti_views"."__id_value_dep_package_path_ecqcvchaeu" IS 'dependencies IdValue(package, path)';
+
+COMMENT ON STATISTICS "qti_views"."__declaration_name_dep_package_path_blwcq4hbj6" IS 'dependencies DeclarationName(package, path)';
+
+COMMENT ON STATISTICS "qti_views"."__record_node_dep_package_path_ejxeotcxol" IS 'dependencies RecordNode(package, path)';
 
 COMMENT ON FUNCTION "qti"."__reader_news_anchored_name_lvioswh6lk"() IS 'the reader of the delta of news of AnchoredName';
 
@@ -5821,10 +6037,6 @@ COMMENT ON FUNCTION "qti"."__reader_news_arity_floor_xgdhtuqsca"() IS 'the reade
 COMMENT ON FUNCTION "qti"."__reader_olds_assembled_catalog_vz4pketix5"() IS 'the reader of the delta of olds of AssembledCatalog';
 
 COMMENT ON FUNCTION "qti"."__reader_news_assembled_document_koz5se5v5l"() IS 'the reader of the delta of news of AssembledDocument';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_assembled_document_62lj7pfbk2"() IS 'the reader of the delta of olds of AssembledDocument';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_assembled_document_et5zs2axyb"() IS 'the reader of the delta of olds of AssembledDocument';
 
 COMMENT ON FUNCTION "qti"."__reader_olds_assembled_id_bk3qjq6ihh"() IS 'the reader of the delta of olds of AssembledId';
 
@@ -6022,194 +6234,6 @@ COMMENT ON FUNCTION "qti"."__reader_news_attribute_faadeubo3r"() IS 'the reader 
 
 COMMENT ON FUNCTION "qti"."__reader_news_attribute_idi54xg7pb"() IS 'the reader of the delta of news of Attribute';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_rendmyqc2v"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_iqqtcf7bo6"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_rahli2ww42"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_k5fb2laa25"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_kyimj5iryg"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_mezgvaleeq"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_6qnacmeoe5"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_mc662qwchk"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_kua4dce7ux"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_qu6afhmxpk"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_4lphps7ifz"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_bkdwf5paha"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_xdyiso6zrf"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_ufltx2x7g4"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_avmbe2dr3q"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_fst2t3g7eq"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_3avjemhcav"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_7c7e4gi5i7"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_cqsjtpsibe"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_3ky7crl47p"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_ypr3fijbi6"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_ycz4cq6zlh"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_g4ymuxk4tm"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_swy5mcrydk"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_zowdyo6map"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_q5rxhemq6v"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_rl43yfs56t"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_3zcpf7siwo"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_f2kcdn6ptj"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_hzmluppawr"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_x5tsb5nxsn"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_gohrjhh4f6"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_drpbn7a3tx"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_iaujoxxekz"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_e2nyuv5oyw"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_yluqpxubt6"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_uc72uqaef6"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_cjxkxsubg6"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_svaykv4v3p"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_sfibumtyep"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_uc3hhnym7u"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_xdkk46wxnc"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_6z2pgccvw6"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_yennyfnglg"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_k2cakguxjt"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_o4gjmnptzl"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_l7alltk3k2"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_dku3iggh4s"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_lenrx5nlan"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_6d6gumoyoo"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_dtx6liyjx5"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_baqnld3o5m"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_fe2si7wkks"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_lpd7mrlyfi"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_d52ggfssoj"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_hp2ew5qdpb"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_4kj4bhpjfe"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_rwftyofolk"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_qgxozw4yob"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_by3k5iilfa"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_7femyee752"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_ismzkqe6tx"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_3wc42hkigj"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_di57d7zg5o"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_vfhpvtiqgw"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_v5tpj47nos"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_fswpomjsga"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_wyrl7wxcyo"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_r2u6dpuysl"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_4chzzkmdxj"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_b2c2apuq4x"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_veykdfdqd5"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_zqbq7hgizp"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_thkvqiknv3"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_bp5mdjdryc"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_on4z3zlzm4"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_5hnbdmfnc5"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_yl4u7lrroe"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_fltyt3h72e"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_xqifuuya2f"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_playbdvfh5"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_jk6vba72bj"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_kcu352js5y"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_omk37cfrc3"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_nbuds52cfn"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_znnznyk6u7"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_vqxegoilit"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_ex2c52ehbm"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_4cgosdxxjk"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_p4nyrf4dwv"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_cecdygzmbc"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_e7ubotuvs2"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_wf62aoee2l"() IS 'the reader of the delta of olds of Attribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_attribute_z64vydi3rb"() IS 'the reader of the delta of olds of Attribute';
-
 COMMENT ON FUNCTION "qti"."__reader_news_binary_math_operator_iyydtrcuvi"() IS 'the reader of the delta of news of BinaryMathOperator';
 
 COMMENT ON FUNCTION "qti"."__reader_news_binding_base_type_node_jmc2k2huzu"() IS 'the reader of the delta of news of BindingBaseTypeNode';
@@ -6228,12 +6252,6 @@ COMMENT ON FUNCTION "qti"."__reader_news_bound_variable_dkwkhvynub"() IS 'the re
 
 COMMENT ON FUNCTION "qti"."__reader_news_bound_variable_hoo6dueemr"() IS 'the reader of the delta of news of BoundVariable';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_bound_variable_w2tp7kkfm6"() IS 'the reader of the delta of olds of BoundVariable';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_bound_variable_lqda4sfi7w"() IS 'the reader of the delta of olds of BoundVariable';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_bound_variable_ku42cuizn4"() IS 'the reader of the delta of olds of BoundVariable';
-
 COMMENT ON FUNCTION "qti"."__reader_olds_bounded_selection_vvzjaxsbcs"() IS 'the reader of the delta of olds of BoundedSelection';
 
 COMMENT ON FUNCTION "qti"."__reader_news_branch_resolution_6eft7wfps5"() IS 'the reader of the delta of news of BranchResolution';
@@ -6244,8 +6262,6 @@ COMMENT ON FUNCTION "qti"."__reader_olds_branch_resolution_sg6ib6i4pn"() IS 'the
 
 COMMENT ON FUNCTION "qti"."__reader_news_candidate_path_pbaimfnkrc"() IS 'the reader of the delta of news of CandidatePath';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_candidate_path_45lhcpk3bc"() IS 'the reader of the delta of olds of CandidatePath';
-
 COMMENT ON FUNCTION "qti"."__reader_news_catalog_id_mubxvf4h72"() IS 'the reader of the delta of news of CatalogId';
 
 COMMENT ON FUNCTION "qti"."__reader_olds_catalog_id_pa4zmb65o3"() IS 'the reader of the delta of olds of CatalogId';
@@ -6254,17 +6270,11 @@ COMMENT ON FUNCTION "qti"."__reader_olds_catalog_id_gwnl5m5i7x"() IS 'the reader
 
 COMMENT ON FUNCTION "qti"."__reader_news_catalog_scope_wstgcjnbqo"() IS 'the reader of the delta of news of CatalogScope';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_catalog_scope_x7vibqcoii"() IS 'the reader of the delta of olds of CatalogScope';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_catalog_scope_jqprygokp5"() IS 'the reader of the delta of olds of CatalogScope';
-
 COMMENT ON FUNCTION "qti"."__reader_news_catalog_scope_node_ewpcmknbqj"() IS 'the reader of the delta of news of CatalogScopeNode';
 
 COMMENT ON FUNCTION "qti"."__reader_news_cell_child_5qm2pvurpg"() IS 'the reader of the delta of news of CellChild';
 
 COMMENT ON FUNCTION "qti"."__reader_news_cell_leaf_xinldul2z5"() IS 'the reader of the delta of news of CellLeaf';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_cell_leaf_eclvnoh3at"() IS 'the reader of the delta of olds of CellLeaf';
 
 COMMENT ON FUNCTION "qti"."__reader_news_cell_table_at2h3rjt5r"() IS 'the reader of the delta of news of CellTable';
 
@@ -6280,19 +6290,11 @@ COMMENT ON FUNCTION "qti"."__reader_news_choice_pkzj5p5qwb"() IS 'the reader of 
 
 COMMENT ON FUNCTION "qti"."__reader_news_choice_25ktcsljhn"() IS 'the reader of the delta of news of Choice';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_choice_45lxmsr44n"() IS 'the reader of the delta of olds of Choice';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_choice_dcnhiz6il6"() IS 'the reader of the delta of olds of Choice';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_choice_5u73p66z4h"() IS 'the reader of the delta of olds of Choice';
-
 COMMENT ON FUNCTION "qti"."__reader_news_choice_interaction_xvto7uexoj"() IS 'the reader of the delta of news of ChoiceInteraction';
 
 COMMENT ON FUNCTION "qti"."__reader_news_choice_interaction_jnksnaicar"() IS 'the reader of the delta of news of ChoiceInteraction';
 
 COMMENT ON FUNCTION "qti"."__reader_news_choice_interaction_zx5riukbnx"() IS 'the reader of the delta of news of ChoiceInteraction';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_choice_interaction_24o7b5fxkb"() IS 'the reader of the delta of olds of ChoiceInteraction';
 
 COMMENT ON FUNCTION "qti"."__reader_news_choice_node_xbprdovgpz"() IS 'the reader of the delta of news of ChoiceNode';
 
@@ -6308,8 +6310,6 @@ COMMENT ON FUNCTION "qti"."__reader_olds_cn_count_svk5w53qe6"() IS 'the reader o
 
 COMMENT ON FUNCTION "qti"."__reader_news_comment_lhvytgyqnn"() IS 'the reader of the delta of news of Comment';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_comment_z2bej2ghlm"() IS 'the reader of the delta of olds of Comment';
-
 COMMENT ON FUNCTION "qti"."__reader_news_context_ref_yushpd4usi"() IS 'the reader of the delta of news of ContextRef';
 
 COMMENT ON FUNCTION "qti"."__reader_news_count_bound_tsrqqrdnh6"() IS 'the reader of the delta of news of CountBound';
@@ -6318,37 +6318,17 @@ COMMENT ON FUNCTION "qti"."__reader_news_count_bound_tjw22zp4k5"() IS 'the reade
 
 COMMENT ON FUNCTION "qti"."__reader_news_count_bound_vphaptncro"() IS 'the reader of the delta of news of CountBound';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_count_bound_pameq4jyx5"() IS 'the reader of the delta of olds of CountBound';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_count_bound_6gktjow6vb"() IS 'the reader of the delta of olds of CountBound';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_count_bound_s72qv73rgo"() IS 'the reader of the delta of olds of CountBound';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_count_bound_cyskc6fdqu"() IS 'the reader of the delta of olds of CountBound';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_count_bound_m4uvapdqyj"() IS 'the reader of the delta of olds of CountBound';
-
 COMMENT ON FUNCTION "qti"."__reader_news_count_bound_node_67lqxcg2ek"() IS 'the reader of the delta of news of CountBoundNode';
 
 COMMENT ON FUNCTION "qti"."__reader_news_count_bound_node_dwc66qxx7r"() IS 'the reader of the delta of news of CountBoundNode';
 
 COMMENT ON FUNCTION "qti"."__reader_news_data_ssml_3itvektu4d"() IS 'the reader of the delta of news of DataSsml';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_data_ssml_xch4zzyma4"() IS 'the reader of the delta of olds of DataSsml';
-
 COMMENT ON FUNCTION "qti"."__reader_news_data_ssml_member_xb7hw5rcla"() IS 'the reader of the delta of news of DataSsmlMember';
 
 COMMENT ON FUNCTION "qti"."__reader_news_data_ssml_member_w4o42paasm"() IS 'the reader of the delta of news of DataSsmlMember';
 
 COMMENT ON FUNCTION "qti"."__reader_news_data_ssml_member_453vigc7u6"() IS 'the reader of the delta of news of DataSsmlMember';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_data_ssml_member_pbsql3z436"() IS 'the reader of the delta of olds of DataSsmlMember';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_data_ssml_member_mb6uglhifc"() IS 'the reader of the delta of olds of DataSsmlMember';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_data_ssml_member_uftmz355o7"() IS 'the reader of the delta of olds of DataSsmlMember';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_data_ssml_property_ahjac24dng"() IS 'the reader of the delta of olds of DataSsmlProperty';
 
 COMMENT ON FUNCTION "qti"."__reader_news_declaration_base_type_mo2ftu4eqa"() IS 'the reader of the delta of news of DeclarationBaseType';
 
@@ -6418,8 +6398,6 @@ COMMENT ON FUNCTION "qti"."__reader_news_described_lang_r4vqz562zj"() IS 'the re
 
 COMMENT ON FUNCTION "qti"."__reader_news_doctype_5pchhc2abt"() IS 'the reader of the delta of news of Doctype';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_doctype_l7hgz366tl"() IS 'the reader of the delta of olds of Doctype';
-
 COMMENT ON FUNCTION "qti"."__reader_news_document_oqqs6wrj2s"() IS 'the reader of the delta of news of Document';
 
 COMMENT ON FUNCTION "qti"."__reader_news_document_sqw5lqvbxy"() IS 'the reader of the delta of news of Document';
@@ -6440,30 +6418,6 @@ COMMENT ON FUNCTION "qti"."__reader_news_document_iubfupxin3"() IS 'the reader o
 
 COMMENT ON FUNCTION "qti"."__reader_news_document_qlvwvlhdp4"() IS 'the reader of the delta of news of Document';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_document_4gnsr34rib"() IS 'the reader of the delta of olds of Document';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_document_cq6h4qmyi3"() IS 'the reader of the delta of olds of Document';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_document_43axxlnsgd"() IS 'the reader of the delta of olds of Document';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_document_rpqbbwns6w"() IS 'the reader of the delta of olds of Document';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_document_7dvji2d76e"() IS 'the reader of the delta of olds of Document';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_document_geamnnllg5"() IS 'the reader of the delta of olds of Document';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_document_uvrnuceh3n"() IS 'the reader of the delta of olds of Document';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_document_neoapvzsks"() IS 'the reader of the delta of olds of Document';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_document_r5t4towib6"() IS 'the reader of the delta of olds of Document';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_document_tvrc4hvzdl"() IS 'the reader of the delta of olds of Document';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_document_tcqje35anp"() IS 'the reader of the delta of olds of Document';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_document_yr7ni2yecc"() IS 'the reader of the delta of olds of Document';
-
 COMMENT ON FUNCTION "qti"."__reader_news_document_id_yq7valk4yv"() IS 'the reader of the delta of news of DocumentId';
 
 COMMENT ON FUNCTION "qti"."__reader_news_document_id_gc45lufzvx"() IS 'the reader of the delta of news of DocumentId';
@@ -6476,27 +6430,11 @@ COMMENT ON FUNCTION "qti"."__reader_news_document_id_2ur6ja3vzz"() IS 'the reade
 
 COMMENT ON FUNCTION "qti"."__reader_news_document_id_chwlmuvb76"() IS 'the reader of the delta of news of DocumentId';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_document_id_5qeyeym73d"() IS 'the reader of the delta of olds of DocumentId';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_document_id_ibxddct2mj"() IS 'the reader of the delta of olds of DocumentId';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_document_id_lck7pxpy74"() IS 'the reader of the delta of olds of DocumentId';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_document_id_gl7nkdnrs7"() IS 'the reader of the delta of olds of DocumentId';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_element_type_ggqswhq4rw"() IS 'the reader of the delta of olds of ElementType';
-
 COMMENT ON FUNCTION "qti"."__reader_news_entry_a443fif5aq"() IS 'the reader of the delta of news of Entry';
 
 COMMENT ON FUNCTION "qti"."__reader_news_entry_xupdu3oimq"() IS 'the reader of the delta of news of Entry';
 
 COMMENT ON FUNCTION "qti"."__reader_news_entry_jurvktqqw7"() IS 'the reader of the delta of news of Entry';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_entry_nyvg4np2zu"() IS 'the reader of the delta of olds of Entry';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_entry_mezmcq6ru6"() IS 'the reader of the delta of olds of Entry';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_entry_srhyf7ircq"() IS 'the reader of the delta of olds of Entry';
 
 COMMENT ON FUNCTION "qti"."__reader_olds_entry_file_target_nppoolewwv"() IS 'the reader of the delta of olds of EntryFileTarget';
 
@@ -6505,14 +6443,6 @@ COMMENT ON FUNCTION "qti"."__reader_news_expression_pznvk4cg4q"() IS 'the reader
 COMMENT ON FUNCTION "qti"."__reader_news_expression_ne3cb25vae"() IS 'the reader of the delta of news of Expression';
 
 COMMENT ON FUNCTION "qti"."__reader_news_expression_sssf6g6kji"() IS 'the reader of the delta of news of Expression';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_expression_siuzx2rm2m"() IS 'the reader of the delta of olds of Expression';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_expression_2gfrx57qbb"() IS 'the reader of the delta of olds of Expression';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_expression_2m76bxawxm"() IS 'the reader of the delta of olds of Expression';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_expression_itnt5hzl3d"() IS 'the reader of the delta of olds of Expression';
 
 COMMENT ON FUNCTION "qti"."__reader_news_expression_attribute_rnj5utfd4k"() IS 'the reader of the delta of news of ExpressionAttribute';
 
@@ -6536,8 +6466,6 @@ COMMENT ON FUNCTION "qti"."__reader_news_feedback_ref_zmjqvp3uby"() IS 'the read
 
 COMMENT ON FUNCTION "qti"."__reader_news_feedback_ref_hfgpido4pj"() IS 'the reader of the delta of news of FeedbackRef';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_feedback_ref_wzr3m7bay4"() IS 'the reader of the delta of olds of FeedbackRef';
-
 COMMENT ON FUNCTION "qti"."__reader_news_file_rfrstyoqvn"() IS 'the reader of the delta of news of File';
 
 COMMENT ON FUNCTION "qti"."__reader_news_file_y4uhjrtk5k"() IS 'the reader of the delta of news of File';
@@ -6546,33 +6474,15 @@ COMMENT ON FUNCTION "qti"."__reader_news_file_fxhwmjzh3f"() IS 'the reader of th
 
 COMMENT ON FUNCTION "qti"."__reader_news_file_wk2iq6wugl"() IS 'the reader of the delta of news of File';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_file_pq4vd2gjha"() IS 'the reader of the delta of olds of File';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_file_rsi7w2fprm"() IS 'the reader of the delta of olds of File';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_file_af5cabe5mv"() IS 'the reader of the delta of olds of File';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_file_byn3swp4xx"() IS 'the reader of the delta of olds of File';
-
 COMMENT ON FUNCTION "qti"."__reader_news_file_outside_yrges5dqr5"() IS 'the reader of the delta of news of FileOutside';
 
 COMMENT ON FUNCTION "qti"."__reader_news_file_outside_qbpxqtsmt6"() IS 'the reader of the delta of news of FileOutside';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_file_outside_exujufltb7"() IS 'the reader of the delta of olds of FileOutside';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_file_outside_p5b55jc6jp"() IS 'the reader of the delta of olds of FileOutside';
 
 COMMENT ON FUNCTION "qti"."__reader_news_file_path_ehmw5bw3sl"() IS 'the reader of the delta of news of FilePath';
 
 COMMENT ON FUNCTION "qti"."__reader_news_file_path_upftw4gkp4"() IS 'the reader of the delta of news of FilePath';
 
 COMMENT ON FUNCTION "qti"."__reader_news_file_path_x3lpd3upln"() IS 'the reader of the delta of news of FilePath';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_file_path_5rqgv4qlat"() IS 'the reader of the delta of olds of FilePath';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_file_path_bxmmo4keu2"() IS 'the reader of the delta of olds of FilePath';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_file_path_upzxr2z322"() IS 'the reader of the delta of olds of FilePath';
 
 COMMENT ON FUNCTION "qti"."__reader_olds_filtered_section_djlguxp3lm"() IS 'the reader of the delta of olds of FilteredSection';
 
@@ -6586,21 +6496,13 @@ COMMENT ON FUNCTION "qti"."__reader_news_fragment_feedback_ref_d6jsleynjd"() IS 
 
 COMMENT ON FUNCTION "qti"."__reader_news_fragment_feedback_ref_t4zos54yof"() IS 'the reader of the delta of news of FragmentFeedbackRef';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_fragment_feedback_ref_cth6vxcs4g"() IS 'the reader of the delta of olds of FragmentFeedbackRef';
-
 COMMENT ON FUNCTION "qti"."__reader_news_fragment_printed_ref_avbhwt6qag"() IS 'the reader of the delta of news of FragmentPrintedRef';
 
 COMMENT ON FUNCTION "qti"."__reader_news_fragment_printed_ref_w2cbejtjhr"() IS 'the reader of the delta of news of FragmentPrintedRef';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_fragment_printed_ref_7epaki6vgc"() IS 'the reader of the delta of olds of FragmentPrintedRef';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_fragment_scope_yxfeuvwwbi"() IS 'the reader of the delta of olds of FragmentScope';
-
 COMMENT ON FUNCTION "qti"."__reader_news_fragment_template_ref_2pad5kwzmc"() IS 'the reader of the delta of news of FragmentTemplateRef';
 
 COMMENT ON FUNCTION "qti"."__reader_news_fragment_template_ref_wknxwlgcua"() IS 'the reader of the delta of news of FragmentTemplateRef';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_fragment_template_ref_shhbnknrjx"() IS 'the reader of the delta of olds of FragmentTemplateRef';
 
 COMMENT ON FUNCTION "qti"."__reader_olds_free_mapping_target_ph3yuiqfox"() IS 'the reader of the delta of olds of FreeMappingTarget';
 
@@ -6622,12 +6524,6 @@ COMMENT ON FUNCTION "qti"."__reader_news_hottext_us7yy65gs6"() IS 'the reader of
 
 COMMENT ON FUNCTION "qti"."__reader_news_hottext_35cbz5d5la"() IS 'the reader of the delta of news of Hottext';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_hottext_5mqwvmndrr"() IS 'the reader of the delta of olds of Hottext';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_hottext_qblkand5cv"() IS 'the reader of the delta of olds of Hottext';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_hottext_p2hhudypxu"() IS 'the reader of the delta of olds of Hottext';
-
 COMMENT ON FUNCTION "qti"."__reader_news_hottext_node_iokfd3zxgf"() IS 'the reader of the delta of news of HottextNode';
 
 COMMENT ON FUNCTION "qti"."__reader_news_hottext_node_al2lrdg2y6"() IS 'the reader of the delta of news of HottextNode';
@@ -6644,19 +6540,11 @@ COMMENT ON FUNCTION "qti"."__reader_olds_id_value_qfqzlozslv"() IS 'the reader o
 
 COMMENT ON FUNCTION "qti"."__reader_news_identity_text_6neny4n5dv"() IS 'the reader of the delta of news of IdentityText';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_identity_text_rpmrnp3njb"() IS 'the reader of the delta of olds of IdentityText';
-
 COMMENT ON FUNCTION "qti"."__reader_news_idref_xp4mb73kfk"() IS 'the reader of the delta of news of Idref';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_idref_y2meoemvmm"() IS 'the reader of the delta of olds of Idref';
 
 COMMENT ON FUNCTION "qti"."__reader_news_idref_target_asnri3icwf"() IS 'the reader of the delta of news of IdrefTarget';
 
 COMMENT ON FUNCTION "qti"."__reader_news_inclusion_loefm4otsn"() IS 'the reader of the delta of news of Inclusion';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_inclusion_5wfncl2m7w"() IS 'the reader of the delta of olds of Inclusion';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_inclusion_xi7covkkel"() IS 'the reader of the delta of olds of Inclusion';
 
 COMMENT ON FUNCTION "qti"."__reader_news_instance_lvcijkrepm"() IS 'the reader of the delta of news of Instance';
 
@@ -6684,33 +6572,9 @@ COMMENT ON FUNCTION "qti"."__reader_news_instance_552brxua6o"() IS 'the reader o
 
 COMMENT ON FUNCTION "qti"."__reader_news_instance_kxs4gslk2i"() IS 'the reader of the delta of news of Instance';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_instance_5bn6j5zzm6"() IS 'the reader of the delta of olds of Instance';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_instance_ccl2e3np2y"() IS 'the reader of the delta of olds of Instance';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_instance_lcgpia6gut"() IS 'the reader of the delta of olds of Instance';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_instance_z42rxeez6y"() IS 'the reader of the delta of olds of Instance';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_instance_yweryshn7r"() IS 'the reader of the delta of olds of Instance';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_instance_uibuxi5sog"() IS 'the reader of the delta of olds of Instance';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_instance_2gmb5mcjc6"() IS 'the reader of the delta of olds of Instance';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_instance_itj3bov3uq"() IS 'the reader of the delta of olds of Instance';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_instance_mdxx66eq6p"() IS 'the reader of the delta of olds of Instance';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_instance_z7kzggtf36"() IS 'the reader of the delta of olds of Instance';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_instance_uyoukazqkv"() IS 'the reader of the delta of olds of Instance';
-
 COMMENT ON FUNCTION "qti"."__reader_olds_instance_document_ch7xzdtije"() IS 'the reader of the delta of olds of InstanceDocument';
 
 COMMENT ON FUNCTION "qti"."__reader_news_interaction_gx7ibvqubs"() IS 'the reader of the delta of news of Interaction';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_interaction_gqxuspyoca"() IS 'the reader of the delta of olds of Interaction';
 
 COMMENT ON FUNCTION "qti"."__reader_news_interaction_attribute_so2beelrew"() IS 'the reader of the delta of news of InteractionAttribute';
 
@@ -6738,28 +6602,6 @@ COMMENT ON FUNCTION "qti"."__reader_news_interaction_attribute_m4v5n6mg56"() IS 
 
 COMMENT ON FUNCTION "qti"."__reader_news_interaction_attribute_5x3h2wg4tx"() IS 'the reader of the delta of news of InteractionAttribute';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_interaction_attribute_cqbopn7gwl"() IS 'the reader of the delta of olds of InteractionAttribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_interaction_attribute_haly37bg2r"() IS 'the reader of the delta of olds of InteractionAttribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_interaction_attribute_nzskbudh2o"() IS 'the reader of the delta of olds of InteractionAttribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_interaction_attribute_3p6cxwla3p"() IS 'the reader of the delta of olds of InteractionAttribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_interaction_attribute_jffvzcuyfw"() IS 'the reader of the delta of olds of InteractionAttribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_interaction_attribute_nwmu6qfmap"() IS 'the reader of the delta of olds of InteractionAttribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_interaction_attribute_7lm3i3iey6"() IS 'the reader of the delta of olds of InteractionAttribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_interaction_attribute_wdb7jylouh"() IS 'the reader of the delta of olds of InteractionAttribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_interaction_attribute_x3ni543jbu"() IS 'the reader of the delta of olds of InteractionAttribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_interaction_attribute_oz7vmmyayr"() IS 'the reader of the delta of olds of InteractionAttribute';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_interaction_attribute_wn35tpealf"() IS 'the reader of the delta of olds of InteractionAttribute';
-
 COMMENT ON FUNCTION "qti"."__reader_news_interaction_node_7cyn3bcovw"() IS 'the reader of the delta of news of InteractionNode';
 
 COMMENT ON FUNCTION "qti"."__reader_olds_interaction_node_ls5wace2wc"() IS 'the reader of the delta of olds of InteractionNode';
@@ -6784,12 +6626,6 @@ COMMENT ON FUNCTION "qti"."__reader_news_item_ref_document_mwqz7kbbrd"() IS 'the
 
 COMMENT ON FUNCTION "qti"."__reader_news_item_ref_document_73ajg6svn3"() IS 'the reader of the delta of news of ItemRefDocument';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_item_ref_document_72n5roy5fk"() IS 'the reader of the delta of olds of ItemRefDocument';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_item_ref_document_fukajwr7f2"() IS 'the reader of the delta of olds of ItemRefDocument';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_item_ref_document_qo26vnu3bw"() IS 'the reader of the delta of olds of ItemRefDocument';
-
 COMMENT ON FUNCTION "qti"."__reader_news_item_ref_href_ovm4jgm4gk"() IS 'the reader of the delta of news of ItemRefHref';
 
 COMMENT ON FUNCTION "qti"."__reader_news_item_ref_href_grsm5vpbaj"() IS 'the reader of the delta of news of ItemRefHref';
@@ -6797,12 +6633,6 @@ COMMENT ON FUNCTION "qti"."__reader_news_item_ref_href_grsm5vpbaj"() IS 'the rea
 COMMENT ON FUNCTION "qti"."__reader_news_item_ref_href_atagsxcytp"() IS 'the reader of the delta of news of ItemRefHref';
 
 COMMENT ON FUNCTION "qti"."__reader_news_item_ref_href_t6aban7y64"() IS 'the reader of the delta of news of ItemRefHref';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_item_ref_href_f6ecqw7cb6"() IS 'the reader of the delta of olds of ItemRefHref';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_item_ref_href_bijpszjg6a"() IS 'the reader of the delta of olds of ItemRefHref';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_item_ref_href_jvsqrfocu2"() IS 'the reader of the delta of olds of ItemRefHref';
 
 COMMENT ON FUNCTION "qti"."__reader_olds_item_ref_table_axi7gtch2i"() IS 'the reader of the delta of olds of ItemRefTable';
 
@@ -6822,8 +6652,6 @@ COMMENT ON FUNCTION "qti"."__reader_news_label_use_prastnraj5"() IS 'the reader 
 
 COMMENT ON FUNCTION "qti"."__reader_news_label_use_6335ze55ah"() IS 'the reader of the delta of news of LabelUse';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_label_use_3wczfalajh"() IS 'the reader of the delta of olds of LabelUse';
-
 COMMENT ON FUNCTION "qti"."__reader_news_lang_value_slgrhb6cqu"() IS 'the reader of the delta of news of LangValue';
 
 COMMENT ON FUNCTION "qti"."__reader_news_lang_value_skz7bef7nm"() IS 'the reader of the delta of news of LangValue';
@@ -6835,10 +6663,6 @@ COMMENT ON FUNCTION "qti"."__reader_olds_lang_value_wfmn2hzapy"() IS 'the reader
 COMMENT ON FUNCTION "qti"."__reader_news_least_count_mpsi5uq6jw"() IS 'the reader of the delta of news of LeastCount';
 
 COMMENT ON FUNCTION "qti"."__reader_news_least_count_sqtpqlq7dt"() IS 'the reader of the delta of news of LeastCount';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_least_count_fuxj6nfgl2"() IS 'the reader of the delta of olds of LeastCount';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_least_count_dvwnqez3no"() IS 'the reader of the delta of olds of LeastCount';
 
 COMMENT ON FUNCTION "qti"."__reader_news_least_count_node_7s63gggfeg"() IS 'the reader of the delta of news of LeastCountNode';
 
@@ -6852,8 +6676,6 @@ COMMENT ON FUNCTION "qti"."__reader_news_link_reading_lajw42w3bg"() IS 'the read
 
 COMMENT ON FUNCTION "qti"."__reader_news_link_reading_sh6irpretf"() IS 'the reader of the delta of news of LinkReading';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_link_reading_lpjtpudll4"() IS 'the reader of the delta of olds of LinkReading';
-
 COMMENT ON FUNCTION "qti"."__reader_news_link_scope_s4kcxpswof"() IS 'the reader of the delta of news of LinkScope';
 
 COMMENT ON FUNCTION "qti"."__reader_olds_link_scope_3m5j6ylajt"() IS 'the reader of the delta of olds of LinkScope';
@@ -6865,12 +6687,6 @@ COMMENT ON FUNCTION "qti"."__reader_news_listed_identifier_xghon4cm34"() IS 'the
 COMMENT ON FUNCTION "qti"."__reader_olds_listed_lang_ye76f43wu2"() IS 'the reader of the delta of olds of ListedLang';
 
 COMMENT ON FUNCTION "qti"."__reader_news_listed_title_fabecj5qhn"() IS 'the reader of the delta of news of ListedTitle';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_literal_lflzs6oyje"() IS 'the reader of the delta of olds of Literal';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_literal_ckultuiywf"() IS 'the reader of the delta of olds of Literal';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_literal_typed_5dustirr5j"() IS 'the reader of the delta of olds of LiteralTyped';
 
 COMMENT ON FUNCTION "qti"."__reader_news_located_template_w627ht4ub7"() IS 'the reader of the delta of news of LocatedTemplate';
 
@@ -6900,15 +6716,7 @@ COMMENT ON FUNCTION "qti"."__reader_news_math_action_bnkm6rdtl6"() IS 'the reade
 
 COMMENT ON FUNCTION "qti"."__reader_news_math_action_6gqvazv3cu"() IS 'the reader of the delta of news of MathAction';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_math_action_bmc3zrzamq"() IS 'the reader of the delta of olds of MathAction';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_math_action_3wehv3mrbj"() IS 'the reader of the delta of olds of MathAction';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_math_action_j2sdpx37wp"() IS 'the reader of the delta of olds of MathAction';
-
 COMMENT ON FUNCTION "qti"."__reader_news_math_align_group_7sfqryuquf"() IS 'the reader of the delta of news of MathAlignGroup';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_math_align_group_mlpy7zpjny"() IS 'the reader of the delta of olds of MathAlignGroup';
 
 COMMENT ON FUNCTION "qti"."__reader_news_math_align_scope_uolh2bnyj3"() IS 'the reader of the delta of news of MathAlignScope';
 
@@ -6916,17 +6724,9 @@ COMMENT ON FUNCTION "qti"."__reader_news_math_align_scope_77olat7t7g"() IS 'the 
 
 COMMENT ON FUNCTION "qti"."__reader_news_math_align_scope_rcxp7flcxv"() IS 'the reader of the delta of news of MathAlignScope';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_math_align_scope_gzig2u3hma"() IS 'the reader of the delta of olds of MathAlignScope';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_math_align_scope_ypsu6emopd"() IS 'the reader of the delta of olds of MathAlignScope';
-
 COMMENT ON FUNCTION "qti"."__reader_news_math_cell_ft6mnsn5ib"() IS 'the reader of the delta of news of MathCell';
 
 COMMENT ON FUNCTION "qti"."__reader_news_math_cell_dbzdx2ppq5"() IS 'the reader of the delta of news of MathCell';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_math_cell_colfakbqt3"() IS 'the reader of the delta of olds of MathCell';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_math_cell_yvvlhwtkwu"() IS 'the reader of the delta of olds of MathCell';
 
 COMMENT ON FUNCTION "qti"."__reader_news_math_cn_3ijyisndgu"() IS 'the reader of the delta of news of MathCn';
 
@@ -6938,27 +6738,15 @@ COMMENT ON FUNCTION "qti"."__reader_news_math_rank_zeultwncv5"() IS 'the reader 
 
 COMMENT ON FUNCTION "qti"."__reader_news_math_rank_qokowccdyj"() IS 'the reader of the delta of news of MathRank';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_math_rank_h437b2vf6z"() IS 'the reader of the delta of olds of MathRank';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_math_rank_syqpnb5anp"() IS 'the reader of the delta of olds of MathRank';
-
 COMMENT ON FUNCTION "qti"."__reader_news_math_rank_node_zbg6vvcgo6"() IS 'the reader of the delta of news of MathRankNode';
 
 COMMENT ON FUNCTION "qti"."__reader_news_media_eu3egewipw"() IS 'the reader of the delta of news of Media';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_media_m3m63obrar"() IS 'the reader of the delta of olds of Media';
 
 COMMENT ON FUNCTION "qti"."__reader_news_most_count_mhimmdll4t"() IS 'the reader of the delta of news of MostCount';
 
 COMMENT ON FUNCTION "qti"."__reader_news_most_count_og2i5o4i7c"() IS 'the reader of the delta of news of MostCount';
 
 COMMENT ON FUNCTION "qti"."__reader_news_most_count_gggmqbsmoj"() IS 'the reader of the delta of news of MostCount';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_most_count_xe2ckk3b4e"() IS 'the reader of the delta of olds of MostCount';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_most_count_beqafvirgg"() IS 'the reader of the delta of olds of MostCount';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_most_count_lnobw5xali"() IS 'the reader of the delta of olds of MostCount';
 
 COMMENT ON FUNCTION "qti"."__reader_news_most_count_node_i3tnnq2iot"() IS 'the reader of the delta of news of MostCountNode';
 
@@ -6967,10 +6755,6 @@ COMMENT ON FUNCTION "qti"."__reader_olds_most_count_node_244f6dxov5"() IS 'the r
 COMMENT ON FUNCTION "qti"."__reader_news_named_6jryinuuwi"() IS 'the reader of the delta of news of Named';
 
 COMMENT ON FUNCTION "qti"."__reader_news_named_dxmkirjakb"() IS 'the reader of the delta of news of Named';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_named_gac5cdpsi7"() IS 'the reader of the delta of olds of Named';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_named_jais7zr6ws"() IS 'the reader of the delta of olds of Named';
 
 COMMENT ON FUNCTION "qti"."__reader_news_named_item_ref_6p7nogktab"() IS 'the reader of the delta of news of NamedItemRef';
 
@@ -7178,208 +6962,6 @@ COMMENT ON FUNCTION "qti"."__reader_news_node_6gh3rkzndh"() IS 'the reader of th
 
 COMMENT ON FUNCTION "qti"."__reader_news_node_lzcte27bzd"() IS 'the reader of the delta of news of Node';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_node_b32sziojii"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_v2z3muhvqx"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_l5dske3ffi"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_zh5c5e2avb"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_ukqvupxsxk"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_2paca4hkel"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_pjajbzjdze"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_5u576ukn4m"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_zfzhpmbo75"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_vqb5nkcny3"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_jvicbszps7"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_darzvd5tzx"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_epp4w24xrn"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_3cp3xvg3as"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_b6gkfqpmz5"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_piochvtcat"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_wfjwcv7awi"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_7ejfnjfo3p"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_wmwtgqwqit"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_gypw7gkhbf"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_rzaedhad5w"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_hejbudfte2"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_cilenh54wt"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_kkzmj76k56"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_jypmtsvwyr"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_pzbtxnfoqa"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_uc33tvc2vd"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_uhl4zma6kg"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_eg6qcwxgqb"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_g3vekws2at"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_sej7jmaizj"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_sc3kq7i5st"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_p5zjcon5yp"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_iqyperduob"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_weytndcgfv"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_vjwq2o23ye"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_raarjedwlr"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_zpfcu6oxuo"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_lzspsgxcvd"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_igrn36otg7"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_mf5to6n4uu"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_h7kmjinq4t"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_gfkb3ql5zj"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_falhbw3hl5"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_sbebexbkxl"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_mfkptayugi"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_troaiep6fo"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_kniwcsnkp7"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_45ckera6wh"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_3mkg3lplb2"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_2sfcms4nby"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_ncylhxh323"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_uzemusdrya"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_3n7lhs3uyc"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_kot6jcur5t"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_s3b7pjatlu"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_rpsw5npvqc"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_7xewrdixtd"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_6p5k7qdojn"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_vgitjq4swp"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_5tmug65zpg"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_bipckl4kgy"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_g5obtcjq64"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_yvk6oj5ipe"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_d2f4enqu7f"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_ec5chnybwx"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_rbq7wahjar"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_hpdc54wijg"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_5sbcucfivj"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_m225sapn33"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_6ylah77qzd"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_mwf24f4jd6"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_vsdz7s43bt"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_barzaklotx"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_zssgnca2rw"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_dsrpoqdhx7"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_qhjernhtr6"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_ithlpsyvoq"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_dkp367vpbs"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_pnd7cvk473"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_agclqea6c3"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_vmhs5uvlto"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_uu52hin2mi"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_6nzej7koyi"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_ixu4zlz22c"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_eotw5wimys"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_mheue6x4kv"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_5hn6guvdm5"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_v3webyormp"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_dzmv5aqym6"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_owcf6y5tk6"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_shs2zumbuu"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_fwl7glllcn"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_jveiwn4qzt"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_6kgc6k2vld"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_2utmtzpfv5"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_3zolqu6qsd"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_phpmtt7ous"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_nygy3j34q5"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_itcx5dre2t"() IS 'the reader of the delta of olds of Node';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_node_hxggyy624w"() IS 'the reader of the delta of olds of Node';
-
 COMMENT ON FUNCTION "qti"."__reader_news_normal_maximum_22x2t7nl7b"() IS 'the reader of the delta of news of NormalMaximum';
 
 COMMENT ON FUNCTION "qti"."__reader_olds_normal_maximum_m6jbrocc2l"() IS 'the reader of the delta of olds of NormalMaximum';
@@ -7394,10 +6976,6 @@ COMMENT ON FUNCTION "qti"."__reader_news_numbered_reading_7c42bap25l"() IS 'the 
 
 COMMENT ON FUNCTION "qti"."__reader_news_numbered_reading_zcbet72n6r"() IS 'the reader of the delta of news of NumberedReading';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_numbered_reading_a5b2c4dp5i"() IS 'the reader of the delta of olds of NumberedReading';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_numbered_reading_7q5r3bgkxb"() IS 'the reader of the delta of olds of NumberedReading';
-
 COMMENT ON FUNCTION "qti"."__reader_olds_numbered_target_xlb4ignwbz"() IS 'the reader of the delta of olds of NumberedTarget';
 
 COMMENT ON FUNCTION "qti"."__reader_olds_object_identifier_5hvf7rz352"() IS 'the reader of the delta of olds of ObjectIdentifier';
@@ -7408,19 +6986,9 @@ COMMENT ON FUNCTION "qti"."__reader_news_open_element_name_ge4kp4if3y"() IS 'the
 
 COMMENT ON FUNCTION "qti"."__reader_news_open_element_name_avzodos6sw"() IS 'the reader of the delta of news of OpenElementName';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_open_element_name_xp5x3hnogj"() IS 'the reader of the delta of olds of OpenElementName';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_open_element_name_cg4l3lnv5k"() IS 'the reader of the delta of olds of OpenElementName';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_open_element_name_pu4n4nnhip"() IS 'the reader of the delta of olds of OpenElementName';
-
 COMMENT ON FUNCTION "qti"."__reader_news_open_element_type_ppst3byehe"() IS 'the reader of the delta of news of OpenElementType';
 
 COMMENT ON FUNCTION "qti"."__reader_news_open_element_type_i7s5bo4j4y"() IS 'the reader of the delta of news of OpenElementType';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_open_element_type_qk3ovvnqea"() IS 'the reader of the delta of olds of OpenElementType';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_open_element_type_dijtaifiwv"() IS 'the reader of the delta of olds of OpenElementType';
 
 COMMENT ON FUNCTION "qti"."__reader_news_open_name_node_db7727khm3"() IS 'the reader of the delta of news of OpenNameNode';
 
@@ -7486,13 +7054,7 @@ COMMENT ON FUNCTION "qti"."__reader_news_pci_module_form_fz3pkzco3c"() IS 'the r
 
 COMMENT ON FUNCTION "qti"."__reader_news_pci_module_form_x45fwsylzt"() IS 'the reader of the delta of news of PciModuleForm';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_pci_module_form_jvjll2yozw"() IS 'the reader of the delta of olds of PciModuleForm';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_pci_module_form_aybvonkfdf"() IS 'the reader of the delta of olds of PciModuleForm';
-
 COMMENT ON FUNCTION "qti"."__reader_news_pi_ghhk7lqsqt"() IS 'the reader of the delta of news of Pi';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_pi_wwqc6drhs6"() IS 'the reader of the delta of olds of Pi';
 
 COMMENT ON FUNCTION "qti"."__reader_news_placed_binding_cbkmdzpuzu"() IS 'the reader of the delta of news of PlacedBinding';
 
@@ -7501,10 +7063,6 @@ COMMENT ON FUNCTION "qti"."__reader_news_placed_binding_bbebqhvzn7"() IS 'the re
 COMMENT ON FUNCTION "qti"."__reader_news_placed_binding_gmvcfati6i"() IS 'the reader of the delta of news of PlacedBinding';
 
 COMMENT ON FUNCTION "qti"."__reader_news_placed_binding_brcjchxamp"() IS 'the reader of the delta of news of PlacedBinding';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_placed_binding_xevqcx25vs"() IS 'the reader of the delta of olds of PlacedBinding';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_placed_binding_tyoixb57sn"() IS 'the reader of the delta of olds of PlacedBinding';
 
 COMMENT ON FUNCTION "qti"."__reader_news_placed_binding_base_type_node_hih43nujwr"() IS 'the reader of the delta of news of PlacedBindingBaseTypeNode';
 
@@ -7516,10 +7074,6 @@ COMMENT ON FUNCTION "qti"."__reader_news_placed_choice_s3krvudyij"() IS 'the rea
 
 COMMENT ON FUNCTION "qti"."__reader_news_placed_choice_akv33cywq7"() IS 'the reader of the delta of news of PlacedChoice';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_placed_choice_oe2wdr5trh"() IS 'the reader of the delta of olds of PlacedChoice';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_placed_choice_cr2nfva4qr"() IS 'the reader of the delta of olds of PlacedChoice';
-
 COMMENT ON FUNCTION "qti"."__reader_news_placed_choice_or_hottext_3bi5ftlj57"() IS 'the reader of the delta of news of PlacedChoiceOrHottext';
 
 COMMENT ON FUNCTION "qti"."__reader_olds_placed_choice_or_hottext_vis2hr5gkf"() IS 'the reader of the delta of olds of PlacedChoiceOrHottext';
@@ -7527,10 +7081,6 @@ COMMENT ON FUNCTION "qti"."__reader_olds_placed_choice_or_hottext_vis2hr5gkf"() 
 COMMENT ON FUNCTION "qti"."__reader_news_placed_expression_srfdat2ibl"() IS 'the reader of the delta of news of PlacedExpression';
 
 COMMENT ON FUNCTION "qti"."__reader_news_placed_expression_a57gqss5iz"() IS 'the reader of the delta of news of PlacedExpression';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_placed_expression_cujdo5qtdt"() IS 'the reader of the delta of olds of PlacedExpression';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_placed_expression_tgp7rb2nhd"() IS 'the reader of the delta of olds of PlacedExpression';
 
 COMMENT ON FUNCTION "qti"."__reader_news_placed_expression_node_ldk2kekr3g"() IS 'the reader of the delta of news of PlacedExpressionNode';
 
@@ -7568,33 +7118,17 @@ COMMENT ON FUNCTION "qti"."__reader_news_placed_hottext_2zcigcej72"() IS 'the re
 
 COMMENT ON FUNCTION "qti"."__reader_news_placed_hottext_r2brhh2rzy"() IS 'the reader of the delta of news of PlacedHottext';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_placed_hottext_fpidtr3tgi"() IS 'the reader of the delta of olds of PlacedHottext';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_placed_hottext_r77g4omivb"() IS 'the reader of the delta of olds of PlacedHottext';
-
 COMMENT ON FUNCTION "qti"."__reader_news_placed_id_os35gsehgf"() IS 'the reader of the delta of news of PlacedId';
 
 COMMENT ON FUNCTION "qti"."__reader_news_placed_id_ju76abzp7s"() IS 'the reader of the delta of news of PlacedId';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_placed_id_rw7mj37dqq"() IS 'the reader of the delta of olds of PlacedId';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_placed_id_3gwbgpvdvp"() IS 'the reader of the delta of olds of PlacedId';
-
 COMMENT ON FUNCTION "qti"."__reader_news_placed_idref_kfqgja5kuf"() IS 'the reader of the delta of news of PlacedIdref';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_placed_idref_c3uqqpa57y"() IS 'the reader of the delta of olds of PlacedIdref';
 
 COMMENT ON FUNCTION "qti"."__reader_news_placed_include_path_6hiq5m2l4a"() IS 'the reader of the delta of news of PlacedIncludePath';
 
 COMMENT ON FUNCTION "qti"."__reader_news_placed_math_rank_lrtstacbsa"() IS 'the reader of the delta of news of PlacedMathRank';
 
 COMMENT ON FUNCTION "qti"."__reader_news_placed_math_rank_xwlvptxopa"() IS 'the reader of the delta of news of PlacedMathRank';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_placed_math_rank_jzf5rqksha"() IS 'the reader of the delta of olds of PlacedMathRank';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_placed_math_rank_c5mabdckit"() IS 'the reader of the delta of olds of PlacedMathRank';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_placed_math_rank_r7c5a3onxk"() IS 'the reader of the delta of olds of PlacedMathRank';
 
 COMMENT ON FUNCTION "qti"."__reader_news_placed_math_rank_node_yeejiiqgf7"() IS 'the reader of the delta of news of PlacedMathRankNode';
 
@@ -7605,8 +7139,6 @@ COMMENT ON FUNCTION "qti"."__reader_news_placed_reference_site_7l4j77hn7z"() IS 
 COMMENT ON FUNCTION "qti"."__reader_olds_placed_reference_site_luqjjmhnqw"() IS 'the reader of the delta of olds of PlacedReferenceSite';
 
 COMMENT ON FUNCTION "qti"."__reader_news_placed_share_target_nvfqrky72x"() IS 'the reader of the delta of news of PlacedShareTarget';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_placed_share_target_izxyljymys"() IS 'the reader of the delta of olds of PlacedShareTarget';
 
 COMMENT ON FUNCTION "qti"."__reader_news_placed_test_reference_5is3dp7vvk"() IS 'the reader of the delta of news of PlacedTestReference';
 
@@ -7623,14 +7155,6 @@ COMMENT ON FUNCTION "qti"."__reader_news_placed_variable_ref_vr3dig257x"() IS 't
 COMMENT ON FUNCTION "qti"."__reader_news_placed_variable_ref_fdknsqiqji"() IS 'the reader of the delta of news of PlacedVariableRef';
 
 COMMENT ON FUNCTION "qti"."__reader_news_placed_variable_ref_gyifatje4o"() IS 'the reader of the delta of news of PlacedVariableRef';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_placed_variable_ref_rgam54r57k"() IS 'the reader of the delta of olds of PlacedVariableRef';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_placed_variable_ref_j2brw7bijr"() IS 'the reader of the delta of olds of PlacedVariableRef';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_placed_variable_ref_filospbkut"() IS 'the reader of the delta of olds of PlacedVariableRef';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_placed_variable_ref_55frmldrlu"() IS 'the reader of the delta of olds of PlacedVariableRef';
 
 COMMENT ON FUNCTION "qti"."__reader_news_placed_variable_ref_declaration_w56zlvv4ie"() IS 'the reader of the delta of news of PlacedVariableRefDeclaration';
 
@@ -7668,13 +7192,7 @@ COMMENT ON FUNCTION "qti"."__reader_news_printed_variable_ref_kcz55n3qtc"() IS '
 
 COMMENT ON FUNCTION "qti"."__reader_news_printed_variable_ref_wqp2jc4qpz"() IS 'the reader of the delta of news of PrintedVariableRef';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_printed_variable_ref_wg22r2nz4m"() IS 'the reader of the delta of olds of PrintedVariableRef';
-
 COMMENT ON FUNCTION "qti"."__reader_news_processing_fluve2mvj4"() IS 'the reader of the delta of news of Processing';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_processing_otxddmetvj"() IS 'the reader of the delta of olds of Processing';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_processing_6eijuspckr"() IS 'the reader of the delta of olds of Processing';
 
 COMMENT ON FUNCTION "qti"."__reader_news_processing_node_4crh4vly62"() IS 'the reader of the delta of news of ProcessingNode';
 
@@ -7710,25 +7228,11 @@ COMMENT ON FUNCTION "qti"."__reader_news_reference_fodbyyurrr"() IS 'the reader 
 
 COMMENT ON FUNCTION "qti"."__reader_news_reference_vlur6dugvh"() IS 'the reader of the delta of news of Reference';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_reference_la3be344nl"() IS 'the reader of the delta of olds of Reference';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_reference_y34gersids"() IS 'the reader of the delta of olds of Reference';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_reference_46itsmnh6r"() IS 'the reader of the delta of olds of Reference';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_reference_bch3rsnev2"() IS 'the reader of the delta of olds of Reference';
-
 COMMENT ON FUNCTION "qti"."__reader_news_reference_path_gbvd3dljoh"() IS 'the reader of the delta of news of ReferencePath';
 
 COMMENT ON FUNCTION "qti"."__reader_news_reference_path_pitpw2birl"() IS 'the reader of the delta of news of ReferencePath';
 
 COMMENT ON FUNCTION "qti"."__reader_news_reference_path_x4ecs3yrte"() IS 'the reader of the delta of news of ReferencePath';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_reference_path_3zpdounqz6"() IS 'the reader of the delta of olds of ReferencePath';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_reference_path_k7yu6ovvlb"() IS 'the reader of the delta of olds of ReferencePath';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_reference_path_pbj3fzepd6"() IS 'the reader of the delta of olds of ReferencePath';
 
 COMMENT ON FUNCTION "qti"."__reader_news_required_parts_falnszebh7"() IS 'the reader of the delta of news of RequiredParts';
 
@@ -7746,10 +7250,6 @@ COMMENT ON FUNCTION "qti"."__reader_olds_resolved_branch_rule_2k4pvtxsha"() IS '
 
 COMMENT ON FUNCTION "qti"."__reader_news_resource_document_7ihkarm2qh"() IS 'the reader of the delta of news of ResourceDocument';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_resource_document_xnedad2jev"() IS 'the reader of the delta of olds of ResourceDocument';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_resource_document_gsetht2stg"() IS 'the reader of the delta of olds of ResourceDocument';
-
 COMMENT ON FUNCTION "qti"."__reader_olds_resource_file_document_nybjxdjnew"() IS 'the reader of the delta of olds of ResourceFileDocument';
 
 COMMENT ON FUNCTION "qti"."__reader_olds_resource_file_outside_24boshu4fp"() IS 'the reader of the delta of olds of ResourceFileOutside';
@@ -7764,23 +7264,11 @@ COMMENT ON FUNCTION "qti"."__reader_news_resource_href_tapiw2dhnw"() IS 'the rea
 
 COMMENT ON FUNCTION "qti"."__reader_news_resource_href_agkrctu67z"() IS 'the reader of the delta of news of ResourceHref';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_resource_href_sv4jnoltin"() IS 'the reader of the delta of olds of ResourceHref';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_resource_href_sd5eyruged"() IS 'the reader of the delta of olds of ResourceHref';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_resource_href_mxu2vidbqc"() IS 'the reader of the delta of olds of ResourceHref';
-
 COMMENT ON FUNCTION "qti"."__reader_news_resource_href_outside_fnx5br2ycc"() IS 'the reader of the delta of news of ResourceHrefOutside';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_resource_href_outside_mm36q3eybl"() IS 'the reader of the delta of olds of ResourceHrefOutside';
 
 COMMENT ON FUNCTION "qti"."__reader_news_resource_href_path_mwdbwavcar"() IS 'the reader of the delta of news of ResourceHrefPath';
 
 COMMENT ON FUNCTION "qti"."__reader_news_resource_href_path_acuf7aruvg"() IS 'the reader of the delta of news of ResourceHrefPath';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_resource_href_path_esb6sirukr"() IS 'the reader of the delta of olds of ResourceHrefPath';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_resource_href_path_awuuwr4su7"() IS 'the reader of the delta of olds of ResourceHrefPath';
 
 COMMENT ON FUNCTION "qti"."__reader_news_scope_node_irhe3bn4ga"() IS 'the reader of the delta of news of ScopeNode';
 
@@ -7840,10 +7328,6 @@ COMMENT ON FUNCTION "qti"."__reader_news_share_fragment_ifw4haq7nj"() IS 'the re
 
 COMMENT ON FUNCTION "qti"."__reader_news_share_fragment_xyyq6i3j4h"() IS 'the reader of the delta of news of ShareFragment';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_share_fragment_yhh5vcgao4"() IS 'the reader of the delta of olds of ShareFragment';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_share_fragment_w2uey7tofj"() IS 'the reader of the delta of olds of ShareFragment';
-
 COMMENT ON FUNCTION "qti"."__reader_news_share_source_irhmx7xpll"() IS 'the reader of the delta of news of ShareSource';
 
 COMMENT ON FUNCTION "qti"."__reader_olds_share_source_ajcejoghog"() IS 'the reader of the delta of olds of ShareSource';
@@ -7851,10 +7335,6 @@ COMMENT ON FUNCTION "qti"."__reader_olds_share_source_ajcejoghog"() IS 'the read
 COMMENT ON FUNCTION "qti"."__reader_news_share_target_4n7kdex7hi"() IS 'the reader of the delta of news of ShareTarget';
 
 COMMENT ON FUNCTION "qti"."__reader_news_share_target_5i2vfc22da"() IS 'the reader of the delta of news of ShareTarget';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_share_target_hu7fqzwhvn"() IS 'the reader of the delta of olds of ShareTarget';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_share_target_fks64sclh6"() IS 'the reader of the delta of olds of ShareTarget';
 
 COMMENT ON FUNCTION "qti"."__reader_news_site_i5h6hbx3ed"() IS 'the reader of the delta of news of Site';
 
@@ -7868,12 +7348,6 @@ COMMENT ON FUNCTION "qti"."__reader_news_site_4sgqt4van2"() IS 'the reader of th
 
 COMMENT ON FUNCTION "qti"."__reader_news_site_4jui5i4yee"() IS 'the reader of the delta of news of Site';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_site_jwgahyglmn"() IS 'the reader of the delta of olds of Site';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_site_75pvcn6ssn"() IS 'the reader of the delta of olds of Site';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_site_dksmgtfr5v"() IS 'the reader of the delta of olds of Site';
-
 COMMENT ON FUNCTION "qti"."__reader_news_site_path_i24dxbeoka"() IS 'the reader of the delta of news of SitePath';
 
 COMMENT ON FUNCTION "qti"."__reader_news_site_path_4mm7hz77iv"() IS 'the reader of the delta of news of SitePath';
@@ -7881,10 +7355,6 @@ COMMENT ON FUNCTION "qti"."__reader_news_site_path_4mm7hz77iv"() IS 'the reader 
 COMMENT ON FUNCTION "qti"."__reader_news_site_path_t2ayhjcryd"() IS 'the reader of the delta of news of SitePath';
 
 COMMENT ON FUNCTION "qti"."__reader_news_site_path_3v2fjynizb"() IS 'the reader of the delta of news of SitePath';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_site_path_a5quvnj5bc"() IS 'the reader of the delta of olds of SitePath';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_site_path_64l57ncy5f"() IS 'the reader of the delta of olds of SitePath';
 
 COMMENT ON FUNCTION "qti"."__reader_news_site_target_leggcb3evd"() IS 'the reader of the delta of news of SiteTarget';
 
@@ -7894,31 +7364,15 @@ COMMENT ON FUNCTION "qti"."__reader_news_site_target_fbjcfoa44e"() IS 'the reade
 
 COMMENT ON FUNCTION "qti"."__reader_news_site_target_7y5suixbk3"() IS 'the reader of the delta of news of SiteTarget';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_site_target_raqpov2uza"() IS 'the reader of the delta of olds of SiteTarget';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_site_target_ozyihnr5ok"() IS 'the reader of the delta of olds of SiteTarget';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_site_target_3a5grs7oaq"() IS 'the reader of the delta of olds of SiteTarget';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_site_target_ofxl3ntqsa"() IS 'the reader of the delta of olds of SiteTarget';
-
 COMMENT ON FUNCTION "qti"."__reader_news_sole_reading_li2facvtbt"() IS 'the reader of the delta of news of SoleReading';
 
 COMMENT ON FUNCTION "qti"."__reader_olds_sole_reading_3jxgws4tyl"() IS 'the reader of the delta of olds of SoleReading';
 
 COMMENT ON FUNCTION "qti"."__reader_news_srcset_kwiwd4n2c4"() IS 'the reader of the delta of news of Srcset';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_srcset_sbuebqr2gj"() IS 'the reader of the delta of olds of Srcset';
-
 COMMENT ON FUNCTION "qti"."__reader_news_srcset_candidate_zwh2xed6rs"() IS 'the reader of the delta of news of SrcsetCandidate';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_srcset_candidate_vr7rwn4uh3"() IS 'the reader of the delta of olds of SrcsetCandidate';
-
 COMMENT ON FUNCTION "qti"."__reader_news_ssml_scope_szhe73wqyn"() IS 'the reader of the delta of news of SsmlScope';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_ssml_scope_g6fusewq7a"() IS 'the reader of the delta of olds of SsmlScope';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_ssml_scope_3mzynpnuje"() IS 'the reader of the delta of olds of SsmlScope';
 
 COMMENT ON FUNCTION "qti"."__reader_news_ssml_scope_node_umxffcs5ki"() IS 'the reader of the delta of news of SsmlScopeNode';
 
@@ -7935,8 +7389,6 @@ COMMENT ON FUNCTION "qti"."__reader_olds_ssml_value_r4gnt2qmtq"() IS 'the reader
 COMMENT ON FUNCTION "qti"."__reader_olds_ssml_value_yqhxzsygnp"() IS 'the reader of the delta of olds of SsmlValue';
 
 COMMENT ON FUNCTION "qti"."__reader_news_stimulus_ref_olzjajktzb"() IS 'the reader of the delta of news of StimulusRef';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_stimulus_ref_frysvlpywm"() IS 'the reader of the delta of olds of StimulusRef';
 
 COMMENT ON FUNCTION "qti"."__reader_news_structure_naming_y53srzxtio"() IS 'the reader of the delta of news of StructureNaming';
 
@@ -7984,8 +7436,6 @@ COMMENT ON FUNCTION "qti"."__reader_news_template_ref_nvdte55k3d"() IS 'the read
 
 COMMENT ON FUNCTION "qti"."__reader_news_template_ref_t75uidk5yp"() IS 'the reader of the delta of news of TemplateRef';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_template_ref_kyi7yn6lun"() IS 'the reader of the delta of olds of TemplateRef';
-
 COMMENT ON FUNCTION "qti"."__reader_news_test_identifier_bubbm2bjqf"() IS 'the reader of the delta of news of TestIdentifier';
 
 COMMENT ON FUNCTION "qti"."__reader_olds_test_identifier_icggnjif7u"() IS 'the reader of the delta of olds of TestIdentifier';
@@ -8010,15 +7460,7 @@ COMMENT ON FUNCTION "qti"."__reader_news_text_reference_vdhcra6f7q"() IS 'the re
 
 COMMENT ON FUNCTION "qti"."__reader_news_text_reference_x6jjgwm2ee"() IS 'the reader of the delta of news of TextReference';
 
-COMMENT ON FUNCTION "qti"."__reader_olds_text_reference_jlaqjqnb3c"() IS 'the reader of the delta of olds of TextReference';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_text_reference_vehdajfn2y"() IS 'the reader of the delta of olds of TextReference';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_text_reference_bmy4lxk62s"() IS 'the reader of the delta of olds of TextReference';
-
 COMMENT ON FUNCTION "qti"."__reader_news_text_reference_path_76suju5a7o"() IS 'the reader of the delta of news of TextReferencePath';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_text_reference_path_4gnl3not5t"() IS 'the reader of the delta of olds of TextReferencePath';
 
 COMMENT ON FUNCTION "qti"."__reader_olds_tolerance_token_eo23gaoscy"() IS 'the reader of the delta of olds of ToleranceToken';
 
@@ -8075,12 +7517,6 @@ COMMENT ON FUNCTION "qti"."__reader_news_variable_ref_4fclvpiw2v"() IS 'the read
 COMMENT ON FUNCTION "qti"."__reader_news_variable_ref_63m6kgqf7g"() IS 'the reader of the delta of news of VariableRef';
 
 COMMENT ON FUNCTION "qti"."__reader_news_variable_ref_goyy3ppnor"() IS 'the reader of the delta of news of VariableRef';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_variable_ref_xz4n6whflg"() IS 'the reader of the delta of olds of VariableRef';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_variable_ref_7emsoqyi3m"() IS 'the reader of the delta of olds of VariableRef';
-
-COMMENT ON FUNCTION "qti"."__reader_olds_variable_ref_6u7misx2qz"() IS 'the reader of the delta of olds of VariableRef';
 
 COMMENT ON FUNCTION "qti"."__reader_news_variable_ref_node_gkc3slg43r"() IS 'the reader of the delta of news of VariableRefNode';
 
@@ -8638,71 +8074,39 @@ COMMENT ON FUNCTION "qti"."__judge_arity_floor_in_expression_operand_7uj7tkdxnn"
 
 COMMENT ON FUNCTION "qti"."__judge_assembled_document_in_document_s4ejk6f67k"() IS 'the rule judge''s block of rule AssembledDocument(package, path) in Document(package, path) where Logic.eq(assembled, true) over the rows a write adds to AssembledDocument';
 
-COMMENT ON FUNCTION "qti"."__judge_assembled_document_in_document_lr74ktyss2"() IS 'the rule judge''s block of rule AssembledDocument(package, path) in Document(package, path) where Logic.eq(assembled, true) over the rows a write removes from Document';
-
 COMMENT ON FUNCTION "qti"."__judge_assembled_document_in_instance_document_oncsn3m2jk"() IS 'the rule judge''s block of rule AssembledDocument(package, path) in InstanceDocument(package, document) over its units';
 
 COMMENT ON FUNCTION "qti"."__judge_attribute_kind_name_in_label_use_pvrbgrtag3"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.in(kind, ["a", "abbr", "acronym", "address", "article", "aside", "audio", "b", "bdi", "bdo", "big", "blockquote", "br", "caption", "cite", "code", "col", "colgroup", "dd", "details", "dfn", "div", "dl", "dt", "em", "figcaption", "figure", "footer", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "i", "img", "kbd", "label", "li", "nav", "object", "ol", "p", "picture", "pre", "q", "qti-assessment-item", "qti-associable-hotspot", "qti-associate-interaction", "qti-choice-interaction", "qti-custom-interaction", "qti-drawing-interaction", "qti-end-attempt-interaction", "qti-extended-text-interaction", "qti-feedback-block", "qti-feedback-block.template", "qti-feedback-inline", "qti-gap", "qti-gap-img", "qti-gap-match-interaction", "qti-gap-text", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-choice", "qti-hotspot-interaction", "qti-hottext", "qti-hottext-interaction", "qti-inline-choice", "qti-inline-choice-interaction", "qti-item-body", "qti-label", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-portable-custom-interaction", "qti-position-object-interaction", "qti-prompt", "qti-rubric-block", "qti-rubric-block.test", "qti-select-point-interaction", "qti-simple-associable-choice", "qti-simple-choice", "qti-slider-interaction", "qti-stimulus-body", "qti-template-block", "qti-template-block.rubric", "qti-template-inline", "qti-template-inline.rubric", "qti-text-entry-interaction", "qti-upload-interaction", "rb", "rp", "rt", "rtc", "ruby", "samp", "section", "small", "source", "span", "strong", "sub", "summary", "sup", "table", "tbody", "td", "tfoot", "th", "thead", "tr", "track", "tt", "ul", "var", "video"]) and Logic.eq(name, "label") in LabelUse(package, path, start) over the rows a write adds to Attribute';
 
-COMMENT ON FUNCTION "qti"."__judge_attribute_kind_name_in_label_use_4c464bmztk"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.in(kind, ["a", "abbr", "acronym", "address", "article", "aside", "audio", "b", "bdi", "bdo", "big", "blockquote", "br", "caption", "cite", "code", "col", "colgroup", "dd", "details", "dfn", "div", "dl", "dt", "em", "figcaption", "figure", "footer", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "i", "img", "kbd", "label", "li", "nav", "object", "ol", "p", "picture", "pre", "q", "qti-assessment-item", "qti-associable-hotspot", "qti-associate-interaction", "qti-choice-interaction", "qti-custom-interaction", "qti-drawing-interaction", "qti-end-attempt-interaction", "qti-extended-text-interaction", "qti-feedback-block", "qti-feedback-block.template", "qti-feedback-inline", "qti-gap", "qti-gap-img", "qti-gap-match-interaction", "qti-gap-text", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-choice", "qti-hotspot-interaction", "qti-hottext", "qti-hottext-interaction", "qti-inline-choice", "qti-inline-choice-interaction", "qti-item-body", "qti-label", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-portable-custom-interaction", "qti-position-object-interaction", "qti-prompt", "qti-rubric-block", "qti-rubric-block.test", "qti-select-point-interaction", "qti-simple-associable-choice", "qti-simple-choice", "qti-slider-interaction", "qti-stimulus-body", "qti-template-block", "qti-template-block.rubric", "qti-template-inline", "qti-template-inline.rubric", "qti-text-entry-interaction", "qti-upload-interaction", "rb", "rp", "rt", "rtc", "ruby", "samp", "section", "small", "source", "span", "strong", "sub", "summary", "sup", "table", "tbody", "td", "tfoot", "th", "thead", "tr", "track", "tt", "ul", "var", "video"]) and Logic.eq(name, "label") in LabelUse(package, path, start) over the rows a write removes from LabelUse';
-
 COMMENT ON FUNCTION "qti"."__judge_attribute_lexical_kind_name_in_attribute_vrp5tgvtdu"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.in(lexical, ["absolute", "relative"]) and Logic.eq(kind, "qti-equal") and Logic.eq(name, "tolerance-mode") in Attribute(package, path, start) where Logic.eq(kind, "qti-equal") and Logic.eq(name, "tolerance") over the rows a write adds to Attribute';
-
-COMMENT ON FUNCTION "qti"."__judge_attribute_lexical_kind_name_in_attribute_hgiunwbyds"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.in(lexical, ["absolute", "relative"]) and Logic.eq(kind, "qti-equal") and Logic.eq(name, "tolerance-mode") in Attribute(package, path, start) where Logic.eq(kind, "qti-equal") and Logic.eq(name, "tolerance") over the rows a write removes from Attribute';
 
 COMMENT ON FUNCTION "qti"."__judge_attribute_governor_kind_name_in_document_id_zrggbqqifb"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.or(Logic.and(ValueIdentity.has(AttributeGrammar.at("domain", AttributeModelOf.at("model", governor), name)), Logic.eq(ValueIdentity.at("identity", AttributeGrammar.at("domain", AttributeModelOf.at("model", governor), name)), "ID")), Logic.and(Logic.eq(kind, "qti-context-declaration"), Logic.eq(name, "identifier"))) in DocumentId(package, path, start) over the rows a write adds to Attribute';
 
-COMMENT ON FUNCTION "qti"."__judge_attribute_governor_kind_name_in_document_id_4ge5qfvlgh"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.or(Logic.and(ValueIdentity.has(AttributeGrammar.at("domain", AttributeModelOf.at("model", governor), name)), Logic.eq(ValueIdentity.at("identity", AttributeGrammar.at("domain", AttributeModelOf.at("model", governor), name)), "ID")), Logic.and(Logic.eq(kind, "qti-context-declaration"), Logic.eq(name, "identifier"))) in DocumentId(package, path, start) over the rows a write removes from DocumentId';
-
 COMMENT ON FUNCTION "qti"."__judge_attribute_kind_name_in_ssml_scope_5p6664y56j"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.or(Logic.and(Logic.eq(kind, "ssml:lexicon"), Logic.eq(name, "xml:id")), Logic.and(Logic.eq(kind, "ssml:lookup"), Logic.eq(name, "ref")), Logic.and(Logic.eq(kind, "ssml:mark"), Logic.eq(name, "name")), Logic.and(Logic.eq(kind, "ssml:speak"), Logic.eq(name, "endmark")), Logic.and(Logic.eq(kind, "ssml:speak"), Logic.eq(name, "startmark"))) in SsmlScope(package, path, start) over the rows a write adds to Attribute';
-
-COMMENT ON FUNCTION "qti"."__judge_attribute_kind_name_in_ssml_scope_jftenhjgwk"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.or(Logic.and(Logic.eq(kind, "ssml:lexicon"), Logic.eq(name, "xml:id")), Logic.and(Logic.eq(kind, "ssml:lookup"), Logic.eq(name, "ref")), Logic.and(Logic.eq(kind, "ssml:mark"), Logic.eq(name, "name")), Logic.and(Logic.eq(kind, "ssml:speak"), Logic.eq(name, "endmark")), Logic.and(Logic.eq(kind, "ssml:speak"), Logic.eq(name, "startmark"))) in SsmlScope(package, path, start) over the rows a write removes from SsmlScope';
 
 COMMENT ON FUNCTION "qti"."__judge_attribute_kind_name_path_in_file_jqkfs7vycs"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.eq(kind, "cp:file") and Logic.eq(name, "href") and Logic.eq(path, "imsmanifest.xml") in File(package, path, start) over the rows a write adds to Attribute';
 
-COMMENT ON FUNCTION "qti"."__judge_attribute_kind_name_path_in_file_3fiybeq3yt"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.eq(kind, "cp:file") and Logic.eq(name, "href") and Logic.eq(path, "imsmanifest.xml") in File(package, path, start) over the rows a write removes from File';
-
 COMMENT ON FUNCTION "qti"."__judge_attribute_kind_name_path_in_resource_href_lqpsglpydj"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.eq(kind, "cp:resource") and Logic.eq(name, "href") and Logic.eq(path, "imsmanifest.xml") in ResourceHref(package, path, start) over the rows a write adds to Attribute';
 
-COMMENT ON FUNCTION "qti"."__judge_attribute_kind_name_path_in_resource_href_ds55o7lpdg"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.eq(kind, "cp:resource") and Logic.eq(name, "href") and Logic.eq(path, "imsmanifest.xml") in ResourceHref(package, path, start) over the rows a write removes from ResourceHref';
-
 COMMENT ON FUNCTION "qti"."__judge_attribute_kind_name_in_stimulus_ref_xw3wcg5tnr"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.eq(kind, "qti-assessment-stimulus-ref") and Logic.eq(name, "identifier") in StimulusRef(package, path, start) over the rows a write adds to Attribute';
-
-COMMENT ON FUNCTION "qti"."__judge_attribute_kind_name_in_stimulus_ref_gcbbze5ima"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.eq(kind, "qti-assessment-stimulus-ref") and Logic.eq(name, "identifier") in StimulusRef(package, path, start) over the rows a write removes from StimulusRef';
 
 COMMENT ON FUNCTION "qti"."__judge_attribute_in_tolerance_token_56oa46mawv"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.eq(kind, "qti-equal") and Logic.eq(name, "tolerance") in ToleranceToken(package, path, start) where Logic.eq(at, 0n) over its units';
 
 COMMENT ON FUNCTION "qti"."__judge_attribute_kind_name_in_pci_module_form_7xexnu4ber"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.eq(kind, "qti-portable-custom-interaction") and Logic.eq(name, "module") in PciModuleForm(package, path, start) where Logic.eq(element, false) over the rows a write adds to Attribute';
 
-COMMENT ON FUNCTION "qti"."__judge_attribute_kind_name_in_pci_module_form_buwozzctmc"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.eq(kind, "qti-portable-custom-interaction") and Logic.eq(name, "module") in PciModuleForm(package, path, start) where Logic.eq(element, false) over the rows a write removes from PciModuleForm';
-
 COMMENT ON FUNCTION "qti"."__judge_attribute_kind_name_in_srcset_fngqelvgvl"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.eq(kind, "source") and Logic.eq(name, "srcset") in Srcset(package, path, start) over the rows a write adds to Attribute';
-
-COMMENT ON FUNCTION "qti"."__judge_attribute_kind_name_in_srcset_vrztobcjsu"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.eq(kind, "source") and Logic.eq(name, "srcset") in Srcset(package, path, start) over the rows a write removes from Srcset';
 
 COMMENT ON FUNCTION "qti"."__judge_attribute_kind_lexical_name_in_attribute_m2xch452xb"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.eq(kind, "track") and Logic.eq(lexical, "subtitles") and Logic.eq(name, "kind") in Attribute(package, path, start) where Logic.eq(kind, "track") and Logic.eq(name, "srclang") over the rows a write adds to Attribute';
 
-COMMENT ON FUNCTION "qti"."__judge_attribute_kind_lexical_name_in_attribute_unluqpy2xw"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.eq(kind, "track") and Logic.eq(lexical, "subtitles") and Logic.eq(name, "kind") in Attribute(package, path, start) where Logic.eq(kind, "track") and Logic.eq(name, "srclang") over the rows a write removes from Attribute';
-
 COMMENT ON FUNCTION "qti"."__judge_attribute_name_in_data_ssml_2jlpes45rm"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.eq(name, "data-ssml") in DataSsml(package, path, start) over the rows a write adds to Attribute';
-
-COMMENT ON FUNCTION "qti"."__judge_attribute_name_in_data_ssml_wfvwlhstvy"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.eq(name, "data-ssml") in DataSsml(package, path, start) over the rows a write removes from DataSsml';
 
 COMMENT ON FUNCTION "qti"."__judge_attribute_name_in_catalog_scope_3pxsrlwkrh"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.eq(name, "xml:lang") in CatalogScope(package, path, start) over the rows a write adds to Attribute';
 
-COMMENT ON FUNCTION "qti"."__judge_attribute_name_in_catalog_scope_jovrqlkfz4"() IS 'the rule judge''s block of rule Attribute(package, path, start) where Logic.eq(name, "xml:lang") in CatalogScope(package, path, start) over the rows a write removes from CatalogScope';
-
 COMMENT ON FUNCTION "qti"."__judge_attribute_kind_name_in_math_action_pi5kawylw7"() IS 'the rule judge''s block of rule Attribute(package, path, start, lexicalDigest) where Logic.eq(kind, "m:maction") and Logic.eq(name, "selection") in MathAction(package, path, start, selectionLexicalDigest) where Logic.eq(selectionWritten, true) over the rows a write adds to Attribute';
-
-COMMENT ON FUNCTION "qti"."__judge_attribute_kind_name_in_math_action_z4ukxdfjlo"() IS 'the rule judge''s block of rule Attribute(package, path, start, lexicalDigest) where Logic.eq(kind, "m:maction") and Logic.eq(name, "selection") in MathAction(package, path, start, selectionLexicalDigest) where Logic.eq(selectionWritten, true) over the rows a write removes from MathAction';
 
 COMMENT ON FUNCTION "qti"."__judge_attribute_kind_name_in_reference_vm3zio74rn"() IS 'the rule judge''s block of rule Attribute(package, path, start, name, kind) where Logic.in(ReferenceAttribute.at("form", kind, name), ["module", "package", "uri"]) in Reference(package, path, start, name, kind) over the rows a write adds to Attribute';
 
-COMMENT ON FUNCTION "qti"."__judge_attribute_kind_name_in_reference_b27ug5yqcy"() IS 'the rule judge''s block of rule Attribute(package, path, start, name, kind) where Logic.in(ReferenceAttribute.at("form", kind, name), ["module", "package", "uri"]) in Reference(package, path, start, name, kind) over the rows a write removes from Reference';
-
 COMMENT ON FUNCTION "qti"."__judge_attribute_kind_name_in_interaction_attribute_vlbassbzx3"() IS 'the rule judge''s block of rule Attribute(package, path, start, name, kind, lexicalDigest) where Logic.or(Logic.in(name, ["aria-valuemax", "aria-valuemin"]), Logic.and(Logic.in(kind, ["qti-associable-hotspot", "qti-context-variable", "qti-gap", "qti-gap-img", "qti-gap-text", "qti-hotspot-choice", "qti-hottext", "qti-inline-choice", "qti-printed-variable", "qti-simple-associable-choice", "qti-simple-choice"]), Logic.eq(name, "identifier")), Logic.and(Logic.in(kind, ["qti-associable-hotspot", "qti-gap", "qti-gap-img", "qti-gap-text", "qti-hotspot-choice", "qti-hottext", "qti-inline-choice", "qti-simple-associable-choice", "qti-simple-choice", "qti-template-block", "qti-template-block.rubric", "qti-template-inline", "qti-template-inline.rubric", "qti-template-variable"]), Logic.eq(name, "template-identifier")), Logic.and(Logic.in(kind, ["qti-associable-hotspot", "qti-gap-img", "qti-gap-text", "qti-simple-associable-choice"]), Logic.eq(name, "match-max")), Logic.and(Logic.in(kind, ["qti-associable-hotspot", "qti-gap-img", "qti-gap-text", "qti-simple-associable-choice"]), Logic.eq(name, "match-min")), Logic.and(Logic.in(kind, ["qti-associable-hotspot", "qti-hotspot-choice"]), Logic.eq(name, "shape")), Logic.and(Logic.in(kind, ["qti-associate-interaction", "qti-choice-interaction", "qti-custom-interaction", "qti-drawing-interaction", "qti-end-attempt-interaction", "qti-extended-text-interaction", "qti-gap-match-interaction", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-inline-choice-interaction", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-portable-custom-interaction", "qti-position-object-interaction", "qti-select-point-interaction", "qti-slider-interaction", "qti-text-entry-interaction", "qti-upload-interaction"]), Logic.eq(name, "response-identifier")), Logic.and(Logic.in(kind, ["qti-associate-interaction", "qti-gap-match-interaction", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-match-interaction"]), Logic.eq(name, "max-associations")), Logic.and(Logic.in(kind, ["qti-associate-interaction", "qti-gap-match-interaction", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-match-interaction"]), Logic.eq(name, "min-associations")), Logic.and(Logic.in(kind, ["qti-choice-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-order-interaction", "qti-position-object-interaction", "qti-select-point-interaction"]), Logic.eq(name, "max-choices")), Logic.and(Logic.in(kind, ["qti-choice-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-order-interaction", "qti-position-object-interaction", "qti-select-point-interaction"]), Logic.eq(name, "min-choices")), Logic.and(Logic.in(kind, ["qti-extended-text-interaction", "qti-text-entry-interaction"]), Logic.eq(name, "string-identifier")), Logic.and(Logic.in(kind, ["qti-feedback-block", "qti-feedback-block.template", "qti-feedback-inline", "qti-modal-feedback", "qti-test-feedback"]), Logic.eq(name, "outcome-identifier")), Logic.and(Logic.eq(kind, "qti-assessment-item"), Logic.eq(name, "adaptive")), Logic.and(Logic.eq(kind, "qti-extended-text-interaction"), Logic.eq(name, "max-strings")), Logic.and(Logic.eq(kind, "qti-extended-text-interaction"), Logic.eq(name, "min-strings")), Logic.and(Logic.eq(kind, "qti-media-interaction"), Logic.eq(name, "max-plays")), Logic.and(Logic.eq(kind, "qti-media-interaction"), Logic.eq(name, "min-plays")), Logic.and(Logic.eq(kind, "qti-printed-variable"), Logic.eq(name, "base")), Logic.and(Logic.eq(kind, "qti-printed-variable"), Logic.eq(name, "index")), Logic.and(Logic.eq(kind, "qti-slider-interaction"), Logic.eq(name, "lower-bound")), Logic.and(Logic.eq(kind, "qti-slider-interaction"), Logic.eq(name, "upper-bound"))) in InteractionAttribute(package, path, start, name, kind, lexicalDigest) over the rows a write adds to Attribute';
-
-COMMENT ON FUNCTION "qti"."__judge_attribute_kind_name_in_interaction_attribute_iexjqtvmzh"() IS 'the rule judge''s block of rule Attribute(package, path, start, name, kind, lexicalDigest) where Logic.or(Logic.in(name, ["aria-valuemax", "aria-valuemin"]), Logic.and(Logic.in(kind, ["qti-associable-hotspot", "qti-context-variable", "qti-gap", "qti-gap-img", "qti-gap-text", "qti-hotspot-choice", "qti-hottext", "qti-inline-choice", "qti-printed-variable", "qti-simple-associable-choice", "qti-simple-choice"]), Logic.eq(name, "identifier")), Logic.and(Logic.in(kind, ["qti-associable-hotspot", "qti-gap", "qti-gap-img", "qti-gap-text", "qti-hotspot-choice", "qti-hottext", "qti-inline-choice", "qti-simple-associable-choice", "qti-simple-choice", "qti-template-block", "qti-template-block.rubric", "qti-template-inline", "qti-template-inline.rubric", "qti-template-variable"]), Logic.eq(name, "template-identifier")), Logic.and(Logic.in(kind, ["qti-associable-hotspot", "qti-gap-img", "qti-gap-text", "qti-simple-associable-choice"]), Logic.eq(name, "match-max")), Logic.and(Logic.in(kind, ["qti-associable-hotspot", "qti-gap-img", "qti-gap-text", "qti-simple-associable-choice"]), Logic.eq(name, "match-min")), Logic.and(Logic.in(kind, ["qti-associable-hotspot", "qti-hotspot-choice"]), Logic.eq(name, "shape")), Logic.and(Logic.in(kind, ["qti-associate-interaction", "qti-choice-interaction", "qti-custom-interaction", "qti-drawing-interaction", "qti-end-attempt-interaction", "qti-extended-text-interaction", "qti-gap-match-interaction", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-inline-choice-interaction", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-portable-custom-interaction", "qti-position-object-interaction", "qti-select-point-interaction", "qti-slider-interaction", "qti-text-entry-interaction", "qti-upload-interaction"]), Logic.eq(name, "response-identifier")), Logic.and(Logic.in(kind, ["qti-associate-interaction", "qti-gap-match-interaction", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-match-interaction"]), Logic.eq(name, "max-associations")), Logic.and(Logic.in(kind, ["qti-associate-interaction", "qti-gap-match-interaction", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-match-interaction"]), Logic.eq(name, "min-associations")), Logic.and(Logic.in(kind, ["qti-choice-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-order-interaction", "qti-position-object-interaction", "qti-select-point-interaction"]), Logic.eq(name, "max-choices")), Logic.and(Logic.in(kind, ["qti-choice-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-order-interaction", "qti-position-object-interaction", "qti-select-point-interaction"]), Logic.eq(name, "min-choices")), Logic.and(Logic.in(kind, ["qti-extended-text-interaction", "qti-text-entry-interaction"]), Logic.eq(name, "string-identifier")), Logic.and(Logic.in(kind, ["qti-feedback-block", "qti-feedback-block.template", "qti-feedback-inline", "qti-modal-feedback", "qti-test-feedback"]), Logic.eq(name, "outcome-identifier")), Logic.and(Logic.eq(kind, "qti-assessment-item"), Logic.eq(name, "adaptive")), Logic.and(Logic.eq(kind, "qti-extended-text-interaction"), Logic.eq(name, "max-strings")), Logic.and(Logic.eq(kind, "qti-extended-text-interaction"), Logic.eq(name, "min-strings")), Logic.and(Logic.eq(kind, "qti-media-interaction"), Logic.eq(name, "max-plays")), Logic.and(Logic.eq(kind, "qti-media-interaction"), Logic.eq(name, "min-plays")), Logic.and(Logic.eq(kind, "qti-printed-variable"), Logic.eq(name, "base")), Logic.and(Logic.eq(kind, "qti-printed-variable"), Logic.eq(name, "index")), Logic.and(Logic.eq(kind, "qti-slider-interaction"), Logic.eq(name, "lower-bound")), Logic.and(Logic.eq(kind, "qti-slider-interaction"), Logic.eq(name, "upper-bound"))) in InteractionAttribute(package, path, start, name, kind, lexicalDigest) over the rows a write removes from InteractionAttribute';
 
 COMMENT ON FUNCTION "qti"."__judge_binary_math_operator_in_expression_operand_p4suu7whs6"() IS 'the rule judge''s block of rule BinaryMathOperator(package, path, start) in ExpressionOperand(package, path, operator) where Logic.eq(rank, 2n) over its units';
 
@@ -8714,19 +8118,13 @@ COMMENT ON FUNCTION "qti"."__judge_binding_cardinality_node_in_count_bound_qp5cv
 
 COMMENT ON FUNCTION "qti"."__judge_binding_name_in_interaction_attribute_qsamkcqom7"() IS 'the rule judge''s block of rule BindingName(package, path, start) in InteractionAttribute(package, path, start) where Logic.in(kind, ["qti-associate-interaction", "qti-choice-interaction", "qti-custom-interaction", "qti-drawing-interaction", "qti-end-attempt-interaction", "qti-extended-text-interaction", "qti-gap-match-interaction", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-inline-choice-interaction", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-portable-custom-interaction", "qti-position-object-interaction", "qti-select-point-interaction", "qti-slider-interaction", "qti-text-entry-interaction", "qti-upload-interaction"]) and Logic.eq(name, "response-identifier") over the rows a write adds to BindingName';
 
-COMMENT ON FUNCTION "qti"."__judge_binding_name_in_interaction_attribute_6wg2sisfdy"() IS 'the rule judge''s block of rule BindingName(package, path, start) in InteractionAttribute(package, path, start) where Logic.in(kind, ["qti-associate-interaction", "qti-choice-interaction", "qti-custom-interaction", "qti-drawing-interaction", "qti-end-attempt-interaction", "qti-extended-text-interaction", "qti-gap-match-interaction", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-inline-choice-interaction", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-portable-custom-interaction", "qti-position-object-interaction", "qti-select-point-interaction", "qti-slider-interaction", "qti-text-entry-interaction", "qti-upload-interaction"]) and Logic.eq(name, "response-identifier") over the rows a write removes from InteractionAttribute';
-
 COMMENT ON FUNCTION "qti"."__judge_bound_variable_in_named_declaration_6vnbbbteq4"() IS 'the rule judge''s block of rule BoundVariable(package, path, identifier) in NamedDeclaration(package, path, identifier) where Logic.eq(declarationKind, "qti-response-declaration") over its units';
 
 COMMENT ON FUNCTION "qti"."__judge_bound_variable_in_interaction_attribute_hutoawl3p4"() IS 'the rule judge''s block of rule BoundVariable(package, path, start) in InteractionAttribute(package, path, start) where Logic.in(kind, ["qti-associate-interaction", "qti-choice-interaction", "qti-custom-interaction", "qti-drawing-interaction", "qti-end-attempt-interaction", "qti-extended-text-interaction", "qti-gap-match-interaction", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-inline-choice-interaction", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-portable-custom-interaction", "qti-position-object-interaction", "qti-select-point-interaction", "qti-slider-interaction", "qti-text-entry-interaction", "qti-upload-interaction"]) and Logic.eq(name, "response-identifier") over the rows a write adds to BoundVariable';
 
-COMMENT ON FUNCTION "qti"."__judge_bound_variable_in_interaction_attribute_w6knhinxmu"() IS 'the rule judge''s block of rule BoundVariable(package, path, start) in InteractionAttribute(package, path, start) where Logic.in(kind, ["qti-associate-interaction", "qti-choice-interaction", "qti-custom-interaction", "qti-drawing-interaction", "qti-end-attempt-interaction", "qti-extended-text-interaction", "qti-gap-match-interaction", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-inline-choice-interaction", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-portable-custom-interaction", "qti-position-object-interaction", "qti-select-point-interaction", "qti-slider-interaction", "qti-text-entry-interaction", "qti-upload-interaction"]) and Logic.eq(name, "response-identifier") over the rows a write removes from InteractionAttribute';
-
 COMMENT ON FUNCTION "qti"."__judge_branch_resolution_in_resolved_branch_rule_ozlq6aqbel"() IS 'the rule judge''s block of rule BranchResolution(package, assembly, instance, start) in ResolvedBranchRule(package, assembly, instance, start) over its units';
 
 COMMENT ON FUNCTION "qti"."__judge_candidate_path_in_srcset_candidate_qlbfzkjh6h"() IS 'the rule judge''s block of rule CandidatePath(package, path, start, at) in SrcsetCandidate(package, path, start, at) where Logic.eq(scope, "entry") over the rows a write adds to CandidatePath';
-
-COMMENT ON FUNCTION "qti"."__judge_candidate_path_in_srcset_candidate_jvbfsnojbf"() IS 'the rule judge''s block of rule CandidatePath(package, path, start, at) in SrcsetCandidate(package, path, start, at) where Logic.eq(scope, "entry") over the rows a write removes from SrcsetCandidate';
 
 COMMENT ON FUNCTION "qti"."__judge_catalog_scope_node_in_catalog_scope_siyoaubusp"() IS 'the rule judge''s block of rule CatalogScopeNode(package, path, parent, scope) where Logic.ne(kind, "qti-catalog-info") and Logic.ne(parent, 0n) in CatalogScope(package, path, start, scope) over its units';
 
@@ -8738,8 +8136,6 @@ COMMENT ON FUNCTION "qti"."__judge_cell_token_in_table_header_3e66qdgh3j"() IS '
 
 COMMENT ON FUNCTION "qti"."__judge_choice_interaction_interaction_path_path_in_ksu4ntntp4"() IS 'the rule judge''s block of rule ChoiceInteraction(package, path, interactionPath, interaction) where Logic.ne(interactionPath, path) in Document(package, path, contextPath, contextNearest) over the rows a write adds to ChoiceInteraction';
 
-COMMENT ON FUNCTION "qti"."__judge_choice_interaction_interaction_path_path_in_7bd365ysfm"() IS 'the rule judge''s block of rule ChoiceInteraction(package, path, interactionPath, interaction) where Logic.ne(interactionPath, path) in Document(package, path, contextPath, contextNearest) over the rows a write removes from Document';
-
 COMMENT ON FUNCTION "qti"."__judge_choice_interaction_in_choice_node_g6fibgb65p"() IS 'the rule judge''s block of rule ChoiceInteraction(package, path, start, interaction) in ChoiceNode(package, path, start, nearest) over its units';
 
 COMMENT ON FUNCTION "qti"."__judge_choice_node_in_count_bound_r57c36aziu"() IS 'the rule judge''s block of rule ChoiceNode(package, path, start) where Logic.in(kind, ["qti-associable-hotspot", "qti-associate-interaction", "qti-choice-interaction", "qti-extended-text-interaction", "qti-gap-img", "qti-gap-match-interaction", "qti-gap-text", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-position-object-interaction", "qti-select-point-interaction", "qti-simple-associable-choice"]) in CountBound(package, path, start) over its units';
@@ -8750,23 +8146,15 @@ COMMENT ON FUNCTION "qti"."__judge_cn_count_in_cn_parts_wpwd4wy67v"() IS 'the ru
 
 COMMENT ON FUNCTION "qti"."__judge_comment_in_node_y3d6b4h64m"() IS 'the rule judge''s block of rule Comment(package, path, start) in Node(package, path, start) where Logic.eq(kind, "comment") over the rows a write adds to Comment';
 
-COMMENT ON FUNCTION "qti"."__judge_comment_in_node_pnihdlw4oe"() IS 'the rule judge''s block of rule Comment(package, path, start) in Node(package, path, start) where Logic.eq(kind, "comment") over the rows a write removes from Node';
-
 COMMENT ON FUNCTION "qti"."__judge_context_ref_in_referable_name_6jyxlcw7hc"() IS 'the rule judge''s block of rule ContextRef(package, path, identifier, kind, attribute) where Logic.or(Logic.not(Logic.in(identifier, ["QTI_CONTEXT", "completionStatus", "duration", "numAttempts"])), Logic.ne(assemblyKind, "qti-assessment-item")) and Logic.or(Logic.not(Logic.in(identifier, ["QTI_CONTEXT", "completionStatus", "duration", "numAttempts"])), Logic.ne(assemblyKind, "qti-response-processing")) and Logic.or(Logic.not(Logic.in(identifier, ["QTI_CONTEXT", "duration"])), Logic.ne(assemblyKind, "qti-assessment-section")) and Logic.or(Logic.not(Logic.in(identifier, ["QTI_CONTEXT", "duration"])), Logic.ne(assemblyKind, "qti-assessment-test")) in ReferableName(package, path, identifier, kind, attribute) over its units';
 
 COMMENT ON FUNCTION "qti"."__judge_count_bound_max_written_in_interaction_ynewhg65ih"() IS 'the rule judge''s block of rule CountBound(package, path, start, maxName) where Logic.eq(maxWritten, true) in InteractionAttribute(package, path, start, name) where Logic.in(kind, ["qti-associable-hotspot", "qti-associate-interaction", "qti-choice-interaction", "qti-extended-text-interaction", "qti-gap-img", "qti-gap-match-interaction", "qti-gap-text", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-position-object-interaction", "qti-select-point-interaction", "qti-simple-associable-choice"]) and Logic.in(name, ["match-max", "max-associations", "max-choices", "max-plays", "max-strings"]) over the rows a write adds to CountBound';
 
-COMMENT ON FUNCTION "qti"."__judge_count_bound_max_written_in_interaction_h76ovx6wwg"() IS 'the rule judge''s block of rule CountBound(package, path, start, maxName) where Logic.eq(maxWritten, true) in InteractionAttribute(package, path, start, name) where Logic.in(kind, ["qti-associable-hotspot", "qti-associate-interaction", "qti-choice-interaction", "qti-extended-text-interaction", "qti-gap-img", "qti-gap-match-interaction", "qti-gap-text", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-position-object-interaction", "qti-select-point-interaction", "qti-simple-associable-choice"]) and Logic.in(name, ["match-max", "max-associations", "max-choices", "max-plays", "max-strings"]) over the rows a write removes from InteractionAttribute';
-
 COMMENT ON FUNCTION "qti"."__judge_count_bound_min_written_in_interaction_u5eerzgux3"() IS 'the rule judge''s block of rule CountBound(package, path, start, minName) where Logic.eq(minWritten, true) in InteractionAttribute(package, path, start, name) where Logic.in(kind, ["qti-associable-hotspot", "qti-associate-interaction", "qti-choice-interaction", "qti-extended-text-interaction", "qti-gap-img", "qti-gap-match-interaction", "qti-gap-text", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-position-object-interaction", "qti-select-point-interaction", "qti-simple-associable-choice"]) and Logic.in(name, ["match-min", "min-associations", "min-choices", "min-plays", "min-strings"]) over the rows a write adds to CountBound';
-
-COMMENT ON FUNCTION "qti"."__judge_count_bound_min_written_in_interaction_be4an44hay"() IS 'the rule judge''s block of rule CountBound(package, path, start, minName) where Logic.eq(minWritten, true) in InteractionAttribute(package, path, start, name) where Logic.in(kind, ["qti-associable-hotspot", "qti-associate-interaction", "qti-choice-interaction", "qti-extended-text-interaction", "qti-gap-img", "qti-gap-match-interaction", "qti-gap-text", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-position-object-interaction", "qti-select-point-interaction", "qti-simple-associable-choice"]) and Logic.in(name, ["match-min", "min-associations", "min-choices", "min-plays", "min-strings"]) over the rows a write removes from InteractionAttribute';
 
 COMMENT ON FUNCTION "qti"."__judge_count_bound_node_in_least_count_c72avmgnm2"() IS 'the rule judge''s block of rule CountBoundNode(package, path, start) where Logic.in(kind, ["qti-associable-hotspot", "qti-associate-interaction", "qti-choice-interaction", "qti-extended-text-interaction", "qti-gap-img", "qti-gap-text", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-match-interaction", "qti-media-interaction", "qti-select-point-interaction", "qti-simple-associable-choice"]) and Logic.eq(minWritten, false) in LeastCount(package, path, start) over its units';
 
 COMMENT ON FUNCTION "qti"."__judge_count_bound_node_in_most_count_snojg3c3w3"() IS 'the rule judge''s block of rule CountBoundNode(package, path, start) where Logic.or(Logic.in(kind, ["qti-associate-interaction", "qti-choice-interaction", "qti-gap-match-interaction", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-match-interaction", "qti-position-object-interaction"]), Logic.in(kind, ["qti-media-interaction", "qti-select-point-interaction"])) and Logic.eq(maxWritten, false) in MostCount(package, path, start) over its units';
-
-COMMENT ON FUNCTION "qti"."__judge_data_ssml_in_attribute_5sbn7nx45f"() IS 'the rule judge''s block of rule DataSsml(package, path, start) in Attribute(package, path, start) where Logic.eq(name, "data-ssml") over the rows a write removes from Attribute';
 
 COMMENT ON FUNCTION "qti"."__judge_data_ssml_in_attribute_rkkugcswca"() IS 'the rule judge''s block of rule DataSsml(package, path, start) in Attribute(package, path, start) where Logic.eq(name, "data-ssml") over the rows a write adds to DataSsml';
 
@@ -8780,55 +8168,29 @@ COMMENT ON FUNCTION "qti"."__judge_described_lang_in_listed_lang_xwyz4nje2x"() I
 
 COMMENT ON FUNCTION "qti"."__judge_doctype_in_node_xpvcvzwbkn"() IS 'the rule judge''s block of rule Doctype(package, path, start) in Node(package, path, start) where Logic.eq(kind, "doctype") over the rows a write adds to Doctype';
 
-COMMENT ON FUNCTION "qti"."__judge_doctype_in_node_6bpy3l5spi"() IS 'the rule judge''s block of rule Doctype(package, path, start) in Node(package, path, start) where Logic.eq(kind, "doctype") over the rows a write removes from Node';
-
 COMMENT ON FUNCTION "qti"."__judge_document_in_entry_sjapsggrlf"() IS 'the rule judge''s block of rule Document(package, path) in Entry(package, path) where Logic.eq(kind, "document") over the rows a write adds to Document';
-
-COMMENT ON FUNCTION "qti"."__judge_document_in_entry_uhiedw3bac"() IS 'the rule judge''s block of rule Document(package, path) in Entry(package, path) where Logic.eq(kind, "document") over the rows a write removes from Entry';
 
 COMMENT ON FUNCTION "qti"."__judge_document_in_node_bnnn2algs5"() IS 'the rule judge''s block of rule Document(package, path) in Node(package, path) where Logic.eq(kind, "document") and Logic.eq(start, 0n) over the rows a write adds to Document';
 
-COMMENT ON FUNCTION "qti"."__judge_document_in_node_4wxya2yssh"() IS 'the rule judge''s block of rule Document(package, path) in Node(package, path) where Logic.eq(kind, "document") and Logic.eq(start, 0n) over the rows a write removes from Node';
-
-COMMENT ON FUNCTION "qti"."__judge_document_root_kind_in_assembled_document_rhbun5dywe"() IS 'the rule judge''s block of rule Document(package, path) where Logic.in(rootKind, ["qti-assessment-section", "qti-assessment-test"]) in AssembledDocument(package, path) over the rows a write removes from AssembledDocument';
-
 COMMENT ON FUNCTION "qti"."__judge_document_root_kind_in_assembled_document_vjyb66cn7y"() IS 'the rule judge''s block of rule Document(package, path) where Logic.in(rootKind, ["qti-assessment-section", "qti-assessment-test"]) in AssembledDocument(package, path) over the rows a write adds to Document';
-
-COMMENT ON FUNCTION "qti"."__judge_document_assembled_in_assembled_document_fcmhwklsat"() IS 'the rule judge''s block of rule Document(package, path) where Logic.eq(assembled, true) in AssembledDocument(package, path) over the rows a write removes from AssembledDocument';
 
 COMMENT ON FUNCTION "qti"."__judge_document_assembled_in_assembled_document_5ti73cc46n"() IS 'the rule judge''s block of rule Document(package, path) where Logic.eq(assembled, true) in AssembledDocument(package, path) over the rows a write adds to Document';
 
 COMMENT ON FUNCTION "qti"."__judge_document_document_type_in_resource_document_fpvjwkioup"() IS 'the rule judge''s block of rule Document(package, path) where Logic.ne(documentType, "manifest") in ResourceDocument(package, path) over the rows a write adds to Document';
 
-COMMENT ON FUNCTION "qti"."__judge_document_document_type_in_resource_document_lqqhjrb5mf"() IS 'the rule judge''s block of rule Document(package, path) where Logic.ne(documentType, "manifest") in ResourceDocument(package, path) over the rows a write removes from ResourceDocument';
-
 COMMENT ON FUNCTION "qti"."__judge_document_in_node_pghsppcojb"() IS 'the rule judge''s block of rule Document(package, path, nodeChildren, context, contextNearest, contextNearestKind, contextPath) in Node(package, path, children, ancestry, nearest, nearestKind, nearestPath) where Logic.eq(governor, "document") and Logic.eq(kind, "document") and Logic.eq(parentKind, "document") and Logic.eq(start, 0n) over the rows a write adds to Document';
-
-COMMENT ON FUNCTION "qti"."__judge_document_in_node_b7p7prticc"() IS 'the rule judge''s block of rule Document(package, path, nodeChildren, context, contextNearest, contextNearestKind, contextPath) in Node(package, path, children, ancestry, nearest, nearestKind, nearestPath) where Logic.eq(governor, "document") and Logic.eq(kind, "document") and Logic.eq(parentKind, "document") and Logic.eq(start, 0n) over the rows a write removes from Node';
 
 COMMENT ON FUNCTION "qti"."__judge_document_id_admitted_in_node_k32knprq46"() IS 'the rule judge''s block of rule DocumentId(package, path, start) where Logic.eq(admitted, false) in Node(package, path, start) where Logic.not(AdmissionIn.has(ContentModelOf.at("admission", parentKind), kind)) over the rows a write adds to DocumentId';
 
-COMMENT ON FUNCTION "qti"."__judge_document_id_admitted_in_node_ptyjuw7ypr"() IS 'the rule judge''s block of rule DocumentId(package, path, start) where Logic.eq(admitted, false) in Node(package, path, start) where Logic.not(AdmissionIn.has(ContentModelOf.at("admission", parentKind), kind)) over the rows a write removes from Node';
-
 COMMENT ON FUNCTION "qti"."__judge_document_id_admitted_in_node_dqm3bdpu3s"() IS 'the rule judge''s block of rule DocumentId(package, path, start) where Logic.eq(admitted, true) in Node(package, path, start) where AdmissionIn.has(ContentModelOf.at("admission", parentKind), kind) over the rows a write adds to DocumentId';
-
-COMMENT ON FUNCTION "qti"."__judge_document_id_admitted_in_node_o36ne25x3j"() IS 'the rule judge''s block of rule DocumentId(package, path, start) where Logic.eq(admitted, true) in Node(package, path, start) where AdmissionIn.has(ContentModelOf.at("admission", parentKind), kind) over the rows a write removes from Node';
-
-COMMENT ON FUNCTION "qti"."__judge_document_id_owner_start_in_attribute_3t56skfs2a"() IS 'the rule judge''s block of rule DocumentId(package, path, start) where Logic.eq(owner, start) in Attribute(package, path, start) where Logic.or(Logic.and(ValueIdentity.has(AttributeGrammar.at("domain", AttributeModelOf.at("model", governor), name)), Logic.eq(ValueIdentity.at("identity", AttributeGrammar.at("domain", AttributeModelOf.at("model", governor), name)), "ID")), Logic.and(Logic.eq(kind, "qti-context-declaration"), Logic.eq(name, "identifier"))) over the rows a write removes from Attribute';
 
 COMMENT ON FUNCTION "qti"."__judge_document_id_owner_start_in_attribute_3jel3escbo"() IS 'the rule judge''s block of rule DocumentId(package, path, start) where Logic.eq(owner, start) in Attribute(package, path, start) where Logic.or(Logic.and(ValueIdentity.has(AttributeGrammar.at("domain", AttributeModelOf.at("model", governor), name)), Logic.eq(ValueIdentity.at("identity", AttributeGrammar.at("domain", AttributeModelOf.at("model", governor), name)), "ID")), Logic.and(Logic.eq(kind, "qti-context-declaration"), Logic.eq(name, "identifier"))) over the rows a write adds to DocumentId';
 
 COMMENT ON FUNCTION "qti"."__judge_document_id_owner_start_in_node_nuytw5q5cw"() IS 'the rule judge''s block of rule DocumentId(package, path, start) where Logic.ne(owner, start) in Node(package, path, start) where Logic.eq(ValueIdentity.at("identity", TextDomain.at("domain", governor)), "ID") over the rows a write adds to DocumentId';
 
-COMMENT ON FUNCTION "qti"."__judge_document_id_owner_start_in_node_t2goigrbd4"() IS 'the rule judge''s block of rule DocumentId(package, path, start) where Logic.ne(owner, start) in Node(package, path, start) where Logic.eq(ValueIdentity.at("identity", TextDomain.at("domain", governor)), "ID") over the rows a write removes from Node';
-
-COMMENT ON FUNCTION "qti"."__judge_entry_kind_in_document_6t5p6z6n6j"() IS 'the rule judge''s block of rule Entry(package, path) where Logic.eq(kind, "document") in Document(package, path) over the rows a write removes from Document';
-
 COMMENT ON FUNCTION "qti"."__judge_entry_kind_in_document_rxn26b7rmd"() IS 'the rule judge''s block of rule Entry(package, path) where Logic.eq(kind, "document") in Document(package, path) over the rows a write adds to Entry';
 
 COMMENT ON FUNCTION "qti"."__judge_entry_kind_in_media_4jr6pvnnir"() IS 'the rule judge''s block of rule Entry(package, path) where Logic.eq(kind, "media") in Media(package, path) over the rows a write adds to Entry';
-
-COMMENT ON FUNCTION "qti"."__judge_entry_kind_in_media_uyki4q5msm"() IS 'the rule judge''s block of rule Entry(package, path) where Logic.eq(kind, "media") in Media(package, path) over the rows a write removes from Media';
 
 COMMENT ON FUNCTION "qti"."__judge_entry_in_entry_file_target_w6i34ovtz7"() IS 'the rule judge''s block of rule Entry(package, path) where Logic.ne(path, "imsmanifest.xml") in EntryFileTarget(package, target) over its units';
 
@@ -8842,21 +8204,11 @@ COMMENT ON FUNCTION "qti"."__judge_feedback_ref_in_referable_name_hase3mb2yu"() 
 
 COMMENT ON FUNCTION "qti"."__judge_file_in_node_dowc57kcbn"() IS 'the rule judge''s block of rule File(package, path, start) in Node(package, path, start) where Logic.eq(kind, "cp:file") over the rows a write adds to File';
 
-COMMENT ON FUNCTION "qti"."__judge_file_in_node_gorh63lbls"() IS 'the rule judge''s block of rule File(package, path, start) in Node(package, path, start) where Logic.eq(kind, "cp:file") over the rows a write removes from Node';
-
 COMMENT ON FUNCTION "qti"."__judge_file_scope_in_file_path_jeflxqr43u"() IS 'the rule judge''s block of rule File(package, path, start) where Logic.eq(scope, "entry") in FilePath(package, path, start) over the rows a write adds to File';
-
-COMMENT ON FUNCTION "qti"."__judge_file_scope_in_file_path_jgborkhirf"() IS 'the rule judge''s block of rule File(package, path, start) where Logic.eq(scope, "entry") in FilePath(package, path, start) over the rows a write removes from FilePath';
 
 COMMENT ON FUNCTION "qti"."__judge_file_scope_in_file_outside_ntggn6rkfa"() IS 'the rule judge''s block of rule File(package, path, start) where Logic.eq(scope, "external") in FileOutside(package, path, start) over the rows a write adds to File';
 
-COMMENT ON FUNCTION "qti"."__judge_file_scope_in_file_outside_6bbbh4r2ok"() IS 'the rule judge''s block of rule File(package, path, start) where Logic.eq(scope, "external") in FileOutside(package, path, start) over the rows a write removes from FileOutside';
-
-COMMENT ON FUNCTION "qti"."__judge_file_outside_in_file_vde7sxdsil"() IS 'the rule judge''s block of rule FileOutside(package, path, start) in File(package, path, start) where Logic.eq(scope, "external") over the rows a write removes from File';
-
 COMMENT ON FUNCTION "qti"."__judge_file_outside_in_file_db772nn3rr"() IS 'the rule judge''s block of rule FileOutside(package, path, start) in File(package, path, start) where Logic.eq(scope, "external") over the rows a write adds to FileOutside';
-
-COMMENT ON FUNCTION "qti"."__judge_file_path_in_file_2etontbxjx"() IS 'the rule judge''s block of rule FilePath(package, path, start) in File(package, path, start) where Logic.eq(scope, "entry") over the rows a write removes from File';
 
 COMMENT ON FUNCTION "qti"."__judge_file_path_in_file_zj5fltgb7j"() IS 'the rule judge''s block of rule FilePath(package, path, start) in File(package, path, start) where Logic.eq(scope, "entry") over the rows a write adds to FilePath';
 
@@ -8876,41 +8228,25 @@ COMMENT ON FUNCTION "qti"."__judge_head_qualifier_pair_in_head_qualifier_6o4c2ol
 
 COMMENT ON FUNCTION "qti"."__judge_hottext_in_node_4brh7b5kyu"() IS 'the rule judge''s block of rule Hottext(package, path, start) in Node(package, path, start) where Logic.eq(kind, "qti-hottext") over the rows a write adds to Hottext';
 
-COMMENT ON FUNCTION "qti"."__judge_hottext_in_node_vre3mbwmuc"() IS 'the rule judge''s block of rule Hottext(package, path, start) in Node(package, path, start) where Logic.eq(kind, "qti-hottext") over the rows a write removes from Node';
-
 COMMENT ON FUNCTION "qti"."__judge_hottext_node_in_interaction_node_basx24omht"() IS 'the rule judge''s block of rule HottextNode(package, nearestPath, nearest, nearestKind) where Logic.in(nearestKind, ["qti-associate-interaction", "qti-choice-interaction", "qti-custom-interaction", "qti-drawing-interaction", "qti-end-attempt-interaction", "qti-extended-text-interaction", "qti-gap-match-interaction", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-inline-choice-interaction", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-portable-custom-interaction", "qti-position-object-interaction", "qti-select-point-interaction", "qti-slider-interaction", "qti-text-entry-interaction", "qti-upload-interaction"]) in InteractionNode(package, path, start, kind) over its units';
 
 COMMENT ON FUNCTION "qti"."__judge_hottext_node_in_document_f4d2jdjlct"() IS 'the rule judge''s block of rule HottextNode(package, path, nearestPath, nearest) where Logic.ne(nearestPath, path) in Document(package, path, contextPath, contextNearest) over its units';
 
 COMMENT ON FUNCTION "qti"."__judge_idref_target_in_id_binding_mxhwglocjm"() IS 'the rule judge''s block of rule IdrefTarget(package, path, idDigest) where Logic.eq(assembled, false) in IdBinding(package, path, idDigest) over its units';
 
-COMMENT ON FUNCTION "qti"."__judge_instance_root_kind_assembly_kind_in_fragment_7ju5cjlocv"() IS 'the rule judge''s block of rule Instance(package, assembly, start, document, assemblyKind) where Logic.not(Logic.in(rootKind, ["qti-assessment-item", "qti-assessment-test"])) and Logic.in(assemblyKind, ["qti-assessment-item", "qti-assessment-test"]) in FragmentScope(package, assembly, instance, document, assemblyKind) over the rows a write removes from FragmentScope';
-
 COMMENT ON FUNCTION "qti"."__judge_instance_root_kind_assembly_kind_in_fragment_33gudehumy"() IS 'the rule judge''s block of rule Instance(package, assembly, start, document, assemblyKind) where Logic.not(Logic.in(rootKind, ["qti-assessment-item", "qti-assessment-test"])) and Logic.in(assemblyKind, ["qti-assessment-item", "qti-assessment-test"]) in FragmentScope(package, assembly, instance, document, assemblyKind) over the rows a write adds to Instance';
 
 COMMENT ON FUNCTION "qti"."__judge_instance_in_head_document_p5odsgngt5"() IS 'the rule judge''s block of rule Instance(package, document) where Logic.eq(start, 0n) in HeadDocument(package, path) over its units';
-
-COMMENT ON FUNCTION "qti"."__judge_instance_assembly_kind_in_document_lejswbcsvd"() IS 'the rule judge''s block of rule Instance(package, document, bindings) where Logic.eq(assemblyKind, "qti-assessment-item") in Document(package, path, bindings) over the rows a write removes from Document';
 
 COMMENT ON FUNCTION "qti"."__judge_instance_assembly_kind_in_document_r62w6rdr5m"() IS 'the rule judge''s block of rule Instance(package, document, bindings) where Logic.eq(assemblyKind, "qti-assessment-item") in Document(package, path, bindings) over the rows a write adds to Instance';
 
 COMMENT ON FUNCTION "qti"."__judge_instance_start_in_site_target_3ztdllhalz"() IS 'the rule judge''s block of rule Instance(package, siteDocument, site, document) where Logic.gt(start, 0n) in SiteTarget(package, path, start, target) where Logic.eq(places, true) over the rows a write adds to Instance';
 
-COMMENT ON FUNCTION "qti"."__judge_instance_start_in_site_target_4o5tk5s2k2"() IS 'the rule judge''s block of rule Instance(package, siteDocument, site, document) where Logic.gt(start, 0n) in SiteTarget(package, path, start, target) where Logic.eq(places, true) over the rows a write removes from SiteTarget';
-
-COMMENT ON FUNCTION "qti"."__judge_interaction_attribute_kind_name_in_4aebosbkg4"() IS 'the rule judge''s block of rule InteractionAttribute(package, path, start) where Logic.in(kind, ["qti-associate-interaction", "qti-choice-interaction", "qti-custom-interaction", "qti-drawing-interaction", "qti-end-attempt-interaction", "qti-extended-text-interaction", "qti-gap-match-interaction", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-inline-choice-interaction", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-portable-custom-interaction", "qti-position-object-interaction", "qti-select-point-interaction", "qti-slider-interaction", "qti-text-entry-interaction", "qti-upload-interaction"]) and Logic.eq(name, "response-identifier") in Interaction(package, path, start) over the rows a write removes from Interaction';
-
 COMMENT ON FUNCTION "qti"."__judge_interaction_attribute_kind_name_in_36mwe7k6t2"() IS 'the rule judge''s block of rule InteractionAttribute(package, path, start) where Logic.in(kind, ["qti-associate-interaction", "qti-choice-interaction", "qti-custom-interaction", "qti-drawing-interaction", "qti-end-attempt-interaction", "qti-extended-text-interaction", "qti-gap-match-interaction", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-inline-choice-interaction", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-portable-custom-interaction", "qti-position-object-interaction", "qti-select-point-interaction", "qti-slider-interaction", "qti-text-entry-interaction", "qti-upload-interaction"]) and Logic.eq(name, "response-identifier") in Interaction(package, path, start) over the rows a write adds to InteractionAttribute';
-
-COMMENT ON FUNCTION "qti"."__judge_interaction_attribute_in_attribute_df6smytnjm"() IS 'the rule judge''s block of rule InteractionAttribute(package, path, start, name) in Attribute(package, path, start, name) where Logic.or(Logic.in(name, ["aria-valuemax", "aria-valuemin"]), Logic.and(Logic.in(kind, ["qti-associable-hotspot", "qti-context-variable", "qti-gap", "qti-gap-img", "qti-gap-text", "qti-hotspot-choice", "qti-hottext", "qti-inline-choice", "qti-printed-variable", "qti-simple-associable-choice", "qti-simple-choice"]), Logic.eq(name, "identifier")), Logic.and(Logic.in(kind, ["qti-associable-hotspot", "qti-gap", "qti-gap-img", "qti-gap-text", "qti-hotspot-choice", "qti-hottext", "qti-inline-choice", "qti-simple-associable-choice", "qti-simple-choice", "qti-template-block", "qti-template-block.rubric", "qti-template-inline", "qti-template-inline.rubric", "qti-template-variable"]), Logic.eq(name, "template-identifier")), Logic.and(Logic.in(kind, ["qti-associable-hotspot", "qti-gap-img", "qti-gap-text", "qti-simple-associable-choice"]), Logic.eq(name, "match-max")), Logic.and(Logic.in(kind, ["qti-associable-hotspot", "qti-gap-img", "qti-gap-text", "qti-simple-associable-choice"]), Logic.eq(name, "match-min")), Logic.and(Logic.in(kind, ["qti-associable-hotspot", "qti-hotspot-choice"]), Logic.eq(name, "shape")), Logic.and(Logic.in(kind, ["qti-associate-interaction", "qti-choice-interaction", "qti-custom-interaction", "qti-drawing-interaction", "qti-end-attempt-interaction", "qti-extended-text-interaction", "qti-gap-match-interaction", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-inline-choice-interaction", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-portable-custom-interaction", "qti-position-object-interaction", "qti-select-point-interaction", "qti-slider-interaction", "qti-text-entry-interaction", "qti-upload-interaction"]), Logic.eq(name, "response-identifier")), Logic.and(Logic.in(kind, ["qti-associate-interaction", "qti-gap-match-interaction", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-match-interaction"]), Logic.eq(name, "max-associations")), Logic.and(Logic.in(kind, ["qti-associate-interaction", "qti-gap-match-interaction", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-match-interaction"]), Logic.eq(name, "min-associations")), Logic.and(Logic.in(kind, ["qti-choice-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-order-interaction", "qti-position-object-interaction", "qti-select-point-interaction"]), Logic.eq(name, "max-choices")), Logic.and(Logic.in(kind, ["qti-choice-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-order-interaction", "qti-position-object-interaction", "qti-select-point-interaction"]), Logic.eq(name, "min-choices")), Logic.and(Logic.in(kind, ["qti-extended-text-interaction", "qti-text-entry-interaction"]), Logic.eq(name, "string-identifier")), Logic.and(Logic.in(kind, ["qti-feedback-block", "qti-feedback-block.template", "qti-feedback-inline", "qti-modal-feedback", "qti-test-feedback"]), Logic.eq(name, "outcome-identifier")), Logic.and(Logic.eq(kind, "qti-assessment-item"), Logic.eq(name, "adaptive")), Logic.and(Logic.eq(kind, "qti-extended-text-interaction"), Logic.eq(name, "max-strings")), Logic.and(Logic.eq(kind, "qti-extended-text-interaction"), Logic.eq(name, "min-strings")), Logic.and(Logic.eq(kind, "qti-media-interaction"), Logic.eq(name, "max-plays")), Logic.and(Logic.eq(kind, "qti-media-interaction"), Logic.eq(name, "min-plays")), Logic.and(Logic.eq(kind, "qti-printed-variable"), Logic.eq(name, "base")), Logic.and(Logic.eq(kind, "qti-printed-variable"), Logic.eq(name, "index")), Logic.and(Logic.eq(kind, "qti-slider-interaction"), Logic.eq(name, "lower-bound")), Logic.and(Logic.eq(kind, "qti-slider-interaction"), Logic.eq(name, "upper-bound"))) over the rows a write removes from Attribute';
 
 COMMENT ON FUNCTION "qti"."__judge_interaction_attribute_in_attribute_vld5tjhklx"() IS 'the rule judge''s block of rule InteractionAttribute(package, path, start, name) in Attribute(package, path, start, name) where Logic.or(Logic.in(name, ["aria-valuemax", "aria-valuemin"]), Logic.and(Logic.in(kind, ["qti-associable-hotspot", "qti-context-variable", "qti-gap", "qti-gap-img", "qti-gap-text", "qti-hotspot-choice", "qti-hottext", "qti-inline-choice", "qti-printed-variable", "qti-simple-associable-choice", "qti-simple-choice"]), Logic.eq(name, "identifier")), Logic.and(Logic.in(kind, ["qti-associable-hotspot", "qti-gap", "qti-gap-img", "qti-gap-text", "qti-hotspot-choice", "qti-hottext", "qti-inline-choice", "qti-simple-associable-choice", "qti-simple-choice", "qti-template-block", "qti-template-block.rubric", "qti-template-inline", "qti-template-inline.rubric", "qti-template-variable"]), Logic.eq(name, "template-identifier")), Logic.and(Logic.in(kind, ["qti-associable-hotspot", "qti-gap-img", "qti-gap-text", "qti-simple-associable-choice"]), Logic.eq(name, "match-max")), Logic.and(Logic.in(kind, ["qti-associable-hotspot", "qti-gap-img", "qti-gap-text", "qti-simple-associable-choice"]), Logic.eq(name, "match-min")), Logic.and(Logic.in(kind, ["qti-associable-hotspot", "qti-hotspot-choice"]), Logic.eq(name, "shape")), Logic.and(Logic.in(kind, ["qti-associate-interaction", "qti-choice-interaction", "qti-custom-interaction", "qti-drawing-interaction", "qti-end-attempt-interaction", "qti-extended-text-interaction", "qti-gap-match-interaction", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-inline-choice-interaction", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-portable-custom-interaction", "qti-position-object-interaction", "qti-select-point-interaction", "qti-slider-interaction", "qti-text-entry-interaction", "qti-upload-interaction"]), Logic.eq(name, "response-identifier")), Logic.and(Logic.in(kind, ["qti-associate-interaction", "qti-gap-match-interaction", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-match-interaction"]), Logic.eq(name, "max-associations")), Logic.and(Logic.in(kind, ["qti-associate-interaction", "qti-gap-match-interaction", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-match-interaction"]), Logic.eq(name, "min-associations")), Logic.and(Logic.in(kind, ["qti-choice-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-order-interaction", "qti-position-object-interaction", "qti-select-point-interaction"]), Logic.eq(name, "max-choices")), Logic.and(Logic.in(kind, ["qti-choice-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-order-interaction", "qti-position-object-interaction", "qti-select-point-interaction"]), Logic.eq(name, "min-choices")), Logic.and(Logic.in(kind, ["qti-extended-text-interaction", "qti-text-entry-interaction"]), Logic.eq(name, "string-identifier")), Logic.and(Logic.in(kind, ["qti-feedback-block", "qti-feedback-block.template", "qti-feedback-inline", "qti-modal-feedback", "qti-test-feedback"]), Logic.eq(name, "outcome-identifier")), Logic.and(Logic.eq(kind, "qti-assessment-item"), Logic.eq(name, "adaptive")), Logic.and(Logic.eq(kind, "qti-extended-text-interaction"), Logic.eq(name, "max-strings")), Logic.and(Logic.eq(kind, "qti-extended-text-interaction"), Logic.eq(name, "min-strings")), Logic.and(Logic.eq(kind, "qti-media-interaction"), Logic.eq(name, "max-plays")), Logic.and(Logic.eq(kind, "qti-media-interaction"), Logic.eq(name, "min-plays")), Logic.and(Logic.eq(kind, "qti-printed-variable"), Logic.eq(name, "base")), Logic.and(Logic.eq(kind, "qti-printed-variable"), Logic.eq(name, "index")), Logic.and(Logic.eq(kind, "qti-slider-interaction"), Logic.eq(name, "lower-bound")), Logic.and(Logic.eq(kind, "qti-slider-interaction"), Logic.eq(name, "upper-bound"))) over the rows a write adds to InteractionAttribute';
 
-COMMENT ON FUNCTION "qti"."__judge_interaction_attribute_kind_name_in_count_bbqzpz3ijw"() IS 'the rule judge''s block of rule InteractionAttribute(package, path, start, name) where Logic.in(kind, ["qti-associable-hotspot", "qti-associate-interaction", "qti-choice-interaction", "qti-extended-text-interaction", "qti-gap-img", "qti-gap-match-interaction", "qti-gap-text", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-position-object-interaction", "qti-select-point-interaction", "qti-simple-associable-choice"]) and Logic.in(name, ["match-max", "max-associations", "max-choices", "max-plays", "max-strings"]) in CountBound(package, path, start, maxName) where Logic.eq(maxWritten, true) over the rows a write removes from CountBound';
-
 COMMENT ON FUNCTION "qti"."__judge_interaction_attribute_kind_name_in_count_otzibsd7zx"() IS 'the rule judge''s block of rule InteractionAttribute(package, path, start, name) where Logic.in(kind, ["qti-associable-hotspot", "qti-associate-interaction", "qti-choice-interaction", "qti-extended-text-interaction", "qti-gap-img", "qti-gap-match-interaction", "qti-gap-text", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-position-object-interaction", "qti-select-point-interaction", "qti-simple-associable-choice"]) and Logic.in(name, ["match-max", "max-associations", "max-choices", "max-plays", "max-strings"]) in CountBound(package, path, start, maxName) where Logic.eq(maxWritten, true) over the rows a write adds to InteractionAttribute';
-
-COMMENT ON FUNCTION "qti"."__judge_interaction_attribute_kind_name_in_count_gns7l5r3bd"() IS 'the rule judge''s block of rule InteractionAttribute(package, path, start, name) where Logic.in(kind, ["qti-associable-hotspot", "qti-associate-interaction", "qti-choice-interaction", "qti-extended-text-interaction", "qti-gap-img", "qti-gap-match-interaction", "qti-gap-text", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-position-object-interaction", "qti-select-point-interaction", "qti-simple-associable-choice"]) and Logic.in(name, ["match-min", "min-associations", "min-choices", "min-plays", "min-strings"]) in CountBound(package, path, start, minName) where Logic.eq(minWritten, true) over the rows a write removes from CountBound';
 
 COMMENT ON FUNCTION "qti"."__judge_interaction_attribute_kind_name_in_count_363lkrf7vv"() IS 'the rule judge''s block of rule InteractionAttribute(package, path, start, name) where Logic.in(kind, ["qti-associable-hotspot", "qti-associate-interaction", "qti-choice-interaction", "qti-extended-text-interaction", "qti-gap-img", "qti-gap-match-interaction", "qti-gap-text", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-position-object-interaction", "qti-select-point-interaction", "qti-simple-associable-choice"]) and Logic.in(name, ["match-min", "min-associations", "min-choices", "min-plays", "min-strings"]) in CountBound(package, path, start, minName) where Logic.eq(minWritten, true) over the rows a write adds to InteractionAttribute';
 
@@ -8918,11 +8254,7 @@ COMMENT ON FUNCTION "qti"."__judge_interaction_attribute_in_most_count_node_x67o
 
 COMMENT ON FUNCTION "qti"."__judge_interaction_attribute_in_least_count_node_wzhhxqvx6l"() IS 'the rule judge''s block of rule InteractionAttribute(package, path, start, name, value) where Logic.in(kind, ["qti-associable-hotspot", "qti-associate-interaction", "qti-choice-interaction", "qti-extended-text-interaction", "qti-gap-img", "qti-gap-match-interaction", "qti-gap-text", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-position-object-interaction", "qti-select-point-interaction", "qti-simple-associable-choice"]) and Logic.in(name, ["match-min", "min-associations", "min-choices", "min-plays", "min-strings"]) and Text.matches(value, Text.pattern(<language 5c9151c4e7e65fb8eb6a78468f4f1ac0a2aabe15b78b4265f0d3a3d9dede18b9>)) and Text.matches(value, Text.pattern(<language 7340417c049b8caba4cdc443c0a5a8c4b06b93ed6e1a6c08bfc55f6d4f36f88d>)) in LeastCountNode(package, path, start, minName, least) where Logic.eq(minWritten, true) over its units';
 
-COMMENT ON FUNCTION "qti"."__judge_interaction_attribute_kind_name_in_choice_da2sr3uz4a"() IS 'the rule judge''s block of rule InteractionAttribute(package, path, start, value) where Logic.in(kind, ["qti-associable-hotspot", "qti-gap", "qti-gap-img", "qti-gap-text", "qti-hotspot-choice", "qti-inline-choice", "qti-simple-associable-choice", "qti-simple-choice"]) and Logic.eq(name, "identifier") in Choice(package, path, start, identifier) over the rows a write removes from Choice';
-
 COMMENT ON FUNCTION "qti"."__judge_interaction_attribute_kind_name_in_choice_5lpwwdurvi"() IS 'the rule judge''s block of rule InteractionAttribute(package, path, start, value) where Logic.in(kind, ["qti-associable-hotspot", "qti-gap", "qti-gap-img", "qti-gap-text", "qti-hotspot-choice", "qti-inline-choice", "qti-simple-associable-choice", "qti-simple-choice"]) and Logic.eq(name, "identifier") in Choice(package, path, start, identifier) over the rows a write adds to InteractionAttribute';
-
-COMMENT ON FUNCTION "qti"."__judge_interaction_attribute_kind_name_in_hottext_os45tbydae"() IS 'the rule judge''s block of rule InteractionAttribute(package, path, start, value) where Logic.eq(kind, "qti-hottext") and Logic.eq(name, "identifier") in Hottext(package, path, start, identifier) over the rows a write removes from Hottext';
 
 COMMENT ON FUNCTION "qti"."__judge_interaction_attribute_kind_name_in_hottext_6mwydoyegb"() IS 'the rule judge''s block of rule InteractionAttribute(package, path, start, value) where Logic.eq(kind, "qti-hottext") and Logic.eq(name, "identifier") in Hottext(package, path, start, identifier) over the rows a write adds to InteractionAttribute';
 
@@ -8936,17 +8268,11 @@ COMMENT ON FUNCTION "qti"."__judge_item_mapping_in_free_mapping_target_tenhs4iee
 
 COMMENT ON FUNCTION "qti"."__judge_item_ref_document_in_item_ref_target_rk6hubkxqc"() IS 'the rule judge''s block of rule ItemRefDocument(package, path, start, target) in ItemRefTarget(package, path, start, target) where Logic.eq(type, "imsqti_item_xmlv3p0") over its units';
 
-COMMENT ON FUNCTION "qti"."__judge_item_ref_document_in_document_fultyrmk6y"() IS 'the rule judge''s block of rule ItemRefDocument(package, target) in Document(package, path) where Logic.eq(rootKind, "qti-assessment-item") over the rows a write removes from Document';
-
 COMMENT ON FUNCTION "qti"."__judge_item_ref_document_in_document_qq6benaalc"() IS 'the rule judge''s block of rule ItemRefDocument(package, target) in Document(package, path) where Logic.eq(rootKind, "qti-assessment-item") over the rows a write adds to ItemRefDocument';
 
 COMMENT ON FUNCTION "qti"."__judge_item_ref_href_in_node_wfmzwqhltt"() IS 'the rule judge''s block of rule ItemRefHref(package, path, start) in Node(package, path, start) where Logic.eq(kind, "qti-assessment-item-ref") over the rows a write adds to ItemRefHref';
 
-COMMENT ON FUNCTION "qti"."__judge_item_ref_href_in_node_lhgnai6vtb"() IS 'the rule judge''s block of rule ItemRefHref(package, path, start) in Node(package, path, start) where Logic.eq(kind, "qti-assessment-item-ref") over the rows a write removes from Node';
-
 COMMENT ON FUNCTION "qti"."__judge_item_ref_href_in_reference_path_r2wysozm4l"() IS 'the rule judge''s block of rule ItemRefHref(package, path, start, target) in ReferencePath(package, path, start, target) where Logic.eq(name, "href") over the rows a write adds to ItemRefHref';
-
-COMMENT ON FUNCTION "qti"."__judge_item_ref_href_in_reference_path_ndgij3ns7j"() IS 'the rule judge''s block of rule ItemRefHref(package, path, start, target) in ReferencePath(package, path, start, target) where Logic.eq(name, "href") over the rows a write removes from ReferencePath';
 
 COMMENT ON FUNCTION "qti"."__judge_item_ref_target_in_item_ref_document_ouldl2v5q6"() IS 'the rule judge''s block of rule ItemRefTarget(package, path, start, target) where Logic.eq(type, "imsqti_item_xmlv3p0") in ItemRefDocument(package, path, start, target) over its units';
 
@@ -8954,15 +8280,9 @@ COMMENT ON FUNCTION "qti"."__judge_item_template_default_in_named_declaration_bm
 
 COMMENT ON FUNCTION "qti"."__judge_judged_placed_idref_in_assembled_id_fbyitaxge6"() IS 'the rule judge''s block of rule JudgedPlacedIdref(package, assembly, idDigest) in AssembledId(package, assembly, idDigest) over its units';
 
-COMMENT ON FUNCTION "qti"."__judge_label_use_root_kind_in_attribute_sxl6rz232b"() IS 'the rule judge''s block of rule LabelUse(package, path) where Logic.eq(rootKind, "qti-assessment-item") in Attribute(package, path) where Logic.eq(kind, "qti-assessment-item") and Logic.eq(name, "tool-name") over the rows a write removes from Attribute';
-
 COMMENT ON FUNCTION "qti"."__judge_label_use_root_kind_in_attribute_3opdgb773q"() IS 'the rule judge''s block of rule LabelUse(package, path) where Logic.eq(rootKind, "qti-assessment-item") in Attribute(package, path) where Logic.eq(kind, "qti-assessment-item") and Logic.eq(name, "tool-name") over the rows a write adds to LabelUse';
 
-COMMENT ON FUNCTION "qti"."__judge_label_use_root_kind_in_attribute_3eyz5vbfvw"() IS 'the rule judge''s block of rule LabelUse(package, path) where Logic.eq(rootKind, "qti-assessment-item") in Attribute(package, path) where Logic.eq(kind, "qti-assessment-item") and Logic.eq(name, "tool-version") over the rows a write removes from Attribute';
-
 COMMENT ON FUNCTION "qti"."__judge_label_use_root_kind_in_attribute_zip26i3xdl"() IS 'the rule judge''s block of rule LabelUse(package, path) where Logic.eq(rootKind, "qti-assessment-item") in Attribute(package, path) where Logic.eq(kind, "qti-assessment-item") and Logic.eq(name, "tool-version") over the rows a write adds to LabelUse';
-
-COMMENT ON FUNCTION "qti"."__judge_label_use_in_attribute_klcdcvh5qa"() IS 'the rule judge''s block of rule LabelUse(package, path, start) in Attribute(package, path, start) where Logic.in(kind, ["a", "abbr", "acronym", "address", "article", "aside", "audio", "b", "bdi", "bdo", "big", "blockquote", "br", "caption", "cite", "code", "col", "colgroup", "dd", "details", "dfn", "div", "dl", "dt", "em", "figcaption", "figure", "footer", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "i", "img", "kbd", "label", "li", "nav", "object", "ol", "p", "picture", "pre", "q", "qti-assessment-item", "qti-associable-hotspot", "qti-associate-interaction", "qti-choice-interaction", "qti-custom-interaction", "qti-drawing-interaction", "qti-end-attempt-interaction", "qti-extended-text-interaction", "qti-feedback-block", "qti-feedback-block.template", "qti-feedback-inline", "qti-gap", "qti-gap-img", "qti-gap-match-interaction", "qti-gap-text", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-choice", "qti-hotspot-interaction", "qti-hottext", "qti-hottext-interaction", "qti-inline-choice", "qti-inline-choice-interaction", "qti-item-body", "qti-label", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-portable-custom-interaction", "qti-position-object-interaction", "qti-prompt", "qti-rubric-block", "qti-rubric-block.test", "qti-select-point-interaction", "qti-simple-associable-choice", "qti-simple-choice", "qti-slider-interaction", "qti-stimulus-body", "qti-template-block", "qti-template-block.rubric", "qti-template-inline", "qti-template-inline.rubric", "qti-text-entry-interaction", "qti-upload-interaction", "rb", "rp", "rt", "rtc", "ruby", "samp", "section", "small", "source", "span", "strong", "sub", "summary", "sup", "table", "tbody", "td", "tfoot", "th", "thead", "tr", "track", "tt", "ul", "var", "video"]) and Logic.eq(name, "label") over the rows a write removes from Attribute';
 
 COMMENT ON FUNCTION "qti"."__judge_label_use_in_attribute_bmr4iy634l"() IS 'the rule judge''s block of rule LabelUse(package, path, start) in Attribute(package, path, start) where Logic.in(kind, ["a", "abbr", "acronym", "address", "article", "aside", "audio", "b", "bdi", "bdo", "big", "blockquote", "br", "caption", "cite", "code", "col", "colgroup", "dd", "details", "dfn", "div", "dl", "dt", "em", "figcaption", "figure", "footer", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "i", "img", "kbd", "label", "li", "nav", "object", "ol", "p", "picture", "pre", "q", "qti-assessment-item", "qti-associable-hotspot", "qti-associate-interaction", "qti-choice-interaction", "qti-custom-interaction", "qti-drawing-interaction", "qti-end-attempt-interaction", "qti-extended-text-interaction", "qti-feedback-block", "qti-feedback-block.template", "qti-feedback-inline", "qti-gap", "qti-gap-img", "qti-gap-match-interaction", "qti-gap-text", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-choice", "qti-hotspot-interaction", "qti-hottext", "qti-hottext-interaction", "qti-inline-choice", "qti-inline-choice-interaction", "qti-item-body", "qti-label", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-portable-custom-interaction", "qti-position-object-interaction", "qti-prompt", "qti-rubric-block", "qti-rubric-block.test", "qti-select-point-interaction", "qti-simple-associable-choice", "qti-simple-choice", "qti-slider-interaction", "qti-stimulus-body", "qti-template-block", "qti-template-block.rubric", "qti-template-inline", "qti-template-inline.rubric", "qti-text-entry-interaction", "qti-upload-interaction", "rb", "rp", "rt", "rtc", "ruby", "samp", "section", "small", "source", "span", "strong", "sub", "summary", "sup", "table", "tbody", "td", "tfoot", "th", "thead", "tr", "track", "tt", "ul", "var", "video"]) and Logic.eq(name, "label") over the rows a write adds to LabelUse';
 
@@ -8984,10 +8304,6 @@ COMMENT ON FUNCTION "qti"."__judge_mapping_base_type_in_mappable_base_type_hulfn
 
 COMMENT ON FUNCTION "qti"."__judge_math_action_in_node_qwhx5nmpvn"() IS 'the rule judge''s block of rule MathAction(package, path, start) in Node(package, path, start) where Logic.eq(kind, "m:maction") over the rows a write adds to MathAction';
 
-COMMENT ON FUNCTION "qti"."__judge_math_action_in_node_lh3miyd7vn"() IS 'the rule judge''s block of rule MathAction(package, path, start) in Node(package, path, start) where Logic.eq(kind, "m:maction") over the rows a write removes from Node';
-
-COMMENT ON FUNCTION "qti"."__judge_math_action_selection_written_in_attribute_dmev5yfy6d"() IS 'the rule judge''s block of rule MathAction(package, path, start) where Logic.eq(selectionWritten, true) in Attribute(package, path, start) where Logic.eq(kind, "m:maction") and Logic.eq(name, "selection") over the rows a write removes from Attribute';
-
 COMMENT ON FUNCTION "qti"."__judge_math_action_selection_written_in_attribute_73wyoen5hx"() IS 'the rule judge''s block of rule MathAction(package, path, start) where Logic.eq(selectionWritten, true) in Attribute(package, path, start) where Logic.eq(kind, "m:maction") and Logic.eq(name, "selection") over the rows a write adds to MathAction';
 
 COMMENT ON FUNCTION "qti"."__judge_math_align_group_in_scope_node_77oqjx5yf6"() IS 'the rule judge''s block of rule MathAlignGroup(package, path, start) in ScopeNode(package, path, start) where Logic.eq(kind, "m:maligngroup") and Logic.eq(state, "open") over its units';
@@ -8996,25 +8312,15 @@ COMMENT ON FUNCTION "qti"."__judge_math_align_scope_in_scoped_dir_fq3qe27snp"() 
 
 COMMENT ON FUNCTION "qti"."__judge_math_cell_in_node_u5m3rontek"() IS 'the rule judge''s block of rule MathCell(package, path, start) in Node(package, path, start) where Logic.eq(kind, "m:mtd") over the rows a write adds to MathCell';
 
-COMMENT ON FUNCTION "qti"."__judge_math_cell_in_node_nfojgk5pze"() IS 'the rule judge''s block of rule MathCell(package, path, start) in Node(package, path, start) where Logic.eq(kind, "m:mtd") over the rows a write removes from Node';
-
 COMMENT ON FUNCTION "qti"."__judge_math_cn_in_node_tagdr7vhlf"() IS 'the rule judge''s block of rule MathCn(package, path, start) in Node(package, path, start) where Logic.eq(kind, "m:cn") over the rows a write adds to MathCn';
-
-COMMENT ON FUNCTION "qti"."__judge_math_cn_in_node_gq7mj4blic"() IS 'the rule judge''s block of rule MathCn(package, path, start) in Node(package, path, start) where Logic.eq(kind, "m:cn") over the rows a write removes from Node';
-
-COMMENT ON FUNCTION "qti"."__judge_math_cn_base_lexical_in_attribute_hbbvsolbpa"() IS 'the rule judge''s block of rule MathCn(package, path, start, baseLexicalDigest) where Logic.ne(baseLexical, "") in Attribute(package, path, start, lexicalDigest) where Logic.eq(kind, "m:cn") and Logic.eq(name, "base") over the rows a write removes from Attribute';
 
 COMMENT ON FUNCTION "qti"."__judge_math_cn_base_lexical_in_attribute_vhtsddckq7"() IS 'the rule judge''s block of rule MathCn(package, path, start, baseLexicalDigest) where Logic.ne(baseLexical, "") in Attribute(package, path, start, lexicalDigest) where Logic.eq(kind, "m:cn") and Logic.eq(name, "base") over the rows a write adds to MathCn';
 
 COMMENT ON FUNCTION "qti"."__judge_math_cn_in_cn_count_y6ouawywre"() IS 'the rule judge''s block of rule MathCn(package, path, start, type) in CnCount(package, path, start, type) over its units';
 
-COMMENT ON FUNCTION "qti"."__judge_math_cn_type_lexical_in_attribute_evcw7lnhqb"() IS 'the rule judge''s block of rule MathCn(package, path, start, typeLexicalDigest) where Logic.ne(typeLexical, "") in Attribute(package, path, start, lexicalDigest) where Logic.eq(kind, "m:cn") and Logic.eq(name, "type") over the rows a write removes from Attribute';
-
 COMMENT ON FUNCTION "qti"."__judge_math_cn_type_lexical_in_attribute_nbfedqnzey"() IS 'the rule judge''s block of rule MathCn(package, path, start, typeLexicalDigest) where Logic.ne(typeLexical, "") in Attribute(package, path, start, lexicalDigest) where Logic.eq(kind, "m:cn") and Logic.eq(name, "type") over the rows a write adds to MathCn';
 
 COMMENT ON FUNCTION "qti"."__judge_math_rank_node_in_math_rank_sd66a7za5w"() IS 'the rule judge''s block of rule MathRankNode(package, path, parent) where Logic.ne(kind, "m:math") and Logic.ne(parent, start) in MathRank(package, path, start) over its units';
-
-COMMENT ON FUNCTION "qti"."__judge_media_in_entry_quqrddwivu"() IS 'the rule judge''s block of rule Media(package, path) in Entry(package, path) where Logic.eq(kind, "media") over the rows a write removes from Entry';
 
 COMMENT ON FUNCTION "qti"."__judge_media_in_entry_dzlxu3kyqq"() IS 'the rule judge''s block of rule Media(package, path) in Entry(package, path) where Logic.eq(kind, "media") over the rows a write adds to Media';
 
@@ -9024,79 +8330,41 @@ COMMENT ON FUNCTION "qti"."__judge_named_in_test_identifier_syehmpldfc"() IS 'th
 
 COMMENT ON FUNCTION "qti"."__judge_named_item_ref_in_object_identifier_62wj7qla5o"() IS 'the rule judge''s block of rule NamedItemRef(package, item, identifier) in ObjectIdentifier(package, path, value) over its units';
 
-COMMENT ON FUNCTION "qti"."__judge_node_kind_start_in_document_k6k5wpme62"() IS 'the rule judge''s block of rule Node(package, path) where Logic.eq(kind, "document") and Logic.eq(start, 0n) in Document(package, path) over the rows a write removes from Document';
-
 COMMENT ON FUNCTION "qti"."__judge_node_kind_start_in_document_f7unhma5xc"() IS 'the rule judge''s block of rule Node(package, path) where Logic.eq(kind, "document") and Logic.eq(start, 0n) in Document(package, path) over the rows a write adds to Node';
-
-COMMENT ON FUNCTION "qti"."__judge_node_kind_parent_kind_in_document_m6m55zy7hu"() IS 'the rule judge''s block of rule Node(package, path, kind) where Logic.not(Logic.in(kind, ["comment", "doctype", "document", "entityRef", "pi", "text", "ws"])) and Logic.eq(parentKind, "document") in Document(package, path, rootKind) over the rows a write removes from Document';
 
 COMMENT ON FUNCTION "qti"."__judge_node_kind_parent_kind_in_document_key7lmqiqe"() IS 'the rule judge''s block of rule Node(package, path, kind) where Logic.not(Logic.in(kind, ["comment", "doctype", "document", "entityRef", "pi", "text", "ws"])) and Logic.eq(parentKind, "document") in Document(package, path, rootKind) over the rows a write adds to Node';
 
 COMMENT ON FUNCTION "qti"."__judge_node_kind_parent_kind_in_pci_module_form_ve5tbo7ntk"() IS 'the rule judge''s block of rule Node(package, path, parent) where Logic.eq(kind, "qti-interaction-modules") and Logic.eq(parentKind, "qti-portable-custom-interaction") in PciModuleForm(package, path, start) where Logic.eq(element, true) over the rows a write adds to Node';
 
-COMMENT ON FUNCTION "qti"."__judge_node_kind_parent_kind_in_pci_module_form_wylhun6gga"() IS 'the rule judge''s block of rule Node(package, path, parent) where Logic.eq(kind, "qti-interaction-modules") and Logic.eq(parentKind, "qti-portable-custom-interaction") in PciModuleForm(package, path, start) where Logic.eq(element, true) over the rows a write removes from PciModuleForm';
-
-COMMENT ON FUNCTION "qti"."__judge_node_kind_kind_kind_in_element_type_5l52x6yiko"() IS 'the rule judge''s block of rule Node(package, path, start) where Logic.not(Logic.in(kind, ["comment", "doctype", "document", "entityRef", "pi", "text", "ws"])) and Logic.not(Logic.in(kind, ["foreign-element", "no-namespace-element", "own-namespace-element"])) and Logic.not(AnonymousType.has(kind)) in ElementType(package, path, start) over the rows a write removes from ElementType';
-
 COMMENT ON FUNCTION "qti"."__judge_node_kind_kind_kind_in_element_type_wle3mcdmor"() IS 'the rule judge''s block of rule Node(package, path, start) where Logic.not(Logic.in(kind, ["comment", "doctype", "document", "entityRef", "pi", "text", "ws"])) and Logic.not(Logic.in(kind, ["foreign-element", "no-namespace-element", "own-namespace-element"])) and Logic.not(AnonymousType.has(kind)) in ElementType(package, path, start) over the rows a write adds to Node';
-
-COMMENT ON FUNCTION "qti"."__judge_node_governor_in_identity_text_s3wity7c4d"() IS 'the rule judge''s block of rule Node(package, path, start) where Logic.in(ValueIdentity.at("identity", TextDomain.at("domain", governor)), ["ID", "IDREF", "IDREFS"]) in IdentityText(package, path, start) over the rows a write removes from IdentityText';
 
 COMMENT ON FUNCTION "qti"."__judge_node_governor_in_identity_text_7umxr33yk7"() IS 'the rule judge''s block of rule Node(package, path, start) where Logic.in(ValueIdentity.at("identity", TextDomain.at("domain", governor)), ["ID", "IDREF", "IDREFS"]) in IdentityText(package, path, start) over the rows a write adds to Node';
 
 COMMENT ON FUNCTION "qti"."__judge_node_kind_in_open_element_name_bpp6rkn6t5"() IS 'the rule judge''s block of rule Node(package, path, start) where Logic.in(kind, ["foreign-element", "no-namespace-element", "own-namespace-element"]) in OpenElementName(package, path, start) over the rows a write adds to Node';
 
-COMMENT ON FUNCTION "qti"."__judge_node_kind_in_open_element_name_n7pmvma4ij"() IS 'the rule judge''s block of rule Node(package, path, start) where Logic.in(kind, ["foreign-element", "no-namespace-element", "own-namespace-element"]) in OpenElementName(package, path, start) over the rows a write removes from OpenElementName';
-
 COMMENT ON FUNCTION "qti"."__judge_node_kind_governor_kind_in_open_element_type_hcu4hwk534"() IS 'the rule judge''s block of rule Node(package, path, start) where Logic.in(kind, ["foreign-element", "no-namespace-element", "own-namespace-element"]) and Logic.ne(KindGovernor.at("governor", kind), governor) in OpenElementType(package, path, start) over the rows a write adds to Node';
-
-COMMENT ON FUNCTION "qti"."__judge_node_kind_governor_kind_in_open_element_type_bg2n3mg46d"() IS 'the rule judge''s block of rule Node(package, path, start) where Logic.in(kind, ["foreign-element", "no-namespace-element", "own-namespace-element"]) and Logic.ne(KindGovernor.at("governor", kind), governor) in OpenElementType(package, path, start) over the rows a write removes from OpenElementType';
-
-COMMENT ON FUNCTION "qti"."__judge_node_kind_in_expression_oxp552kpkh"() IS 'the rule judge''s block of rule Node(package, path, start) where Logic.in(kind, ["qti-and", "qti-any-n", "qti-base-value", "qti-container-size", "qti-contains", "qti-correct", "qti-custom-operator", "qti-default", "qti-delete", "qti-divide", "qti-duration-gte", "qti-duration-lt", "qti-equal", "qti-equal-rounded", "qti-field-value", "qti-gcd", "qti-gt", "qti-gte", "qti-index", "qti-inside", "qti-integer-divide", "qti-integer-modulus", "qti-integer-to-float", "qti-is-null", "qti-lcm", "qti-lt", "qti-lte", "qti-map-response", "qti-map-response-point", "qti-match", "qti-math-constant", "qti-math-operator", "qti-max", "qti-member", "qti-min", "qti-multiple", "qti-not", "qti-null", "qti-number-correct", "qti-number-incorrect", "qti-number-presented", "qti-number-responded", "qti-number-selected", "qti-or", "qti-ordered", "qti-outcome-maximum", "qti-outcome-minimum", "qti-pattern-match", "qti-power", "qti-product", "qti-random", "qti-random-float", "qti-random-integer", "qti-repeat", "qti-round", "qti-round-to", "qti-stats-operator", "qti-string-match", "qti-substring", "qti-subtract", "qti-sum", "qti-test-variables", "qti-truncate", "qti-variable"]) in Expression(package, path, start) over the rows a write removes from Expression';
 
 COMMENT ON FUNCTION "qti"."__judge_node_kind_in_expression_sdwby4w55o"() IS 'the rule judge''s block of rule Node(package, path, start) where Logic.in(kind, ["qti-and", "qti-any-n", "qti-base-value", "qti-container-size", "qti-contains", "qti-correct", "qti-custom-operator", "qti-default", "qti-delete", "qti-divide", "qti-duration-gte", "qti-duration-lt", "qti-equal", "qti-equal-rounded", "qti-field-value", "qti-gcd", "qti-gt", "qti-gte", "qti-index", "qti-inside", "qti-integer-divide", "qti-integer-modulus", "qti-integer-to-float", "qti-is-null", "qti-lcm", "qti-lt", "qti-lte", "qti-map-response", "qti-map-response-point", "qti-match", "qti-math-constant", "qti-math-operator", "qti-max", "qti-member", "qti-min", "qti-multiple", "qti-not", "qti-null", "qti-number-correct", "qti-number-incorrect", "qti-number-presented", "qti-number-responded", "qti-number-selected", "qti-or", "qti-ordered", "qti-outcome-maximum", "qti-outcome-minimum", "qti-pattern-match", "qti-power", "qti-product", "qti-random", "qti-random-float", "qti-random-integer", "qti-repeat", "qti-round", "qti-round-to", "qti-stats-operator", "qti-string-match", "qti-substring", "qti-subtract", "qti-sum", "qti-test-variables", "qti-truncate", "qti-variable"]) in Expression(package, path, start) over the rows a write adds to Node';
 
 COMMENT ON FUNCTION "qti"."__judge_node_kind_in_processing_g66n3h275c"() IS 'the rule judge''s block of rule Node(package, path, start) where Logic.in(kind, ["qti-exit-response", "qti-exit-template", "qti-exit-test", "qti-lookup-outcome-value", "qti-outcome-condition", "qti-outcome-else", "qti-outcome-else-if", "qti-outcome-if", "qti-outcome-processing", "qti-outcome-processing-fragment", "qti-response-condition", "qti-response-else", "qti-response-else-if", "qti-response-if", "qti-response-processing", "qti-response-processing-fragment", "qti-set-correct-response", "qti-set-default-value", "qti-set-outcome-value", "qti-set-template-value", "qti-template-condition", "qti-template-constraint", "qti-template-else", "qti-template-else-if", "qti-template-if", "qti-template-processing"]) in Processing(package, path, start) over the rows a write adds to Node';
 
-COMMENT ON FUNCTION "qti"."__judge_node_kind_in_processing_jsf3pyrqrs"() IS 'the rule judge''s block of rule Node(package, path, start) where Logic.in(kind, ["qti-exit-response", "qti-exit-template", "qti-exit-test", "qti-lookup-outcome-value", "qti-outcome-condition", "qti-outcome-else", "qti-outcome-else-if", "qti-outcome-if", "qti-outcome-processing", "qti-outcome-processing-fragment", "qti-response-condition", "qti-response-else", "qti-response-else-if", "qti-response-if", "qti-response-processing", "qti-response-processing-fragment", "qti-set-correct-response", "qti-set-default-value", "qti-set-outcome-value", "qti-set-template-value", "qti-template-condition", "qti-template-constraint", "qti-template-else", "qti-template-else-if", "qti-template-if", "qti-template-processing"]) in Processing(package, path, start) over the rows a write removes from Processing';
-
-COMMENT ON FUNCTION "qti"."__judge_node_kind_in_comment_w2s2sntlpq"() IS 'the rule judge''s block of rule Node(package, path, start) where Logic.eq(kind, "comment") in Comment(package, path, start) over the rows a write removes from Comment';
-
 COMMENT ON FUNCTION "qti"."__judge_node_kind_in_comment_ab57m5aehp"() IS 'the rule judge''s block of rule Node(package, path, start) where Logic.eq(kind, "comment") in Comment(package, path, start) over the rows a write adds to Node';
-
-COMMENT ON FUNCTION "qti"."__judge_node_kind_in_doctype_qvmphc7s7f"() IS 'the rule judge''s block of rule Node(package, path, start) where Logic.eq(kind, "doctype") in Doctype(package, path, start) over the rows a write removes from Doctype';
 
 COMMENT ON FUNCTION "qti"."__judge_node_kind_in_doctype_bo644gxc5x"() IS 'the rule judge''s block of rule Node(package, path, start) where Logic.eq(kind, "doctype") in Doctype(package, path, start) over the rows a write adds to Node';
 
-COMMENT ON FUNCTION "qti"."__judge_node_kind_in_math_action_yo74segxzc"() IS 'the rule judge''s block of rule Node(package, path, start) where Logic.eq(kind, "m:maction") in MathAction(package, path, start) over the rows a write removes from MathAction';
-
 COMMENT ON FUNCTION "qti"."__judge_node_kind_in_math_action_r6ko5fub7s"() IS 'the rule judge''s block of rule Node(package, path, start) where Logic.eq(kind, "m:maction") in MathAction(package, path, start) over the rows a write adds to Node';
 
-COMMENT ON FUNCTION "qti"."__judge_node_kind_in_math_align_scope_5zywsqegwn"() IS 'the rule judge''s block of rule Node(package, path, start) where Logic.eq(kind, "m:mtd") in MathAlignScope(package, path, start) over the rows a write removes from MathAlignScope';
-
 COMMENT ON FUNCTION "qti"."__judge_node_kind_in_math_align_scope_jy2ww5r7qp"() IS 'the rule judge''s block of rule Node(package, path, start) where Logic.eq(kind, "m:mtd") in MathAlignScope(package, path, start) over the rows a write adds to Node';
-
-COMMENT ON FUNCTION "qti"."__judge_node_kind_in_math_cell_u2guuwiykd"() IS 'the rule judge''s block of rule Node(package, path, start) where Logic.eq(kind, "m:mtd") in MathCell(package, path, start) over the rows a write removes from MathCell';
 
 COMMENT ON FUNCTION "qti"."__judge_node_kind_in_math_cell_twue42lrlt"() IS 'the rule judge''s block of rule Node(package, path, start) where Logic.eq(kind, "m:mtd") in MathCell(package, path, start) over the rows a write adds to Node';
 
 COMMENT ON FUNCTION "qti"."__judge_node_kind_in_pi_q7jdefxzmj"() IS 'the rule judge''s block of rule Node(package, path, start) where Logic.eq(kind, "pi") in Pi(package, path, start) over the rows a write adds to Node';
 
-COMMENT ON FUNCTION "qti"."__judge_node_kind_in_pi_rpflacykid"() IS 'the rule judge''s block of rule Node(package, path, start) where Logic.eq(kind, "pi") in Pi(package, path, start) over the rows a write removes from Pi';
-
 COMMENT ON FUNCTION "qti"."__judge_node_kind_in_site_gmyuwfo4pt"() IS 'the rule judge''s block of rule Node(package, path, start) where Logic.eq(kind, "qti-assessment-section-ref") in Site(package, path, start) over the rows a write adds to Node';
-
-COMMENT ON FUNCTION "qti"."__judge_node_kind_in_site_kxwlimydrh"() IS 'the rule judge''s block of rule Node(package, path, start) where Logic.eq(kind, "qti-assessment-section-ref") in Site(package, path, start) over the rows a write removes from Site';
 
 COMMENT ON FUNCTION "qti"."__judge_node_kind_in_text_reference_ds2q2v44va"() IS 'the rule judge''s block of rule Node(package, path, start, kind) where Logic.in(kind, ["qti-file-href", "qti-file-href.card", "qti-resource-icon"]) in TextReference(package, path, start, kind) over the rows a write adds to Node';
 
-COMMENT ON FUNCTION "qti"."__judge_node_kind_in_text_reference_3j4p2wxich"() IS 'the rule judge''s block of rule Node(package, path, start, kind) where Logic.in(kind, ["qti-file-href", "qti-file-href.card", "qti-resource-icon"]) in TextReference(package, path, start, kind) over the rows a write removes from TextReference';
-
-COMMENT ON FUNCTION "qti"."__judge_node_governor_in_document_id_t72riq5vgr"() IS 'the rule judge''s block of rule Node(package, path, start, parent) where Logic.eq(ValueIdentity.at("identity", TextDomain.at("domain", governor)), "ID") in DocumentId(package, path, start, owner) over the rows a write removes from DocumentId';
-
 COMMENT ON FUNCTION "qti"."__judge_node_governor_in_document_id_2fc734h47u"() IS 'the rule judge''s block of rule Node(package, path, start, parent) where Logic.eq(ValueIdentity.at("identity", TextDomain.at("domain", governor)), "ID") in DocumentId(package, path, start, owner) over the rows a write adds to Node';
-
-COMMENT ON FUNCTION "qti"."__judge_node_kind_in_literal_e5lmjutrkq"() IS 'the rule judge''s block of rule Node(package, path, start, stringValue) where Logic.eq(kind, "qti-base-value") in Literal(package, path, start, text) over the rows a write removes from Literal';
 
 COMMENT ON FUNCTION "qti"."__judge_node_kind_in_literal_jrwqu4miuy"() IS 'the rule judge''s block of rule Node(package, path, start, stringValue) where Logic.eq(kind, "qti-base-value") in Literal(package, path, start, text) over the rows a write adds to Node';
 
@@ -9108,27 +8376,17 @@ COMMENT ON FUNCTION "qti"."__judge_numbered_reading_in_assembled_replaceable_iji
 
 COMMENT ON FUNCTION "qti"."__judge_open_attribute_kind_in_open_element_name_xw54mdoffj"() IS 'the rule judge''s block of rule OpenAttribute(package, path, start, elementNamespace) where Logic.in(kind, ["foreign-element", "no-namespace-element", "own-namespace-element"]) in OpenElementName(package, path, start, namespace) over the rows a write adds to OpenAttribute';
 
-COMMENT ON FUNCTION "qti"."__judge_open_attribute_kind_in_open_element_name_lryukbia3l"() IS 'the rule judge''s block of rule OpenAttribute(package, path, start, elementNamespace) where Logic.in(kind, ["foreign-element", "no-namespace-element", "own-namespace-element"]) in OpenElementName(package, path, start, namespace) over the rows a write removes from OpenElementName';
-
 COMMENT ON FUNCTION "qti"."__judge_open_name_node_in_open_element_type_fcsyhf2l5y"() IS 'the rule judge''s block of rule OpenNameNode(package, path, start) where Logic.not(Text.matches(expanded, HeldRootsUnder.at("names", parentKind))) and Logic.or(Logic.and(Logic.eq(Bits.disjoint(StrictlyHeld.row(parentKind), ["foreign-element"]), false), Logic.eq(kind, "foreign-element")), Logic.and(Logic.eq(Bits.disjoint(StrictlyHeld.row(parentKind), ["no-namespace-element"]), false), Logic.eq(kind, "no-namespace-element")), Logic.and(Logic.eq(Bits.disjoint(StrictlyHeld.row(parentKind), ["own-namespace-element"]), false), Logic.eq(kind, "own-namespace-element"))) in OpenElementType(package, path, start) over its units';
 
 COMMENT ON FUNCTION "qti"."__judge_packaged_template_default_in_item_ref_33osfbsdkp"() IS 'the rule judge''s block of rule PackagedTemplateDefault(package, path, ref) in ItemRefDocument(package, path, start) over its units';
 
-COMMENT ON FUNCTION "qti"."__judge_pci_module_form_element_in_attribute_od6262tvqk"() IS 'the rule judge''s block of rule PciModuleForm(package, path, start) where Logic.eq(element, false) in Attribute(package, path, start) where Logic.eq(kind, "qti-portable-custom-interaction") and Logic.eq(name, "module") over the rows a write removes from Attribute';
-
 COMMENT ON FUNCTION "qti"."__judge_pci_module_form_element_in_attribute_z7pl7tbygw"() IS 'the rule judge''s block of rule PciModuleForm(package, path, start) where Logic.eq(element, false) in Attribute(package, path, start) where Logic.eq(kind, "qti-portable-custom-interaction") and Logic.eq(name, "module") over the rows a write adds to PciModuleForm';
 
-COMMENT ON FUNCTION "qti"."__judge_pci_module_form_element_in_node_tcgihyv3xz"() IS 'the rule judge''s block of rule PciModuleForm(package, path, start) where Logic.eq(element, true) in Node(package, path, parent) where Logic.eq(kind, "qti-interaction-modules") and Logic.eq(parentKind, "qti-portable-custom-interaction") over the rows a write removes from Node';
-
 COMMENT ON FUNCTION "qti"."__judge_pci_module_form_element_in_node_6rhlpgac52"() IS 'the rule judge''s block of rule PciModuleForm(package, path, start) where Logic.eq(element, true) in Node(package, path, parent) where Logic.eq(kind, "qti-interaction-modules") and Logic.eq(parentKind, "qti-portable-custom-interaction") over the rows a write adds to PciModuleForm';
-
-COMMENT ON FUNCTION "qti"."__judge_pi_in_node_z6azvvbpxq"() IS 'the rule judge''s block of rule Pi(package, path, start) in Node(package, path, start) where Logic.eq(kind, "pi") over the rows a write removes from Node';
 
 COMMENT ON FUNCTION "qti"."__judge_pi_in_node_2p5xbgivdf"() IS 'the rule judge''s block of rule Pi(package, path, start) in Node(package, path, start) where Logic.eq(kind, "pi") over the rows a write adds to Pi';
 
 COMMENT ON FUNCTION "qti"."__judge_placed_binding_in_named_declaration_laa4jy7plq"() IS 'the rule judge''s block of rule PlacedBinding(package, assembly, identifier) in NamedDeclaration(package, path, identifier) where Logic.eq(declarationKind, "qti-response-declaration") over its units';
-
-COMMENT ON FUNCTION "qti"."__judge_placed_binding_in_instance_i4qehlkf52"() IS 'the rule judge''s block of rule PlacedBinding(package, assembly, instance, path) in Instance(package, assembly, start, document) where Logic.eq(assemblyKind, "qti-assessment-item") over the rows a write removes from Instance';
 
 COMMENT ON FUNCTION "qti"."__judge_placed_binding_in_instance_epjux4k27a"() IS 'the rule judge''s block of rule PlacedBinding(package, assembly, instance, path) in Instance(package, assembly, start, document) where Logic.eq(assemblyKind, "qti-assessment-item") over the rows a write adds to PlacedBinding';
 
@@ -9216,23 +8474,13 @@ COMMENT ON FUNCTION "qti"."__judge_record_set_value_in_attribute_pamcgaegai"() I
 
 COMMENT ON FUNCTION "qti"."__judge_record_set_value_in_attribute_syg2uc77ur"() IS 'the rule judge''s block of rule RecordSetValue(package, path, start) in Attribute(package, path, start) where Logic.eq(kind, "qti-value") and Logic.eq(name, "field-identifier") over its units';
 
-COMMENT ON FUNCTION "qti"."__judge_reference_kind_name_scope_in_item_ref_href_vf3ybnmgws"() IS 'the rule judge''s block of rule Reference(package, path, start) where Logic.eq(kind, "qti-assessment-item-ref") and Logic.eq(name, "href") and Logic.ne(scope, "external") in ItemRefHref(package, path, start) over the rows a write removes from ItemRefHref';
-
 COMMENT ON FUNCTION "qti"."__judge_reference_kind_name_scope_in_item_ref_href_db5wjzokoe"() IS 'the rule judge''s block of rule Reference(package, path, start) where Logic.eq(kind, "qti-assessment-item-ref") and Logic.eq(name, "href") and Logic.ne(scope, "external") in ItemRefHref(package, path, start) over the rows a write adds to Reference';
-
-COMMENT ON FUNCTION "qti"."__judge_reference_in_attribute_nvr4gqu7qw"() IS 'the rule judge''s block of rule Reference(package, path, start, name) in Attribute(package, path, start, name) where Logic.in(ReferenceAttribute.at("form", kind, name), ["module", "package", "uri"]) over the rows a write removes from Attribute';
 
 COMMENT ON FUNCTION "qti"."__judge_reference_in_attribute_tdu2bini5i"() IS 'the rule judge''s block of rule Reference(package, path, start, name) in Attribute(package, path, start, name) where Logic.in(ReferenceAttribute.at("form", kind, name), ["module", "package", "uri"]) over the rows a write adds to Reference';
 
 COMMENT ON FUNCTION "qti"."__judge_reference_scope_in_reference_path_xqbzw4ifdt"() IS 'the rule judge''s block of rule Reference(package, path, start, name, kind) where Logic.eq(scope, "entry") in ReferencePath(package, path, start, name, kind) over the rows a write adds to Reference';
 
-COMMENT ON FUNCTION "qti"."__judge_reference_scope_in_reference_path_jp74s2kug2"() IS 'the rule judge''s block of rule Reference(package, path, start, name, kind) where Logic.eq(scope, "entry") in ReferencePath(package, path, start, name, kind) over the rows a write removes from ReferencePath';
-
-COMMENT ON FUNCTION "qti"."__judge_reference_path_in_reference_3ezrqqsnlj"() IS 'the rule judge''s block of rule ReferencePath(package, path, start, name, kind) in Reference(package, path, start, name, kind) where Logic.eq(scope, "entry") over the rows a write removes from Reference';
-
 COMMENT ON FUNCTION "qti"."__judge_reference_path_in_reference_t472wjwnof"() IS 'the rule judge''s block of rule ReferencePath(package, path, start, name, kind) in Reference(package, path, start, name, kind) where Logic.eq(scope, "entry") over the rows a write adds to ReferencePath';
-
-COMMENT ON FUNCTION "qti"."__judge_reference_path_kind_in_document_dxcifqjxh7"() IS 'the rule judge''s block of rule ReferencePath(package, target) where Logic.eq(kind, "qti-assessment-stimulus-ref") in Document(package, path) where Logic.eq(rootKind, "qti-assessment-stimulus") over the rows a write removes from Document';
 
 COMMENT ON FUNCTION "qti"."__judge_reference_path_kind_in_document_3ofg4tjcaf"() IS 'the rule judge''s block of rule ReferencePath(package, target) where Logic.eq(kind, "qti-assessment-stimulus-ref") in Document(package, path) where Logic.eq(rootKind, "qti-assessment-stimulus") over the rows a write adds to ReferencePath';
 
@@ -9244,11 +8492,7 @@ COMMENT ON FUNCTION "qti"."__judge_resolved_branch_rule_in_forward_branch_rule_b
 
 COMMENT ON FUNCTION "qti"."__judge_resource_document_in_typed_path_imht7jyi3v"() IS 'the rule judge''s block of rule ResourceDocument(package, path, type) in TypedPath(package, target, type) over its units';
 
-COMMENT ON FUNCTION "qti"."__judge_resource_href_in_attribute_5xliax2lru"() IS 'the rule judge''s block of rule ResourceHref(package, path, start) in Attribute(package, path, start) where Logic.eq(kind, "cp:resource") and Logic.eq(name, "href") and Logic.eq(path, "imsmanifest.xml") over the rows a write removes from Attribute';
-
 COMMENT ON FUNCTION "qti"."__judge_resource_href_in_attribute_v6mjq6no6g"() IS 'the rule judge''s block of rule ResourceHref(package, path, start) in Attribute(package, path, start) where Logic.eq(kind, "cp:resource") and Logic.eq(name, "href") and Logic.eq(path, "imsmanifest.xml") over the rows a write adds to ResourceHref';
-
-COMMENT ON FUNCTION "qti"."__judge_resource_href_in_node_n6af4twa63"() IS 'the rule judge''s block of rule ResourceHref(package, path, start) in Node(package, path, start) where Logic.eq(kind, "cp:resource") over the rows a write removes from Node';
 
 COMMENT ON FUNCTION "qti"."__judge_resource_href_in_node_bzqub2kh3v"() IS 'the rule judge''s block of rule ResourceHref(package, path, start) in Node(package, path, start) where Logic.eq(kind, "cp:resource") over the rows a write adds to ResourceHref';
 
@@ -9256,19 +8500,11 @@ COMMENT ON FUNCTION "qti"."__judge_resource_href_in_resource_file_document_qn7rs
 
 COMMENT ON FUNCTION "qti"."__judge_resource_href_scope_in_resource_href_path_5a2ic5xgkp"() IS 'the rule judge''s block of rule ResourceHref(package, path, start) where Logic.eq(scope, "entry") in ResourceHrefPath(package, path, start) over the rows a write adds to ResourceHref';
 
-COMMENT ON FUNCTION "qti"."__judge_resource_href_scope_in_resource_href_path_zfrtbtb2cj"() IS 'the rule judge''s block of rule ResourceHref(package, path, start) where Logic.eq(scope, "entry") in ResourceHrefPath(package, path, start) over the rows a write removes from ResourceHrefPath';
-
 COMMENT ON FUNCTION "qti"."__judge_resource_href_scope_in_resource_href_outside_2banlt6fza"() IS 'the rule judge''s block of rule ResourceHref(package, path, start) where Logic.eq(scope, "external") in ResourceHrefOutside(package, path, start) over the rows a write adds to ResourceHref';
-
-COMMENT ON FUNCTION "qti"."__judge_resource_href_scope_in_resource_href_outside_ym3n2dgrny"() IS 'the rule judge''s block of rule ResourceHref(package, path, start) where Logic.eq(scope, "external") in ResourceHrefOutside(package, path, start) over the rows a write removes from ResourceHrefOutside';
-
-COMMENT ON FUNCTION "qti"."__judge_resource_href_outside_in_resource_href_njkg7tduy3"() IS 'the rule judge''s block of rule ResourceHrefOutside(package, path, start) in ResourceHref(package, path, start) where Logic.eq(scope, "external") over the rows a write removes from ResourceHref';
 
 COMMENT ON FUNCTION "qti"."__judge_resource_href_outside_in_resource_href_rxgozvdgsd"() IS 'the rule judge''s block of rule ResourceHrefOutside(package, path, start) in ResourceHref(package, path, start) where Logic.eq(scope, "external") over the rows a write adds to ResourceHrefOutside';
 
 COMMENT ON FUNCTION "qti"."__judge_resource_href_outside_in_resource_file_wgdhp7fj7t"() IS 'the rule judge''s block of rule ResourceHrefOutside(package, path, start, targetDigest) in ResourceFileOutside(package, path, resource, targetDigest) over its units';
-
-COMMENT ON FUNCTION "qti"."__judge_resource_href_path_in_resource_href_lqtit4z4j2"() IS 'the rule judge''s block of rule ResourceHrefPath(package, path, start) in ResourceHref(package, path, start) where Logic.eq(scope, "entry") over the rows a write removes from ResourceHref';
 
 COMMENT ON FUNCTION "qti"."__judge_resource_href_path_in_resource_href_gue657k2ny"() IS 'the rule judge''s block of rule ResourceHrefPath(package, path, start) in ResourceHref(package, path, start) where Logic.eq(scope, "entry") over the rows a write adds to ResourceHrefPath';
 
@@ -9284,25 +8520,17 @@ COMMENT ON FUNCTION "qti"."__judge_scope_node_in_math_align_group_37gc2we3rj"() 
 
 COMMENT ON FUNCTION "qti"."__judge_selection_without_replacement_in_bounded_rq3pwixcla"() IS 'the rule judge''s block of rule SelectionWithoutReplacement(package, path, section) in BoundedSelection(package, path, section) over its units';
 
-COMMENT ON FUNCTION "qti"."__judge_share_fragment_assembled_in_assembled_myf3dn7vdb"() IS 'the rule judge''s block of rule ShareFragment(package, path, placements) where Logic.eq(assembled, true) in AssembledDocument(package, path, instances) over the rows a write removes from AssembledDocument';
-
 COMMENT ON FUNCTION "qti"."__judge_share_fragment_assembled_in_assembled_vbgxkigxwi"() IS 'the rule judge''s block of rule ShareFragment(package, path, placements) where Logic.eq(assembled, true) in AssembledDocument(package, path, instances) over the rows a write adds to ShareFragment';
 
 COMMENT ON FUNCTION "qti"."__judge_share_fragment_in_share_source_pz2yiw3tyu"() IS 'the rule judge''s block of rule ShareFragment(package, path, start) in ShareSource(package, path, start) over its units';
 
 COMMENT ON FUNCTION "qti"."__judge_share_fragment_assembled_in_share_target_tiszl67tly"() IS 'the rule judge''s block of rule ShareFragment(package, path, start, idDigest) where Logic.eq(assembled, false) in ShareTarget(package, path, start, idDigest) over the rows a write adds to ShareFragment';
 
-COMMENT ON FUNCTION "qti"."__judge_share_fragment_assembled_in_share_target_ngqlvr64ut"() IS 'the rule judge''s block of rule ShareFragment(package, path, start, idDigest) where Logic.eq(assembled, false) in ShareTarget(package, path, start, idDigest) over the rows a write removes from ShareTarget';
-
 COMMENT ON FUNCTION "qti"."__judge_share_source_in_share_fragment_fmvo4kaezi"() IS 'the rule judge''s block of rule ShareSource(package, path, start) in ShareFragment(package, path, start) over its units';
 
 COMMENT ON FUNCTION "qti"."__judge_share_target_in_id_binding_66fspiqbgo"() IS 'the rule judge''s block of rule ShareTarget(package, path, idDigest, targetStart) in IdBinding(package, path, idDigest, owner) over its units';
 
-COMMENT ON FUNCTION "qti"."__judge_share_target_in_share_fragment_k632fooma6"() IS 'the rule judge''s block of rule ShareTarget(package, path, start, id) in ShareFragment(package, path, start, id) where Logic.eq(assembled, false) over the rows a write removes from ShareFragment';
-
 COMMENT ON FUNCTION "qti"."__judge_share_target_in_share_fragment_3jzk2seq2h"() IS 'the rule judge''s block of rule ShareTarget(package, path, start, id) in ShareFragment(package, path, start, id) where Logic.eq(assembled, false) over the rows a write adds to ShareTarget';
-
-COMMENT ON FUNCTION "qti"."__judge_site_external_in_reference_nz47ettjyg"() IS 'the rule judge''s block of rule Site(package, path, start) where Logic.eq(external, true) in Reference(package, path, start) where Logic.eq(name, "href") and Logic.eq(scope, "external") over the rows a write removes from Reference';
 
 COMMENT ON FUNCTION "qti"."__judge_site_external_in_reference_f7wnqweo4s"() IS 'the rule judge''s block of rule Site(package, path, start) where Logic.eq(external, true) in Reference(package, path, start) where Logic.eq(name, "href") and Logic.eq(scope, "external") over the rows a write adds to Site';
 
@@ -9310,35 +8538,19 @@ COMMENT ON FUNCTION "qti"."__judge_site_in_read_include_edxuzxblcr"() IS 'the ru
 
 COMMENT ON FUNCTION "qti"."__judge_site_external_kind_in_site_path_k35b4pbcbn"() IS 'the rule judge''s block of rule Site(package, path, start, kind) where Logic.eq(external, false) and Logic.eq(kind, "qti-assessment-section-ref") in SitePath(package, path, start, kind) over the rows a write adds to Site';
 
-COMMENT ON FUNCTION "qti"."__judge_site_external_kind_in_site_path_haxaeun2ju"() IS 'the rule judge''s block of rule Site(package, path, start, kind) where Logic.eq(external, false) and Logic.eq(kind, "qti-assessment-section-ref") in SitePath(package, path, start, kind) over the rows a write removes from SitePath';
-
 COMMENT ON FUNCTION "qti"."__judge_site_external_kind_in_site_path_bszep42hpg"() IS 'the rule judge''s block of rule Site(package, path, start, kind) where Logic.eq(external, false) and Logic.eq(kind, "xi:include") in SitePath(package, path, start, kind) over the rows a write adds to Site';
-
-COMMENT ON FUNCTION "qti"."__judge_site_external_kind_in_site_path_fpo3qnyrxd"() IS 'the rule judge''s block of rule Site(package, path, start, kind) where Logic.eq(external, false) and Logic.eq(kind, "xi:include") in SitePath(package, path, start, kind) over the rows a write removes from SitePath';
 
 COMMENT ON FUNCTION "qti"."__judge_site_path_entry_kind_in_site_target_j6s7emnkmr"() IS 'the rule judge''s block of rule SitePath(package, path, start) where Logic.eq(entry, true) and Logic.eq(kind, "qti-assessment-section-ref") in SiteTarget(package, path, start) over the rows a write adds to SitePath';
 
-COMMENT ON FUNCTION "qti"."__judge_site_path_entry_kind_in_site_target_s3vyrx6jae"() IS 'the rule judge''s block of rule SitePath(package, path, start) where Logic.eq(entry, true) and Logic.eq(kind, "qti-assessment-section-ref") in SiteTarget(package, path, start) over the rows a write removes from SiteTarget';
-
-COMMENT ON FUNCTION "qti"."__judge_site_path_in_reference_path_tkta3m2bqp"() IS 'the rule judge''s block of rule SitePath(package, path, start, target) in ReferencePath(package, path, start, target) where Logic.eq(name, "href") over the rows a write removes from ReferencePath';
-
 COMMENT ON FUNCTION "qti"."__judge_site_path_in_reference_path_zm5zuh5osc"() IS 'the rule judge''s block of rule SitePath(package, path, start, target) in ReferencePath(package, path, start, target) where Logic.eq(name, "href") over the rows a write adds to SitePath';
 
-COMMENT ON FUNCTION "qti"."__judge_site_path_entry_in_entry_zb72qyoxxe"() IS 'the rule judge''s block of rule SitePath(package, target) where Logic.eq(entry, true) in Entry(package, path) over the rows a write removes from Entry';
-
 COMMENT ON FUNCTION "qti"."__judge_site_path_entry_in_entry_cyx4opydyq"() IS 'the rule judge''s block of rule SitePath(package, target) where Logic.eq(entry, true) in Entry(package, path) over the rows a write adds to SitePath';
-
-COMMENT ON FUNCTION "qti"."__judge_site_target_kind_in_inclusion_2ubiapt3wt"() IS 'the rule judge''s block of rule SiteTarget(package, path, start) where Logic.eq(kind, "xi:include") in Inclusion(package, path, start) over the rows a write removes from Inclusion';
 
 COMMENT ON FUNCTION "qti"."__judge_site_target_kind_in_inclusion_grsvyxbmzk"() IS 'the rule judge''s block of rule SiteTarget(package, path, start) where Logic.eq(kind, "xi:include") in Inclusion(package, path, start) over the rows a write adds to SiteTarget';
 
 COMMENT ON FUNCTION "qti"."__judge_sole_reading_in_placed_variable_ref_inw76664fp"() IS 'the rule judge''s block of rule SoleReading(package, assembly, instance, path, start, attribute) in PlacedVariableRef(package, assembly, instance, path, start, attribute) where Logic.eq(resolution, "read") over its units';
 
-COMMENT ON FUNCTION "qti"."__judge_srcset_in_attribute_6oem3jmqro"() IS 'the rule judge''s block of rule Srcset(package, path, start) in Attribute(package, path, start) where Logic.eq(kind, "source") and Logic.eq(name, "srcset") over the rows a write removes from Attribute';
-
 COMMENT ON FUNCTION "qti"."__judge_srcset_in_attribute_tnmle4lok5"() IS 'the rule judge''s block of rule Srcset(package, path, start) in Attribute(package, path, start) where Logic.eq(kind, "source") and Logic.eq(name, "srcset") over the rows a write adds to Srcset';
-
-COMMENT ON FUNCTION "qti"."__judge_srcset_candidate_scope_in_candidate_path_t5ehszemhe"() IS 'the rule judge''s block of rule SrcsetCandidate(package, path, start, at) where Logic.eq(scope, "entry") in CandidatePath(package, path, start, at) over the rows a write removes from CandidatePath';
 
 COMMENT ON FUNCTION "qti"."__judge_srcset_candidate_scope_in_candidate_path_6blf5yyxfp"() IS 'the rule judge''s block of rule SrcsetCandidate(package, path, start, at) where Logic.eq(scope, "entry") in CandidatePath(package, path, start, at) over the rows a write adds to SrcsetCandidate';
 
@@ -9347,8 +8559,6 @@ COMMENT ON FUNCTION "qti"."__judge_ssml_scope_node_in_ssml_scope_mk4lvybzot"() I
 COMMENT ON FUNCTION "qti"."__judge_ssml_value_in_ssml_value_swhdtslqux"() IS 'the rule judge''s block of rule SsmlValue(package, path, fragment, valueDigest) where Logic.eq(kind, "ssml:lookup") in SsmlValue(package, path, fragment, valueDigest) where Logic.eq(kind, "ssml:lexicon") over its units';
 
 COMMENT ON FUNCTION "qti"."__judge_ssml_value_in_trimmed_mark_cvhak5ppld"() IS 'the rule judge''s block of rule SsmlValue(package, path, start, valueDigest) where Logic.eq(kind, "ssml:speak") in TrimmedMark(package, path, fragment, valueDigest) over its units';
-
-COMMENT ON FUNCTION "qti"."__judge_stimulus_ref_in_node_poqx5ecim2"() IS 'the rule judge''s block of rule StimulusRef(package, path, start) in Node(package, path, start) where Logic.eq(kind, "qti-assessment-stimulus-ref") over the rows a write removes from Node';
 
 COMMENT ON FUNCTION "qti"."__judge_stimulus_ref_in_node_jsez6mfieg"() IS 'the rule judge''s block of rule StimulusRef(package, path, start) in Node(package, path, start) where Logic.eq(kind, "qti-assessment-stimulus-ref") over the rows a write adds to StimulusRef';
 
@@ -9370,15 +8580,9 @@ COMMENT ON FUNCTION "qti"."__judge_template_processing_in_named_declaration_rm7f
 
 COMMENT ON FUNCTION "qti"."__judge_template_ref_in_referable_name_ukivozws2i"() IS 'the rule judge''s block of rule TemplateRef(package, path, identifier, kind, attribute) where Logic.or(Logic.not(Logic.in(identifier, ["QTI_CONTEXT", "completionStatus", "duration", "numAttempts"])), Logic.ne(assemblyKind, "qti-assessment-item")) and Logic.or(Logic.not(Logic.in(identifier, ["QTI_CONTEXT", "completionStatus", "duration", "numAttempts"])), Logic.ne(assemblyKind, "qti-response-processing")) and Logic.or(Logic.not(Logic.in(identifier, ["QTI_CONTEXT", "duration"])), Logic.ne(assemblyKind, "qti-assessment-section")) and Logic.or(Logic.not(Logic.in(identifier, ["QTI_CONTEXT", "duration"])), Logic.ne(assemblyKind, "qti-assessment-test")) in ReferableName(package, path, identifier, kind, attribute) over its units';
 
-COMMENT ON FUNCTION "qti"."__judge_text_reference_in_node_75qxuaxcuf"() IS 'the rule judge''s block of rule TextReference(package, path, start) in Node(package, path, start) where Logic.in(kind, ["qti-file-href", "qti-file-href.card", "qti-resource-icon"]) over the rows a write removes from Node';
-
 COMMENT ON FUNCTION "qti"."__judge_text_reference_in_node_evtdxodxzr"() IS 'the rule judge''s block of rule TextReference(package, path, start) in Node(package, path, start) where Logic.in(kind, ["qti-file-href", "qti-file-href.card", "qti-resource-icon"]) over the rows a write adds to TextReference';
 
 COMMENT ON FUNCTION "qti"."__judge_text_reference_scope_in_text_reference_path_7xyy2odgom"() IS 'the rule judge''s block of rule TextReference(package, path, start, kind) where Logic.eq(scope, "entry") in TextReferencePath(package, path, start, kind) over the rows a write adds to TextReference';
-
-COMMENT ON FUNCTION "qti"."__judge_text_reference_scope_in_text_reference_path_g3kb45f2uz"() IS 'the rule judge''s block of rule TextReference(package, path, start, kind) where Logic.eq(scope, "entry") in TextReferencePath(package, path, start, kind) over the rows a write removes from TextReferencePath';
-
-COMMENT ON FUNCTION "qti"."__judge_text_reference_path_in_text_reference_6iyxmkief6"() IS 'the rule judge''s block of rule TextReferencePath(package, path, start, kind) in TextReference(package, path, start, kind) where Logic.eq(scope, "entry") over the rows a write removes from TextReference';
 
 COMMENT ON FUNCTION "qti"."__judge_text_reference_path_in_text_reference_7k7swwgynq"() IS 'the rule judge''s block of rule TextReferencePath(package, path, start, kind) in TextReference(package, path, start, kind) where Logic.eq(scope, "entry") over the rows a write adds to TextReferencePath';
 
@@ -9400,13 +8604,11 @@ COMMENT ON FUNCTION "qti"."__judge_arity_floor_doglpvgcmf"("pg_catalog"."text"[]
 
 COMMENT ON FUNCTION "qti"."__judge_assembled_document_wbfwcw2fm5"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of AssembledDocument and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_assembled_document_4u6x2mwpnm"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of AssembledDocument and the relations its rules join it to';
-
-COMMENT ON FUNCTION "qti"."__judge_attribute_qfkkpiaafv"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Attribute and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_attribute_jh766dh3t7"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Attribute and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_binding_base_type_node_yswlvmwl7v"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of BindingBaseTypeNode and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_binding_cardinality_node_tnsdkagbw3"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of BindingCardinalityNode and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_binding_cardinality_node_u42s242ctb"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of BindingCardinalityNode and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_binding_name_gemsksmiq7"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of BindingName and the relations its rules join it to';
 
@@ -9416,19 +8618,17 @@ COMMENT ON FUNCTION "qti"."__judge_branch_resolution_yavob32y2p"("pg_catalog"."t
 
 COMMENT ON FUNCTION "qti"."__judge_candidate_path_6psahny56j"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of CandidatePath and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_candidate_path_am2d75nch3"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of CandidatePath and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_catalog_scope_node_jrj7uivkdg"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of CatalogScopeNode and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_catalog_scope_node_itreeodnp3"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of CatalogScopeNode and the relations its rules join it to';
-
-COMMENT ON FUNCTION "qti"."__judge_cell_child_hwjes4amiu"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of CellChild and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_cell_child_renyvhkwtj"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of CellChild and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_cell_leaf_poszuxeivg"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of CellLeaf and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_cell_token_adblwyjgte"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of CellToken and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_choice_nisbwvsh7r"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Choice and the relations its rules join it to';
-
 COMMENT ON FUNCTION "qti"."__judge_choice_interaction_ekipa4f6m5"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ChoiceInteraction and the relations its rules join it to';
+
+COMMENT ON FUNCTION "qti"."__judge_choice_node_2lf6ffzbik"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ChoiceNode and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_choice_or_hottext_b3eowo5l2w"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ChoiceOrHottext and the relations its rules join it to';
 
@@ -9436,17 +8636,15 @@ COMMENT ON FUNCTION "qti"."__judge_cn_count_23pwwxcmqm"("pg_catalog"."text"[]) I
 
 COMMENT ON FUNCTION "qti"."__judge_comment_trfw3pfsui"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Comment and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_comment_buwejyelbw"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Comment and the relations its rules join it to';
-
 COMMENT ON FUNCTION "qti"."__judge_context_ref_kvj4qxtn7r"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ContextRef and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_count_bound_k4vtjktwzp"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of CountBound and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_count_bound_node_6yvlg4qf6g"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of CountBoundNode and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_count_bound_node_3adqtz6bft"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of CountBoundNode and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_data_ssml_6gszispnmq"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of DataSsml and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_data_ssml_nwrnj3vksd"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of DataSsml and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_declaration_cardinality_bgsuky6ros"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of DeclarationCardinality and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_dependency_zpk2eyiyar"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Dependency and the relations its rules join it to';
 
@@ -9454,61 +8652,39 @@ COMMENT ON FUNCTION "qti"."__judge_described_assembled_lang_j5slplntad"("pg_cata
 
 COMMENT ON FUNCTION "qti"."__judge_doctype_o3ckpdftex"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Doctype and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_doctype_hrsgiwq7zp"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Doctype and the relations its rules join it to';
-
 COMMENT ON FUNCTION "qti"."__judge_document_aoqbnnlpfd"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Document and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_document_id_4v56yc32at"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of DocumentId and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_document_id_mqevfolpk6"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of DocumentId and the relations its rules join it to';
-
-COMMENT ON FUNCTION "qti"."__judge_element_type_clxdpe7f4u"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ElementType and the relations its rules join it to';
-
 COMMENT ON FUNCTION "qti"."__judge_entry_ymyafdvyai"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Entry and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_entry_o6nexgoa6n"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Entry and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_expression_attribute_ndw4r7d6qj"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ExpressionAttribute and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_expression_attribute_3epdtgybeb"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ExpressionAttribute and the relations its rules join it to';
-
-COMMENT ON FUNCTION "qti"."__judge_expression_node_ncu3jivjfv"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ExpressionNode and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_expression_node_jjtizno3ud"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ExpressionNode and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_file_bfqdpdagia"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of File and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_file_udvvld4wnt"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of File and the relations its rules join it to';
-
 COMMENT ON FUNCTION "qti"."__judge_file_outside_r27ookop5f"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of FileOutside and the relations its rules join it to';
-
-COMMENT ON FUNCTION "qti"."__judge_file_outside_im2xnrrlhf"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of FileOutside and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_file_path_m55e3dz3zb"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of FilePath and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_file_path_dvhilkh4a4"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of FilePath and the relations its rules join it to';
-
 COMMENT ON FUNCTION "qti"."__judge_forbidden_resource_type_2w77wpkp74"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ForbiddenResourceType and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_fragment_scope_rahqr2afgn"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of FragmentScope and the relations its rules join it to';
-
-COMMENT ON FUNCTION "qti"."__judge_head_document_bohq7tghv7"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of HeadDocument and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_head_document_pd7dtu5em6"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of HeadDocument and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_head_qualifier_pair_p6m2gdjuy4"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of HeadQualifierPair and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_hottext_hr3z5kcep4"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Hottext and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_hottext_3lpxcd4bpp"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Hottext and the relations its rules join it to';
-
-COMMENT ON FUNCTION "qti"."__judge_hottext_node_sne3nju2xt"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of HottextNode and the relations its rules join it to';
-
-COMMENT ON FUNCTION "qti"."__judge_identity_text_edtg3qnnen"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of IdentityText and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_hottext_node_xyp6t6gods"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of HottextNode and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_idref_target_iijd7tvsfu"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of IdrefTarget and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_inclusion_g7lfw4jzbs"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Inclusion and the relations its rules join it to';
-
 COMMENT ON FUNCTION "qti"."__judge_instance_nwwgm5wifg"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Instance and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_interaction_ypu6gvtis5"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Interaction and the relations its rules join it to';
-
 COMMENT ON FUNCTION "qti"."__judge_interaction_attribute_27fplodbsi"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of InteractionAttribute and the relations its rules join it to';
+
+COMMENT ON FUNCTION "qti"."__judge_interaction_node_6sro72uwqg"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of InteractionNode and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_interpolated_lookup_5h3364dzyg"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of InterpolatedLookup and the relations its rules join it to';
 
@@ -9516,17 +8692,13 @@ COMMENT ON FUNCTION "qti"."__judge_item_ref_document_diazbr6kr7"("pg_catalog"."t
 
 COMMENT ON FUNCTION "qti"."__judge_item_ref_href_y6vu5zglaw"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ItemRefHref and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_item_ref_href_5owozw4p3b"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ItemRefHref and the relations its rules join it to';
-
-COMMENT ON FUNCTION "qti"."__judge_item_ref_target_qfpxsre3oh"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ItemRefTarget and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_item_ref_target_szrk7g5hz3"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ItemRefTarget and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_judged_placed_idref_s63g2ivjh7"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of JudgedPlacedIdref and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_label_use_ptej2oklny"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of LabelUse and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_label_use_cfjrl77akc"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of LabelUse and the relations its rules join it to';
-
-COMMENT ON FUNCTION "qti"."__judge_least_count_node_plvwlydgx4"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of LeastCountNode and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_least_count_node_76jndbvxfz"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of LeastCountNode and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_least_one_apply_zvivkyf65i"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of LeastOneApply and the relations its rules join it to';
 
@@ -9546,15 +8718,13 @@ COMMENT ON FUNCTION "qti"."__judge_math_align_scope_keb27yav7a"("pg_catalog"."te
 
 COMMENT ON FUNCTION "qti"."__judge_math_cell_oojoofvdxq"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of MathCell and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_math_cell_az6gobqb6e"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of MathCell and the relations its rules join it to';
-
 COMMENT ON FUNCTION "qti"."__judge_math_cn_ru54qeahfo"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of MathCn and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_math_rank_node_cqoxpqbsfy"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of MathRankNode and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_math_rank_node_j7e47vmx7v"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of MathRankNode and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_media_k7nuqbh2qv"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Media and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_media_y34gnxkhjp"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Media and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_most_count_node_wmpstjdxze"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of MostCountNode and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_named_m6wfz42dmz"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Named and the relations its rules join it to';
 
@@ -9562,39 +8732,37 @@ COMMENT ON FUNCTION "qti"."__judge_named_item_ref_bhqjfbtax2"("pg_catalog"."text
 
 COMMENT ON FUNCTION "qti"."__judge_node_hbjvmcsmt4"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Node and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_node_7tgwfualgh"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Node and the relations its rules join it to';
-
 COMMENT ON FUNCTION "qti"."__judge_open_attribute_gzw76ltxgv"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of OpenAttribute and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_open_element_name_rwryoianel"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of OpenElementName and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_open_name_node_udwicqu2lx"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of OpenNameNode and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_open_name_node_7fogxkti5b"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of OpenNameNode and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_packaged_template_default_ay2v64wia3"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of PackagedTemplateDefault and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_pci_module_form_756anblqje"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of PciModuleForm and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_pci_module_form_pgh72d3ug6"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of PciModuleForm and the relations its rules join it to';
-
 COMMENT ON FUNCTION "qti"."__judge_pi_rfv5w2guki"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Pi and the relations its rules join it to';
-
-COMMENT ON FUNCTION "qti"."__judge_pi_ztggxw3qd5"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Pi and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_placed_binding_base_type_node_x5rssnghfx"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of PlacedBindingBaseTypeNode and the relations its rules join it to';
 
+COMMENT ON FUNCTION "qti"."__judge_placed_binding_cardinality_node_alj2qsoxfi"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of PlacedBindingCardinalityNode and the relations its rules join it to';
+
 COMMENT ON FUNCTION "qti"."__judge_placed_expression_w47ivsfs6d"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of PlacedExpression and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_placed_expression_node_a6rfrz2k4i"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of PlacedExpressionNode and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_placed_expression_node_wwq7xe33m5"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of PlacedExpressionNode and the relations its rules join it to';
+
+COMMENT ON FUNCTION "qti"."__judge_placed_expression_site_v7izl5d4qy"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of PlacedExpressionSite and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_placed_filter_xhcj2xtxkz"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of PlacedFilter and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_placed_id_c2uufkxhrw"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of PlacedId and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_placed_include_path_gwliciq7zk"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of PlacedIncludePath and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_placed_include_path_qzqzn2w44v"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of PlacedIncludePath and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_placed_math_rank_node_m5o3znky3g"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of PlacedMathRankNode and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_placed_math_rank_node_j2hyfds5mk"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of PlacedMathRankNode and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_placed_reference_a5y4cmlg5q"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of PlacedReference and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_placed_reference_site_a3ra2nbbbr"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of PlacedReferenceSite and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_placed_reference_site_cydli65yx4"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of PlacedReferenceSite and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_placed_test_reference_f5c3ltqwhl"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of PlacedTestReference and the relations its rules join it to';
 
@@ -9606,19 +8774,19 @@ COMMENT ON FUNCTION "qti"."__judge_prefixed_declaration_jtga56khjq"("pg_catalog"
 
 COMMENT ON FUNCTION "qti"."__judge_prefixed_map_response_nzjazuh6uy"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of PrefixedMapResponse and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_read_include_peugdeuyv2"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ReadInclude and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_processing_node_5pclqyveys"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ProcessingNode and the relations its rules join it to';
+
+COMMENT ON FUNCTION "qti"."__judge_read_include_n2x75z6i24"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ReadInclude and the relations its rules join it to';
+
+COMMENT ON FUNCTION "qti"."__judge_record_set_value_fx3qpgr2rs"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of RecordSetValue and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_reference_wtp64ukddl"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Reference and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_reference_xh3cst2bxr"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Reference and the relations its rules join it to';
-
 COMMENT ON FUNCTION "qti"."__judge_reference_path_as2fb3dzko"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ReferencePath and the relations its rules join it to';
-
-COMMENT ON FUNCTION "qti"."__judge_reference_path_dxjtp25zsb"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ReferencePath and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_required_parts_fvfdsrd5kg"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of RequiredParts and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_required_ssml_property_bfx4ktqtdw"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of RequiredSsmlProperty and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_required_ssml_property_uk72cjpqub"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of RequiredSsmlProperty and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_resolved_branch_rule_j7aijwhukg"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ResolvedBranchRule and the relations its rules join it to';
 
@@ -9626,67 +8794,55 @@ COMMENT ON FUNCTION "qti"."__judge_resource_document_zf6habkcok"("pg_catalog"."t
 
 COMMENT ON FUNCTION "qti"."__judge_resource_href_2m6u3hqhgn"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ResourceHref and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_resource_href_lwllourm5u"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ResourceHref and the relations its rules join it to';
-
 COMMENT ON FUNCTION "qti"."__judge_resource_href_outside_rtaogt5ypt"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ResourceHrefOutside and the relations its rules join it to';
-
-COMMENT ON FUNCTION "qti"."__judge_resource_href_outside_puyn3bghgt"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ResourceHrefOutside and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_resource_href_path_px2wcnlwgo"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ResourceHrefPath and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_resource_href_path_3ysbpwt6re"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ResourceHrefPath and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_scope_node_knlfgaxw75"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ScopeNode and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_selection_without_replacement_kjkyty3nt6"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of SelectionWithoutReplacement and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_share_fragment_cjnsf4ql3r"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ShareFragment and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_share_source_chl5wun7am"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ShareSource and the relations its rules join it to';
-
-COMMENT ON FUNCTION "qti"."__judge_share_target_bm5dyz6buk"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ShareTarget and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_share_source_2snkw2mjmg"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of ShareSource and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_site_ect3rb7jjf"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Site and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_site_path_3fr7p6njvc"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of SitePath and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_site_path_g7o4ekld2u"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of SitePath and the relations its rules join it to';
-
 COMMENT ON FUNCTION "qti"."__judge_site_target_swlyegyfiw"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of SiteTarget and the relations its rules join it to';
+
+COMMENT ON FUNCTION "qti"."__judge_sole_reading_24eoiu66s3"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of SoleReading and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_srcset_lh5i4axxmr"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Srcset and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_srcset_xykb3yckmz"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of Srcset and the relations its rules join it to';
-
 COMMENT ON FUNCTION "qti"."__judge_srcset_candidate_lsg5oflsio"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of SrcsetCandidate and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_srcset_candidate_5kuns5ivoz"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of SrcsetCandidate and the relations its rules join it to';
-
-COMMENT ON FUNCTION "qti"."__judge_ssml_scope_node_wtm4tc2m3c"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of SsmlScopeNode and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_ssml_scope_node_4zp3ngefyw"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of SsmlScopeNode and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_ssml_value_w5mfmrpgnk"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of SsmlValue and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_stimulus_ref_v26y2brjed"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of StimulusRef and the relations its rules join it to';
-
-COMMENT ON FUNCTION "qti"."__judge_structure_naming_7gobiqocta"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of StructureNaming and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_structure_naming_eayiuzolt3"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of StructureNaming and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_text_reference_ecxb2bxncg"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of TextReference and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_text_reference_ayzonoljhk"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of TextReference and the relations its rules join it to';
-
 COMMENT ON FUNCTION "qti"."__judge_text_reference_path_ajucpwxch4"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of TextReferencePath and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_text_reference_path_irf73jwdgt"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of TextReferencePath and the relations its rules join it to';
-
-COMMENT ON FUNCTION "qti"."__judge_typed_path_yj4ni6l5bz"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of TypedPath and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_typed_path_ko6pos24zj"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of TypedPath and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_unassembled_reference_j5e6et2uwd"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of UnassembledReference and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_untargeted_item_ref_lq6zxgvfuf"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of UntargetedItemRef and the relations its rules join it to';
 
+COMMENT ON FUNCTION "qti"."__judge_variable_ref_node_tbsrjmeods"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of VariableRefNode and the relations its rules join it to';
+
+COMMENT ON FUNCTION "qti"."__judge_weighted_variable_65ochjrubk"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of WeightedVariable and the relations its rules join it to';
+
 COMMENT ON FUNCTION "qti"."__judge_canonical_0_d_338_b_8_d_2_c_7_ac_639_ao7k7snqg2"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of __canonical_0d338b8d2c7ac639 and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_canonical_0_ebd_584_e_674_b_84_d_8_thhtw6f2ry"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of __canonical_0ebd584e674b84d8 and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_2_e_69_ca_47_a_61_a_4072_l65scmolbf"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of __canonical_2e69ca47a61a4072 and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_canonical_2_e_69_ca_47_a_61_a_4072_aune6yiqhm"("pg_catalog"."text"[]) IS 'the rule judge of the deltas of __canonical_2e69ca47a61a4072 and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__sealed_assembled_document_5vm3i7wjyg"() IS 'seal guard of AssembledDocument under unit Package';
 
@@ -9920,11 +9076,11 @@ COMMENT ON FUNCTION "qti"."__upkeep_assembled_catalog_adoubyawsw"() IS 'the rule
 
 COMMENT ON FUNCTION "qti"."__upkeep_assembled_id_bb3fnz3p5y"() IS 'the rule judge''s upkeep of stored relation AssembledId';
 
-COMMENT ON FUNCTION "qti"."__judge_placed_id_ky776nukxg"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of PlacedId and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_placed_id_gyamfulhyf"("pg_catalog"."text"[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of PlacedId and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_assembled_name_3cvebcmo6y"() IS 'the rule judge''s upkeep of stored relation AssembledName';
 
-COMMENT ON FUNCTION "qti"."__judge_anchored_name_rtjmpe3utq"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of AnchoredName and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_anchored_name_fmmqbyumm4"("pg_catalog"."text"[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of AnchoredName and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_assembled_replaceable_idwbt54nin"() IS 'the rule judge''s upkeep of stored relation AssembledReplaceable';
 
@@ -9942,7 +9098,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_bound_range_abumo445es"() IS 'the rule judge
 
 COMMENT ON FUNCTION "qti"."__upkeep_bounded_selection_54c3jy6o2g"() IS 'the rule judge''s upkeep of stored relation BoundedSelection';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_59_e_80_a_2_f_870_bafd_7_rgfarmo3zq"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_59e80a2f870bafd7 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_59_e_80_a_2_f_870_bafd_7_y73h7lzny5"("pg_catalog"."text"[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of __canonical_59e80a2f870bafd7 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_branch_resolution_p477koxejn"() IS 'the rule judge''s upkeep of stored relation BranchResolution';
 
@@ -9966,7 +9122,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_choice_space_name_zwhgugnw7i"() IS 'the rule
 
 COMMENT ON FUNCTION "qti"."__upkeep_cn_count_c5mv32btxc"() IS 'the rule judge''s upkeep of stored relation CnCount';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_8_ba_37_c_754_fb_3_b_651_bdnurezpyn"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_8ba37c754fb3b651 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_8_ba_37_c_754_fb_3_b_651_towglbtbsi"("pg_catalog"."text"[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_8ba37c754fb3b651 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_copied_id_i47lvpiebz"() IS 'the rule judge''s upkeep of stored relation CopiedId';
 
@@ -9974,11 +9130,11 @@ COMMENT ON FUNCTION "qti"."__upkeep_count_bound_node_5sc2q7r7bi"() IS 'the rule 
 
 COMMENT ON FUNCTION "qti"."__upkeep_declaration_base_type_j62z54xj7b"() IS 'the rule judge''s upkeep of stored relation DeclarationBaseType';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_13280_a_92_a_5_bc_60_a_1_zdjo3tbyty"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_13280a92a5bc60a1 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_13280_a_92_a_5_bc_60_a_1_sm7ohtm6u2"("pg_catalog"."text"[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of __canonical_13280a92a5bc60a1 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_declaration_cardinality_4ikt4z3drr"() IS 'the rule judge''s upkeep of stored relation DeclarationCardinality';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_7_d_87209395419739_goycszzpfh"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_7d87209395419739 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_7_d_87209395419739_2tuqj4tr7x"("pg_catalog"."text"[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_7d87209395419739 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_declaration_name_i5umwy3va3"() IS 'the rule judge''s upkeep of stored relation DeclarationName';
 
@@ -9988,11 +9144,11 @@ COMMENT ON FUNCTION "qti"."__upkeep_declared_placement_3xgpon7vl3"() IS 'the rul
 
 COMMENT ON FUNCTION "qti"."__upkeep_deliverable_test_njxf7thcfc"() IS 'the rule judge''s upkeep of stored relation DeliverableTest';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_4_ca_261_e_6_bf_7_d_0_d_71_5qhjxdhmdk"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_4ca261e6bf7d0d71 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_4_ca_261_e_6_bf_7_d_0_d_71_eo4tv7psip"("pg_catalog"."text"[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of __canonical_4ca261e6bf7d0d71 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_dependency_3i2sxexxxj"() IS 'the rule judge''s upkeep of stored relation Dependency';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_1240_ac_5_fd_16280_d_3_wmhzeeevjs"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_1240ac5fd16280d3 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_1240_ac_5_fd_16280_d_3_57devbvxwv"("pg_catalog"."text"[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_1240ac5fd16280d3 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_dependency_resolved_ucy2owoqnn"() IS 'the rule judge''s upkeep of stored relation DependencyResolved';
 
@@ -10020,7 +9176,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_forbidden_resource_type_5z2yayalbo"() IS 'th
 
 COMMENT ON FUNCTION "qti"."__upkeep_forward_branch_rule_v22lerhpom"() IS 'the rule judge''s upkeep of stored relation ForwardBranchRule';
 
-COMMENT ON FUNCTION "qti"."__judge_assembled_replaceable_paxympxp2m"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of AssembledReplaceable and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_assembled_replaceable_xjf73rndzp"("pg_catalog"."text"[]) IS 'the upkeep of stratum 9 of the stored relations over the deltas of AssembledReplaceable and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_free_mapping_target_yzb3kwkg6w"() IS 'the rule judge''s upkeep of stored relation FreeMappingTarget';
 
@@ -10038,7 +9194,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_hottext_node_mt47u475zz"() IS 'the rule judg
 
 COMMENT ON FUNCTION "qti"."__upkeep_id_binding_trzx7l7ig5"() IS 'the rule judge''s upkeep of stored relation IdBinding';
 
-COMMENT ON FUNCTION "qti"."__judge_id_value_sl7yxdpus5"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of IdValue and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_id_value_yzicnyu6uo"("pg_catalog"."text"[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of IdValue and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_id_value_3v3apkmojf"() IS 'the rule judge''s upkeep of stored relation IdValue';
 
@@ -10048,7 +9204,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_instance_document_imfh24ejca"() IS 'the rule
 
 COMMENT ON FUNCTION "qti"."__upkeep_integer_aggregate_7nzzhnmvgq"() IS 'the rule judge''s upkeep of stored relation IntegerAggregate';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_963_b_0_e_789204624_f_qj6h2pbs4m"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_963b0e789204624f and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_963_b_0_e_789204624_f_cixzlakwx4"("pg_catalog"."text"[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of __canonical_963b0e789204624f and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_interaction_node_ngxwy2ysvq"() IS 'the rule judge''s upkeep of stored relation InteractionNode';
 
@@ -10062,7 +9218,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_item_ref_category_ucrukbjjrv"() IS 'the rule
 
 COMMENT ON FUNCTION "qti"."__upkeep_item_ref_section_b3mjgpv6ee"() IS 'the rule judge''s upkeep of stored relation ItemRefSection';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_3_e_9_fbe_96_eacfbd_57_scmp6o2iah"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_3e9fbe96eacfbd57 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_3_e_9_fbe_96_eacfbd_57_ulgwewyfvp"("pg_catalog"."text"[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of __canonical_3e9fbe96eacfbd57 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_item_ref_table_znxqic4c3n"() IS 'the rule judge''s upkeep of stored relation ItemRefTable';
 
@@ -10074,7 +9230,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_item_template_default_oc3upptrh7"() IS 'the 
 
 COMMENT ON FUNCTION "qti"."__upkeep_judged_placed_idref_3njphoyhge"() IS 'the rule judge''s upkeep of stored relation JudgedPlacedIdref';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_912_b_6_fac_03_f_62724_jn2gqhawz5"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_912b6fac03f62724 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_912_b_6_fac_03_f_62724_3vtxz33gqz"("pg_catalog"."text"[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_912b6fac03f62724 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_known_operand_base_g7abynne54"() IS 'the rule judge''s upkeep of stored relation KnownOperandBase';
 
@@ -10108,13 +9264,13 @@ COMMENT ON FUNCTION "qti"."__upkeep_lookup_table_cardinality_ee2hkb5sds"() IS 't
 
 COMMENT ON FUNCTION "qti"."__upkeep_lookup_value_ymqqobvkod"() IS 'the rule judge''s upkeep of stored relation LookupValue';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_80_faa_3362_f_69_d_81_b_5mciqkaqyo"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_80faa3362f69d81b and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_80_faa_3362_f_69_d_81_b_flg2y56bm6"("pg_catalog"."text"[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_80faa3362f69d81b and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_lookup_value_type_45n737bc74"() IS 'the rule judge''s upkeep of stored relation LookupValueType';
 
 COMMENT ON FUNCTION "qti"."__upkeep_map_key_hrxugqwdhq"() IS 'the rule judge''s upkeep of stored relation MapKey';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_0_d_338_b_8_d_2_c_7_ac_639_yheswmsdgy"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_0d338b8d2c7ac639 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_0_d_338_b_8_d_2_c_7_ac_639_euj3xwlyu4"("pg_catalog"."text"[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_0d338b8d2c7ac639 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_map_key_type_n7juprukzi"() IS 'the rule judge''s upkeep of stored relation MapKeyType';
 
@@ -10126,23 +9282,23 @@ COMMENT ON FUNCTION "qti"."__upkeep_mapping_cardinality_2r7gesnw6x"() IS 'the ru
 
 COMMENT ON FUNCTION "qti"."__upkeep_mastery_ceiling_l6dx3w3bkf"() IS 'the rule judge''s upkeep of stored relation MasteryCeiling';
 
-COMMENT ON FUNCTION "qti"."__judge_mastery_value_jv4m7nm6tg"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of MasteryValue and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_mastery_value_2jy56h3dys"("pg_catalog"."text"[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of MasteryValue and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_mastery_floor_wxofdakx73"() IS 'the rule judge''s upkeep of stored relation MasteryFloor';
 
-COMMENT ON FUNCTION "qti"."__judge_mastery_value_kmk5tg333u"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of MasteryValue and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_mastery_value_q7rnubwwkl"("pg_catalog"."text"[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of MasteryValue and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_mastery_value_zjjxnkf4xm"() IS 'the rule judge''s upkeep of stored relation MasteryValue';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_15_b_9_e_36_ac_13_f_765_b_ea3yksd4d2"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_15b9e36ac13f765b and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_15_b_9_e_36_ac_13_f_765_b_b6n63j7tf2"("pg_catalog"."text"[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_15b9e36ac13f765b and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_matched_identifier_clh3ypmaqp"() IS 'the rule judge''s upkeep of stored relation MatchedIdentifier';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_6_c_66061_fee_1_e_7_bc_0_bek6zehyml"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_6c66061fee1e7bc0 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_6_c_66061_fee_1_e_7_bc_0_acwcnp4yig"("pg_catalog"."text"[]) IS 'the upkeep of stratum 5 of the stored relations over the deltas of __canonical_6c66061fee1e7bc0 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_matched_title_gsca3je3kp"() IS 'the rule judge''s upkeep of stored relation MatchedTitle';
 
-COMMENT ON FUNCTION "qti"."__judge_attribute_otwcahm6wp"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of Attribute and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_attribute_dclivikns7"("pg_catalog"."text"[]) IS 'the upkeep of stratum 5 of the stored relations over the deltas of Attribute and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_math_action_node_yolnpfyzjn"() IS 'the rule judge''s upkeep of stored relation MathActionNode';
 
@@ -10172,7 +9328,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_non_container_strings_ei6ufbm7ft"() IS 'the 
 
 COMMENT ON FUNCTION "qti"."__upkeep_normal_maximum_pfreeuvtde"() IS 'the rule judge''s upkeep of stored relation NormalMaximum';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_163_c_2_cf_0_f_7_f_3_c_072_6cgc5x7zll"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_163c2cf0f7f3c072 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_163_c_2_cf_0_f_7_f_3_c_072_o3jq3wzqyj"("pg_catalog"."text"[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_163c2cf0f7f3c072 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_normal_minimum_o5nv7qivbf"() IS 'the rule judge''s upkeep of stored relation NormalMinimum';
 
@@ -10184,7 +9340,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_object_identifier_q5jaihrdcb"() IS 'the rule
 
 COMMENT ON FUNCTION "qti"."__upkeep_one_tail_cardinality_hhkw624zd4"() IS 'the rule judge''s upkeep of stored relation OneTailCardinality';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_54_fbc_7104_f_177_c_29_p2gols23ra"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_54fbc7104f177c29 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_54_fbc_7104_f_177_c_29_ivnxxwjj6x"("pg_catalog"."text"[]) IS 'the upkeep of stratum 4 of the stored relations over the deltas of __canonical_54fbc7104f177c29 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_open_name_node_j4xwhwiax3"() IS 'the rule judge''s upkeep of stored relation OpenNameNode';
 
@@ -10198,7 +9354,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_operand_of_s3bexjayu6"() IS 'the rule judge'
 
 COMMENT ON FUNCTION "qti"."__upkeep_other_vocabulary_type_vmuqu67gor"() IS 'the rule judge''s upkeep of stored relation OtherVocabularyType';
 
-COMMENT ON FUNCTION "qti"."__judge_record_node_2zkrofjfbh"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of RecordNode and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_record_node_nqk3pf5ze5"("pg_catalog"."text"[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of RecordNode and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_packaged_template_default_5vyt3itxoj"() IS 'the rule judge''s upkeep of stored relation PackagedTemplateDefault';
 
@@ -10228,7 +9384,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_placed_reference_shgjltp6y5"() IS 'the rule 
 
 COMMENT ON FUNCTION "qti"."__upkeep_placed_reference_site_h4v7kjwmde"() IS 'the rule judge''s upkeep of stored relation PlacedReferenceSite';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_ea_83416_f_720_a_487_f_h6tyct6xa2"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_ea83416f720a487f and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_ea_83416_f_720_a_487_f_e7drdwuufa"("pg_catalog"."text"[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of __canonical_ea83416f720a487f and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_placed_share_ranks_weuerac3wd"() IS 'the rule judge''s upkeep of stored relation PlacedShareRanks';
 
@@ -10280,11 +9436,11 @@ COMMENT ON FUNCTION "qti"."__upkeep_required_parts_2tlihrlv5u"() IS 'the rule ju
 
 COMMENT ON FUNCTION "qti"."__upkeep_required_ssml_property_fjgezfslam"() IS 'the rule judge''s upkeep of stored relation RequiredSsmlProperty';
 
-COMMENT ON FUNCTION "qti"."__judge_data_ssml_member_pb7f4hv5wr"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of DataSsmlMember and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_data_ssml_member_jm7nbvdecg"("pg_catalog"."text"[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of DataSsmlMember and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_requirement_met_ob2u65dt4r"() IS 'the rule judge''s upkeep of stored relation RequirementMet';
 
-COMMENT ON FUNCTION "qti"."__judge_required_parts_sh4oyjvqpj"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of RequiredParts and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_required_parts_hqgfx6rize"("pg_catalog"."text"[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of RequiredParts and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_resolved_branch_rule_x4suiqw6b3"() IS 'the rule judge''s upkeep of stored relation ResolvedBranchRule';
 
@@ -10318,13 +9474,13 @@ COMMENT ON FUNCTION "qti"."__upkeep_set_field_name_fkke7wsqnz"() IS 'the rule ju
 
 COMMENT ON FUNCTION "qti"."__upkeep_share_fragment_value_2duttm3ynp"() IS 'the rule judge''s upkeep of stored relation ShareFragmentValue';
 
-COMMENT ON FUNCTION "qti"."__judge_share_fragment_c425yd5ymm"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of ShareFragment and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_share_fragment_llrgoaikbj"("pg_catalog"."text"[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of ShareFragment and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_share_ranks_tl3xjrdvrw"() IS 'the rule judge''s upkeep of stored relation ShareRanks';
 
 COMMENT ON FUNCTION "qti"."__upkeep_share_source_urcqrvf3bn"() IS 'the rule judge''s upkeep of stored relation ShareSource';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_d_30_dc_283_bb_2_c_7332_syqha7il66"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_d30dc283bb2c7332 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_d_30_dc_283_bb_2_c_7332_mwu36jetoy"("pg_catalog"."text"[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_d30dc283bb2c7332 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_single_binding_most_mcwhkp3pzf"() IS 'the rule judge''s upkeep of stored relation SingleBindingMost';
 
@@ -10334,7 +9490,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_slider_bounds_46akffhh3a"() IS 'the rule jud
 
 COMMENT ON FUNCTION "qti"."__upkeep_sole_reading_epiwhwasdy"() IS 'the rule judge''s upkeep of stored relation SoleReading';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_24_d_87_c_0319_fa_5_e_02_j45mlqi6x2"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_24d87c0319fa5e02 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_24_d_87_c_0319_fa_5_e_02_msxnkbxm5f"("pg_catalog"."text"[]) IS 'the upkeep of stratum 4 of the stored relations over the deltas of __canonical_24d87c0319fa5e02 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_srcset_form_zyrnz2dadu"() IS 'the rule judge''s upkeep of stored relation SrcsetForm';
 
@@ -10344,7 +9500,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_ssml_value_o3r7rbnlmz"() IS 'the rule judge'
 
 COMMENT ON FUNCTION "qti"."__upkeep_structure_naming_ufjj7xqjup"() IS 'the rule judge''s upkeep of stored relation StructureNaming';
 
-COMMENT ON FUNCTION "qti"."__judge_assembled_document_mqcduhrfy5"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of AssembledDocument and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_assembled_document_3nmdcuejks"("pg_catalog"."text"[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of AssembledDocument and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_structure_node_isww7ylxts"() IS 'the rule judge''s upkeep of stored relation StructureNode';
 
@@ -10374,7 +9530,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_tolerance_token_3ympo3cn6i"() IS 'the rule j
 
 COMMENT ON FUNCTION "qti"."__upkeep_trimmed_mark_kpjxupu7hg"() IS 'the rule judge''s upkeep of stored relation TrimmedMark';
 
-COMMENT ON FUNCTION "qti"."__judge_ssml_value_w5zdum5qkf"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of SsmlValue and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_ssml_value_hst3vsznto"("pg_catalog"."text"[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of SsmlValue and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_typed_declaration_name_3kfyweru64"() IS 'the rule judge''s upkeep of stored relation TypedDeclarationName';
 
@@ -10394,13 +9550,13 @@ COMMENT ON FUNCTION "qti"."__upkeep_unknown_tail_base_l2fzxyitrx"() IS 'the rule
 
 COMMENT ON FUNCTION "qti"."__upkeep_unplaced_include_ideiz63npz"() IS 'the rule judge''s upkeep of stored relation UnplacedInclude';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_0_c_1122175_aa_29_e_2_f_uisafoe6md"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_0c1122175aa29e2f and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_0_c_1122175_aa_29_e_2_f_tqli5zosdw"("pg_catalog"."text"[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_0c1122175aa29e2f and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_unread_type_href_6vauockzaq"() IS 'the rule judge''s upkeep of stored relation UnreadTypeHref';
 
 COMMENT ON FUNCTION "qti"."__upkeep_untargeted_item_ref_m5ddghkp5u"() IS 'the rule judge''s upkeep of stored relation UntargetedItemRef';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_3_d_1_f_8_b_972_ba_94_c_78_z6mlyctev3"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_3d1f8b972ba94c78 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_3_d_1_f_8_b_972_ba_94_c_78_nbefomdjpo"("pg_catalog"."text"[]) IS 'the upkeep of stratum 4 of the stored relations over the deltas of __canonical_3d1f8b972ba94c78 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_untyped_unweighted_lmdby6e3sc"() IS 'the rule judge''s upkeep of stored relation UntypedUnweighted';
 
@@ -10416,7 +9572,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_variable_ref_node_cm7emk4jiy"() IS 'the rule
 
 COMMENT ON FUNCTION "qti"."__upkeep_weight_value_a25hwtvmen"() IS 'the rule judge''s upkeep of stored relation WeightValue';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_5_b_809_a_4_ee_42_a_21_eb_f4cg7eqckr"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_5b809a4ee42a21eb and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_5_b_809_a_4_ee_42_a_21_eb_olepsxo6d2"("pg_catalog"."text"[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of __canonical_5b809a4ee42a21eb and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_weighted_base_type_kvc62v7tqx"() IS 'the rule judge''s upkeep of stored relation WeightedBaseType';
 
@@ -10428,11 +9584,11 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_043_a_8_f_696_b_507203_meji5nreul"
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_05_c_222_b_58_f_3_c_3248_dyboxshcc6"() IS 'the rule judge''s upkeep of stored relation __canonical_05c222b58f3c3248';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_e_190_b_6_f_94_fd_7363_d_sdxw5zgrpy"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_e190b6f94fd7363d and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_e_190_b_6_f_94_fd_7363_d_koztady5ie"("pg_catalog"."text"[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_e190b6f94fd7363d and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_0_ae_668_e_8_e_3_ff_0_db_0_xmqjcdvlvk"() IS 'the rule judge''s upkeep of stored relation __canonical_0ae668e8e3ff0db0';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_d_16_dcb_5363_fec_7_f_3_ug7hy4rrtv"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_d16dcb5363fec7f3 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_d_16_dcb_5363_fec_7_f_3_5cdyn3kfiv"("pg_catalog"."text"[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_d16dcb5363fec7f3 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_0_c_1122175_aa_29_e_2_f_fzaigtgkwj"() IS 'the rule judge''s upkeep of stored relation __canonical_0c1122175aa29e2f';
 
@@ -10444,7 +9600,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_1240_ac_5_fd_16280_d_3_6spw4erff3"
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_13280_a_92_a_5_bc_60_a_1_p3lb5drnjx"() IS 'the rule judge''s upkeep of stored relation __canonical_13280a92a5bc60a1';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_7788_bf_0_fc_8329217_qu3mauhmpw"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_7788bf0fc8329217 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_7788_bf_0_fc_8329217_p6tcckbept"("pg_catalog"."text"[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_7788bf0fc8329217 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_15_b_9_e_36_ac_13_f_765_b_z7c73pfbur"() IS 'the rule judge''s upkeep of stored relation __canonical_15b9e36ac13f765b';
 
@@ -10452,7 +9608,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_163_c_2_cf_0_f_7_f_3_c_072_ukvfazs
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_1733_d_05_a_2_a_194553_7ccb4mdnev"() IS 'the rule judge''s upkeep of stored relation __canonical_1733d05a2a194553';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_ac_1_f_9783_c_9_b_1_ebe_1_3qzfs4i6az"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_ac1f9783c9b1ebe1 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_ac_1_f_9783_c_9_b_1_ebe_1_4jnxwydwxd"("pg_catalog"."text"[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_ac1f9783c9b1ebe1 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_182_d_7_acacfb_55_ecc_6c6hek2fc7"() IS 'the rule judge''s upkeep of stored relation __canonical_182d7acacfb55ecc';
 
@@ -10460,17 +9616,17 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_18_dbe_2_f_476262_a_16_cqcqdr4srx"
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_1_eefab_3_b_073_c_614_d_nk42dp3763"() IS 'the rule judge''s upkeep of stored relation __canonical_1eefab3b073c614d';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_357_cebfa_813_ed_169_hreqgmczkl"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_357cebfa813ed169 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_357_cebfa_813_ed_169_ajtmoyqw6u"("pg_catalog"."text"[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_357cebfa813ed169 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_21_ed_8_e_9_e_37_f_6_e_622_txqgmizgxz"() IS 'the rule judge''s upkeep of stored relation __canonical_21ed8e9e37f6e622';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_461_e_6378432_c_20_c_4_k7llnbfxrk"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_461e6378432c20c4 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_461_e_6378432_c_20_c_4_rd2agbn47t"("pg_catalog"."text"[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_461e6378432c20c4 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_24_d_87_c_0319_fa_5_e_02_sp2xx5oywk"() IS 'the rule judge''s upkeep of stored relation __canonical_24d87c0319fa5e02';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_2_dd_5_c_18_c_4_c_851757_mxo4focxqz"() IS 'the rule judge''s upkeep of stored relation __canonical_2dd5c18c4c851757';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_48_cd_8893_aa_7906_ca_5qee6bbcwe"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_48cd8893aa7906ca and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_48_cd_8893_aa_7906_ca_dvlxxvfsfr"("pg_catalog"."text"[]) IS 'the upkeep of stratum 5 of the stored relations over the deltas of __canonical_48cd8893aa7906ca and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_2_e_69_ca_47_a_61_a_4072_hywknimmyp"() IS 'the rule judge''s upkeep of stored relation __canonical_2e69ca47a61a4072';
 
@@ -10486,7 +9642,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_3_d_136_be_6_b_53094_ee_4kevwu62kc
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_3_d_1_f_8_b_972_ba_94_c_78_u4iv2uldzf"() IS 'the rule judge''s upkeep of stored relation __canonical_3d1f8b972ba94c78';
 
-COMMENT ON FUNCTION "qti"."__judge_item_ref_href_scrcpa56fy"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of ItemRefHref and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_item_ref_href_ahxq4z4daw"("pg_catalog"."text"[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of ItemRefHref and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_3_e_9_fbe_96_eacfbd_57_es4lnc426c"() IS 'the rule judge''s upkeep of stored relation __canonical_3e9fbe96eacfbd57';
 
@@ -10494,17 +9650,17 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_3_fba_220_b_120_a_6_b_23_sg3prtgzg
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_406_bcba_4269_a_7773_gehpt6ksmh"() IS 'the rule judge''s upkeep of stored relation __canonical_406bcba4269a7773';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_98_a_7483_d_6_c_9_c_55_f_2_ylenu3c4mm"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_98a7483d6c9c55f2 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_98_a_7483_d_6_c_9_c_55_f_2_yqd7f2lmol"("pg_catalog"."text"[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of __canonical_98a7483d6c9c55f2 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_41_fd_7785_ec_9_eaad_8_mdolm3tair"() IS 'the rule judge''s upkeep of stored relation __canonical_41fd7785ec9eaad8';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_b_326_de_92_f_1153_c_52_lsvj7tt7eu"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_b326de92f1153c52 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_b_326_de_92_f_1153_c_52_pnlgibkuf6"("pg_catalog"."text"[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of __canonical_b326de92f1153c52 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_43973_a_0_a_8_cce_4_bee_pc3jcokaxy"() IS 'the rule judge''s upkeep of stored relation __canonical_43973a0a8cce4bee';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_4506_b_8_e_9_c_64_ea_4_c_1_3hxpqygrze"() IS 'the rule judge''s upkeep of stored relation __canonical_4506b8e9c64ea4c1';
 
-COMMENT ON FUNCTION "qti"."__judge_idref_dl2cw5m2js"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of Idref and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_idref_bb32bm47ds"("pg_catalog"."text"[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of Idref and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_461_e_6378432_c_20_c_4_eohlw6tsjq"() IS 'the rule judge''s upkeep of stored relation __canonical_461e6378432c20c4';
 
@@ -10536,7 +9692,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_5_dc_9_dc_040236431_f_jobq6btcr3"(
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_6196992_be_48_bebf_0_psepj2wyot"() IS 'the rule judge''s upkeep of stored relation __canonical_6196992be48bebf0';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_54_fbc_7104_f_177_c_29_73g5iev6ol"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_54fbc7104f177c29 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_54_fbc_7104_f_177_c_29_e5x6a7r6no"("pg_catalog"."text"[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of __canonical_54fbc7104f177c29 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_63_dec_81_e_9_c_2_b_7_bbd_tmjjc4ou4o"() IS 'the rule judge''s upkeep of stored relation __canonical_63dec81e9c2b7bbd';
 
@@ -10556,7 +9712,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_73_afcda_2_b_64_dac_1_f_4u7mbwuie7
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_776_c_17_ff_1184_fb_5_d_5jhlbqtbyf"() IS 'the rule judge''s upkeep of stored relation __canonical_776c17ff1184fb5d';
 
-COMMENT ON FUNCTION "qti"."__judge_assembled_replaceable_qbx4fxfvw4"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of AssembledReplaceable and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_assembled_replaceable_3okiqkzq7j"("pg_catalog"."text"[]) IS 'the upkeep of stratum 4 of the stored relations over the deltas of AssembledReplaceable and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_7788_bf_0_fc_8329217_j2sqtvsaim"() IS 'the rule judge''s upkeep of stored relation __canonical_7788bf0fc8329217';
 
@@ -10564,7 +9720,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_78_df_7954_c_1_ecc_520_bxb2gzsqxz"
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_79419_dfd_07269_a_61_6m5chfoucf"() IS 'the rule judge''s upkeep of stored relation __canonical_79419dfd07269a61';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_f_94_b_861_f_365_aa_854_3vsj6bkqpq"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_f94b861f365aa854 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_f_94_b_861_f_365_aa_854_iivuvz2gkw"("pg_catalog"."text"[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_f94b861f365aa854 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_79572640_ba_69_cefd_3xrprysd56"() IS 'the rule judge''s upkeep of stored relation __canonical_79572640ba69cefd';
 
@@ -10588,25 +9744,25 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_937_bcfde_464_ccfed_kx4ptdvzzn"() 
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_948062_b_0814_e_796_f_aqzr3zxqni"() IS 'the rule judge''s upkeep of stored relation __canonical_948062b0814e796f';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_0_ebd_584_e_674_b_84_d_8_o4zahiqnjl"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_0ebd584e674b84d8 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_0_ebd_584_e_674_b_84_d_8_zksk3s35u6"("pg_catalog"."text"[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_0ebd584e674b84d8 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_963_b_0_e_789204624_f_wp7ltu3vaa"() IS 'the rule judge''s upkeep of stored relation __canonical_963b0e789204624f';
 
-COMMENT ON FUNCTION "qti"."__judge_operand_of_qffnxhufcf"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of OperandOf and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_operand_of_4nih4pfpt3"("pg_catalog"."text"[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of OperandOf and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_98_a_7483_d_6_c_9_c_55_f_2_hzqt3f6vne"() IS 'the rule judge''s upkeep of stored relation __canonical_98a7483d6c9c55f2';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_0_ae_668_e_8_e_3_ff_0_db_0_n5yhzsy53v"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_0ae668e8e3ff0db0 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_0_ae_668_e_8_e_3_ff_0_db_0_6ruuilubzz"("pg_catalog"."text"[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of __canonical_0ae668e8e3ff0db0 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_9_c_40_eda_568_f_32_ee_2_5iwwty6uu5"() IS 'the rule judge''s upkeep of stored relation __canonical_9c40eda568f32ee2';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_9_cfffd_893_a_12_f_33_c_vet6mhhbgf"() IS 'the rule judge''s upkeep of stored relation __canonical_9cfffd893a12f33c';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_c_1635420_acebc_1_ea_xrgu63hkik"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_c1635420acebc1ea and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_c_1635420_acebc_1_ea_pbc5lx7opv"("pg_catalog"."text"[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_c1635420acebc1ea and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_a_4663251_a_6_a_723_a_7_35i5ifschv"() IS 'the rule judge''s upkeep of stored relation __canonical_a4663251a6a723a7';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_4506_b_8_e_9_c_64_ea_4_c_1_lq6jdzhxxd"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_4506b8e9c64ea4c1 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_4506_b_8_e_9_c_64_ea_4_c_1_afiq45egug"("pg_catalog"."text"[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_4506b8e9c64ea4c1 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_ac_1_f_9783_c_9_b_1_ebe_1_oonj5ecfnf"() IS 'the rule judge''s upkeep of stored relation __canonical_ac1f9783c9b1ebe1';
 
@@ -10614,7 +9770,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_acb_7_ab_6_d_8_b_09_a_5_e_4_6lgkc6
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_b_1_b_3_a_5_d_3_c_19_f_9608_wpcy7vlsmo"() IS 'the rule judge''s upkeep of stored relation __canonical_b1b3a5d3c19f9608';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_6615050298_d_20_c_84_mlgoxplstp"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_6615050298d20c84 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_6615050298_d_20_c_84_zokab2mhqn"("pg_catalog"."text"[]) IS 'the upkeep of stratum 8 of the stored relations over the deltas of __canonical_6615050298d20c84 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_b_326_de_92_f_1153_c_52_mpjzobbgaa"() IS 'the rule judge''s upkeep of stored relation __canonical_b326de92f1153c52';
 
@@ -10640,7 +9796,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_d_2144_a_49203_dfe_1_f_eopeix3wq5"
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_d_2_a_1_c_6_a_4_b_9_d_6_d_85_b_23jiabf42w"() IS 'the rule judge''s upkeep of stored relation __canonical_d2a1c6a4b9d6d85b';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_acb_7_ab_6_d_8_b_09_a_5_e_4_nonoryk4yl"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_acb7ab6d8b09a5e4 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_acb_7_ab_6_d_8_b_09_a_5_e_4_xhn63z74g2"("pg_catalog"."text"[]) IS 'the upkeep of stratum 4 of the stored relations over the deltas of __canonical_acb7ab6d8b09a5e4 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_d_30_dc_283_bb_2_c_7332_ofbhlsye3m"() IS 'the rule judge''s upkeep of stored relation __canonical_d30dc283bb2c7332';
 
@@ -10652,13 +9808,13 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_dd_43_bd_400_fe_483_b_6_ee33xkmz2z
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_e_0_fc_093249_ad_434_d_4s6ipgdc4p"() IS 'the rule judge''s upkeep of stored relation __canonical_e0fc093249ad434d';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_4_a_93_fe_0_e_43428674_gq6i7miopf"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_4a93fe0e43428674 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_4_a_93_fe_0_e_43428674_cyn6ohkqtb"("pg_catalog"."text"[]) IS 'the upkeep of stratum 5 of the stored relations over the deltas of __canonical_4a93fe0e43428674 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_e_190_b_6_f_94_fd_7363_d_hiqk5mpl7e"() IS 'the rule judge''s upkeep of stored relation __canonical_e190b6f94fd7363d';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_ea_83416_f_720_a_487_f_xn4rhfmqas"() IS 'the rule judge''s upkeep of stored relation __canonical_ea83416f720a487f';
 
-COMMENT ON FUNCTION "qti"."__judge_attribute_d7fj7uyz2b"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of Attribute and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_attribute_vtiw2fy67h"("pg_catalog"."text"[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of Attribute and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_eaa_88065_dad_13_c_72_uayzxon4ve"() IS 'the rule judge''s upkeep of stored relation __canonical_eaa88065dad13c72';
 
@@ -10670,7 +9826,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_f_608_ea_3576_c_30_db_2_vnxjiid7e6
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_f_73_a_2_ffeeec_8_fe_73_ohb5h3vxvd"() IS 'the rule judge''s upkeep of stored relation __canonical_f73a2ffeeec8fe73';
 
-COMMENT ON FUNCTION "qti"."__judge_attribute_g5ba42oyv4"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of Attribute and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_attribute_ng6tmexwf3"("pg_catalog"."text"[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of Attribute and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_f_8_b_6_f_8_be_4_e_08_b_288_i43o22yfbu"() IS 'the rule judge''s upkeep of stored relation __canonical_f8b6f8be4e08b288';
 
@@ -10680,21 +9836,21 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_fa_25484_d_1_f_25_a_902_mkeuircdgl
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_fb_332761_b_8_ea_97_a_5_bv2qdbxpty"() IS 'the rule judge''s upkeep of stored relation __canonical_fb332761b8ea97a5';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_bdbb_7_a_94_e_1_b_46_b_28_qkrsetl273"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of __canonical_bdbb7a94e1b46b28 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_bdbb_7_a_94_e_1_b_46_b_28_zjaxzsdi6n"("pg_catalog"."text"[]) IS 'the upkeep of stratum 7 of the stored relations over the deltas of __canonical_bdbb7a94e1b46b28 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_fb_6_f_2_baff_5_cb_4323_qkjxn5qrxl"() IS 'the rule judge''s upkeep of stored relation __canonical_fb6f2baff5cb4323';
 
-COMMENT ON FUNCTION "qti"."__judge_bound_variable_vmjk6n5k5b"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of BoundVariable and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_bound_variable_c32kq6j24a"("pg_catalog"."text"[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of BoundVariable and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_fc_1494_e_0740_ddd_8_c_jtlmwlw7h7"() IS 'the rule judge''s upkeep of stored relation __canonical_fc1494e0740ddd8c';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_fe_5_db_1_ad_9_ad_8_e_3_a_7_v2sxabomjv"() IS 'the rule judge''s upkeep of stored relation __canonical_fe5db1ad9ad8e3a7';
 
-COMMENT ON FUNCTION "qti"."__judge_assembled_replaceable_eqzpqozp6s"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of AssembledReplaceable and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_assembled_replaceable_zx7lwawu47"("pg_catalog"."text"[]) IS 'the upkeep of stratum 6 of the stored relations over the deltas of AssembledReplaceable and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_ffe_0_c_1_c_7049_aa_4_d_1_dxbjhzmioz"() IS 'the rule judge''s upkeep of stored relation __canonical_ffe0c1c7049aa4d1';
 
-COMMENT ON FUNCTION "qti"."__judge_attribute_fo4byfzu6z"("pg_catalog"."text"[]) IS 'the upkeep of the stored relations over the deltas of Attribute and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_attribute_zdtxw6xnfg"("pg_catalog"."text"[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of Attribute and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__capture_anchored_name_3fkrrrwkys"() IS 'rule capture of AnchoredName';
 
@@ -10766,8 +9922,6 @@ COMMENT ON FUNCTION "qti"."__capture_data_ssml_qzwoa3blrx"() IS 'rule capture of
 
 COMMENT ON FUNCTION "qti"."__capture_data_ssml_member_e3kaulojj7"() IS 'rule capture of DataSsmlMember';
 
-COMMENT ON FUNCTION "qti"."__capture_data_ssml_property_awsueqqn4k"() IS 'rule capture of DataSsmlProperty';
-
 COMMENT ON FUNCTION "qti"."__capture_declaration_base_type_r4wvqxday5"() IS 'rule capture of DeclarationBaseType';
 
 COMMENT ON FUNCTION "qti"."__capture_declaration_cardinality_kudafbvv6l"() IS 'rule capture of DeclarationCardinality';
@@ -10789,8 +9943,6 @@ COMMENT ON FUNCTION "qti"."__capture_doctype_zd2y6ytcuj"() IS 'rule capture of D
 COMMENT ON FUNCTION "qti"."__capture_document_h46mvgroqo"() IS 'rule capture of Document';
 
 COMMENT ON FUNCTION "qti"."__capture_document_id_eulwoph3m7"() IS 'rule capture of DocumentId';
-
-COMMENT ON FUNCTION "qti"."__capture_element_type_6iss5rizj2"() IS 'rule capture of ElementType';
 
 COMMENT ON FUNCTION "qti"."__capture_entry_bqh2dphmq7"() IS 'rule capture of Entry';
 
@@ -10823,8 +9975,6 @@ COMMENT ON FUNCTION "qti"."__capture_fragment_context_ref_nuuhlshmzu"() IS 'rule
 COMMENT ON FUNCTION "qti"."__capture_fragment_feedback_ref_imuuftmewc"() IS 'rule capture of FragmentFeedbackRef';
 
 COMMENT ON FUNCTION "qti"."__capture_fragment_printed_ref_uennexi5y2"() IS 'rule capture of FragmentPrintedRef';
-
-COMMENT ON FUNCTION "qti"."__capture_fragment_scope_iknfqtw5zm"() IS 'rule capture of FragmentScope';
 
 COMMENT ON FUNCTION "qti"."__capture_fragment_template_ref_4a55ciye7u"() IS 'rule capture of FragmentTemplateRef';
 
@@ -10903,10 +10053,6 @@ COMMENT ON FUNCTION "qti"."__capture_listed_identifier_je4bienmea"() IS 'rule ca
 COMMENT ON FUNCTION "qti"."__capture_listed_lang_qxh5qqwlzr"() IS 'rule capture of ListedLang';
 
 COMMENT ON FUNCTION "qti"."__capture_listed_title_domchue6x5"() IS 'rule capture of ListedTitle';
-
-COMMENT ON FUNCTION "qti"."__capture_literal_cmqvxvs66l"() IS 'rule capture of Literal';
-
-COMMENT ON FUNCTION "qti"."__capture_literal_typed_cv5kr7fm7e"() IS 'rule capture of LiteralTyped';
 
 COMMENT ON FUNCTION "qti"."__capture_located_template_3jfcgmhsqy"() IS 'rule capture of LocatedTemplate';
 
@@ -11376,6 +10522,190 @@ COMMENT ON FUNCTION "qti"."__capture_canonical_fe_5_db_1_ad_9_ad_8_e_3_a_7_vdsgn
 
 COMMENT ON FUNCTION "qti"."__capture_canonical_ffe_0_c_1_c_7049_aa_4_d_1_edu6ghesoi"() IS 'rule capture of __canonical_ffe0c1c7049aa4d1';
 
+COMMENT ON FUNCTION "qti"."__closure_required_ssml_property_l7h6nqalze"() IS 'the maker of the rule judge''s session tables the upkeeps over RequiredSsmlProperty reach';
+
+COMMENT ON FUNCTION "qti"."__share_assembled_document_4chtz2sekg"() IS 'the maker of the rule judge''s session tables of AssembledDocument that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__share_attribute_zr7qxdryze"() IS 'the maker of the rule judge''s session tables of Attribute that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__closure_tolerance_token_mmjsghltg7"() IS 'the maker of the rule judge''s session tables the upkeeps over ToleranceToken reach';
+
+COMMENT ON FUNCTION "qti"."__closure_weighted_variable_pmet453o5a"() IS 'the maker of the rule judge''s session tables the upkeeps over WeightedVariable reach';
+
+COMMENT ON FUNCTION "qti"."__closure_canonical_182_d_7_acacfb_55_ecc_mdywotidsz"() IS 'the maker of the rule judge''s session tables the upkeeps over __canonical_182d7acacfb55ecc reach';
+
+COMMENT ON FUNCTION "qti"."__closure_canonical_6_f_6_bf_243_b_1_e_97_b_31_dclhs4kbqb"() IS 'the maker of the rule judge''s session tables the upkeeps over __canonical_6f6bf243b1e97b31 reach';
+
+COMMENT ON FUNCTION "qti"."__closure_share_source_m7urwsgm3l"() IS 'the maker of the rule judge''s session tables the upkeeps over ShareSource reach';
+
+COMMENT ON FUNCTION "qti"."__share_catalog_scope_4naexbblcp"() IS 'the maker of the rule judge''s session tables of CatalogScope that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__share_cell_leaf_roz4tzqw6o"() IS 'the maker of the rule judge''s session tables of CellLeaf that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__share_choice_3pyek7jpup"() IS 'the maker of the rule judge''s session tables of Choice that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__share_choice_interaction_wvbqannbzl"() IS 'the maker of the rule judge''s session tables of ChoiceInteraction that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__share_count_bound_w2v4a4ufzf"() IS 'the maker of the rule judge''s session tables of CountBound that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__share_document_5qily7exmx"() IS 'the maker of the rule judge''s session tables of Document that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__share_expression_ugevp6w7tc"() IS 'the maker of the rule judge''s session tables of Expression that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__share_file_path_k72chjrwpv"() IS 'the maker of the rule judge''s session tables of FilePath that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__closure_entry_file_target_5uwhkr3vyi"() IS 'the maker of the rule judge''s session tables the upkeeps over EntryFileTarget reach';
+
+COMMENT ON FUNCTION "qti"."__share_hottext_zzhodw3sgc"() IS 'the maker of the rule judge''s session tables of Hottext that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__share_identity_text_qty2tgqvun"() IS 'the maker of the rule judge''s session tables of IdentityText that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__share_instance_ggfuvbzdn4"() IS 'the maker of the rule judge''s session tables of Instance that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__closure_instance_document_3ykez43dpm"() IS 'the maker of the rule judge''s session tables the upkeeps over InstanceDocument reach';
+
+COMMENT ON FUNCTION "qti"."__share_interaction_eecyekqd44"() IS 'the maker of the rule judge''s session tables of Interaction that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__share_interaction_attribute_5sxomw7sdi"() IS 'the maker of the rule judge''s session tables of InteractionAttribute that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__share_item_ref_document_qz2j5nvd5b"() IS 'the maker of the rule judge''s session tables of ItemRefDocument that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__share_least_count_vgbw6scaqy"() IS 'the maker of the rule judge''s session tables of LeastCount that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__share_math_action_kjjbkticf5"() IS 'the maker of the rule judge''s session tables of MathAction that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__share_math_align_scope_6wx3nj7ea3"() IS 'the maker of the rule judge''s session tables of MathAlignScope that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__closure_scoped_dir_olbc4bb6fs"() IS 'the maker of the rule judge''s session tables the upkeeps over ScopedDir reach';
+
+COMMENT ON FUNCTION "qti"."__share_math_cell_r6kjxs3qgq"() IS 'the maker of the rule judge''s session tables of MathCell that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__share_math_rank_haqh77goic"() IS 'the maker of the rule judge''s session tables of MathRank that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__share_most_count_upbiu3fgdf"() IS 'the maker of the rule judge''s session tables of MostCount that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__share_named_sunc3mr4k5"() IS 'the maker of the rule judge''s session tables of Named that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__closure_structure_naming_yed5tix4zf"() IS 'the maker of the rule judge''s session tables the upkeeps over StructureNaming reach';
+
+COMMENT ON FUNCTION "qti"."__share_node_qq2jf4agpf"() IS 'the maker of the rule judge''s session tables of Node that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__closure_dependency_ho3v6qvtcl"() IS 'the maker of the rule judge''s session tables the upkeeps over Dependency reach';
+
+COMMENT ON FUNCTION "qti"."__closure_mastery_value_jtbnxogsgj"() IS 'the maker of the rule judge''s session tables the upkeeps over MasteryValue reach';
+
+COMMENT ON FUNCTION "qti"."__closure_canonical_383_e_68167_ff_36_dc_7_goi5ovif7x"() IS 'the maker of the rule judge''s session tables the upkeeps over __canonical_383e68167ff36dc7 reach';
+
+COMMENT ON FUNCTION "qti"."__closure_canonical_5_b_809_a_4_ee_42_a_21_eb_yjp24nf52p"() IS 'the maker of the rule judge''s session tables the upkeeps over __canonical_5b809a4ee42a21eb reach';
+
+COMMENT ON FUNCTION "qti"."__closure_cell_table_nd63zwprku"() IS 'the maker of the rule judge''s session tables the upkeeps over CellTable reach';
+
+COMMENT ON FUNCTION "qti"."__closure_canonical_79419_dfd_07269_a_61_btrgruuetw"() IS 'the maker of the rule judge''s session tables the upkeeps over __canonical_79419dfd07269a61 reach';
+
+COMMENT ON FUNCTION "qti"."__closure_canonical_79572640_ba_69_cefd_ix2chmykv2"() IS 'the maker of the rule judge''s session tables the upkeeps over __canonical_79572640ba69cefd reach';
+
+COMMENT ON FUNCTION "qti"."__closure_canonical_834863_c_39_eda_8_ac_8_b6vdgghq2w"() IS 'the maker of the rule judge''s session tables the upkeeps over __canonical_834863c39eda8ac8 reach';
+
+COMMENT ON FUNCTION "qti"."__closure_cn_count_mvgkfjucsq"() IS 'the maker of the rule judge''s session tables the upkeeps over CnCount reach';
+
+COMMENT ON FUNCTION "qti"."__closure_canonical_b_8_f_763_dd_0_c_00_e_098_skkvpkyuiz"() IS 'the maker of the rule judge''s session tables the upkeeps over __canonical_b8f763dd0c00e098 reach';
+
+COMMENT ON FUNCTION "qti"."__closure_catalog_scope_node_ycorgf2lgc"() IS 'the maker of the rule judge''s session tables the upkeeps over CatalogScopeNode reach';
+
+COMMENT ON FUNCTION "qti"."__closure_cell_child_6pphwn6yai"() IS 'the maker of the rule judge''s session tables the upkeeps over CellChild reach';
+
+COMMENT ON FUNCTION "qti"."__closure_scope_node_msjdzorpjn"() IS 'the maker of the rule judge''s session tables the upkeeps over ScopeNode reach';
+
+COMMENT ON FUNCTION "qti"."__closure_choice_node_kxtdfisu3z"() IS 'the maker of the rule judge''s session tables the upkeeps over ChoiceNode reach';
+
+COMMENT ON FUNCTION "qti"."__closure_count_bound_node_ut3dmgqqvy"() IS 'the maker of the rule judge''s session tables the upkeeps over CountBoundNode reach';
+
+COMMENT ON FUNCTION "qti"."__closure_least_count_node_oprewm4qn2"() IS 'the maker of the rule judge''s session tables the upkeeps over LeastCountNode reach';
+
+COMMENT ON FUNCTION "qti"."__closure_most_count_node_cdmqq7uhak"() IS 'the maker of the rule judge''s session tables the upkeeps over MostCountNode reach';
+
+COMMENT ON FUNCTION "qti"."__closure_expression_node_zuebjjdxxs"() IS 'the maker of the rule judge''s session tables the upkeeps over ExpressionNode reach';
+
+COMMENT ON FUNCTION "qti"."__closure_resource_file_outside_mf6jiqzoow"() IS 'the maker of the rule judge''s session tables the upkeeps over ResourceFileOutside reach';
+
+COMMENT ON FUNCTION "qti"."__closure_head_qualifier_pair_bvyouk6ryo"() IS 'the maker of the rule judge''s session tables the upkeeps over HeadQualifierPair reach';
+
+COMMENT ON FUNCTION "qti"."__closure_hottext_node_l7w4uztphu"() IS 'the maker of the rule judge''s session tables the upkeeps over HottextNode reach';
+
+COMMENT ON FUNCTION "qti"."__closure_math_rank_node_qaae6ojfz7"() IS 'the maker of the rule judge''s session tables the upkeeps over MathRankNode reach';
+
+COMMENT ON FUNCTION "qti"."__closure_processing_node_hq6mcu3j7d"() IS 'the maker of the rule judge''s session tables the upkeeps over ProcessingNode reach';
+
+COMMENT ON FUNCTION "qti"."__closure_apply_argument_arj2oefz37"() IS 'the maker of the rule judge''s session tables the upkeeps over ApplyArgument reach';
+
+COMMENT ON FUNCTION "qti"."__closure_canonical_43973_a_0_a_8_cce_4_bee_wcchvbedov"() IS 'the maker of the rule judge''s session tables the upkeeps over __canonical_43973a0a8cce4bee reach';
+
+COMMENT ON FUNCTION "qti"."__share_open_element_name_ziqtaa5c5n"() IS 'the maker of the rule judge''s session tables of OpenElementName that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__closure_open_name_node_i4gg5tgczr"() IS 'the maker of the rule judge''s session tables the upkeeps over OpenNameNode reach';
+
+COMMENT ON FUNCTION "qti"."__share_open_element_type_lvaxekouit"() IS 'the maker of the rule judge''s session tables of OpenElementType that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__share_placed_choice_sjqinc2lqx"() IS 'the maker of the rule judge''s session tables of PlacedChoice that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__closure_canonical_70_cfdcaad_3072988_7pulp7atez"() IS 'the maker of the rule judge''s session tables the upkeeps over __canonical_70cfdcaad3072988 reach';
+
+COMMENT ON FUNCTION "qti"."__share_placed_id_fs75x7eeju"() IS 'the maker of the rule judge''s session tables of PlacedId that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__closure_assembled_catalog_22u3jmovtk"() IS 'the maker of the rule judge''s session tables the upkeeps over AssembledCatalog reach';
+
+COMMENT ON FUNCTION "qti"."__share_placed_math_rank_4jbplcecka"() IS 'the maker of the rule judge''s session tables of PlacedMathRank that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__closure_placed_math_rank_node_ie7h5sv6bz"() IS 'the maker of the rule judge''s session tables the upkeeps over PlacedMathRankNode reach';
+
+COMMENT ON FUNCTION "qti"."__share_placed_share_target_6e4gtnar7h"() IS 'the maker of the rule judge''s session tables of PlacedShareTarget that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__share_reference_7ju6vpjna7"() IS 'the maker of the rule judge''s session tables of Reference that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__share_resource_href_wxt426knfl"() IS 'the maker of the rule judge''s session tables of ResourceHref that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__closure_resource_file_document_epgbc3wxvb"() IS 'the maker of the rule judge''s session tables the upkeeps over ResourceFileDocument reach';
+
+COMMENT ON FUNCTION "qti"."__share_resource_href_path_6wht4bjjhb"() IS 'the maker of the rule judge''s session tables of ResourceHrefPath that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__closure_described_assembled_lang_3nvmtzi3qu"() IS 'the maker of the rule judge''s session tables the upkeeps over DescribedAssembledLang reach';
+
+COMMENT ON FUNCTION "qti"."__closure_resource_file_path_jlm2neh5ub"() IS 'the maker of the rule judge''s session tables the upkeeps over ResourceFilePath reach';
+
+COMMENT ON FUNCTION "qti"."__share_share_target_ctfnbr3icl"() IS 'the maker of the rule judge''s session tables of ShareTarget that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__closure_id_binding_z5rkgztjor"() IS 'the maker of the rule judge''s session tables the upkeeps over IdBinding reach';
+
+COMMENT ON FUNCTION "qti"."__share_site_wduxir45na"() IS 'the maker of the rule judge''s session tables of Site that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__closure_read_include_4psbbpjwqo"() IS 'the maker of the rule judge''s session tables the upkeeps over ReadInclude reach';
+
+COMMENT ON FUNCTION "qti"."__closure_assembled_id_vaxmmcjcpq"() IS 'the maker of the rule judge''s session tables the upkeeps over AssembledId reach';
+
+COMMENT ON FUNCTION "qti"."__share_site_target_stljd2atgn"() IS 'the maker of the rule judge''s session tables of SiteTarget that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__closure_head_document_dluwdwt2ts"() IS 'the maker of the rule judge''s session tables the upkeeps over HeadDocument reach';
+
+COMMENT ON FUNCTION "qti"."__closure_placed_include_path_6vnchuh3sc"() IS 'the maker of the rule judge''s session tables the upkeeps over PlacedIncludePath reach';
+
+COMMENT ON FUNCTION "qti"."__share_srcset_bmbaq2fnjh"() IS 'the maker of the rule judge''s session tables of Srcset that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__share_ssml_scope_cfbm7pkbgw"() IS 'the maker of the rule judge''s session tables of SsmlScope that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__closure_ssml_value_lsgmsfryyu"() IS 'the maker of the rule judge''s session tables the upkeeps over SsmlValue reach';
+
+COMMENT ON FUNCTION "qti"."__closure_ssml_scope_node_2pqitnag7g"() IS 'the maker of the rule judge''s session tables the upkeeps over SsmlScopeNode reach';
+
+COMMENT ON FUNCTION "qti"."__share_text_reference_vbutnqwnys"() IS 'the maker of the rule judge''s session tables of TextReference that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__share_variable_ref_o44jycz3bk"() IS 'the maker of the rule judge''s session tables of VariableRef that more than one stand-up needs';
+
+COMMENT ON FUNCTION "qti"."__closure_anchored_name_7oxhdyhxln"() IS 'the maker of the rule judge''s session tables the upkeeps over AnchoredName reach';
+
+COMMENT ON FUNCTION "qti"."__closure_variable_ref_node_ca3zr7dict"() IS 'the maker of the rule judge''s session tables the upkeeps over VariableRefNode reach';
+
+COMMENT ON FUNCTION "qti"."__closure_canonical_2_e_69_ca_47_a_61_a_4072_2mx727dypx"() IS 'the maker of the rule judge''s session tables the upkeeps over __canonical_2e69ca47a61a4072 reach';
+
 COMMENT ON FUNCTION "qti"."__stand_anchored_name_oqfp3laypr"() IS 'the stand-up of the rule judge''s session tables a write of AnchoredName needs';
 
 COMMENT ON FUNCTION "qti"."__stand_apply_argument_bfpcmqkcr2"() IS 'the stand-up of the rule judge''s session tables a write of ApplyArgument needs';
@@ -11446,8 +10776,6 @@ COMMENT ON FUNCTION "qti"."__stand_data_ssml_k52kzmf2vn"() IS 'the stand-up of t
 
 COMMENT ON FUNCTION "qti"."__stand_data_ssml_member_2xkysqbugo"() IS 'the stand-up of the rule judge''s session tables a write of DataSsmlMember needs';
 
-COMMENT ON FUNCTION "qti"."__stand_data_ssml_property_6yi5in6iis"() IS 'the stand-up of the rule judge''s session tables a write of DataSsmlProperty needs';
-
 COMMENT ON FUNCTION "qti"."__stand_declaration_base_type_t44am47xww"() IS 'the stand-up of the rule judge''s session tables a write of DeclarationBaseType needs';
 
 COMMENT ON FUNCTION "qti"."__stand_declaration_cardinality_ow7hgwo3zc"() IS 'the stand-up of the rule judge''s session tables a write of DeclarationCardinality needs';
@@ -11469,8 +10797,6 @@ COMMENT ON FUNCTION "qti"."__stand_doctype_gj2wct2uyg"() IS 'the stand-up of the
 COMMENT ON FUNCTION "qti"."__stand_document_pondgr3rqo"() IS 'the stand-up of the rule judge''s session tables a write of Document needs';
 
 COMMENT ON FUNCTION "qti"."__stand_document_id_633p5hpydz"() IS 'the stand-up of the rule judge''s session tables a write of DocumentId needs';
-
-COMMENT ON FUNCTION "qti"."__stand_element_type_7tgopoucgl"() IS 'the stand-up of the rule judge''s session tables a write of ElementType needs';
 
 COMMENT ON FUNCTION "qti"."__stand_entry_pmmpk3imf3"() IS 'the stand-up of the rule judge''s session tables a write of Entry needs';
 
@@ -11503,8 +10829,6 @@ COMMENT ON FUNCTION "qti"."__stand_fragment_context_ref_h4natgpneo"() IS 'the st
 COMMENT ON FUNCTION "qti"."__stand_fragment_feedback_ref_gojudisgmf"() IS 'the stand-up of the rule judge''s session tables a write of FragmentFeedbackRef needs';
 
 COMMENT ON FUNCTION "qti"."__stand_fragment_printed_ref_g5dbleutzc"() IS 'the stand-up of the rule judge''s session tables a write of FragmentPrintedRef needs';
-
-COMMENT ON FUNCTION "qti"."__stand_fragment_scope_2oggx422cm"() IS 'the stand-up of the rule judge''s session tables a write of FragmentScope needs';
 
 COMMENT ON FUNCTION "qti"."__stand_fragment_template_ref_mqrpgto2fj"() IS 'the stand-up of the rule judge''s session tables a write of FragmentTemplateRef needs';
 
@@ -11583,10 +10907,6 @@ COMMENT ON FUNCTION "qti"."__stand_listed_identifier_w3jpqgxdus"() IS 'the stand
 COMMENT ON FUNCTION "qti"."__stand_listed_lang_wzvidjeeq3"() IS 'the stand-up of the rule judge''s session tables a write of ListedLang needs';
 
 COMMENT ON FUNCTION "qti"."__stand_listed_title_7k2ffbiel7"() IS 'the stand-up of the rule judge''s session tables a write of ListedTitle needs';
-
-COMMENT ON FUNCTION "qti"."__stand_literal_tiziliumbt"() IS 'the stand-up of the rule judge''s session tables a write of Literal needs';
-
-COMMENT ON FUNCTION "qti"."__stand_literal_typed_2ilx4mlegz"() IS 'the stand-up of the rule judge''s session tables a write of LiteralTyped needs';
 
 COMMENT ON FUNCTION "qti"."__stand_located_template_i5xm24flfv"() IS 'the stand-up of the rule judge''s session tables a write of LocatedTemplate needs';
 

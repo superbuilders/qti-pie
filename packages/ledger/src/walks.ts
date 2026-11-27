@@ -207,11 +207,12 @@ export const noInteger = Type.literal(QtiInteger, toQtiInteger(0n));
 
 /**
  * A cell's integer, an exact integer of any size: what a parse into a cell's integer or a point's
- * coordinate is cast to, and what it gives where its guard does not hold.
+ * coordinate is cast to, and what it gives where its guard does not hold, a bare bigint, since no
+ * literal is of an exact value's type (grizzle takes a bigint opposite an exact integer).
  */
 export const cellInteger = QtiValue.arms.integer.value;
 
-export const noCellInteger = Type.literal(cellInteger, 0n);
+export const noCellInteger = 0n;
 
 export const noFloat = Type.literal(QtiFloat, 0);
 
@@ -1254,7 +1255,7 @@ export const walksOf = (ledger: LedgerLevel) => {
                 (digits) =>
                   Logic.when(
                     Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                    (integer) => Type.cast(integer, cellInteger),
+                    () => Type.cast(digits, cellInteger),
                     noCellInteger,
                   ),
                 noCellInteger,
@@ -1369,7 +1370,7 @@ export const walksOf = (ledger: LedgerLevel) => {
                 (digits) =>
                   Logic.when(
                     Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                    (integer) => Type.cast(integer, cellInteger),
+                    () => Type.cast(digits, cellInteger),
                     noCellInteger,
                   ),
                 noCellInteger,
@@ -1379,7 +1380,7 @@ export const walksOf = (ledger: LedgerLevel) => {
                 (digits) =>
                   Logic.when(
                     Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                    (integer) => Type.cast(integer, cellInteger),
+                    () => Type.cast(digits, cellInteger),
                     noCellInteger,
                   ),
                 noCellInteger,

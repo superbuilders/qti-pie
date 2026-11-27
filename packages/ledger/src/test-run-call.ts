@@ -619,7 +619,9 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
           package: pkg,
           path: item,
           stage,
-          value: QtiValue.make("integer", { value: 1n }),
+          value: QtiValue.make("integer", {
+            value: Type.cast(Type.literal(pg.bigint, 1n), QtiValue.arms.integer.value),
+          }),
         });
     })
     .rule((r) => {
@@ -641,7 +643,9 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
           package: pkg,
           path: item,
           stage,
-          value: QtiValue.make("integer", { value: 0n }),
+          value: QtiValue.make("integer", {
+            value: Type.cast(Type.literal(pg.bigint, 0n), QtiValue.arms.integer.value),
+          }),
         });
     });
 

@@ -222,6 +222,8 @@ const importDefectHelp =
  * grizzle reported; an `unreproduced` one says why no row is named.
  */
 const databaseRefusalHelp = {
+  drawn:
+    "Find what the law describes in the package, at the row the message names by its key's written fields (the fields the database draws, an instant or a place, are named by what draws them), fix it, then import the package again. Nothing was written.",
   key: "Find what the law describes in the package, at the row the message names, fix it, then import the package again. Nothing was written.",
   unreported:
     "The database names no row for this law, so find what the law describes in the package by the law's source, fix it, then import the package again. Nothing was written.",

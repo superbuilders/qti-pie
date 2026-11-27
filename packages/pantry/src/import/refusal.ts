@@ -198,16 +198,32 @@ export interface Explanation {
 }
 
 /**
+ * Write a witness's key values as an explanation names them: each field and its value, a text as
+ * it is and any other value as Effect's `Formatter.format` shows it.
+ *
+ * @param values - The key values of a `key` or a `drawn` witness.
+ * @returns The fields and values.
+ */
+const keyValuesText = (values: Extract<Witness, { readonly kind: "key" }>["values"]): string =>
+  Object.entries(values)
+    .map(
+      ([field, value]) => `${field}=${Predicate.isString(value) ? value : Formatter.format(value)}`,
+    )
+    .join(" ");
+
+/**
  * Write a witness as an explanation names it.
  *
  * Grizzle names a violating row by its key fields alone, never another column: a key's, and a row
  * check's, a closed relation's check's, a contract's or a pattern's where the host judges a row the
  * ChangeSet states to break it, and a deferred foreign key's, the key of the row the write leaves
  * unmatched at COMMIT. A check no stated row breaks as the host judges it, and a constraint
- * PostgreSQL checks by itself, it names by none: its witness is `unreported`. A deferred foreign
- * key whose unmatched row a concurrent commit changed before grizzle read it names its law and no
- * row: its witness is `unreproduced`, since the row it would name is no longer the state the write
- * committed against (README, "Errors and outcomes").
+ * PostgreSQL checks by itself, it names by none: its witness is `unreported`. Where the database
+ * draws a field of the key as its statement writes the row (an instant, a place), the witness is
+ * `drawn`: the key's other fields by value, and each drawn field by what draws it. A deferred
+ * foreign key whose unmatched row a concurrent commit changed before grizzle read it names its law
+ * and no row: its witness is `unreproduced`, since the row it would name is no longer the state the
+ * write committed against (README, "Errors and outcomes").
  *
  * @param witness - The refusal's witness.
  * @returns Where the row is, or why the database names none.
@@ -215,14 +231,14 @@ export interface Explanation {
 const witnessText = (witness: Witness): string => {
   switch (witness.kind) {
     case "key": {
-      const values = Object.entries(witness.values)
-        .map(
-          ([field, value]) =>
-            `${field}=${Predicate.isString(value) ? value : Formatter.format(value)}`,
-        )
-        .join(" ");
+      return `at ${witness.relation} ${keyValuesText(witness.values)}`;
+    }
+    case "drawn": {
+      const drawn = Object.entries(witness.drawn)
+        .map(([field, by]) => `${field} drawn by the database's ${by}`)
+        .join(", ");
 
-      return `at ${witness.relation} ${values}`;
+      return `at ${witness.relation} ${keyValuesText(witness.values)}, ${drawn}`;
     }
     case "unreported": {
       return "the database names no row: PostgreSQL reports a constraint it checks itself by the constraint alone";

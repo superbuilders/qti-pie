@@ -224,6 +224,12 @@ const ending = <F>(name: string, failure: () => Promise<F>, dies: boolean) =>
  * none for a row a concurrent commit changed. A kind `WitnessKind` adds fails to compile here.
  */
 const witnessesByKind = {
+  drawn: {
+    drawn: { start: "place" },
+    kind: "drawn",
+    relation: "Node",
+    values: { package: "p", path: "items/q1.xml" },
+  },
   key: { kind: "key", relation: "Attribute", values: { local: "href", node: "n-1" } },
   unreported: { kind: "unreported" },
   unreproduced: { kind: "unreproduced" },
@@ -237,6 +243,7 @@ const witnessesByKind = {
  */
 const helpByOrigin = {
   Reader: "Fix the package as the message says, then import it again.",
+  drawn: "by its key's written fields",
   key: "at the row the message names",
   unreported: "The database names no row for this law, so find what the law describes",
   unreproduced: "another write committed beside this one changed the row it refused",

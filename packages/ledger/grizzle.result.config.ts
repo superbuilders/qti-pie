@@ -14,6 +14,12 @@ import { ResultLevel, ResultSuite } from "#ledger/test/result-level.ts";
 
 export default defineConfig({
   connection: migrationConnectionNow,
+  /**
+   * The contracts an application of this config parses values of at a boundary: none, since the
+   * suite mints its values with their keys (`mintOf`), and an application that parses a ledger
+   * contract from a request lists it in its own config.
+   */
+  contracts: [],
   logins: [ResultSuite],
   migrations: resultMigrations,
   /**
