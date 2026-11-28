@@ -28,7 +28,7 @@ const camelToSnake = (camel: string): string =>
 /**
  * The single-character escapes of a template, ECMA-262's SingleEscapeCharacter.
  */
-const single = new Map([
+const single: ReadonlyMap<string, string> = new Map([
   ['"', '"'],
   ["'", "'"],
   ["\\", "\\"],

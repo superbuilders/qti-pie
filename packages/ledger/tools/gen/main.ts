@@ -127,47 +127,58 @@ const firstDifferentLine = (a: string, b: string): number => {
 const scratch = await scratchDirectory();
 
 /**
- * Each generator's run, once begun, so a generator that several read runs once.
- */
-const runs = new Map<Generator, Promise<string[]>>();
-
-/**
- * One generator's run, after the runs of the generators whose targets it reads: it writes its
- * target, or compares it with the committed file and gives its drift.
+ * The runs of the chosen generators, each once, after the runs of the generators whose targets it
+ * reads: what each run gives, the target's drift where it compares and finds one.
  *
- * @param generator The generator.
- * @returns The target's drift, when the run compares and finds one.
+ * @param generators The generators to run.
+ * @returns Each one's drift.
  */
-const runOf = async (generator: Generator): Promise<string[]> => {
-  const begun = runs.get(generator);
-  if (begun !== undefined) {
-    return await begun;
-  }
+const runsOf = async (generators: readonly Generator[]): Promise<string[][]> => {
+  /**
+   * Each generator's run, once begun, so a generator that several read runs once.
+   */
+  const runs = new Map<Generator, Promise<string[]>>();
 
-  const run = (async () => {
-    await Promise.all(waitsFor(generator).map(runOf));
-    const { generate, target } = generator;
-    const text = await generate(toolsFor(scratch, target));
-    const file = path.join(ledgerDirectory, target);
-    if (!check) {
-      await writeFile(file, text);
-      process.stdout.write(`generate: wrote ${target}\n`);
-
-      return [];
+  /**
+   * One generator's run, after the runs of the generators whose targets it reads: it writes its
+   * target, or compares it with the committed file and gives its drift.
+   *
+   * @param generator The generator.
+   * @returns The target's drift, when the run compares and finds one.
+   */
+  const runOf = async (generator: Generator): Promise<string[]> => {
+    const begun = runs.get(generator);
+    if (begun !== undefined) {
+      return await begun;
     }
 
-    const committed = await readFile(file, "utf-8");
+    const run = (async () => {
+      await Promise.all(waitsFor(generator).map(runOf));
+      const { generate, target } = generator;
+      const text = await generate(toolsFor(scratch, target));
+      const file = path.join(ledgerDirectory, target);
+      if (!check) {
+        await writeFile(file, text);
+        process.stdout.write(`generate: wrote ${target}\n`);
 
-    return committed === text
-      ? []
-      : [`${target} (from line ${String(firstDifferentLine(committed, text))})`];
-  })();
-  runs.set(generator, run);
+        return [];
+      }
 
-  return await run;
+      const committed = await readFile(file, "utf-8");
+
+      return committed === text
+        ? []
+        : [`${target} (from line ${String(firstDifferentLine(committed, text))})`];
+    })();
+    runs.set(generator, run);
+
+    return await run;
+  };
+
+  return await Promise.all(generators.map(runOf));
 };
 
-const outcomes = await Promise.all(chosen.map(runOf));
+const outcomes = await runsOf(chosen);
 
 const drifted = outcomes.flat();
 

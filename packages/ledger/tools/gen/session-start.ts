@@ -49,7 +49,7 @@ const tokens = {
   Point: "point",
   String: "string",
   Uri: "uri",
-} satisfies { readonly [T in BaseType]: string };
+} as const satisfies { readonly [T in BaseType]: string };
 
 /**
  * A heading of the machine's that holds a variable's values.
@@ -118,7 +118,7 @@ const crossings = {
   },
   String: { base: true, columns: [["value", "value"]], heading: "texts" },
   Uri: { base: true, columns: [["value", "value"]], heading: "texts" },
-} satisfies { readonly [T in BaseType]: Crossing };
+} as const satisfies { readonly [T in BaseType]: Crossing };
 
 /**
  * The base types whose multiples the ledger keys by their values' bits (grizzle's `floatBits`).
