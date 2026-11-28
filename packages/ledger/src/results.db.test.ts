@@ -1162,7 +1162,7 @@ const scoreOf = (held: Held): Option.Option<number> => {
     ),
   );
 
-  return replies.length === 0 ? held.person : Option.some(Math.max(...replies));
+  return Arr.isArrayNonEmpty(replies) ? Option.some(Arr.max(replies, Order.Number)) : held.person;
 };
 
 /**
@@ -1683,7 +1683,7 @@ const refusedLawsOf = (refused: BrokenLaws) =>
  * @param names The laws' names.
  * @returns Whether the refusal names one of them.
  */
-const refusedBy = (refused: BrokenLaws, ...names: readonly LedgerLawName[]) =>
+const refusedBy = (refused: BrokenLaws, names: readonly LedgerLawName[]) =>
   refusedLawsOf(refused).some(({ law }) => names.some((name) => law.entry.name === name));
 
 /**
@@ -1844,7 +1844,7 @@ const holdCase = (c: Case, child: string, note: (situation: Situation) => void) 
         assert.isTrue(
           Result.isFailure(written) &&
             written.failure.kind === "refused" &&
-            refusedBy(written.failure.refused, want.law),
+            refusedBy(written.failure.refused, [want.law]),
           `${label}: refused by ${want.law}, got ${Formatter.format(written)}`,
         );
 
@@ -3245,7 +3245,7 @@ const holdResponse = (
       assert.isTrue(
         Result.isFailure(saved) &&
           saved.failure.kind === "refused" &&
-          refusedBy(saved.failure.refused, ...want.laws),
+          refusedBy(saved.failure.refused, want.laws),
         `${c.name}: refused by one of ${want.laws.join(", ")}, got ${Formatter.format(saved)}`,
       );
       if (c.when === "unstarted") {
@@ -4551,7 +4551,7 @@ const holdSupersede = (
       assert.isTrue(
         Result.isFailure(later) &&
           later.failure.kind === "refused" &&
-          refusedBy(later.failure.refused, "Response in time"),
+          refusedBy(later.failure.refused, ["Response in time"]),
         `${c.name}: the later save refused by "Response in time", got ${Formatter.format(later)}`,
       );
     }
@@ -4737,7 +4737,7 @@ const holdPresence = (
         assert.isTrue(
           Result.isFailure(suspended) &&
             suspended.failure.kind === "refused" &&
-            refusedBy(suspended.failure.refused, want.law),
+            refusedBy(suspended.failure.refused, [want.law]),
           `${c.name}: the suspension refused by ${want.law}, got ${Formatter.format(suspended)}`,
         );
         note("a sign past the deadline refused its suspension");
@@ -5833,7 +5833,7 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
           assert.isTrue(
             Result.isFailure(ahead) &&
               ahead.failure.kind === "refused" &&
-              refusedBy(ahead.failure.refused, "Linear in order"),
+              refusedBy(ahead.failure.refused, ["Linear in order"]),
             `${seed}: the third member first, refused by "Linear in order", got ${Formatter.format(ahead)}`,
           );
           note("a member ahead of its rank is refused");
@@ -5855,7 +5855,7 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
           assert.isTrue(
             Result.isFailure(behind) &&
               behind.failure.kind === "refused" &&
-              refusedBy(behind.failure.refused, "Linear never back"),
+              refusedBy(behind.failure.refused, ["Linear never back"]),
             `${seed}: the first member again, refused by "Linear never back", got ${Formatter.format(behind)}`,
           );
           note("a member behind the one presented is refused");
@@ -5951,7 +5951,7 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
     assert.isTrue(
       Result.isFailure(ahead) &&
         ahead.failure.kind === "refused" &&
-        refusedBy(ahead.failure.refused, "Linear in order"),
+        refusedBy(ahead.failure.refused, ["Linear in order"]),
       `${run.first}: the first section's second-ranked first, refused by "Linear in order", got ${Formatter.format(ahead)}`,
     );
     note("a shuffled member ahead of its section's first is refused");
@@ -5960,7 +5960,7 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
     assert.isTrue(
       Result.isFailure(past) &&
         past.failure.kind === "refused" &&
-        refusedBy(past.failure.refused, "Linear in order"),
+        refusedBy(past.failure.refused, ["Linear in order"]),
       `${run.first}: the member after both sections, refused by "Linear in order", got ${Formatter.format(past)}`,
     );
     note("a member after a shuffling section waits for all of it");
@@ -5974,7 +5974,7 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
     assert.isTrue(
       Result.isFailure(back) &&
         back.failure.kind === "refused" &&
-        refusedBy(back.failure.refused, "Linear never back"),
+        refusedBy(back.failure.refused, ["Linear never back"]),
       `${run.first}: the first member again, refused by "Linear never back", got ${Formatter.format(back)}`,
     );
     note("a member before a shuffling section is never returned to");
@@ -5990,7 +5990,7 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
     assert.isTrue(
       Result.isFailure(farBack) &&
         farBack.failure.kind === "refused" &&
-        refusedBy(farBack.failure.refused, "Linear never back"),
+        refusedBy(farBack.failure.refused, ["Linear never back"]),
       `${run.first}: the third member after the sixth, three places back, refused by "Linear never back", got ${Formatter.format(farBack)}`,
     );
     note("a member several places back is never returned to");

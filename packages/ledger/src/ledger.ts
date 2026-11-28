@@ -1210,7 +1210,10 @@ export const ledgerOf = (qti: RegistryLevel) => {
   const runFields = { at: instant, child: LearnerId, stage: pg.bigint } as const;
   const runKey = ["child", "stage", "at"] as const;
   const runValue = { ...runFields, variable: VariableName } as const;
-  const runValueKey = [...runKey, "variable"] as const;
+  const runValueKey = ["child", "stage", "at", "variable"] as const satisfies readonly [
+    ...typeof runKey,
+    "variable",
+  ];
   const runFielded = { ...runValue, field: QtiIdentifier } as const;
   const runFieldedKey = [...runValueKey, "field"] as const;
 
@@ -2051,12 +2054,27 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * An evaluation's key's fields: its attempt's, the operator's place in the item's document, and
    * its clock.
    */
-  const evaluationKey = [...snapshotKey, "operator", "evaluated"] as const;
+  const evaluationKey = [
+    "child",
+    "package",
+    "path",
+    "n",
+    "at",
+    "operator",
+    "evaluated",
+  ] as const satisfies readonly [...typeof snapshotKey, "operator", "evaluated"];
 
   /**
    * A demand's key's fields: its attempt's, and the operator's place in the item's document.
    */
-  const demandKey = [...snapshotKey, "operator"] as const;
+  const demandKey = [
+    "child",
+    "package",
+    "path",
+    "n",
+    "at",
+    "operator",
+  ] as const satisfies readonly [...typeof snapshotKey, "operator"];
 
   const ApplicationDemand = named(
     "One demand an application",
@@ -2112,7 +2130,14 @@ export const ledgerOf = (qti: RegistryLevel) => {
   /**
    * A human demand's key's fields: its attempt's, and the rubric group.
    */
-  const humanDemandKey = [...snapshotKey, "rubric"] as const;
+  const humanDemandKey = [
+    "child",
+    "package",
+    "path",
+    "n",
+    "at",
+    "rubric",
+  ] as const satisfies readonly [...typeof snapshotKey, "rubric"];
 
   const HumanDemand = named(
     "One human demand a group",
@@ -2150,7 +2175,15 @@ export const ledgerOf = (qti: RegistryLevel) => {
   /**
    * A human value's key's fields: its attempt's, the rubric group, and the instant it was recorded.
    */
-  const humanKey = [...snapshotKey, "rubric", "asserted"] as const;
+  const humanKey = [
+    "child",
+    "package",
+    "path",
+    "n",
+    "at",
+    "rubric",
+    "asserted",
+  ] as const satisfies readonly [...typeof snapshotKey, "rubric", "asserted"];
 
   const HumanOperatorValue = named(
     "Human value instant",
