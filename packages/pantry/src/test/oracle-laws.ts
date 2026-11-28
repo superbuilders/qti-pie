@@ -39,7 +39,6 @@ import {
   expressionPackageBreaches,
 } from "#pantry/test/oracle-laws/expressions.ts";
 import type { PlacementScope } from "#pantry/test/oracle-laws/expressions.ts";
-import { Option } from "effect";
 import { viewOf } from "#pantry/test/oracle-view.ts";
 import type { LawBreach, PackageRows, TypedReading } from "#pantry/test/oracle-view.ts";
 import {
@@ -114,7 +113,7 @@ export const lawDocumentBreaches = (
   rows: FoldedRows<Composed>,
   grammar: ComposedGrammar,
   typed: TypedReading,
-  read: PlacementScope["read"] = () => Option.none(),
+  read: PlacementScope["read"],
 ): readonly LawBreach<ProducedLaw>[] => {
   const indexed = viewOf(path, rows, typed);
 

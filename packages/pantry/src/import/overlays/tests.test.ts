@@ -52,8 +52,8 @@ type Attributes = readonly (readonly [ClosedName<Composed>, string])[];
  */
 const el = (
   kind: ElementKind<Composed>,
-  attributes: Attributes = [],
-  children: readonly XdmChild<Composed>[] = [],
+  attributes: Attributes,
+  children: readonly XdmChild<Composed>[],
 ): XdmClosedElement<Composed> => ({
   _tag: "element",
   attributes: attributes.map(([handle, lexical]) => ({
@@ -157,7 +157,7 @@ const itemWithInclude = (attributes: Attributes): XdmDocument<Composed> =>
     el(
       "qti-assessment-item",
       [["identifier", "I"]],
-      [el("qti-item-body", [], [el("xi:include", attributes)])],
+      [el("qti-item-body", [], [el("xi:include", attributes, [])])],
     ),
   );
 
@@ -170,7 +170,7 @@ const itemWithInclude = (attributes: Attributes): XdmDocument<Composed> =>
 const includeRowsOf = (include: XdmDocument<Composed>): TestRows | undefined =>
   rowsOfPackage([
     ["t.xml", include],
-    ["s.xml", documentOf(el("qti-assessment-section", [["identifier", "S"]]))],
+    ["s.xml", documentOf(el("qti-assessment-section", [["identifier", "S"]], []))],
   ])[0];
 
 describe("import/overlays/tests.ts, includes", () => {
@@ -220,7 +220,7 @@ describe("import/overlays/tests.ts, includes", () => {
     // reads an include as Include; `qti-custom-operator`'s lax content (operator-foreign-content's
     // shape) holds the include as written, so it is no site and needs no target.
     for (const href of ["part.xml", "https://example.org/f.xml"]) {
-      const operator = el("qti-custom-operator", [], [el("xi:include", [["href", href]])]);
+      const operator = el("qti-custom-operator", [], [el("xi:include", [["href", href]], [])]);
       const rows = includeRowsOf(
         documentOf(
           el(
@@ -248,11 +248,11 @@ describe("import/overlays/tests.ts, includes", () => {
     // parent that target's root; under `p` a `div` fragment may not stand, so "Include root" refuses
     // the include, the fragment places nowhere in the item, and is judged as its own document.
     const fragment = documentOf(
-      el("div", [], [el("qti-hottext-interaction", [["response-identifier", "RESPONSE"]])]),
+      el("div", [], [el("qti-hottext-interaction", [["response-identifier", "RESPONSE"]], [])]),
     );
     const cases: readonly (readonly [string, XdmClosedElement<Composed>, number])[] = [
-      ["include in the body", el("xi:include", [["href", "f.xml"]]), 1],
-      ["include in a paragraph", el("p", [], [el("xi:include", [["href", "f.xml"]])]), 0],
+      ["include in the body", el("xi:include", [["href", "f.xml"]], []), 1],
+      ["include in a paragraph", el("p", [], [el("xi:include", [["href", "f.xml"]], [])]), 0],
     ];
 
     for (const [label, holder, children] of cases) {
@@ -367,8 +367,8 @@ const namesDocuments = (
           "qti-assessment-section",
           [...written(0), ["visible", "false"]],
           [
-            el("qti-assessment-item-ref", [...written(1), ["href", "i.xml"]]),
-            el("qti-assessment-item-ref", [...written(2), ["href", "i.xml"]]),
+            el("qti-assessment-item-ref", [...written(1), ["href", "i.xml"]], []),
+            el("qti-assessment-item-ref", [...written(2), ["href", "i.xml"]], []),
           ],
         ),
       ),
@@ -380,8 +380,8 @@ const namesDocuments = (
           "qti-assessment-item",
           [["identifier", "I"]],
           [
-            el("qti-assessment-stimulus-ref", [...written(3), ["href", "a.xml"]]),
-            el("qti-assessment-stimulus-ref", [...written(4), ["href", "b.xml"]]),
+            el("qti-assessment-stimulus-ref", [...written(3), ["href", "a.xml"]], []),
+            el("qti-assessment-stimulus-ref", [...written(4), ["href", "b.xml"]], []),
           ],
         ),
       ),
@@ -460,10 +460,14 @@ const itemRefsOf = (identifiers: readonly string[]): readonly (readonly string[]
             ["visible", "false"],
           ],
           identifiers.map((identifier) =>
-            el("qti-assessment-item-ref", [
-              ["identifier", identifier],
-              ["href", "i.xml"],
-            ]),
+            el(
+              "qti-assessment-item-ref",
+              [
+                ["identifier", identifier],
+                ["href", "i.xml"],
+              ],
+              [],
+            ),
           ),
         ),
       ),
@@ -569,10 +573,14 @@ describe("import/overlays/tests.ts, names", () => {
                   ["visible", "true"],
                 ],
                 [
-                  el("qti-assessment-item-ref", [
-                    ["identifier", "I"],
-                    ["href", "i.xml"],
-                  ]),
+                  el(
+                    "qti-assessment-item-ref",
+                    [
+                      ["identifier", "I"],
+                      ["href", "i.xml"],
+                    ],
+                    [],
+                  ),
                 ],
               ),
             ],
@@ -658,10 +666,14 @@ describe("import/overlays/tests.ts, hrefs", () => {
                     ["visible", "false"],
                   ],
                   [
-                    el("qti-assessment-item-ref", [
-                      ["identifier", "I"],
-                      ["href", href],
-                    ]),
+                    el(
+                      "qti-assessment-item-ref",
+                      [
+                        ["identifier", "I"],
+                        ["href", href],
+                      ],
+                      [],
+                    ),
                   ],
                 ),
               );

@@ -66,7 +66,7 @@ import { WALK_INPUTS, walkEmpties, walked, withWalkReturns } from "#tools/gen/gr
  * @returns Where the first begins and where the second does.
  */
 const between = (text: string, from: string, to: string): readonly [number, number] => {
-  const i = indexOf(text, from);
+  const i = indexOf(text, from, 0);
 
   return [i, indexOf(text, to, i)];
 };
@@ -752,7 +752,7 @@ const GRADING_IMPORT_END = '  seedStreamKey,\n} from "#ledger/grading.ts";\n';
  * @returns The text with the names imported.
  */
 const withGradingNames = (src: string, added: readonly string[]): string => {
-  const end = indexOf(src, GRADING_IMPORT_END) + "  seedStreamKey,\n".length;
+  const end = indexOf(src, GRADING_IMPORT_END, 0) + "  seedStreamKey,\n".length;
   const start = src.lastIndexOf("import {\n", end);
   must(start !== -1, "the grading module's import");
 

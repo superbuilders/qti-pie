@@ -387,11 +387,11 @@ const STATUS_VAR_END = `\t\t\t\t\tidentifier: Type.literal(DocGiven.fields.ident
  * @returns The readers of gradeArgumentsOf.
  */
 const gradedBody = (body: string, fragment: Fragments): string => {
-  const ordinals = indexOf(body, "/** The attempt's ordinal among its session's attempts");
+  const ordinals = indexOf(body, "/** The attempt's ordinal among its session's attempts", 0);
   const retained = body.slice(0, ordinals) + fragment("base/retained") + body.slice(ordinals);
   must(count(retained, STATUS_VAR_END) === 1, "one completionStatus variable rule");
 
-  const at = indexOf(retained, STATUS_VAR_END) + STATUS_VAR_END.length;
+  const at = indexOf(retained, STATUS_VAR_END, 0) + STATUS_VAR_END.length;
 
   return (
     retained.slice(0, at) +
@@ -736,7 +736,7 @@ const hoistRegion = (text: string): string => {
   const gradableLine = "\tconst gradableOf = (_session: GradedSession) => args.gradable\n";
   const at =
     name === "gradeAttemptOf"
-      ? indexOf(text, gradableLine) + gradableLine.length
+      ? indexOf(text, gradableLine, 0) + gradableLine.length
       : lastIndexOf(text, "\treturn {");
   const ends = new Map<string, number>();
   if (name === "gradeAttemptOf") {
@@ -777,7 +777,7 @@ const hoistRegion = (text: string): string => {
   }
   const runHead = "const runOf = (session: GradedSession) =>";
   if (region.includes(runHead)) {
-    const r0 = indexOf(region, runHead);
+    const r0 = indexOf(region, runHead, 0);
     const r1 = indexOf(region, "\t\t})\n", r0) + "\t\t})\n".length;
     const body = replaceAll(
       replaceAll(region.slice(r0, r1), runHead, "const run ="),
@@ -853,8 +853,8 @@ export const baseStage = (fragment: Fragments): string => {
     withWalkReturns(fragment("base/readers-return")),
     (arg, reader) => `\t\t${arg}: ${reader}(gradedSitting),\n`,
   );
-  const latestFrom = indexOf(body, "/** Each item session of the sitting with an attempt");
-  const latestTo = indexOf(body, "/** The subtree the item's response processing runs");
+  const latestFrom = indexOf(body, "/** Each item session of the sitting with an attempt", 0);
+  const latestTo = indexOf(body, "/** The subtree the item's response processing runs", 0);
   const latest = replaceAll(
     body,
     body.slice(latestFrom, latestTo),
