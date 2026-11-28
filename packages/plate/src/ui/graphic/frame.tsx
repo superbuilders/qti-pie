@@ -145,16 +145,15 @@ export const stageNameOf = (naming: NameAttributes, image: ReactNode, picture: s
 };
 
 /**
- * The overlay's attributes but its part's own: hidden from assistive technology, its `viewBox` the
- * image's authored pixels and stretched over the image's box as an image given both dimensions is,
- * taking no pointer itself.
+ * The overlay's attributes but its part's own and its `aria-hidden`, which the overlay writes where
+ * it stands, hidden from assistive technology: its `viewBox` the image's authored pixels and
+ * stretched over the image's box as an image given both dimensions is, taking no pointer itself.
  *
  * @param size The image's authored size.
  * @returns The attributes.
  */
 export const overlayAttributes = (size: ImageSize) =>
   ({
-    "aria-hidden": "true",
     focusable: "false",
     pointerEvents: "none",
     preserveAspectRatio: "none",
@@ -162,12 +161,12 @@ export const overlayAttributes = (size: ImageSize) =>
   }) as const;
 
 /**
- * The pins' attributes but their part's own: hidden from assistive technology as the overlay is,
- * with no `viewBox`, so its unit is the CSS px, laid over the image's box by the stylesheet, and
- * taking no pointer itself, a pin taking it only where a hit shape of its own asks for it.
+ * The pins' attributes but their part's own and their `aria-hidden`, which the pins write where
+ * they stand, hidden from assistive technology as the overlay is: no `viewBox`, so its unit is the
+ * CSS px, laid over the image's box by the stylesheet, and taking no pointer itself, a pin taking
+ * it only where a hit shape of its own asks for it.
  */
 export const pinsAttributes = {
-  "aria-hidden": "true",
   focusable: "false",
   height: "100%",
   overflow: "visible",
@@ -206,6 +205,7 @@ export const Pin = (props: {
 
   return (
     <svg
+      aria-hidden="true"
       data-slot="plate-graphic-pin"
       overflow="visible"
       x={percentOf(at.x, size.width)}
@@ -362,12 +362,16 @@ export const StageFrame = (props: {
       <div data-slot="plate-graphic-image">
         {image}
         {stage.kind === "sized" ? (
-          <svg {...overlayAttributes(stage.size)} data-slot="plate-graphic-overlay">
+          <svg
+            {...overlayAttributes(stage.size)}
+            aria-hidden="true"
+            data-slot="plate-graphic-overlay"
+          >
             {marks?.(stage)}
           </svg>
         ) : null}
         {stage.kind === "sized" && pins !== undefined ? (
-          <svg {...pinsAttributes} data-slot="plate-graphic-pins">
+          <svg {...pinsAttributes} aria-hidden="true" data-slot="plate-graphic-pins">
             {pins(stage)}
           </svg>
         ) : null}

@@ -40,7 +40,7 @@ import { createServer } from "node:http";
 import path from "node:path";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { regex } from "arkregex";
-import { Data, Effect, Function, Option, Schema } from "effect";
+import { Data, Effect, Option, Schema } from "effect";
 import type { Scope } from "effect";
 import { Digest } from "effect/crypto";
 import { parseHTML } from "linkedom";
@@ -64,7 +64,8 @@ import type { AlphaPciModule } from "@qti-pie/plate/alpha/pci-modules";
 import { admitted } from "@qti-pie/plate/test/admitted";
 import { Item, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
-import { heldOf, Responses } from "@qti-pie/plate/ui/client";
+import { heldOf } from "@qti-pie/plate/ui/client";
+import { answeringServed } from "#specimen/ui/answering.tsx";
 import { framePage, landHeight } from "@qti-pie/plate/ui/pci-frame";
 
 /**
@@ -153,11 +154,6 @@ const IslandProps = Schema.Struct({
   responseIdentifier: Schema.String,
   typeIdentifier: Schema.String,
 });
-
-/**
- * Keep no change: the `onChange` a server render's `<Responses>` is given, which it never calls.
- */
-const keepNothing: () => void = Function.constVoid;
 
 /**
  * Tell whether a value is a React node, as a client component's `children` prop holds the server
@@ -277,11 +273,7 @@ export const hostedItem = Effect.fn("hostedItem")(function* hostedItem(
     (cause) => new HostedPciFailure({ cause, step: `read ${location}'s PCI island` }),
   );
   const html = renderToStaticMarkup(
-    createElement(Responses, {
-      children: shell,
-      onChange: keepNothing,
-      value: heldOf(startingResponses(accepted, props)),
-    }),
+    answeringServed(shell, heldOf(startingResponses(accepted, props))),
   );
   const { document } = parseHTML(`<!doctype html><html><body>${html}</body></html>`);
   const root = document.querySelector('[data-slot="plate-portable-custom"]');

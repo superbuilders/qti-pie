@@ -265,8 +265,8 @@ export const PickOption = ({
   children: ReactNode;
   identifier: string;
   label: string | undefined;
-  onBlur?: FocusEventHandler<HTMLLabelElement>;
-  onFocus?: FocusEventHandler<HTMLLabelElement>;
+  onBlur?: FocusEventHandler<HTMLButtonElement>;
+  onFocus?: FocusEventHandler<HTMLButtonElement>;
   slot: "plate-choice-option" | "plate-hotspot-option" | "plate-hottext-choice";
 }>) => {
   const { eliminated, picked, picks } = usePicks();
@@ -278,11 +278,16 @@ export const PickOption = ({
       data-slot={slot}
       data-eliminated={flag(struck)}
       data-selected={flag(picked.has(identifier))}
-      onBlur={onBlur}
-      onFocus={onFocus}
     >
       {picks.kind === "one" ? (
-        <Radio aria-description={described} aria-label={label} disabled={struck} value={identifier}>
+        <Radio
+          aria-description={described}
+          aria-label={label}
+          disabled={struck}
+          value={identifier}
+          onBlur={onBlur}
+          onFocus={onFocus}
+        >
           <RadioIndicator />
         </Radio>
       ) : (
@@ -291,6 +296,8 @@ export const PickOption = ({
           aria-label={label}
           disabled={struck}
           value={identifier}
+          onBlur={onBlur}
+          onFocus={onFocus}
         >
           <CheckboxIndicator />
         </Checkbox>
