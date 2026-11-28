@@ -191,17 +191,21 @@ const scatteredBy = (count: number): Scattered => {
   const pairs = unit.flatMap((one, place) =>
     unit.slice(place + 1).map((other) => Math.hypot(one.x - other.x, one.y - other.y)),
   );
-  const scale = pairs.length === 0 ? 0 : (form.apart * form.side) / Math.min(...pairs);
+  const scale =
+    pairs.length === 0
+      ? 0
+      : (form.apart * form.side) /
+        Arr.reduce(pairs, Number.POSITIVE_INFINITY, (least, apart) => Math.min(least, apart));
   const xs = unit.map((centre) => centre.x * scale);
   const ys = unit.map((centre) => centre.y * scale);
   const half = (form.side * form.cell) / 2;
-  const left = Math.min(...xs) - half;
-  const top = Math.min(...ys) - half;
+  const left = Arr.reduce(xs, Number.POSITIVE_INFINITY, (least, x) => Math.min(least, x)) - half;
+  const top = Arr.reduce(ys, Number.POSITIVE_INFINITY, (least, y) => Math.min(least, y)) - half;
 
   return {
     centres: xs.map((x, place) => ({ x: x - left, y: (ys[place] ?? 0) - top })),
-    height: Math.max(...ys) + half - top,
-    width: Math.max(...xs) + half - left,
+    height: Arr.reduce(ys, Number.NEGATIVE_INFINITY, (most, y) => Math.max(most, y)) + half - top,
+    width: Arr.reduce(xs, Number.NEGATIVE_INFINITY, (most, x) => Math.max(most, x)) + half - left,
   };
 };
 
@@ -412,13 +416,13 @@ const holdsSpread = (golden: Golden, objects: readonly DrawnObject[]): void => {
     y: object.box.y + object.box.height / 2,
   }));
   const nearest = centres.map((one, place) =>
-    Math.min(
-      ...centres
-        .filter((_other, index) => index !== place)
-        .map((other) => Math.hypot(one.x - other.x, one.y - other.y)),
+    Arr.reduce(centres, Number.POSITIVE_INFINITY, (least, other, index) =>
+      index === place ? least : Math.min(least, Math.hypot(one.x - other.x, one.y - other.y)),
     ),
   );
-  const closest = Math.min(...nearest);
+  const closest = Arr.reduce(nearest, Number.POSITIVE_INFINITY, (least, apart) =>
+    Math.min(least, apart),
+  );
 
   assert.isAtLeast(
     closest,
@@ -426,7 +430,7 @@ const holdsSpread = (golden: Golden, objects: readonly DrawnObject[]): void => {
     `${golden.id}'s scattered objects stand at least 1.6 sides apart, none touching`,
   );
   assert.isAtMost(
-    Math.max(...nearest),
+    Arr.reduce(nearest, Number.NEGATIVE_INFINITY, (most, apart) => Math.max(most, apart)),
     closest * 1.25,
     `${golden.id}'s scattered objects are evenly spread`,
   );
@@ -679,7 +683,9 @@ const sidesOf = (drawn: Drawn): readonly number[] =>
  * @returns Its right edge, in CSS pixels from the frame's start.
  */
 const rightmostOf = (drawn: Drawn): number =>
-  Math.max(...drawn.objects.map((object) => object.box.x + object.box.width));
+  Arr.reduce(drawn.objects, Number.NEGATIVE_INFINITY, (most, object) =>
+    Math.max(most, object.box.x + object.box.width),
+  );
 
 /**
  * Give the item of an id among the goldens.
