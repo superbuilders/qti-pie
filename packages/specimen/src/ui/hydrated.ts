@@ -2,7 +2,7 @@
  * Plate's item pages hydrated as a child meets them: an item rendered by `<Item>` in answering, as
  * a host renders it, its tree shipped to headless Google Chrome on the suite's stand-in for React
  * Server Components' wire (`#specimen/ui/wire.ts`) with the server's markup, and hydrated there by
- * the harness's page (`#specimen/ui/hydrate-page.ts`) with `<Responses>` around it, so a suite
+ * the harness's page (`#specimen/ui/hydrate-page.tsx`) with `<Responses>` around it, so a suite
  * presses keys and taps on plate's islands as a child does and reads every change they write. Every
  * other suite of plate's UI reads the server's markup alone; what an island does once it runs, its
  * focus, its keys and its pointer, only a browser shows.
@@ -33,11 +33,11 @@ import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { inspect } from "node:util";
-import { Brand, Data, Effect, Function, Option, Predicate, Schema } from "effect";
+import { Brand, Data, Effect, Option, Predicate, Schema } from "effect";
 import type { Scope } from "effect";
 import type { BrowserContext, ConsoleMessage, Page } from "playwright-core";
 import { chromeFor } from "#specimen/ui/chrome.ts";
-import { Activity, createElement } from "react";
+import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import type { Responses as ResponseValues } from "@qti-pie/plate";
 import { solution, startingResponses } from "@qti-pie/plate";
@@ -45,12 +45,13 @@ import { PostedResponses } from "@qti-pie/plate/codec";
 import { recordOf } from "@qti-pie/plate/test/records";
 import { Item, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps, Renderers } from "@qti-pie/plate/ui";
-import { heldOf, Responses } from "@qti-pie/plate/ui/client";
+import { heldOf } from "@qti-pie/plate/ui/client";
+import { answeringServed, hideable } from "#specimen/ui/answering.tsx";
 import { createViteServer } from "vitest/node";
 import { clientExports, plateSource } from "#specimen/ui/clients.ts";
 import { instance } from "#specimen/ui/rules.ts";
 import type { SourceItem } from "#specimen/ui/rules.ts";
-import type { Scene } from "#specimen/ui/hydrate-page.ts";
+import type { Scene } from "#specimen/ui/hydrate-page.tsx";
 import { isWireArray, toWire, treeFromWire } from "#specimen/ui/wire.ts";
 import type { Wire } from "#specimen/ui/wire.ts";
 
@@ -144,11 +145,6 @@ export interface PageSpec {
 }
 
 /**
- * Keep no change: the `onChange` a server render's `<Responses>` is given, which it never calls.
- */
-const keepNothing: () => void = Function.constVoid;
-
-/**
  * Name every island a wired tree holds, in tree order, an island named as often as it stands.
  *
  * @param wire The wired tree.
@@ -205,7 +201,7 @@ const servedAt = (file: string): string => `/@fs${realpathSync(file)}`;
 /**
  * The harness's page module.
  */
-const pageModule = fileURLToPath(new URL("hydrate-page.ts", import.meta.url));
+const pageModule = fileURLToPath(new URL("hydrate-page.tsx", import.meta.url));
 
 /**
  * The page's account of its media.
@@ -217,7 +213,7 @@ const accountModule = fileURLToPath(new URL("hydrate-account.ts", import.meta.ur
  * the item's renderers, plate's standard ones as specimen's other pages draw it (`render` in
  * `#specimen/ui/rendered.ts`) unless a suite composes its own: each item's tree, every server
  * component expanded, wired; the server's markup of the first scene as the page's host renders it
- * (`#specimen/ui/hydrate-page.ts`), each item in a `section` under an `<Activity>`, with
+ * (`#specimen/ui/hydrate-page.tsx`), each item in a `section` under an `<Activity>`, with
  * `<Responses>` around its tree as the page reads it back, so the markup is the tree the page
  * hydrates; and the modules whose islands the trees hold.
  *
@@ -246,17 +242,12 @@ const written = (spec: PageSpec, clients: ReadonlyMap<unknown, string>): Written
         return createElement(
           "section",
           { "data-show": key, key: slot },
-          createElement(Activity, {
-            children:
-              show === undefined
-                ? null
-                : createElement(Responses, {
-                    children: treeFromWire(show.tree, byName),
-                    onChange: keepNothing,
-                    value: heldOf(show.answering.responses),
-                  }),
-            mode: hidden ? "hidden" : "visible",
-          }),
+          hideable(
+            hidden,
+            show === undefined
+              ? null
+              : answeringServed(treeFromWire(show.tree, byName), heldOf(show.answering.responses)),
+          ),
         );
       }),
     ),

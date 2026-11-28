@@ -53,7 +53,8 @@ import {
 import type { Line, LineFormat, Run, RunFormat } from "@qti-pie/plate/rich-text";
 import { admitted } from "@qti-pie/plate/test/admitted";
 import { Item, standardRenderers } from "@qti-pie/plate/ui";
-import { ExtendedText, heldOf, Responses, RichText } from "@qti-pie/plate/ui/client";
+import { ExtendedText, heldOf, RichText } from "@qti-pie/plate/ui/client";
+import { answeringServed } from "#specimen/ui/answering.tsx";
 import { boxHolds } from "#specimen/test/box.ts";
 
 /**
@@ -417,11 +418,6 @@ const reviewOf = (xhtml: string) =>
   );
 
 /**
- * Keep no change: the `onChange` a server render's `<Responses>` is given, which it never calls.
- */
-const keepNothing = (): void => {};
-
-/**
  * The words the count says, as the catalog gives them.
  */
 const countWords = { one: "1 word", other: "{n} words" } as const;
@@ -445,17 +441,16 @@ const countIn = (html: string): string | undefined =>
 const islandCount = (island: ReturnType<typeof createElement>, text: string): string | undefined =>
   countIn(
     renderToStaticMarkup(
-      createElement(Responses, {
-        children: island,
-        onChange: keepNothing,
-        value: heldOf({
+      answeringServed(
+        island,
+        heldOf({
           RESPONSE: {
             baseType: "string",
             cardinality: "single",
             values: text === "" ? [] : [{ baseType: "string", value: text }],
           },
         }),
-      }),
+      ),
     ),
   );
 

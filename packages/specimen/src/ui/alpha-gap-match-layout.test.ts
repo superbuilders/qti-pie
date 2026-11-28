@@ -59,7 +59,8 @@ import { acceptedItem, configure, startingResponses } from "@qti-pie/plate";
 import { admitted } from "@qti-pie/plate/test/admitted";
 import { Item, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
-import { heldOf, Responses } from "@qti-pie/plate/ui/client";
+import { heldOf } from "@qti-pie/plate/ui/client";
+import { answeringServed } from "#specimen/ui/answering.tsx";
 import {
   comparisonCards,
   itemWidths,
@@ -241,11 +242,7 @@ const pageOf = (laid: Laid) =>
     const item = createElement(Item, { ...props, renderers: standardRenderers });
     const html = renderToStaticMarkup(
       laid.mode === "answering"
-        ? createElement(Responses, {
-            children: item,
-            onChange: () => {},
-            value: heldOf({ ...startingResponses(accepted, props), ...values }),
-          })
+        ? answeringServed(item, heldOf({ ...startingResponses(accepted, props), ...values }))
         : item,
     );
     const base = yield* plateText("styles/base.css");

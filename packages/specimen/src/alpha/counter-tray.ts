@@ -33,7 +33,7 @@ import { createServer } from "node:http";
 import path from "node:path";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { inspect } from "node:util";
-import { Data, Effect, Function, Option, Schema } from "effect";
+import { Data, Effect, Option, Schema } from "effect";
 import type { Scope } from "effect";
 import { Digest } from "effect/crypto";
 import { parseHTML } from "linkedom";
@@ -56,7 +56,8 @@ import { countPlacements } from "@qti-pie/plate/alpha/pci-modules";
 import { recordOf } from "@qti-pie/plate/test/records";
 import { Item, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
-import { heldOf, Responses } from "@qti-pie/plate/ui/client";
+import { heldOf } from "@qti-pie/plate/ui/client";
+import { answeringServed } from "#specimen/ui/answering.tsx";
 import { framePage } from "@qti-pie/plate/ui/pci-frame";
 import {
   anchoredAt,
@@ -299,13 +300,13 @@ const serveWith =
   ) =>
   (request: IncomingMessage, response: ServerResponse): void => {
     const url = new URL(request.url ?? "/", "http://localhost");
-    const module = modules.get(
+    const file = modules.get(
       url.pathname.replace(regex("^/modules/(?<key>[0-9a-f]+)\\.js$", "u"), "$<key>"),
     );
 
     if (url.pathname === "/frame") {
       response.writeHead(200, page.headers).end(page.html);
-    } else if (module === undefined) {
+    } else if (file === undefined) {
       response.writeHead(404).end();
     } else {
       response
@@ -313,7 +314,7 @@ const serveWith =
           "content-type": "text/javascript; charset=utf-8",
           "x-content-type-options": "nosniff",
         })
-        .end(module);
+        .end(file);
     }
   };
 
@@ -463,12 +464,6 @@ const svgAddress = (bytes: Uint8Array): string =>
   `data:image/svg+xml;base64,${Buffer.from(bytes).toString("base64")}`;
 
 /**
- * Keep no change: the `onChange` a server render's `<Responses>` is given, which it never calls,
- * since a server render runs no event handler.
- */
-const keepNothing: () => void = Function.constVoid;
-
-/**
  * Give the value of an attribute on the nearest element that writes it, as the island reads its
  * language and direction.
  *
@@ -614,11 +609,7 @@ const hostIn = (
     );
     const { document } = parseHTML(
       `<!doctype html><html><body>${renderToStaticMarkup(
-        createElement(Responses, {
-          children: element,
-          onChange: keepNothing,
-          value: heldOf(startingResponses(item.accepted, props)),
-        }),
+        answeringServed(element, heldOf(startingResponses(item.accepted, props))),
       )}</body></html>`,
     );
     const root = document.querySelector('[data-slot="plate-portable-custom"]');
@@ -2099,7 +2090,7 @@ export const counterTrays: Effect.Effect<Trays, CounterTrayFailure, Scope.Scope>
     const base = yield* pageServer(modules);
     const browser = yield* chrome;
     const clients = yield* clientExports;
-    const module = yield* shippedModule;
+    const shipped = yield* shippedModule;
     const files = yield* fixtureFiles;
     const items = yield* Effect.all(
       [...files.keys()]
@@ -2110,7 +2101,7 @@ export const counterTrays: Effect.Effect<Trays, CounterTrayFailure, Scope.Scope>
     return {
       host: (item, text) => hostIn(item, text, base, modules, clients),
       items,
-      module,
+      module: shipped,
       start: (hosted, bound) => startIn(browser, base, hosted, bound),
     };
   },
