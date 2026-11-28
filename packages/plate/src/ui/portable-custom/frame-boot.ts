@@ -2877,18 +2877,25 @@ export const bootFrame = (own: string): void => {
   /**
    * Tell the island the child's input reached the frame, at most once per beacon period, by the
    * input event's own time, until the PCI has completed, after which the frame relays nothing and
-   * the island removes it.
+   * the island removes it. Only an event the browser fires for the user's own action counts
+   * (`isTrusted`): a PCI's script that calls `click()` or dispatches an event is no child.
    *
    * @param event One of the child's input events, at the frame's window.
+   * @constraint A frame runs arbitrary PCI code, which the page beside it does not: an
+   *   `element.click()` or a dispatched event there would hold the beacon up after the child has
+   *   gone, past its idle limit (RED's B3). A `scroll` is trusted whatever moved the scroller,
+   *   a script's `scrollIntoView` or a ticker as well as a finger, so the frame relays none: the
+   *   wheel, the touch and the keys that scroll by hand come with their own roster events.
+   * @see https://dom.spec.whatwg.org/#dom-event-istrusted
    */
   const touched = (event: Event): void => {
-    if (!completed && event.timeStamp - touchedAt >= touchPeriodMs) {
+    if (!completed && event.isTrusted && event.timeStamp - touchedAt >= touchPeriodMs) {
       touchedAt = event.timeStamp;
       post({ kind: "touched", nonce });
     }
   };
 
-  for (const name of presenceEvents) {
+  for (const name of presenceEvents.filter((each) => each !== "scroll")) {
     window.addEventListener(name, touched, { capture: true, passive: true });
   }
 
