@@ -48,7 +48,7 @@
  */
 import { assert, layer } from "@effect/vitest";
 import { regex } from "arkregex";
-import { Context, Duration, Effect, Layer } from "effect";
+import { Array as Arr, Context, Duration, Effect, Layer } from "effect";
 import { shadeItem, shadePage } from "#specimen/alpha/shade-parts.ts";
 import type {
   Drawn,
@@ -331,6 +331,10 @@ const holdsScreen = (golden: Golden, drawn: Drawn): void => {
   const { figure, name } = golden;
   const parts = partsOf(figure);
   const areas = drawn.parts.map((part) => part.area);
+  const largest = Arr.reduce(areas, Number.NEGATIVE_INFINITY, (most, area) => Math.max(most, area));
+  const smallest = Arr.reduce(areas, Number.POSITIVE_INFINITY, (least, area) =>
+    Math.min(least, area),
+  );
   const xs = [...new Set(drawn.parts.map((part) => whole(part.centre.x)))];
   const ys = [...new Set(drawn.parts.map((part) => whole(part.centre.y)))];
 
@@ -398,11 +402,7 @@ const holdsScreen = (golden: Golden, drawn: Drawn): void => {
     );
   }
 
-  assert.isAtMost(
-    Math.max(...areas) - Math.min(...areas),
-    Math.max(...areas) * 0.02,
-    `${name}'s parts are equal`,
-  );
+  assert.isAtMost(largest - smallest, largest * 0.02, `${name}'s parts are equal`);
 
   if (figure.kind === "rectangle") {
     assert.strictEqual(
