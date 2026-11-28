@@ -25,6 +25,11 @@
  * The page is served from this machine, MathLive's own files from its package, so nothing loads
  * from another host. Chrome is the machine's, through Playwright's `chrome` channel, headless.
  *
+ * The page also counts what the field says and sounds ({@link MathEntryField.heard}): every call of
+ * the browser's speech synthesis, and every sound started or asked for, an audio element played, an
+ * audio context made or a buffer of one started. None of them reaches a speaker: each is counted in
+ * place of what it would do.
+ *
  * @module
  */
 import { regex } from "arkregex";
@@ -48,6 +53,7 @@ import {
   fieldSettings,
   keyboardKeys,
   keyboardLayout,
+  setUpElement,
   setUpField,
 } from "@qti-pie/plate/alpha/math-entry";
 import type { FieldSettings } from "@qti-pie/plate/alpha/math-entry";
@@ -326,9 +332,86 @@ const attempt = <A>(step: string, run: () => Promise<A>): Effect.Effect<A, MathE
 const mathliveFolder = path.dirname(fileURLToPath(import.meta.resolve("mathlive")));
 
 /**
- * The page: MathLive's module, its fonts from its own sheet as Alpha's base sheet gives them, and
- * MathLive set up for the page as Alpha sets it up once a page
- * (`#plate/alpha/math-entry/mathlive.ts`): told to load neither fonts nor sounds itself, and its
+ * MathLive's speech engines, each of which a page may name (`MathfieldElement.speechEngine`): the
+ * browser's own speech synthesis, `local`, and Amazon Polly, `amazon`, which speaks through an
+ * audio element.
+ */
+export const speechEngines = ["local", "amazon"] as const;
+
+/**
+ * A speech engine MathLive may speak through, one of {@link speechEngines}.
+ */
+export type SpeechEngine = (typeof speechEngines)[number];
+
+/**
+ * What a field said and sounded since it was made: the calls of the browser's speech synthesis,
+ * and the sounds started or asked for.
+ */
+export interface Heard {
+  readonly sounds: number;
+  readonly speech: number;
+}
+
+/**
+ * What MathLive asks Polly to say, of which the page's stand-in reads nothing.
+ */
+interface PollyRequest {
+  readonly OutputFormat: string;
+  readonly Text: string;
+}
+
+/**
+ * How Polly answers a request: with no error, and the audio, or the speech marks, it made.
+ */
+type PollyAnswer = (error: null, data: { readonly AudioStream: Uint8Array }) => void;
+
+/**
+ * Count, in the page, what MathLive says and sounds, before MathLive loads, in place of saying or
+ * sounding it: each call of `speechSynthesis.speak`; and each sound, an audio element played, an
+ * audio context made, which MathLive makes to play its clicks, or a buffer of one started. The page
+ * also holds a stand-in for Amazon's SDK, whose Polly answers every request at once with two bytes,
+ * so a page that names Polly as its speech engine plays what MathLive asks it to say, as a host
+ * that loads the SDK would. Its own source runs in the page.
+ */
+const counted = (): void => {
+  const heard = { sounds: 0, speech: 0 };
+  const Context = window.AudioContext;
+
+  window.heard = heard;
+  window.speechSynthesis.speak = () => {
+    heard.speech += 1;
+  };
+  HTMLAudioElement.prototype.play = () => {
+    heard.sounds += 1;
+
+    return Promise.resolve();
+  };
+  AudioBufferSourceNode.prototype.start = () => {
+    heard.sounds += 1;
+  };
+  window.AudioContext = class extends Context {
+    constructor(options?: AudioContextOptions) {
+      super(options);
+      heard.sounds += 1;
+    }
+  };
+  const said = new TextEncoder().encode("{}");
+  const synthesizeSpeech = (_request: PollyRequest, answer: PollyAnswer): void => {
+    answer(null, { AudioStream: said });
+  };
+
+  window.AWS = {
+    Polly: class {
+      readonly synthesizeSpeech = synthesizeSpeech;
+    },
+  };
+};
+
+/**
+ * The page: what MathLive says and sounds counted ({@link counted}), MathLive's module, its fonts
+ * from its own sheet as Alpha's base sheet gives them, and MathLive set up for the page as Alpha
+ * sets it up once a page (`#plate/alpha/math-entry/mathlive.ts`), by `setUpElement`'s own source:
+ * told to load neither fonts nor sounds itself, making no sound and saying nothing; and its
  * keyboard's keys given counted ids by `countKeycaps`'s own source. Every setup's field runs in
  * such a page, AlphaTest's player's among them: the ids MathLive draws at random gave two keys one
  * id about one keyboard in 300, a defect AlphaTest's player had and plate does not keep, so ME3
@@ -337,10 +420,10 @@ const mathliveFolder = path.dirname(fileURLToPath(import.meta.resolve("mathlive"
 const pageHtml = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>math entry</title>
 <link rel="stylesheet" href="/mathlive/mathlive-fonts.css">
+<script>(${String(counted)})();</script>
 <script type="module">
 import { MathfieldElement } from "/mathlive/mathlive.min.mjs";
-MathfieldElement.fontsDirectory = null;
-MathfieldElement.soundsDirectory = null;
+(${String(setUpElement)})(MathfieldElement);
 (${String(countKeycaps)})(window.mathVirtualKeyboard);
 window.fieldReady = customElements.whenDefined("math-field");
 </script></head><body></body></html>`;
@@ -697,9 +780,43 @@ const press = (
 };
 
 /**
+ * MathLive's own chords that speak, as Playwright names a key press: `alt+ctrl+"` for read-aloud as
+ * MathLive's guides name it, and its two speak commands' keys (`mathlive.mjs` 0.105.3, lines 11361
+ * to 11367), which speak the whole field and the selection.
+ */
+const speechChords = ["Alt+Control+Shift+Quote", "Alt+Control+ArrowUp", "Alt+Control+ArrowDown"];
+
+/**
+ * Run, in the page, every way MathLive's `speak` command speaks the field: the whole of it and its
+ * selection, each read aloud, highlighted as it is said, and spoken plain.
+ *
+ * @returns The commands, run.
+ */
+const spoken = (): void => {
+  const field = document.querySelector<MathfieldElement>("#field");
+
+  for (const scope of ["all", "selection"]) {
+    for (const withHighlighting of [true, false]) {
+      field?.executeCommand(["speak", scope, { withHighlighting }]);
+    }
+  }
+};
+
+/**
  * The field as a test or a grader drives it.
  */
 export interface MathEntryField {
+  /**
+   * Press keys in order on a fresh field, set up as `setup` gives, in a page that speaks through
+   * `engine`, then MathLive's chords that speak and every way its `speak` command speaks, and give
+   * what the field said and sounded from the moment it was made until the page has painted twice
+   * after the last.
+   */
+  readonly heard: (
+    keys: readonly MathEntryKey[],
+    setup: Setup,
+    engine: SpeechEngine,
+  ) => Effect.Effect<Heard, MathEntryFailure>;
   /**
    * Press keys in order on a fresh field, set up as `setup` gives, and give the LaTeX it holds once
    * the last has landed: its `value`, which the island posts as the response.
@@ -729,6 +846,30 @@ const fieldIn = (
       attempt("opened the page", () => page.goto(url)),
     ),
     (page): MathEntryField => ({
+      heard: (keys, setup, engine) =>
+        Effect.gen(function* heard() {
+          yield* attempt("named the page's speech engine", () =>
+            page.evaluate(async (named) => {
+              await window.fieldReady;
+              window.MathfieldElement.speechEngine = named;
+              window.heard.sounds = 0;
+              window.heard.speech = 0;
+            }, engine),
+          );
+          yield* freshField(page, setup);
+          yield* Effect.forEach(keys, (each) => press(page, setup, each), { discard: true });
+          yield* Effect.forEach(
+            speechChords,
+            (chord) => attempt(`pressed ${chord}`, () => page.keyboard.press(chord)),
+            { discard: true },
+          );
+          yield* attempt("ran MathLive's speak commands", () => page.evaluate(spoken));
+          yield* attempt("waited for the page to paint", () => page.evaluate(twoFrames));
+
+          return yield* attempt("read what the field said and sounded", () =>
+            page.evaluate(() => ({ ...window.heard })),
+          );
+        }),
       typed: (keys, setup) =>
         Effect.gen(function* typed() {
           yield* freshField(page, setup);
@@ -806,8 +947,21 @@ export const typedAll = (
 declare global {
   interface Window {
     /**
+     * Amazon's SDK, the page's stand-in for it ({@link counted}).
+     */
+    AWS: {
+      readonly Polly: new () => {
+        readonly synthesizeSpeech: (request: PollyRequest, answer: PollyAnswer) => void;
+      };
+    };
+    /**
      * Resolves once MathLive has defined `math-field` in the page.
      */
     readonly fieldReady: Promise<unknown>;
+    /**
+     * What the page's field has said and sounded since the count was last set to nothing
+     * ({@link counted}).
+     */
+    heard: { sounds: number; speech: number };
   }
 }
