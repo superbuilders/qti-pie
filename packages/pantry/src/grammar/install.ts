@@ -108,7 +108,7 @@ const nonEmpty = <H extends string>(name: string, handles: readonly H[]): readon
  * (`physical/ddl/domains.ts` `structuralRegex` of the vendored engine). It is declared once, here,
  * so grizzle analyzes the pattern once.
  */
-export const anyText = g.str.regex("^.*$", "su");
+export const anyText = g.str.bytes(512, g.str.regex("^.*$", "su"));
 
 /**
  * A run of XML 1.0's `Char`, tabs, line feeds and carriage returns included.
@@ -125,7 +125,7 @@ const charsPattern = "^[\\t\\n\\r\\u{20}-\\u{D7FF}\\u{E000}-\\u{FFFD}\\u{10000}-
  * characters. One declaration, so grizzle analyzes the pattern once. Exported for
  * `src/import/refusal.ts`, which names its pattern law.
  */
-export const Chars = g.law(entryOf("XML production"), g.str.regex(charsPattern));
+export const Chars = g.law(entryOf("XML production"), g.str.bytes(512, g.str.regex(charsPattern)));
 
 /**
  * {@link Chars}' pattern as a JavaScript host reads it, under `u`.

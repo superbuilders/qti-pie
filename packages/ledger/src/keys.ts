@@ -23,7 +23,7 @@ const learnerIdBytes = 69;
  * reads the empty string as NULL (information model, isNull), a file's name, since an empty name
  * names no file (plate's `parseLexical`), a learner's id and a scorer's id.
  */
-export const someText = named("Nonempty text", g.str.regex("^.+$", "su"));
+export const someText = named("Nonempty text", g.str.bytes(512, g.str.regex("^.+$", "su")));
 
 /**
  * A learner's id: an opaque text of one byte or more the application assigns, which QTI names
