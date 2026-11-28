@@ -1,4 +1,3 @@
-/* oxlint-disable unicorn/text-encoding-identifier-case -- The faults spell encoding labels (`UTF-8`, `UTF-16LE`) as XML 1.0 section 4.3.3 and the codec genome's charsets spell them: they are the data under test, not names passed to a Node encoding API. */
 /**
  * Crust's reader on malformed documents, held to libxml2's well-formedness verdict (matklad's
  * differential oracle: `xmllint --noout` and crust implement one specification, XML 1.0 with

@@ -1,4 +1,3 @@
-/* oxlint-disable unicorn/text-encoding-identifier-case -- The generator spells the XML encoding labels (`UTF-8`) as crust's reader reports them, so a generated tree is one a read gives back. */
 /**
  * The one XDM tree generator (doctrine rules 4, 6 and 7): valid trees over the composed grammar,
  * built by construction, and the named ways to corrupt a valid tree's rows.
@@ -1757,157 +1756,161 @@ interface Owner {
 }
 
 /**
- * Draw an element's children: each a kind it admits, a foreign element of a class it admits under
- * a name of that class it leaves foreign, or character data, the same under an element of a kind
- * and under a foreign one, but character data alone under an element a simple type governs.
- *
- * @param context - The case.
- * @param owner - The element.
- * @param depth - The element's depth.
- * @param completing - Whether its family holds only what its content model requires.
- * @returns A generator of the children.
+ * The drawers of an element's subtree, which draw each other: an element's family holds elements of
+ * kinds and foreign ones, a kind's content holding foreign elements and a foreign element's lax
+ * content globally declared kinds, and each element's children are a family. Each reaches the
+ * others through this one object, read only once it is made.
  */
-const familyUnder = (
-  context: Context,
-  owner: Owner,
-  depth: number,
-  completing: boolean,
-): Gen<readonly XdmChild<Composed>[]> => {
-  const poolOf = (kind: ForeignKind) => context.index.foreign(owner.kind, owner.namespace, kind);
+const subtree = {
+  /**
+   * Draw an element of a kind and its subtree.
+   *
+   * @param context - The case.
+   * @param kind - Its kind.
+   * @param site - Where it is drawn.
+   * @param completing - Whether its family holds only what its content model requires.
+   * @returns A generator of the element.
+   */
+  closed:
+    (
+      context: Context,
+      kind: ElementKind<Composed>,
+      site: Site,
+      completing: boolean,
+    ): Gen<XdmClosedElement<Composed>> =>
+    (source) => {
+      const entry = place(context, { at: site.at, kind, parent: site.parent });
+      const namespace = Option.match(Option.fromNullishOr(context.index.names.get(kind)), {
+        onNone: () => "",
+        onSome: (name) => name.namespace,
+      });
+      const { attributes, governs, needed } = source.draw(
+        attributesOf(context, kind, namespace, parentKindOf(context, site)),
+      );
+      const declared = source.draw(declarationsOf(context, site.scope, namespace, needed));
+      const owner = {
+        kind,
+        namespace,
+        number: entry.start,
+        replaced: context.index.replaces(kind, governs),
+        scope: declared.scope,
+        simple: false,
+      };
+      const children = source.draw(subtree.family(context, owner, site.depth, completing));
+      close(context, entry);
 
-  return familyOf<XdmChild<Composed>>(
-    context,
-    owner.kind,
-    (context.index.children.get(owner.kind) ?? []).filter((candidate) =>
-      owner.simple
-        ? candidate.class !== "element" && candidate.class !== "wildcard"
-        : candidate.class !== "wildcard" || Option.isSome(poolOf(candidate.kind)),
-    ),
-    depth + 1,
-    completing,
-    (candidate, at, finishing): Gen<XdmChild<Composed>> => {
-      const below = { at, depth: depth + 1, parent: owner.number, scope: owner.scope };
-      switch (candidate.class) {
-        case "element": {
-          // oxlint-disable-next-line no-use-before-define -- an element's family and its subtree's draw each other: a kind's content holds foreign elements, and a foreign element's lax content holds globally declared kinds.
-          return closedOf(context, candidate.kind, below, finishing);
-        }
-        case "wildcard": {
-          const { kind } = candidate;
-          const names = Option.getOrThrowWith(
-            poolOf(kind),
-            () => new Error(`The family kept a ${kind} candidate with no name to draw.`),
-          );
-
-          // oxlint-disable-next-line no-use-before-define -- as above: the family and the element draw each other.
-          return foreignOf(context, kind, names, below, finishing);
-        }
-        case "text":
-        case "ws":
-        case "comment":
-        case "pi":
-        case "entityRef": {
-          return placedCharacter(context, candidate.class, below, owner.replaced);
-        }
-      }
+      return {
+        _tag: "element",
+        attributes,
+        children,
+        governs,
+        kind,
+        namespaces: declared.namespaces,
+        prefix: declared.prefix,
+      };
     },
-  );
-};
-
-/**
- * Draw a foreign element of a class and its subtree, whose children are drawn as any element's.
- *
- * @param context - The case.
- * @param kind - Its foreign kind.
- * @param names - The names of its class it may take.
- * @param site - Where it is drawn.
- * @param completing - Whether its family holds only what its content model requires.
- * @returns A generator of the element.
- */
-const foreignOf =
-  (
+  /**
+   * Draw an element's children: each a kind it admits, a foreign element of a class it admits under
+   * a name of that class it leaves foreign, or character data, the same under an element of a kind
+   * and under a foreign one, but character data alone under an element a simple type governs.
+   *
+   * @param context - The case.
+   * @param owner - The element.
+   * @param depth - The element's depth.
+   * @param completing - Whether its family holds only what its content model requires.
+   * @returns A generator of the children.
+   */
+  family: (
     context: Context,
-    kind: ForeignKind,
-    names: Arr.NonEmptyReadonlyArray<ExpandedName>,
-    site: Site,
+    owner: Owner,
+    depth: number,
     completing: boolean,
-  ): Gen<XdmForeignElement<Composed>> =>
-  (source) => {
-    const entry = place(context, { at: site.at, kind, parent: site.parent });
-    const name = source.draw(element(names));
-    const { attributes, governs, needed } = source.draw(
-      attributesOf(context, kind, name.namespace, parentKindOf(context, site)),
+  ): Gen<readonly XdmChild<Composed>[]> => {
+    const poolOf = (kind: ForeignKind) => context.index.foreign(owner.kind, owner.namespace, kind);
+
+    return familyOf<XdmChild<Composed>>(
+      context,
+      owner.kind,
+      (context.index.children.get(owner.kind) ?? []).filter((candidate) =>
+        owner.simple
+          ? candidate.class !== "element" && candidate.class !== "wildcard"
+          : candidate.class !== "wildcard" || Option.isSome(poolOf(candidate.kind)),
+      ),
+      depth + 1,
+      completing,
+      (candidate, at, finishing): Gen<XdmChild<Composed>> => {
+        const below = { at, depth: depth + 1, parent: owner.number, scope: owner.scope };
+        switch (candidate.class) {
+          case "element": {
+            return subtree.closed(context, candidate.kind, below, finishing);
+          }
+          case "wildcard": {
+            const { kind } = candidate;
+            const names = Option.getOrThrowWith(
+              poolOf(kind),
+              () => new Error(`The family kept a ${kind} candidate with no name to draw.`),
+            );
+
+            return subtree.foreign(context, kind, names, below, finishing);
+          }
+          case "text":
+          case "ws":
+          case "comment":
+          case "pi":
+          case "entityRef": {
+            return placedCharacter(context, candidate.class, below, owner.replaced);
+          }
+        }
+      },
     );
-    const declared = source.draw(declarationsOf(context, site.scope, name.namespace, needed));
-    const owner = {
-      kind,
-      namespace: name.namespace,
-      number: entry.start,
-      replaced: context.index.replaces(kind, governs),
-      scope: declared.scope,
-      simple: Option.exists(governs, (type) => context.index.governors.has(`${kind} ${type}`)),
-    };
-    const children = source.draw(familyUnder(context, owner, site.depth, completing));
-    close(context, entry);
+  },
+  /**
+   * Draw a foreign element of a class and its subtree, whose children are drawn as any element's.
+   *
+   * @param context - The case.
+   * @param kind - Its foreign kind.
+   * @param names - The names of its class it may take.
+   * @param site - Where it is drawn.
+   * @param completing - Whether its family holds only what its content model requires.
+   * @returns A generator of the element.
+   */
+  foreign:
+    (
+      context: Context,
+      kind: ForeignKind,
+      names: Arr.NonEmptyReadonlyArray<ExpandedName>,
+      site: Site,
+      completing: boolean,
+    ): Gen<XdmForeignElement<Composed>> =>
+    (source) => {
+      const entry = place(context, { at: site.at, kind, parent: site.parent });
+      const name = source.draw(element(names));
+      const { attributes, governs, needed } = source.draw(
+        attributesOf(context, kind, name.namespace, parentKindOf(context, site)),
+      );
+      const declared = source.draw(declarationsOf(context, site.scope, name.namespace, needed));
+      const owner = {
+        kind,
+        namespace: name.namespace,
+        number: entry.start,
+        replaced: context.index.replaces(kind, governs),
+        scope: declared.scope,
+        simple: Option.exists(governs, (type) => context.index.governors.has(`${kind} ${type}`)),
+      };
+      const children = source.draw(subtree.family(context, owner, site.depth, completing));
+      close(context, entry);
 
-    return {
-      _tag: kind,
-      attributes,
-      children,
-      governs,
-      name,
-      namespaces: declared.namespaces,
-      prefix: declared.prefix,
-    };
-  };
-
-/**
- * Draw an element of a kind and its subtree.
- *
- * @param context - The case.
- * @param kind - Its kind.
- * @param site - Where it is drawn.
- * @param completing - Whether its family holds only what its content model requires.
- * @returns A generator of the element.
- */
-const closedOf =
-  (
-    context: Context,
-    kind: ElementKind<Composed>,
-    site: Site,
-    completing: boolean,
-  ): Gen<XdmClosedElement<Composed>> =>
-  (source) => {
-    const entry = place(context, { at: site.at, kind, parent: site.parent });
-    const namespace = Option.match(Option.fromNullishOr(context.index.names.get(kind)), {
-      onNone: () => "",
-      onSome: (name) => name.namespace,
-    });
-    const { attributes, governs, needed } = source.draw(
-      attributesOf(context, kind, namespace, parentKindOf(context, site)),
-    );
-    const declared = source.draw(declarationsOf(context, site.scope, namespace, needed));
-    const owner = {
-      kind,
-      namespace,
-      number: entry.start,
-      replaced: context.index.replaces(kind, governs),
-      scope: declared.scope,
-      simple: false,
-    };
-    const children = source.draw(familyUnder(context, owner, site.depth, completing));
-    close(context, entry);
-
-    return {
-      _tag: "element",
-      attributes,
-      children,
-      governs,
-      kind,
-      namespaces: declared.namespaces,
-      prefix: declared.prefix,
-    };
-  };
+      return {
+        _tag: kind,
+        attributes,
+        children,
+        governs,
+        name,
+        namespaces: declared.namespaces,
+        prefix: declared.prefix,
+      };
+    },
+} as const;
 
 /**
  * Draw a prolog's or an epilog's node, a comment or a processing instruction, placing it in the
@@ -2067,7 +2070,12 @@ export const xdmDocument = (
       ),
     );
     const root = source.draw(
-      closedOf(context, rootKind, { at: slot(), depth: 1, parent: 0, scope: topScope }, false),
+      subtree.closed(
+        context,
+        rootKind,
+        { at: slot(), depth: 1, parent: 0, scope: topScope },
+        false,
+      ),
     );
     const epilog = source.draw(array(miscOf(context, slot), { max: 2, min: 0 }));
     close(context, sentinel);
@@ -3199,6 +3207,8 @@ export const editElement = (
   target: number,
   change: (element: XdmClosedElement<Composed>) => XdmClosedElement<Composed>,
 ): XdmDocument<Composed> => {
+  const changed = (node: XdmClosedElement<Composed>, number: number): XdmClosedElement<Composed> =>
+    number === target ? change(node) : node;
   const rebuiltChildren = (
     children: readonly XdmChild<Composed>[],
     number: number,
@@ -3208,38 +3218,24 @@ export const editElement = (
     return children.map((child) => {
       const at = next;
       next += sizeOf(child);
+      if (child._tag === "element") {
+        return changed({ ...child, children: rebuiltChildren(child.children, at) }, at);
+      }
 
-      // oxlint-disable-next-line no-use-before-define -- `visit` and `rebuiltChildren` recurse into each other.
-      return visit(child, at);
+      return "children" in child
+        ? { ...child, children: rebuiltChildren(child.children, at) }
+        : child;
     });
-  };
-  const closed = (node: XdmClosedElement<Composed>, number: number): XdmClosedElement<Composed> => {
-    const rebuilt = { ...node, children: rebuiltChildren(node.children, number) };
-
-    return number === target ? change(rebuilt) : rebuilt;
-  };
-  const visit = (node: XdmChild<Composed>, number: number): XdmChild<Composed> => {
-    switch (node._tag) {
-      case "element": {
-        return closed(node, number);
-      }
-      case "foreign-element":
-      case "no-namespace-element":
-      case "own-namespace-element": {
-        return { ...node, children: rebuiltChildren(node.children, number) };
-      }
-      case "text":
-      case "ws":
-      case "comment":
-      case "pi":
-      case "entityRef": {
-        return node;
-      }
-    }
   };
   const rootNumber = 1 + document.prolog.length;
 
-  return { ...document, root: closed(document.root, rootNumber) };
+  return {
+    ...document,
+    root: changed(
+      { ...document.root, children: rebuiltChildren(document.root.children, rootNumber) },
+      rootNumber,
+    ),
+  };
 };
 
 /**

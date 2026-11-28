@@ -1,3 +1,4 @@
+import { Buffer } from "node:buffer";
 import { regex } from "arkregex";
 import { assert, describe, it } from "@effect/vitest";
 import { drawn, explore } from "@bjornpagen/testing/explore";
@@ -623,24 +624,25 @@ const columns: Gen<
 };
 
 /**
+ * A string's UTF-16 code units, each written big-endian, so its bytes in order are its code units
+ * in order, the high byte of each first.
+ *
+ * @param text - A string.
+ * @returns Its code units' bytes.
+ */
+const codeUnitBytes = (text: string): Buffer => Buffer.from(text, "utf16le").swap16();
+
+/**
  * Order two strings by their UTF-16 code units, the first that differs deciding, a prefix first:
- * a comparison written from the code units themselves, not from the relational operators.
+ * their code units' big-endian bytes compared byte by byte, a comparison written from the code
+ * units themselves, not from the relational operators.
  *
  * @param left - A string.
  * @param right - A string.
  * @returns Negative, zero or positive.
  */
-const byCodeUnits = (left: string, right: string): number => {
-  for (let at = 0; at < Math.min(left.length, right.length); at += 1) {
-    // oxlint-disable-next-line unicorn/prefer-code-point -- the order is the code units', which codePointAt does not read
-    const difference = left.charCodeAt(at) - right.charCodeAt(at);
-    if (difference !== 0) {
-      return difference;
-    }
-  }
-
-  return left.length - right.length;
-};
+const byCodeUnits = (left: string, right: string): number =>
+  Buffer.compare(codeUnitBytes(left), codeUnitBytes(right));
 
 describe("rosters and value fields", () => {
   it.effect(
