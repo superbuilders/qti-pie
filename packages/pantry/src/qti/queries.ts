@@ -611,26 +611,19 @@ const ListedIdentifier = g.derived(
  * identifier, each by its record's place (§2.7.1.1: "One of the values given for the identifier
  * must have an entry that matches the identifier of the associated item, test or object bank"):
  * the entry's text collapsed is the root's collapsed `identifier` ({@link ObjectIdentifier}, in the
- * named document), so a document that writes none is named by no entry.
+ * named document), compared by their SHA-256, since an identifier has no byte bound, so a document
+ * that writes none is named by no entry.
  */
 const MatchedIdentifier = g.derived(
   "MatchedIdentifier",
   g.query(QtiViews).rule((r) => {
     const { document, package: pkg, path, record, text } = g.v(generalEntries, "entry");
-    const { value: identifier, valueDigest: identifierDigest } = g.v(objectIdentifiers, "object");
+    const { valueDigest: identifierDigest } = g.v(objectIdentifiers, "object");
 
     return r
       .match(generalEntries, { document, package: pkg, path, record, text })
-      .match(objectIdentifiers, {
-        package: pkg,
-        path: document,
-        value: identifier,
-        valueDigest: identifierDigest,
-      })
-      .where(
-        r.eq(identifierDigest, g.Crypto.sha256(g.Text.collapse(text))),
-        r.eq(g.Text.collapse(text), identifier),
-      )
+      .match(objectIdentifiers, { package: pkg, path: document, valueDigest: identifierDigest })
+      .where(r.eq(identifierDigest, g.Crypto.sha256(g.Text.collapse(text))))
       .find({ package: pkg, path, record });
   }),
 );
@@ -657,8 +650,8 @@ const ListedTitle = g.derived(
  * document's title, each with its record, the string, and the document's path and root: the
  * string's folded text (`copiedLangStringText` of `#pantry/qti/node.ts`) with its whitespace
  * replaced is the root's `title` ({@link objectTitles}), both in `xs:normalizedString`'s value
- * space. A string reaches its record through its `lom:title`, whose parent is a general category,
- * all three in the record's document.
+ * space, compared by their SHA-256, since a title has no byte bound. A string reaches its record
+ * through its `lom:title`, whose parent is a general category, all three in the record's document.
  */
 const titledStrings = g.query(QtiViews).rule((r) => {
   const {
@@ -670,11 +663,7 @@ const titledStrings = g.query(QtiViews).rule((r) => {
   } = g.v(Node, "string");
   const { parent: general } = g.v(Node, "title");
   const { document, record } = g.v(namingGenerals, "general");
-  const {
-    start: root,
-    value: titleValue,
-    valueDigest: titleValueDigest,
-  } = g.v(objectTitles, "objectTitle");
+  const { start: root, valueDigest: titleValueDigest } = g.v(objectTitles, "objectTitle");
 
   return r
     .match(Node, {
@@ -691,13 +680,9 @@ const titledStrings = g.query(QtiViews).rule((r) => {
       package: pkg,
       path: document,
       start: root,
-      value: titleValue,
       valueDigest: titleValueDigest,
     })
-    .where(
-      r.eq(titleValueDigest, g.Crypto.sha256(g.Text.replaceWhitespace(text))),
-      r.eq(g.Text.replaceWhitespace(text), titleValue),
-    )
+    .where(r.eq(titleValueDigest, g.Crypto.sha256(g.Text.replaceWhitespace(text))))
     .find({ document, package: pkg, path, record, root, string });
 });
 
@@ -1563,8 +1548,8 @@ const testQueryLawsByName = {
   ]),
   "Item ref identifier": declared("Item ref identifier", [
     g.contained(
-      g.on(NamedItemRef, "package", "item", "identifier"),
-      g.on(ObjectIdentifier, "package", "path", "value"),
+      g.on(NamedItemRef, "package", "item", "identifierDigest"),
+      g.on(ObjectIdentifier, "package", "path", "valueDigest"),
     ),
     g.key(g.on(TestMember, "package", "path", "document")),
   ]),
