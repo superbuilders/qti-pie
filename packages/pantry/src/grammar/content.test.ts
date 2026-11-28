@@ -214,8 +214,10 @@ const mathClassesOf = (
       .flatMap(({ name }) => Option.toArray(resolve(name.namespace, name.local, parent)));
 
   return {
-    // The parent's wildcard decides which outside elements stand for `anyElement`: its admitted
-    // kinds the XSD does not name, which each model's test reads (`byWildcard`).
+    /**
+     * The parent's wildcard decides which outside elements stand for `anyElement`: its admitted
+     * kinds the XSD does not name, which each model's test reads (`byWildcard`).
+     */
     anyElement: () => false,
     content: new Set([...namedBy("m:condition"), semanticsContexp]),
     inMathml: (kind) =>
@@ -320,15 +322,17 @@ describe("the content automata against the XSD", () => {
   it.effect(
     "accept exactly the child sequences the independent reading's automaton accepts, every model with one content: every sequence of at most 2 children (3 over an alphabet of at most 4) over at most 4 kinds it names, one only its wildcard admits and one it refuses, drawn from the run seed",
     (ctx) =>
-      // Oracle: a second implementation, the tests' own automaton of each XSD particle
-      // (`acceptorOf`), with spec readings `mathml-validity`, `ssml-token-without-voice`, `include-fallback`, `col-or-colgroup` and `single-figcaption` ruled where they narrow the
-      // XSD.
-      // Bound: namedBound of the kinds a model names (every one where it names at most that many),
-      // one kind only its wildcard admits and one element kind it does not admit, each a fresh draw
-      // each run (TEST_SEED replays it); every sequence of at most 2 children over that alphabet, 3
-      // where it holds at most 4 kinds. A kind with more than one content is skipped, and the count
-      // reported.
       Effect.gen(function* everyModel() {
+        /**
+         * Oracle: a second implementation, the tests' own automaton of each XSD particle
+         * (`acceptorOf`), with spec readings `mathml-validity`, `ssml-token-without-voice`,
+         * `include-fallback`, `col-or-colgroup` and `single-figcaption` ruled where they narrow the
+         * XSD. Bound: namedBound of the kinds a model names (every one where it names at most that
+         * many), one kind only its wildcard admits and one element kind it does not admit, each a
+         * fresh draw each run (TEST_SEED replays it); every sequence of at most 2 children over
+         * that alphabet, 3 where it holds at most 4 kinds. A kind with more than one content is
+         * skipped, and the count reported.
+         */
         const composedGrammar = yield* grammar;
         const { content, kinds } = composedGrammar;
         const admission = admittedOf(content.contentModelOf, content.admissionIn);
@@ -389,8 +393,11 @@ describe("the content automata against the XSD", () => {
                 const installed = accepts(composedGrammar, parent, children);
                 const xsd = oracle(children);
                 const narrowed = xsd && !installed && narrowedByReading(parent, children);
-                // Spec reading `mathml-validity`: under the models it restates or edits, the MathML 3 RelaxNG
-                // decides, in both directions, and where the XSD differs it is the reading's.
+                /**
+                 * Spec reading `mathml-validity`: under the models it restates or edits, the MathML
+                 * 3 RelaxNG decides, in both directions, and where the XSD differs it is the
+                 * reading's.
+                 */
                 const rng = exempts("mathml-validity", parent)
                   ? relaxNgModels.get(parent)
                   : undefined;
@@ -468,15 +475,19 @@ describe("the occurrence bounds the automata relax", () => {
   it.effect(
     "are laws beside them: an element particle's in Counted and CountedMax, a group's in OperatorArity and OperatorMax at exactly its bound, and Capped the LOM binding's Schematron caps and a figure's one caption, nothing else",
     () =>
-      // Oracle: the tests' own reading of the XSDs, and of the LOM binding's embedded Schematron
-      // from its text. A position automaton holds a particle's bound exactly when its least is 0
-      // or 1 and its greatest 1 or unbounded (Brüggemann-Klein and Wood); every other bound is a
-      // count, which Counted states for one particle's children and OperatorArity for a whole
-      // content's, and which only holds as a total where no enclosing group may repeat or be
-      // absent. A group's bound is OperatorArity's (min, max) exactly, and each of its repeats one
-      // element child. Each Schematron assert caps its element at one in its context's family
-      // (spec reading `lom-repetition`), Capped's at the element's position.
       Effect.gen(function* relaxed() {
+        /**
+         * Oracle: the tests' own reading of the XSDs, and of the LOM binding's embedded Schematron
+         * from its text. A position automaton holds a particle's bound exactly when its least is 0
+         * or 1 and its greatest 1 or unbounded (Brüggemann-Klein and Wood); every other bound is a
+         * count, which Counted states for one particle's children and OperatorArity for a whole
+         * content's, and which only holds as a total where no enclosing group may repeat or be
+         * absent. A group's bound is OperatorArity's (min, max) exactly, and each of its repeats
+         * one element child. Each Schematron assert caps its element at one in its context's family
+         * (spec reading `lom-repetition`), Capped's at the element's position. A figure's caption
+         * has multiplicity [0..1] (spec reading `single-figcaption`, information model §5.54.1),
+         * which the XSD's unbounded choice repeats, so Capped holds it at one too.
+         */
         const composedGrammar = yield* grammar;
         const { admission, content, kinds, operatorArity } = composedGrammar;
         const arities = new Set<string>(operatorArity.rows.map(({ kind }) => kind));
@@ -532,8 +543,6 @@ describe("the occurrence bounds the automata relax", () => {
           counted(parent, child, 0, 1);
         }
 
-        // Spec reading `single-figcaption`: a figure's caption has multiplicity [0..1] (information model §5.54.1),
-        // which the XSD's unbounded choice repeats.
         counted("figure", "figcaption", 0, 1);
 
         assert.deepStrictEqual(schematron.unread, []);

@@ -67,62 +67,70 @@ export const knownEntries = (known: Known): PackageEntries =>
 
 /**
  * The known disagreements.
+ *
+ * Decision 449's two stated-limit classes over a record file whose root is a cp:manifest, its
+ * record's naming and its learning resource type, have no entry: Qti states both, lom-identifier,
+ * lom-title and LOM learning resource type, only as rules over queries over Node, which the host
+ * never judges, so the search never shows one.
+ *
+ * Nine of upstream's genetic repair round 4 known classes (284e13ab's known.ts; decisions 449, 463
+ * and 467, issues #65 and #68) are no entries here: each is of a law Qti states only as a rule
+ * over a query, which the host never judges (host-laws.ts: a statement over a derived relation is
+ * unknown, never broken and never held), or of a relation Qti does not have, so the search never
+ * shows one. Their packages, upstream's file for file, were #pantry/test/record-naming.ts's, which
+ * #pantry/import/record-naming.db.test.ts judged on the database until the test cut of 2026-11-10
+ * deleted both (they stand at 022b92f9):
+ *
+ * - "import-only-law: E1 derived, contained GeneralObject(record, document) in LomObject(record,
+ *   document)", under a record file whose root is a cp:manifest and under xml:base on a
+ *   cp:resource;
+ * - "import-only-law: LomObjectIdentifier, contained LomEntry(holderParent) in
+ *   LomObjectIdentifier(record)", under the same two;
+ * - "import-only-law: LomObjectTitle, contained LomTitle(record) in LomObjectTitle(record)", under a
+ *   record file whose root is a cp:manifest, under a resource href the oracle reads unresolved
+ *   (#65) and under xml:base on a cp:resource;
+ * - "oracle-only-law: LomObjectTitle";
+ * - "lone-refusal: RootOfType named lom-identifier, witness unreported", under a record file whose
+ *   root is a cp:manifest.
+ *
+ * Five `fixed` entries went with the declarationIdentifierRef ripple (follow-up 14, decision S3):
+ * each guarded a law over a resolution row the import no longer writes, and every law that resolves
+ * a name now matches a name view of `QtiViews` (`#pantry/qti/names.ts`), a rule over a query the
+ * host never judges, so no package can show their classes here. Their packages stand in this file
+ * at 1fcabfa34, for follow-up 13 to bring back once the host judges a rule over a query:
+ *
+ * - "import-only-law: contained FragmentTemplateRef(not a built-in) in
+ *   FragmentTemplateRefDeclaration", P-SCHEMA's (a section ref places only a test's or a section's
+ *   root);
+ * - "import-only-law: contained BoundVariable in BindingDeclaration", VD's (the variant class);
+ * - "import-only-law: contained PlacedBinding in PlacedBindingDeclaration", genetic-repair gr-2's (a
+ *   site places its target only where it may stand for its root);
+ * - "import-only-law: check Reserved_type on DeclarationName", NIL's (B11: an absent or unspelled
+ *   base type or cardinality is no row);
+ * - "import-only-law: contained TemplateRef(not a built-in) in TemplateRefDeclaration", FIX-NCNAME's
+ *   (spec reading `ncname-names`: a value names something only where it is an NCName).
+ *
+ * Three went with the declaration counts' lift (C18, decision S3), when a declaration's
+ * cardinality and base type became its attributes' codes (`DeclarationCardinality` and
+ * `DeclarationBaseType` of `#pantry/qti/names.ts`) and `Declaration` went: each guarded a stored
+ * law that is now a rule over a query the host never judges ("Declaration base type"'s
+ * non-record cardinality into the base types and "Declaration overlay"'s cardinality into its
+ * attribute, NIL's B11), or a row the import no longer writes ("Declaration overlay"'s node into
+ * `Declaration`, FIX-DECLCARD's). Their packages stand in this file at 49a8ebbdb, for
+ * follow-up 13 to bring back once the host judges a rule over a query.
+ *
+ * Three went with C18 (decision S3), when an item's root's `identifier` and `title` became
+ * selections of its attributes' `value` (`ObjectIdentifier` and `objectTitles` of
+ * `#pantry/qti/queries.ts`): each guarded a law over a copy the import no longer writes, the
+ * `known` "check E1_derived on ObjectIdentifier" (an empty identifier) and the `fixed`
+ * "contained Attribute(title) in ObjectTitle" and its identifier twin (FB-META's).
+ *
+ * Two went with C18's `TestToken` (`TestIdentifier` of `#pantry/qti/overlay-queries/tests.ts`,
+ * a selection of the attributes' `value`): each guarded a law over the copy the import no longer
+ * writes, the `known` "check E1_derived on TestToken" (an empty item ref identifier, decision
+ * 463's stated limit) and the `fixed` "contained Named in TestToken(identifier)" (FB-TESTS's).
  */
 export const known: readonly Known[] = [
-  // Decision 449's two stated-limit classes over a record file whose root is a cp:manifest, its
-  // record's naming and its learning resource type, have no entry: Qti states both, lom-identifier,
-  // lom-title and LOM learning resource type, only as rules over queries over Node, which the host
-  // never judges, so the search never shows one.
-  // Nine of upstream's genetic repair round 4 known classes (284e13ab's known.ts; decisions 449, 463
-  // and 467, issues #65 and #68) are no entries here: each is of a law Qti states only as a rule
-  // over a query, which the host never judges (host-laws.ts: a statement over a derived relation is
-  // unknown, never broken and never held), or of a relation Qti does not have, so the search never
-  // shows one. Their packages, upstream's file for file, were #pantry/test/record-naming.ts's, which
-  // #pantry/import/record-naming.db.test.ts judged on the database until the test cut of 2026-11-10
-  // deleted both (they stand at 022b92f9):
-  // - "import-only-law: E1 derived, contained GeneralObject(record, document) in LomObject(record,
-  //   document)", under a record file whose root is a cp:manifest and under xml:base on a
-  //   cp:resource;
-  // - "import-only-law: LomObjectIdentifier, contained LomEntry(holderParent) in
-  //   LomObjectIdentifier(record)", under the same two;
-  // - "import-only-law: LomObjectTitle, contained LomTitle(record) in LomObjectTitle(record)", under
-  //   a record file whose root is a cp:manifest, under a resource href the oracle reads unresolved
-  //   (#65) and under xml:base on a cp:resource;
-  // - "oracle-only-law: LomObjectTitle";
-  // - "lone-refusal: RootOfType named lom-identifier, witness unreported", under a record file whose
-  //   root is a cp:manifest.
-  // Five `fixed` entries went with the declarationIdentifierRef ripple (follow-up 14, decision S3):
-  // each guarded a law over a resolution row the import no longer writes, and every law that resolves
-  // a name now matches a name view of `QtiViews` (`#pantry/qti/names.ts`), a rule over a query the
-  // host never judges, so no package can show their classes here. Their packages stand in this file
-  // at 1fcabfa34, for follow-up 13 to bring back once the host judges a rule over a query:
-  // - "import-only-law: contained FragmentTemplateRef(not a built-in) in
-  //   FragmentTemplateRefDeclaration", P-SCHEMA's (a section ref places only a test's or a
-  //   section's root);
-  // - "import-only-law: contained BoundVariable in BindingDeclaration", VD's (the variant class);
-  // - "import-only-law: contained PlacedBinding in PlacedBindingDeclaration", genetic-repair gr-2's
-  //   (a site places its target only where it may stand for its root);
-  // - "import-only-law: check Reserved_type on DeclarationName", NIL's (B11: an absent or unspelled
-  //   base type or cardinality is no row);
-  // - "import-only-law: contained TemplateRef(not a built-in) in TemplateRefDeclaration",
-  //   FIX-NCNAME's (spec reading `ncname-names`: a value names something only where it is an NCName).
-  // Three went with the declaration counts' lift (C18, decision S3), when a declaration's
-  // cardinality and base type became its attributes' codes (`DeclarationCardinality` and
-  // `DeclarationBaseType` of `#pantry/qti/names.ts`) and `Declaration` went: each guarded a stored
-  // law that is now a rule over a query the host never judges ("Declaration base type"'s
-  // non-record cardinality into the base types and "Declaration overlay"'s cardinality into its
-  // attribute, NIL's B11), or a row the import no longer writes ("Declaration overlay"'s node into
-  // `Declaration`, FIX-DECLCARD's). Their packages stand in this file at 49a8ebbdb, for
-  // follow-up 13 to bring back once the host judges a rule over a query.
-  // Three went with C18 (decision S3), when an item's root's `identifier` and `title` became
-  // selections of its attributes' `value` (`ObjectIdentifier` and `objectTitles` of
-  // `#pantry/qti/queries.ts`): each guarded a law over a copy the import no longer writes, the
-  // `known` "check E1_derived on ObjectIdentifier" (an empty identifier) and the `fixed`
-  // "contained Attribute(title) in ObjectTitle" and its identifier twin (FB-META's).
-  // Two went with C18's `TestToken` (`TestIdentifier` of `#pantry/qti/overlay-queries/tests.ts`,
-  // a selection of the attributes' `value`): each guarded a law over the copy the import no longer
-  // writes, the `known` "check E1_derived on TestToken" (an empty item ref identifier, decision
-  // 463's stated limit) and the `fixed` "contained Named in TestToken(identifier)" (FB-TESTS's).
   {
     files: [
       [
@@ -640,11 +648,13 @@ export const fixed: readonly Known[] = [
     ],
     fix: 'decision 454: an item ref whose path only a resource of an unread type names has an ItemRefHref and no target (the query UntargetedItemRef), contained in UnreadTypeHref, so "Item ref target" asks it for no target, as the law oracle names none; the package is R-O6, and its type="bogus" twin showed the same class',
     owner: "genetic-repair gr-5b",
-    // His key, "contained Attribute(node) in ItemRefTarget(node)", is the law this fix split: an
-    // item ref's href is held to its ItemRefHref, and its ItemRefHref to its targets, which the
-    // database now derives (the query ItemRefTarget). Its class, an item ref href the rows leave
-    // unheld, is the href's containment in ItemRefHref, which reads the href's Reference since an
-    // href outside the package names no path (SV-LAW-02, `internalItemRefHrefs`).
+    /**
+     * His key, "contained Attribute(node) in ItemRefTarget(node)", is the law this fix split: an
+     * item ref's href is held to its ItemRefHref, and its ItemRefHref to its targets, which the
+     * database now derives (the query ItemRefTarget). Its class, an item ref href the rows leave
+     * unheld, is the href's containment in ItemRefHref, which reads the href's Reference since an
+     * href outside the package names no path (SV-LAW-02, `internalItemRefHrefs`).
+     */
     signature: {
       kind: "import-only-law",
       law: {

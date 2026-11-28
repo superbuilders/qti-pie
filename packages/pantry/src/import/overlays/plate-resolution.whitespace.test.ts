@@ -112,6 +112,9 @@ const importerOf = (
  * The disagreements of a resolver with the importer over the box, each its place and the two
  * files named.
  *
+ * A value the importer refuses under a stated limit ("Href form", an `xs:string` holding a control
+ * character) is no admitted item's, so it is not compared.
+ *
  * @param resolver - The resolver.
  * @returns Each disagreement's message.
  */
@@ -121,14 +124,15 @@ const disagreementsOf = (resolver: Resolver): readonly string[] =>
       lexicals.flatMap((lexical) => {
         const importer = importerOf(location, element, attribute, lexical);
         const named = resolver(location, element, attribute, lexical);
-        // Plate's loader appends `.js` to a module location that does not end in it.
+        /**
+         * The files plate names, `.js` appended to a module location that does not end in it, as
+         * plate's loader appends it.
+         */
         const files =
           Option.getOrThrow(referenceCensus(element, attribute)) === "module"
             ? named.map((file) => (file.endsWith(".js") ? file : `${file}.js`))
             : named;
 
-        // A value the importer refuses under a stated limit ("Href form", an `xs:string` holding a
-        // control character) is no admitted item's, so it is not compared.
         if (importer.scope === "unresolved") {
           return [];
         }
@@ -144,10 +148,15 @@ const disagreementsOf = (resolver: Resolver): readonly string[] =>
 
 describe("plate's assetPaths against the importer over whitespace in and around a name", () => {
   it("names, for every URL attribute and every run of whitespace a value of its class holds, the one file the importer resolves it to", () => {
-    // Oracle: a second implementation, the importer's resolution, its whitespace classes read from
-    // the ASI XSD by pantry's grammar (`valueReadingOf`), never from plate's table.
-    // Bound: 16 attributes, 90 forms, 2 locations.
-    assert.strictEqual(attributes.length * lexicals.length * locations.length, 2880);
-    assert.deepStrictEqual(disagreementsOf(assetPaths), []);
+    assert.strictEqual(
+      attributes.length * lexicals.length * locations.length,
+      2880,
+      "the bound: 16 attributes, 90 forms, 2 locations",
+    );
+    assert.deepStrictEqual(
+      disagreementsOf(assetPaths),
+      [],
+      "against a second implementation, the importer's resolution, its whitespace classes read from the ASI XSD by pantry's grammar (`valueReadingOf`), never from plate's table",
+    );
   });
 });

@@ -258,8 +258,9 @@ const docBase = (t: BaseTypeName, named: boolean): string =>
   named ? `, base: Type.literal(DocText.fields.base, "${TOKEN[t]}")` : "";
 
 /**
- * The rules filling doc heading `head` from the attempt's snapshot sidecars and the session's
- * template values.
+ * The rules filling doc heading `head` from the attempt's snapshot sidecars (each single, each
+ * multiple with its count, each ordered, and each record's fields) and the session's template
+ * values, correct responses and defaults.
  *
  * @param head The doc heading.
  * @returns Its rules.
@@ -270,7 +271,6 @@ export const valueRules = (head: string): string[] => {
     const lvars = ledgerCols(t).join(", ");
     const base = docBase(t, HEAD[t].hasBase);
     const vals = docPairs(t);
-    // snapshot: single, multiple (with its count), ordered
     for (const cardinality of CARDINALITIES) {
       const rel = `fields.Snapshot${cardinality}${t}`;
       const { count: counted, extra, place } = CARDINALITY_READ[cardinality];
@@ -284,7 +284,6 @@ export const valueRules = (head: string): string[] => {
 \t\t\t\t.find({ child, package: pkg, path, stage, holds: Type.literal(DocText.fields.holds, "value"), identifier: variable, ${place}, ${counted}${base}, ${vals} })
 \t\t})`);
     }
-    // the session's template values, correct responses and defaults
     for (const cardinality of CARDINALITIES) {
       const rel = `fields.ItemSessionValue${cardinality}${t}`;
       const { count: counted, extra, place } = CARDINALITY_READ[cardinality];
@@ -301,7 +300,6 @@ export const valueRules = (head: string): string[] => {
       }
     }
   }
-  // records: the snapshot's record fields
   for (const t of TYPES.filter((type) => fieldsCrossAs(head, type))) {
     const lvars = ledgerCols(t).join(", ");
     const base = docBase(t, HEAD[t].hasBase);
@@ -533,7 +531,10 @@ const CARDINALITY_WRITE = {
 } as const;
 
 /**
- * The insert of the run's outcomes of one cardinality and base type into their sidecar.
+ * The insert of the run's outcomes of one cardinality and base type into their sidecar, the
+ * ledger's columns from the run's. A bag's count is a fold, which reads each fact once by a key:
+ * the copies are a query of distinct rows, each copy at its place, and the fold counts them by
+ * value.
  *
  * @param cardinality The cardinality.
  * @param t The base type.
@@ -549,7 +550,6 @@ export const outcomeMember = (
   const dvars = cols.map(([doc]) => doc);
   const vmatch = dvars.join(", ");
   const { card, pos, posv } = CARDINALITY_WRITE[cardinality];
-  // the ledger's columns from the run's
   const columns =
     t === "String"
       ? "value"
@@ -561,9 +561,6 @@ export const outcomeMember = (
   const group = cardinality === "Multiple" ? ", count: r.count()" : "";
   const rel = `mine.Snapshot${cardinality}${t}`;
   if (cardinality === "Multiple") {
-    // A bag's count is a fold, which reads each fact once by a key: the copies are a query of
-    // distinct rows, each copy at its place, and the fold counts them by value.
-
     return `\t.insert(
 \t\t${rel},
 \t\tquery(Learner).rule((r) => {
@@ -709,7 +706,9 @@ const unreadSessions = (region: string): string => {
 };
 
 /**
- * One exported builder's text with its readers hoisted.
+ * One exported builder's text with its readers hoisted. Each bound reader stands right after its
+ * reader's definition, which ends at the blank line before the next statement of the closure; a
+ * reader reads only readers defined before it, so each bound one is defined before use.
  *
  * @param text The builder's text, to the next one's.
  * @returns The text hoisted.
@@ -736,9 +735,6 @@ const hoistRegion = (text: string): string => {
     name === "gradeAttemptOf"
       ? indexOf(text, gradableLine) + gradableLine.length
       : lastIndexOf(text, "\treturn {");
-  // Each bound reader stands right after its reader's definition, which ends at the blank line
-  // before the next statement of the closure; a reader reads only readers defined before it, so
-  // each bound one is defined before use.
   const ends = new Map<string, number>();
   if (name === "gradeAttemptOf") {
     ends.set("gradable", at);

@@ -248,11 +248,14 @@ describe("RootOfType", () => {
   it.effect(
     "holds exactly the (type, root) pairs the implementation guide states, and the document roots are the manifest's and theirs",
     () =>
-      // Oracle: the specification as a checker, the guide's resource types and their files' roots,
-      // stated above, and the guide's `imsqti_fragment_xmlv3p0`, "QTI 3 inclusion (XInclude)", whose
-      // document's root is any kind an include stands for (spec reading `include-as-information-model`). Set equality, so a
-      // pair dropped, added or re-rooted fails, as does a document root no stated file holds.
       Effect.gen(function* roots() {
+        /**
+         * Oracle: the specification as a checker, the guide's resource types and their files'
+         * roots, stated above, and the guide's `imsqti_fragment_xmlv3p0`, "QTI 3 inclusion
+         * (XInclude)", whose document's root is any kind an include stands for (spec reading
+         * `include-as-information-model`). Set equality, so a pair dropped, added or re-rooted
+         * fails, as does a document root no stated file holds.
+         */
         const { rootOfType } = yield* relations;
         const fragments = fragmentRoots.map(({ root }) => ({
           root,
@@ -318,11 +321,14 @@ describe("cp:resource's type against xmllint", () => {
   it.effect(
     "its value domain admits each type of the guide's table, and the XSD's imsqti_resprocessing_xmlv3p0, exactly when xmllint accepts a manifest whose resource carries it: every type",
     () =>
-      // Oracle: libxml2 over the content-packaging XSD, the normative source of the
-      // vocabulary (spec reading `response-processing-resource-type`): the guide is informative, so a spelling only it gives, such as
-      // `imsqti_responseprocessing_xmlv3p0`, is refused where the XSD refuses it.
-      // Bound: the guide's 20 types and the XSD's spelling of the 21st, 21 manifests.
       Effect.gen(function* againstXmllint() {
+        /**
+         * Oracle: libxml2 over the content-packaging XSD, the normative source of the vocabulary
+         * (spec reading `response-processing-resource-type`): the guide is informative, so a
+         * spelling only it gives, such as `imsqti_responseprocessing_xmlv3p0`, is refused where the
+         * XSD refuses it. Bound: the guide's 20 types and the XSD's spelling of the 21st, 21
+         * manifests.
+         */
         const fs = yield* FileSystem.FileSystem;
         const directory = yield* scratchDirectory("resource-types-");
         const oracle = yield* writeXsdOracle(directory, []);

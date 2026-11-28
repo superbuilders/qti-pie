@@ -13,8 +13,9 @@
  * fallback configuration from being used)"), with reading `pci-configuration-waits`'s bound,
  * written by hand: HTML's `setTimeout` takes its delay as a WebIDL `long`, milliseconds in a 32-bit
  * signed integer, so a wait past 2,147,483.647 seconds is longer than any session and no timer can
- * hold it. The frame runs against a document of the test's own, its timers vitest's fake ones, and
- * scripts that load, fail or run only when a case says so.
+ * hold it. The frame runs against a document of the test's own, a `setTimeout` of the test's own
+ * that notes each timer the frame arms, which only the test runs out, and scripts that load, fail
+ * or run only when a case says so.
  *
  * @module
  */
@@ -23,7 +24,7 @@ import { Session } from "node:inspector/promises";
 import { setImmediate } from "node:timers/promises";
 import { createContext, runInContext } from "node:vm";
 import { regex } from "arkregex";
-import { Brand, Effect, Predicate } from "effect";
+import { Brand, Duration, Effect, Predicate } from "effect";
 import { Digest } from "effect/crypto";
 import { parseSync, Visitor } from "oxc-parser/src-js";
 import type {
@@ -35,8 +36,14 @@ import type {
   Node,
   ParamPattern,
 } from "oxc-parser/src-js";
-import { afterEach, assert, beforeEach, describe, it, vi } from "vitest";
+import { afterEach, assert, describe, it, vi } from "@effect/vitest";
+import { exhaust } from "@bjornpagen/testing/explore";
+import { requiredInSpace } from "@bjornpagen/testing/features";
+import { int, map, oneOf } from "@bjornpagen/testing/gen";
+import type { Gen } from "@bjornpagen/testing/gen";
+import { searched } from "@bjornpagen/testing/vitest";
 import type { FrameToPage, PciFrameRoute } from "#plate/pci/frame-protocol.ts";
+import { boxHolds } from "#plate/test/box.ts";
 import { bootFrame } from "#plate/ui/portable-custom/frame-boot.ts";
 import { framePage } from "#plate/ui/portable-custom/frame-page.ts";
 import type { FrameNonce, PageMessage } from "#plate/ui/portable-custom/protocol.ts";
@@ -90,10 +97,22 @@ interface LoaderWindow {
 }
 
 /**
- * A booted frame: the island it posts to, its document's head, whose children are the scripts it
- * appends in order, and its window.
+ * A timer the frame armed through the test's own `setTimeout`: the delay it was handed, and what it
+ * runs once that delay has passed.
+ */
+interface Armed {
+  readonly delay: number;
+  readonly later: () => void;
+}
+
+/**
+ * A booted frame: the timers it armed, in order, and the ids of those it cleared, each timer's id
+ * its place among them from 1; the island it posts to; its document's head, whose children are the
+ * scripts it appends in order; and its window.
  */
 interface LoaderFrame {
+  readonly armed: readonly Armed[];
+  readonly cleared: ReadonlySet<number>;
   readonly head: LoaderElement;
   readonly island: Island;
   readonly window: LoaderWindow;
@@ -152,7 +171,15 @@ const loadingFrame = (route: Omit<PciFrameRoute, "id">): LoaderFrame => {
   const listeners = new Map<string, (message: IslandMessage) => void>();
   const head = elementOf();
   const frameWindow: LoaderWindow = {};
+  const armed: Armed[] = [];
+  const cleared = new Set<number>();
 
+  vi.stubGlobal("setTimeout", (later: () => void, delay: number) => armed.push({ delay, later }));
+  vi.stubGlobal("clearTimeout", (id: number | undefined) => {
+    if (id !== undefined) {
+      cleared.add(id);
+    }
+  });
   vi.stubGlobal("location", { hash: `#${nonce}` });
   vi.stubGlobal(
     "window",
@@ -191,7 +218,7 @@ const loadingFrame = (route: Omit<PciFrameRoute, "id">): LoaderFrame => {
     source: island,
   });
 
-  return { head, island, window: frameWindow };
+  return { armed, cleared, head, island, window: frameWindow };
 };
 
 /**
@@ -262,78 +289,185 @@ const primary = "https://frame.example/modules/a.js";
  */
 const fallbackAt = "https://frame.example/modules/fallback/a.js";
 
-describe("a PCI frame's wait for a module script", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
+/**
+ * Run out every timer the frame armed and has not cleared, in the order it armed them, as a clock
+ * past all their delays would.
+ *
+ * @param frame The frame.
+ */
+const runOut = (frame: LoaderFrame): void => {
+  for (const [at, { later }] of frame.armed.entries()) {
+    if (!frame.cleared.has(at + 1)) {
+      later();
+    }
+  }
+};
+
+/**
+ * Milliseconds in an eighth of a second: a wait of whole eighths is a double, and so are its
+ * seconds, so the wait the frame is handed and the time it runs out are exact.
+ */
+const eighthMs = 125;
+
+/**
+ * The longest timer's delay in whole eighths of a second, rounded down.
+ */
+const longestEighths = Math.floor(longestTimerMs / eighthMs);
+
+/**
+ * Draw a wait of the wait box, in milliseconds: every wait of whole eighths of a second from 0 to
+ * 2 seconds, within a second of the longest a timer holds on either side and within a quarter
+ * second of 10^9 seconds; and every whole millisecond from the one below the longest to the one
+ * above it, the bound itself.
+ */
+const waitMs: Gen<number> = oneOf([
+  map(int(0, 16), (count) => count * eighthMs),
+  map(int(longestEighths - 7, longestEighths + 8), (count) => count * eighthMs),
+  int(longestTimerMs - 1, longestTimerMs + 1),
+  map(int(8e9 - 2, 8e9 + 2), (count) => count * eighthMs),
+]);
+
+/**
+ * How many waits {@link waitMs} draws.
+ */
+const WAITS = 17 + 16 + 3 + 5;
+
+/**
+ * A delay as HTML's `setTimeout` reads it, a WebIDL `long` (WebIDL section 3.2.4.7,
+ * ConvertToInt): truncated toward zero, then taken modulo 2^32 into a 32-bit signed integer.
+ *
+ * @param delay The delay the frame handed the timer.
+ * @returns The milliseconds a browser's timer waits.
+ */
+const asLong = (delay: number): number => {
+  const truncated = BigInt(Math.trunc(delay));
+  const wrapped = ((truncated % 2n ** 32n) + 2n ** 32n) % 2n ** 32n;
+
+  return Number(wrapped >= 2n ** 31n ? wrapped - 2n ** 32n : wrapped);
+};
+
+/**
+ * Whether a primary's wait limits it, as the sources say and never from the frame's code: the
+ * implementation guide's `waitSeconds` of 0 is no timeout (section 3.7.12.2), and a wait past the
+ * longest delay HTML's `setTimeout` holds, 2^31 - 1 ms as a WebIDL `long`, is longer than any
+ * session, a stated wait never dropped (reading `pci-configuration-waits`), so neither is a limit.
+ *
+ * @param wait The wait, in milliseconds.
+ * @returns Whether it is a limit.
+ */
+const limits = (wait: number): boolean => wait > 0 && wait <= longestTimerMs;
+
+/**
+ * Hold one wait of a primary with a fallback after it to {@link limits}. The frame boots under the
+ * test's own `setTimeout`, so the case runs as a promise of its own, outside Effect's scheduler,
+ * whose timers would join the frame's: it first waits a turn of the event loop, so the hang guard
+ * the search arms as the case's promise starts to wait stands on the runtime's timer before the
+ * frame boots, and the test's timer then sees the frame's alone; the case's caller restores the
+ * globals once it settles. A wait that limits arms one timer whose delay, read as HTML reads it, is
+ * the wait, the primary alone until it runs out and the fallback once it has, waited for on no
+ * clock; a wait that does not arms none, the primary waited for however long it takes. Either way
+ * the load is never failed, and the script waited for registers its module once it arrives.
+ *
+ * @param wait The wait, in milliseconds.
+ * @returns Whether the wait is a limit, which the case notes.
+ */
+const fallsBackAtItsWait = async (wait: number): Promise<"a limit" | "no limit"> => {
+  await setImmediate();
+
+  const limit = limits(wait);
+  const frame = loadingFrame({
+    fallback: { location: fallbackAt, primaryWaitSeconds: wait / 1000 },
+    primary,
   });
 
+  assert.deepStrictEqual(
+    scriptsOf(frame),
+    [primary],
+    `the primary alone, until its wait of ${String(wait)} ms runs out`,
+  );
+  assert.deepStrictEqual(
+    frame.armed.map(({ delay }) => asLong(delay)),
+    limit ? [wait] : [],
+    `the timers a browser would wait out, for ${String(wait)} ms`,
+  );
+  runOut(frame);
+  await setImmediate();
+  assert.deepStrictEqual(
+    scriptsOf(frame),
+    limit ? [primary, fallbackAt] : [primary],
+    `the fallback once a wait of ${String(wait)} ms that limits runs out, else the primary alone`,
+  );
+  assert.strictEqual(
+    frame.armed.length,
+    limit ? 1 : 0,
+    "no timer was armed beside the primary's, so nothing cuts the fallback's wait short",
+  );
+  assert.isFalse(failedIn(frame), "no clock failed the load");
+  arrive(frame, limit ? 1 : 0);
+  await setImmediate();
+  assert.isTrue(registeredIn(frame), "it loaded when the script it waited for arrived");
+  assert.isFalse(failedIn(frame), "and never failed");
+
+  return limit ? "a limit" : "no limit";
+};
+
+describe("a PCI frame's wait for a module script", () => {
   afterEach(() => {
-    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
-  it("loads a primary with no fallback whose script arrives after the longest wait a timer holds", async () => {
+  it("loads a primary with no fallback whenever its script arrives: no timer is armed to cut its wait short", async () => {
     const frame = loadingFrame({ primary });
 
-    await vi.advanceTimersByTimeAsync(longestTimerMs + 1);
-    assert.isFalse(failedIn(frame), "no clock failed it");
+    assert.deepStrictEqual(frame.armed, [], "no timer was armed");
     assert.deepStrictEqual(scriptsOf(frame), [primary], "nothing else was tried");
     arrive(frame, 0);
-    await vi.advanceTimersByTimeAsync(0);
+    await setImmediate();
     assert.isTrue(registeredIn(frame), "it loaded when its script arrived");
     assert.isFalse(failedIn(frame), "and never failed");
   });
 
-  // Bound: a second, and the longest wait a timer holds, 2,147,483.647 seconds.
-  it.each([1, longestTimerMs / 1000])(
-    "falls back once a primary's wait of %d s runs out, and waits for the fallback however long it takes",
-    async (waitSeconds) => {
-      const frame = loadingFrame({
-        fallback: { location: fallbackAt, primaryWaitSeconds: waitSeconds },
-        primary,
-      });
-
-      await vi.advanceTimersByTimeAsync(waitSeconds * 1000 - 1);
-      assert.deepStrictEqual(
-        scriptsOf(frame),
-        [primary],
-        "the primary alone, until its wait ran out",
-      );
-      await vi.advanceTimersByTimeAsync(1);
-      assert.deepStrictEqual(scriptsOf(frame), [primary, fallbackAt], "then the fallback");
-      await vi.advanceTimersByTimeAsync(longestTimerMs + 1);
-      assert.isFalse(failedIn(frame), "no clock failed the fallback");
-      arrive(frame, 1);
-      await vi.advanceTimersByTimeAsync(0);
-      assert.isTrue(registeredIn(frame), "it loaded when the fallback's script arrived");
-      assert.isFalse(failedIn(frame), "and never failed");
-    },
-  );
-
-  // Bound: 0, the first millisecond past a timer's longest delay, and 1e9 seconds, each waited out
-  // ten times over.
-  it.each([0, 2_147_483.648, 1e9])(
-    "never times out a primary whose wait of %d s is no limit",
-    async (waitSeconds) => {
-      const frame = loadingFrame({
-        fallback: { location: fallbackAt, primaryWaitSeconds: waitSeconds },
-        primary,
-      });
-
-      await vi.advanceTimersByTimeAsync(Math.max(waitSeconds, 1) * 10_000);
-      assert.deepStrictEqual(scriptsOf(frame), [primary], "no fallback was tried");
-      assert.isFalse(failedIn(frame), "no limit");
-      arrive(frame, 0);
-      await vi.advanceTimersByTimeAsync(0);
-      assert.isTrue(registeredIn(frame), "it loaded when its script arrived");
-    },
+  it.effect(
+    `falls back once a primary's wait a timer holds runs out, and waits on no clock for 0, a longer wait or the fallback, over every wait of whole eighths of a second near 0, the longest timer and 10^9 seconds, and every millisecond at the longest timer's: ${String(WAITS)} waits`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(waitMs, WAITS),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "a primary with a fallback after it, its wait every wait of whole eighths of a second from 0 to 2 seconds, within a second of 2^31 - 1 ms on either side and within a quarter second of 10^9 seconds, and 2^31 - 1 ms and the milliseconds beside it",
+              caseHang: Duration.seconds(30),
+              coverage: requiredInSpace<"a limit" | "no limit">(["a limit", "no limit"]),
+              generator: waitMs,
+              literal: (wait) => `${String(wait)} ms`,
+              oracle: {
+                kind: "specification",
+                name: "reading `pci-wait-before-fallback`, a timeout meaning only that the fallback loads, the fallback waited for however long it takes; the implementation guide's waitSeconds (section 3.7.12.2: 0 is no timeout); and HTML's setTimeout, whose delay is a WebIDL long of milliseconds, so a wait past 2^31 - 1 ms no timer holds and is no limit (reading `pci-configuration-waits`), as limits transcribes them",
+              },
+              suite: "plate/pci-frame/wait",
+            },
+            (wait, c) =>
+              Effect.map(
+                Effect.promise(() =>
+                  fallsBackAtItsWait(wait).finally(() => {
+                    vi.unstubAllGlobals();
+                  }),
+                ),
+                (reached) => {
+                  c.note(reached);
+                },
+              ),
+          ),
+        ),
+      ),
   );
 
   it("fails a primary with no fallback as soon as its script loads defining no module", async () => {
     const frame = loadingFrame({ primary });
 
     fire(frame, 0, "load");
-    await vi.advanceTimersByTimeAsync(0);
+    await setImmediate();
     assert.isTrue(failedIn(frame), "failed once its script had run");
   });
 
@@ -341,9 +475,10 @@ describe("a PCI frame's wait for a module script", () => {
     const frame = loadingFrame({ primary });
 
     fire(frame, 0, "load");
-    await vi.advanceTimersByTimeAsync(0);
+    await setImmediate();
     frame.window.define?.(() => ({}));
-    await vi.advanceTimersByTimeAsync(longestTimerMs + 1);
+    runOut(frame);
+    await setImmediate();
     assert.isTrue(failedIn(frame), "refused at its script's load");
     assert.isFalse(registeredIn(frame), "the define that came after registers nothing");
   });
@@ -355,15 +490,16 @@ describe("a PCI frame's wait for a module script", () => {
     });
 
     fire(frame, 0, "load");
-    await vi.advanceTimersByTimeAsync(0);
+    await setImmediate();
     assert.deepStrictEqual(
       scriptsOf(frame),
       [primary, fallbackAt],
       "the fallback, before the wait ran out",
     );
+    assert.isTrue(frame.cleared.has(1), "the primary's wait cleared once its script had run");
     assert.isFalse(failedIn(frame), "not yet failed");
     fire(frame, 1, "load");
-    await vi.advanceTimersByTimeAsync(0);
+    await setImmediate();
     assert.isTrue(failedIn(frame), "failed once the fallback's script had run");
   });
 
@@ -374,15 +510,16 @@ describe("a PCI frame's wait for a module script", () => {
     });
 
     fire(frame, 0, "error");
-    await vi.advanceTimersByTimeAsync(0);
+    await setImmediate();
     assert.deepStrictEqual(
       scriptsOf(frame),
       [primary, fallbackAt],
       "the fallback, before the wait ran out",
     );
+    assert.isTrue(frame.cleared.has(1), "the primary's wait cleared once its script failed");
     assert.isFalse(failedIn(frame), "not yet failed");
     fire(frame, 1, "error");
-    await vi.advanceTimersByTimeAsync(0);
+    await setImmediate();
     assert.isTrue(failedIn(frame), "failed once the fallback did not load");
   });
 
@@ -392,14 +529,20 @@ describe("a PCI frame's wait for a module script", () => {
       primary,
     });
 
-    await vi.advanceTimersByTimeAsync(1000);
+    assert.deepStrictEqual(
+      frame.armed.map(({ delay }) => delay),
+      [1000],
+      "one timer, of the primary's wait",
+    );
+    runOut(frame);
+    await setImmediate();
     assert.deepStrictEqual(
       scriptsOf(frame),
       [primary, fallbackAt],
       "the fallback, once the wait ran out",
     );
     fire(frame, 1, "error");
-    await vi.advanceTimersByTimeAsync(0);
+    await setImmediate();
     assert.deepStrictEqual(
       failuresIn(frame),
       [
@@ -413,10 +556,9 @@ describe("a PCI frame's wait for a module script", () => {
     const frame = loadingFrame({ fallback: { location: fallbackAt, primaryWaitSeconds: 1 } });
 
     assert.deepStrictEqual(scriptsOf(frame), [fallbackAt], "the fallback at once");
-    await vi.advanceTimersByTimeAsync(longestTimerMs + 1);
-    assert.isFalse(failedIn(frame), "no clock failed it");
+    assert.deepStrictEqual(frame.armed, [], "no timer was armed");
     arrive(frame, 0);
-    await vi.advanceTimersByTimeAsync(0);
+    await setImmediate();
     assert.isTrue(registeredIn(frame), "it loaded when its script arrived");
   });
 });

@@ -1242,6 +1242,11 @@ const BranchResolution = derived("BranchResolution", branchResolutionRows);
  * are its own. The rule's document and the placed root's are their instances' documents, so neither
  * is a field; the target's, `targetPath`, is the one its readers read by, since a pool is a
  * document's.
+ *
+ * Its rules find, in order: an element of the rule's own instance's document; an element of a
+ * document an ancestor instance places; the root of a fragment an include of the rule's own
+ * document places, at the include; and the root of a fragment an include of an ancestor's document
+ * places, at the include.
  */
 const branchCandidateRows = query(QtiBase)
   .rule((r) => {
@@ -1377,7 +1382,6 @@ const branchCandidateRows = query(QtiBase)
       });
   })
   .rule((r) => {
-    // The root of a fragment an include of the rule's own document places, at the include.
     const {
       assembly,
       instance,
@@ -1442,7 +1446,6 @@ const branchCandidateRows = query(QtiBase)
       });
   })
   .rule((r) => {
-    // The root of a fragment an include of an ancestor's document places, at the include.
     const {
       assembly,
       instance,
@@ -2703,7 +2706,8 @@ const PlacedIncludePath = derived(
  *   `fragment-root`);
  * - `context`: a site placing its target under another nearest interaction than the one the target's
  *   rows were judged under, its document's context (spec reading `fragment-placement`): one written
- *   element is one row, judged in one context.
+ *   element is one row, judged in one context. The site and the target's rows are neither both
+ *   outside every interaction nor both in one interaction.
  */
 export const UnplacedInclude = derived(
   "UnplacedInclude",
@@ -2743,32 +2747,28 @@ export const UnplacedInclude = derived(
         targetNearestPath,
       } = v(SiteTarget, "target");
 
-      return (
-        r
-          .match(SiteTarget, {
-            nearest,
-            nearestKind,
-            package: pkg,
-            path,
-            start,
-            targetNearest,
-            targetNearestKind,
-            targetNearestPath,
-          })
-          // Neither both outside every interaction nor both in one interaction: the site stands
-          // under another nearest interaction than its target's rows are judged under.
-          .where(
-            r.and(
-              r.or(r.ne(nearestKind, "document"), r.ne(targetNearestKind, "document")),
-              r.or(
-                r.ne(path, targetNearestPath),
-                r.ne(nearest, targetNearest),
-                r.ne(nearestKind, targetNearestKind),
-              ),
+      return r
+        .match(SiteTarget, {
+          nearest,
+          nearestKind,
+          package: pkg,
+          path,
+          start,
+          targetNearest,
+          targetNearestKind,
+          targetNearestPath,
+        })
+        .where(
+          r.and(
+            r.or(r.ne(nearestKind, "document"), r.ne(targetNearestKind, "document")),
+            r.or(
+              r.ne(path, targetNearestPath),
+              r.ne(nearest, targetNearest),
+              r.ne(nearestKind, targetNearestKind),
             ),
-          )
-          .find({ cause: UnplacedCause.handle("context"), package: pkg, path, start })
-      );
+          ),
+        )
+        .find({ cause: UnplacedCause.handle("context"), package: pkg, path, start });
     }),
 );
 
