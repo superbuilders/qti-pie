@@ -10,6 +10,7 @@
  *   by hand fails here.
  * - Each module's entry is the one {@link alphaPciModule} writes from its id, a kebab-case name, so
  *   its id, path and type identifier agree.
+ * - Each module file writes the board style every module shares ({@link alphaPciBoardStyle}).
  * - The folder holds each module's source and file, and nothing else, and each module's URL names its
  *   file there.
  * - Each module file, run as the frame's loader runs it, defines one anonymous AMD module asking for
@@ -24,7 +25,7 @@ import { stripTypeScriptTypes } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
-import { alphaPciModule, alphaPciModules } from "#plate/alpha/pci-modules.ts";
+import { alphaPciBoardStyle, alphaPciModule, alphaPciModules } from "#plate/alpha/pci-modules.ts";
 import { pinned } from "#plate/alpha/pci-module-pins.generated.ts";
 import { lackedIn } from "#plate/test/browser-floor.ts";
 
@@ -149,6 +150,16 @@ describe("Alpha's PCI modules", () => {
       Object.fromEntries(alphaPciModules.map(({ id, script }) => [id, pinOf(script)])),
       pinned,
       "A module file's bytes changed, or a module has no pin: run `pnpm run generate:alpha-pci-modules` in packages/plate, which writes each pin.",
+    );
+  });
+
+  it("each give their board the shared board style", () => {
+    assert.deepStrictEqual(
+      alphaPciModules
+        .filter((entry) => !readFileSync(entry.script, "utf-8").includes(alphaPciBoardStyle))
+        .map((entry) => entry.id),
+      [],
+      "every module's board rule writes alphaPciBoardStyle, as pci-modules.ts states it",
     );
   });
 
