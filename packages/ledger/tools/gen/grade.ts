@@ -37,6 +37,7 @@ export const generator: Generator = {
 
     return await settled(defaultsStage(sittings, fragment));
   },
+  kind: "process",
   reads: ["src/assertion-views.ts", "tools/gen/grade/fragments/"],
   target: "src/grade.ts",
 };

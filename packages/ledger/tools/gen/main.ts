@@ -1,5 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { Option } from "effect";
 import { generator as admissionCodes } from "#tools/gen/admission-codes.ts";
 import { generator as attemptRows } from "#tools/gen/attempt-rows.ts";
 import { generator as finishCopies } from "#tools/gen/finish-copies.ts";
@@ -9,7 +10,7 @@ import { generator as grading } from "#tools/gen/grading.ts";
 import { generator as savedRows } from "#tools/gen/saved-rows.ts";
 import { generator as sessionStart } from "#tools/gen/session-start.ts";
 import { generator as xsd } from "#tools/gen/xsd.ts";
-import { ledgerDirectory, scratchDirectory, toolsFor } from "#tools/gen/tools.ts";
+import { ledgerDirectory, levelTextsOf, scratchDirectory, toolsFor } from "#tools/gen/tools.ts";
 
 /**
  * The ledger package's generated files, each by its generator: `pnpm generate` writes them, and
@@ -140,8 +141,42 @@ const runsOf = async (generators: readonly Generator[]): Promise<string[][]> => 
   const runs = new Map<Generator, Promise<string[]>>();
 
   /**
-   * One generator's run, after the runs of the generators whose targets it reads: it writes its
-   * target, or compares it with the committed file and gives its drift.
+   * The run's generators whose texts the level's program prints.
+   */
+  const levelGenerators = generators.filter(({ kind }) => kind === "level");
+
+  /**
+   * The level's program's run, once begun: one a run, for every level target it writes.
+   */
+  let levelRun = Option.none<Promise<ReadonlyMap<string, string>>>();
+
+  /**
+   * A level target's text before the formatter, from the run's one run of the level's program,
+   * which the first level generator to reach it begins.
+   *
+   * @param target The target.
+   * @returns Its text.
+   */
+  const levelTextOf = async (target: string): Promise<string> => {
+    const run = Option.getOrElse(levelRun, () =>
+      levelTextsOf(levelGenerators.map((generator) => generator.target)),
+    );
+    levelRun = Option.some(run);
+    const texts = await run;
+    const text = texts.get(target);
+    if (text === undefined) {
+      throw new Error(`The level's program printed no ${target}.`);
+    }
+
+    return text;
+  };
+
+  /**
+   * One generator's run, after the runs of the generators whose targets it reads, and a level
+   * generator's after those every level generator reads, since one run of the level's program
+   * prints them all: it writes its target, or compares it with the committed file and gives its
+   * drift. A level generator never waits for another, so the level's program never waits for
+   * itself.
    *
    * @param generator The generator.
    * @returns The target's drift, when the run compares and finds one.
@@ -153,9 +188,17 @@ const runsOf = async (generators: readonly Generator[]): Promise<string[][]> => 
     }
 
     const run = (async () => {
-      await Promise.all(waitsFor(generator).map(runOf));
-      const { generate, target } = generator;
-      const text = await generate(toolsFor(scratch, target));
+      const writers =
+        generator.kind === "level"
+          ? levelGenerators.flatMap(waitsFor).filter(({ kind }) => kind === "process")
+          : waitsFor(generator);
+      await Promise.all(writers.map(runOf));
+      const { target } = generator;
+      const tools = toolsFor(scratch, target);
+      const text =
+        generator.kind === "process"
+          ? await generator.generate(tools)
+          : await tools.format(await levelTextOf(target));
       const file = path.join(ledgerDirectory, target);
       if (!check) {
         await writeFile(file, text);
