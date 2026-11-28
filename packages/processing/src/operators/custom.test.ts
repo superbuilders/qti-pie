@@ -75,6 +75,25 @@ describe("the custom-operator family", () => {
     assert.strictEqual(short.ok ? undefined : short.refusal.code, "arity");
   });
 
+  it("refuses an operator named by its class alone, with no definition, whatever its operands (G4, §5.37: the registry looks an operator up by its definition)", () => {
+    const classed = customOperators["custom-operator"].read(
+      element("qti-custom-operator", { class: "math.equal" }, [word, word]),
+      context,
+      9,
+    );
+    assert.strictEqual(classed.ok ? undefined : classed.refusal.code, "attribute");
+  });
+
+  it("refuses an outside scorer's definition the registry does not list, at any operand count (G62, D10)", () => {
+    const outside = [[], [word], [word, word]].map((operands) =>
+      read("urn:example:vendor:ExternalApiScore", operands),
+    );
+    assert.deepStrictEqual(
+      outside.map((each) => (each.ok ? undefined : each.refusal.code)),
+      ["unknown-operator", "unknown-operator", "unknown-operator"],
+    );
+  });
+
   it("binds a literal operand at compile time, NULL by the module's reading, and refuses one its parse refuses", () => {
     const three = read("urn:test:repeat", [
       word,

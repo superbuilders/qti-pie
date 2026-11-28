@@ -218,7 +218,7 @@ const variables = (
         variable: "SCORE",
         weight: attributes.weight === "none" ? undefined : attributes.weight,
       },
-      { kind: "dynamic" },
+      { cause: "test-variables", kind: "dynamic" },
     ),
   );
 
