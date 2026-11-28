@@ -119,6 +119,7 @@ const BandCards = (props: { readonly band: Band; readonly choices: readonly Plac
 
   return (
     <svg
+      aria-hidden="true"
       data-slot="plate-graphic-gap-match-placed-fit"
       height={height}
       viewBox={`0 0 ${String(width)} ${String(height)}`}
