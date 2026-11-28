@@ -32,31 +32,48 @@
  * - SP5, coming back: bound to a count, the PCI shades that many parts, the first by place, and gives
  *   that count back; bound to NULL it shades none; handed a state alone, exactly the state's parts;
  *   handed both, the stored response decides (the state kept only where it shades as many).
- * - SP6, refusals: an item whose figure or partition the PCI cannot read fails to run rather than
- *   drawing a guess.
+ * - SP6, refusals: an item whose figure, partition, markup or start the PCI cannot read fails to run
+ *   rather than drawing a guess, and one it can read runs.
  * - SP7, the keyboard: each part is a tab stop, and Space or Enter toggles the focused part, once
  *   however long it is held, and not at all with Alt, Control or Meta.
  * - SP8, review: a PCI not interacting takes no tap, and its parts are no tab stops.
- * - SP9, a swipe: on a rectangle, a circle and an equivalence item, the whole (both models and the
- *   gap between them) and each model take every touch that starts on them as the child's (their
- *   computed `touch-action` is `none`, the whole's and each model `svg`'s, where the browser reads
- *   it; each part's own is too), so a finger's swipe sideways from a part, either way, shades
- *   nothing, changes no response and takes the host page nowhere: the browser cancels none of the
- *   frame's pointers, and the page's address and history stand as they were.
+ * - SP9, a swipe: on every item, the whole (both models and the gap between them, where it has two)
+ *   and each model take every touch that starts on them as the child's (their computed
+ *   `touch-action` is `none`, the whole's and each model `svg`'s, where the browser reads it; each
+ *   part's own is too), so a finger's swipe sideways from a part, either way, shades nothing,
+ *   changes no response and takes the host page nowhere: the browser cancels none of the frame's
+ *   pointers, and the page's address and history stand as they were.
  *
  * @module
  */
 import { assert, layer } from "@effect/vitest";
+import { exhaust } from "@bjornpagen/testing/explore";
+import { noCoverage, requiredInSpace } from "@bjornpagen/testing/features";
+import {
+  array,
+  boolean,
+  constant,
+  element,
+  int,
+  map,
+  nondecreasing,
+  oneOf,
+  option,
+} from "@bjornpagen/testing/gen";
+import type { Gen } from "@bjornpagen/testing/gen";
+import { searched } from "@bjornpagen/testing/vitest";
 import { regex } from "arkregex";
-import { Array as Arr, Context, Duration, Effect, Layer } from "effect";
+import { Array as Arr, Context, Duration, Effect, Equal, Formatter, Layer, Option } from "effect";
 import { shadeItem, shadePage } from "#specimen/alpha/shade-parts.ts";
 import type {
+  BoundCount,
   Drawn,
   FrameMessage,
   ShadeItem,
   ShadePage,
   Start,
 } from "#specimen/alpha/shade-parts.ts";
+import { boxHolds } from "#specimen/test/box.ts";
 
 /**
  * How long a rule may take before vitest fails it bare: a hang guard, never a budget.
@@ -120,7 +137,7 @@ const rectangle = (rows: number, columns: number): Figure => ({ columns, kind: "
 /**
  * The suite's items, from their items.
  */
-const goldens: readonly Golden[] = [
+const goldens: readonly [Golden, ...Golden[]] = [
   { correct: 1, figure: rectangle(1, 2), name: "rectangle-vertical-2" },
   { correct: 2, figure: rectangle(1, 3), name: "rectangle-vertical-3" },
   { correct: 1, figure: rectangle(1, 4), name: "rectangle-vertical-4" },
@@ -432,7 +449,11 @@ const holdsShading = (golden: Golden, drawn: Drawn, shaded: ReadonlySet<number>)
   for (const [place, part] of drawn.parts.entries()) {
     const on = shaded.has(place);
 
-    assert.strictEqual(part.pressed, String(on), `${golden.name} part ${String(place)} pressed`);
+    assert.strictEqual(
+      part.pressed,
+      on ? "true" : "false",
+      `${golden.name} part ${String(place)} pressed`,
+    );
     assert.strictEqual(
       part.fill,
       on ? colours.shaded : colours.clear,
@@ -516,6 +537,539 @@ const withProperties = (
  */
 const withMarkup = (item: ShadeItem, markup: string): ShadeItem => ({ ...item, markup });
 
+/**
+ * How long one case of a box here may run before it is stopped and reported: a hang guard, never a
+ * budget.
+ */
+const caseHang = "5 minutes";
+
+/**
+ * How far SP9's finger swipes sideways from a part, in CSS pixels: well past any distance a
+ * browser waits for before it takes a touch's move for a pan.
+ */
+const swipeLength = 240;
+
+/**
+ * A case of SP9's box: one of the suite's items, and how far its first part is swiped sideways, in
+ * CSS pixels, to the right where positive.
+ */
+interface Swiped {
+  readonly by: number;
+  readonly golden: Golden;
+}
+
+/**
+ * Draw a case of SP9's box: a swipe of {@link swipeLength} to the right or to the left, from the
+ * first part of one of the {@link goldens}.
+ */
+const swipedItems: Gen<Swiped> = (source) => ({
+  by: source.draw(boolean) ? swipeLength : -swipeLength,
+  golden: source.draw(element(goldens)),
+});
+
+/**
+ * How many cases {@link swipedItems} draws: every item of the suite, swiped either way.
+ */
+const SWIPED = goldens.length * 2;
+
+/**
+ * The properties the shade-parts PCI's contract gives it, by dataset name (SP6): the figure, its
+ * parts and a rectangle's rows, and the equivalence form's shown model, its parts, its shaded parts
+ * and a rectangle's rows.
+ */
+const contract: ReadonlySet<string> = new Set([
+  "parts",
+  "rows",
+  "shownParts",
+  "shownRows",
+  "shownShaded",
+  "whole",
+]);
+
+/**
+ * The `data-*` attributes QTI 3.0.1's schema declares on `qti-portable-custom-interaction`, by
+ * dataset name, the delivery engine's, which the PCI passes over (SP6).
+ */
+const qtiOwn: ReadonlySet<string> = new Set(["catalogIdref", "qtiSuppressTts"]);
+
+/**
+ * The denominators of the Grade 3 forms, the parts a whole or a shown model is cut into (SP6).
+ */
+const denominators: ReadonlySet<number> = new Set([2, 3, 4, 6, 8]);
+
+/**
+ * The goldens SP6's box varies: a rectangle, a circle, and each equivalence form's, a rectangle and
+ * a circle, each with no markup; and a set, whose markup is its object's one picture.
+ */
+const markupless = [
+  "rectangle-vertical-4",
+  "circle-3",
+  "equivalent-rectangle-fourths-eighths",
+  "equivalent-circle-halves-eighths",
+] as const;
+
+/**
+ * The set SP6's box varies, its picture among the parts it varies.
+ */
+const pictured = "set-6";
+
+/**
+ * The golden SP6's box starts bound to a count or handed a state, and how many parts it has.
+ */
+const started4 = { name: "rectangle-vertical-4", parts: 4 } as const;
+
+/**
+ * A piece of a markup: the set's picture, or a word.
+ */
+type Piece = "picture" | "word";
+
+/**
+ * The set's picture as SP6's box writes it: its `src` as the delivery system hands it, at the
+ * delivery system's own URL, or left out, and its `alt`, `width` and `height` each kept or left
+ * out.
+ */
+interface PictureWriting {
+  readonly alt: boolean;
+  readonly height: boolean;
+  readonly src: "as delivered" | "left out" | "the delivery system's own";
+  readonly width: boolean;
+}
+
+/**
+ * A part of an item SP6's box writes otherwise: a property of the contract left out or written as a
+ * text, another property written, the markup made of other pieces, the set's picture written
+ * otherwise, or the start: a bound count, NULL where none, or a state.
+ */
+type Variation =
+  | {
+      readonly kind: "property";
+      readonly name: "parts" | "rows" | "shownParts" | "shownRows" | "shownShaded" | "whole";
+      readonly written: Option.Option<string>;
+    }
+  | { readonly kind: "stray"; readonly name: string }
+  | { readonly kind: "markup"; readonly pieces: readonly Piece[] }
+  | { readonly kind: "picture"; readonly picture: PictureWriting }
+  | { readonly kind: "bound"; readonly count: Option.Option<number> }
+  | { readonly kind: "state"; readonly shaded: readonly number[] };
+
+/**
+ * A case of SP6's box: the golden varied, by name, and its part written otherwise.
+ */
+interface Varied {
+  readonly name: string;
+  readonly variation: Variation;
+}
+
+/**
+ * The texts SP6's box writes a count as: every whole number to 9, written plainly or, from 1, after
+ * a leading zero; the empty text; and a letter.
+ */
+const countTexts: Gen<string> = oneOf<string>([
+  map(int(0, 9), String),
+  map(int(1, 9), (count) => `0${String(count)}`),
+  constant(""),
+  constant("x"),
+]);
+
+/**
+ * Draw the set's picture written otherwise: its source as delivered, at the delivery system's own
+ * URL or left out, and its `alt`, width and height each kept or left out.
+ */
+const pictureVariations: Gen<Variation> = (source) => ({
+  kind: "picture",
+  picture: {
+    alt: source.draw(boolean),
+    height: source.draw(boolean),
+    src: source.draw(element(["as delivered", "left out", "the delivery system's own"])),
+    width: source.draw(boolean),
+  },
+});
+
+/**
+ * Draw a part of an item SP6's box writes otherwise: its figure left out or written as one of the
+ * three or a triangle; a count of the contract left out or written as any of {@link countTexts};
+ * one of the two properties QTI 3.0.1's schema declares on the element, a misspelt one or one
+ * outside the contract written; the markup as any sequence of up to two pieces; and, for the set,
+ * its picture written otherwise.
+ *
+ * @param picture Whether the item is the set, whose picture is varied too.
+ * @returns The generator.
+ */
+const itemVariations = (picture: boolean): Gen<Variation> =>
+  oneOf<Variation>([
+    (source) => ({
+      kind: "property",
+      name: "whole",
+      written: source.draw(option(element(["circle", "rectangle", "set", "triangle"]))),
+    }),
+    (source) => ({
+      kind: "property",
+      name: source.draw(element(["parts", "rows", "shownParts", "shownRows", "shownShaded"])),
+      written: source.draw(option(countTexts)),
+    }),
+    (source) => ({
+      kind: "stray",
+      name: source.draw(element(["catalogIdref", "qtiSuppressTts", "shownPart", "ssml"])),
+    }),
+    (source) => ({
+      kind: "markup",
+      pieces: source.draw(array(element(["picture", "word"]), { max: 2, min: 0 })),
+    }),
+    ...(picture ? [pictureVariations] : []),
+  ]);
+
+/**
+ * Draw a start SP6's box gives {@link started4}: bound to NULL or to a count from 0 to one beyond
+ * its parts, or handed a state of up to two of its places and the place beyond them, in order,
+ * repeating as they may.
+ */
+const startVariations: Gen<Variation> = oneOf<Variation>([
+  (source) => ({ count: source.draw(option(int(0, started4.parts + 1))), kind: "bound" }),
+  (source) => ({
+    kind: "state",
+    shaded: source.draw(nondecreasing(0, started4.parts, { max: 2, min: 0 })),
+  }),
+]);
+
+/**
+ * Draw a case of SP6's box: each of {@link markupless} or {@link pictured} with one part written
+ * otherwise, or {@link started4} started otherwise.
+ */
+const refusalCases: Gen<Varied> = oneOf<Varied>([
+  (source) => ({
+    name: source.draw(element(markupless)),
+    variation: source.draw(itemVariations(false)),
+  }),
+  (source) => ({ name: pictured, variation: source.draw(itemVariations(true)) }),
+  (source) => ({ name: started4.name, variation: source.draw(startVariations) }),
+]);
+
+/**
+ * How many cases {@link refusalCases} draws: for each item, 5 figures, 22 texts of each of 5 counts,
+ * 4 other properties and 7 markups, and for the set 24 pictures (3 sources by 2 `alt`s by 2 widths
+ * by 2 heights); and 7 bound responses and 21 states.
+ */
+const REFUSAL_CASES =
+  markupless.length * (5 + 5 * 22 + 4 + 7) + (5 + 5 * 22 + 4 + 7 + 3 * 2 * 2 * 2) + (7 + 21);
+
+/**
+ * The value SP6's box writes a property outside the contract as: for QTI's own two, a value its
+ * schema admits (an IDREF of a catalog, and `all` of the suppressions), and for any other a count.
+ *
+ * @param name The property's dataset name.
+ * @returns Its value.
+ */
+const strayValueOf = (name: string): string => {
+  if (name === "catalogIdref") {
+    return "stem-read-aloud";
+  }
+
+  return name === "qtiSuppressTts" ? "all" : "2";
+};
+
+/**
+ * An item a case of SP6's box writes, and how it is started.
+ */
+interface VariedItem {
+  readonly item: ShadeItem;
+  readonly start: Start;
+}
+
+/**
+ * Write an item with one part otherwise (SP6).
+ *
+ * @param item The item.
+ * @param variation The part written otherwise.
+ * @param picture The set's picture as delivered, a markup's picture piece on any item.
+ * @returns The item so written, and how it is started.
+ */
+const variedOf = (item: ShadeItem, variation: Variation, picture: string): VariedItem => {
+  switch (variation.kind) {
+    case "property": {
+      return {
+        item: withProperties(item, {
+          [variation.name]: Option.getOrUndefined(variation.written),
+        }),
+        start: {},
+      };
+    }
+    case "stray": {
+      return {
+        item: withProperties(item, { [variation.name]: strayValueOf(variation.name) }),
+        start: {},
+      };
+    }
+    case "markup": {
+      return {
+        item: withMarkup(
+          item,
+          variation.pieces.map((piece) => (piece === "picture" ? picture : "beads")).join(""),
+        ),
+        start: {},
+      };
+    }
+    case "picture": {
+      const { alt, height, src, width } = variation.picture;
+      const sourced = {
+        "as delivered": item.markup,
+        "left out": item.markup.replace(regex(' src="[^"]*"', "u"), ""),
+        "the delivery system's own": item.markup.replace(
+          regex(' src="[^"]*"', "u"),
+          ' src="https://media.example/bead.svg"',
+        ),
+      }[src];
+
+      return {
+        item: withMarkup(
+          item,
+          sourced
+            .replace(regex(' alt="[^"]*"', "u"), alt ? "$&" : "")
+            .replace(regex(' width="[^"]*"', "u"), width ? "$&" : "")
+            .replace(regex(' height="[^"]*"', "u"), height ? "$&" : ""),
+        ),
+        start: {},
+      };
+    }
+    case "bound": {
+      return {
+        item,
+        start: {
+          boundTo: Option.match(variation.count, {
+            onNone: (): BoundCount => ({ base: null }),
+            onSome: (count): BoundCount => ({ base: { integer: count } }),
+          }),
+        },
+      };
+    }
+    case "state": {
+      return { item, start: { state: { shaded: variation.shaded } } };
+    }
+  }
+};
+
+/**
+ * Read a count as the contract writes one: a whole number in decimal digits, with no leading zero.
+ *
+ * @param text The property as written, `undefined` when left out.
+ * @returns The count, none when it is not so written.
+ */
+const countOf = (text: string | undefined): Option.Option<number> =>
+  text !== undefined && regex("^(?:0|[1-9][0-9]*)$", "u").test(text)
+    ? Option.some(Number(text))
+    : Option.none();
+
+/**
+ * Tell whether a whole number divides another into equal whole parts.
+ *
+ * @param count The number divided.
+ * @param by The divisor.
+ * @returns Whether it divides it.
+ */
+const divides = (count: number, by: number): boolean => by >= 1 && count % by === 0;
+
+/**
+ * Tell whether an equivalence form's shown model fits the model the child shades, as SP6 reads the
+ * specification: its parts one of the {@link denominators} and a proper divisor of the shaded
+ * model's, the new denominator the larger, at least one of them shaded and not all; and for a
+ * rectangle, its rows dividing its parts, the shaded model's rows a multiple of its rows and the
+ * shaded model's columns a multiple of its columns, so every cut lines up, and neither rectangle in
+ * more rows than columns, both cut along their length.
+ *
+ * @param properties The PCI's properties.
+ * @param parts The shaded model's parts.
+ * @param rows A rectangle's rows, none for a circle.
+ * @returns Whether the shown model fits.
+ */
+const shownFits = (
+  properties: Readonly<Record<string, string>>,
+  parts: number,
+  rows: Option.Option<number>,
+): boolean => {
+  const shownParts = countOf(properties["shownParts"]);
+  const shownShaded = countOf(properties["shownShaded"]);
+
+  if (Option.isNone(shownParts) || Option.isNone(shownShaded)) {
+    return false;
+  }
+
+  const fits =
+    denominators.has(shownParts.value) &&
+    shownParts.value < parts &&
+    divides(parts, shownParts.value) &&
+    shownShaded.value >= 1 &&
+    shownShaded.value < shownParts.value;
+
+  return Option.match(rows, {
+    onNone: () => fits && properties["shownRows"] === undefined,
+    onSome: (shadedRows) =>
+      Option.match(countOf(properties["shownRows"]), {
+        onNone: () => false,
+        onSome: (shownRows) => {
+          const columns = parts / shadedRows;
+          const shownColumns = shownParts.value / shownRows;
+
+          return (
+            fits &&
+            divides(shownParts.value, shownRows) &&
+            divides(shadedRows, shownRows) &&
+            divides(columns, shownColumns) &&
+            shadedRows <= columns &&
+            shownRows <= shownColumns
+          );
+        },
+      }),
+  });
+};
+
+/**
+ * The markup an item hands the PCI, as SP6's rules read it: how many pictures and words it holds,
+ * and its picture as written.
+ */
+interface Markup {
+  readonly picture: PictureWriting;
+  readonly pictures: number;
+  readonly words: number;
+}
+
+/**
+ * The set's picture as its fixture writes it, delivered.
+ */
+const asDelivered: PictureWriting = { alt: true, height: true, src: "as delivered", width: true };
+
+/**
+ * Give the markup a case of SP6's box hands the PCI.
+ *
+ * @param name The golden varied.
+ * @param variation The part written otherwise.
+ * @returns The markup.
+ */
+const markupOf = (name: string, variation: Variation): Markup => {
+  const pictures = name === pictured ? 1 : 0;
+
+  switch (variation.kind) {
+    case "markup": {
+      return {
+        picture: asDelivered,
+        pictures: variation.pieces.filter((piece) => piece === "picture").length,
+        words: variation.pieces.filter((piece) => piece === "word").length,
+      };
+    }
+    case "picture": {
+      return { picture: variation.picture, pictures, words: 0 };
+    }
+    case "bound":
+    case "property":
+    case "state":
+    case "stray": {
+      return { picture: asDelivered, pictures, words: 0 };
+    }
+  }
+};
+
+/**
+ * Tell whether the PCI can read the start a case gives {@link started4}: bound to NULL or to a
+ * count from 1 to its parts, the responses the PCI gives (SP3: no part shaded is NULL, owner's
+ * ruling Q6, so 0 is none of them), or handed a state naming each place once, each one of its
+ * parts; a case that writes its item otherwise starts with neither.
+ *
+ * @param variation The part written otherwise.
+ * @returns Whether its start is one the PCI reads.
+ */
+const startReadable = (variation: Variation): boolean => {
+  switch (variation.kind) {
+    case "bound": {
+      return Option.match(variation.count, {
+        onNone: () => true,
+        onSome: (count) => count >= 1 && count <= started4.parts,
+      });
+    }
+    case "state": {
+      return variation.shaded.every(
+        (place, index) => place < started4.parts && variation.shaded.indexOf(place) === index,
+      );
+    }
+    case "markup":
+    case "picture":
+    case "property":
+    case "stray": {
+      return true;
+    }
+  }
+};
+
+/**
+ * Tell whether a set's markup is its object's one picture, written with its source, its `alt`, its
+ * width and its height, and no word.
+ *
+ * @param markup The markup the PCI is handed.
+ * @returns Whether a set's PCI reads it.
+ */
+const pictureReadable = (markup: Markup): boolean =>
+  markup.pictures === 1 &&
+  markup.words === 0 &&
+  markup.picture.src !== "left out" &&
+  markup.picture.alt &&
+  markup.picture.width &&
+  markup.picture.height;
+
+/**
+ * Tell whether the PCI can read an item, as SP6 reads the specification and the PCI's typed
+ * contract: no property outside the contract but QTI's own two; a figure of the three, cut into one
+ * of the {@link denominators}; a rectangle in rows that divide its parts, no rows for a circle or
+ * a set; a shown model only for a rectangle or a circle, written whole and fitting
+ * ({@link shownFits}); no markup for a rectangle or a circle, and for a set its one picture with a
+ * source, an `alt`, a width and a height, and no word; and a start bound to NULL or to a count
+ * from 1 to its parts, the responses the PCI gives (SP3: no part shaded is NULL, owner's ruling Q6,
+ * so 0 is none of them), or a state naming each place once, each one of its parts.
+ *
+ * @param properties The PCI's properties.
+ * @param markup The markup it is handed.
+ * @param variation The part written otherwise, for its start.
+ * @returns Whether it runs.
+ */
+const readableOf = (
+  properties: Readonly<Record<string, string>>,
+  markup: Markup,
+  variation: Variation,
+): boolean => {
+  const parts = countOf(properties["parts"]);
+  const rows = countOf(properties["rows"]);
+  const figure = properties["whole"];
+  const shown = ["shownParts", "shownRows", "shownShaded"].some(
+    (name) => properties[name] !== undefined,
+  );
+  const fits = Object.keys(properties).every((name) => contract.has(name) || qtiOwn.has(name));
+  const bare = markup.pictures === 0 && markup.words === 0;
+
+  if (
+    !fits ||
+    !startReadable(variation) ||
+    Option.isNone(parts) ||
+    !denominators.has(parts.value)
+  ) {
+    return false;
+  }
+
+  if (figure === "rectangle") {
+    return (
+      Option.isSome(rows) &&
+      divides(parts.value, rows.value) &&
+      bare &&
+      (!shown || shownFits(properties, parts.value, rows))
+    );
+  }
+
+  if (figure === "circle") {
+    return (
+      properties["rows"] === undefined &&
+      bare &&
+      (!shown || shownFits(properties, parts.value, Option.none()))
+    );
+  }
+
+  return figure === "set" && properties["rows"] === undefined && !shown && pictureReadable(markup);
+};
+
 layer(ShadeLayer, { timeout: Duration.millis(ruleHang) })("the shade-parts PCI", (it) => {
   for (const golden of goldens) {
     it.effect(
@@ -573,19 +1127,17 @@ layer(ShadeLayer, { timeout: Duration.millis(ruleHang) })("the shade-parts PCI",
 
             const { changes, response, state } = yield* finished(page);
             const expected = responseOf(scripted.shaded);
-            const key = JSON.stringify(responseOf(item.correct));
 
             assert.strictEqual(
-              JSON.stringify(response) === key,
+              Equal.equals(response, responseOf(item.correct)),
               scripted.right,
               `${golden.name} ${scripted.name}: match_correct scores the response ${scripted.right ? "1" : "0"} against the key ${String(item.correct)}`,
             );
 
-            const held = new Set(
-              [[], ...scripted.taps.map((_tap, index) => scripted.taps.slice(0, index + 1))].map(
-                (taps) => JSON.stringify(responseOf(shadedBy(taps).size)),
-              ),
-            );
+            const held = [
+              [],
+              ...scripted.taps.map((_tap, index) => scripted.taps.slice(0, index + 1)),
+            ].map((taps) => responseOf(shadedBy(taps).size));
 
             assert.deepStrictEqual(
               response,
@@ -600,7 +1152,7 @@ layer(ShadeLayer, { timeout: Duration.millis(ruleHang) })("the shade-parts PCI",
 
             for (const change of changes) {
               assert.isTrue(
-                held.has(JSON.stringify(change)),
+                held.some((each) => Equal.equals(each, change)),
                 `${golden.name} ${scripted.name}: every change relayed is a response the taps left, never one the shown model made: ${JSON.stringify(change)}`,
               );
             }
@@ -619,167 +1171,44 @@ layer(ShadeLayer, { timeout: Duration.millis(ruleHang) })("the shade-parts PCI",
   }
 
   it.effect(
-    "SP6: an item whose figure or partition the PCI cannot read fails to run",
-    () =>
+    `SP6: an item whose figure, partition, markup or start the PCI cannot read fails to run, and one it can read runs: every one-part variation of a rectangle, a circle, a set and the two equivalence forms, and every bound count and state of the rectangle, ${String(REFUSAL_CASES)}`,
+    (ctx) =>
       Effect.gen(function* refusals() {
         const page = yield* Shade;
-        const rectangleItem = yield* Effect.orDie(shadeItem("rectangle-vertical-4"));
-        const circleItem = yield* Effect.orDie(shadeItem("circle-3"));
-        const setItem = yield* Effect.orDie(shadeItem("set-6"));
-        const picture = setItem.markup;
-        const refused: readonly (readonly [string, ShadeItem, Start])[] = [
-          ["no figure", withProperties(rectangleItem, { whole: undefined }), {}],
-          ["an unknown figure", withProperties(rectangleItem, { whole: "triangle" }), {}],
-          ["a rectangle with no rows", withProperties(rectangleItem, { rows: undefined }), {}],
-          ["a whole with no parts", withProperties(circleItem, { parts: undefined }), {}],
-          ["a rectangle of one part", withProperties(rectangleItem, { parts: "1", rows: "1" }), {}],
-          ["a count with a leading zero", withProperties(rectangleItem, { parts: "04" }), {}],
-          ["a circle of one part", withProperties(circleItem, { parts: "1" }), {}],
-          ["a circle of five parts", withProperties(circleItem, { parts: "5" }), {}],
-          ["a circle of nine parts", withProperties(circleItem, { parts: "9" }), {}],
-          [
-            "a rectangle of twelve parts",
-            withProperties(rectangleItem, { parts: "12", rows: "3" }),
-            {},
-          ],
-          ["rows that do not divide the parts", withProperties(rectangleItem, { rows: "3" }), {}],
-          ["a circle with a rectangle's rows", withProperties(circleItem, { rows: "2" }), {}],
-          ["a set of seven", withProperties(setItem, { parts: "7" }), {}],
-          ["a set with rows", withProperties(setItem, { rows: "1" }), {}],
-          [
-            "a set with a shown model",
-            withProperties(setItem, { shownParts: "2", shownShaded: "1" }),
-            {},
-          ],
-          ["a set with no picture", withMarkup(setItem, ""), {}],
-          ["a set with two pictures", withMarkup(setItem, `${picture}${picture}`), {}],
-          [
-            "a set whose picture has no alt",
-            withMarkup(setItem, picture.replace(regex(' alt="[^"]*"', "u"), "")),
-            {},
-          ],
-          [
-            "a set whose picture has no width",
-            withMarkup(setItem, picture.replace(regex(' width="[^"]*"', "u"), "")),
-            {},
-          ],
-          ["a set whose object is a word", withMarkup(setItem, "a button"), {}],
-          ["a set whose picture comes with a word", withMarkup(setItem, `${picture} buttons`), {}],
-          ["a circle with a picture", withMarkup(circleItem, picture), {}],
-          ["a rectangle with a word", withMarkup(rectangleItem, "a box"), {}],
-          [
-            "a shown model shading every part",
-            withProperties(rectangleItem, { shownParts: "2", shownRows: "1", shownShaded: "2" }),
-            {},
-          ],
-          [
-            "a shown model partly written",
-            withProperties(rectangleItem, { shownParts: "2", shownShaded: "1" }),
-            {},
-          ],
-          [
-            "a shown model whose parts do not divide the shaded model's",
-            withProperties(rectangleItem, { shownParts: "3", shownRows: "1", shownShaded: "1" }),
-            {},
-          ],
-          [
-            "a shaded model in fewer parts than the shown model",
-            withProperties(rectangleItem, {
-              parts: "2",
-              shownParts: "4",
-              shownRows: "1",
-              shownShaded: "2",
-            }),
-            {},
-          ],
-          [
-            "a shaded model cut as the shown model is",
-            withProperties(circleItem, { shownParts: "3", shownShaded: "1" }),
-            {},
-          ],
-          [
-            "a shaded model whose rows do not align with the shown model's",
-            withProperties(rectangleItem, {
-              parts: "8",
-              rows: "1",
-              shownParts: "4",
-              shownRows: "2",
-              shownShaded: "1",
-            }),
-            {},
-          ],
-          [
-            "two upright rectangles stacked",
-            withProperties(rectangleItem, {
-              parts: "6",
-              rows: "6",
-              shownParts: "3",
-              shownRows: "3",
-              shownShaded: "1",
-            }),
-            {},
-          ],
-          [
-            "an upright shown rectangle",
-            withProperties(rectangleItem, {
-              parts: "8",
-              rows: "2",
-              shownParts: "2",
-              shownRows: "2",
-              shownShaded: "1",
-            }),
-            {},
-          ],
-          [
-            "a circle's sectors across the shown circle's",
-            withProperties(circleItem, { parts: "4", shownParts: "3", shownShaded: "1" }),
-            {},
-          ],
-          ["a misspelt property of the PCI's", withProperties(circleItem, { shownPart: "2" }), {}],
-          ["a property the schema does not declare", withProperties(circleItem, { ssml: "" }), {}],
-          ["a bound count beyond the parts", rectangleItem, { boundTo: { base: { integer: 5 } } }],
-          ["a state naming no part", rectangleItem, { state: { shaded: [4] } }],
-          ["a state naming a part twice", rectangleItem, { state: { shaded: [1, 1] } }],
-        ];
+        const picture = (yield* Effect.orDie(shadeItem(pictured))).markup;
 
-        for (const [why, item, start] of refused) {
-          const settled = yield* Effect.orDie(page.start(item, start));
+        yield* boxHolds(refusalCases, REFUSAL_CASES);
 
-          assert.strictEqual(settled.kind, "failed", `${why}: the PCI refuses to run`);
-        }
+        return yield* searched(
+          ctx,
+          exhaust(
+            {
+              box: "a rectangle, a circle, a set of beads and the two equivalence forms, each with one part written otherwise: its figure left out or written as one of the three or a triangle; its parts, rows, shown parts, shown rows or shown shaded parts left out or written as any whole number to 9, plainly or after a leading zero, the empty text or a letter; QTI's own two properties, a misspelt one or one outside the contract written; the markup any sequence of up to two of the set's picture and a word; or, for the set, its picture's source as delivered, at the delivery system's own URL or left out, and its alt, width and height each kept or left out; and the rectangle bound to NULL or to a count to one beyond its parts, or handed a state of up to two of its places and the place beyond, in order",
+              caseHang,
+              coverage: requiredInSpace<"refused" | "runs">(["refused", "runs"]),
+              generator: refusalCases,
+              literal: ({ name, variation }) => `${name} with ${Formatter.format(variation)}`,
+              oracle: {
+                kind: "specification",
+                name: "SP6 as the suite transcribes the specification and the PCI's typed contract (readableOf): a figure of rectangle, circle or set cut into 2, 3, 4, 6 or 8 parts, each count a whole number with no leading zero; a rectangle in rows that divide its parts, no rows otherwise; a shown model for a rectangle or a circle alone, written whole, its parts a denominator properly dividing the shaded model's, some of them shaded and not all, a rectangle's cuts in line and neither rectangle in more rows than columns; no markup but a set's one picture with its source, alt, width and height; no property outside the contract but QTI's own two; a bound count from 1 to the parts (SP3, ruling Q6: none shaded is NULL), or NULL, and a state naming each place once",
+              },
+              suite: "alpha/shade-parts-refusals",
+            },
+            ({ name, variation }, c) =>
+              Effect.gen(function* refused() {
+                const golden = yield* Effect.orDie(shadeItem(name));
+                const { item, start } = variedOf(golden, variation, picture);
+                const readable = readableOf(item.properties, markupOf(name, variation), variation);
+                const settled = yield* Effect.orDie(page.start(item, start));
 
-        const passedOver = yield* Effect.orDie(
-          page.start(
-            withProperties(rectangleItem, {
-              catalogIdref: "stem-read-aloud",
-              qtiSuppressTts: "all",
-            }),
-            {},
+                c.note(readable ? "runs" : "refused");
+                assert.strictEqual(
+                  settled.kind,
+                  readable ? "ready" : "failed",
+                  `${name} with ${Formatter.format(variation)}: ${settled.reason ?? ""}`,
+                );
+              }),
           ),
-        );
-
-        const elsewhere = yield* Effect.orDie(
-          page.start(
-            withMarkup(
-              setItem,
-              picture.replace(
-                regex(' src="[^"]*"', "u"),
-                ' src="https://media.example/button.svg"',
-              ),
-            ),
-            {},
-          ),
-        );
-
-        assert.strictEqual(
-          elsewhere.kind,
-          "ready",
-          `a set's picture at the delivery system's own URL starts: ${elsewhere.reason ?? ""}`,
-        );
-        assert.strictEqual(
-          passedOver.kind,
-          "ready",
-          `the properties the schema declares on the element are passed over: ${passedOver.reason ?? ""}`,
         );
       }),
     ruleHang,
@@ -822,59 +1251,79 @@ layer(ShadeLayer, { timeout: Duration.millis(ruleHang) })("the shade-parts PCI",
     ruleHang,
   );
   it.effect(
-    "SP9: a swipe from a part shades nothing and takes the page nowhere: the whole, each model and every part take every touch",
-    () =>
+    `SP9: a swipe from a part, either way, shades nothing and takes the page nowhere, on every item of the suite: the whole, each model and every part take every touch, ${String(SWIPED)}`,
+    (ctx) =>
       Effect.gen(function* swiping() {
         const page = yield* Shade;
 
-        for (const name of [
-          "rectangle-vertical-4",
-          "circle-4",
-          "equivalent-rectangle-fourths-eighths",
-        ]) {
-          const golden =
-            goldens.find((each) => each.name === name) ?? assert.fail(`${name} is a golden`);
-          const item = yield* Effect.orDie(shadeItem(name));
+        yield* boxHolds(swipedItems, SWIPED);
 
-          yield* started(page, item, {});
+        return yield* searched(
+          ctx,
+          exhaust(
+            {
+              box: "every item of the suite, its first part swiped sideways 240 CSS pixels to the right or to the left",
+              caseHang,
+              coverage: noCoverage,
+              generator: swipedItems,
+              literal: ({ by, golden }) => `${golden.name}, swiped ${String(by)} px`,
+              oracle: {
+                kind: "specification",
+                name: "SP9 as the suite writes it from the specification: the whole, each model and every part take every touch that starts on them (touch-action none), so a swipe shades nothing, relays no response but the empty one, cancels none of the frame's pointers and leaves the page where it was",
+              },
+              suite: "alpha/shade-parts-swipes",
+            },
+            ({ by, golden }) =>
+              Effect.gen(function* swiped() {
+                const { name } = golden;
+                const item = yield* Effect.orDie(shadeItem(name));
 
-          const before = yield* Effect.orDie(page.drawn);
+                yield* started(page, item, {});
 
-          assert.strictEqual(before.wholeTouchAction, "none", `${name}'s whole takes every touch`);
-          assert.strictEqual(
-            before.model?.touchAction,
-            "none",
-            `${name}'s model takes every touch`,
-          );
-          if (before.shown !== undefined) {
-            assert.strictEqual(before.shown.touchAction, "none", `${name}'s shown model too`);
-          }
+                const before = yield* Effect.orDie(page.drawn);
 
-          for (const part of before.parts) {
-            assert.strictEqual(part.touchAction, "none", `${name}'s parts take every touch`);
-          }
+                assert.strictEqual(
+                  before.wholeTouchAction,
+                  "none",
+                  `${name}'s whole takes every touch`,
+                );
+                assert.strictEqual(
+                  before.model?.touchAction,
+                  "none",
+                  `${name}'s model takes every touch`,
+                );
+                if (before.shown !== undefined) {
+                  assert.strictEqual(before.shown.touchAction, "none", `${name}'s shown model too`);
+                }
 
-          for (const by of [240, -240]) {
-            const where = yield* Effect.orDie(page.swipe(0, by));
+                for (const part of before.parts) {
+                  assert.strictEqual(part.touchAction, "none", `${name}'s parts take every touch`);
+                }
 
-            assert.strictEqual(where.cancelled, 0, `in ${name}, the browser takes no part of it`);
-            assert.deepStrictEqual(where.after, where.before, `in ${name}, the page stays put`);
-          }
+                const where = yield* Effect.orDie(page.swipe(0, by));
 
-          holdsShading(golden, yield* Effect.orDie(page.drawn), new Set());
+                assert.strictEqual(
+                  where.cancelled,
+                  0,
+                  `in ${name}, the browser takes no part of it`,
+                );
+                assert.deepStrictEqual(where.after, where.before, `in ${name}, the page stays put`);
+                holdsShading(golden, yield* Effect.orDie(page.drawn), new Set());
 
-          const { changes, response } = yield* finished(page);
+                const { changes, response } = yield* finished(page);
 
-          for (const change of changes) {
-            assert.deepStrictEqual(
-              change,
-              responseOf(0),
-              `in ${name}, a swipe changes no response: the frame relays the PCI's response after any input it sees, when it differs from the last it relayed, the first time included, so a swipe may relay the empty response, never another`,
-            );
-          }
+                for (const change of changes) {
+                  assert.deepStrictEqual(
+                    change,
+                    responseOf(0),
+                    `in ${name}, a swipe changes no response: the frame relays the PCI's response after any input it sees where it differs from the last it relayed, the first time included, so a swipe may relay the empty response, never another`,
+                  );
+                }
 
-          assert.deepStrictEqual(response, responseOf(0), `in ${name}, nothing is shaded`);
-        }
+                assert.deepStrictEqual(response, responseOf(0), `in ${name}, nothing is shaded`);
+              }),
+          ),
+        );
       }),
     ruleHang,
   );
