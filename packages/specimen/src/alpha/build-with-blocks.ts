@@ -67,7 +67,7 @@ import { admitted } from "@qti-pie/plate/test/admitted";
 import { Item, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf, Responses } from "@qti-pie/plate/ui/client";
-import { framePage, landHeight } from "@qti-pie/plate/ui/pci-frame";
+import { frameDigest, framePage, landHeight } from "@qti-pie/plate/ui/pci-frame";
 import type { FramePage } from "@qti-pie/plate/ui/pci-frame";
 import {
   anchoredAt,
@@ -529,7 +529,7 @@ window.addEventListener("message", (event) => {
   if (event.source !== frame.contentWindow || message === null || message.nonce !== nonce) return;
   if (message.kind === "booted") {
     const absolute = (url) => url === undefined ? undefined : new URL(url, location.href).href;
-    post({ kind: "load", markup: setup.markup, templates: [], entry: setup.frame.entry,
+    post({ kind: "load", digest: ${JSON.stringify(frameDigest)}, markup: setup.markup, templates: [], entry: setup.frame.entry,
       routes: setup.frame.routes.map((route) => ({ ...route, primary: absolute(route.primary),
         fallback: route.fallback === undefined ? undefined
           : { ...route.fallback, location: absolute(route.fallback.location) } })),

@@ -37,7 +37,7 @@ import { Digest } from "effect/crypto";
 import type { Browser, Page } from "playwright-core";
 import { chromeFor } from "#specimen/ui/chrome.ts";
 import { laterMembers, reachedMembers } from "@qti-pie/plate/test/browser-floor";
-import { framePage, landHeight } from "@qti-pie/plate/ui/pci-frame";
+import { frameDigest, framePage, landHeight } from "@qti-pie/plate/ui/pci-frame";
 import type { FramePage } from "@qti-pie/plate/ui/pci-frame";
 
 /**
@@ -144,6 +144,7 @@ define(["qtiCustomInteractionContext", "b", "d", "e", "require", "exports", "mod
  */
 interface IslandMessage {
   readonly configuration?: object;
+  readonly digest?: string;
   readonly dir?: string;
   readonly entry?: string;
   readonly kind: string;
@@ -196,6 +197,7 @@ interface Life {
  */
 const loadOf = (life: Life): IslandMessage => {
   const load = {
+    digest: frameDigest,
     dir: "ltr",
     kind: "load",
     lang: "en",

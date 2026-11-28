@@ -33,8 +33,9 @@ export interface PciModuleRoute {
  * What the frame host (issue pci-04) tells the PCI module: `loader`, the URL at which it serves
  * the frame page (`framePage` of `@qti-pie/plate/ui/pci-frame`), the one document every PCI's
  * sandboxed frame loads, whose boot is the AMD loader; and, by response identifier, the module
- * routes it resolved for each PCI of the item and will serve. A response the map omits has no
- * resolved module, and the PCI bound to it renders as with no facts.
+ * routes it resolved for each PCI of the item and will serve, each module file with
+ * `Access-Control-Allow-Origin: *`, as the frame's opaque origin fetches it in CORS mode. A
+ * response the map omits has no resolved module, and the PCI bound to it renders as with no facts.
  */
 export interface PciHostFacts {
   readonly loader: string;

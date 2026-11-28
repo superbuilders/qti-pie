@@ -39,6 +39,7 @@ import type { ResponseValue } from "#plate/model/values.ts";
 import type { PciJson, PciJsonRefused } from "#plate/pci/json.ts";
 import { factoryFor } from "#plate/pci/type-identifier.ts";
 import type { FactoryChoice } from "#plate/pci/type-identifier.ts";
+import { frameDigest } from "#plate/ui/portable-custom/frame-digest.ts";
 import { landHeight } from "#plate/ui/portable-custom/landing.ts";
 import type {
   BoundConfiguration,
@@ -266,6 +267,9 @@ const isFrameFailure = (node: Fields): boolean => {
     case "rejected": {
       return node["message"] === undefined || isString(node["message"]);
     }
+    case "stale": {
+      return node["digest"] === undefined || isString(node["digest"]);
+    }
     case "threw": {
       return isThrew(node);
     }
@@ -489,6 +493,7 @@ export const hostFrame = (
     switch (message.kind) {
       case "booted": {
         const load: Building<PageLoad> = {
+          digest: frameDigest,
           dir: pci.placed.dir,
           kind: "load",
           lang: pci.placed.lang,

@@ -27,4 +27,9 @@ export const portableCustomKeys = {
    * The status while the PCI loads, until it says it is ready.
    */
   loading: "portableCustomLoading",
-} as const satisfies LabelKeys<"failed" | "frame" | "loading">;
+  /**
+   * The status while the frame refuses the page's `load` as stale: the page was opened before the
+   * host served a new frame page, and only a reload runs the PCI.
+   */
+  stale: "portableCustomStale",
+} as const satisfies LabelKeys<"failed" | "frame" | "loading" | "stale">;
