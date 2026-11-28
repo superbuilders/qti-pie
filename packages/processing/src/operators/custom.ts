@@ -98,9 +98,12 @@ export const customOperators: OperatorTable<"custom-operator"> = {
         return nullOf(entry.result);
       }
 
-      const maximum = values[entry.maximum];
-      invariant(maximum !== undefined, "a recorded operator's maximum is one of its operands");
-      run.demand({ definition: entry.definition, maximum, operands: values, place });
+      const maximum = entry.maximum === undefined ? undefined : values[entry.maximum];
+      invariant(
+        entry.maximum === undefined || maximum !== undefined,
+        "a recorded operator's maximum is one of its operands",
+      );
+      run.demand({ maximum, operands: values, operator: entry.name, place });
 
       return nullOf(entry.result);
     },
@@ -124,7 +127,7 @@ export const customOperators: OperatorTable<"custom-operator"> = {
         return refused(
           "arity",
           place,
-          `give ${definition.value} its ${String(entry.operands.length)} operands`,
+          `give ${entry.name} its ${String(entry.operands.length)} operands`,
         );
       }
 
@@ -139,7 +142,7 @@ export const customOperators: OperatorTable<"custom-operator"> = {
           : refused(
               "attribute",
               place,
-              `write each literal operand of ${definition.value} as a qti-base-value or qti-null its definition reads`,
+              `write each literal operand of ${entry.name} as a qti-base-value or qti-null its definition reads`,
             );
       }
 
@@ -150,7 +153,7 @@ export const customOperators: OperatorTable<"custom-operator"> = {
         ? refused(
             "attribute",
             place,
-            `write each literal operand of ${definition.value} as a qti-base-value or qti-null its definition reads`,
+            `write each literal operand of ${entry.name} as a qti-base-value or qti-null its definition reads`,
           )
         : checked({ call: { bound, computed, entry, kind: "inline" } });
     },
@@ -168,7 +171,7 @@ export const customOperators: OperatorTable<"custom-operator"> = {
         return refused(
           "operand-type",
           place,
-          `give operand ${String(refusedAt + 1)} of ${call.entry.definition} its declared type`,
+          `give operand ${String(refusedAt + 1)} of ${call.entry.name} its declared type`,
         );
       }
 

@@ -37,7 +37,7 @@ const repeated = inlineOperator({
  * A recorded operator of the tests': an essay's score, out of its maximum.
  */
 const scored = recordedOperator({
-  definition: `${alphaDefinitionPrefix}test-score`,
+  key: { definition: `${alphaDefinitionPrefix}test-score`, kind: "uri" },
   maximum: 1,
   operands: [
     { form: "expression", name: "essay", type: { base: "string", cardinality: "single" } },
@@ -126,9 +126,9 @@ describe("the custom-operator family", () => {
     );
     assert.deepStrictEqual(pending.recorder.demands, [
       {
-        definition: `${alphaDefinitionPrefix}test-score`,
         maximum: single("float", 4),
         operands: [textValue("string", "ab"), single("float", 4)],
+        operator: `${alphaDefinitionPrefix}test-score`,
         place: 0,
       },
     ]);

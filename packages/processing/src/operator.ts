@@ -151,6 +151,25 @@ export type ResultOf<R extends ResultSpec, Operands extends readonly OperandSpec
 export const alphaDefinitionPrefix = "tag:superbuilders.school,2026:qti/custom-operator/";
 
 /**
+ * How a registry entry is found from the `definition` a document writes: by the URI itself (Alpha's
+ * own `tag:` operators), or by the SHA-256 of the URI's UTF-8 bytes, in lowercase hex, where the
+ * URI must not appear in this public repository (an external grader's endpoint), with a generic
+ * name that every message, refusal and demand carries in the URI's place.
+ */
+export type OperatorKey =
+  | { readonly definition: string; readonly kind: "uri" }
+  | { readonly digest: string; readonly kind: "sha256"; readonly name: string };
+
+/**
+ * The name an entry's messages carry: its URI where it is keyed by one, else its generic name.
+ *
+ * @param key - The entry's key.
+ * @returns Its name.
+ */
+export const keyName = (key: OperatorKey): string =>
+  key.kind === "uri" ? key.definition : key.name;
+
+/**
  * An inline operator as its module writes it: a pure, total function of its operands.
  */
 export interface InlineOperator<
@@ -174,16 +193,17 @@ export interface InlineOperator<
  * inline operator's is, and its value as written is carried into the demand.
  */
 export interface RecordedOperator<
-  Definition extends string,
+  Key extends OperatorKey,
   Operands extends readonly OperandSpec[],
   R extends ValueType,
 > {
-  readonly definition: Definition;
+  readonly key: Key;
   /**
    * The position of the operand whose value is the most the answer may score, which a demand
-   * carries.
+   * carries, or `undefined` for an operator whose operands state none (an external grader's,
+   * written with no operands: the item's own SCORE declaration bounds its score).
    */
-  readonly maximum: number;
+  readonly maximum: number | undefined;
   readonly operands: Operands;
   readonly result: R;
 }
@@ -204,7 +224,7 @@ export interface BoundOperator {
 /**
  * An inline operator's registry entry.
  */
-export interface InlineEntry<Definition extends string = string> {
+export interface InlineEntry<Key extends OperatorKey = OperatorKey> {
   /**
    * Bind the operator to an element's operands as written: at each literal position the value
    * written there, at each expression position `undefined`. It gives `undefined` where a literal's
@@ -212,8 +232,12 @@ export interface InlineEntry<Definition extends string = string> {
    * refuses the document.
    */
   readonly bind: (written: readonly (Value | undefined)[]) => BoundOperator | undefined;
-  readonly definition: Definition;
+  readonly key: Key;
   readonly kind: "inline";
+  /**
+   * What its messages call it ({@link keyName}).
+   */
+  readonly name: string;
   readonly operands: readonly OperandSpec[];
   readonly result: ResultSpec;
 }
@@ -221,16 +245,20 @@ export interface InlineEntry<Definition extends string = string> {
 /**
  * A recorded operator's registry entry: its declaration, since its answer is an input.
  */
-export interface RecordedEntry<Definition extends string = string> {
+export interface RecordedEntry<Key extends OperatorKey = OperatorKey> {
   /**
    * Whether an element's operands as written suit the operator: at each literal position a value
    * its `parse` takes, at each expression position `undefined`. Publication refuses a document
    * where they do not.
    */
   readonly admits: (written: readonly (Value | undefined)[]) => boolean;
-  readonly definition: Definition;
+  readonly key: Key;
   readonly kind: "recorded";
-  readonly maximum: number;
+  readonly maximum: number | undefined;
+  /**
+   * What its messages call it ({@link keyName}).
+   */
+  readonly name: string;
   readonly operands: readonly OperandSpec[];
   readonly result: ValueType;
 }
@@ -238,9 +266,9 @@ export interface RecordedEntry<Definition extends string = string> {
 /**
  * A registry entry: a custom operator of either kind.
  */
-export type CustomOperator<Definition extends string = string> =
-  | InlineEntry<Definition>
-  | RecordedEntry<Definition>;
+export type CustomOperator<Key extends OperatorKey = OperatorKey> =
+  | InlineEntry<Key>
+  | RecordedEntry<Key>;
 
 /**
  * Whether a value is present and of a declared type.
@@ -333,7 +361,7 @@ export const inlineOperator = <
   const R extends ResultSpec,
 >(
   operator: InlineOperator<Definition, Operands, R>,
-): InlineEntry<Definition> => ({
+): InlineEntry<{ readonly definition: Definition; readonly kind: "uri" }> => ({
   bind: (written) => {
     if (written.length !== operator.operands.length) {
       return;
@@ -389,8 +417,9 @@ export const inlineOperator = <
       },
     };
   },
-  definition: operator.definition,
+  key: { definition: operator.definition, kind: "uri" },
   kind: "inline",
+  name: operator.definition,
   operands: operator.operands,
   result: operator.result,
 });
@@ -402,12 +431,12 @@ export const inlineOperator = <
  * @returns Its entry.
  */
 export const recordedOperator = <
-  const Definition extends string,
+  const Key extends OperatorKey,
   const Operands extends readonly OperandSpec[],
   const R extends ValueType,
 >(
-  operator: RecordedOperator<Definition, Operands, R>,
-): RecordedEntry<Definition> => ({
+  operator: RecordedOperator<Key, Operands, R>,
+): RecordedEntry<Key> => ({
   admits: (written) =>
     written.length === operator.operands.length &&
     operator.operands.every((operand, index) => {
@@ -418,9 +447,10 @@ export const recordedOperator = <
 
       return value !== undefined && operand.parse(value) !== undefined;
     }),
-  definition: operator.definition,
+  key: operator.key,
   kind: "recorded",
   maximum: operator.maximum,
+  name: keyName(operator.key),
   operands: operator.operands,
   result: operator.result,
 });

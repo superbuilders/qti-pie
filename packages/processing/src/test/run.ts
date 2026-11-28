@@ -25,7 +25,7 @@ import type {
 import { resolveArea } from "#processing/compile/area.ts";
 import type { ImageSize } from "#processing/compile/area.ts";
 import type { CustomOperator } from "#processing/operator.ts";
-import { customOperatorOf } from "#processing/registry.ts";
+import { customOperatorIn, customOperatorOf } from "#processing/registry.ts";
 import type { Demand, Evaluation, MemberState, ProcessingFailure, Run } from "#processing/run.ts";
 import { nullOf, valueTypeOf } from "#processing/value.ts";
 import type { Null, Single, Value, ValueType } from "#processing/value.ts";
@@ -236,10 +236,8 @@ export const testContext = (stated: {
   readonly weighted?: Readonly<Record<string, VariableRef>>;
 }): CompileContext => ({
   area: (written, place) => resolveArea(written, stated.image, place),
-  customOperator: (definition) =>
-    stated.operators === undefined
-      ? customOperatorOf(definition)
-      : stated.operators.find((operator) => operator.definition === definition),
+  customOperator:
+    stated.operators === undefined ? customOperatorOf : customOperatorIn(stated.operators),
   document: "item",
   response: (identifier) => {
     const type = stated.declared[identifier];

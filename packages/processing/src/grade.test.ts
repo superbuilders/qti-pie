@@ -638,10 +638,15 @@ describe("a sitting's input digest (completePending's check)", () => {
 });
 
 /**
+ * The `definition` of the tests' recorded operator.
+ */
+const essayScoreUri = `${alphaDefinitionPrefix}test-essay-score`;
+
+/**
  * A recorded operator of the tests': an essay's score, out of its maximum.
  */
 const essayScore = recordedOperator({
-  definition: `${alphaDefinitionPrefix}test-essay-score`,
+  key: { definition: essayScoreUri, kind: "uri" },
   maximum: 1,
   operands: [
     { form: "expression", name: "essay", type: { base: "string", cardinality: "single" } },
@@ -682,7 +687,7 @@ const essayItem = (): CompiledItem => {
       element("qti-response-processing", {}, [
         setOutcome(
           "SCORE",
-          element("qti-custom-operator", { definition: essayScore.definition }, [
+          element("qti-custom-operator", { definition: essayScoreUri }, [
             variable("ESSAY"),
             literal("float", "1"),
           ]),
@@ -702,7 +707,7 @@ const essayItem = (): CompiledItem => {
     ]),
     digest,
     table,
-    (definition) => (definition === essayScore.definition ? essayScore : undefined),
+    (definition) => (definition === essayScoreUri ? essayScore : undefined),
   );
 
   return compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
@@ -763,7 +768,7 @@ describe("a sitting with a pending member", () => {
 
     assert.deepStrictEqual(others, []);
     assert.deepStrictEqual(demand.ref, ref);
-    assert.strictEqual(demand.definition, essayScore.definition);
+    assert.strictEqual(demand.operator, essayScoreUri);
 
     const evaluations = new Map<number, Evaluation>([
       [demand.place, { kind: "answered", value: single("float", 0.75) }],
@@ -831,7 +836,7 @@ describe("a sitting with a pending member", () => {
  * @returns The compiled item.
  */
 const threeDrawItem = (): CompiledItem => {
-  const draw = element("qti-custom-operator", { definition: essayScore.definition }, [
+  const draw = element("qti-custom-operator", { definition: essayScoreUri }, [
     variable("ESSAY"),
     literal("float", "1"),
   ]);
@@ -856,7 +861,7 @@ const threeDrawItem = (): CompiledItem => {
     ]),
     digest,
     table,
-    (definition) => (definition === essayScore.definition ? essayScore : undefined),
+    (definition) => (definition === essayScoreUri ? essayScore : undefined),
   );
 
   return compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
@@ -1328,7 +1333,7 @@ describe("a sitting's admission", () => {
         element("qti-response-processing", {}, [
           setOutcome(
             "SCORE",
-            element("qti-custom-operator", { definition: essayScore.definition }, [
+            element("qti-custom-operator", { definition: essayScoreUri }, [
               variable("ESSAY"),
               literal("float", "1"),
             ]),
@@ -1337,7 +1342,7 @@ describe("a sitting's admission", () => {
       ]),
       digest,
       table,
-      (definition) => (definition === essayScore.definition ? essayScore : undefined),
+      (definition) => (definition === essayScoreUri ? essayScore : undefined),
     );
     const item = compiledItem.ok ? compiledItem.value : assert.fail(compiledItem.refusal.detail);
     const compiled = compileTestWith(

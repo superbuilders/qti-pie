@@ -126,7 +126,7 @@ describe("custom operators", () => {
 
   it("admits a recorded operator's literals by their parse, and expressions only where it computes them", () => {
     const rubric = recordedOperator({
-      definition: `${alphaDefinitionPrefix}test-rubric`,
+      key: { definition: `${alphaDefinitionPrefix}test-rubric`, kind: "uri" },
       maximum: 1,
       operands: [
         { form: "expression", name: "essay", type: { base: "string", cardinality: "single" } },
@@ -149,8 +149,8 @@ describe("custom operators", () => {
     assert.isFalse(rubric.admits([textValue("string", "a"), undefined, single("integer", 2n)]));
   });
 
-  it("lists each definition once in the registry", () => {
-    const definitions = registered.map((operator) => operator.definition);
-    assert.strictEqual(new Set(definitions).size, definitions.length);
+  it("lists each key once in the registry", () => {
+    const keys = registered.map(({ key }) => (key.kind === "uri" ? key.definition : key.digest));
+    assert.strictEqual(new Set(keys).size, keys.length);
   });
 });

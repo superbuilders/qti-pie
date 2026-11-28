@@ -58,11 +58,16 @@ export type ProcessingFailure =
  * A recorded operator the run reached whose answer is not in: what the answer is asked for.
  */
 export interface Demand {
-  readonly definition: string;
   /**
-   * The most the answer may score: the value of the operator's maximum operand.
+   * The most the answer may score: the value of the operator's maximum operand, or `undefined`
+   * for an operator whose operands state none (the item's SCORE declaration bounds it).
    */
-  readonly maximum: Value;
+  readonly maximum: Value | undefined;
+  /**
+   * The operator's name: its `definition` URI, or the generic name of an entry keyed by the URI's
+   * SHA-256, never that URI.
+   */
+  readonly operator: string;
   readonly operands: readonly Value[];
   readonly place: number;
 }
