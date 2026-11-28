@@ -1115,7 +1115,10 @@ export const deliveryOf = (ledger: LedgerLevel) => {
    * before the earlier's: a later presentation of a member behind an earlier one's has, between the
    * two, the member after it presented no later than the earlier one, its predecessors all
    * presented by then. So one key probe a presentation, each way, states the law, where every
-   * earlier presentation of the sitting would be read.
+   * earlier presentation of the sitting would be read. Both places are matched before either
+   * presentation: from either presentation a judge reads its member's place by its path, the other
+   * member's by place and prior, and the other's presentations by that member's path, never the
+   * sitting's every presentation.
    */
   const LinearPresentations = derived(
     "LinearPresentations",
@@ -1126,21 +1129,16 @@ export const deliveryOf = (ledger: LedgerLevel) => {
       const { place } = v(MemberPlace, "memberPlace");
       const { prior } = v(MemberPlace, "afterPlace");
 
-      return (
-        r
-          .match(TestSession, { child, package: pkg, path, stage })
-          .match(TestRoot, { package: pkg, path })
-          .match(TestPart, { navigation: NavigationMode.handle("linear"), package: pkg, path })
-          // Both places before either presentation: from either presentation a judge reads its
-          // member's place by its path, the other member's by place and prior, and the other's
-          // presentations by that member's path, never the sitting's every presentation.
-          .match(MemberPlace, { child, package: pkg, path: member.path, place, stage })
-          .match(MemberPlace, { child, package: pkg, path: after.path, prior, stage })
-          .match(TestPresented, { at: member.at, child, package: pkg, path: member.path, stage })
-          .match(TestPresented, { at: after.at, child, package: pkg, path: after.path, stage })
-          .where(r.eq(prior, Type.base(place)))
-          .find({ after: after.at, child, member: member.at, stage })
-      );
+      return r
+        .match(TestSession, { child, package: pkg, path, stage })
+        .match(TestRoot, { package: pkg, path })
+        .match(TestPart, { navigation: NavigationMode.handle("linear"), package: pkg, path })
+        .match(MemberPlace, { child, package: pkg, path: member.path, place, stage })
+        .match(MemberPlace, { child, package: pkg, path: after.path, prior, stage })
+        .match(TestPresented, { at: member.at, child, package: pkg, path: member.path, stage })
+        .match(TestPresented, { at: after.at, child, package: pkg, path: after.path, stage })
+        .where(r.eq(prior, Type.base(place)))
+        .find({ after: after.at, child, member: member.at, stage });
     }),
   );
 
@@ -1220,6 +1218,29 @@ export const deliveryOf = (ledger: LedgerLevel) => {
     ...sessionControls.relations,
     ...operands.relations,
   ] as const;
+  /**
+   * Inside a candidate session: every response snapshot of a sitting lies inside one of its
+   * candidate sessions.
+   */
+  const testSnapshotOfItsSession = named(
+    "Test snapshot of its session",
+    contained(
+      on(TestSnapshot, "child", "stage", "package", "path", "n", "at"),
+      on(SessionSnapshot, "child", "stage", "package", "path", "n", "at"),
+    ),
+  );
+
+  /**
+   * Response in time: a timed session's response arrived, by the database's stamp, within its time
+   * and the in-flight grace past it.
+   */
+  const responseInTime = named(
+    "Response in time",
+    check("Response_in_time", TimedResponse, (t) =>
+      t.le(Num.numeric(t.arrived), Type.base(t.remaining)),
+    ),
+  );
+
   const deliveryLaws = [
     named(
       "Delivered shape",
@@ -1245,27 +1266,8 @@ export const deliveryOf = (ledger: LedgerLevel) => {
       "Linear never back",
       check("Linear_never_back", LinearPresentations, (p) => p.lt(p.member, p.after)),
     ),
-    /**
-     * Inside a candidate session: every response snapshot of a sitting lies inside one of its
-     * candidate sessions.
-     */
-    named(
-      "Test snapshot of its session",
-      contained(
-        on(TestSnapshot, "child", "stage", "package", "path", "n", "at"),
-        on(SessionSnapshot, "child", "stage", "package", "path", "n", "at"),
-      ),
-    ),
-    /**
-     * Response in time: a timed session's response arrived, by the database's stamp, within its
-     * time and the in-flight grace past it.
-     */
-    named(
-      "Response in time",
-      check("Response_in_time", TimedResponse, (t) =>
-        t.le(Num.numeric(t.arrived), Type.base(t.remaining)),
-      ),
-    ),
+    testSnapshotOfItsSession,
+    responseInTime,
     ...testLaws.laws,
     ...assertions.laws,
     ...servable.laws,

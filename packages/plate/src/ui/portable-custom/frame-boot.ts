@@ -77,6 +77,7 @@
  * @see https://github.com/amdjs/amdjs-api/blob/master/AMD.md
  * @see https://www.imsglobal.org/spec/qti/v3p0/impl
  */
+import { Brand } from "effect";
 import type {
   FrameFailure,
   FrameToPage,
@@ -3050,6 +3051,5 @@ export const frameScriptOf = (digest: string): string =>
 export const frameDigestOf = (sha256: Uint8Array): FrameDigest => {
   const hex = Array.from(sha256, (byte) => byte.toString(16).padStart(2, "0")).join("");
 
-  // SAFETY: the brand is in the type alone, and this is its one maker: the hex is a page's SHA-256.
-  return hex as FrameDigest;
+  return Brand.nominal<FrameDigest>()(hex);
 };

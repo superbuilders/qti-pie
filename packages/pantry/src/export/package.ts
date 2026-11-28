@@ -106,9 +106,11 @@ export const exportEntries = Effect.fn("export.exportEntries")(function* exportE
     return yield* new PackageNotFound({ package: name });
   }
 
-  // The database delivers the entries in their key's order, by path in code point order (grizzle
-  // orders every served read by its result key, a text under C.UTF-8), which is the zip's: an
-  // export of one package is one zip, byte for byte.
+  /**
+   * The package's entries, which the database delivers in their key's order, by path in code point
+   * order (grizzle orders every served read by its result key, a text under C.UTF-8), which is the
+   * zip's: an export of one package is one zip, byte for byte.
+   */
   const listed = [...(yield* db.workload.entriesOf.once({ facts: {}, params: { package: name } }))];
   const entries = yield* Effect.all(
     listed.map((entry): Effect.Effect<ZipEntry, EntriesError> => {

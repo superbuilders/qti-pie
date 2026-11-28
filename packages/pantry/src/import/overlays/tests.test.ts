@@ -287,20 +287,20 @@ describe("import/overlays/tests.ts, pieces", () => {
   it.effect(
     "splits a lexical form into whitespace, its collapsed value and whitespace",
     (ctx) =>
-      // Oracle: a universal one, the round trip `lead ‖ value ‖ trail = lexical`, with XML Schema
-      // Part 2 §4.3.6's collapse as the specification of the value's ends.
-      // Bound: every text of at most 5 characters over space, tab, line feed, a and b, 3,906.
       searched(
         ctx,
         exhaust(
           {
-            box: "every text of at most 5 characters over space, tab, line feed, a and b",
+            box: "every text of at most 5 characters over space, tab, line feed, a and b, 3,906",
             caseHang: Duration.seconds(10),
             concurrency: searchWidth,
             coverage: requiredInSpace<"empty" | "padded" | "bare">(["empty", "padded", "bare"]),
             generator: piecesTexts,
             literal: (characters) => JSON.stringify(characters.join("")),
-            oracle: { kind: "universal", name: "the split's round trip, with collapse's ends" },
+            oracle: {
+              kind: "universal",
+              name: "the split's round trip, lead ‖ value ‖ trail = lexical, with XML Schema Part 2 §4.3.6's collapse as the specification of the value's ends",
+            },
             suite: "import/overlays-tests-pieces",
           },
           (characters: readonly string[], c) =>
@@ -431,6 +431,9 @@ const identifiersByWalk = (doc: XdmDocument<Composed>): ReadonlyMap<bigint, stri
  * The identifiers of the `Named` rows of a bank's item refs: one bank holding an item ref of each
  * identifier, in order.
  *
+ * The bank's root section is its document's first element in document order, so every Named row
+ * after the first by `start` is an item ref's.
+ *
  * @param identifiers - The item refs' identifiers, as written.
  * @returns The bank's item ref rows' identifiers, in one list per document.
  */
@@ -455,8 +458,6 @@ const itemRefsOf = (identifiers: readonly string[]): readonly (readonly string[]
       ),
     ],
   ]).map((rows) =>
-    // The bank's root section is its document's first element in document order, so every Named
-    // row after the first by `start` is an item ref's.
     rows.Named.values()
       .toArray()
       .toSorted((a, b) => Number(a.start - b.start))
@@ -468,17 +469,11 @@ describe("import/overlays/tests.ts, names", () => {
   it.effect(
     "writes a Named or StimulusRef row exactly where its element writes an identifier that names something, holding it collapsed",
     (ctx) =>
-      // Oracle: a second implementation, a direct pre-order walk of the XDM tree, with XML Schema
-      // Part 2 §4.3.6's collapse, reading `unidentified-parts`: an element that writes no identifier names nothing,
-      // so it has no row, and reading `ncname-names`: nor does a bank's section or item ref whose identifier
-      // is blank.
-      // Bound: a bank of a root section and two item refs, and an item of two stimulus refs, each
-      // identifier unwritten, bare, padded or whitespace alone, 1,024.
       searched(
         ctx,
         exhaust(
           {
-            box: "a bank's three names and an item's two stimulus refs, each identifier unwritten, bare, padded or blank",
+            box: "a bank's three names, its root section and two item refs, and an item's two stimulus refs, each identifier unwritten, bare, padded or blank, 1,024",
             caseHang: Duration.seconds(10),
             concurrency: searchWidth,
             coverage: requiredInSpace<"unwritten" | "written">(["unwritten", "written"]),
@@ -486,7 +481,7 @@ describe("import/overlays/tests.ts, names", () => {
             literal: Formatter.format,
             oracle: {
               kind: "second-implementation",
-              name: "a direct pre-order walk of the XDM tree, with collapse",
+              name: "a direct pre-order walk of the XDM tree, with XML Schema Part 2 §4.3.6's collapse: an element that writes no identifier names nothing, so it has no row (reading `unidentified-parts`), nor does a bank's section or item ref whose identifier is blank (reading `ncname-names`)",
             },
             suite: "import/overlays-tests-names",
           },
@@ -517,22 +512,32 @@ describe("import/overlays/tests.ts, names", () => {
   it.effect(
     "writes no Named row for an item ref whose identifier is no NCName, and one for each that is",
     () =>
-      // Oracle: reading `ncname-names` and decision 457 (2), each case's rows written out by hand: an item ref
-      // whose collapsed identifier is no NCName names nothing, so it has no Named row and its value
-      // domain refuses it alone. Bound: a bank of two item refs, each identifier one of 1x (a
-      // leading digit), x𝔸 (a character no NCName holds), S1 and a padded S2.
       Effect.sync(() => {
-        assert.deepStrictEqual(itemRefsOf(["1x", "1x"]), [[]]);
-        assert.deepStrictEqual(itemRefsOf(["x𝔸", "S1"]), [["S1"]]);
-        assert.deepStrictEqual(itemRefsOf(["S1", " S2\t"]), [["S1", "S2"]]);
+        assert.deepStrictEqual(
+          itemRefsOf(["1x", "1x"]),
+          [[]],
+          "1x, a leading digit, is no NCName, so it names nothing: no Named row, and its value domain refuses it alone (reading `ncname-names`, decision 457 (2))",
+        );
+        assert.deepStrictEqual(
+          itemRefsOf(["x𝔸", "S1"]),
+          [["S1"]],
+          "x𝔸 holds a character no NCName holds, so only S1 names something",
+        );
+        assert.deepStrictEqual(
+          itemRefsOf(["S1", " S2\t"]),
+          [["S1", "S2"]],
+          "S1 and a padded S2 each name something, S2 collapsed",
+        );
       }),
   );
 
   it("writes a Named row for each name of a test, which heads an assembly of its own", () => {
-    // Oracle: reading `inclusion-cycles`'s assembled documents, written out by hand: a test is assembled whether or
-    // not it holds a site (`assembledRoots`), so its part, its section and its item ref each have a
-    // Named row (reading `test-identifier-namespace`), and the test its AssembledDocument row. Bound: one test of one part,
-    // section and item ref.
+    /**
+     * Oracle: reading `inclusion-cycles`'s assembled documents, written out by hand: a test is
+     * assembled whether or not it holds a site (`assembledRoots`), so its part, its section and its
+     * item ref each have a Named row (reading `test-identifier-namespace`), and the test its
+     * AssembledDocument row. Bound: one test of one part, section and item ref.
+     */
     const test = documentOf(
       el(
         "qti-assessment-test",
@@ -604,17 +609,11 @@ describe("import/overlays/tests.ts, hrefs", () => {
   it.effect(
     "compares an item ref's href by its entry path where it resolves, and by its path as written otherwise, at any directory",
     (ctx) =>
-      // Oracle: a second implementation, the law oracle's own RFC 3986 resolver and its compared
-      // path (`#pantry/test/resolution.ts`), with reading `href-resolution`: an href that resolves is compared
-      // by its entry path, and one that does not by its path as written, its params aside, as a
-      // manifest href is.
-      // Bound: a bank at the root and two directories below it, its item ref writing each of 12
-      // hrefs, 36 cases.
       searched(
         ctx,
         exhaust(
           {
-            box: "a bank at b.xml, d/b.xml or d/e/b.xml whose item ref writes each of 12 hrefs",
+            box: "a bank at b.xml, d/b.xml or d/e/b.xml whose item ref writes each of 12 hrefs, 36 cases",
             caseHang: Duration.seconds(10),
             concurrency: searchWidth,
             coverage: requiredInSpace<"entry" | "as written">(["entry", "as written"]),
@@ -625,7 +624,7 @@ describe("import/overlays/tests.ts, hrefs", () => {
             literal: Formatter.format,
             oracle: {
               kind: "second-implementation",
-              name: "the law oracle's RFC 3986 resolver and its compared path",
+              name: "the law oracle's RFC 3986 resolver and its compared path (#pantry/test/resolution.ts), with reading `href-resolution`: an href that resolves is compared by its entry path, and one that does not by its path as written, its params aside, as a manifest href is",
             },
             suite: "import/overlays-tests-hrefs",
           },

@@ -1208,8 +1208,6 @@ describe("import/overlays/expressions.ts, a braced pattern that names no variabl
   );
 });
 
-// The readings of a test's references (spec readings `dotted-reference` and `numbered-reference`; representation-gaps.md §4).
-
 /**
  * An element of a kind, with its attributes as (name, lexical) pairs and its children.
  *
