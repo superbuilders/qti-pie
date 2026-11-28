@@ -18,22 +18,23 @@
  * `scorer`), each grading and settling the attempt's sitting in its own transaction; begins every
  * item stage's session as an application's decision does (`begin`: its item session and seed, the
  * session the call names, and `takeValuesOf` over it, in one stratum, so what template processing
- * set and the record it begins with are the machine's), reading both what the take
- * stored and the machine's own run of it (`templateProcessingOf` over `takeArgumentsOf`); takes a
- * test's sitting through the test runtime's own take (`takeSitting`, and `takeGuarded` under the
- * guard an application states in its `taken`), writes an attempt of a member
- * as host rows (`sittingFacts`), then enters, presents in, saves in, answers in, beacons in (on the
- * database's clock), pauses (a beacon, then a suspension, in one
- * transaction), suspends and ends it through the test runtime's own programs (`sittingProgramsOf`),
- * writes a presence window as host rows, each over the sitting the call names, a timed entry with
- * the first budget the call gives, as an application's level writes it from its applied limit, and
- * an end followed by the finish (`finishTest`, `finishTestOf` sequenced after `endTest`, as every
- * application ends a sitting); and reads the Delivery relations the suite holds to its table, the
- * tests it delivers, each attempt's completion status and outcomes as its response processing wrote
- * them, each attempt's string values, its candidate sessions' budgets, each item session's control
- * and state as every application reads them (`sessionControlOf`), each sitting's item sessions at
- * their latest attempts as a review reads them (`attemptRowsOf`), and its presence windows,
- * present time and last beacons, one child's at a time.
+ * set and the record it begins with are the machine's), reading both what the take stored and the
+ * machine's own run of it (`templateProcessingOf` over `takeArgumentsOf`); takes a test's sitting
+ * through the test runtime's own take (`takeSitting`, and `takeGuarded` under the guard an
+ * application states in its `taken`), writes an attempt of a member as host rows (`sittingFacts`),
+ * then enters, presents in, saves in, answers in, beacons in (on the database's clock), pauses (a
+ * beacon, then a suspension, in one transaction), suspends and ends it through the test runtime's
+ * own programs (`sittingProgramsOf`), writes a presence window as host rows, each over the sitting
+ * the call names, a timed entry with the first budget the call gives, as an application's level
+ * writes it from its applied limit, and an end followed by the finish (`finishTest`, `finishTestOf`
+ * sequenced after `endPart`, as every application ends a part, and a presentation that may leave a
+ * part followed by it, `presentFinished`), and a skip (`skipTestItem`); and reads the Delivery
+ * relations the suite holds to its table, the tests it delivers, each attempt's completion status
+ * and outcomes as its response processing wrote them, each attempt's string values, its candidate
+ * sessions' budgets, each item session's control and state as every application reads them
+ * (`sessionControlOf`), each sitting's item sessions at their latest attempts as a review reads
+ * them (`attemptRowsOf`), and its presence windows, present time and last beacons, one child's at a
+ * time.
  *
  * @module
  */
@@ -157,6 +158,7 @@ const {
   SnapshotSingleString,
   StartVariable,
   TestBudget,
+  TestOutcomeRun,
   TestOutcomeSingleBoolean,
   TestOutcomeSingleFloat,
   TestPresented,
@@ -1085,6 +1087,18 @@ const placesOf = query(ResultLevel)
   .orderBy(["stage", "asc"], ["place", "asc"]);
 
 /**
+ * The child's runs of their tests' outcome processing (`TestOutcomeRun`), each by its stage and its
+ * instant: none before the sitting's end ("Run after the end").
+ */
+const testRunsOf = query(ResultLevel).rule((r) => {
+  const { stage, at } = v(TestOutcomeRun, "run");
+
+  return r
+    .match(TestOutcomeRun, { at, child: r.param("child", LearnerId), stage })
+    .find({ at, stage });
+});
+
+/**
  * The child's final sittings (`SittingFinal`), each by its stage: an ended sitting none of whose
  * attempts waits for its response processing or an external score.
  */
@@ -1143,9 +1157,9 @@ const beaconTest = clocked(sittingPrograms.beaconTest.bind({ sittings: namedSitt
 });
 
 /**
- * The end of the sitting the call names.
+ * The end of the sitting the call names through the part the call names, with no finish.
  */
-const endTest = sittingPrograms.endTest.bind({ sittings: namedSitting });
+const endPart = sittingPrograms.endPart.bind({ sittings: namedSitting });
 
 /**
  * A start at the member the call names.
@@ -1163,11 +1177,28 @@ const startTimedTest = ChangeSet.union(namedStart, firstBudget).bind({ sittings:
 const resumeTest = namedResume.bind({ sittings: namedSitting });
 
 /**
- * The end followed by the finish, as every application ends a sitting.
+ * The end through the part the call names followed by the finish, as every application ends a
+ * part, and a sitting through its last part.
  */
-const finishTest = ChangeSet.sequence(sittingPrograms.endTest, finishTestOf(ResultLevel)).bind({
+const finishTest = ChangeSet.sequence(sittingPrograms.endPart, finishTestOf(ResultLevel)).bind({
   sittings: namedSitting,
 });
+
+/**
+ * A presentation of the member the call names followed by the finish, as an application moves a
+ * candidate on where the move may leave a part (`#ledger/sitting-programs.ts` crossedParts): the
+ * finish closes what each part it leaves submits.
+ */
+const presentFinished = ChangeSet.sequence(
+  sittingPrograms.presentItem,
+  finishTestOf(ResultLevel),
+).bind({ sittings: namedSitting });
+
+/**
+ * A skip of the member the call names, and its move to `next`: in an individual linear part the
+ * move into a later part needs no finish, its member on screen submitted by the skip itself.
+ */
+const skipTestItem = sittingPrograms.skipTestItem.bind({ sittings: namedSitting });
 
 /**
  * A pause: a beacon, then a suspension, in one transaction, on the database's clock.
@@ -1225,7 +1256,7 @@ export const ResultSuite = login(ResultLevel, "result_suite", [Suite, PresenceRu
       deliveredTestsOf,
       drawsOf,
       durationsOf,
-      endTest,
+      endPart,
       evaluate,
       facts,
       finalsOf,
@@ -1237,6 +1268,7 @@ export const ResultSuite = login(ResultLevel, "result_suite", [Suite, PresenceRu
       maximaOf,
       operandsOf,
       placesOf,
+      presentFinished,
       presentItem,
       presentTimesOf,
       presentationsOf,
@@ -1250,6 +1282,7 @@ export const ResultSuite = login(ResultLevel, "result_suite", [Suite, PresenceRu
       servedItemOf,
       sessionsOf,
       sittingFacts,
+      skipTestItem,
       snapshotBooleansOf,
       snapshotFloatsOf,
       snapshotIdentifierBagsOf,
@@ -1269,6 +1302,7 @@ export const ResultSuite = login(ResultLevel, "result_suite", [Suite, PresenceRu
       takenIntegersOf,
       testOutcomeBooleansOf,
       testOutcomeFloatsOf,
+      testRunsOf,
       unsettledSittingsOf,
       windowsOf,
     }),
@@ -1289,7 +1323,7 @@ export const clockedWorkload = workload(Suite, {
   attemptsOf,
   budgetsOf,
   durationsOf,
-  endTest,
+  endPart,
   finishTest,
   lastPresencesOf,
   presentItem,

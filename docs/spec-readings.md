@@ -6305,3 +6305,92 @@ C2: the oracle's own reader.)
      document gives is the order the run follows (`src/compile/rules.ts`, `conditionOf`). This binds the processing
      package's compiler; pantry's vocabulary holds the same models. This is not a case of documents in
      conflict. (Lane QPW-10, 2026-11-29, from COLD and RED's fourth round on `score-read-mappings`.)
+
+273. [`parts-in-order`] **A test's parts are taken in document order, each ended before the next is entered, and a
+     part once ended is never entered again.** The information model's normative text says, of the sequence of items
+     the selection and ordering rules define, "The sequence starts with the first item of the first section of the
+     first test part and continues through to the last item of the last section of the last test part. This sequence
+     is constant throughout the test. Normally this is the logical sequence perceived by the candidate but the use of
+     pre-conditions and/or branch-rules can affect the specific path taken" (section 5.98, Ordering; the XSD's
+     `OrderingDType` annotation says the same). A delivered test holds no pre-condition and no branch rule (the
+     ledger's `DeliveredTest`; section 5.159.7), so the path is that one sequence: a test's parts in document order.
+     The ledger stores each part's end, `PartEnd (child, stage, part)`, and its laws hold the sequence: "Parts in
+     turn", a presentation of a member of a part has the end of the part before it; "Ends in turn", a part's end has
+     the end of the part before it, a forced end writing every remaining part's end at one instant; and "Ended part
+     never presented" (`packages/ledger/src/part-ends.ts`). The sitting's end is its last part's (`SittingEnd`,
+     derived). Nothing stands between two parts: the move from a part's last member to the next part's first is a
+     move on like any other, and ends the part it leaves (`crossedParts`, `packages/ledger/src/sitting-programs.ts`).
+     The informative section 2.8.3's "The overarching test parts are effectively navigated in nonlinear mode" speaks
+     of pre-conditions and branch rules only, which a delivered test does not hold, and is no ground here. This binds
+     the ledger and every delivery over it. This is not a case of documents in conflict. (Stated 2026-11-28 by lane
+     QP-MULTIPART from G68-BUILD's research, QTI-EXACT (a) 2, on Bjorn's ruling of 2026-11-28, forward only.)
+
+274. [`linear-individual-move-on-closes`] **In an individual linear part, an item's session closes when the
+     candidate moves on from it, and its responses are then fixed; a part's end closes only what is still open.** The
+     information model's normative text says a linear part "restricts the candidate to attempt each item in turn.
+     Once the candidate moves on they are not permitted to return" (section 5.159.4), an individual part "requires the
+     candidate to submit their responses on an item-by-item basis" (section 5.159.5), `max-attempts` "If it is
+     unspecified it is treated as 1 for non-adaptive items" (section 7.19.1), and of a closed item "the interactions
+     must be disabled so as to prevent the candidate from setting or updating the values of the associated response
+     variables" (section 5.79, ItemBody). So the move on from an item is its submission: its one attempt ends, its
+     response processing runs, and its session is closed (the ledger's "In turn": a member moved on from has its
+     attempt). The move into a later part is such a move on, so a part's last item is closed by it as any other is.
+     A move on with no response is a skip: "An item is defined to be skipped if the candidate has not provided any
+     response. In other words, all response variables are submitted with their default value or are NULL" (section
+     7.19.6), and a response variable "attempted it and chosen not to provide a response" is NULL (section 5.115).
+     A skip is the item's one attempt (`numAttempts` 1), at a move on and at a part's end alike: the end of a linear
+     part submits the member on screen, answered or not, from its latest save or at its declared defaults
+     (`packages/ledger/src/finish.ts`, the close rule; `closingOf`, `packages/ledger/src/sitting-queries.ts`), so the
+     last item of a part and of the test count their attempt as every other item does. A pause within an item does not
+     close it: an item session in the suspended state "may have values for the response variables that have yet to be
+     submitted for response processing" (section 4.6). This binds the ledger and every delivery over it. This is not
+     a case of documents in conflict. (Stated 2026-11-28 by lane QP-MULTIPART from G68-BUILD's research, QTI-EXACT (a)
+     3 and 4.)
+
+275. [`part-end-closes`] **A part's end ends every attempt it submits, so those item sessions are closed and their
+     responses fixed; nothing of a member of an ended part is presented or saved after it.** The information model's
+     normative text says "In simultaneous mode the candidate's responses are all submitted together at the end of the
+     testPart" (section 5.159.5), "The end of an attempt, and therefore response processing, must only take place in
+     direct response to a user action or in response to some expected event, such as the end of a test" (section
+     4.6), of a closed item "the interactions must be disabled so as to prevent the candidate from setting or
+     updating the values of the associated response variables" (section 5.79, ItemBody), and of `allow-review` false
+     "the candidate can not review the qti-item-body or their responses once they have submitted their last attempt"
+     (section 7.19.3). So the end of a simultaneous part submits every member of it the candidate was shown
+     ("Submitted together"), the end of an individual nonlinear part every member of it shown and still open ("Closed
+     with its part"), and the end of an individual linear part, a forced or abandoned end among them, its member on
+     screen (reading `linear-individual-move-on-closes`); the close's attempt is stamped with the end, in its
+     transaction. From the end on, the ledger refuses a presentation of a member of the part ("Ended part never
+     presented"), the interacting state a closed session never re-enters, and a response snapshot after it ("Ended
+     part never saved"), and serves no such member as open (`ItemSessionOpen`). Review is a state this runtime does not
+     deliver, so `allow-review="false"` holds by construction. This binds the ledger and every delivery over it. This
+     is not a case of documents in conflict. (Stated 2026-11-28 by lane QP-MULTIPART from G68-BUILD's research,
+     QTI-EXACT (a) 1 and 3.)
+
+276. [`outcome-once-at-sitting-end`] **A test's outcome processing runs once its sitting has ended, and its run
+     there leaves the values a run after each submission would, while a delivered test holds no test feedback,
+     pre-condition or branch rule.** The information model's normative text says "Outcome processing takes place each
+     time the candidate submits the responses for an item (when in individual submission mode) or a group of items
+     (when in simultaneous submission mode). It happens after any (item level) response processing triggered by the
+     submission. The values of the test's outcome variables are always reset to their defaults prior to carrying out
+     the instructions" (section 5.102, OutcomeProcessing). Every run resets the test's outcomes and is a function of
+     the item sessions' outcomes alone, so the value after the last submission is the value one run at the sitting's
+     end gives, and no reader sees a value mid-test while a delivered test holds no `qti-test-feedback`, no
+     pre-condition and no branch rule, the only readers of a test outcome during the test (the ledger's
+     `DeliveredTest`). So the ledger runs it once the sitting has ended, its last part's end (`SittingEnd`), and on every
+     later change of an outcome it reads, and the law "Run after the end" refuses a `TestOutcomeRun` before it. A part's
+     end before the last closes and grades that part alone. This is exact by equivalence, not literally, and it binds
+     only while `DeliveredTest` refuses those three; the runtime that delivers one of them runs outcome processing at
+     each submission. This binds the ledger. This is not a case of documents in conflict. (Stated 2026-11-28 by lane
+     QP-MULTIPART from G68-BUILD's research, QTI-EXACT (a) 5.)
+
+277. [`companion-materials-empty`] **An empty `qti-companion-materials-info` is valid and stored as written; one
+     material set has one meaning however it is spelled.** The XSD gives `CompanionMaterialsInfoDType` children every
+     one of which is `minOccurs="0"`, so `<qti-companion-materials-info/>` is valid, and the information model calls it
+     "the set of companion materials that should be used when answering the questions presented during the
+     assessment" (section 4.1.16): an empty element names the empty set, which means what its absence means. pantry
+     stores a document as written (reading `tests-stored-as-defined`) and refuses no valid QTI, so it admits the empty
+     element; plate lists no material for it. A rule that a form writes absence alone, so that one meaning has one
+     spelling, is an author's audit, never the core's. Companion materials stand on the item alone (`AssessmentItemDType`,
+     and no test, part, section or item ref), so a host shows a calculator exactly while the served item lists one, and
+     nothing between two parts. This binds pantry and plate. This is not a case of documents in conflict. (Stated
+     2026-11-28 by lane QP-MULTIPART from G68-BUILD's research, QTI-EXACT (a) 6.)

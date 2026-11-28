@@ -238,6 +238,11 @@ const readingEntries = {
     status: "G",
   },
   "companion-material-names": { owner: "admission, TextDomain", status: "G" },
+  "companion-materials-empty": {
+    owner:
+      "admission: `qti-companion-materials-info`'s every child optional, so the empty element is admitted and stored as written (reading `tests-stored-as-defined`); plate lists no material for it (`#plate/content/companion-materials.ts`); the one-spelling rule is an author's audit, never pantry's",
+    status: "G",
+  },
   "completion-status-name": { owner: "Variable declared (P8)", status: "G" },
   "completion-status-values": {
     owner:
@@ -579,6 +584,11 @@ const readingEntries = {
     status: "P",
   },
   "least-at-most-most": { owner: "Choice bounds (references.ts ChoiceBound)", status: "G" },
+  "linear-individual-move-on-closes": {
+    owner:
+      'the ledger: "In turn" (a member of an individual linear part moved on from has its attempt, `src/test-laws.ts` MovedOn) and the close rule\'s linear arm, the member on screen submitted answered or not (`closingOf`, `src/sitting-queries.ts`; `src/finish.ts`); pantry stores the session control as written',
+    status: "G",
+  },
   "log-of-zero-null": {
     owner:
       "`@qti-pie/processing`'s `qti-math-operator` `ln` and `log`, NULL of 0 (`src/operators/functions.ts`); pantry runs no processing",
@@ -791,6 +801,11 @@ const readingEntries = {
       "`qti-ordering`'s restated model, `sequence(any ##any lax 0..n)` (`orderingModel`, `src/grammar/facets.ts`), under the content laws; the oracle reads the composed grammar's model",
     status: "G",
   },
+  "outcome-once-at-sitting-end": {
+    owner:
+      'the ledger: "Run after the end" (`TestOutcomeRun` within `SittingEnd`, `src/part-ends.ts`) and the run\'s due sittings (`dueOf`, `src/test-run-call.ts`), sound while `DeliveredTest` refuses test feedback, pre-conditions and branch rules (`src/delivery.ts`)',
+    status: "G",
+  },
   "outcome-only-expressions": { owner: "Q5.10 O4 (an ancestry flag)", status: "P" },
   "outside-grader-family": {
     owner:
@@ -806,6 +821,16 @@ const readingEntries = {
   "param-variable-containers": {
     owner:
       "plate's `parameterText` passes a container `param-variable`'s members joined by `;` and NULL as the empty string, as a printed variable with no `delimiter` prints them (`#plate/redact/print.ts`); pantry stores a `param`'s `value` as written and expands no template variable",
+    status: "G",
+  },
+  "part-end-closes": {
+    owner:
+      'the ledger: "Submitted together", "Closed with its part" (`src/test-laws.ts`), "Ended part never presented" and "Ended part never saved" (`src/part-ends.ts`), and `ItemSessionOpen` closed from a member\'s part\'s end (`src/session-control.ts`)',
+    status: "G",
+  },
+  "parts-in-order": {
+    owner:
+      'the ledger: `PartEnd` (`src/sittings.ts`), "Parts in turn" and "Ends in turn" (`src/part-ends.ts`), a move into a later part ending each part it leaves (`crossedParts`, `src/sitting-programs.ts`); pantry stores a test\'s parts as written',
     status: "G",
   },
   "path-document-type": {

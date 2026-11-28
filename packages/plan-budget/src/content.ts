@@ -6,7 +6,11 @@
  * publish in seconds through any composition's own publish path; content is not the population's
  * axis, the children are. Beside them, `drill.xml`: a FastMath drill's shape, one linear,
  * individual part whose one section shuffles 210 items of the same kind (QTI 3.0.1 §5.98.1), each
- * sitting presenting them in a draw of its own.
+ * sitting presenting them in a draw of its own; and two tests of two parts over the same twenty
+ * items, the first ten in the first part and the rest in the second, each part one invisible
+ * section: `parts.xml`, both parts linear and individual under the session control a Grades 6-8
+ * gate form writes on each part (one attempt, no review, may skip), and `parts-sim.xml`, its first
+ * part nonlinear and simultaneous, its second linear and individual.
  *
  * @module
  */
@@ -84,6 +88,42 @@ export const stdTest = "std.xml";
 export const rateTest = "rate.xml";
 
 /**
+ * The two-part test's path: both parts linear and individual.
+ */
+export const partsTest = "parts.xml";
+
+/**
+ * The two-part test's path whose first part is nonlinear and simultaneous, its second linear and
+ * individual.
+ */
+export const partsSimTest = "parts-sim.xml";
+
+/**
+ * The identifiers of a two-part test's parts, in its document's order.
+ */
+export const partIds = ["P1", "P2"] as const;
+
+/**
+ * How many of the twenty items a two-part test's first part holds; the second holds the rest.
+ */
+const firstPartCount = 10;
+
+/**
+ * The items of a two-part test's first part and of its second, in its document's order.
+ */
+export const partItems: readonly [readonly string[], readonly string[]] = [
+  choiceItems.slice(0, firstPartCount),
+  choiceItems.slice(firstPartCount),
+];
+
+/**
+ * The session control a gate form writes on each part: one attempt, no review, no feedback, no
+ * solution, no comment, may skip, no validation.
+ */
+const gateControl =
+  '<qti-item-session-control max-attempts="1" show-feedback="false" allow-review="false" show-solution="false" allow-comment="false" allow-skipping="true" validate-responses="false"/>';
+
+/**
  * An item's path in the package.
  *
  * @param item - Its identifier.
@@ -141,6 +181,31 @@ const testXml = (
 </qti-assessment-test>`;
 
 /**
+ * A two-part test's document: each part its modes, the gate control, and one invisible section of
+ * its items; its SCORE and MAXSCORE the sums of every item's, across both parts.
+ *
+ * @param id - Its identifier.
+ * @param first - Its first part's navigation and submission modes.
+ * @returns Its XML.
+ */
+const twoPartXml = (id: string, first: readonly [string, string]) => {
+  const parts = partIds
+    .map((part, k) => {
+      const [navigation, submission] = k === 0 ? first : (["linear", "individual"] as const);
+      const refs = (partItems[k] ?? [])
+        .map((q) => `<qti-assessment-item-ref identifier="${q}" href="${itemPathOf(q)}"/>`)
+        .join("");
+
+      return `<qti-test-part identifier="${part}" navigation-mode="${navigation}" submission-mode="${submission}">${gateControl}<qti-assessment-section identifier="S${String(k + 1)}" title="${id}" visible="false">${refs}</qti-assessment-section></qti-test-part>`;
+    })
+    .join("");
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="${asi}" identifier="${id}" title="${id}"><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"/>${parts}<qti-outcome-processing><qti-set-outcome-value identifier="SCORE"><qti-sum><qti-test-variables variable-identifier="SCORE"/></qti-sum></qti-set-outcome-value><qti-set-outcome-value identifier="MAXSCORE"><qti-sum><qti-test-variables variable-identifier="MAXSCORE"/></qti-sum></qti-set-outcome-value></qti-outcome-processing>
+</qti-assessment-test>`;
+};
+
+/**
  * A test resource's dependencies: one on each of its items.
  *
  * @param items - Its items.
@@ -158,6 +223,8 @@ const manifest = () => {
     [
       ["std", stdTest, choiceItems],
       ["rate", rateTest, choiceItems],
+      ["parts", partsTest, choiceItems],
+      ["parts-sim", partsSimTest, choiceItems],
       ["drill", drillTest, drillItems],
     ] as const
   )
@@ -191,6 +258,11 @@ export const writeChoicePackage = (dir: string): void => {
     testXml("std", "nonlinear", "simultaneous", choiceItems, ""),
   );
   writeFileSync(path.join(dir, rateTest), testXml("rate", "linear", "individual", choiceItems, ""));
+  writeFileSync(path.join(dir, partsTest), twoPartXml("parts", ["linear", "individual"]));
+  writeFileSync(
+    path.join(dir, partsSimTest),
+    twoPartXml("parts-sim", ["nonlinear", "simultaneous"]),
+  );
   writeFileSync(
     path.join(dir, drillTest),
     testXml("drill", "linear", "individual", drillItems, '<qti-ordering shuffle="true"/>'),

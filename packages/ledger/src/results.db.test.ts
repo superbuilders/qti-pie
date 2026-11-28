@@ -67,7 +67,7 @@
  * a person holds its response alone, a session never answered has no row, and another sitting's
  * attempt is not read.
  *
- * And a test's responses (`startTest`, `saveTestItem`, `suspendTest`, `endTest`, the test runtime's
+ * And a test's responses (`startTest`, `saveTestItem`, `suspendTest`, `endPart`, the test runtime's
  * own programs, over a sitting written as host rows), held to their table
  * ({@link responseExpectedOf}): a save lies inside a candidate session, so one before the sitting's
  * first, after its suspension or after its end is refused by "Inside a candidate session" (QTI
@@ -184,7 +184,7 @@ import {
 } from "effect";
 import { DeclineReason } from "#ledger/evaluations.ts";
 import { operatorTagPrefix } from "#ledger/registry/operators.ts";
-import { reviewShowsOf, sessionFactsOf } from "#ledger/served-item.ts";
+import { openServedItem, reviewShowsOf, sessionFactsOf } from "#ledger/served-item.ts";
 import type { ReviewShows, SessionControl } from "#ledger/served-item.ts";
 import { judgedOfRows, responseParamsOf, responsesOfRows } from "#ledger/served-values.ts";
 import type { AttemptRows, MarkRows, ValueRows } from "#ledger/served-values.ts";
@@ -194,6 +194,8 @@ import type { LedgerLawName } from "#ledger/laws.ts";
 import { MovedSuite, movedSuiteLayer, onMovedClock } from "#ledger/test/result-clock.ts";
 import { lease, SuiteLogin, suiteLayerOf } from "#ledger/test/result-suite.ts";
 import { grader, ResultLevel, rubricUse } from "#ledger/test/result-level.ts";
+import { framePage } from "@qti-pie/plate/ui/pci-frame";
+import { Digest as DigestService } from "effect/crypto";
 
 /**
  * How long one case of any search here may run before it is stopped and reported, the suite's one
@@ -377,9 +379,9 @@ const MEMBER = "member";
 
 /**
  * The item ref a test names its second member by, and that item's own identifier, which a response
- * case enters at and then saves: the end alone (`endTest`, no close) attempts
- * nothing, so a save of it after the end reaches the laws, where a save of a member the end closed
- * finds no open item session and writes nothing; and a save before the first candidate session is
+ * case enters at and then saves: a save of it after its part's end, which closed it ("Closed with
+ * its part"), finds no open item session and writes nothing; and a save before the first candidate
+ * session is
  * of a member never presented, which "Shown before saved" refuses too.
  */
 const SAVED = "saved";
@@ -943,6 +945,104 @@ const outcomeBoundsTestXmlOf = (members: Arr.NonEmptyReadonlyArray<BoundedMember
 </qti-assessment-test>`;
 
 /**
+ * The items of the two-part tests, each a text entry its ref names it by, in document order: the
+ * first part's three, the second's two. The first part's first lists an empty
+ * `qti-companion-materials-info`, which names no material (reading `companion-materials-empty`),
+ * and the second part's each a scientific calculator, which a host shows exactly while the served
+ * item lists it (the item alone carries companion materials, `AssessmentItemDType`); the first
+ * part's second, `part-u`, takes any number of attempts (its item ref's `max-attempts` 0, Table
+ * 7.19.1).
+ */
+const partMembers = [
+  {
+    materials: "<qti-companion-materials-info/>",
+    part: "first",
+    path: "items/part-a.xml",
+    ref: "part-a",
+  },
+  { materials: "", part: "first", path: "items/part-u.xml", ref: "part-u" },
+  { materials: "", part: "first", path: "items/part-b.xml", ref: "part-b" },
+  {
+    materials:
+      "<qti-companion-materials-info><qti-calculator><qti-calculator-type>scientific</qti-calculator-type><qti-description>A scientific calculator.</qti-description></qti-calculator></qti-companion-materials-info>",
+    part: "second",
+    path: "items/part-c.xml",
+    ref: "part-c",
+  },
+  {
+    materials:
+      "<qti-companion-materials-info><qti-calculator><qti-calculator-type>scientific</qti-calculator-type><qti-description>A scientific calculator.</qti-description></qti-calculator></qti-companion-materials-info>",
+    part: "second",
+    path: "items/part-d.xml",
+    ref: "part-d",
+  },
+] as const;
+
+/**
+ * A two-part test's member's item: a text entry, its companion materials before its body.
+ *
+ * @param identifier - The item's identifier, its ref's.
+ * @param materials - Its `qti-companion-materials-info`, or nothing.
+ */
+const partItemXml = (
+  identifier: string,
+  materials: string,
+) => `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="${asi}" identifier="${identifier}" title="${identifier}" adaptive="false" time-dependent="false" xml:lang="en">
+<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/>${materials}<qti-item-body><p><qti-text-entry-interaction response-identifier="RESPONSE"/></p></qti-item-body>
+</qti-assessment-item>`;
+
+/**
+ * The two-part test whose parts are both linear and individual: a Grades 6-8 gate form's shape.
+ */
+const PARTS_TEST = "parts.xml";
+
+/**
+ * The two-part test whose first part is nonlinear and simultaneous, its second linear and
+ * individual.
+ */
+const PARTS_FREE_TEST = "parts-free.xml";
+
+/**
+ * The session control a gate form writes on each part: one attempt, no review, no feedback, no
+ * solution, no comment, may skip, no validation.
+ */
+const gatePartControl =
+  '<qti-item-session-control max-attempts="1" show-feedback="false" allow-review="false" show-solution="false" allow-comment="false" allow-skipping="true" validate-responses="false"/>';
+
+/**
+ * A two-part test over {@link partMembers}: each part under {@link gatePartControl}, its members in
+ * one invisible section, `part-u`'s ref under `max-attempts` 0 where its part is individual.
+ *
+ * @param identifier - The test's identifier.
+ * @param first - The first part's navigation and submission modes.
+ */
+const partsTestXmlOf = (
+  identifier: string,
+  first: readonly ["linear" | "nonlinear", "individual" | "simultaneous"],
+) => {
+  const partXml = (
+    part: "first" | "second",
+    [navigation, submission]: readonly [string, "individual" | "simultaneous"],
+  ) =>
+    `<qti-test-part identifier="${part}" navigation-mode="${navigation}" submission-mode="${submission}">${gatePartControl}<qti-assessment-section identifier="${part}-items" title="${identifier}" visible="false">${partMembers
+      .filter((member) => member.part === part)
+      .map(({ path, ref }) =>
+        refXml(
+          ref,
+          path,
+          ref === "part-u" && submission === "individual"
+            ? '<qti-item-session-control max-attempts="0"/>'
+            : "",
+        ),
+      )
+      .join("")}</qti-assessment-section></qti-test-part>`;
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="${asi}" identifier="${identifier}" title="${identifier}">${partXml("first", first)}${partXml("second", ["linear", "individual"])}</qti-assessment-test>`;
+};
+
+/**
  * The tests: untimed; timed, an hour, allowing no late submission (Table 7.40.3: "Default =
  * false"); and timed, allowing it.
  */
@@ -964,7 +1064,17 @@ const itemResource = (path: string) =>
   `<resource identifier="${path.replace("items/", "").replace(".xml", "")}" type="imsqti_item_xmlv3p0" href="${path}"><file href="${path}"/></resource>`;
 
 const manifest = `<?xml version="1.0" encoding="UTF-8"?>
-<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${PACKAGE}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="essay" type="imsqti_item_xmlv3p0" href="${ESSAY}"><file href="${ESSAY}"/></resource><resource identifier="wave" type="imsqti_item_xmlv3p0" href="${WAVE}"><file href="${WAVE}"/></resource><resource identifier="take" type="imsqti_item_xmlv3p0" href="${TAKE}"><file href="${TAKE}"/></resource><resource identifier="operators" type="imsqti_item_xmlv3p0" href="${OPERATORS}"><file href="${OPERATORS}"/></resource><resource identifier="patterns" type="imsqti_item_xmlv3p0" href="${PATTERNS}"><file href="${PATTERNS}"/></resource><resource identifier="patterns-located" type="imsqti_item_xmlv3p0" href="${PATTERNS_LOCATED}"><file href="${PATTERNS_LOCATED}"/><dependency identifierref="patterns-template"/></resource><resource identifier="patterns-template" type="imsqti_rptemplate_xmlv3p0" href="${PATTERNS_TEMPLATE}"><file href="${PATTERNS_TEMPLATE}"/></resource><resource identifier="draw-adaptive" type="imsqti_item_xmlv3p0" href="${drawPathOf(true)}"><file href="${drawPathOf(true)}"/></resource><resource identifier="draw" type="imsqti_item_xmlv3p0" href="${drawPathOf(false)}"><file href="${drawPathOf(false)}"/></resource><resource identifier="short" type="imsqti_item_xmlv3p0" href="${SHORT}"><file href="${SHORT}"/></resource><resource identifier="other" type="imsqti_item_xmlv3p0" href="${OTHER}"><file href="${OTHER}"/></resource>${[ESSAY_MIN, MEMBER_MIN, DRAFT_MIN, HUMAN].map(itemResource).join("")}${tests.map(([path]) => testResource(path, ["short", "other"])).join("")}${controlTests.map(([path]) => testResource(path, ["essay-min", "member-min", "draft-min", "other"])).join("")}${testResource(SHOWING_TEST, ["short", "other", "member-min", "draft-min"])}${testResource(SHOWN_TEST, ["short", HUMAN_REF])}${testResource(LINEAR_TEST, ["short", "other"])}${testResource(LINEAR_TOGETHER_TEST, ["short", "other"])}${[SHUFFLED_TEST, SHUFFLED_INDIVIDUAL_TEST, SHUFFLED_MIXED_TEST, SHUFFLED_FREE_TEST].map((path) => testResource(path, sixMembers)).join("")}${[SHUFFLED_LOOSE_TEST, SHUFFLED_NESTED_TEST, SHUFFLED_FIXED_TEST, SHUFFLED_EXTENDED_TEST, SHUFFLED_MARKUP_TEST].map((path) => testResource(path, ["short", "other"])).join("")}</resources></manifest>`;
+<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${PACKAGE}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="essay" type="imsqti_item_xmlv3p0" href="${ESSAY}"><file href="${ESSAY}"/></resource><resource identifier="wave" type="imsqti_item_xmlv3p0" href="${WAVE}"><file href="${WAVE}"/></resource><resource identifier="take" type="imsqti_item_xmlv3p0" href="${TAKE}"><file href="${TAKE}"/></resource><resource identifier="operators" type="imsqti_item_xmlv3p0" href="${OPERATORS}"><file href="${OPERATORS}"/></resource><resource identifier="patterns" type="imsqti_item_xmlv3p0" href="${PATTERNS}"><file href="${PATTERNS}"/></resource><resource identifier="patterns-located" type="imsqti_item_xmlv3p0" href="${PATTERNS_LOCATED}"><file href="${PATTERNS_LOCATED}"/><dependency identifierref="patterns-template"/></resource><resource identifier="patterns-template" type="imsqti_rptemplate_xmlv3p0" href="${PATTERNS_TEMPLATE}"><file href="${PATTERNS_TEMPLATE}"/></resource><resource identifier="draw-adaptive" type="imsqti_item_xmlv3p0" href="${drawPathOf(true)}"><file href="${drawPathOf(true)}"/></resource><resource identifier="draw" type="imsqti_item_xmlv3p0" href="${drawPathOf(false)}"><file href="${drawPathOf(false)}"/></resource><resource identifier="short" type="imsqti_item_xmlv3p0" href="${SHORT}"><file href="${SHORT}"/></resource><resource identifier="other" type="imsqti_item_xmlv3p0" href="${OTHER}"><file href="${OTHER}"/></resource>${[ESSAY_MIN, MEMBER_MIN, DRAFT_MIN, HUMAN].map(itemResource).join("")}${tests.map(([path]) => testResource(path, ["short", "other"])).join("")}${controlTests.map(([path]) => testResource(path, ["essay-min", "member-min", "draft-min", "other"])).join("")}${testResource(SHOWING_TEST, ["short", "other", "member-min", "draft-min"])}${testResource(SHOWN_TEST, ["short", HUMAN_REF])}${testResource(LINEAR_TEST, ["short", "other"])}${testResource(LINEAR_TOGETHER_TEST, ["short", "other"])}${[SHUFFLED_TEST, SHUFFLED_INDIVIDUAL_TEST, SHUFFLED_MIXED_TEST, SHUFFLED_FREE_TEST].map((path) => testResource(path, sixMembers)).join("")}${[SHUFFLED_LOOSE_TEST, SHUFFLED_NESTED_TEST, SHUFFLED_FIXED_TEST, SHUFFLED_EXTENDED_TEST, SHUFFLED_MARKUP_TEST].map((path) => testResource(path, ["short", "other"])).join("")}${partMembers.map(({ path }) => itemResource(path)).join("")}${[
+  PARTS_TEST,
+  PARTS_FREE_TEST,
+]
+  .map((path) =>
+    testResource(
+      path,
+      partMembers.map(({ ref }) => ref),
+    ),
+  )
+  .join("")}</resources></manifest>`;
 
 /**
  * The response every answered case gives.
@@ -1641,6 +1751,9 @@ const packageFiles: readonly (readonly [string, string])[] = [
   [SHUFFLED_FIXED_TEST, shuffledFixedTestXml],
   [SHUFFLED_EXTENDED_TEST, shuffledExtendedTestXml],
   [SHUFFLED_MARKUP_TEST, shuffledMarkupTestXml],
+  ...partMembers.map(({ materials, path, ref }) => [path, partItemXml(ref, materials)] as const),
+  [PARTS_TEST, partsTestXmlOf("parts", ["linear", "individual"])],
+  [PARTS_FREE_TEST, partsTestXmlOf("parts-free", ["nonlinear", "simultaneous"])],
 ];
 
 /**
@@ -3231,7 +3344,7 @@ const responseTestOf = (limits: Limits) => {
  * the relation or check its refusal names.
  */
 type ResponseExpected =
-  | Readonly<{ kind: "accepted" }>
+  | Readonly<{ kind: "accepted" | "unchanged" }>
   | Readonly<{
       kind: "refused";
       laws: readonly ("Test snapshot of its session" | "Shown before saved" | "Response in time")[];
@@ -3249,13 +3362,20 @@ type ResponseExpected =
  * response that is beyond the max-time should still be accepted"); one arriving at the grace's last
  * microsecond is in time. The browser's reading `given` decides nothing, whether it reads the save
  * past the deadline or ahead of the database's stamp (`BrowserReading`, which no law relates to an
- * instant). Every other save is accepted.
+ * instant).
+ * A save after the end is of a member its part's end closed ("Closed with its part": the end
+ * attempts every member of an individual nonlinear part the candidate was shown, here as host rows
+ * before it), which takes no save, so it writes nothing. Every other save is accepted.
  *
  * @param c - The case.
  */
 const responseExpectedOf = (c: ResponseCase): ResponseExpected => {
   if (c.when === "unstarted") {
     return { kind: "refused", laws: ["Test snapshot of its session", "Shown before saved"] };
+  }
+
+  if (c.when === "ended") {
+    return { kind: "unchanged" };
   }
 
   if (c.when !== "open") {
@@ -3279,6 +3399,7 @@ const responseSituations = [
   "accepted though the browser read it past its deadline: the database's stamp decides",
   "accepted though the browser's reading runs ahead of the database's stamp: no law relates the two clocks",
   "refused: Inside a candidate session",
+  "unchanged: a member its part's end closed takes no save",
   "refused: before the sitting's first candidate session",
   "refused: Response in time",
   "refused a microsecond past the in-flight grace",
@@ -3431,24 +3552,34 @@ const holdResponse = (
       );
       assert.strictEqual(shown.kind, "accepted", `${c.name}: the member presented`);
 
-      const attempt = { child, n: 0n, package: PACKAGE, path: SHORT };
+      const attempts = [
+        { child, n: 0n, package: PACKAGE, path: SHORT },
+        { child, n: 0n, package: PACKAGE, path: OTHER },
+      ];
       const attempted = yield* at(
         began + 2n * tenth,
         db.workload.sittingFacts.once({
           facts: {
             insert: {
-              Attempt: rowsOf("Attempt", [attempt]),
-              ResponseSnapshot: rowsOf("ResponseSnapshot", [{ ...attempt, kind: "attempt" }]),
+              Attempt: rowsOf("Attempt", attempts),
+              ResponseSnapshot: rowsOf(
+                "ResponseSnapshot",
+                attempts.map((attempt) => ({ ...attempt, kind: "attempt" })),
+              ),
             },
           },
           params: {},
         }),
       );
-      assert.strictEqual(attempted.kind, "accepted", `${c.name}: the member's attempt`);
+      assert.strictEqual(
+        attempted.kind,
+        "accepted",
+        `${c.name}: both shown members' attempts, which the part's end ends`,
+      );
 
       const ended = yield* at(
         began + 3n * tenth,
-        db.workload.endTest.once({ facts: {}, params: sitting }),
+        db.workload.endPart.once({ facts: {}, params: { ...sitting, part: "part" } }),
       );
       assert.deepStrictEqual<unknown>(
         { kind: ended.kind, standing: standingsOf(ended.reads) },
@@ -3497,6 +3628,17 @@ const holdResponse = (
     }
 
     const outcome = Result.getOrThrow(saved);
+    if (want.kind === "unchanged") {
+      assert.deepStrictEqual<unknown>(
+        { kind: outcome.kind, standing: standingsOf(outcome.reads) },
+        { kind: "unchanged", standing: ["ended"] },
+        `${c.name}: a save of a member its part's end closed writes nothing`,
+      );
+      note("unchanged: a member its part's end closed takes no save");
+
+      return;
+    }
+
     assert.deepStrictEqual<unknown>(
       { kind: outcome.kind, standing: standingsOf(outcome.reads) },
       { kind: "accepted", standing: ["open"] },
@@ -4086,7 +4228,10 @@ const holdControls = (
       }
     }
 
-    const ended = yield* db.workload.finishTest.once({ facts: {}, params: sitting });
+    const ended = yield* db.workload.finishTest.once({
+      facts: {},
+      params: { ...sitting, part: "part" },
+    });
     assert.strictEqual(ended.kind, "accepted", `${c.name}: the end and its finish`);
 
     const attempts = Arr.fromIterable(
@@ -4371,7 +4516,10 @@ const holdShown = (c: ShownCase, child: string, note: (situation: ShownSituation
     );
     assert.isFalse(yield* awaitingNow, `${c.name}: an open sitting awaits no evaluation`);
 
-    const ended = yield* db.workload.finishTest.once({ facts: {}, params: sitting });
+    const ended = yield* db.workload.finishTest.once({
+      facts: {},
+      params: { ...sitting, part: "part" },
+    });
     assert.strictEqual(ended.kind, "accepted", `${c.name}: the end and its finish`);
 
     const attempts = Arr.fromIterable(
@@ -5071,7 +5219,7 @@ const holdSupersede = (
 
     const ended = yield* at(
       arrives + oneSecond,
-      db.workload.finishTest.once({ facts: {}, params: sitting }),
+      db.workload.finishTest.once({ facts: {}, params: { ...sitting, part: "part" } }),
     );
     assert.strictEqual(ended.kind, "accepted", `${c.name}: the end and its finish`);
 
@@ -5996,7 +6144,10 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
       return;
     }
 
-    const ended = yield* db.workload.finishTest.once({ facts: {}, params: sitting });
+    const ended = yield* db.workload.finishTest.once({
+      facts: {},
+      params: { ...sitting, part: "part" },
+    });
     assert.strictEqual(ended.kind, "accepted", `${c.name}: the end and its finish`);
     yield* checkpoint(c.answered.length + 1);
   });
@@ -7523,7 +7674,10 @@ const holdOutcomeBounds = (
     });
     assert.strictEqual(entered.kind, "accepted", `${c.name}: the entry`);
 
-    const ended = yield* db.workload.finishTest.once({ facts: {}, params: sitting });
+    const ended = yield* db.workload.finishTest.once({
+      facts: {},
+      params: { ...sitting, part: "part" },
+    });
     assert.strictEqual(ended.kind, "accepted", `${c.name}: the end and its finish`);
 
     const floats = latestOf(
@@ -7541,6 +7695,1218 @@ const holdOutcomeBounds = (
       `${c.name}: the test's outcomes after its run`,
     );
   });
+
+/**
+ * A move of a two-part run, each through the test runtime's own programs on the run's sitting, the
+ * member a move names by its place in the test's order (0 to 4, {@link partMembers}): a start at a
+ * member (`startTest`); an answer or a skip of the member on screen (`answerTestItem`,
+ * `skipTestItem`), moving on to the member after it or staying; a presentation of a member
+ * (`presentItem`), or the same followed by the finish (`presentFinished`, as an application moves
+ * where a move may leave a part); a save of a member with a value (`saveTestItem`); the end through
+ * the first part or the last with its finish (`finishTest`); a suspension (`suspendTest`); and a
+ * resumption where the candidate left it (`resumeLastTest`).
+ */
+type PartsMove =
+  | Readonly<{ at: number; kind: "start" | "present" | "presentFinished" | "save" }>
+  | Readonly<{ kind: "answer" | "skip"; moveOn: boolean }>
+  | Readonly<{ kind: "finish"; last: boolean }>
+  | Readonly<{ kind: "suspend" | "resume" }>;
+
+/**
+ * A two-part run: the test (`free`, the one whose first part is nonlinear and simultaneous, else
+ * the one whose parts are both linear and individual) and its moves on a fresh child.
+ */
+type PartsRun = Readonly<{ free: boolean; moves: readonly PartsMove[] }>;
+
+/**
+ * What the model holds of a two-part sitting between moves: whether it was entered and has an
+ * open candidate session, which parts ended, its presentations in order by member, and each
+ * member's attempts, the attempts with no response value among them, whether it holds a save, and
+ * whether it holds one since its last attempt; and whether an attempt awaits its response
+ * processing: an answer or a skip submits with no finish of its own, and the next finish grades
+ * every attempt response processing has not run on (`#ledger/finish.ts`).
+ */
+interface PartsState {
+  readonly attempts: readonly number[];
+  readonly ended: readonly [boolean, boolean];
+  readonly open: boolean;
+  readonly pending: boolean;
+  readonly presented: readonly number[];
+  readonly saved: readonly boolean[];
+  readonly savedSince: readonly boolean[];
+  readonly started: boolean;
+  readonly valueless: readonly number[];
+}
+
+/**
+ * What a move must do: be accepted, write nothing, or be refused naming one of the laws.
+ */
+type PartsWant =
+  | Readonly<{ kind: "accepted" | "unchanged" }>
+  | Readonly<{ kind: "refused"; laws: readonly LedgerLawName[] }>
+  | Readonly<{ kind: "refusedAlone"; law: EndedPartLaw }>;
+
+/**
+ * The laws of a move into an ended part, each the one law that refuses it: a presentation of a
+ * member of the part, and a response snapshot of one.
+ */
+type EndedPartLaw = "Ended part never presented" | "Ended part never saved";
+
+/**
+ * The situations the two-part runs must reach.
+ */
+const partsSituations = [
+  "a move enters the next part with nothing between",
+  "a part's last member skipped on into the next part: the skip its one attempt with no response",
+  "the test's last member ended unanswered: its one attempt with no response",
+  "a forced end ends every remaining part at once",
+  "the move out of a simultaneous part with its finish submits its shown members",
+  "a forward jump inside a nonlinear first part",
+  "a resumption after a part's end enters the next part's first member",
+  "refused: Parts in turn",
+  "refused: Ended part never presented",
+  "refused: a back-step from the second part into the first",
+  "refused: Ended part never saved",
+  "refused: Linear never back inside the second part",
+  "refused: Submitted together, a simultaneous part left with no finish",
+  "refused: an answer in a simultaneous part, moving on into the next part, submits nothing alone",
+  "into an ended part, refused by its law alone: a presentation, both parts linear",
+  "into an ended part, refused by its law alone: a presentation, the first part simultaneous",
+  "into an ended part, refused by its law alone: a presentation with its finish, both parts linear",
+  "into an ended part, refused by its law alone: a presentation with its finish, the first part simultaneous",
+  "into an ended part, refused by its law alone: an answer of its member on screen",
+  "into an ended part, refused by its law alone: a skip of its member on screen",
+  "into an ended part: an end through it writes nothing",
+  "a finish that ends no part grades the attempts awaiting their processing",
+] as const;
+
+type PartsSituation = (typeof partsSituations)[number];
+
+/**
+ * One move's verdict under the model: what it must do, the state after it, and the situations it
+ * reaches.
+ */
+type PartsStep = readonly [PartsWant, PartsState, readonly PartsSituation[]];
+
+/**
+ * The member places of a two-part test: its first part's three, then its second's two.
+ */
+const partPlaces = 5;
+
+/**
+ * The part of the member at `m`: 0 the first, 1 the second.
+ *
+ * @param m - The member's place.
+ */
+const partOf = (m: number): 0 | 1 => (m < 3 ? 0 : 1);
+
+/**
+ * Whether part `p` of the run's test is simultaneous (and nonlinear): the free test's first.
+ *
+ * @param free - Whether the run's test is the free one.
+ * @param p - The part.
+ */
+const togetherIn = (free: boolean, p: 0 | 1) => free && p === 0;
+
+/**
+ * Whether the member at `m` takes any number of attempts: `part-u` of the linear test, whose item
+ * ref states `max-attempts` 0.
+ *
+ * @param free - Whether the run's test is the free one.
+ * @param m - The member's place.
+ */
+const unlimitedIn = (free: boolean, m: number) => !free && m === 1;
+
+/**
+ * A list with the value at `m` replaced.
+ *
+ * @param values - The list.
+ * @param m - The place.
+ * @param value - The value.
+ */
+const replacedAt = <A>(values: readonly A[], m: number, value: A): readonly A[] =>
+  values.map((held, i) => (i === m ? value : held));
+
+/**
+ * The member on screen: the latest presentation's.
+ *
+ * @param s - The state.
+ */
+const shownOf = (s: PartsState) => s.presented.at(-1);
+
+/**
+ * The laws a presentation of `m` breaks, given the parts ended after the move and the attempts
+ * after it, and whether the presentation may cross into its part (a move does, an entry does not).
+ *
+ * @param free - Whether the run's test is the free one.
+ * @param s - The state before the move.
+ * @param m - The member presented.
+ * @param after - The parts ended and the attempts after the move.
+ * @param crosses - Whether the presentation ends the parts before its own.
+ */
+const presentationLawsOf = (
+  free: boolean,
+  s: PartsState,
+  m: number,
+  after: Readonly<{ attempts: readonly number[]; ended: readonly [boolean, boolean] }>,
+  crosses: boolean,
+): readonly LedgerLawName[] => {
+  const p = partOf(m);
+  const linear = !togetherIn(free, p);
+  const unattempted = (x: number) => (after.attempts[x] ?? 0) === 0;
+
+  if (s.ended[p]) {
+    return ["Ended part never presented"];
+  }
+
+  return [
+    ...(p === 1 && !after.ended[0] && !crosses ? (["Parts in turn"] as const) : []),
+    ...(linear && m !== 0 && m !== 3 && !s.presented.includes(m - 1)
+      ? (["Linear in order"] as const)
+      : []),
+    ...(linear && m !== 2 && m !== 4 && s.presented.includes(m + 1)
+      ? (["Linear never back"] as const)
+      : []),
+    ...(s.presented.some((x) => x !== m && !togetherIn(free, partOf(x)) && unattempted(x))
+      ? (["In turn"] as const)
+      : []),
+    ...(after.ended[0] &&
+    togetherIn(free, 0) &&
+    s.presented.some((x) => partOf(x) === 0 && unattempted(x))
+      ? (["Submitted together"] as const)
+      : []),
+  ];
+};
+
+/**
+ * The close a part's end runs over the parts `ended`: every shown member of an ended simultaneous
+ * part with no attempt, and the member on screen of an ended individual linear part whose attempt
+ * is in progress, each from its latest save, else with no response value.
+ *
+ * @param free - Whether the run's test is the free one.
+ * @param s - The state the close reads, its presentations the move's.
+ * @param ended - The parts ended.
+ */
+const closedOf = (free: boolean, s: PartsState, ended: readonly [boolean, boolean]) => {
+  const shown = shownOf(s);
+  const inProgress = (m: number) =>
+    (s.attempts[m] ?? 0) === 0 || (unlimitedIn(free, m) && (s.savedSince[m] ?? false));
+  const submitted = new Set(
+    s.presented.filter((m) =>
+      togetherIn(free, partOf(m))
+        ? ended[partOf(m)] && (s.attempts[m] ?? 0) === 0
+        : m === shown && ended[partOf(m)] && inProgress(m),
+    ),
+  );
+
+  return {
+    ...s,
+    attempts: s.attempts.map((held, m) => (submitted.has(m) ? held + 1 : held)),
+    ended,
+    savedSince: s.savedSince.map((held, m) => !submitted.has(m) && held),
+    valueless: s.valueless.map((held, m) =>
+      submitted.has(m) && !(s.saved[m] ?? false) ? held + 1 : held,
+    ),
+  };
+};
+
+/**
+ * The situations a refused presentation of `m` reaches.
+ *
+ * @param s - The state before it.
+ * @param laws - The laws it breaks.
+ * @param m - The member it presents.
+ */
+const refusedSituationsOf = (
+  s: PartsState,
+  laws: readonly LedgerLawName[],
+  m: number,
+): readonly PartsSituation[] => {
+  const shown = shownOf(s);
+  const [only] = laws;
+  const alone = laws.length === 1;
+
+  return [
+    ...(laws.includes("Parts in turn") ? (["refused: Parts in turn"] as const) : []),
+    ...(laws.includes("Ended part never presented")
+      ? (["refused: Ended part never presented"] as const)
+      : []),
+    ...(laws.includes("Ended part never presented") &&
+    shown !== undefined &&
+    partOf(shown) === 1 &&
+    partOf(m) === 0
+      ? (["refused: a back-step from the second part into the first"] as const)
+      : []),
+    ...(alone && only === "Linear never back" && partOf(m) === 1
+      ? (["refused: Linear never back inside the second part"] as const)
+      : []),
+    ...(alone && only === "Submitted together"
+      ? (["refused: Submitted together, a simultaneous part left with no finish"] as const)
+      : []),
+  ];
+};
+
+/**
+ * A move into an ended part, refused by the one law of that part's end: the move writes nothing
+ * beyond itself, so no other law's premise stands.
+ *
+ * @param s - The state, unchanged.
+ * @param law - The law.
+ * @param reached - The situations it reaches.
+ */
+const refusedAloneStep = (
+  s: PartsState,
+  law: EndedPartLaw,
+  reached: readonly PartsSituation[],
+): PartsStep => [{ kind: "refusedAlone", law }, s, reached];
+
+/**
+ * Whether an answer or a skip of `m`, the member on screen, is a move into an ended part and that
+ * alone: in an open candidate session, of a member shown whose part has ended, moving on to no
+ * member of an ended part.
+ *
+ * @param s - The state.
+ * @param m - The member on screen.
+ * @param next - The member it moves on to, none where it stays.
+ */
+const intoEndedPart = (s: PartsState, m: number, next: Option.Option<number>): boolean =>
+  s.open &&
+  s.ended[partOf(m)] &&
+  s.presented.includes(m) &&
+  !Option.exists(next, (n) => s.ended[partOf(n)]);
+
+/**
+ * The situation a presentation into an ended part reaches, by its fixture and whether the finish
+ * follows it.
+ *
+ * @param free - Whether the run's test is the free one.
+ * @param finished - Whether the finish follows it.
+ */
+const intoEndedPresentation = (free: boolean, finished: boolean): PartsSituation => {
+  if (finished) {
+    return free
+      ? "into an ended part, refused by its law alone: a presentation with its finish, the first part simultaneous"
+      : "into an ended part, refused by its law alone: a presentation with its finish, both parts linear";
+  }
+
+  return free
+    ? "into an ended part, refused by its law alone: a presentation, the first part simultaneous"
+    : "into an ended part, refused by its law alone: a presentation, both parts linear";
+};
+
+/**
+ * Whether a refusal names exactly one law, `law`, and no other.
+ *
+ * @param refused - The refusal.
+ * @param law - The law.
+ * @returns Whether it names that law alone.
+ */
+const refusedAlone = (refused: BrokenLaws, law: LedgerLawName) => {
+  const laws = refusedLawsOf(refused);
+
+  return laws.length > 0 && laws.every((broken) => broken.law.entry.name === law);
+};
+
+/**
+ * Whether a move's outcome is what the model says it must be.
+ *
+ * @param want - What it must do.
+ * @param accepted - The kind of a write that succeeded, none where it failed.
+ * @param refusal - The laws that refused it, none where none did.
+ * @returns Whether they agree.
+ */
+const wantHeld = (
+  want: PartsWant,
+  accepted: Option.Option<string>,
+  refusal: Option.Option<BrokenLaws>,
+): boolean => {
+  switch (want.kind) {
+    case "refused": {
+      return Option.exists(refusal, (refused) => refusedBy(refused, want.laws));
+    }
+    case "refusedAlone": {
+      return Option.exists(refusal, (refused) => refusedAlone(refused, want.law));
+    }
+    case "accepted":
+    case "unchanged": {
+      return Option.contains(accepted, want.kind);
+    }
+  }
+};
+
+/**
+ * What a move must do, in words.
+ *
+ * @param want - What it must do.
+ */
+const wantText = (want: PartsWant): string => {
+  switch (want.kind) {
+    case "refused": {
+      return `refused by one of ${want.laws.join(", ")}`;
+    }
+    case "refusedAlone": {
+      return `refused by ${want.law} alone`;
+    }
+    case "accepted":
+    case "unchanged": {
+      return want.kind;
+    }
+  }
+};
+
+/**
+ * A finish that ends no part and closes nothing: it grades every attempt of the sitting awaiting
+ * its response processing (`#ledger/finish.ts`, `gradeAttemptOf`), and else writes nothing.
+ *
+ * @param s - The state.
+ * @param unchanged - The situations it reaches where it writes nothing.
+ */
+const finishAloneStep = (s: PartsState, unchanged: readonly PartsSituation[]): PartsStep =>
+  s.pending
+    ? [
+        { kind: "accepted" },
+        { ...s, pending: false },
+        ["a finish that ends no part grades the attempts awaiting their processing"],
+      ]
+    : [{ kind: "unchanged" }, s, unchanged];
+
+/**
+ * A move that writes nothing.
+ *
+ * @param s - The state, unchanged.
+ */
+const unchangedStep = (s: PartsState): PartsStep => [{ kind: "unchanged" }, s, []];
+
+/**
+ * A move refused naming one of `laws`.
+ *
+ * @param s - The state, unchanged.
+ * @param laws - The laws.
+ * @param reached - The situations it reaches.
+ */
+const refusedStep = (
+  s: PartsState,
+  laws: readonly LedgerLawName[],
+  reached: readonly PartsSituation[],
+): PartsStep => [{ kind: "refused", laws }, s, reached];
+
+/**
+ * A start at `at`: once, at an entry no law refuses.
+ *
+ * @param free - Whether the run's test is the free one.
+ * @param s - The state.
+ * @param at - The member.
+ */
+const startStepOf = (free: boolean, s: PartsState, at: number): PartsStep => {
+  if (s.started) {
+    return unchangedStep(s);
+  }
+
+  const laws = presentationLawsOf(free, s, at, s, false);
+
+  return laws.length > 0
+    ? refusedStep(s, laws, refusedSituationsOf(s, laws, at))
+    : [{ kind: "accepted" }, { ...s, open: true, presented: [at], started: true }, []];
+};
+
+/**
+ * A presentation of `at`, ending the parts it leaves, and with the finish after it where
+ * `finished`.
+ *
+ * @param free - Whether the run's test is the free one.
+ * @param s - The state.
+ * @param at - The member.
+ * @param finished - Whether the finish follows it.
+ */
+const presentStepOf = (free: boolean, s: PartsState, at: number, finished: boolean): PartsStep => {
+  if (!s.open) {
+    return finished ? finishAloneStep(s, []) : unchangedStep(s);
+  }
+
+  if (s.ended[partOf(at)]) {
+    return refusedAloneStep(s, "Ended part never presented", [
+      ...refusedSituationsOf(s, ["Ended part never presented"], at),
+      intoEndedPresentation(free, finished),
+    ]);
+  }
+
+  const crosses = partOf(at) === 1 && !s.ended[0];
+  const ended: readonly [boolean, boolean] = crosses ? [true, s.ended[1]] : s.ended;
+  const moved = { ...s, ended, presented: [...s.presented, at] };
+  const after = finished ? { ...closedOf(free, moved, ended), pending: false } : moved;
+  const laws = presentationLawsOf(free, s, at, after, true);
+  if (laws.length > 0) {
+    return refusedStep(s, laws, refusedSituationsOf(s, laws, at));
+  }
+
+  const shown = shownOf(s);
+
+  return [
+    { kind: "accepted" },
+    after,
+    [
+      ...(crosses ? (["a move enters the next part with nothing between"] as const) : []),
+      ...(crosses && free && finished
+        ? ([
+            "the move out of a simultaneous part with its finish submits its shown members",
+          ] as const)
+        : []),
+      ...(free && partOf(at) === 0 && shown !== undefined && at > shown + 1
+        ? (["a forward jump inside a nonlinear first part"] as const)
+        : []),
+    ],
+  ];
+};
+
+/**
+ * A save of `at`, with a value: of a member shown, in an open candidate session, its part not
+ * ended; a member closed by its one attempt takes none.
+ *
+ * @param free - Whether the run's test is the free one.
+ * @param s - The state.
+ * @param at - The member.
+ */
+const saveStepOf = (free: boolean, s: PartsState, at: number): PartsStep => {
+  if ((s.attempts[at] ?? 0) > 0 && !unlimitedIn(free, at)) {
+    return unchangedStep(s);
+  }
+
+  const laws: readonly LedgerLawName[] = [
+    ...(s.presented.includes(at) ? [] : (["Shown before saved"] as const)),
+    ...(s.open ? [] : (["Test snapshot of its session"] as const)),
+    ...(s.ended[partOf(at)] ? (["Ended part never saved"] as const) : []),
+  ];
+  if (laws.length > 0) {
+    const [only] = laws;
+
+    return refusedStep(
+      s,
+      laws,
+      laws.length === 1 && only === "Ended part never saved"
+        ? ["refused: Ended part never saved"]
+        : [],
+    );
+  }
+
+  return [
+    { kind: "accepted" },
+    {
+      ...s,
+      saved: replacedAt(s.saved, at, true),
+      savedSince: replacedAt(s.savedSince, at, true),
+    },
+    [],
+  ];
+};
+
+/**
+ * An answer or a skip of the member on screen, moving on to the member after it where `moveOn`.
+ *
+ * @param free - Whether the run's test is the free one.
+ * @param s - The state.
+ * @param skip - Whether it is a skip.
+ * @param moveOn - Whether it moves on.
+ */
+/**
+ * The laws an attempt of `m` breaks: one outside an open candidate session, of a member never
+ * shown, of an ended part, or of a simultaneous part before its end. Past the sitting's end its
+ * outcome is final (every member attempted, each processed), so the attempt, pending its
+ * processing, breaks "Final settled" too, and grizzle names the one law PostgreSQL meets first
+ * among them.
+ *
+ * @param free - Whether the run's test is the free one.
+ * @param s - The state.
+ * @param m - The member.
+ */
+const attemptLawsOf = (free: boolean, s: PartsState, m: number): readonly LedgerLawName[] => {
+  const ended = s.ended[partOf(m)];
+
+  return [
+    ...(s.open ? [] : (["Test snapshot of its session", "Final settled"] as const)),
+    ...(s.presented.includes(m) ? [] : (["In turn"] as const)),
+    ...(ended ? (["Ended part never saved"] as const) : []),
+    ...(!ended && togetherIn(free, partOf(m)) ? (["Submitted together"] as const) : []),
+  ];
+};
+
+/**
+ * The situations an accepted answer or skip of `m` reaches.
+ *
+ * @param crosses - Whether its move ends the first part.
+ * @param skip - Whether it is a skip.
+ * @param m - The member answered.
+ */
+const answerSituationsOf = (
+  crosses: boolean,
+  skip: boolean,
+  m: number,
+): readonly PartsSituation[] => {
+  if (!crosses) {
+    return [];
+  }
+
+  return skip && m === 2
+    ? [
+        "a move enters the next part with nothing between",
+        "a part's last member skipped on into the next part: the skip its one attempt with no response",
+      ]
+    : ["a move enters the next part with nothing between"];
+};
+
+/**
+ * An answer or a skip of the member on screen, moving on to the member after it where `moveOn`.
+ *
+ * @param free - Whether the run's test is the free one.
+ * @param s - The state.
+ * @param skip - Whether it is a skip.
+ * @param moveOn - Whether it moves on.
+ */
+const answerStepOf = (free: boolean, s: PartsState, skip: boolean, moveOn: boolean): PartsStep => {
+  const m = shownOf(s) ?? 0;
+  if ((s.attempts[m] ?? 0) > 0 && !unlimitedIn(free, m)) {
+    return unchangedStep(s);
+  }
+
+  const attempts = replacedAt(s.attempts, m, (s.attempts[m] ?? 0) + 1);
+  const next = moveOn && m + 1 < partPlaces && s.open ? Option.some(m + 1) : Option.none();
+  if (intoEndedPart(s, m, next)) {
+    return refusedAloneStep(s, "Ended part never saved", [
+      skip
+        ? "into an ended part, refused by its law alone: a skip of its member on screen"
+        : "into an ended part, refused by its law alone: an answer of its member on screen",
+    ]);
+  }
+
+  const crosses = Option.exists(
+    next,
+    (n) => partOf(n) === 1 && !s.ended[0] && !togetherIn(free, partOf(m)),
+  );
+  const ended: readonly [boolean, boolean] = crosses ? [true, s.ended[1]] : s.ended;
+  const laws = [
+    ...attemptLawsOf(free, s, m),
+    ...Option.match(next, {
+      onNone: () => [],
+      onSome: (n) => presentationLawsOf(free, s, n, { attempts, ended }, crosses),
+    }),
+  ];
+  if (laws.length > 0) {
+    const leaving =
+      togetherIn(free, partOf(m)) && Option.exists(next, (n) => partOf(n) === 1) && !s.ended[0];
+
+    return refusedStep(s, laws, [
+      ...Option.match(next, { onNone: () => [], onSome: (n) => refusedSituationsOf(s, laws, n) }),
+      ...(leaving
+        ? ([
+            "refused: an answer in a simultaneous part, moving on into the next part, submits nothing alone",
+          ] as const)
+        : []),
+    ]);
+  }
+
+  return [
+    { kind: "accepted" },
+    {
+      ...s,
+      attempts,
+      ended,
+      pending: true,
+      presented: [...s.presented, ...Option.toArray(next)],
+      savedSince: replacedAt(s.savedSince, m, false),
+      valueless: skip ? replacedAt(s.valueless, m, (s.valueless[m] ?? 0) + 1) : s.valueless,
+    },
+    answerSituationsOf(crosses, skip, m),
+  ];
+};
+
+/**
+ * The end through the first part or the last, with its finish.
+ *
+ * @param free - Whether the run's test is the free one.
+ * @param s - The state.
+ * @param last - Whether it ends through the last part.
+ */
+const finishStepOf = (free: boolean, s: PartsState, last: boolean): PartsStep => {
+  const ending = s.open ? [0, 1].filter((p) => (p === 0 || last) && !(s.ended[p] ?? false)) : [];
+  if (ending.length === 0) {
+    return finishAloneStep(
+      s,
+      s.open && s.ended[0] ? ["into an ended part: an end through it writes nothing"] : [],
+    );
+  }
+
+  const ended: readonly [boolean, boolean] = [true, last || s.ended[1]];
+  const after = closedOf(free, s, ended);
+  const shown = shownOf(s);
+  const lastUnanswered =
+    ended[1] &&
+    shown === partPlaces - 1 &&
+    (after.valueless[shown] ?? 0) > (s.valueless[shown] ?? 0);
+
+  return [
+    { kind: "accepted" },
+    { ...after, open: !ended[1], pending: false },
+    [
+      ...(ending.length === 2 ? (["a forced end ends every remaining part at once"] as const) : []),
+      ...(lastUnanswered
+        ? (["the test's last member ended unanswered: its one attempt with no response"] as const)
+        : []),
+    ],
+  ];
+};
+
+/**
+ * The resumption where the candidate left it: the member on screen where its part has not ended,
+ * else the next part's first member.
+ *
+ * @param free - Whether the run's test is the free one.
+ * @param s - The state.
+ */
+const resumeStepOf = (free: boolean, s: PartsState): PartsStep => {
+  const shown = shownOf(s);
+  if (!s.started || s.open || s.ended[1] || shown === undefined) {
+    return unchangedStep(s);
+  }
+
+  const entry = s.ended[partOf(shown)] ? 3 : shown;
+  const laws = presentationLawsOf(free, s, entry, s, false);
+
+  return laws.length > 0
+    ? refusedStep(s, laws, refusedSituationsOf(s, laws, entry))
+    : [
+        { kind: "accepted" },
+        { ...s, open: true, presented: [...s.presented, entry] },
+        entry === shown
+          ? []
+          : ["a resumption after a part's end enters the next part's first member"],
+      ];
+};
+
+/**
+ * The model of a two-part sitting, one move: from QTI 3.0.1's normative text, written apart from
+ * the code: one sequence from the first part's first item to the last part's last (§5.98, reading
+ * `parts-in-order`), so a move into a later part ends every part it leaves and an entry into a part
+ * before the one before it ends is refused; in a linear part each item in turn, never back (Table
+ * 5.159.4); an item of an individual linear part closed when the candidate moves on from it, a
+ * skip its one attempt with no response (Tables 7.19.1, 7.19.6, §5.115, reading
+ * `linear-individual-move-on-closes`); a simultaneous part's attempts only with its end, which
+ * submits every member of it shown (Table 5.159.5); nothing of an ended part presented or saved
+ * (§5.79, Table 7.19.3, reading `part-end-closes`); a save or an attempt only of a member shown and
+ * inside an open candidate session; and the end of the last part the sitting's, its outcome
+ * processing run then and only then (§5.102, reading `outcome-once-at-sitting-end`).
+ *
+ * @param free - Whether the run's test is the free one.
+ * @param s - The state.
+ * @param move - The move.
+ */
+const partsStepOf = (free: boolean, s: PartsState, move: PartsMove): PartsStep => {
+  switch (move.kind) {
+    case "start": {
+      return startStepOf(free, s, move.at);
+    }
+    case "present":
+    case "presentFinished": {
+      return presentStepOf(free, s, move.at, move.kind === "presentFinished");
+    }
+    case "save": {
+      return saveStepOf(free, s, move.at);
+    }
+    case "answer":
+    case "skip": {
+      return answerStepOf(free, s, move.kind === "skip", move.moveOn);
+    }
+    case "finish": {
+      return finishStepOf(free, s, move.last);
+    }
+    case "suspend": {
+      return s.open ? [{ kind: "accepted" }, { ...s, open: false }, []] : unchangedStep(s);
+    }
+    case "resume": {
+      return resumeStepOf(free, s);
+    }
+  }
+};
+
+/**
+ * A two-part sitting before its take.
+ */
+const partsInitial: PartsState = {
+  attempts: Arr.makeBy(partPlaces, () => 0),
+  ended: [false, false],
+  open: false,
+  pending: false,
+  presented: [],
+  saved: Arr.makeBy(partPlaces, () => false),
+  savedSince: Arr.makeBy(partPlaces, () => false),
+  started: false,
+  valueless: Arr.makeBy(partPlaces, () => 0),
+};
+
+/**
+ * A run's moves held to the model: each move's want, the situations they reach, and the sitting
+ * after the last.
+ *
+ * @param run - The run.
+ */
+const partsExpectedOf = (run: PartsRun) => {
+  const reached: PartsSituation[] = [];
+  const wants: PartsWant[] = [];
+  let state = partsInitial;
+  for (const move of run.moves) {
+    const [want, after, stepReached] = partsStepOf(run.free, state, move);
+
+    wants.push(want);
+    for (const situation of stepReached) {
+      reached.push(situation);
+    }
+    state = after;
+  }
+
+  return { reached, state, wants } as const;
+};
+
+/**
+ * A finish drawn by where the candidate stands, now and then: through the first part while a
+ * member of it is on screen, so moves into the ended part follow it; and through the last part
+ * while its last member is on screen, so that member may end unanswered.
+ *
+ * @param s - The state.
+ * @param shown - The member on screen.
+ * @param source - The draw's source.
+ * @returns The finish, or none, the move then drawn by its weights.
+ */
+const endingMoveOf = (
+  s: PartsState,
+  shown: number | undefined,
+  source: Parameters<Gen<PartsMove>>[0],
+): PartsMove | undefined => {
+  if (!s.open || shown === undefined || int(0, 4)(source) > 0) {
+    return undefined;
+  }
+
+  if (partOf(shown) === 0 && !s.ended[0]) {
+    return { kind: "finish", last: false };
+  }
+
+  return shown === partPlaces - 1 && !s.ended[1] ? { kind: "finish", last: true } : undefined;
+};
+
+/**
+ * One move a run draws in a state: a start first; a resumption, mostly, where the sitting is
+ * suspended; else a move of an open session, each kind by its weight.
+ *
+ * @param s - The state.
+ */
+const partsMoveOf =
+  (s: PartsState): Gen<PartsMove> =>
+  (source) => {
+    const shown = shownOf(s);
+    const member = (lean: number) =>
+      int(0, 2)(source) > 0 ? lean : int(0, partPlaces - 1)(source);
+    if (!s.started) {
+      return { at: member(0), kind: "start" };
+    }
+
+    if (!s.open && !s.ended[1] && int(0, 4)(source) > 0) {
+      return { kind: "resume" };
+    }
+
+    const ending = endingMoveOf(s, shown, source);
+    if (ending !== undefined) {
+      return ending;
+    }
+
+    const next = shown === undefined ? 0 : Math.min(shown + 1, partPlaces - 1);
+    const pick = int(0, 15)(source);
+    if (pick < 8) {
+      return pick < 7
+        ? { kind: pick < 5 ? "answer" : "skip", moveOn: true }
+        : { kind: "answer", moveOn: false };
+    }
+
+    if (pick < 11) {
+      const back = Math.max((shown ?? 0) - 1, 0);
+
+      return {
+        at: int(0, 3)(source) === 0 ? back : member(next),
+        kind: pick < 9 ? "present" : "presentFinished",
+      };
+    }
+
+    if (pick < 14) {
+      return pick < 12
+        ? { at: member(shown ?? 0), kind: "save" }
+        : { kind: "finish", last: boolean(source) };
+    }
+
+    return { kind: "suspend" };
+  };
+
+/**
+ * The two-part runs: the test, then two to ten moves, each drawn by weights that follow the
+ * model's state ({@link partsMoveOf}), so a run reaches the boundary and past it as a child does,
+ * and every move is still drawn from every kind.
+ */
+const partsRuns: Gen<PartsRun> = (source) => {
+  const free = boolean(source);
+  const length = int(2, 10)(source);
+  const moves: PartsMove[] = [];
+  let state = partsInitial;
+  while (moves.length < length) {
+    const move = partsMoveOf(state)(source);
+
+    moves.push(move);
+    [, state] = partsStepOf(free, state, move);
+  }
+
+  return { free, moves };
+};
+
+/**
+ * A run of `free`'s test that begins with `prefix` and goes on by the drawn moves
+ * ({@link partsMoveOf}) for up to four more: an aim at a situation the prefix reaches.
+ *
+ * @param free - Whether the run's test is the free one.
+ * @param prefix - The moves it begins with.
+ */
+const continuedFrom =
+  (free: boolean, prefix: readonly PartsMove[]): Gen<PartsRun> =>
+  (source) => {
+    const length = prefix.length + int(0, 4)(source);
+    const moves: PartsMove[] = [];
+    let state = partsInitial;
+    for (const move of prefix) {
+      moves.push(move);
+      [, state] = partsStepOf(free, state, move);
+    }
+
+    while (moves.length < length) {
+      const move = partsMoveOf(state)(source);
+
+      moves.push(move);
+      [, state] = partsStepOf(free, state, move);
+    }
+
+    return { free, moves };
+  };
+
+/**
+ * The runs aimed at the situations a draw of every kind of move reaches seldom: each the shortest
+ * way there, then drawn moves.
+ */
+const partsAims = [
+  [
+    "a forward jump inside a nonlinear first part",
+    continuedFrom(true, [
+      { at: 0, kind: "start" },
+      { at: 2, kind: "present" },
+    ]),
+  ],
+  [
+    "refused: Linear never back inside the second part",
+    continuedFrom(false, [
+      { at: 0, kind: "start" },
+      { kind: "answer", moveOn: true },
+      { kind: "answer", moveOn: true },
+      { kind: "answer", moveOn: true },
+      { kind: "answer", moveOn: true },
+      { at: 3, kind: "present" },
+    ]),
+  ],
+  [
+    "into an ended part, refused by its law alone: a skip of its member on screen",
+    continuedFrom(false, [
+      { at: 0, kind: "start" },
+      { kind: "answer", moveOn: true },
+      { kind: "finish", last: false },
+      { kind: "skip", moveOn: false },
+    ]),
+  ],
+  [
+    "refused: Ended part never saved",
+    continuedFrom(false, [
+      { at: 0, kind: "start" },
+      { kind: "answer", moveOn: true },
+      { kind: "finish", last: false },
+      { at: 1, kind: "save" },
+    ]),
+  ],
+] as const;
+
+/**
+ * A two-part test's member, by its item ref's identifier.
+ */
+type PartRef = (typeof partMembers)[number]["ref"];
+
+/**
+ * The item ref of each two-part member's item document.
+ */
+const partRefOf: ReadonlyMap<string, PartRef> = new Map(
+  partMembers.map(({ path, ref }) => [path, ref]),
+);
+
+/**
+ * The item ref of the member at `m`.
+ *
+ * @param m - The member's place.
+ */
+const partRefAt = (m: number): PartRef => partMembers[m]?.ref ?? "part-a";
+
+/**
+ * A text response to the member at `m`, its value naming the member and `how`.
+ *
+ * @param m - The member's place.
+ * @param how - What gave it, a save or an answer.
+ */
+const partTextOf = (m: number, how: string) =>
+  responseParamsOf({
+    RESPONSE: {
+      baseType: "string",
+      cardinality: "single",
+      values: [{ baseType: "string", value: `${partRefAt(m)} ${how}` }],
+    },
+  });
+
+/**
+ * One two-part run: a fresh child's sitting of its test, taken by the test runtime's own take, each
+ * move held to what the model says it must do, then the sitting held to the model's: each member's
+ * attempts and those with no response value, its presentations in order, and whether it is final
+ * with its test's outcome processing run, none before its end ("Run after the end").
+ *
+ * @param run - The run.
+ * @param child - The run's fresh child.
+ * @param note - Records the situation the run reaches.
+ */
+const holdParts = (run: PartsRun, child: string, note: (situation: PartsSituation) => void) =>
+  Effect.gen(function* hold() {
+    const expected = partsExpectedOf(run);
+    for (const situation of expected.reached) {
+      note(situation);
+    }
+
+    const { suite } = yield* SuiteLogin;
+    const db = yield* Db.open(suite.roles.result_runner, {});
+    const sitting = { child, stage: 1n };
+    const test = run.free ? PARTS_FREE_TEST : PARTS_TEST;
+    const taken = yield* db.workload.takeSitting.once({
+      facts: {},
+      params: { ...sitting, package: PACKAGE, path: test, seed: DECISION },
+    });
+    assert.strictEqual(taken.kind, "accepted", `${test}: the sitting, as the take writes it`);
+
+    const moveOf = (move: PartsMove, s: PartsState) =>
+      Effect.gen(function* moved() {
+        const shown = shownOf(s) ?? 0;
+        const next =
+          (move.kind === "answer" || move.kind === "skip") && move.moveOn && shown + 1 < partPlaces
+            ? [{ item: partRefAt(shown + 1) }]
+            : [];
+        switch (move.kind) {
+          case "start": {
+            return yield* db.workload.startTest.once({
+              facts: {},
+              params: { ...sitting, item: partRefAt(move.at) },
+            });
+          }
+          case "present": {
+            return yield* db.workload.presentItem.once({
+              facts: {},
+              params: { ...sitting, item: partRefAt(move.at) },
+            });
+          }
+          case "presentFinished": {
+            return yield* db.workload.presentFinished.once({
+              facts: {},
+              params: { ...sitting, item: partRefAt(move.at) },
+            });
+          }
+          case "save": {
+            const values = yield* partTextOf(move.at, "saved");
+
+            return yield* db.workload.saveTestItem.once({
+              facts: {},
+              params: {
+                ...sitting,
+                given: BrowserReading(1n),
+                item: partRefAt(move.at),
+                ...values,
+              },
+            });
+          }
+          case "skip": {
+            const values = yield* responseParamsOf({});
+
+            return yield* db.workload.skipTestItem.once({
+              facts: {},
+              params: {
+                ...sitting,
+                given: BrowserReading(1n),
+                item: partRefAt(shown),
+                next,
+                ...values,
+              },
+            });
+          }
+          case "answer": {
+            const values = yield* partTextOf(shown, "answered");
+
+            return yield* db.workload.answerTestItem.once({
+              facts: {},
+              params: {
+                ...sitting,
+                given: BrowserReading(1n),
+                item: partRefAt(shown),
+                next,
+                ...values,
+              },
+            });
+          }
+          case "finish": {
+            return yield* db.workload.finishTest.once({
+              facts: {},
+              params: { ...sitting, part: move.last ? "second" : "first" },
+            });
+          }
+          case "suspend": {
+            return yield* db.workload.suspendTest.once({ facts: {}, params: sitting });
+          }
+          case "resume": {
+            return yield* db.workload.resumeLastTest.once({ facts: {}, params: sitting });
+          }
+        }
+      });
+
+    yield* Effect.reduce(
+      Arr.zip(run.moves, expected.wants),
+      () => partsInitial,
+      (s, [move, want], i) =>
+        Effect.gen(function* checked() {
+          const what = `${test}: move ${String(i + 1)}, ${JSON.stringify(move)}`;
+          const outcome = yield* Effect.result(moveOf(move, s));
+
+          assert.isTrue(
+            wantHeld(
+              want,
+              Result.isSuccess(outcome) ? Option.some(outcome.success.kind) : Option.none(),
+              Result.isFailure(outcome) && outcome.failure.kind === "refused"
+                ? Option.some(outcome.failure.refused)
+                : Option.none(),
+            ),
+            `${what}: ${wantText(want)}, got ${Formatter.format(outcome)}`,
+          );
+
+          return partsStepOf(run.free, s, move)[1];
+        }),
+    );
+
+    const attempts = Arr.fromIterable(
+      yield* db.workload.attemptsOf.once({ facts: {}, params: { child } }),
+    ).filter((row) => row.package === PACKAGE);
+    const strings = Arr.fromIterable(
+      yield* db.workload.snapshotStringsOf.once({ facts: {}, params: { child } }),
+    );
+    const counted = Arr.makeBy(partPlaces, (m) =>
+      attempts.filter((row) => partRefOf.get(row.path) === partRefAt(m)),
+    );
+    const presented = Arr.sort(
+      Arr.fromIterable(yield* db.workload.presentationsOf.once({ facts: {}, params: { child } })),
+      Order.mapInput(Order.BigInt, (row: Readonly<{ at: bigint }>) => row.at),
+    ).map((row) => partRefOf.get(row.path) ?? row.path);
+    const finals = Arr.fromIterable(
+      yield* db.workload.finalsOf.once({ facts: {}, params: { child } }),
+    );
+    const runs = Arr.fromIterable(
+      yield* db.workload.testRunsOf.once({ facts: {}, params: { child } }),
+    );
+    const valued = (row: Readonly<{ at: bigint; n: bigint; path: string }>) =>
+      strings.some(
+        (value) =>
+          value.path === row.path &&
+          value.n === row.n &&
+          value.at === row.at &&
+          value.variable === "RESPONSE",
+      );
+
+    assert.deepStrictEqual<unknown>(
+      {
+        attempts: counted.map((rows) => rows.length),
+        final: finals.length > 0,
+        presented,
+        ran: runs.length > 0,
+        valueless: counted.map((rows) => rows.filter((row) => !valued(row)).length),
+      },
+      {
+        attempts: expected.state.attempts,
+        final: expected.state.ended[1],
+        presented: expected.state.presented.map(partRefAt),
+        ran: expected.state.ended[1],
+        valueless: expected.state.valueless,
+      },
+      `${test}: the sitting after its moves`,
+    );
+  });
+
+/**
+ * The application's addresses as a host gives them, for the served pair: each file at
+ * `media/<the hex of its SHA-256>`, and its frame page with the digest `framePage` gives it in
+ * this build.
+ */
+const servedHost = Effect.map(
+  framePage.pipe(Effect.provide(DigestService.layerWebCrypto)),
+  (framed) => ({
+    mediaUrlOf: (digest: { readonly toHex: () => string }) => `media/${digest.toHex()}`,
+    pciFrame: { digest: framed.digest, loader: "/pci/frame.html" },
+  }),
+);
+
+/**
+ * The served pair at the boundary of the linear two-part test: each member's item opened as the
+ * delivery opens it (`servedItemOf`, `openServedItem`), the companion materials it lists, held to
+ * its document's: the first part's members list none, its first an empty
+ * `qti-companion-materials-info` (reading `companion-materials-empty`), and the second part's each
+ * a scientific calculator, so a host that shows a calculator exactly while the served item lists
+ * one (`#plate/ui/item/contents/companion-materials.tsx`) shows item k, the first part's last,
+ * without it and item k + 1, the second part's first, with it, and nothing between them.
+ */
+const servedPair = Effect.gen(function* served() {
+  const host = yield* servedHost;
+  const { suite } = yield* SuiteLogin;
+  const db = yield* Db.open(suite.roles.result_runner, {});
+  const listed = yield* Effect.forEach(partMembers, ({ path, ref }) =>
+    Effect.gen(function* open() {
+      const found = yield* db.workload.servedItemOf.once({
+        facts: {},
+        params: { package: PACKAGE, path },
+      });
+      const rows = Option.getOrThrowWith(
+        Option.fromUndefinedOr(Arr.fromIterable(found)[0]?.item[0]),
+        () => new Error(`${ref}: no item read`),
+      );
+      const opened = yield* openServedItem(rows, "seed", { readAloud: false }, host);
+
+      return [
+        ref,
+        opened.item.item.content["qti-companion-materials-info"].flatMap((node) =>
+          node.materials.map((material) =>
+            material.kind === "calculator"
+              ? `calculator ${material.calculatorType}`
+              : material.kind,
+          ),
+        ),
+      ] as const;
+    }),
+  );
+  assert.deepStrictEqual<unknown>(
+    Object.fromEntries(listed),
+    {
+      "part-a": [],
+      "part-b": [],
+      "part-c": ["calculator scientific"],
+      "part-d": ["calculator scientific"],
+      "part-u": [],
+    },
+    "each served member lists its own companion materials: none in the first part, a scientific calculator in the second",
+  );
+});
 
 describe.skipIf(Option.isNone(lease))(
   "an AI-graded essay's result relations, a templated item's take and an adaptive item's attempts, on the runner's database",
@@ -8403,6 +9769,68 @@ describe.skipIf(Option.isNone(lease))(
                 ),
               );
               yield* Effect.log(`the outcome bounds held over ${String(explored.cases)} cases`);
+            }).pipe(Effect.orDie),
+        );
+
+        it.effect(
+          "delivers a test of two parts in document order: each part ended in turn by the move out of it, its members closed with it, a linear part never stepped back in, and the calculator served on the second part's items alone",
+          (ctx) =>
+            Effect.gen(function* holdEveryPartsCase() {
+              yield* Effect.scoped(published);
+
+              const { suite } = yield* SuiteLogin;
+              const db = yield* Db.open(suite.roles.result_runner, {});
+              const delivered = new Set(
+                Arr.fromIterable(
+                  yield* db.workload.deliveredTestsOf.once({
+                    facts: {},
+                    params: { package: PACKAGE },
+                  }),
+                ).map((row) => row.path),
+              );
+              assert.deepStrictEqual<unknown>(
+                [PARTS_TEST, PARTS_FREE_TEST].map((path) => [path, delivered.has(path)]),
+                [
+                  [PARTS_TEST, true],
+                  [PARTS_FREE_TEST, true],
+                ],
+                'a test of two parts delivered, its parts in document order (§5.98: "The sequence starts with the first item of the first section of the first test part")',
+              );
+              yield* servedPair;
+
+              const runs = yield* Ref.make(0);
+              yield* searched(
+                ctx,
+                explore(
+                  {
+                    caseHang,
+                    coverage: required<PartsSituation>(partsSituations, {
+                      cases: mostCases,
+                      sense: notesOnly,
+                    }),
+                    draw: aimed(partsRuns, partsAims),
+                    kept: [],
+                    literal: (run) => JSON.stringify(run),
+                    oracle: {
+                      kind: "specification",
+                      name: "partsModelOf: one sequence of parts in document order (§5.98), each item in turn and never back in a linear part (Table 5.159.4), an individual linear part's item closed at its move on and a skip its one attempt with no response (Tables 7.19.1, 7.19.6, §5.115), a simultaneous part's shown items submitted at its end (Table 5.159.5), nothing of an ended part presented or saved (§5.79, Table 7.19.3), outcome processing once the sitting has ended (§5.102)",
+                    },
+                    runs: mostCases,
+                    shrink: completeShrink,
+                    steerEvery: 16,
+                    suite: "ledger/results/parts",
+                  },
+                  (run, c) =>
+                    Ref.getAndUpdate(runs, (k) => k + 1).pipe(
+                      Effect.flatMap((k) =>
+                        holdParts(run, `user_ledgerparts${String(k)}`, (situation) => {
+                          c.note(situation);
+                        }),
+                      ),
+                      Effect.orDie,
+                    ),
+                ),
+              );
             }).pipe(Effect.orDie),
         );
       },

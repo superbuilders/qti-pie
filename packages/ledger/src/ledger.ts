@@ -3021,7 +3021,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
       sittings.tables.TestBudget,
       sittings.tables.TestPresented,
       sittings.tables.SittingFinal,
-      sittings.tables.TestEnd,
+      sittings.tables.PartEnd,
       sittings.tables.Presence,
       sittings.tables.ShuffleRank,
       sittings.tables.MemberPlace,

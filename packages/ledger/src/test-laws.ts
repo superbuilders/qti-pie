@@ -17,10 +17,20 @@
  *   part a non-adaptive item's `max-attempts` is 1 by default (Table 7.19.1), and only an item
  *   ref's own `max-attempts` 0, "no limit", lifts it (`#ledger/member-controls.ts`).
  * - **Submitted together**: in a simultaneous part, "the candidate's responses are all submitted
- *   together at the end of the qti-test-part" (TestPart's `submission-mode`, Table 5.159.5:
- *   "simultaneous ... all submitted together at the end"): every attempt of such a member has its
- *   sitting's end, and an ended sitting's every presented member has its attempt (an item session's
- *   attempt begins when it is presented, so a presented member goes to the end with one).
+ *   together at the end of the testPart" (TestPart's `submission-mode`, Table 5.159.5): every
+ *   attempt of such a member has its part's end (`PartEnd`), and an ended part's every presented
+ *   member has its attempt (an item session's attempt begins when it is presented, so a presented
+ *   member goes to its part's end with one).
+ * - **Closed with its part**: an individual nonlinear part's end ends the attempt of every member of
+ *   it the candidate was shown, each begun at its presentation, so the finish composes with every
+ *   write of such an end (§4.6: an attempt ends "in response to some expected event, such as the
+ *   end of a test"), and no member it submits is left open past it, which no later write could
+ *   close ("Ended part never saved", `#ledger/part-ends.ts`).
+ * - **Closed answer never rewritten**: no response snapshot of a member that takes one attempt
+ *   follows that attempt (§5.79: in the closed state "the interactions must be disabled so as to
+ *   prevent the candidate from setting or updating the values of the associated response
+ *   variables"; Table 7.19.1), so a submitted answer, the move on's in an individual linear part,
+ *   is fixed, a law over the item session and its item ref's control alone.
  * - **In turn**: an attempt is of a presented member, in any part; and in an individual linear part,
  *   where "the candidate [is restricted] to attempt each item in turn. Once the candidate moves on
  *   they are not permitted to return" (Table 5.159.4, `navigation-mode`), a member presented before
@@ -35,10 +45,11 @@
  *   (`MemberPlace`): the test's own order, but a section whose `qti-ordering` shuffles presents its
  *   members in their sitting's ranks (§5.98.1, `ShuffleRank`). It is stated as each presented
  *   member's predecessor presented, which is every member before it in turn, one probe a
- *   presentation; a delivered test has one part, so that is its predecessor in its part. Sound
- *   while a delivered test holds no qti-selection, qti-pre-condition or qti-branch-rule
- *   (`#ledger/delivery.ts` undeliveredKinds; a pre-condition skips an item and a branch rule jumps,
- *   §2.8.3, §5.23).
+ *   presentation, its predecessor where both are of one linear part: the places are one chain
+ *   through every part, and a part's first member is held to the part before it by "Parts in turn"
+ *   (`#ledger/part-ends.ts`) alone. Sound while a delivered test holds no qti-selection,
+ *   qti-pre-condition or qti-branch-rule (`#ledger/delivery.ts` undeliveredKinds; a pre-condition
+ *   skips an item and a branch rule jumps, §5.159.7, §5.23).
  * - **Members placed** and **Placed at its item ref**: a sitting's places are exactly its members,
  *   one each, which its take writes, each place's item ref and section its member's, held by the
  *   test's own rows' keys so no law over places reads a test's members by document.
@@ -64,6 +75,7 @@
 import { check, contained, derived, key, on, query, Type, v } from "@bjornpagen/grizzle";
 import type { LedgerLevel } from "#ledger/delivery.ts";
 import { named } from "#ledger/laws.ts";
+import { openPresentationsOf } from "#ledger/part-ends.ts";
 
 export const testLawsOf = (ledger: LedgerLevel) => {
   const {
@@ -73,17 +85,25 @@ export const testLawsOf = (ledger: LedgerLevel) => {
     MemberPlace,
     NavigationMode,
     Node,
+    PartEnd,
+    ResponseSnapshot,
     Save,
     SectionShuffle,
     ShuffleRank,
     SubmissionMode,
-    TestEnd,
     TestMember,
     TestPart,
     TestPresented,
     TestSession,
     UnlimitedMember,
   } = ledger.relations;
+
+  /**
+   * Each presentation made while its part was open (`#ledger/part-ends.ts` openPresentationsOf):
+   * what every law here reads of a presentation, so a presentation after its part's end is refused
+   * by "Ended part never presented" alone.
+   */
+  const openPresented = openPresentationsOf(ledger);
 
   /**
    * Each member of each sitting, by the item document its ref names (IMPL-TESTS'
@@ -168,6 +188,38 @@ export const testLawsOf = (ledger: LedgerLevel) => {
   );
 
   /**
+   * Each response snapshot of a sitting's member that takes one attempt, beside that attempt:
+   * `saved` the snapshot's instant and `attempted` the attempt's, both its item session's clock. An
+   * unlimited member's next attempt begins when its last ends, so it has no row.
+   */
+  const ClosedSnapshot = derived(
+    "ClosedSnapshot",
+    query(ledger).rule((r) => {
+      const { child, package: pkg, path, n, at } = v(ResponseSnapshot, "closedSnapshot");
+      const { at: attempted } = v(Attempt, "closingAttempt");
+      const { stage } = v(ItemSession, "closedSession");
+      const { path: test } = v(TestSession, "closedSitting");
+      const { start } = v(TestMember, "closedMember");
+
+      return r
+        .match(ResponseSnapshot, { at, child, n, package: pkg, path })
+        .match(Attempt, { at: attempted, child, n, package: pkg, path })
+        .match(ItemSession, { child, n, package: pkg, path, stage })
+        .match(TestSession, { child, package: pkg, path: test, stage })
+        .match(TestMember, { document: path, package: pkg, path: test, start })
+        .where(r.not(UnlimitedMember, { package: pkg, path: test, start }))
+        .find({
+          attempted: Type.base(attempted),
+          child,
+          n,
+          package: pkg,
+          path,
+          saved: Type.base(at),
+        });
+    }),
+  );
+
+  /**
    * Each sitting's member that has its attempt.
    */
   const attemptedMembers = query(ledger).rule((r) => {
@@ -207,7 +259,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
   const SavedMember = derived("SavedMember", savedMembers);
 
   /**
-   * Each sitting with an attempt of a member of a simultaneous part.
+   * Each sitting with an attempt of a member of a simultaneous part, by that part's place.
    */
   const simultaneousAttempts = query(ledger).rule((r) => {
     const { child, stage, package: pkg, path } = v(testAttempts, "attempt");
@@ -222,21 +274,21 @@ export const testLawsOf = (ledger: LedgerLevel) => {
         start: part,
         submission: SubmissionMode.handle("simultaneous"),
       })
-      .find({ child, stage });
+      .find({ child, part, stage });
   });
   const SimultaneousAttempt = derived("SimultaneousAttempt", simultaneousAttempts);
 
   /**
-   * Each presented member of a simultaneous part of a sitting that has ended.
+   * Each presented member of a simultaneous part of a sitting that has ended (its `PartEnd`).
    */
   const endedPresentations = query(ledger).rule((r) => {
-    const { child, stage, package: pkg, path } = v(TestPresented, "presented");
+    const { child, stage, package: pkg, path } = v(openPresented, "presented");
     const { test, part } = v(sittingMembers, "member");
 
     return r
-      .match(TestPresented, { child, package: pkg, path, stage })
-      .match(TestEnd, { child, stage })
+      .match(openPresented, { child, package: pkg, path, stage })
       .match(sittingMembers, { child, package: pkg, part, path, stage, test })
+      .match(PartEnd, { child, part, stage })
       .match(TestPart, {
         package: pkg,
         path: test,
@@ -248,18 +300,43 @@ export const testLawsOf = (ledger: LedgerLevel) => {
   const EndedPresentation = derived("EndedPresentation", endedPresentations);
 
   /**
+   * Each presented member of an individual nonlinear part of a sitting that has ended (its
+   * `PartEnd`): the end ends the attempt each began when it was presented (`#ledger/finish.ts`, the
+   * close rule; §4.6), so the finish composes with every write of such an end, and none leaves a
+   * member it submits open past it, which no later write could close ("Ended part never saved").
+   */
+  const closedPresentations = query(ledger).rule((r) => {
+    const { child, stage, package: pkg, path } = v(openPresented, "presentedNonlinear");
+    const { test, part } = v(sittingMembers, "nonlinearMember");
+
+    return r
+      .match(openPresented, { child, package: pkg, path, stage })
+      .match(sittingMembers, { child, package: pkg, part, path, stage, test })
+      .match(PartEnd, { child, part, stage })
+      .match(TestPart, {
+        navigation: NavigationMode.handle("nonlinear"),
+        package: pkg,
+        path: test,
+        start: part,
+        submission: SubmissionMode.handle("individual"),
+      })
+      .find({ child, package: pkg, path, stage });
+  });
+  const ClosedPresentation = derived("ClosedPresentation", closedPresentations);
+
+  /**
    * Each member of an individual linear part the candidate moved on from: presented before a later
    * presentation of another member of the sitting. The two instants are the sitting's one clock
    * (`TestMoment`), so their order is the order the presentations were committed.
    */
   const movesOn = query(ledger).rule((r) => {
-    const { child, stage, package: pkg, path, at } = v(TestPresented, "before");
-    const later = v(TestPresented, "later");
+    const { child, stage, package: pkg, path, at } = v(openPresented, "before");
+    const later = v(openPresented, "later");
     const { test, part } = v(sittingMembers, "member");
 
     return r
-      .match(TestPresented, { at, child, package: pkg, path, stage })
-      .match(TestPresented, {
+      .match(openPresented, { at, child, package: pkg, path, stage })
+      .match(openPresented, {
         at: later.at,
         child,
         package: later.package,
@@ -281,27 +358,38 @@ export const testLawsOf = (ledger: LedgerLevel) => {
   const MovedOn = derived("MovedOn", movesOn);
 
   /**
-   * Each member of a linear sitting placed just before a presented member, by its item document:
-   * the member whose place (`MemberPlace`) is the presented member's prior. Every presented
-   * member's predecessor presented is every member before it presented, each in turn back to the
-   * first, so one probe a presentation states the law. A delivered test has one part, and selects,
-   * skips and branches nothing (`#ledger/delivery.ts` undeliveredTests, undeliveredKinds), so a
-   * test whose part is linear holds every member in it, and the law reads the test's part and two
-   * places, never the test's members.
+   * Each member of a sitting placed just before a presented member of a linear part, in the same
+   * part, by its item document: the member whose place (`MemberPlace`) is the presented member's
+   * prior, where both members' item refs are of that one linear part (`TestMember.part`). Every
+   * presented member's predecessor presented is every member of its part before it presented, each
+   * in turn back to the part's first, so one probe a presentation states the law. A delivered test
+   * selects, skips and branches nothing (`#ledger/delivery.ts` undeliveredTests,
+   * undeliveredKinds), so a linear part holds every member of it in the sitting's one chain of
+   * places, and the law reads two places and each member's part, never the test's members. A
+   * part's first member has its predecessor in the part before it, so no row: the order of parts is
+   * "Parts in turn" (`#ledger/part-ends.ts`).
    */
   const linearPreceding = query(ledger).rule((r) => {
-    const { child, stage, package: pkg, path } = v(TestPresented, "presentedLater");
+    const { child, stage, package: pkg, path } = v(openPresented, "presentedLater");
     const { path: test } = v(TestSession, "linearSitting");
     const { prior } = v(MemberPlace, "shownPlace");
     const before = v(MemberPlace, "beforePlace");
+    const { part } = v(TestMember, "laterPart");
 
     return r
-      .match(TestPresented, { child, package: pkg, path, stage })
+      .match(openPresented, { child, package: pkg, path, stage })
       .match(TestSession, { child, package: pkg, path: test, stage })
-      .match(TestPart, { navigation: NavigationMode.handle("linear"), package: pkg, path: test })
       .match(MemberPlace, { child, package: pkg, path, prior, stage })
       .match(MemberPlace, { child, package: pkg, path: before.path, place: before.place, stage })
       .where(r.eq(Type.base(before.place), prior))
+      .match(TestMember, { document: path, package: pkg, part, path: test })
+      .match(TestMember, { document: before.path, package: pkg, part, path: test })
+      .match(TestPart, {
+        navigation: NavigationMode.handle("linear"),
+        package: pkg,
+        path: test,
+        start: part,
+      })
       .find({ child, package: pkg, path: before.path, stage });
   });
   const LinearPreceding = derived("LinearPreceding", linearPreceding);
@@ -480,8 +568,10 @@ export const testLawsOf = (ledger: LedgerLevel) => {
     AttemptedMember,
     PresentedMember,
     SavedMember,
+    ClosedSnapshot,
     SimultaneousAttempt,
     EndedPresentation,
+    ClosedPresentation,
     MovedOn,
     LinearPreceding,
     RefSteps,
@@ -530,11 +620,14 @@ export const testLawsOf = (ledger: LedgerLevel) => {
   );
 
   /**
-   * Submitted together: a simultaneous part's attempts exist only with its sitting's end.
+   * Submitted together: a simultaneous part's attempts exist only with that part's end.
    */
   const submittedWithTheEnd = named(
     "Submitted together",
-    contained(on(SimultaneousAttempt, "child", "stage"), on(TestEnd, "child", "stage")),
+    contained(
+      on(SimultaneousAttempt, "child", "stage", "part"),
+      on(PartEnd, "child", "stage", "part"),
+    ),
   );
 
   /**
@@ -544,6 +637,18 @@ export const testLawsOf = (ledger: LedgerLevel) => {
     "Submitted together",
     contained(
       on(EndedPresentation, "child", "stage", "package", "path"),
+      on(AttemptedMember, "child", "stage", "package", "path"),
+    ),
+  );
+
+  /**
+   * Closed with its part: an individual nonlinear part's end submits every member of it the
+   * candidate was shown.
+   */
+  const endClosesPresented = named(
+    "Closed with its part",
+    contained(
+      on(ClosedPresentation, "child", "stage", "package", "path"),
       on(AttemptedMember, "child", "stage", "package", "path"),
     ),
   );
@@ -590,6 +695,17 @@ export const testLawsOf = (ledger: LedgerLevel) => {
       on(MovedOn, "child", "stage", "package", "path"),
       on(AttemptedMember, "child", "stage", "package", "path"),
     ),
+  );
+
+  /**
+   * Closed answer never rewritten: no response snapshot of a member that takes one attempt follows
+   * that attempt, so once the candidate moves on (an individual linear part's move on submits, "In
+   * turn") its answer is fixed, keyed on the item session and its item ref's control, never on a
+   * marker of what is on screen.
+   */
+  const closedNeverRewritten = named(
+    "Closed answer never rewritten",
+    check("Closed_answer_never_rewritten", ClosedSnapshot, (s) => s.le(s.saved, s.attempted)),
   );
 
   /**
@@ -676,10 +792,12 @@ export const testLawsOf = (ledger: LedgerLevel) => {
     oneAttempt,
     submittedWithTheEnd,
     endSubmitsPresented,
+    endClosesPresented,
     attemptedWhenPresented,
     movingOnSubmits,
     savedWhenPresented,
     presentedInOrder,
+    closedNeverRewritten,
   ] as const;
 
   return { laws, relations } as const;

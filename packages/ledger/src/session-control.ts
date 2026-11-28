@@ -14,9 +14,10 @@
  *   adaptive item's until its `completionStatus` is completed, "the number of attempts is limited
  *   by the value of the completion-status built-in outcome variable"; any other's under
  *   max-attempts 0, "A value of 0 indicates no limit", and else while the attempts `numAttempts`
- *   counts are fewer than its max-attempts (Table 7.19.1); and none of a sitting that ended, since
- *   the end of its part is the "expected event, such as the end of a test" after which no attempt
- *   is taken (§2.2.4). A session with no row is closed.
+ *   counts are fewer than its max-attempts (Table 7.19.1); and none of a member whose part has
+ *   ended (`#ledger/part-ends.ts`), since the end of its part is the "expected event, such as the
+ *   end of a test" after which no attempt is taken (§4.6), its interactions disabled (§5.79). A
+ *   session with no row is closed.
  * - **ItemStageSession** `(child, stage)`: each stage that serves an item session and is no test
  *   sitting, an item stage, which "Item stage control" holds to its `StageControl`.
  * - **SittingStageControl** `(child, stage) → held`: each test sitting with a `StageControl`, `held`
@@ -40,6 +41,7 @@ import type { Facts, NaturalDomain, Term } from "@bjornpagen/grizzle";
 import { check, contained, derived, Num, on, pg, query, Type, v } from "@bjornpagen/grizzle";
 import type { deliveryOf, LedgerLevel } from "#ledger/delivery.ts";
 import { named } from "#ledger/laws.ts";
+import { endedMembersOf } from "#ledger/part-ends.ts";
 import { completedSessionsOf, countedAttemptsOf } from "#ledger/session-attempts.ts";
 
 /**
@@ -50,8 +52,13 @@ import { completedSessionsOf, countedAttemptsOf } from "#ledger/session-attempts
  * @returns The derived relations and their laws.
  */
 export const sessionControlsOf = (ledger: LedgerLevel) => {
-  const { ItemMode, ItemSession, MemberControl, StageControl, TestEnd, TestSession } =
-    ledger.relations;
+  const { ItemMode, ItemSession, MemberControl, StageControl, TestSession } = ledger.relations;
+
+  /**
+   * Each item session of a member whose part has ended (`#ledger/part-ends.ts`): closed from its
+   * part's end on, whatever its attempts.
+   */
+  const endedMembers = endedMembersOf(ledger);
 
   /**
    * Each item session's control: a member's from its test, an item stage's from its stage.
@@ -120,7 +127,7 @@ export const sessionControlsOf = (ledger: LedgerLevel) => {
           .match(ItemMode, { adaptive: true, package: pkg, path })
           .where(
             r.not(completed, { child, n, package: pkg, path }),
-            r.not(TestEnd, { child, stage }),
+            r.not(endedMembers, { child, n, package: pkg, path }),
           )
           .find({ child, n, package: pkg, path });
       })
@@ -134,7 +141,7 @@ export const sessionControlsOf = (ledger: LedgerLevel) => {
           .where(
             r.eq(maxAttempts, 0n),
             r.not(ItemMode, { adaptive: true, package: pkg, path }),
-            r.not(TestEnd, { child, stage }),
+            r.not(endedMembers, { child, n, package: pkg, path }),
           )
           .find({ child, n, package: pkg, path });
       })
@@ -146,7 +153,7 @@ export const sessionControlsOf = (ledger: LedgerLevel) => {
           .where(
             r.not(ItemMode, { adaptive: true, package: pkg, path }),
             r.not(counted, { child, n, package: pkg, path }),
-            r.not(TestEnd, { child, stage }),
+            r.not(endedMembers, { child, n, package: pkg, path }),
           )
           .find({ child, n, package: pkg, path });
       })
@@ -161,7 +168,7 @@ export const sessionControlsOf = (ledger: LedgerLevel) => {
           .match(controls, { child, maxAttempts, n, package: pkg, path })
           .where(
             r.not(ItemMode, { adaptive: true, package: pkg, path }),
-            r.not(TestEnd, { child, stage }),
+            r.not(endedMembers, { child, n, package: pkg, path }),
             r.lt(Type.base(made), maxAttempts),
           )
           .find({ child, n, package: pkg, path });

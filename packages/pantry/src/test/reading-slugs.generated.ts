@@ -275,6 +275,11 @@ export const readingSlugs = [
   "timeback-overfull",
   "score-read-mappings",
   "condition-order",
+  "parts-in-order",
+  "linear-individual-move-on-closes",
+  "part-end-closes",
+  "outcome-once-at-sitting-end",
+  "companion-materials-empty",
 ] as const;
 
 /**

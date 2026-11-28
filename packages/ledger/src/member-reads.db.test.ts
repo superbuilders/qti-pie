@@ -238,7 +238,10 @@ const endedSitting = (child: string) =>
     });
     assert.strictEqual(entered.kind, "accepted", `${child}: entered`);
 
-    const ended = yield* db.workload.finishTest.once({ facts: {}, params: sitting });
+    const ended = yield* db.workload.finishTest.once({
+      facts: {},
+      params: { ...sitting, part: "P" },
+    });
     assert.strictEqual(ended.kind, "accepted", `${child}: ended and finished`);
   });
 

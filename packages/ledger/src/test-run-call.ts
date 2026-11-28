@@ -9,9 +9,13 @@
  * happens after any (item level) response processing triggered by the submission. The values of the
  * test's outcome variables are always reset to their defaults prior to carrying out the
  * instructions described by the outcomeRules" (info:37242): so every run is the same function of
- * the item sessions' state, and the latest run is in force. The end of a part runs it
- * (`#ledger/finish.ts`), and so does every later write that changes an outcome it reads: an
- * external score asserted, the last pending evaluation of an ended sitting recorded.
+ * the item sessions' state, and the latest run is in force. The sitting's end, its last part's,
+ * runs it (`#ledger/finish.ts`), and so does every later write that changes an outcome it reads: an
+ * external score asserted, the last pending evaluation of an ended sitting recorded. It runs only
+ * once its sitting has ended ("Run after the end"): a run after every submission resets the test's
+ * outcomes each time, so while a delivered test holds no test feedback, pre-condition or branch
+ * rule that reads them mid-test, the run at the end leaves the values the last of those would
+ * (spec reading `outcome-once-at-sitting-end`).
  *
  * The run's sittings are the `sittings` relation parameter, which the program composing the run
  * binds once, to the sittings it acts on. Each rule that reads the call binds every rows argument
@@ -68,17 +72,17 @@ const second = 1_000_000n;
  * so the latest is compared with a run's as such.
  */
 const changesOf = (delivery: DeliveryLevel) => {
-  const { HumanOperatorValue, ItemSession, OperatorEvaluation, OutcomeAssertion, TestEnd } =
+  const { HumanOperatorValue, ItemSession, OperatorEvaluation, OutcomeAssertion, SittingEnd } =
     delivery.relations;
 
   return query(delivery)
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const { child, stage, at } = v(TestEnd, "endChange");
+      const { child, stage, at } = v(SittingEnd, "endChange");
 
       return r
         .match(sittings, { child, stage })
-        .match(TestEnd, { at, child, stage })
+        .match(SittingEnd, { at, child, stage })
         .find({ at, child, stage });
     })
     .rule((r) => {
@@ -142,12 +146,14 @@ const changesOf = (delivery: DeliveryLevel) => {
 
 /**
  * Each of the call's sittings while a run of its outcome processing is due, with its test: it has
- * ended or changed, and no run is stamped at or after its latest change. One rule for every write
+ * ended (its last part's end, `SittingEnd`: the test's outcome processing runs once its sitting
+ * has ended, "Run after the end"), and no run is stamped at or after its latest change, its end or
+ * a later one. One rule for every write
  * that composes the run: the end's finish runs it once (a repeated end changes nothing), and a
  * later assertion, evaluation or human value runs it again.
  */
 export const dueOf = (delivery: DeliveryLevel) => {
-  const { TestOutcomeRun, TestSession } = delivery.relations;
+  const { SittingEnd, TestOutcomeRun, TestSession } = delivery.relations;
   const changes = changesOf(delivery);
   const latest = query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
@@ -178,6 +184,7 @@ export const dueOf = (delivery: DeliveryLevel) => {
 
     return r
       .match(latestAt, { child, stage })
+      .match(SittingEnd, { child, stage })
       .match(TestSession, { child, package: pkg, path, stage })
       .where(r.not(ranSinceAt, { child, stage }))
       .find({ child, package: pkg, path, stage });
@@ -200,7 +207,7 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
     NamedDeclaration,
     NormalMaximum,
     NormalMinimum,
-    TestEnd,
+    SittingEnd,
     TestMember,
     TestPresented,
     TestSuspension,
@@ -431,12 +438,12 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
       const sittingAt = sitting.bind({ sittings });
       const { child, stage } = v(sittingAt, "endedSitting");
       const { k, at } = v(TestVisit, "endedVisit");
-      const { at: until } = v(TestEnd, "end");
+      const { at: until } = v(SittingEnd, "end");
 
       return r
         .match(sittingAt, { child, stage })
         .match(TestVisit, { at, child, k, stage })
-        .match(TestEnd, { at: until, child, k, stage })
+        .match(SittingEnd, { at: until, child, k, stage })
         .find({
           child,
           k,

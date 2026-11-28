@@ -22,11 +22,15 @@
  *   {@link TestPresented} is the item the candidate is shown from its instant on, the item session
  *   entering the interacting state, so the items a linear part presents run in document order and
  *   never back.
- * - **The end** (§2.8.2, §2.9): "In simultaneous mode the candidate's responses are all submitted
- *   together at the end of the qti-test-part." {@link TestEnd} is that end, the candidate's
- *   submission or the delivery engine's close at the deadline: "The end of an attempt, and
- *   therefore response processing, must only take place in direct response to a user action or in
- *   response to some expected event, such as the end of a test" (§2.2.4).
+ * - **The end of a part** (§5.159.5, §4.6): "In simultaneous mode the candidate's responses are all
+ *   submitted together at the end of the testPart." {@link PartEnd} is a part's end, the
+ *   candidate's move on out of it, its submission, or the delivery engine's close: "The end of an
+ *   attempt, and therefore response processing, must only take place in direct response to a user
+ *   action or in response to some expected event, such as the end of a test" (§4.6). A test's parts
+ *   are one sequence, "the first item of the first section of the first test part … through to the
+ *   last item of the last section of the last test part" (§5.98), so they end in that order, and
+ *   the sitting's end is its last part's (`SittingEnd`, `#ledger/part-ends.ts`), derived, never
+ *   stored.
  * - **Time limits** (§2.8.5, Table 7.40): "max-time … This is the maximum duration, in seconds,
  *   allocated to the test", and "The allow-late-submission attribute regulates whether a
  *   candidate's response that is beyond the max-time should still be accepted", "Default = false".
@@ -164,9 +168,10 @@ export const BrowserReading = named("Browser reading", contract("BrowserReading"
 /**
  * A sitting's standing, in the order a sitting moves through them (§2.2.1, the item session's
  * states as its candidate sessions take them): `unstarted` before its first candidate session,
- * `open` in one, `suspended` between two, `ended` once its part has ended, and `final` once its
- * outcomes are (`SittingFinal`). What each sitting program reads back (`#ledger/sitting-queries.ts`
- * sittingStandingOf), so an application maps a call's outcome in its own transaction.
+ * `open` in one, `suspended` between two, `ended` once its last part has ended, and `final` once
+ * its outcomes are (`SittingFinal`). What each sitting program reads back
+ * (`#ledger/sitting-queries.ts` sittingStandingOf), so an application maps a call's outcome in its
+ * own transaction.
  */
 export const SittingStanding = closed.ordered("SittingStanding", [
   "unstarted",
@@ -192,7 +197,9 @@ export const SittingStanding = closed.ordered("SittingStanding", [
  *   session `k` began.
  * - **TestPresented** `(child, stage, at) → k, package, path`: from `at` on, in candidate session
  *   `k`, the candidate is shown the item whose document is `path`.
- * - **TestEnd** `(child, stage) → at, k`: the sitting's end, in candidate session `k`.
+ * - **PartEnd** `(child, stage, part) → at, k`: the end of the sitting's test part whose element
+ *   starts at `part` (pantry's `TestPart.start`), in candidate session `k`. A forced end writes
+ *   every part it ends at its one instant.
  * - **Presence** `(child, stage, during)`: the candidate was there from `during`'s first beacon to
  *   its last, one window of an application's presence beacons, `[first, last + 1 µs)` on the
  *   database's clock ({@link Moment}), half-open, so a window of one beacon is one microsecond,
@@ -207,7 +214,8 @@ export const SittingStanding = closed.ordered("SittingStanding", [
  *   charged up to its last sign (H10), and an item's duration stays its presentations'
  *   (`#ledger/delivery.ts` ItemDuration).
  * - **SittingFinal** `(child, stage, at)`: the sitting's outcomes are final, at the instant they
- *   became so; one per sitting, and only of an ended one.
+ *   became so; one per sitting, and only of an ended one (`#ledger/part-ends.ts`, "Final after the
+ *   end").
  * - **ShuffleRank** `(child, stage, package, path) → rank, ref, section`: the rank the member whose
  *   item document is `path` (its item ref at `ref`) takes in its sitting's order, where its section
  *   (`section`, the section's place in the test) has a `qti-ordering` that shuffles: "If 'true'
@@ -280,9 +288,13 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
       ["child", "stage", "at"],
     ),
   );
-  const TestEnd = named(
-    "One end a sitting",
-    relation("TestEnd", { ...sitting, at: instant, k: natural }, ["child", "stage"]),
+  const PartEnd = named(
+    "One end a part",
+    relation("PartEnd", { ...sitting, at: instant, k: natural, part: natural }, [
+      "child",
+      "stage",
+      "part",
+    ]),
   );
   const Presence = named(
     "Presence window",
@@ -331,7 +343,7 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
     ),
   );
   const moment = (
-    r: typeof TestVisit | typeof TestSuspension | typeof TestPresented | typeof TestEnd,
+    r: typeof TestVisit | typeof TestSuspension | typeof TestPresented | typeof PartEnd,
   ) =>
     named(
       "Moment",
@@ -340,11 +352,11 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
 
   const tables = {
     MemberPlace,
+    PartEnd,
     Presence,
     ShuffleRank,
     SittingFinal,
     TestBudget,
-    TestEnd,
     TestMoment,
     TestPresented,
     TestSession,
@@ -378,7 +390,7 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
     moment(TestVisit),
     moment(TestSuspension),
     moment(TestPresented),
-    moment(TestEnd),
+    moment(PartEnd),
     named("Moment key", key(on(TestVisit, "child", "stage", "at"))),
     named("Moment key", key(on(TestSuspension, "child", "stage", "at"))),
     named(
@@ -402,7 +414,7 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
     ),
     named(
       "End of a visit",
-      contained(on(TestEnd, "child", "stage", "k"), on(TestVisit, "child", "stage", "k")),
+      contained(on(PartEnd, "child", "stage", "k"), on(TestVisit, "child", "stage", "k")),
     ),
     named(
       "Presence of its test session",
@@ -438,10 +450,6 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
       ),
     ),
     placedPriors,
-    named(
-      "Final after the end",
-      contained(on(SittingFinal, "child", "stage"), on(TestEnd, "child", "stage")),
-    ),
   ];
 
   return { laws, tables } as const;

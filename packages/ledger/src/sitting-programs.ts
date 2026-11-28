@@ -44,10 +44,18 @@
  *   candidate is there: one put of the sitting's presence window, grown or opened (`Presence`),
  *   which the session's time is charged up to (`#delivery.ts`, H10) and time credit is read from,
  *   served through a role of its own ({@link presenceWrites}).
- * - `suspendTest`, `endTest` { sittings }: the open candidate session suspended; the sitting's part
- *   ended. A pause the candidate makes is `beaconTest`, then `suspendTest`, in one transaction,
- *   charged to the pause, served through the presence role ({@link presenceWrites}); an application
- *   that finds a session abandoned suspends it alone, charged to its last sign of presence.
+ * - `suspendTest` { sittings }: the open candidate session suspended. A pause the candidate makes is
+ *   `beaconTest`, then `suspendTest`, in one transaction, charged to the pause, served through the
+ *   presence role ({@link presenceWrites}); an application that finds a session abandoned suspends
+ *   it alone, charged to its last sign of presence.
+ * - `endPart` { sittings, part }: every part of the sitting's test through the part `part` names (its
+ *   `qti-test-part` identifier) that has not ended, ended in order at one instant (`PartEnd`): the
+ *   candidate's submission of a part, or a forced end through the test's last part. The end of the
+ *   last part is the sitting's (`SittingEnd`). A move into a later part (`presentItem`,
+ *   `answerTestItem`, `skipTestItem` with `next`) ends every part it leaves itself, at its instant:
+ *   parts are one sequence (§5.98), with nothing between them. An application sequences the finish
+ *   (`#ledger/finish.ts` finishTestOf) after every program that may end a part, which closes what
+ *   each end submits and settles the sitting once its last part has ended.
  *
  * `sittings` is the relation parameter every builder but the take reads
  * (`#ledger/sitting-queries.ts` sittingHeading), which the application binds once per program to
@@ -107,7 +115,7 @@ export const sittingWrites = {
     "TestSuspension",
     "TestBudget",
     "TestPresented",
-    "TestEnd",
+    "PartEnd",
     "Save",
     "SnapshotGiven",
     "DefaultSubmission",
@@ -153,6 +161,12 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   const ItemRef = f.Named.fields.identifier;
 
   /**
+   * A test part as a call names it, by its `qti-test-part` identifier (`TestPart.part`), an
+   * element's identifier as `Named` holds it.
+   */
+  const PartRef = f.Named.fields.identifier;
+
+  /**
    * Response admission of the member an answer posts to (`#ledger/grade.ts`'s
    * memberAnswerAdmissionOf, over the call's `sittings` and `item`): an answer it gives a
    * reason against writes nothing, and a response its values in force hide keeps its value: NULL
@@ -172,7 +186,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     return r
       .match(sittings, { child, stage })
       .match(f.TestVisit, { child, k, stage })
-      .where(r.not(f.TestSuspension, { child, k, stage }), r.not(f.TestEnd, { child, stage }))
+      .where(r.not(f.TestSuspension, { child, k, stage }), r.not(f.SittingEnd, { child, stage }))
       .find({ child, k, stage });
   });
 
@@ -209,6 +223,36 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       .match(open, { child, k, stage })
       .match(member, { child, n, package: pkg, path, stage })
       .find({ child, k, n, package: pkg, path, stage });
+  });
+
+  /**
+   * The parts a move to the member a call names ({@link memberTarget}) crosses, in its sitting's
+   * open candidate session, by their places: every part of the sitting's test before the member's
+   * part that has not ended. A test's parts are one sequence (§5.98: "The sequence starts with the
+   * first item of the first section of the first test part and continues through to the last item
+   * of the last section of the last test part"), so the move into a later part is the end of every
+   * part it leaves, written at the move's own instant, with nothing between them: no screen, no
+   * call of its own. The finish an application sequences after the move closes what each end
+   * submits (`#ledger/finish.ts`): in an individual linear part nothing, its member on screen
+   * having its attempt already ("In turn": moving on submits, a skip with no response).
+   */
+  const crossedParts = query(delivery).rule((r) => {
+    const member = memberTarget.bind({
+      item: r.param("item", ItemRef),
+      sittings: r.relation("sittings", sittingHeading),
+    });
+    const { child, stage, k, package: pkg, path } = v(member, "crossingTo");
+    const { path: test } = v(f.TestSession, "crossingTest");
+    const { part } = v(f.TestMember, "crossingMember");
+    const { start: before } = v(f.TestPart, "crossedPart");
+
+    return r
+      .match(member, { child, k, package: pkg, path, stage })
+      .match(f.TestSession, { child, package: pkg, path: test, stage })
+      .match(f.TestMember, { document: path, package: pkg, part, path: test })
+      .match(f.TestPart, { package: pkg, path: test, start: before })
+      .where(r.lt(before, part), r.not(f.PartEnd, { child, part: before, stage }))
+      .find({ child, k, part: before, stage });
   });
 
   /**
@@ -297,7 +341,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     return r
       .match(sittings, { child, stage })
       .match(f.TestSession, { child, package: pkg, path, stage })
-      .where(r.not(open, { child, stage }), r.not(f.TestEnd, { child, stage }))
+      .where(r.not(open, { child, stage }), r.not(f.SittingEnd, { child, stage }))
       .find({ child, package: pkg, path, stage });
   });
 
@@ -592,15 +636,53 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
 
   /**
    * The entries that resume each of the call's sittings where its candidate left it: the member its
-   * last candidate session presented ({@link lastPresented}), the same delivery's choice as
-   * {@link firstEntries}'.
+   * last candidate session presented ({@link lastPresented}), where its part has not ended, the
+   * same delivery's choice as {@link firstEntries}'; and where its part has ended (the candidate
+   * ended it, `endPart`, and left), the first member of the part after it, the member its sitting
+   * places just after the ended part's last (§5.98, one sequence; "Ended part never presented").
    */
-  const lastEntries = query(delivery).rule((r) => {
-    const shown = lastPresented.bind({ sittings: r.relation("sittings", sittingHeading) });
-    const { child, stage, path } = v(shown, "resumedAt");
+  const lastEntries = query(delivery)
+    .rule((r) => {
+      const shown = lastPresented.bind({ sittings: r.relation("sittings", sittingHeading) });
+      const { child, stage, package: pkg, path } = v(shown, "resumedAt");
+      const { path: test } = v(f.TestSession, "resumedTest");
+      const { part } = v(f.TestMember, "resumedMember");
 
-    return r.match(shown, { child, path, stage }).find({ child, path, stage });
-  });
+      return r
+        .match(shown, { child, package: pkg, path, stage })
+        .match(f.TestSession, { child, package: pkg, path: test, stage })
+        .match(f.TestMember, { document: path, package: pkg, part, path: test })
+        .where(r.not(f.PartEnd, { child, part, stage }))
+        .find({ child, path, stage });
+    })
+    .rule((r) => {
+      const shown = lastPresented.bind({ sittings: r.relation("sittings", sittingHeading) });
+      const { child, stage, package: pkg, path: left } = v(shown, "leftEnded");
+      const { path: test } = v(f.TestSession, "leftTest");
+      const { part: ended } = v(f.TestMember, "leftMember");
+      const { part: next } = v(f.PriorPart, "nextPart");
+      const first = v(f.MemberPlace, "firstOfNext");
+      const before = v(f.MemberPlace, "lastOfEnded");
+
+      return r
+        .match(shown, { child, package: pkg, path: left, stage })
+        .match(f.TestSession, { child, package: pkg, path: test, stage })
+        .match(f.TestMember, { document: left, package: pkg, part: ended, path: test })
+        .match(f.PartEnd, { child, part: ended, stage })
+        .match(f.PriorPart, { package: pkg, part: next, path: test, prior: ended })
+        .match(f.MemberPlace, { child, package: pkg, path: first.path, prior: first.prior, stage })
+        .match(f.TestMember, { document: first.path, package: pkg, part: next, path: test })
+        .match(f.MemberPlace, {
+          child,
+          package: pkg,
+          path: before.path,
+          place: before.place,
+          stage,
+        })
+        .where(r.eq(Type.base(before.place), first.prior))
+        .match(f.TestMember, { document: before.path, package: pkg, part: ended, path: test })
+        .find({ child, path: first.path, stage });
+    });
 
   /**
    * The entries that present, in each of the call's sittings, the member a call names by its item
@@ -636,7 +718,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       .match(sittings, { child, stage })
       .match(f.TestSession, { child, package: pkg, stage })
       .match(entries, { child, path, stage })
-      .where(r.not(f.TestVisit, { child, stage }), r.not(f.TestEnd, { child, stage }))
+      .where(r.not(f.TestVisit, { child, stage }), r.not(f.SittingEnd, { child, stage }))
       .find({ child, package: pkg, path, stage });
   });
 
@@ -817,7 +899,8 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     .read("standing", () => standing);
 
   /**
-   * The candidate's move to the member `item` names, in its sitting's open candidate session.
+   * The candidate's move to the member `item` names, in its sitting's open candidate session, and
+   * the end of every part the move leaves ({@link crossedParts}), at its instant.
    */
   const presentItem = ChangeSet.empty(delivery)
     .insert(
@@ -844,6 +927,18 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         return r
           .match(member, { child, k, package: pkg, path, stage })
           .find({ child, k, package: pkg, path, stage });
+      }),
+    )
+    .insert(
+      f.PartEnd,
+      query(delivery).rule((r) => {
+        const crossed = crossedParts.bind({
+          item: r.param("item", ItemRef),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const { child, stage, k, part } = v(crossed, "crossed");
+
+        return r.match(crossed, { child, k, part, stage }).find({ child, k, part, stage });
       }),
     )
     .read("presented", (delta) =>
@@ -997,35 +1092,73 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     .read("standing", () => standing);
 
   /**
-   * The end of the sitting's part in its open candidate session: the candidate's submission, or the
-   * close at the deadline, which may come after it (§2.2.4: an attempt ends "in response to some
-   * expected event, such as the end of a test"). Its attempts and their processing are the grader's
-   * statement, sequenced after it.
+   * The parts an end through the part `part` names (its `qti-test-part` identifier) ends, in each
+   * of the call's sittings' open candidate session, by their places: every part of its test up to
+   * and including that one that has not ended, so a forced end of a sitting, through its last
+   * part, ends every remaining part in order at one instant ("Ends in turn").
    */
-  const endTest = ChangeSet.empty(delivery)
+  const endingParts = query(delivery).rule((r) => {
+    const open = openVisit.bind({ sittings: r.relation("sittings", sittingHeading) });
+    const { child, stage, k } = v(open, "endingVisit");
+    const { package: pkg, path: test } = v(f.TestSession, "endingTest");
+    const { start: through } = v(f.TestPart, "endingThrough");
+    const { start: part } = v(f.TestPart, "endingPart");
+
+    return r
+      .match(open, { child, k, stage })
+      .match(f.TestSession, { child, package: pkg, path: test, stage })
+      .match(f.TestPart, {
+        package: pkg,
+        part: r.param("part", PartRef),
+        path: test,
+        start: through,
+      })
+      .match(f.TestPart, { package: pkg, path: test, start: part })
+      .where(r.le(part, through), r.not(f.PartEnd, { child, part, stage }))
+      .find({ child, k, part, stage });
+  });
+
+  /**
+   * The end of the sitting's parts through the part `part` names, in its open candidate session
+   * ({@link endingParts}): the candidate's submission of a part, or the delivery's close of the
+   * sitting through its last part, a forced end (§4.6: an attempt ends "in direct response to a
+   * user action or in response to some expected event, such as the end of a test"). The end of the
+   * test's last part is the sitting's (`SittingEnd`). What each end submits, its processing and the
+   * sitting's settling are the finish's statement (`#ledger/finish.ts`), sequenced after it; a
+   * sitting with no part left to end writes nothing and answers `unchanged`.
+   */
+  const endPart = ChangeSet.empty(delivery)
     .insert(
       f.TestMoment,
       query(delivery).rule((r) => {
-        const open = openVisit.bind({ sittings: r.relation("sittings", sittingHeading) });
-        const { child, stage } = v(open, "ending");
+        const ending = endingParts.bind({
+          part: r.param("part", PartRef),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const { child, stage } = v(ending, "ending");
 
-        return r.match(open, { child, stage }).find({ child, stage });
+        return r.match(ending, { child, stage }).find({ child, stage });
       }),
     )
     .insert(
-      f.TestEnd,
+      f.PartEnd,
       query(delivery).rule((r) => {
-        const open = openVisit.bind({ sittings: r.relation("sittings", sittingHeading) });
-        const { child, stage, k } = v(open, "ended");
+        const ending = endingParts.bind({
+          part: r.param("part", PartRef),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const { child, stage, k, part } = v(ending, "ended");
 
-        return r.match(open, { child, k, stage }).find({ child, k, stage });
+        return r.match(ending, { child, k, part, stage }).find({ child, k, part, stage });
       }),
     )
     .read("ended", (delta) =>
       query(delivery).rule((r) => {
-        const { child, stage, k } = v(delta.added(f.TestEnd), "endedSitting");
+        const { child, stage, k, part } = v(delta.added(f.PartEnd), "endedPart");
 
-        return r.match(delta.added(f.TestEnd), { child, k, stage }).find({ child, k, stage });
+        return r
+          .match(delta.added(f.PartEnd), { child, k, part, stage })
+          .find({ child, k, part, stage });
       }),
     )
     .read("standing", () => standing);
@@ -4015,7 +4148,13 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * where its item ref's own control sets it true, a `ValidatedMember`: "the candidates are not
    * allowed to submit the item until they have provided valid responses for all interactions",
    * Table 7.19.7), so a refused answer or skip writes nothing. Navigation, a suspension and the end
-   * are no candidate's submission, and no admission holds them back (§2.2.4).
+   * are no candidate's submission, and no admission holds them back (§4.6). A move into a later
+   * part ends every part it leaves ({@link crossedParts}), at the move's instant, where the member
+   * answered is of an individual part: in a simultaneous part "the candidate's responses are all
+   * submitted together at the end of the testPart" (Table 5.159.5, im:26511), so an answer there is
+   * no submission and its move ends no part; its attempt, with no end of its part, is refused
+   * ("Submitted together"), and the candidate leaves a simultaneous part by a presentation, with
+   * the finish that submits it, or by its end.
    */
   const attemptAndMove = answerSnapshot
     .insert(
@@ -4080,6 +4219,40 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           .where(r.not(admission.reasonsIn(r), {}))
           .find({ child, k, package: pkg, path, stage });
       }),
+    )
+    .insert(
+      f.PartEnd,
+      query(delivery).rule((r) => {
+        const response = responseTarget.bind({
+          item: r.param("item", ItemRef),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const { child, package: pkg, path } = v(response, "movedAcross");
+        const next = r.relation("next", { item: ItemRef });
+        const { item: nextItem } = v(next, "nextAcross");
+        const crossed = crossedParts.bind({
+          item: nextItem,
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const { stage, k, part } = v(crossed, "crossedOn");
+        const { path: test } = v(f.TestSession, "answeredTest");
+        const { part: answeredPart } = v(f.TestMember, "answeredMember");
+
+        return r
+          .match(response, { child, package: pkg, path })
+          .match(next, { item: nextItem })
+          .match(crossed, { child, k, part, stage })
+          .match(f.TestSession, { child, package: pkg, path: test, stage })
+          .match(f.TestMember, { document: path, package: pkg, part: answeredPart, path: test })
+          .match(f.TestPart, {
+            package: pkg,
+            path: test,
+            start: answeredPart,
+            submission: f.SubmissionMode.handle("individual"),
+          })
+          .where(r.not(admission.reasonsIn(r), {}))
+          .find({ child, k, part, stage });
+      }),
     );
 
   /**
@@ -4116,7 +4289,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   return {
     answerTestItem,
     beaconTest,
-    endTest,
+    endPart,
     firstEntries,
     lastEntries,
     memberTarget,

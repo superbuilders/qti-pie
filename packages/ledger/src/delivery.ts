@@ -7,34 +7,37 @@
  * - **DeliveredTest**: the tests this runtime delivers, exactly to QTI 3.0.1, and the one stated
  *   limit of what it delivers: IMPL-TESTS' DeliverableTest (no section ref, include under a
  *   section, with-replacement or adaptive selection, or item ref naming no item of the package),
- *   and beyond it a test of one part, which neither selects, branches nor conditions, orders only
- *   by a section's shuffle, of a section of item refs none of which is fixed, its ordering extended
- *   by no element (each sitting's ranks and places, `#ledger/sittings.ts` ShuffleRank and
- *   MemberPlace; QTI's OrderingDType admits a foreign attribute only as its declaration validates
- *   it strictly, and pantry holds no such declaration, so it admits none), and controls item
- *   sessions only as `#ledger/member-controls.ts` reads them (each setting inherited from the
- *   nearest scope that writes it, its part, its sections, its item ref; show-feedback and
- *   show-solution at any scope, what a served item shows of them `#ledger/session-control.ts`'s; an
- *   item ref of an individual part may set `validate-responses` true and `max-attempts` 0 on its
- *   own control; allow-comment stays false, allow-skipping true and max-attempts at most 1), holds
- *   no test rubric, test feedback, stylesheet or template default, times only the whole test with
- *   `max-time` (no `min-time`), and refers to no adaptive item and no item with template processing
- *   (whose template values the take would draw: §2.7.3, "Template processing consists of one or
- *   more TemplateRules that are followed by the cloning engine or delivery system in order to
- *   assign values to the template variables"). Every other valid test is content pantry admits and
- *   this runtime does not open: "Delivered shape" holds every sitting's test to a key of
- *   DeliveredTest, which the sealed Package stores at publication, so no test is ever delivered
- *   half to its rules and no write of a sitting re-derives its test's clauses. Each construct it
- *   leaves out has no form in AlphaTest's 2,825 served tests (`qti-port/registry/tests.md`,
- *   T-ABSENT and T-FORM-01; 0 of 2,825 refused, QP-CONVERTER's count), and each is lifted by the
- *   runtime that delivers it.
+ *   and beyond it a test of one part or of several taken in document order (§5.98: "The sequence
+ *   starts with the first item of the first section of the first test part and continues through to
+ *   the last item of the last section of the last test part"), each part ended in turn
+ *   (`#ledger/part-ends.ts`), which neither selects, branches nor conditions, orders only by a
+ *   section's shuffle, of a section of item refs none of which is fixed, its ordering extended by
+ *   no element (each sitting's ranks and places, `#ledger/sittings.ts` ShuffleRank and MemberPlace;
+ *   QTI's OrderingDType admits a foreign attribute only as its declaration validates it strictly,
+ *   and pantry holds no such declaration, so it admits none), and controls item sessions only as
+ *   `#ledger/member-controls.ts` reads them (each setting inherited from the nearest scope that
+ *   writes it, its part, its sections, its item ref; show-feedback and show-solution at any scope,
+ *   what a served item shows of them `#ledger/session-control.ts`'s; an item ref of an individual
+ *   part may set `validate-responses` true and `max-attempts` 0 on its own control; allow-comment
+ *   stays false, allow-skipping true and max-attempts at most 1), holds no test rubric, test
+ *   feedback, stylesheet or template default, times only the whole test with `max-time` (no
+ *   `min-time`) and only a test of one part, and refers to no adaptive item and no item with
+ *   template processing (whose template values the take would draw: §2.7.3, "Template processing
+ *   consists of one or more TemplateRules that are followed by the cloning engine or delivery
+ *   system in order to assign values to the template variables"). Every other valid test is content
+ *   pantry admits and this runtime does not open: "Delivered shape" holds every sitting's test to a
+ *   key of DeliveredTest, which the sealed Package stores at publication, so no test is ever
+ *   delivered half to its rules and no write of a sitting re-derives its test's clauses. Each
+ *   construct it leaves out has no form in AlphaTest's 2,825 served tests
+ *   (`qti-port/registry/tests.md`, T-ABSENT and T-FORM-01; 0 of 2,825 refused, QP-CONVERTER's
+ *   count), and each is lifted by the runtime that delivers it.
  * - The laws of a sitting's candidate sessions: each later budget is the time its sitting has left,
  *   no candidate session ran, up to its last sign of presence, past its deadline unless the test
  *   allows late submission (a closed tab's time, after the last sign, is not charged: H10) (Table
- *   7.40.3), nothing of the sitting follows its end, its end falls in an open candidate session,
- *   every presentation falls in its candidate session, and a linear part's presentations never go
- *   back (§2.8.2). A sitting's first budget, its applied limit with what the application grants the
- *   learner, is the application's level's, above this one.
+ *   7.40.3), nothing of the sitting follows its end (its last part's, `SittingEnd`), its end falls
+ *   in an open candidate session, every presentation falls in its candidate session, and a linear
+ *   part's presentations never go back (Table 5.159.4). A sitting's first budget, its applied limit
+ *   with what the application grants the learner, is the application's level's, above this one.
  * - Each item session's control and whether it takes another attempt (`#ledger/session-control.ts`):
  *   a member's from its test, an item stage's from the `StageControl` the application's decision
  *   states, the one statement of what a served item takes and shows.
@@ -77,6 +80,7 @@ import { creditRelationsOf } from "#ledger/credit-relations.ts";
 import { named } from "#ledger/laws.ts";
 import type { ledgerOf } from "#ledger/ledger.ts";
 import { moduleHeldOf } from "#ledger/module-held.ts";
+import { openPresentationsOf, partEndsOf } from "#ledger/part-ends.ts";
 import { applicationOperandRelationsOf } from "#ledger/operands.ts";
 import { resultRelationsOf } from "#ledger/results.ts";
 import { responseProgramsOf } from "#ledger/response-programs.ts";
@@ -219,13 +223,13 @@ export const deliveryOf = (ledger: LedgerLevel) => {
     MemberPlace,
     NavigationMode,
     Node,
+    PartEnd,
     ResponseSnapshot,
     SectionShuffle,
     SessionControl,
     SnapshotGiven,
     Presence,
     TestBudget,
-    TestEnd,
     TestMember,
     TestMoment,
     TestPart,
@@ -238,11 +242,12 @@ export const deliveryOf = (ledger: LedgerLevel) => {
 
   /**
    * The test documents this runtime does not deliver, by their document: one holds an element of
-   * {@link undeliveredKinds}, a time limit on a part, section or item ref, a `min-time`, a second
-   * part, a `max-time` past {@link longestMaxTime}, an item ref to an adaptive item or to one with
-   * template processing, an ordering extended by an element of any namespace or none (§5.98.3: its
-   * character data, comments and instructions extend nothing), or a shuffling section that
-   * holds a section or a fixed item ref (§5.98.1, §5.6.3: a fixed one's place, a section's
+   * {@link undeliveredKinds}, a time limit on a section or item ref, a `min-time`, a time limit in a
+   * test of more than one part (its parts' clocks and a whole test's close across them are no
+   * runtime's yet), a `max-time` past {@link longestMaxTime}, an item ref to an adaptive item or to
+   * one with template processing, an ordering extended by an element of any namespace or none
+   * (§5.98.3: its character data, comments and instructions extend nothing), or a shuffling section
+   * that holds a section or a fixed item ref (§5.98.1, §5.6.3: a fixed one's place, a section's
    * visibility and keep-together, which the sitting's ranks do not keep).
    */
   /**
@@ -256,6 +261,19 @@ export const deliveryOf = (ledger: LedgerLevel) => {
    * (`IndividualRef`, `#ledger/member-controls.ts`).
    */
   const { IndividualRef } = ledger.relations;
+
+  /**
+   * A sitting's parts in turn and their ends, and the sitting's end, its last part's
+   * (`#ledger/part-ends.ts`).
+   */
+  const parts = partEndsOf(ledger);
+  const { sittingEnds } = parts;
+
+  /**
+   * Each presentation made while its part was open (`#ledger/part-ends.ts`): what the linear laws
+   * read, so a presentation after its part's end is refused by "Ended part never presented" alone.
+   */
+  const openPresented = openPresentationsOf(ledger);
 
   /**
    * Each item session's control, a member's from its test and an item stage's from its stage, and
@@ -301,6 +319,7 @@ export const deliveryOf = (ledger: LedgerLevel) => {
         .match(TestRoot, { package: pkg, path })
         .match(TestPart, { package: pkg, path, start: first.start })
         .match(TestPart, { package: pkg, path, start: second.start })
+        .match(Node, { kind: "qti-time-limits", package: pkg, path })
         .where(r.lt(first.start, second.start))
         .find({ package: pkg, path });
     })
@@ -538,7 +557,7 @@ export const deliveryOf = (ledger: LedgerLevel) => {
         .where(
           r.le(began, at),
           r.not(TestSuspension, { child, k, stage }),
-          r.not(TestEnd, { child, stage }),
+          r.not(sittingEnds, { child, stage }),
         )
         .find({ at, began, child, k, n, package: pkg, path, stage });
     })
@@ -557,12 +576,12 @@ export const deliveryOf = (ledger: LedgerLevel) => {
     .rule((r) => {
       const { child, stage, package: pkg, path, n, at } = v(testSnapshots, "endedSnapshot");
       const { k, at: began } = v(TestVisit, "endedVisit");
-      const { at: end } = v(TestEnd, "end");
+      const { at: end } = v(sittingEnds, "end");
 
       return r
         .match(testSnapshots, { at, child, n, package: pkg, path, stage })
         .match(TestVisit, { at: began, child, k, stage })
-        .match(TestEnd, { at: end, child, k, stage })
+        .match(sittingEnds, { at: end, child, k, stage })
         .where(r.le(began, at), r.le(at, end))
         .find({ at, began, child, k, n, package: pkg, path, stage });
     });
@@ -605,7 +624,7 @@ export const deliveryOf = (ledger: LedgerLevel) => {
         .where(
           r.ge(last, Type.base(began)),
           r.not(TestSuspension, { child, k, stage }),
-          r.not(TestEnd, { child, stage }),
+          r.not(sittingEnds, { child, stage }),
         )
         .find({ at: last, child, k, stage });
     })
@@ -632,13 +651,13 @@ export const deliveryOf = (ledger: LedgerLevel) => {
     })
     .rule((r) => {
       const { child, stage, k, at: began } = v(TestVisit, "endedWindowVisit");
-      const { at: end } = v(TestEnd, "windowEnd");
+      const { at: end } = v(sittingEnds, "windowEnd");
       const { during } = v(Presence, "endedWindow");
       const last = Type.cast(Num.sub(Type.base(Range.upper(during, Moment)), 1n), pg.bigint);
 
       return r
         .match(TestVisit, { at: began, child, k, stage })
-        .match(TestEnd, { at: end, child, k, stage })
+        .match(sittingEnds, { at: end, child, k, stage })
         .match(Presence, { child, during, stage })
         .where(
           r.ge(last, Type.base(began)),
@@ -666,9 +685,9 @@ export const deliveryOf = (ledger: LedgerLevel) => {
         .find({ at: Type.base(at), child, k, stage });
     })
     .rule((r) => {
-      const { child, stage, k, at } = v(TestEnd, "endSign");
+      const { child, stage, k, at } = v(PartEnd, "endSign");
 
-      return r.match(TestEnd, { at, child, k, stage }).find({ at: Type.base(at), child, k, stage });
+      return r.match(PartEnd, { at, child, k, stage }).find({ at: Type.base(at), child, k, stage });
     });
 
   /**
@@ -1061,82 +1080,94 @@ export const deliveryOf = (ledger: LedgerLevel) => {
       })
       .rule((r) => {
         const { child, stage, k, at: earlier } = v(TestVisit, "visit");
-        const { at: later } = v(TestEnd, "end");
+        const { at: later } = v(sittingEnds, "end");
 
         return r
           .match(TestVisit, { at: earlier, child, k, stage })
-          .match(TestEnd, { at: later, child, k, stage })
+          .match(sittingEnds, { at: later, child, k, stage })
           .find({ child, earlier, later, stage, strict: Type.literal(pg.boolean, true) });
       })
       .rule((r) => {
         const { child, stage, k, at: later } = v(TestSuspension, "suspension");
-        const { at: earlier } = v(TestEnd, "end");
+        const { at: earlier } = v(sittingEnds, "end");
 
         return r
           .match(TestSuspension, { at: later, child, k, stage })
-          .match(TestEnd, { at: earlier, child, k, stage })
+          .match(sittingEnds, { at: earlier, child, k, stage })
           .find({ child, earlier, later, stage, strict: Type.literal(pg.boolean, true) });
       })
       .rule((r) => {
         const { child, stage, at: earlier } = v(TestVisit, "visit");
-        const { at: later } = v(TestEnd, "end");
+        const { at: later } = v(sittingEnds, "end");
 
         return r
           .match(TestVisit, { at: earlier, child, stage })
-          .match(TestEnd, { at: later, child, stage })
+          .match(sittingEnds, { at: later, child, stage })
           .find({ child, earlier, later, stage, strict: Type.literal(pg.boolean, true) });
       })
       .rule((r) => {
         const { child, stage, at: earlier } = v(TestSuspension, "suspension");
-        const { at: later } = v(TestEnd, "end");
+        const { at: later } = v(sittingEnds, "end");
 
         return r
           .match(TestSuspension, { at: earlier, child, stage })
-          .match(TestEnd, { at: later, child, stage })
+          .match(sittingEnds, { at: later, child, stage })
           .find({ child, earlier, later, stage, strict: Type.literal(pg.boolean, true) });
       })
       .rule((r) => {
         const { child, stage, at: earlier } = v(TestPresented, "presented");
-        const { at: later } = v(TestEnd, "end");
+        const { at: later } = v(sittingEnds, "end");
 
         return r
           .match(TestPresented, { at: earlier, child, stage })
-          .match(TestEnd, { at: later, child, stage })
+          .match(sittingEnds, { at: later, child, stage })
           .find({ child, earlier, later, stage, strict: Type.literal(pg.boolean, true) });
       }),
   );
 
   /**
-   * Each presentation of a member of a sitting whose part is linear beside each presentation of the
-   * member its sitting places next (`MemberPlace`, the next one's prior its place): "Once the
-   * candidate moves on they are not permitted to return" (§2.8.2), so every presentation of a
-   * member comes before every presentation of the member after it. With "Linear in order" (each
-   * presented member's predecessor presented) that is every later presentation never of a member
-   * before the earlier's: a later presentation of a member behind an earlier one's has, between the
-   * two, the member after it presented no later than the earlier one, its predecessors all
-   * presented by then. So one key probe a presentation, each way, states the law, where every
-   * earlier presentation of the sitting would be read. Both places are matched before either
-   * presentation: from either presentation a judge reads its member's place by its path, the other
-   * member's by place and prior, and the other's presentations by that member's path, never the
-   * sitting's every presentation.
+   * Each presentation of a member of a linear part of a sitting beside each presentation of the
+   * member its sitting places next in the same part (`MemberPlace`, the next one's prior its place;
+   * `TestMember.part`, both members' one part, linear): "Once the candidate moves on they are not
+   * permitted to return" (Table 5.159.4), so every presentation of a member comes before every
+   * presentation of the member after it. With "Linear in order" (each presented member's
+   * predecessor in its part presented) that is every later presentation never of a member before
+   * the earlier's: a later presentation of a member behind an earlier one's has, between the two,
+   * the member after it presented no later than the earlier one, its predecessors all presented by
+   * then. So one key probe a presentation, each way, states the law, where every earlier
+   * presentation of the sitting would be read. The sitting's places are one chain through every
+   * part, and a pair that crosses a part boundary is no pair of this relation: a part's order
+   * against the part before it is "Parts in turn" (`#ledger/part-ends.ts`), so a nonlinear part is
+   * free within itself, and a linear part's first member needs no member of the part before it.
+   * Both places and both members' part are matched before either presentation: from either
+   * presentation a judge reads its member's place by its path, the other member's by place and
+   * prior, each member's part by its document, and the other's presentations by that member's path,
+   * never the sitting's every presentation.
    */
   const LinearPresentations = derived(
     "LinearPresentations",
     query(ledger).rule((r) => {
       const { child, stage, package: pkg, path } = v(TestSession, "sitting");
-      const member = v(TestPresented, "member");
-      const after = v(TestPresented, "after");
+      const member = v(openPresented, "member");
+      const after = v(openPresented, "after");
       const { place } = v(MemberPlace, "memberPlace");
       const { prior } = v(MemberPlace, "afterPlace");
+      const { part } = v(TestMember, "memberPart");
 
       return r
         .match(TestSession, { child, package: pkg, path, stage })
-        .match(TestRoot, { package: pkg, path })
-        .match(TestPart, { navigation: NavigationMode.handle("linear"), package: pkg, path })
         .match(MemberPlace, { child, package: pkg, path: member.path, place, stage })
         .match(MemberPlace, { child, package: pkg, path: after.path, prior, stage })
-        .match(TestPresented, { at: member.at, child, package: pkg, path: member.path, stage })
-        .match(TestPresented, { at: after.at, child, package: pkg, path: after.path, stage })
+        .match(TestMember, { document: member.path, package: pkg, part, path })
+        .match(TestMember, { document: after.path, package: pkg, part, path })
+        .match(TestPart, {
+          navigation: NavigationMode.handle("linear"),
+          package: pkg,
+          path,
+          start: part,
+        })
+        .match(openPresented, { at: member.at, child, package: pkg, path: member.path, stage })
+        .match(openPresented, { at: after.at, child, package: pkg, path: after.path, stage })
         .where(r.eq(prior, Type.base(place)))
         .find({ after: after.at, child, member: member.at, stage });
     }),
@@ -1158,7 +1189,7 @@ export const deliveryOf = (ledger: LedgerLevel) => {
    * Each attempt's status and what it waits for, the sittings that are final, and each sitting's
    * run in force.
    */
-  const results = resultRelationsOf(ledger, assertions);
+  const results = resultRelationsOf(ledger, assertions, parts.sittingEnds);
 
   /**
    * What a recorded application's request is made of, and the laws that bound its answer.
@@ -1205,6 +1236,7 @@ export const deliveryOf = (ledger: LedgerLevel) => {
     TimedResponse,
     PresentTime,
     LastPresence,
+    ...parts.relations,
     ...testLaws.relations,
     ...assertions.relations,
     ...servable.relations,
@@ -1268,6 +1300,7 @@ export const deliveryOf = (ledger: LedgerLevel) => {
     ),
     testSnapshotOfItsSession,
     responseInTime,
+    ...parts.laws,
     ...testLaws.laws,
     ...assertions.laws,
     ...servable.laws,

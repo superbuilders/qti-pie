@@ -8,17 +8,21 @@
  * processing, and two tests over them: `std.xml` (nonlinear, simultaneous) and `rate.xml` (linear,
  * individual, the rate test's shape), published through the suite's own `publish`; beside them
  * `drill.xml`, a FastMath drill's shape: one linear, individual part whose one section shuffles
- * 210 items, each sitting in a draw of its own (§5.98.1). A seed child's sitting is a whole path:
- * its take, its entry, each member presented and saved twice (std) or answered (rate), and its
- * finish; one in eight takes the drill instead, starts it and answers its first member, so the
- * ledger holds every scale's drilled sittings, their ranks and places among them.
+ * 210 items, each sitting in a draw of its own (§5.98.1); and two tests of two parts, `parts.xml`
+ * (both parts linear and individual, a Grades 6-8 gate form's shape) and `parts-sim.xml` (its first
+ * part nonlinear and simultaneous). A seed child's sitting is a whole path: its take, its entry,
+ * each member presented and saved twice (std) or answered (rate, and parts through both its parts),
+ * and its finish; one in eight takes the drill instead, starts it and answers its first member, so
+ * the ledger holds every scale's drilled sittings, their ranks and places among them, and one in
+ * eight the two-part test, so it holds every scale's part ends.
  *
  * - `start`: a taken test started (`startTest`).
  * - `present`: a member presented (`presentItem`).
  * - `save`: a response saved (`saveTestItem`).
  * - `answer`: an individual part's attempt, graded in the same transaction (`answerTestItem`).
  * - `suspend` and `resume`: the sitting suspended (`suspendTest`), and resumed (`resumeTest`).
- * - `submit`: the test ended and finished (`finishTest`: endTest, then finishTestOf).
+ * - `submit`: the test ended and finished (`finishTest`: endPart through its one part, then
+ *   finishTestOf).
  * - `beacon`: the sitting's presence beacon (`beaconTest`), measured warm at its own bar of 10 ms, on
  *   a connection that already sent one, as the browser sends one a second: from PRESENCE-LEDGER's
  *   Presence on, one put of the sitting's growing window.
@@ -28,6 +32,15 @@
  * - `drill-resume`: the suspended drill entered again (`resumeLastTest`, at the member last
  *   presented).
  * - `drill-places`: the drill's order read (`placesOf`), as an application orders its list by.
+ * - `part-cross`: the two-part test's first part's last member answered, the next the second part's
+ *   first: the move ends the first part (`PartEnd`, "Parts in turn", "Ended part never
+ *   presented").
+ * - `part-submit`: the two-part test ended through its last part and finished (`finishTest`): the
+ *   sitting's end, its last part's (`SittingEnd`), and its settle.
+ * - `sim-cross`: the move out of `parts-sim.xml`'s simultaneous first part into its second, with the
+ *   finish that closes the first part's shown members (`presentFinished`).
+ * - `part-resume`: `parts-sim.xml` resumed where its candidate left it after ending its first part
+ *   (`resumeLastTest`, at the second part's first member).
  *
  * `--only <name,…>` measures those actions alone, as a run that scopes its heavy arm does.
  *
@@ -59,6 +72,10 @@ import {
   drillTest,
   itemPathOf,
   nextOf,
+  partIds,
+  partItems,
+  partsSimTest,
+  partsTest,
   rateTest,
   stdTest,
   writeChoicePackage,
@@ -226,7 +243,51 @@ const suspend = (db: SuiteDb, child: string) =>
   accepted("suspendTest", db.workload.suspendTest.once({ facts: {}, params: sittingOf(child) }));
 
 const finish = (db: SuiteDb, child: string) =>
-  accepted("finishTest", db.workload.finishTest.once({ facts: {}, params: sittingOf(child) }));
+  accepted(
+    "finishTest",
+    db.workload.finishTest.once({ facts: {}, params: { ...sittingOf(child), part: "P" } }),
+  );
+
+/**
+ * The two-part test's last part's identifier, which its end names, and the identifier of the first.
+ */
+const [firstPart, lastPart] = partIds;
+
+/**
+ * A sitting ended through the part `part` names and finished (`finishTest`).
+ */
+const finishThrough = (db: SuiteDb, child: string, part: string) =>
+  accepted(
+    "finishTest",
+    db.workload.finishTest.once({ facts: {}, params: { ...sittingOf(child), part } }),
+  );
+
+/**
+ * A move to the member `item` names, with the finish after it (`presentFinished`), as an
+ * application moves where the move may leave a part.
+ */
+const presentAcross = (db: SuiteDb, child: string, item: string) =>
+  accepted(
+    "presentFinished",
+    db.workload.presentFinished.once({ facts: {}, params: { ...sittingOf(child), item } }),
+  );
+
+/**
+ * The two-part test's members answered in order from its first, each moving on to the next, up to
+ * the member before `upTo`.
+ */
+const answeredUpTo = (db: SuiteDb, child: string, upTo: string) =>
+  Effect.forEach(
+    choiceItems.slice(0, Math.max(0, choiceItems.indexOf(upTo))),
+    (q, k) => answer(db, child, q, k % 3 === 0 ? "A" : "C"),
+    { discard: true },
+  );
+
+const [, secondPartItems] = partItems;
+
+const [firstOfSecond = "q11"] = secondPartItems;
+
+const lastItem = choiceItems.at(-1) ?? "q20";
 
 /**
  * A sitting started at the member its sitting places first (`startFirstTest`).
@@ -318,6 +379,15 @@ const fullPath = (db: SuiteDb, child: string, n: number) =>
       yield* take(db, child, drillTest);
       yield* startFirst(db, child);
       yield* answerFirstPlaced(db, child);
+
+      return;
+    }
+
+    if (n % 8 === 5) {
+      yield* take(db, child, partsTest);
+      yield* start(db, child, firstItem);
+      yield* answeredUpTo(db, child, lastItem);
+      yield* finishThrough(db, child, lastPart);
 
       return;
     }
@@ -524,6 +594,71 @@ const program = (run: Run) =>
         barMs: actionBarMs,
         name: "drill-places",
         prepare: (child) => Effect.as(drilled(child), cold(withDb((db) => placed(db, child)))),
+      },
+      {
+        barMs: actionBarMs,
+        name: "part-cross",
+        prepare: (child) =>
+          Effect.as(
+            withDb((db) =>
+              Effect.andThen(
+                Effect.andThen(take(db, child, partsTest), start(db, child, firstItem)),
+                answeredUpTo(db, child, partItems[0].at(-1) ?? "q10"),
+              ),
+            ),
+            cold(withDb((db) => answer(db, child, partItems[0].at(-1) ?? "q10", "C"))),
+          ),
+      },
+      {
+        barMs: actionBarMs,
+        name: "part-submit",
+        prepare: (child) =>
+          Effect.as(
+            withDb((db) =>
+              Effect.andThen(
+                Effect.andThen(take(db, child, partsTest), start(db, child, firstItem)),
+                answeredUpTo(db, child, lastItem),
+              ),
+            ),
+            cold(withDb((db) => finishThrough(db, child, lastPart))),
+          ),
+      },
+      {
+        barMs: actionBarMs,
+        name: "sim-cross",
+        prepare: (child) =>
+          Effect.as(
+            withDb((db) =>
+              Effect.andThen(
+                Effect.andThen(take(db, child, partsSimTest), start(db, child, firstItem)),
+                Effect.andThen(
+                  save(db, child, firstItem, "C"),
+                  Effect.andThen(present(db, child, secondItem), save(db, child, secondItem, "A")),
+                ),
+              ),
+            ),
+            cold(withDb((db) => presentAcross(db, child, firstOfSecond))),
+          ),
+      },
+      {
+        barMs: actionBarMs,
+        name: "part-resume",
+        prepare: (child) =>
+          Effect.as(
+            withDb((db) =>
+              Effect.andThen(
+                Effect.andThen(take(db, child, partsSimTest), start(db, child, firstItem)),
+                Effect.andThen(
+                  Effect.andThen(
+                    save(db, child, firstItem, "C"),
+                    finishThrough(db, child, firstPart),
+                  ),
+                  suspend(db, child),
+                ),
+              ),
+            ),
+            cold(withDb((db) => resumeLast(db, child))),
+          ),
       },
       {
         barMs: actionBarMs,
