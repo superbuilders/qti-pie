@@ -78,6 +78,11 @@
  * these; a host may add its own), is the item's defect: `getInstance` throws, naming it, and the
  * frame host says the PCI cannot run.
  *
+ * They are the properties its entry in `#plate/alpha/pci-modules.ts` records
+ * (`countPlacements.properties`), which this script cannot import, so its reader holds the same
+ * names, and its suite holds the module to the record: a property outside it is refused naming it
+ * and every name the module reads.
+ *
  * @module
  * @see https://www.imsglobal.org/spec/qti/v3p0/impl
  */
@@ -316,14 +321,24 @@ define(["qtiCustomInteractionContext"], (context) => {
     | { readonly kind: "zone"; readonly zone: Zone };
 
   /**
+   * The item's configuration of the PCI refused: a property, the markup or the bound response is
+   * none the tray reads. `getInstance` throwing is the PCI contract's one failure: the frame host
+   * reports the PCI `failed`.
+   */
+  class CountPlacementsRefusedError extends Error {
+    override readonly name = "CountPlacementsRefusedError";
+  }
+
+  /**
    * Fail the instance: the item's configuration is malformed. The frame host reports the error as
    * the reason the PCI cannot run.
    *
    * @param reason One sentence naming what is wrong.
    * @returns Never.
+   * @throws {CountPlacementsRefusedError} Always.
    */
   const refuse = (reason: string): never => {
-    throw new Error(`count-placements: ${reason}`);
+    throw new CountPlacementsRefusedError(`count-placements: ${reason}`);
   };
 
   /**
@@ -352,8 +367,29 @@ define(["qtiCustomInteractionContext"], (context) => {
   const qtiOwn: ReadonlySet<string> = new Set(["catalogIdref", "qtiSuppressTts"]);
 
   /**
-   * Read the properties: refuse any that neither {@link parsers} nor {@link qtiOwn} names, then read
-   * each one {@link parsers} names, each required.
+   * Write a property's dataset name as the attribute an item writes, `supply` as `data-supply`.
+   *
+   * @param name The dataset name.
+   * @returns The attribute's name.
+   */
+  const attributeOf = (name: string): string =>
+    `data-${name.replaceAll(/[A-Z]/gu, (letter) => `-${letter.toLowerCase()}`)}`;
+
+  /**
+   * List attributes as a sentence writes them: `a`, `a and b`, `a, b and c`.
+   *
+   * @param names The attributes.
+   * @returns The list.
+   */
+  const listOf = (names: readonly string[]): string =>
+    names.length < 2
+      ? names.join("")
+      : `${names.slice(0, -1).join(", ")} and ${names.slice(-1).join("")}`;
+
+  /**
+   * Read the properties: refuse any that neither {@link parsers} nor {@link qtiOwn} names, naming
+   * them and every one {@link parsers} names, then read each one {@link parsers} names, each
+   * required.
    *
    * @param properties The element's `data-*` attributes, by dataset name.
    * @returns Each property's reading, by its name.
@@ -365,7 +401,7 @@ define(["qtiCustomInteractionContext"], (context) => {
 
     if (unknown.length > 0) {
       refuse(
-        `the properties ${unknown.map((name) => `data-${name.replaceAll(/[A-Z]/gu, (letter) => `-${letter.toLowerCase()}`)}`).join(", ")} are not this module's.`,
+        `the properties ${unknown.map(attributeOf).join(", ")} are not this module's; it reads ${listOf(Object.keys(parsers).map(attributeOf))} alone.`,
       );
     }
 

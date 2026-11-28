@@ -69,16 +69,21 @@
  * `data-supply-flats`, present exactly when flats are offered, a whole number from 1 to 9, each
  * written in decimal digits without a sign or a leading zero. The two `data-*` attributes the QTI
  * 3.0.1 ASI schema declares on the element, `data-catalog-idref` and `data-qti-suppress-tts`, are
- * the delivery system's, passed over. Any other property, or a count that is no such number, is no
- * interaction.
+ * the delivery system's, passed over. Any other property, a required one left out, or a count that
+ * is no such number refuses the item: `getInstance` throws, naming it, and the frame host reports
+ * the PCI failed.
+ *
+ * They are the properties its entry in `#plate/alpha/pci-modules.ts` records
+ * (`buildWithBlocks.properties`), which this script cannot import, so its reader holds the same
+ * names, and its suite holds the module to the record: a property outside it is refused naming it
+ * and every name the module reads.
  *
  * The PCI is bound to the response its host holds (`boundTo`), or to `state` when a host gives one:
  * both are the response's own JSON, so a child who comes back finds as many pieces of each kind on
  * the mat as they left there, in its first slots (the count is the response; where a piece lay is
- * not). Properties outside that contract, or a bound value the PCI could not have posted (one past
- * the supply, or every count zero, which it posts as NULL), are no interaction: `getInstance`
- * returns none, the frame host reports the PCI failed, and a broken item is seen, never shown
- * wrong.
+ * not). A bound value the PCI could not have posted (one past the supply, or every count zero,
+ * which it posts as NULL) is no interaction: `getInstance` returns none, the frame host reports
+ * the PCI failed, and a broken item is seen, never shown wrong.
  *
  * **Why a script.** This file is the module file with types (`#plate/alpha/pci-modules.ts` says
  * why): it runs in the PCI's sandboxed frame, which loads none of plate's modules or styles, so it
@@ -344,33 +349,90 @@ define(["qtiCustomInteractionContext"], (context) => {
   };
 
   /**
+   * The item's properties refused: one is neither a kind's nor QTI's own, a kind every supply
+   * offers is left out, or a count is no such number. `getInstance` throwing is the PCI contract's
+   * one failure: the frame host reports the PCI `failed`.
+   */
+  class BuildWithBlocksRefusedError extends Error {
+    override readonly name = "BuildWithBlocksRefusedError";
+  }
+
+  /**
+   * Refuse the item's properties: the frame host reports the error as the reason the PCI cannot
+   * run.
+   *
+   * @param reason One sentence naming what is wrong.
+   * @returns Never.
+   * @throws {BuildWithBlocksRefusedError} Always.
+   */
+  const refuse = (reason: string): never => {
+    throw new BuildWithBlocksRefusedError(`build-with-blocks: ${reason}`);
+  };
+
+  /**
+   * Write a property's dataset name as the attribute an item writes, `supplyRods` as
+   * `data-supply-rods`.
+   *
+   * @param name The dataset name.
+   * @returns The attribute's name.
+   */
+  const attributeOf = (name: string): string =>
+    `data-${Array.from(name, (character) =>
+      character >= "A" && character <= "Z" ? `-${character.toLowerCase()}` : character,
+    ).join("")}`;
+
+  /**
+   * List attributes as a sentence writes them: `a`, `a and b`, `a, b and c`.
+   *
+   * @param attributes The attributes.
+   * @returns The list.
+   */
+  const listOf = (attributes: readonly string[]): string =>
+    attributes.length < 2
+      ? attributes.join("")
+      : `${attributes.slice(0, -1).join(", ")} and ${attributes.slice(-1).join("")}`;
+
+  /**
    * Read the item's supply from its properties, by the name HTML's `dataset` gives each `data-*`
    * attribute: `supplyRods` and `supplyCubes`, each required, from 1 to 19, and `supplyFlats` when
    * flats are offered, from 1 to 9, each in decimal digits without a sign or a leading zero, and no
    * property beside them but QTI's own.
    *
    * @param properties The element's `data-*` attributes, by dataset name.
-   * @returns Each kind the properties offer with its count, in place order; none when a property is
-   *   neither a kind's nor QTI's own, when a required kind is missing, or when a count is no such
-   *   number.
+   * @returns Each kind the properties offer with its count, in place order.
+   * @throws {BuildWithBlocksRefusedError} When a property is neither a kind's nor QTI's own, when a required kind is
+   *   missing, or when a count is no such number, naming it.
    */
-  const supplyOf = (
-    properties: Readonly<Record<string, string>>,
-  ): ReadonlyMap<Kind, number> | undefined => {
-    const given = Object.keys(properties).filter((name) => !qtiOwn.has(name));
-    const supply = new Map(
+  const supplyOf = (properties: Readonly<Record<string, string>>): ReadonlyMap<Kind, number> => {
+    const reads = kinds.map((kind) => supplied[kind].name);
+    const stray = Object.keys(properties).filter(
+      (name) => !reads.includes(name) && !qtiOwn.has(name),
+    );
+
+    if (stray.length > 0) {
+      refuse(
+        `the properties ${stray.map(attributeOf).join(", ")} are not this module's; it reads ${listOf(reads.map(attributeOf))} alone.`,
+      );
+    }
+
+    return new Map(
       kinds.flatMap((kind) => {
-        const { most, name } = supplied[kind];
+        const { most, name, required } = supplied[kind];
         const written = properties[name];
 
-        return written !== undefined && /^[1-9]\d?$/u.test(written) && Number(written) <= most
+        if (written === undefined) {
+          return required
+            ? refuse(`${attributeOf(name)} is absent; every supply offers ${kind}.`)
+            : [];
+        }
+
+        return /^[1-9]\d?$/u.test(written) && Number(written) <= most
           ? [[kind, Number(written)] as const]
-          : [];
+          : refuse(
+              `${attributeOf(name)} is "${written}", not a whole number from 1 to ${String(most)} without a sign or a leading zero.`,
+            );
       }),
     );
-    const complete = kinds.every((kind) => supply.has(kind) || !supplied[kind].required);
-
-    return complete && supply.size === given.length ? supply : undefined;
   };
 
   /**
@@ -435,7 +497,8 @@ define(["qtiCustomInteractionContext"], (context) => {
    * @param dom The element the PCI is handed.
    * @param configuration Its configuration.
    * @param state The state the host gives, if any.
-   * @returns The PCI object; none when the supply or the bound response does not decode.
+   * @returns The PCI object; none when the bound response does not decode.
+   * @throws {BuildWithBlocksRefusedError} When the supply does not decode, naming why.
    */
   const instanceOf = (
     dom: HTMLElement,
@@ -443,12 +506,12 @@ define(["qtiCustomInteractionContext"], (context) => {
     state: unknown,
   ): Interaction | undefined => {
     const supply = supplyOf(configuration.properties);
-    const placed =
-      supply === undefined
-        ? undefined
-        : placedOf(state ?? configuration.boundTo[configuration.responseIdentifier], supply);
+    const placed = placedOf(
+      state ?? configuration.boundTo[configuration.responseIdentifier],
+      supply,
+    );
 
-    if (supply === undefined || placed === undefined) {
+    if (placed === undefined) {
       return undefined;
     }
 

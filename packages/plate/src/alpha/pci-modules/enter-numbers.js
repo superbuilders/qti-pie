@@ -62,6 +62,11 @@
  * schema declares on the element (`data-catalog-idref`, `data-qti-suppress-tts`) and refuses any
  * other, and one absent, malformed or out of range, when the PCI is made.
  *
+ * They are the properties its entry in `#plate/alpha/pci-modules.ts` records
+ * (`enterNumbers.properties`), which this script cannot import, so its reader holds the same names,
+ * and its suite holds the module to the record: a property outside it is refused naming it and
+ * every name the module reads.
+ *
  * **Markup.** One or more `p` elements and nothing else; each holds text, `math` elements (the
  * MathML of a fraction in the line, drawn by the browser) and the entry's marks, each an empty
  * `span` whose only attribute is `class="alpha-entry"`. A `whole` entry has two to four marks, any
@@ -332,6 +337,17 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
     ).join("")}`;
 
   /**
+   * List attributes as a sentence writes them: `a`, `a and b`, `a, b and c`.
+   *
+   * @param names The attributes.
+   * @returns The list.
+   */
+  const listOf = (names                   )         =>
+    names.length < 2
+      ? names.join("")
+      : `${names.slice(0, -1).join(", ")} and ${names.slice(-1).join("")}`;
+
+  /**
    * Read the entry's kind, and refuse a property the PCI does not read.
    *
    * @param properties The PCI's properties.
@@ -343,7 +359,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
 
     if (other !== undefined) {
       return refuse(
-        `its property ${attributeOf(other)} is none the PCI reads; remove it, or correct its name.`,
+        `its property ${attributeOf(other)} is none the PCI reads: it reads ${listOf([...reads].map(attributeOf))} alone; remove it, or correct its name.`,
       );
     }
 

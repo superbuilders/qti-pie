@@ -93,6 +93,11 @@
  *   change a submitted answer. In a tray interacting, as every rule starts one, every part a child
  *   could press is a tab stop, and in any status no other HTML, SVG or MathML element the frame
  *   draws has a tabIndex of 0 or more.
+ * - CT18, the property contract: on every property set the module's record in
+ *   `@qti-pie/plate/alpha/pci-modules` (`countPlacements.properties`) admits, the tray runs; a
+ *   property outside the record is refused naming it and every name the record holds; and a
+ *   property left out is refused naming it; and a value just outside its property's grammar is
+ *   refused (`#specimen/alpha/pci-contract.ts`).
  *
  * Every item is opened by plate's admission, its module resolved to its package's file with no
  * notice, and its frame's module registers exactly the identifier the item writes, so plate's
@@ -126,11 +131,13 @@
 import { availableParallelism } from "node:os";
 import { assert, layer } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
-import { requiredInSpace } from "@bjornpagen/testing/features";
+import { noCoverage, requiredInSpace } from "@bjornpagen/testing/features";
 import { element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Context, Duration, Effect, Exit, Layer, Option } from "effect";
+import { countPlacements } from "@qti-pie/plate/alpha/pci-modules";
 import { counterTrays, numberWords } from "#specimen/alpha/counter-tray.ts";
+import { caseName, contractOf, judge } from "#specimen/alpha/pci-contract.ts";
 import type {
   Bound,
   Box,
@@ -218,6 +225,11 @@ const integer = (count: number): Bound => ({ base: { integer: count } });
  * Appendix C's NULL single value: a tray bound to no response, and the response of an empty mat.
  */
 const empty: Bound = { base: null };
+
+/**
+ * The module's property contract, drawn from its record, which ties no property to another.
+ */
+const propertyContract = contractOf(countPlacements, () => true);
 
 /**
  * The response the page holds for a count of counters on the mat: the integer, NULL for none.
@@ -2237,5 +2249,53 @@ layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (i
         );
       }),
     ruleHang,
+  );
+
+  it.effect(
+    `CT18: the module holds to its record of properties: every set it admits runs, and a stray or a missing property is refused naming it, ${String(propertyContract.count)} cases`,
+    (ctx) =>
+      Effect.gen(function* contracted() {
+        const trays = yield* TraysService;
+        const openMat = yield* playing(trays, "open-mat", trays.module);
+
+        assert.deepStrictEqual(
+          propertyContract.unwritten,
+          [],
+          "every value of the record is one a set writes",
+        );
+
+        return yield* searched(
+          ctx,
+          exhaust(
+            {
+              box: "property sets covering, in each form, each value the record writes (each enumeration value, each integer's two least and two greatest, each text at its least and its most length, each group left out and written whole), each property outside the record beside one of them, each set less a property its form or a group it writes always holds or with one of another form's, and each set writing one property just outside its grammar (below its least, above its most, a leading zero, no enumeration value, a padded text)",
+              caseHang: Duration.minutes(5),
+              coverage: noCoverage,
+              generator: propertyContract.cases,
+              literal: caseName,
+              oracle: {
+                kind: "specification",
+                name: "plate's record of the module's properties (countPlacements.properties)",
+              },
+              suite: "alpha/counter-tray-contract",
+            },
+            (contractCase) =>
+              Effect.scoped(
+                Effect.gen(function* refusedOrRun() {
+                  const started = yield* Effect.orDie(
+                    trays.start({ ...openMat.hosted, properties: contractCase.properties }, empty),
+                  );
+
+                  judge(
+                    countPlacements,
+                    contractCase,
+                    started.kind === "running" ? "ready" : "failed",
+                    started.kind === "failed" ? started.thrown : [],
+                  );
+                }),
+              ),
+          ),
+        );
+      }),
   );
 });

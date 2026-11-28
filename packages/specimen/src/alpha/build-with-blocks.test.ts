@@ -59,7 +59,7 @@
  *   `data-supply-flats` (1 to 9) are the module's only properties, and the two the QTI schema
  *   declares on the element (`data-catalog-idref`, `data-qti-suppress-tts`) are passed over; any
  *   other property, a required one missing, or a count out of its range or written another way is
- *   no interaction, and the frame fails rather than draw a supply it was not given.
+ *   refused, and the frame fails rather than draw a supply it was not given.
  * - B12, one press at a time: a finger that drags a piece while a mouse drag is open ends the mouse's
  *   drag, so one copy follows one pointer and one piece is lifted; the finger's piece goes onto the
  *   mat, and the mouse's release moves nothing.
@@ -73,14 +73,23 @@
  *   let go at the left edge, at its left, never sent back across the area; a piece dragged along
  *   its own mat stays on it and relays nothing; and every piece let go at the tray's edges and
  *   corners goes back to the tray.
+ * - B15, the property contract: on every property set the module's record in
+ *   `@qti-pie/plate/alpha/pci-modules` (`buildWithBlocks.properties`) admits, the PCI runs; a
+ *   property outside the record is refused naming it and every name the record holds; a property
+ *   every supply writes left out is refused naming it; and a value just outside its property's
+ *   grammar is refused (`#specimen/alpha/pci-contract.ts`).
  *
  * @module
  */
 import { assert, layer } from "@effect/vitest";
+import { noCoverage } from "@bjornpagen/testing/features";
+import { exhaust } from "@bjornpagen/testing/explore";
+import { searched } from "@bjornpagen/testing/vitest";
 import { Context, Effect, Layer, Option } from "effect";
 import { buildWithBlocks } from "@qti-pie/plate/alpha/pci-modules";
 import { anchoredAt } from "#specimen/alpha/delivered.ts";
 import type { Anchor } from "#specimen/alpha/delivered.ts";
+import { caseName, contractOf, judge } from "#specimen/alpha/pci-contract.ts";
 import {
   blocksHosted,
   blocksItems,
@@ -368,6 +377,18 @@ const heldTo = (supply: Counts, counts: Counts): Counts =>
   );
 
 /**
+ * The module's property contract, drawn from its record, which ties no property to another.
+ */
+const propertyContract = contractOf(buildWithBlocks, () => true);
+
+/**
+ * How much work one case of a search may do before the testing library stops it as hung, judged by
+ * its work, never the live clock: its process tree's CPU, and a whole window of wall time over
+ * which that CPU must move (`caseHang`).
+ */
+const caseHang = "5 minutes";
+
+/**
  * Give a box's corner, as a key two boxes at the same place share.
  *
  * @param box The box.
@@ -410,6 +431,57 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
               `${id}'s supply admits ${JSON.stringify(builds)}`,
             );
           }
+        }),
+    );
+
+    it.effect(
+      `B15: the module holds to its record of properties: every set it admits runs, and a stray or a missing property is refused naming it, ${String(propertyContract.count)} cases`,
+      (ctx) =>
+        Effect.gen(function* contracted() {
+          const open = yield* Pages;
+          const hosted = yield* Effect.orDie(
+            blocksHosted(blocksItems[0] ?? assert.fail("no fixture item")),
+          );
+
+          assert.deepStrictEqual(
+            propertyContract.unwritten,
+            [],
+            "every value of the record is one a set writes",
+          );
+
+          return yield* searched(
+            ctx,
+            exhaust(
+              {
+                box: "property sets covering, in each form, each value the record writes (each enumeration value, each integer's two least and two greatest, each text at its least and its most length, each group left out and written whole), each property outside the record beside one of them, each set less a property its form or a group it writes always holds or with one of another form's, and each set writing one property just outside its grammar (below its least, above its most, a leading zero, no enumeration value, a padded text)",
+                caseHang,
+                coverage: noCoverage,
+                generator: propertyContract.cases,
+                literal: caseName,
+                oracle: {
+                  kind: "specification",
+                  name: "plate's record of the module's properties (buildWithBlocks.properties)",
+                },
+                suite: "alpha/build-with-blocks-contract",
+              },
+              (contractCase) =>
+                Effect.scoped(
+                  Effect.gen(function* refusedOrRun() {
+                    const frame = yield* open(
+                      { ...hosted, properties: contractCase.properties },
+                      { list: null },
+                    );
+
+                    judge(
+                      buildWithBlocks,
+                      contractCase,
+                      frame.started,
+                      yield* Effect.orDie(frame.thrown),
+                    );
+                  }),
+                ),
+            ),
+          );
         }),
     );
 
