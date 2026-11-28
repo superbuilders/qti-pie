@@ -44,7 +44,8 @@ import type { Accepted, Configuration } from "@qti-pie/plate";
 import { admitted } from "@qti-pie/plate/test/admitted";
 import { Item, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
-import { heldOf, Responses } from "@qti-pie/plate/ui/client";
+import { heldOf } from "@qti-pie/plate/ui/client";
+import { answeringServed } from "#specimen/ui/answering.tsx";
 import { clientExports } from "#specimen/ui/clients.ts";
 import { factsOf, islandsIn } from "#specimen/ui/rendered.ts";
 
@@ -154,11 +155,6 @@ const opened: Effect.Effect<{
 }).pipe(Effect.orDie);
 
 /**
- * Keep no change: the `onChange` a server render's `<Responses>` is given, which it never calls.
- */
-const keepNothing = (): void => {};
-
-/**
  * Render the item and parse its page.
  *
  * @param mode The mode.
@@ -183,11 +179,7 @@ const page = (mode: "answering" | "review", supports: Option.Option<Supports>) =
     const item = createElement(Item, { ...props, renderers: standardRenderers });
     const html = renderToStaticMarkup(
       mode === "answering"
-        ? createElement(Responses, {
-            children: item,
-            onChange: keepNothing,
-            value: heldOf(startingResponses(accepted, props)),
-          })
+        ? answeringServed(item, heldOf(startingResponses(accepted, props)))
         : item,
     );
     const { document } = parseHTML(`<!doctype html><html><body>${html}</body></html>`);

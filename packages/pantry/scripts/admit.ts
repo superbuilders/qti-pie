@@ -508,7 +508,7 @@ const writeCommand = Command.make(
       compareText(left.digest, right.digest),
     );
     const judged = packages.filter(({ scopes }) => scopes.includes("suite")).length;
-    const module = `/**
+    const moduleText = `/**
  * Each document the database admitted, by the SHA-256 of its bytes in lowercase hex, with its open
  * marks: each attribute only a wildcard admits, as the database holds it (\`OpenAttribute\`), at
  * the 0-based pre-order index of its element among the document's elements, the root 0, with its
@@ -592,7 +592,7 @@ ${admitted.map(({ digest, marks: held }) => `  ["${digest}", ${JSON.stringify(he
     const home = yield* Config.String("HOME").pipe(Config.withDefault(homedir()));
     const cache = path.join(home, ".cache/qti-pie/admitted", commit);
 
-    yield* fs.writeFileString(target, module);
+    yield* fs.writeFileString(target, moduleText);
     yield* fs.makeDirectory(cache, { recursive: true });
     yield* Effect.forEach(
       dumps.flatMap(({ file, lines }) => [
