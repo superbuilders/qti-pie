@@ -32,7 +32,7 @@ import {
  * @returns Where the builder begins and where the next export does.
  */
 const exportOf = (text: string, name: string): readonly [number, number] => {
-  const from = indexOf(text, `export const ${name} = `);
+  const from = indexOf(text, `export const ${name} = `, 0);
   const next = text.indexOf("\nexport const ", from + 1);
 
   return [from, next === -1 ? text.length : next];
@@ -48,7 +48,7 @@ const exportOf = (text: string, name: string): readonly [number, number] => {
  */
 const withDefaultedRuns = (builder: string): string => {
   const head = "  const runsOf = ";
-  const runsFrom = indexOf(builder, head);
+  const runsFrom = indexOf(builder, head, 0);
   const runs = readerOf(builder, head);
   const [rule] = arrows(runs);
   must(rule !== undefined && arrows(runs).length === 1, "runsOf's one rule");
