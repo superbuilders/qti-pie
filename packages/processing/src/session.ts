@@ -17,6 +17,7 @@
  * @module
  */
 import { creditOf, marksOf } from "#processing/credit.ts";
+import { markingOf } from "#processing/marking.ts";
 import type { Credit, Mark } from "#processing/credit.ts";
 import { runProcessing, runTemplateProcessing } from "#processing/engine.ts";
 import type { Variables } from "#processing/engine.ts";
@@ -350,6 +351,7 @@ export const attemptWith = <K extends ExpressionKind>(
 
   const outcomes = new Map<string, Value>();
   const marks = new Map<string, readonly Mark[]>();
+  const marking = markingOf(attempt.item);
   for (const declaration of attempt.item.declarations.values()) {
     const value = ran.variables.values.get(declaration.identifier) ?? nullOf(declaration.type);
     if (declaration.role === "outcome") {
@@ -360,7 +362,7 @@ export const attemptWith = <K extends ExpressionKind>(
         marksOf(
           value,
           attempt.take.correct.get(declaration.identifier) ?? declaration.correct,
-          declaration.areaMapping,
+          marking.get(declaration.identifier) ?? { kind: "none" },
         ),
       );
     }

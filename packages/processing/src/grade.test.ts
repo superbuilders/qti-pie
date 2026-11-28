@@ -210,7 +210,7 @@ const counting = (adaptive: boolean): CompiledItem =>
   ]);
 
 describe("response processing", () => {
-  it("runs rules in order: a condition's first true branch, a lookup's first entry at most its value (§5.72), credit and marks against the correct response (D5)", () => {
+  it("runs rules in order: a condition's first true branch, a lookup's first entry at most its value (§5.72), credit against SCORE's maximum, and no marks where the rules read the response itself, never against its correct response (D5, G60)", () => {
     const item = itemOf(false, [scoring]);
 
     const right = answer(item, single("boolean", true), fresh(noTake));
@@ -222,9 +222,7 @@ describe("response processing", () => {
     assert.deepStrictEqual(right.result.outcomes.get("GRADE"), textValue("identifier", "A"));
     assert.deepStrictEqual(right.result.outcomes.get("COUNT"), single("integer", 0n));
     assert.deepStrictEqual(right.result.credit, { earned: 2, kind: "full", maximum: 2 });
-    assert.deepStrictEqual(right.result.marks.get("RESPONSE"), [
-      { copies: 1, mark: "right", place: 0, value: single("boolean", true) },
-    ]);
+    assert.deepStrictEqual(right.result.marks.get("RESPONSE"), []);
     assert.strictEqual(right.result.numAttempts, 1n);
     assert.deepStrictEqual(right.result.completionStatus, textValue("identifier", "unknown"));
 
@@ -235,10 +233,7 @@ describe("response processing", () => {
 
     assert.deepStrictEqual(wrong.result.outcomes.get("GRADE"), textValue("identifier", "C"));
     assert.deepStrictEqual(wrong.result.credit, { earned: 0.5, kind: "partial", maximum: 2 });
-    assert.deepStrictEqual(wrong.result.marks.get("RESPONSE"), [
-      { copies: 1, mark: "wrong", place: 0, value: single("boolean", false) },
-      { copies: 1, mark: "missed", place: 0, value: single("boolean", true) },
-    ]);
+    assert.deepStrictEqual(wrong.result.marks.get("RESPONSE"), []);
   });
 
   it("proves what it graded: the item's program, the save's instant and its values' digest, the read's instant (G5 §4)", () => {

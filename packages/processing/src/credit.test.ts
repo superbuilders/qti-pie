@@ -97,7 +97,7 @@ describe("marks by area (Decision 6)", () => {
       at(99n, 99n),
     ]);
     const correct = container("multiple", "point", [at(6n, 6n), at(45n, 5n), at(41n, 1n)]);
-    assert.deepStrictEqual(marksOf(given, correct, mapping), [
+    assert.deepStrictEqual(marksOf(given, correct, { kind: "area", mapping }), [
       { copies: 1, mark: "right", place: 0, value: single("point", at(1n, 1n)) },
       { copies: 1, mark: "wrong", place: 0, value: single("point", at(5n, 5n)) },
       { copies: 1, mark: "wrong", place: 0, value: single("point", at(25n, 5n)) },
@@ -109,7 +109,10 @@ describe("marks by area (Decision 6)", () => {
   it("marks an unanswered point response by area too: each area mapped above 0 missed", () => {
     const correct = container("multiple", "point", [at(6n, 6n), at(45n, 5n)]);
     assert.deepStrictEqual(
-      marksOf(nullOf({ base: "point", cardinality: "multiple" }), correct, mapping),
+      marksOf(nullOf({ base: "point", cardinality: "multiple" }), correct, {
+        kind: "area",
+        mapping,
+      }),
       [
         { copies: 1, mark: "missed", place: 0, value: single("point", at(6n, 6n)) },
         { copies: 1, mark: "missed", place: 0, value: single("point", at(45n, 5n)) },

@@ -7,19 +7,23 @@
  *   at the maximum, partial between, what it earned the score itself. A score outside [0, maximum]
  *   is no credit: the item declares it never reaches one, so it is a failure of the content, and
  *   nothing clamps it (QTI never clamps SCORE, §2.2.2.3).
- * - **Marks**: each value a response gives `right` where the correct response holds it and no given
- *   copy before it took that copy, else `wrong`; each copy of the correct response no given value
- *   took `missed`. A single is a multiple of at most one value; an ordered value is marked place by
- *   place; values are the same as `qti-match` compares them. A point response with an area mapping
- *   is marked by area (Decision 6): a point in an area mapped above 0 that no point before it
- *   (least first by x, then y) reached is right, every other point wrong, and each such area no
- *   point reached is missed at its least correct point. A record, and a response with no correct
- *   response, has no marks but by area.
+ * - **Marks**: by the reading the item's own processing credits a response by
+ *   (`#processing/marking.ts`, METIS-CARRY's G60), so a mark comes from the evaluation the credit
+ *   comes from. Matched against its correct response: each value `right` where the correct response
+ *   holds it and no given copy before it took that copy, else `wrong`; each copy of the correct
+ *   response no given value took `missed`; a single is a multiple of at most one value; an ordered
+ *   value is marked place by place; values are the same as `qti-match` compares them. Mapped: each
+ *   distinct value `right` where its mapped value is above 0, every other value `wrong`, none
+ *   missed. By area (Decision 6): a point in an area mapped above 0 that no point before it (least
+ *   first by x, then y) reached is right, every other point wrong, and each such area no point
+ *   reached is missed at its least correct point. Read any other way, or a record: no marks.
  *
  * @module
  */
 import { inside } from "#processing/area.ts";
-import type { AreaMapping } from "#processing/ir.ts";
+import type { AreaMapping, Mapping } from "#processing/ir.ts";
+import type { MarkReading } from "#processing/marking.ts";
+import { mappedResponseOf } from "#processing/operators/mapping.ts";
 import { single, singleKey, singlesOf } from "#processing/value.ts";
 import type { Point, Single, Value } from "#processing/value.ts";
 
@@ -261,41 +265,64 @@ const areaMarks = (given: Value, correct: Value, mapping: AreaMapping): readonly
 };
 
 /**
- * Whether a response is a point response: its value, or the NULL of its type, of base type point.
+ * The marks of a response its mapping credits: each distinct value right where its mapped value is
+ * above 0, so it adds to the credit, and every other value, a repeat among them, wrong. A mapping
+ * names no one answer, so nothing is missed.
  *
  * @param given - The response's value.
- * @returns Whether it is.
+ * @param mapping - The response's mapping.
+ * @returns The marks.
  */
-const isPointResponse = (given: Value): boolean => {
-  if (given.kind === "null") {
-    return given.type.cardinality !== "record" && given.type.base === "point";
+const mappedMarks = (given: Value, mapping: Mapping): readonly Mark[] => {
+  const seen = new Set<string>();
+  const made = marking({ count: 0 });
+  for (const { member, place } of membersOf(given)) {
+    const key = singleKey(member);
+    const credited = mappedResponseOf(mapping, member);
+    const first = key === undefined || !seen.has(key);
+    if (key !== undefined) {
+      seen.add(key);
+    }
+
+    const right =
+      first && credited.kind === "single" && credited.base === "float" && credited.value > 0;
+    addMark(made, { mark: right ? "right" : "wrong", place, value: member });
   }
 
-  return given.kind !== "record" && given.base === "point";
+  return made.marks;
 };
 
 /**
- * The marks of one response: by area where it is a point response with an area mapping (Decision
- * 6), else by `qti-match`'s reading against its correct response; none for a record or where it has
- * no correct response.
+ * The marks of one response, by the reading its item's processing credits it by
+ * (`#processing/marking.ts`): by area against its area mapping (Decision 6), by its mapping, by
+ * `qti-match`'s reading against its correct response, or none; none for a record.
  *
  * @param given - The response's value.
  * @param correct - The correct response in force.
- * @param areaMapping - The response's area mapping, if it declares one.
+ * @param reading - How the item's processing credits the response.
  * @returns The marks.
  */
-export const marksOf = (
-  given: Value,
-  correct: Value,
-  areaMapping: AreaMapping | undefined,
-): readonly Mark[] => {
-  if (areaMapping !== undefined && isPointResponse(given)) {
-    return areaMarks(given, correct, areaMapping);
+export const marksOf = (given: Value, correct: Value, reading: MarkReading): readonly Mark[] => {
+  if (given.kind === "record") {
+    return [];
   }
 
-  return correct.kind === "null" || correct.kind === "record" || given.kind === "record"
-    ? []
-    : bagMarks(given, correct, { count: 0 });
+  switch (reading.kind) {
+    case "area": {
+      return areaMarks(given, correct, reading.mapping);
+    }
+    case "mapped": {
+      return mappedMarks(given, reading.mapping);
+    }
+    case "matched": {
+      return correct.kind === "null" || correct.kind === "record"
+        ? []
+        : bagMarks(given, correct, { count: 0 });
+    }
+    case "none": {
+      return [];
+    }
+  }
 };
 
 /**
