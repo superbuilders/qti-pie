@@ -5396,7 +5396,7 @@ const ran = (script: string, hash: string, styled: boolean): Run => {
               dispatch(on, "error", {
                 colno: 1,
                 currentTarget: sandbox,
-                filename: "module.js",
+                filename: "https://frame.example/module.js",
                 lineno: 1,
                 message: `Uncaught ${String(thrown)}`,
                 target: sandbox,
@@ -6487,9 +6487,9 @@ const missingEntry = async (run: Run): Promise<void> => {
 
 /**
  * Drive a run in which a route's primary throws an error the browser masks as it runs, and its
- * fallback one unmasked; then, with no script running, one throws masked and one unmasked, an
- * anonymous `define` names no module, and a promise is rejected, with no error, before the PCI
- * runs.
+ * fallback one unmasked; then, with no script running, one throws masked and one unmasked, a script
+ * dispatches an `error` of its own that names no file, an anonymous `define` names no module, and a
+ * promise is rejected, with no error, before the PCI runs.
  *
  * @param run The run.
  * @returns Once driven.
@@ -6502,7 +6502,7 @@ const thrownEarly = async (run: Run): Promise<void> => {
   );
   await setImmediate();
   run.ranAs(
-    'fire("error", { colno: 7, currentTarget: window, filename: "modules/fallback.js", lineno: 3, message: "thrown while loading", target: window });',
+    'fire("error", { colno: 7, currentTarget: window, filename: "https://frame.example/modules/fallback.js", lineno: 3, message: "thrown while loading", target: window });',
     lastScript(run),
   );
   await setImmediate();
@@ -6516,6 +6516,7 @@ const thrownEarly = async (run: Run): Promise<void> => {
     "error",
     atWindow(run, { colno: 5, filename: thrower, lineno: 9, message: "thrown in a timer" }),
   );
+  dispatch(run.on, "error", atWindow(run, {}));
   run.evaluate("define(function () {});");
   dispatch(run.on, "unhandledrejection", atWindow(run, { reason: "no error" }));
 };
@@ -6987,8 +6988,8 @@ describe("the frame's boot, run", () => {
       'a wait run out: booted, failed {"cause":"undefined-module","module":"a","url":"modules/fallback.js","primary":{"cause":"timeout","module":"a","url":"modules/a.js","waitSeconds":5}}',
       'a missing dependency: booted, failed {"cause":"dependency","from":"a","module":"missing"}',
       'a missing entry: booted, failed {"cause":"undefined-entry","module":"x"}',
-      'errors before the PCI runs: booted, failed {"cause":"threw","column":7,"line":3,"message":"thrown while loading","url":"modules/fallback.js","module":"a","primary":{"cause":"masked","module":"a","url":"modules/a.js"}}, failed {"cause":"masked"}, failed {"cause":"threw","column":5,"line":9,"message":"thrown in a timer","url":"https://frame.example/modules/thrower.js"}, failed {"cause":"anonymous-define"}, failed {"cause":"rejected"}',
-      'a factory that throws: booted, failed {"cause":"threw","column":1,"line":1,"message":"Uncaught Error: thrown in its factory","url":"module.js"}',
+      'errors before the PCI runs: booted, failed {"cause":"threw","column":7,"line":3,"message":"thrown while loading","url":"https://frame.example/modules/fallback.js","module":"a","primary":{"cause":"masked","module":"a","url":"modules/a.js"}}, failed {"cause":"masked"}, failed {"cause":"threw","column":5,"line":9,"message":"thrown in a timer","url":"https://frame.example/modules/thrower.js"}, failed {"cause":"masked"}, failed {"cause":"anonymous-define"}, failed {"cause":"rejected"}',
+      'a factory that throws: booted, failed {"cause":"threw","column":1,"line":1,"message":"Uncaught Error: thrown in its factory","url":"https://frame.example/module.js"}',
       "a require's throw caught: booted, registered",
       'a stale load: booted, failed {"cause":"stale","digest":"another"}, failed {"cause":"stale"}',
       'no interaction: booted, registered, failed {"cause":"no-instance","typeIdentifier":"urn:qti-pie:test:none"}',
