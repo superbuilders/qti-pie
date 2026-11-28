@@ -20,6 +20,7 @@
  * @see {@link https://www.rfc-editor.org/rfc/rfc3986#section-5.2 | RFC 3986, §5.2}
  */
 import { regex } from "arkregex";
+import { Array as Arr } from "effect";
 
 /**
  * The whitespace class an href's attribute type reads its value under (XML Schema Part 2, §4.3.6).
@@ -187,8 +188,7 @@ const relativeOf = (value: string): Relative => {
  * @returns The limit, or none.
  */
 const limitOfPath = (path: string): OracleLimit | undefined => {
-  // oxlint-disable-next-line typescript/no-misused-spread -- RFC 3986 reads a reference character by character, so a percent sign and its two digits are three code points, which spreading the string yields.
-  const characters = [...path];
+  const characters = Arr.fromIterable(path);
   for (const [at, c] of characters.entries()) {
     if (c === "%" && !(isHex(characters[at + 1] ?? "") && isHex(characters[at + 2] ?? ""))) {
       return "percent";
@@ -399,8 +399,7 @@ const decodedOf = (
   segment: string,
 ): { readonly limit: OracleLimit } | { readonly name: string } => {
   const octets: number[] = [];
-  // oxlint-disable-next-line typescript/no-misused-spread -- a segment is decoded character by character (RFC 3986, 2.1), each code point or one percent-encoded octet, which spreading the string yields.
-  const characters = [...segment];
+  const characters = Arr.fromIterable(segment);
   for (let at = 0; at < characters.length; at += 1) {
     const c = characters[at] ?? "";
     if (c === "%") {

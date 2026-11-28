@@ -1,4 +1,3 @@
-/* oxlint-disable unicorn/text-encoding-identifier-case -- The codec search spells encoding labels (`UTF-8`, `UTF-16LE`) as XML 1.0 section 4.3.3 and crust's trees spell them: they are the data under test, not names passed to a Node encoding API. */
 /**
  * The codec's genetic search: documents bred as their source's intentions (an XML declaration, a
  * doctype with its subsets, entities, attribute defaults, character and entity references, CDATA,

@@ -19,7 +19,7 @@ import { isNcName } from "@bjornpagen/grizzle-text/regex/xml";
 import { matching } from "@bjornpagen/testing/pattern";
 import { floorSeed } from "@bjornpagen/testing/random";
 import { sample } from "@bjornpagen/testing/source";
-import { Effect, FileSystem, Option, Result } from "effect";
+import { Array as Arr, Effect, FileSystem, Option, Result } from "effect";
 import type { ValueDomain } from "#pantry/grammar/attributes.ts";
 import type { ComposedGrammar } from "#pantry/grammar/compose.ts";
 import { patternFlags, unboundPrefixesOf } from "#pantry/grammar/domains.ts";
@@ -214,8 +214,7 @@ const fifthEditionOnly = (value: string): boolean => {
     parts.length > 0 &&
     parts.every((part) => fifthNameChars.test(part)) &&
     parts.some((part) => {
-      // oxlint-disable-next-line typescript/no-misused-spread -- XML 1.0's name productions read a name character by character, each a code point, which spreading the string yields.
-      const characters = [...part];
+      const characters = Arr.fromIterable(part);
       const [first = ""] = characters;
 
       return (

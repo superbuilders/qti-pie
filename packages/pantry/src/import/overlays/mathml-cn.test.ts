@@ -1,4 +1,3 @@
-/* oxlint-disable unicorn/text-encoding-identifier-case -- The documents spell their charset `UTF-8` as crust's reader reports it and `Document` stores it. */
 /**
  * The MathML cn builder's free tests: over small `m:math` documents, `rowsOf` gives each `m:cn`
  * whose `type` and `base` are judged its `MathCn` row, and each part of its content, split at its
