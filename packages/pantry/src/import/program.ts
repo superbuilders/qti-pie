@@ -17,7 +17,6 @@
  * (`#pantry/qti/schema.ts`, `#pantry/qti/logins.ts`), which are built when their modules are
  * evaluated.
  */
-import { Sha256 } from "@bjornpagen/grizzle";
 import { Effect } from "effect";
 import type { FileSystem, PlatformError } from "effect";
 import { keyTextOf } from "#pantry/import/key-text.ts";
@@ -25,6 +24,7 @@ import { overlayRowsOf, unionsOf } from "#pantry/import/overlays/index.ts";
 import { readPackage } from "#pantry/import/read.ts";
 import type { BadPackageName, QtiPackage } from "#pantry/import/read.ts";
 import { packageRecordOf } from "#pantry/import/record.ts";
+import { digestOf } from "#pantry/package/media.ts";
 import type { MediaFile } from "#pantry/import/record.ts";
 import { documentLayer } from "#pantry/import/roster.ts";
 import type { ImportRefused } from "#pantry/import/rules.ts";
@@ -78,7 +78,7 @@ export const programOf = Effect.fn("import.programOf")(function* programOf(
           Effect.promise(() => file.bytes()),
           (bytes) => ({
             bytes,
-            digest: Sha256.ofBytes(bytes),
+            digest: digestOf(bytes),
             path,
           }),
         ),
@@ -128,7 +128,7 @@ export interface ImportRows {
  *
  * ```ts
  * const rows = yield * importRowsOf(pkg);
- * yield * Effect.forEach(rows.media, ({ bytes, digest }) => store.put(digest, bytes));
+ * yield * Effect.forEach(rows.media, ({ bytes }) => store.put(bytes));
  * const outcome =
  *   yield *
  *   db.workload.insertWrite.once({

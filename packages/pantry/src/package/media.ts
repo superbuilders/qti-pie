@@ -7,16 +7,18 @@
  * (`exportEntries` of `#pantry/export/package.ts`).
  *
  * A digest names one sequence of bytes, so a store never holds two files under one name, a put of
- * bytes already held changes nothing, and a get returns the bytes whose digest it names. The store
- * is the caller's: the QTI install's is its media CDN, which its publisher fills itself; this
- * package's command line uses a folder ({@link directoryMediaStore}, {@link localMediaStore}), and
- * a test one held in memory ({@link memoryMediaStore}).
+ * bytes already held changes nothing, and a get returns the bytes whose digest it names. A put
+ * takes the bytes alone and computes their digest itself, which it returns, so no caller can hold
+ * bytes under a digest that is not theirs: a mismatch is no call that can be written. The store is
+ * the caller's: the QTI install's is its media CDN, which its publisher fills itself; this
+ * package's command line uses a folder ({@link directoryMediaStore}, {@link localMediaStore}), and a
+ * test one held in memory ({@link memoryMediaStore}).
  *
  * A digest is grizzle's `Sha256`, the 32 octets of the SHA-256: a store writes it as 64 lowercase
  * hexadecimal digits only where it names a file outside the program, its key, and an error writes
  * it so in its message.
  */
-import type { Sha256 } from "@bjornpagen/grizzle";
+import { Sha256 } from "@bjornpagen/grizzle";
 import { Config, Context, Effect, FileSystem, Layer, Option, Path, Schema } from "effect";
 
 /**
@@ -52,16 +54,26 @@ export class MediaUnstored extends Schema.TaggedError<MediaUnstored>()("MediaUns
 }
 
 /**
- * The content-addressed store of media bytes: `put` holds bytes under their digest, the SHA-256
- * the caller computed from them, and `get` gives the bytes a digest names.
+ * The content-addressed store of media bytes: `put` holds bytes under their digest, the SHA-256 it
+ * computes from them ({@link digestOf}), and returns that digest; `get` gives the bytes a digest
+ * names.
  */
 export class MediaStore extends Context.Service<
   MediaStore,
   {
     readonly get: (digest: Sha256) => Effect.Effect<Uint8Array, MediaMissing>;
-    readonly put: (digest: Sha256, bytes: Uint8Array) => Effect.Effect<void, MediaUnstored>;
+    readonly put: (bytes: Uint8Array) => Effect.Effect<Sha256, MediaUnstored>;
   }
 >()("pantry/package/MediaStore") {}
+
+/**
+ * The digest a media file is held under: the SHA-256 of its bytes, the one function a store's `put`
+ * and the importer's `Media` row both read it from.
+ *
+ * @param bytes - The file's bytes.
+ * @returns Their SHA-256.
+ */
+export const digestOf = (bytes: Uint8Array): Sha256 => Sha256.ofBytes(bytes);
 
 /**
  * A store held in memory, empty when the layer is built: a test's, which reads back what its own
@@ -82,9 +94,12 @@ export const memoryMediaStore = Layer.sync(MediaStore, () => {
           ),
         onSome: Effect.succeed,
       }),
-    put: (digest, bytes) =>
+    put: (bytes) =>
       Effect.sync(() => {
+        const digest = digestOf(bytes);
         held.set(digest.toHex(), bytes);
+
+        return digest;
       }),
   };
 });
@@ -121,21 +136,22 @@ export const directoryMediaStore = (root: string) =>
             ),
           );
         },
-        put: (digest, bytes) => {
+        put: (bytes) => {
+          const digest = digestOf(bytes);
           const hex = digest.toHex();
           const file = path.join(folder, hex);
 
           return Effect.gen(function* putsFile() {
-            if (yield* fs.exists(file)) {
-              return;
+            if (!(yield* fs.exists(file))) {
+              yield* fs.makeDirectory(folder, { recursive: true });
+
+              const staged = yield* fs.makeTempFile({ directory: folder, prefix: `${hex}.` });
+
+              yield* fs.writeFile(staged, bytes);
+              yield* fs.rename(staged, file);
             }
 
-            yield* fs.makeDirectory(folder, { recursive: true });
-
-            const staged = yield* fs.makeTempFile({ directory: folder, prefix: `${hex}.` });
-
-            yield* fs.writeFile(staged, bytes);
-            yield* fs.rename(staged, file);
+            return digest;
           }).pipe(
             Effect.mapError(
               (failure) =>

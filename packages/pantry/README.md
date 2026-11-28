@@ -24,7 +24,8 @@ around them. There is no pantry runtime: the application opens its own connectio
 | `import/read.ts` | `readPackage(dir, name)`: one read under the name the package is stored by, bytes to documents, files by path and referenced paths |
 | `import/program.ts` | `importRowsOf`: the rows a read package is written as, for `insertWrite`, and its media files with their digests |
 | `import/package.ts` | `importPackage(db.workload, pkg)`: its media put in the `MediaStore`, then `importRowsOf` applied once through an author `Db`'s `insertWrite` |
-| `package/media.ts` | `MediaStore`, the content-addressed store media bytes live in, and its folder and in-memory layers |
+| `package/media.ts` | `MediaStore`, the content-addressed store media bytes live in, whose `put(bytes)` returns the digest it computes, and its folder and in-memory layers |
+| `package/media-laws.ts` | `mediaStoreBreaches(bytes)`: the laws every media store holds, for a host to run over its own |
 | `import/refusal.ts`, `vocab/laws.ts` | `lawNameOf`, `rulesOf` and `lawTable`: a refused law's QTI rule |
 | `export/scan.ts`, `export/render.ts` | `documentScan` and `entriesOf` (grizzle queries), `documentScanOf(document)`, and `documentXml(document, rows)` |
 | `db/install.ts` | `MediaPolicySchema`, which parses `policy.json`, `{ "media": { "<extension>": "<type>" } }` |
