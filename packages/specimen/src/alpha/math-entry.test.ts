@@ -22,11 +22,21 @@
  * - ME5, a key's own work: ME1 and ME4 post the same in a page whose `Math.random` draws one number
  *   every time, where MathLive alone would name keys alike and run one key's command for
  *   another's.
+ * - ME7, no key lost to a lagging host: plate's island (`#specimen/alpha/math-entry-island.ts`) under
+ *   a host whose state lags the field, applying the island's changes only as the rule lets it,
+ *   oldest first, shows and posts every key typed, in a `string` field and in an `integer` one,
+ *   whose refused letters leave the digits typed before them. Each case types two digits or more,
+ *   lets the host apply fewer changes than it holds, and types again, so the host gives back an
+ *   older text while the field holds a newer one.
+ * - ME8, a restore is shown: a host that replaces its state with a restored one, mid-session, has the
+ *   field show the restored text, a restore to no answer an empty field, and the field types on
+ *   from it.
  *
  * Its kills, each a slip planted in plate's field as the page sets it up, which ME1, ME4 and
  * ME3's kept sequences catch: smart fences off, smart superscripts on, MathLive's inline shortcuts
  * back, the thin space dropped, a template key's squares back, a template that takes the number
- * before the caret, a key's LaTeX changed, the degree key gone, and scripts nested one deep.
+ * before the caret, a key's LaTeX changed, the degree key gone, and scripts nested one deep. ME7's:
+ * the island writing the response's text into the field whenever the text changes, as it once did.
  *
  * @module
  */
@@ -39,7 +49,11 @@ import type { Gen } from "@bjornpagen/testing/gen";
 import { boundedShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Context, Duration, Effect, Layer, Queue, Result } from "effect";
+import type { Scope } from "effect";
 import type { MathfieldElement, VirtualKeyboardInterface, VirtualKeyboardLayout } from "mathlive";
+import type { MathHostBaseType } from "#specimen/alpha/math-entry-host.ts";
+import { mathIslands } from "#specimen/alpha/math-entry-island.ts";
+import type { MathIsland, MathIslandFailure } from "#specimen/alpha/math-entry-island.ts";
 import {
   mathEntryFields,
   namesOf,
@@ -619,6 +633,207 @@ layer(FieldsLayer, { timeout: Duration.millis(ruleHang) })("plate's math entry",
             disagreements,
             [],
             "each key does its own work, however MathLive's draws fall",
+          );
+        }),
+      ),
+    ruleHang,
+  );
+});
+
+/**
+ * One thing done to the island in ME7: keys typed, or the host applying its oldest changes, as
+ * many as `released` or every one it holds where it holds fewer.
+ */
+type IslandStep = { readonly released: number } | { readonly typed: string };
+
+/**
+ * A case of ME7: the field's response's base type, and what is done to the island, in order.
+ */
+interface Lagging {
+  readonly baseType: MathHostBaseType;
+  readonly steps: readonly IslandStep[];
+}
+
+/**
+ * The base types ME7 types into.
+ */
+const islandBaseTypes = ["string", "integer"] as const;
+
+/**
+ * The digits an integer field takes as its text's first: every digit but 0, which takes no digit
+ * after it.
+ */
+const integerDigits = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
+
+/**
+ * The keys typed into a field of each base type: every digit into a `string` field, which takes any
+ * LaTeX; and into an `integer` one, the digits but 0 and letters, which it refuses.
+ */
+const islandKeys = {
+  integer: [...integerDigits, "a", "x"],
+  string: ["0", ...integerDigits],
+} as const;
+
+/**
+ * Draw a case of ME7: two to four digits typed, the host applying fewer changes than it then
+ * holds, one to three keys typed, and up to three steps more, each keys typed or changes applied.
+ */
+const lagging: Gen<Lagging> = (source) => {
+  const baseType = source.draw(element(islandBaseTypes));
+  const first = source.draw(array(element(integerDigits), { max: 4, min: 2 })).join("");
+  const chunk = map(array(element(islandKeys[baseType]), { max: 3, min: 1 }), (keys) =>
+    keys.join(""),
+  );
+  const step: Gen<IslandStep> = oneOf([
+    map(chunk, (typed): IslandStep => ({ typed })),
+    map(int(1, 3), (released): IslandStep => ({ released })),
+  ]);
+
+  return {
+    baseType,
+    steps: [
+      { typed: first },
+      { released: source.draw(int(1, first.length - 1)) },
+      { typed: source.draw(chunk) },
+      ...source.draw(array(step, { max: 3, min: 0 })),
+    ],
+  };
+};
+
+/**
+ * The keys a case types, in order.
+ *
+ * @param steps The case's steps.
+ * @returns The keys, as one text.
+ */
+const typedIn = (steps: readonly IslandStep[]): string =>
+  steps.map((step) => ("typed" in step ? step.typed : "")).join("");
+
+/**
+ * What a field of a base type holds once a case's keys are typed: every key in a `string` field,
+ * and the digits alone in an `integer` one, which refuses each letter and keeps what it held.
+ *
+ * @param baseType The field's base type.
+ * @param steps The case's steps.
+ * @returns The text.
+ */
+const heldAfter = (baseType: MathHostBaseType, steps: readonly IslandStep[]): string =>
+  baseType === "string"
+    ? typedIn(steps)
+    : typedIn(steps)
+        .split("")
+        .filter((key) => integerDigits.some((each) => each === key))
+        .join("");
+
+/**
+ * Do a step to the island.
+ *
+ * @param island The island.
+ * @param step The step.
+ * @returns The step, done.
+ */
+const stepOn = (island: MathIsland, step: IslandStep): Effect.Effect<void, MathIslandFailure> =>
+  "typed" in step ? island.typed(step.typed) : island.released(step.released);
+
+/**
+ * The islands the rules of the island open, each in a page of its own, for the file.
+ */
+class Islands extends Context.Service<
+  Islands,
+  {
+    readonly open: (
+      baseType: MathHostBaseType,
+    ) => Effect.Effect<MathIsland, MathIslandFailure, Scope.Scope>;
+  }
+>()("specimen/alpha/math-entry.test/Islands") {}
+
+/**
+ * Open {@link Islands}, closed when the file ends.
+ */
+const IslandsLayer = Layer.effect(
+  Islands,
+  Effect.map(Effect.orDie(mathIslands), (open) => ({ open })),
+);
+
+layer(IslandsLayer, { timeout: Duration.millis(ruleHang) })("plate's math entry island", (it) => {
+  it.effect(
+    "ME7: a host whose state lags the field loses no key the child typed",
+    (ctx) =>
+      Effect.gen(function* laggingRule() {
+        const { open } = yield* Islands;
+
+        return yield* searched(
+          ctx,
+          explore(
+            {
+              caseHang: Duration.minutes(5),
+              concurrency: 1,
+              coverage: noCoverage,
+              draw: drawn(lagging),
+              kept: [],
+              literal: (each) => JSON.stringify(each),
+              oracle: {
+                kind: "specification",
+                name: "the field owns its text: it shows and posts every key typed, an integer field's refused letters left out, however far the host's state lags it",
+              },
+              runs: fieldCount,
+              shrink: boundedShrink(64),
+              steerEvery: 16,
+              suite: "plate-ui/math-entry-lagging",
+            },
+            ({ baseType, steps }) =>
+              Effect.scoped(
+                Effect.gen(function* lagged() {
+                  const island = yield* Effect.orDie(open(baseType));
+
+                  yield* Effect.orDie(
+                    Effect.forEach(steps, (step) => stepOn(island, step), { discard: true }),
+                  );
+                  yield* Effect.orDie(island.released(typedIn(steps).length));
+
+                  const { changes, field } = yield* Effect.orDie(island.shown);
+                  const expected = heldAfter(baseType, steps);
+
+                  assert.deepStrictEqual(
+                    { field, posted: changes.at(-1) ?? "" },
+                    { field: expected, posted: expected },
+                    JSON.stringify(steps),
+                  );
+                }),
+              ),
+          ),
+        );
+      }),
+    ruleHang,
+  );
+
+  it.effect(
+    "ME8: a restore mid-session is shown, and the field types on from it",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* restoreRule() {
+          const { open } = yield* Islands;
+          const island = yield* Effect.orDie(open("string"));
+
+          yield* Effect.orDie(island.typed("12"));
+          yield* Effect.orDie(island.released(2));
+          yield* Effect.orDie(island.restored("345"));
+
+          const restored = yield* Effect.orDie(island.shown);
+
+          yield* Effect.orDie(island.typed("6"));
+          yield* Effect.orDie(island.released(1));
+
+          const typedOn = yield* Effect.orDie(island.shown);
+
+          yield* Effect.orDie(island.restored(""));
+
+          const emptied = yield* Effect.orDie(island.shown);
+
+          assert.deepStrictEqual(
+            [restored.field, typedOn.field, typedOn.changes.at(-1), emptied.field],
+            ["345", "3456", "3456", ""],
+            "the field shows each restore, and types on from it",
           );
         }),
       ),
