@@ -220,15 +220,21 @@ const run = (sequence: readonly Seen[], limit: Limit, pauses: boolean): Ran => {
   for (const seen of sequence) {
     const { faults: found, stepped } = judged(plays, seen, limit);
 
-    faults.push(...found);
+    for (const fault of found) {
+      faults.push(fault);
+    }
     ({ plays } = stepped);
 
-    if (stepped.does === "refuse" && pauses) {
-      const paused = judged(plays, "pause", limit);
-
-      faults.push(...paused.faults);
-      ({ plays } = paused.stepped);
+    if (stepped.does !== "refuse" || !pauses) {
+      continue;
     }
+
+    const paused = judged(plays, "pause", limit);
+
+    for (const fault of paused.faults) {
+      faults.push(fault);
+    }
+    ({ plays } = paused.stepped);
   }
 
   return { faults, plays };

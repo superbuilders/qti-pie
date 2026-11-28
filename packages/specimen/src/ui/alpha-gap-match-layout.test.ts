@@ -483,7 +483,9 @@ const brokenOf = (rules: readonly (readonly [name: string, holds: boolean])[]): 
 const labelsAtEnds = (seen: Measured, answering: boolean): boolean => {
   const [first, ...rest] = seen.labels;
   const last = rest.at(-1);
-  const gapsBottom = Math.max(...seen.gaps.map((gap) => gap.bottom));
+  const gapsBottom = Arr.reduce(seen.gaps, Number.NEGATIVE_INFINITY, (most, gap) =>
+    Math.max(most, gap.bottom),
+  );
 
   return (
     first !== undefined &&
@@ -576,7 +578,9 @@ const oneLine = (seen: Measured): boolean => {
   return (
     seen.numerals.length === 2 &&
     gap !== undefined &&
-    Math.max(...middles) - Math.min(...middles) <= 4 &&
+    Arr.reduce(middles, Number.NEGATIVE_INFINITY, (most, middle) => Math.max(most, middle)) -
+      Arr.reduce(middles, Number.POSITIVE_INFINITY, (least, middle) => Math.min(least, middle)) <=
+      4 &&
     seen.numerals.every((numeral) => gap.height >= numeral.height) &&
     gap.width >= 64 &&
     gap.height >= 64 &&
