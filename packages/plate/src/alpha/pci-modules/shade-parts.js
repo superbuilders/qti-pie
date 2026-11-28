@@ -66,6 +66,11 @@
  * malformed is refused when the PCI is made, so a misspelt property never drops part of the screen
  * silently.
  *
+ * They are the properties its entry in `#plate/alpha/pci-modules.ts` records
+ * (`shadeParts.properties`), which this script cannot import, so its reader holds the same names,
+ * and its suite holds the module to the record: a property outside it is refused naming it and
+ * every name the module reads.
+ *
  * **Why a script.** This file is the module file with types (`#plate/alpha/pci-modules.ts` says
  * why): it imports no value and exports nothing, its one statement is the AMD `define` the frame's
  * loader runs, and every helper is inside the factory, which reaches nothing but the frame's
@@ -340,6 +345,17 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
     ).join("")}`;
 
   /**
+   * List attributes as a sentence writes them: `a`, `a and b`, `a, b and c`.
+   *
+   * @param names The attributes.
+   * @returns The list.
+   */
+  const listOf = (names                   )         =>
+    names.length < 2
+      ? names.join("")
+      : `${names.slice(0, -1).join(", ")} and ${names.slice(-1).join("")}`;
+
+  /**
    * The item's configuration of the PCI refused: a property it reads is absent, malformed or
    * written for another figure, or the state or bound response it is handed is none of this
    * whole's. `getInstance` throwing is the PCI contract's one failure: the frame's boot reports the
@@ -610,9 +626,10 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
       ...reads[figure].model,
       ...reads[figure].shown,
     ]);
-    const known                      = new Set(
-      Object.values(reads).flatMap((each)                    => [...each.model, ...each.shown]),
-    );
+    const known                      = new Set([
+      "whole",
+      ...Object.values(reads).flatMap((each)                    => [...each.model, ...each.shown]),
+    ]);
     const other = Object.keys(properties).find((name) => !own.has(name) && !qtiOwn.has(name));
 
     return other === undefined
@@ -620,7 +637,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
       : refuse(
           known.has(other)
             ? `its property ${attributeOf(other)} belongs to another figure than ${figure}; remove it.`
-            : `its property ${attributeOf(other)} is none the PCI reads; remove it, or correct its name.`,
+            : `its property ${attributeOf(other)} is none the PCI reads: it reads ${listOf([...known].map(attributeOf))} alone; remove it, or correct its name.`,
         );
   };
 

@@ -43,6 +43,14 @@
  *   part's own is too), so a finger's swipe sideways from a part, either way, shades nothing,
  *   changes no response and takes the host page nowhere: the browser cancels none of the frame's
  *   pointers, and the page's address and history stand as they were.
+ * - SP10, the property contract: on every property set the module's record in
+ *   `@qti-pie/plate/alpha/pci-modules` (`shadeParts.properties`) admits and the figure's rules
+ *   accept (a rectangle's rows dividing its parts; the shown model's parts a proper divisor of the
+ *   parts, its shaded parts fewer than its parts, and a rectangle's two models aligned and cut
+ *   along their length), the PCI runs; a property outside the record is refused naming it and every
+ *   name the record holds; a property the figure always writes left out, one of the shown model
+ *   left out of the rest, or one of another figure's, is refused naming it; and a value just
+ *   outside its property's grammar is refused (`#specimen/alpha/pci-contract.ts`).
  *
  * @module
  */
@@ -64,6 +72,9 @@ import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { regex } from "arkregex";
 import { Array as Arr, Context, Effect, Equal, Formatter, Layer, Option } from "effect";
+import { shadeParts } from "@qti-pie/plate/alpha/pci-modules";
+import { caseName, contractOf, judge } from "#specimen/alpha/pci-contract.ts";
+import type { Written } from "#specimen/alpha/pci-contract.ts";
 import { shadeItem, shadePage } from "#specimen/alpha/shade-parts.ts";
 import type {
   BoundCount,
@@ -456,6 +467,52 @@ const holdsShading = (golden: Golden, drawn: Drawn, shaded: ReadonlySet<number>)
     );
   }
 };
+
+/**
+ * Whether the figure's rules accept a property set the record writes, its shown model written all
+ * together or not at all: a rectangle's rows divide its parts; the shown model's parts are a proper
+ * divisor of the parts and its shaded parts fewer than its parts; and a rectangle's shown model is
+ * cut no finer than the shaded one along either axis, and both are cut along their length, no more
+ * rows than columns.
+ *
+ * @param properties The set.
+ * @returns Whether they accept it.
+ */
+const figureAccepts = (properties: Written): boolean => {
+  const isRectangle = properties["whole"] === "rectangle";
+  const parts = Number(properties["parts"]);
+  const rows = Number(properties["rows"] ?? "1");
+  const columns = parts / rows;
+
+  if (isRectangle && parts % rows !== 0) {
+    return false;
+  }
+
+  if (properties["shownParts"] === undefined) {
+    return true;
+  }
+
+  const shownParts = Number(properties["shownParts"]);
+  const shownRows = Number(properties["shownRows"] ?? "1");
+  const shownColumns = shownParts / shownRows;
+
+  return (
+    parts % shownParts === 0 &&
+    shownParts < parts &&
+    Number(properties["shownShaded"]) < shownParts &&
+    (!isRectangle ||
+      (shownParts % shownRows === 0 &&
+        rows % shownRows === 0 &&
+        columns % shownColumns === 0 &&
+        columns >= rows &&
+        shownColumns >= shownRows))
+  );
+};
+
+/**
+ * The module's property contract, drawn from its record, with the figure's rules.
+ */
+const propertyContract = contractOf(shadeParts, figureAccepts);
 
 /**
  * The page the rules drive, held for the whole file.
@@ -1310,6 +1367,54 @@ layer(ShadeLayer)("the shade-parts PCI", (it) => {
                 }
 
                 assert.deepStrictEqual(response, responseOf(0), `in ${name}, nothing is shaded`);
+              }),
+          ),
+        );
+      }),
+  );
+
+  it.effect(
+    `SP10: the module holds to its record of properties: every set it admits runs, and a stray, a missing or another figure's property is refused naming it, ${String(propertyContract.count)} cases`,
+    (ctx) =>
+      Effect.gen(function* contracted() {
+        const page = yield* Shade;
+        const drawn = yield* Effect.orDie(shadeItem("rectangle-vertical-4"));
+        const setItem = yield* Effect.orDie(shadeItem(pictured));
+
+        assert.deepStrictEqual(
+          propertyContract.unwritten,
+          [],
+          "every value of the record is one a set the figure's rules accept writes",
+        );
+
+        return yield* searched(
+          ctx,
+          exhaust(
+            {
+              box: "property sets covering, in each form, each value the record writes (each enumeration value, each integer's two least and two greatest, each text at its least and its most length, each group left out and written whole), each property outside the record beside one of them, each set less a property its form or a group it writes always holds or with one of another form's, and each set writing one property just outside its grammar (below its least, above its most, a leading zero, no enumeration value, a padded text)",
+              caseHang: "5 minutes",
+              coverage: noCoverage,
+              generator: propertyContract.cases,
+              literal: caseName,
+              oracle: {
+                kind: "specification",
+                name: "plate's record of the module's properties (shadeParts.properties) and SP10's figure's rules",
+              },
+              suite: "alpha/shade-parts-contract",
+            },
+            (contractCase) =>
+              Effect.gen(function* refusedOrRun() {
+                const item = contractCase.properties["whole"] === "set" ? setItem : drawn;
+                const outcome = yield* Effect.orDie(
+                  page.start({ ...item, properties: contractCase.properties }, {}),
+                );
+
+                judge(
+                  shadeParts,
+                  contractCase,
+                  outcome.kind === "ready" ? "ready" : "failed",
+                  yield* Effect.orDie(page.thrown),
+                );
               }),
           ),
         );

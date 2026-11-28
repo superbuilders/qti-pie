@@ -510,6 +510,14 @@ export interface HostedPage {
   readonly tapAt: (
     points: readonly Point[],
   ) => Effect.Effect<void, HostedPciFailure | TapNotDelivered>;
+  /**
+   * Every uncaught error the page and its frame threw since {@link HostedPage.start} last started a
+   * frame, its name and message as Chrome reports them: a refusal's own message, which the frame's
+   * `failed` withholds as "Script error.". It is read once the frame has answered one plain
+   * evaluation, which Chrome answers on the frame's own session only after every error that frame
+   * reported before it, so it is ordered after every throw, never timed.
+   */
+  readonly thrown: Effect.Effect<readonly string[], HostedPciFailure>;
 }
 
 /**
@@ -543,6 +551,12 @@ export const hostedPageServing = (
     const browser = yield* chrome.browser;
     const page: Page = yield* chrome.pageOf(browser, {
       viewport: { height: pageHeight, width: 1300 },
+    });
+
+    const thrown: string[] = [];
+
+    page.on("pageerror", (error) => {
+      thrown.push(`${error.name}: ${error.message}`);
     });
 
     yield* attempt("listen in every document of the page", () => page.addInitScript(listening));
@@ -611,9 +625,11 @@ export const hostedPageServing = (
         ),
       start: (item, start) =>
         Effect.gen(function* started() {
-          const settled = yield* attempt("start the PCI", () =>
-            page.evaluate<FrameMessage>(startScript(item, start)),
-          );
+          const settled = yield* attempt("start the PCI", () => {
+            thrown.length = 0;
+
+            return page.evaluate<FrameMessage>(startScript(item, start));
+          });
 
           if (settled.kind === "ready") {
             yield* settledFor(yield* inner, attempt, "start the PCI", unsettled);
@@ -649,6 +665,15 @@ export const hostedPageServing = (
             { discard: true },
           ),
         ),
+      thrown: inner.pipe(
+        Effect.flatMap((frame) =>
+          attempt("read what the page threw", async () => {
+            await frame.evaluate(() => null);
+
+            return [...thrown];
+          }),
+        ),
+      ),
     } satisfies HostedPage;
   });
 
