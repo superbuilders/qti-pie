@@ -27,6 +27,7 @@ import type {
   AreaMapping,
   AttributesOf,
   Expression,
+  DynamicCause,
   ExpressionKind,
   Node,
   NoOperand,
@@ -240,9 +241,12 @@ export const noAttributes = (): Checked<object> => checked({});
 export const typed = (type: ValueType): StaticType => ({ kind: "typed", type });
 
 /**
- * The static type of an expression whose type only the run knows.
+ * The static type of an expression whose type only the run knows, by its cause.
+ *
+ * @param cause - Why only the run knows it.
+ * @returns The static type.
  */
-export const dynamic: StaticType = { kind: "dynamic" };
+export const dynamicOf = (cause: DynamicCause): StaticType => ({ cause, kind: "dynamic" });
 
 /**
  * The single boolean static type, of every comparison, logic and text test.

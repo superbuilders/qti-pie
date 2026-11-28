@@ -15,7 +15,7 @@ import { integerOrVariable, nameAttribute } from "#processing/operators/attribut
 import {
   anyOperands,
   checked,
-  dynamic,
+  dynamicOf,
   noAttributes,
   oneOperand,
   operandsTaken,
@@ -626,7 +626,7 @@ const containerTyping = (
     operands,
     intoContainer(kind),
     place,
-    base === undefined ? dynamic : typed({ base, cardinality: kind }),
+    base === undefined ? dynamicOf("operand") : typed({ base, cardinality: kind }),
   );
 };
 
@@ -856,7 +856,12 @@ export const containersOperators: OperatorTable<
       return field.ok ? checked({ field: field.value }) : field;
     },
     typing: (operands, _attributes, place) =>
-      operandsTaken(operands, { bases: "any", cardinalities: ["record"] }, place, dynamic),
+      operandsTaken(
+        operands,
+        { bases: "any", cardinalities: ["record"] },
+        place,
+        dynamicOf("field"),
+      ),
   },
   index: {
     arity: oneOperand,
@@ -879,7 +884,7 @@ export const containersOperators: OperatorTable<
         place,
         operand.type.kind === "typed" && operand.type.type.cardinality !== "record"
           ? typed({ base: operand.type.type.base, cardinality: "single" })
-          : dynamic,
+          : dynamicOf("operand"),
       ),
   },
   "is-null": {

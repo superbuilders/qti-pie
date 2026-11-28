@@ -8,7 +8,7 @@
  * A node is well typed by construction: the compiler builds one only after its kind's operator
  * typed its operands (`#processing/operators/operator.ts`), so the evaluator meets no unknown
  * identifier, no wrong arity and no operand a static type rules out. What stays dynamic is what QTI
- * leaves to run time: `qti-null`, a record field's value, and NULL.
+ * leaves to run time, the closed list {@link dynamicCauses}.
  *
  * @module
  */
@@ -94,12 +94,30 @@ export const expressionKinds = [
 export type ExpressionKind = (typeof expressionKinds)[number];
 
 /**
+ * Why only the run knows an expression's type, every cause there is: an expression whose type the
+ * compiler can state is typed, so no operator outside these may give a dynamic type (a registered
+ * custom operator's result is its entry's declared type, D10).
+ *
+ * - `null`: `qti-null`, NULL of whatever type its place needs (§5.97).
+ * - `field`: `qti-field-value`, a record field's value, whose type the record declares nowhere
+ *   (§5.53).
+ * - `test-variables`: `qti-test-variables` with no `base-type`, the variables of every item it
+ *   selects, of whatever base type each declares (§5.152).
+ * - `operand`: an operator whose result type follows an operand's, where that operand's is dynamic.
+ */
+export const dynamicCauses = ["field", "null", "operand", "test-variables"] as const;
+
+/**
+ * Why only the run knows an expression's type: one of {@link dynamicCauses}.
+ */
+export type DynamicCause = (typeof dynamicCauses)[number];
+
+/**
  * What the compiler knows of an expression's value before it runs: its type, or that only the run
- * knows it (`qti-null`, which is NULL of whatever type its place needs, and a record field's
- * value).
+ * knows it, and why ({@link DynamicCause}).
  */
 export type StaticType =
-  | { readonly kind: "dynamic" }
+  | { readonly cause: DynamicCause; readonly kind: "dynamic" }
   | { readonly kind: "typed"; readonly type: ValueType };
 
 /**

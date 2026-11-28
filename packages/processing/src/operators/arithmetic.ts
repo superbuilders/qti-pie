@@ -30,7 +30,7 @@ import type { Expression, LiteralOr, StaticType } from "#processing/ir.ts";
 import { enumAttribute, integerOrVariable } from "#processing/operators/attributes.ts";
 import {
   checked,
-  dynamic,
+  dynamicOf,
   noAttributes,
   oneOperand,
   operandsTaken,
@@ -689,7 +689,9 @@ const numericType = (operands: readonly Expression[]): StaticType => {
     return floatType;
   }
 
-  return operands.every((operand) => operand.type.kind === "typed") ? integerType : dynamic;
+  return operands.every((operand) => operand.type.kind === "typed")
+    ? integerType
+    : dynamicOf("operand");
 };
 
 /**

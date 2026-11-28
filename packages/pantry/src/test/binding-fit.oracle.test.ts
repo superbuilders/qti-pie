@@ -512,3 +512,90 @@ describe("a gap match interaction's gaps", () => {
     );
   });
 });
+
+/**
+ * One text entry case: the cardinality of the string response it binds, and whether "BindingFit"
+ * breaks, by hand from QTI 3.0.1 ASI §5.162 ("The qti-text-entry-interaction must be bound to a
+ * response variable with single cardinality only"), never from `BindingFit.rows`, so a row the
+ * table drops or adds is a failure here.
+ */
+interface TextEntryCase {
+  readonly breaks: boolean;
+  readonly cardinality: "multiple" | "ordered" | "single";
+}
+
+/**
+ * The text entry cases: bound single, multiple and ordered.
+ */
+const textEntryCases: readonly TextEntryCase[] = [
+  { breaks: false, cardinality: "single" },
+  { breaks: true, cardinality: "multiple" },
+  { breaks: true, cardinality: "ordered" },
+];
+
+/**
+ * Build a text entry case's package: a manifest and an item that declares the string response `R`
+ * of the case's cardinality and binds it to a text entry interaction.
+ *
+ * @param drawn - The case.
+ * @returns The package's entries.
+ */
+const textEntryPackageOf = (drawn: TextEntryCase): PackageEntries =>
+  new Map([
+    [
+      "imsmanifest.xml",
+      xml(
+        '<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="M"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="R0" type="imsqti_item_xmlv3p0" href="item.xml"><file href="item.xml"/></resource></resources></manifest>',
+      ),
+    ],
+    [
+      "item.xml",
+      xml(
+        `<qti-assessment-item xmlns="${asi}" identifier="item" title="Item" adaptive="false" time-dependent="false"><qti-response-declaration identifier="R" cardinality="${drawn.cardinality}" base-type="string"/><qti-item-body><p>Write it: <qti-text-entry-interaction response-identifier="R"/></p></qti-item-body></qti-assessment-item>`,
+      ),
+    ],
+  ]);
+
+describe("a text entry interaction's response", () => {
+  layer(NodeServices.layer, { excludeTestServices: true })("over a one-item package", (it) => {
+    /**
+     * Oracle: §5.162's verdict written by hand, against the law oracle and the closed `BindingFit`
+     * table the schema's statements contain each binding in, which the database alone judges
+     * (G12). Bound: a text entry bound to a string response of each cardinality a container of
+     * strings can have.
+     */
+    const everyTextEntryCase = Effect.forEach(
+      textEntryCases,
+      (drawn) =>
+        Effect.scoped(
+          Effect.gen(function* textEntryCaseHolds() {
+            const label = `a text entry bound ${drawn.cardinality} string`;
+            const dir = yield* scopedPackage(textEntryPackageOf(drawn));
+            const judgment = yield* judge(yield* readEntries(dir), grammar, laws);
+            assert.strictEqual(judgment._tag, "Judged", label);
+
+            const breaches = judgment._tag === "Judged" ? judgment.breaches : [];
+            assert.deepStrictEqual(
+              {
+                oracle: breaches.some(({ law }) => law === "BindingFit"),
+                table: !BindingFit.rows.some(
+                  (fit) =>
+                    fit.kind === "qti-text-entry-interaction" &&
+                    fit.baseType === "string" &&
+                    fit.cardinality === drawn.cardinality,
+                ),
+              },
+              { oracle: drawn.breaks, table: drawn.breaks },
+              label,
+            );
+          }),
+        ),
+      { discard: true },
+    );
+
+    it.effect(
+      "break BindingFit exactly where a text entry binds a container, the law oracle and the schema's closed table alike (§5.162)",
+      () => everyTextEntryCase,
+    );
+  });
+});
