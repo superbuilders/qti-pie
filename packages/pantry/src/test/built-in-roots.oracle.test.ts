@@ -14,7 +14,7 @@
  * rows (`#pantry/test/host-judge.ts`), and the laws each side breaks must be one set; the oracle's
  * verdict is held to the specification's table, written by hand.
  */
-import type { Law } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
@@ -229,7 +229,7 @@ const packageOf = (drawn: RootCase): PackageEntries => {
  * @param laws - The broken or skipped laws.
  * @returns Their names.
  */
-const named = (laws: readonly { readonly law: Law }[]): ReadonlySet<string> =>
+const named = (laws: readonly { readonly law: g.Law }[]): ReadonlySet<string> =>
   new Set(laws.flatMap(({ law }) => Option.toArray(lawNameOf(law))));
 
 /**

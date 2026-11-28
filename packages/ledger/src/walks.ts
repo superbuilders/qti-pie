@@ -27,23 +27,7 @@
  * proves a key of bounded fields (rules told apart by `field`, `filter`, `name` or `base`) or holds
  * only bounded fields: a mode as the machine's token, a variable's name as a `QtiIdentifier`.
  */
-import {
-  decimalTextMaxBytes,
-  derived,
-  doubleText,
-  Fn,
-  Logic,
-  Num,
-  pg,
-  query,
-  regexTextMaxBytes,
-  str,
-  Text,
-  Type,
-  v,
-  Xml,
-} from "@bjornpagen/grizzle";
-import type { Pattern, Rule } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { BaseType } from "@qti-pie/pantry/grammar/install.ts";
 import type { AttributeName, NodeKind } from "@qti-pie/pantry/grammar/install.ts";
 import { identifierBytes, keyedIdentifier, keyedPattern } from "@qti-pie/pantry/qti/limits.ts";
@@ -154,7 +138,7 @@ const floatParameters = [
 /**
  * The attribute a {@link WalkIdent} row's variable is named by.
  */
-export const WalkIdentAttribute = str.regex(
+export const WalkIdentAttribute = g.str.regex(
   "^(identifier|outcome-identifier|variable-identifier)$",
 );
 
@@ -162,29 +146,29 @@ export const WalkIdentAttribute = str.regex(
  * An IntegerOrVariableRef that reads as an integer (`int_ref_of`'s literal), and an integer base
  * value's text, a program's and a declaration's (`#ledger/stored-content.ts`).
  */
-export const integerText = Text.pattern("^[+-]?[0-9]+$");
+export const integerText = g.Text.pattern("^[+-]?[0-9]+$");
 
 /**
  * A text of one character or more, any character among them: a text cell's value (`someText`),
  * since QTI reads the empty string as NULL, a program's and a declaration's
  * (`#ledger/stored-content.ts`).
  */
-export const nonEmptyText = Text.pattern("^(.|[\\n\\r\\u2028\\u2029])+$");
+export const nonEmptyText = g.Text.pattern("^(.|[\\n\\r\\u2028\\u2029])+$");
 
 /**
  * A FloatOrVariableRef that reads as a float (`float_ref_of`'s literal), inside XML Schema's
- * `xs:double` lexical space, which `Text.parseDouble` reads.
+ * `xs:double` lexical space, which `Text.parseFloat8` reads.
  */
-const floatText = Text.pattern(
+const floatText = g.Text.pattern(
   "^([+-]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)([eE][+-]?[0-9]+)?|-?INF|NaN)$",
 );
 
 /**
  * The machine's tolerance and rounding modes, its own tokens' patterns.
  */
-const toleranceModes = Text.pattern(PEqual.fields.mode.patterns[0].source);
+const toleranceModes = g.Text.pattern(PEqual.fields.mode.patterns[0].source);
 
-const roundingModes = Text.pattern(PRound.fields.mode.patterns[0].source);
+const roundingModes = g.Text.pattern(PRound.fields.mode.patterns[0].source);
 
 /**
  * The greatest magnitude of QTI's integer as the ledger holds it, {@link integerDigits} digits: a
@@ -195,15 +179,15 @@ export const integerBound = 10n ** BigInt(integerDigits) - 1n;
 /**
  * A guarded match's true and false, as typed terms.
  */
-export const yes = Type.literal(pg.boolean, true);
+export const yes = g.Type.literal(g.bool, true);
 
-export const no = Type.literal(pg.boolean, false);
+export const no = g.Type.literal(g.bool, false);
 
 /**
  * What a guarded parse gives where its guard does not hold, which the query's own guard keeps from
  * standing: no row holds it.
  */
-export const noInteger = Type.literal(QtiInteger, toQtiInteger(0n));
+export const noInteger = g.Type.literal(QtiInteger, toQtiInteger(0n));
 
 /**
  * A cell's integer, an exact integer of any size: what a parse into a cell's integer or a point's
@@ -214,9 +198,9 @@ export const cellInteger = QtiValue.arms.integer.value;
 
 export const noCellInteger = 0n;
 
-export const noFloat = Type.literal(QtiFloat, 0);
+export const noFloat = g.Type.literal(QtiFloat, 0);
 
-export const noText = Type.literal(QtiValue.arms.string.value, "-");
+export const noText = g.Type.literal(QtiValue.arms.string.value, "-");
 
 /**
  * The relations of the walk, over the ledger `ledger`.
@@ -236,8 +220,8 @@ export const walksOf = (ledger: LedgerLevel) => {
    * (pantry's `languagesOf`), so these are the machine's elements of the programs' spans, each one
    * row of `Node`, keyed by its place, as every relation of the walk is keyed by it.
    */
-  const programNodes = query(ledger).rule((r) => {
-    const { end, kind, package: pkg, parent, path, start } = v(Node, "node");
+  const programNodes = g.query(ledger).rule((r) => {
+    const { end, kind, package: pkg, parent, path, start } = g.v(Node, "node");
 
     return r
       .match(Node, { end, kind, package: pkg, parent, path, start })
@@ -250,11 +234,11 @@ export const walksOf = (ledger: LedgerLevel) => {
    * The program's elements of a processing kind, by the machine's token (the closed
    * `ProgramNodeKind`): the walk's nodes.
    */
-  const WalkNode = derived(
+  const WalkNode = g.derived(
     "WalkNode",
-    query(ledger).rule((r) => {
-      const { end, kind, package: pkg, parent, path, start } = v(programNodes, "node");
-      const { token } = v(ProgramNodeKind, "kind");
+    g.query(ledger).rule((r) => {
+      const { end, kind, package: pkg, parent, path, start } = g.v(programNodes, "node");
+      const { token } = g.v(ProgramNodeKind, "kind");
 
       return r
         .match(programNodes, { end, kind, package: pkg, parent, path, start })
@@ -271,9 +255,9 @@ export const walksOf = (ledger: LedgerLevel) => {
    * @returns The query.
    */
   const written = (kinds: readonly Kind[], name: Name) =>
-    query(ledger).rule((r) => {
-      const { kind, package: pkg, path, start } = v(programNodes, "node");
-      const { value } = v(Attribute, "attribute");
+    g.query(ledger).rule((r) => {
+      const { kind, package: pkg, path, start } = g.v(programNodes, "node");
+      const { value } = g.v(Attribute, "attribute");
 
       return r
         .match(programNodes, { kind, package: pkg, path, start })
@@ -289,9 +273,9 @@ export const walksOf = (ledger: LedgerLevel) => {
    * @returns The query.
    */
   const writtenAnywhere = (name: Name) =>
-    query(ledger).rule((r) => {
-      const { package: pkg, path, start } = v(programNodes, "node");
-      const { value } = v(Attribute, "attribute");
+    g.query(ledger).rule((r) => {
+      const { package: pkg, path, start } = g.v(programNodes, "node");
+      const { value } = g.v(Attribute, "attribute");
 
       return r
         .match(programNodes, { package: pkg, path, start })
@@ -307,8 +291,8 @@ export const walksOf = (ledger: LedgerLevel) => {
    * @returns The query.
    */
   const unwritten = (kinds: readonly Kind[], name: Name) =>
-    query(ledger).rule((r) => {
-      const { kind, package: pkg, path, start } = v(programNodes, "node");
+    g.query(ledger).rule((r) => {
+      const { kind, package: pkg, path, start } = g.v(programNodes, "node");
 
       return r
         .match(programNodes, { kind, package: pkg, path, start })
@@ -326,54 +310,59 @@ export const walksOf = (ledger: LedgerLevel) => {
    * @returns The query.
    */
   const flag = (kinds: readonly Kind[], name: Name, absent: boolean) =>
-    query(ledger)
+    g
+      .query(ledger)
       .rule((r) => {
         const values = written(kinds, name);
-        const { package: pkg, path, start, value } = v(values, "set");
+        const { package: pkg, path, start, value } = g.v(values, "set");
 
-        return r
-          .match(values, { package: pkg, path, start, value })
-          .find({ on: Fn.call(xsBoolean, { dflt: absent, t: value }), package: pkg, path, start });
+        return r.match(values, { package: pkg, path, start, value }).find({
+          on: g.Fn.call(xsBoolean, { dflt: absent, t: value }),
+          package: pkg,
+          path,
+          start,
+        });
       })
       .rule((r) => {
         const elements = unwritten(kinds, name);
-        const { package: pkg, path, start } = v(elements, "unset");
+        const { package: pkg, path, start } = g.v(elements, "unset");
 
         return r
           .match(elements, { package: pkg, path, start })
-          .find({ on: Type.literal(pg.boolean, absent), package: pkg, path, start });
+          .find({ on: g.Type.literal(g.bool, absent), package: pkg, path, start });
       });
 
   /**
    * Each equal's tolerance mode, the machine's token (default `exact`), information model §5.46.
    */
-  const toleranceModeOf = query(ledger)
+  const toleranceModeOf = g
+    .query(ledger)
     .rule((r) => {
       const values = written(["qti-equal"], "tolerance-mode");
-      const { package: pkg, path, start, value } = v(values, "mode");
+      const { package: pkg, path, start, value } = g.v(values, "mode");
 
       return r
         .match(values, { package: pkg, path, start, value })
         .where(
           r.eq(
-            Logic.when(
-              Num.within(Text.octetLength(value), 0, regexTextMaxBytes),
-              () => Logic.cond(Text.matches(value, toleranceModes), yes, no),
+            g.Logic.when(
+              g.Num.within(g.Text.octetLength(value), 0, g.regexTextMaxBytes),
+              () => g.Logic.cond(g.Text.matches(value, toleranceModes), yes, no),
               no,
             ),
             true,
           ),
         )
         .find({
-          mode: Logic.when(
-            Num.within(Text.octetLength(value), 0, regexTextMaxBytes),
+          mode: g.Logic.when(
+            g.Num.within(g.Text.octetLength(value), 0, g.regexTextMaxBytes),
             () =>
-              Logic.when(
-                Text.matches(value, toleranceModes),
-                (mode) => Type.cast(mode, PEqual.fields.mode),
-                Type.literal(PEqual.fields.mode, "exact"),
+              g.Logic.when(
+                g.Text.matches(value, toleranceModes),
+                (mode) => g.Type.cast(mode, PEqual.fields.mode),
+                g.Type.literal(PEqual.fields.mode, "exact"),
               ),
-            Type.literal(PEqual.fields.mode, "exact"),
+            g.Type.literal(PEqual.fields.mode, "exact"),
           ),
           package: pkg,
           path,
@@ -382,25 +371,25 @@ export const walksOf = (ledger: LedgerLevel) => {
     })
     .rule((r) => {
       const elements = unwritten(["qti-equal"], "tolerance-mode");
-      const { package: pkg, path, start } = v(elements, "unset");
+      const { package: pkg, path, start } = g.v(elements, "unset");
 
       return r
         .match(elements, { package: pkg, path, start })
-        .find({ mode: Type.literal(PEqual.fields.mode, "exact"), package: pkg, path, start });
+        .find({ mode: g.Type.literal(PEqual.fields.mode, "exact"), package: pkg, path, start });
     });
 
   /**
    * Each equal's tolerance mode and whether each bound is inside (default true), information model
    * §5.46.
    */
-  const WalkEqual = derived(
+  const WalkEqual = g.derived(
     "WalkEqual",
-    query(ledger).rule((r) => {
+    g.query(ledger).rule((r) => {
       const lowers = flag(["qti-equal"], "include-lower-bound", true);
       const uppers = flag(["qti-equal"], "include-upper-bound", true);
-      const { mode, package: pkg, path, start } = v(toleranceModeOf, "mode");
-      const { on: lowerIn } = v(lowers, "lower");
-      const { on: upperIn } = v(uppers, "upper");
+      const { mode, package: pkg, path, start } = g.v(toleranceModeOf, "mode");
+      const { on: lowerIn } = g.v(lowers, "lower");
+      const { on: upperIn } = g.v(uppers, "upper");
 
       return r
         .match(toleranceModeOf, { mode, package: pkg, path, start })
@@ -414,35 +403,36 @@ export const walksOf = (ledger: LedgerLevel) => {
    * Each rounding's mode, the machine's token (default `significantFigures`), information model
    * §5.47 and §5.119.
    */
-  const WalkRound = derived(
+  const WalkRound = g.derived(
     "WalkRound",
-    query(ledger)
+    g
+      .query(ledger)
       .rule((r) => {
         const values = written(["qti-equal-rounded", "qti-round-to"], "rounding-mode");
-        const { package: pkg, path, start, value } = v(values, "mode");
+        const { package: pkg, path, start, value } = g.v(values, "mode");
 
         return r
           .match(values, { package: pkg, path, start, value })
           .where(
             r.eq(
-              Logic.when(
-                Num.within(Text.octetLength(value), 0, regexTextMaxBytes),
-                () => Logic.cond(Text.matches(value, roundingModes), yes, no),
+              g.Logic.when(
+                g.Num.within(g.Text.octetLength(value), 0, g.regexTextMaxBytes),
+                () => g.Logic.cond(g.Text.matches(value, roundingModes), yes, no),
                 no,
               ),
               true,
             ),
           )
           .find({
-            mode: Logic.when(
-              Num.within(Text.octetLength(value), 0, regexTextMaxBytes),
+            mode: g.Logic.when(
+              g.Num.within(g.Text.octetLength(value), 0, g.regexTextMaxBytes),
               () =>
-                Logic.when(
-                  Text.matches(value, roundingModes),
-                  (mode) => Type.cast(mode, PRound.fields.mode),
-                  Type.literal(PRound.fields.mode, "significantFigures"),
+                g.Logic.when(
+                  g.Text.matches(value, roundingModes),
+                  (mode) => g.Type.cast(mode, PRound.fields.mode),
+                  g.Type.literal(PRound.fields.mode, "significantFigures"),
                 ),
-              Type.literal(PRound.fields.mode, "significantFigures"),
+              g.Type.literal(PRound.fields.mode, "significantFigures"),
             ),
             package: pkg,
             path,
@@ -451,10 +441,10 @@ export const walksOf = (ledger: LedgerLevel) => {
       })
       .rule((r) => {
         const elements = unwritten(["qti-equal-rounded", "qti-round-to"], "rounding-mode");
-        const { package: pkg, path, start } = v(elements, "unset");
+        const { package: pkg, path, start } = g.v(elements, "unset");
 
         return r.match(elements, { package: pkg, path, start }).find({
-          mode: Type.literal(PRound.fields.mode, "significantFigures"),
+          mode: g.Type.literal(PRound.fields.mode, "significantFigures"),
           package: pkg,
           path,
           start,
@@ -466,19 +456,19 @@ export const walksOf = (ledger: LedgerLevel) => {
    * Whether a string match's or a substring's comparison is case sensitive (default true), and
    * whether a string match compares a substring (default false; a substring's never does).
    */
-  const WalkText = derived(
+  const WalkText = g.derived(
     "WalkText",
-    query(ledger).rule((r) => {
+    g.query(ledger).rule((r) => {
       const sensitive = flag(["qti-string-match", "qti-substring"], "case-sensitive", true);
       const substrings = flag(["qti-string-match"], "substring", false).rule((s) => {
-        const { package: pkg, path, start } = v(programNodes, "substring");
+        const { package: pkg, path, start } = g.v(programNodes, "substring");
 
         return s
           .match(programNodes, { kind: "qti-substring", package: pkg, path, start })
-          .find({ on: Type.literal(pg.boolean, false), package: pkg, path, start });
+          .find({ on: g.Type.literal(g.bool, false), package: pkg, path, start });
       });
-      const { on: caseSensitive, package: pkg, path, start } = v(sensitive, "sensitive");
-      const { on: substring } = v(substrings, "substring");
+      const { on: caseSensitive, package: pkg, path, start } = g.v(sensitive, "sensitive");
+      const { on: substring } = g.v(substrings, "substring");
 
       return r
         .match(sensitive, { on: caseSensitive, package: pkg, path, start })
@@ -499,13 +489,13 @@ export const walksOf = (ledger: LedgerLevel) => {
    */
   const identifiedBy =
     (name: "identifier" | "outcome-identifier" | "variable-identifier") =>
-    (r: Rule<LedgerLevel>) => {
+    (r: g.Rule<LedgerLevel>) => {
       const values = writtenAnywhere(name);
-      const { package: pkg, path, start, value } = v(values, "identifier");
+      const { package: pkg, path, start, value } = g.v(values, "identifier");
 
       return r.match(values, { package: pkg, path, start, value }).find({
         identifier: value,
-        name: Type.literal(WalkIdentAttribute, name),
+        name: g.Type.literal(WalkIdentAttribute, name),
         package: pkg,
         path,
         start,
@@ -516,9 +506,10 @@ export const walksOf = (ledger: LedgerLevel) => {
    * The variable each element reads or sets, by the attribute its kind names it by
    * ({@link identifiedBy}).
    */
-  const WalkIdent = derived(
+  const WalkIdent = g.derived(
     "WalkIdent",
-    query(ledger)
+    g
+      .query(ledger)
       .rule(identifiedBy("identifier"))
       .rule(identifiedBy("variable-identifier"))
       .rule(identifiedBy("outcome-identifier")),
@@ -533,12 +524,12 @@ export const walksOf = (ledger: LedgerLevel) => {
    * @returns The rule.
    */
   const named =
-    (field: NameField, kinds: readonly Kind[], name: Name) => (r: Rule<LedgerLevel>) => {
+    (field: NameField, kinds: readonly Kind[], name: Name) => (r: g.Rule<LedgerLevel>) => {
       const values = written(kinds, name);
-      const { package: pkg, path, start, value } = v(values, "name");
+      const { package: pkg, path, start, value } = g.v(values, "name");
 
       return r.match(values, { package: pkg, path, start, value }).find({
-        field: Type.literal(DocWalkName.fields.field, field),
+        field: g.Type.literal(DocWalkName.fields.field, field),
         package: pkg,
         path,
         start,
@@ -550,9 +541,10 @@ export const walksOf = (ledger: LedgerLevel) => {
    * Each one-word parameter an element writes, by which it is (the machine's roster,
    * `DocWalkName.field`).
    */
-  const WalkName = derived(
+  const WalkName = g.derived(
     "WalkName",
-    query(ledger)
+    g
+      .query(ledger)
       .rule(named("base", ["qti-test-variables"], "base-type"))
       .rule(named("constant", ["qti-math-constant"], "name"))
       .rule(named("math", ["qti-math-operator"], "name"))
@@ -572,15 +564,16 @@ export const walksOf = (ledger: LedgerLevel) => {
    * Each category filter a test expression writes, `include` or `exclude`: one that lists no
    * category is a filter all the same.
    */
-  const WalkFilter = derived(
+  const WalkFilter = g.derived(
     "WalkFilter",
-    query(ledger)
+    g
+      .query(ledger)
       .rule((r) => {
         const lists = written(testExpressions, "include-category");
-        const { package: pkg, path, start } = v(lists, "list");
+        const { package: pkg, path, start } = g.v(lists, "list");
 
         return r.match(lists, { package: pkg, path, start }).find({
-          filter: Type.literal(PFilter.fields.filter, "include"),
+          filter: g.Type.literal(PFilter.fields.filter, "include"),
           package: pkg,
           path,
           start,
@@ -588,10 +581,10 @@ export const walksOf = (ledger: LedgerLevel) => {
       })
       .rule((r) => {
         const lists = written(testExpressions, "exclude-category");
-        const { package: pkg, path, start } = v(lists, "list");
+        const { package: pkg, path, start } = g.v(lists, "list");
 
         return r.match(lists, { package: pkg, path, start }).find({
-          filter: Type.literal(PFilter.fields.filter, "exclude"),
+          filter: g.Type.literal(PFilter.fields.filter, "exclude"),
           package: pkg,
           path,
           start,
@@ -609,10 +602,10 @@ export const walksOf = (ledger: LedgerLevel) => {
    */
   const listed =
     (filter: "exclude" | "include", name: "exclude-category" | "include-category") =>
-    (r: Rule<LedgerLevel>) => {
+    (r: g.Rule<LedgerLevel>) => {
       const lists = written(testExpressions, name);
-      const { package: pkg, path, start, value } = v(lists, "list");
-      const { at, token } = v(r.tokens(value), "category");
+      const { package: pkg, path, start, value } = g.v(lists, "list");
+      const { at, token } = g.v(r.tokens(value), "category");
 
       return r
         .match(lists, { package: pkg, path, start, value })
@@ -620,7 +613,7 @@ export const walksOf = (ledger: LedgerLevel) => {
         .find({
           at,
           category: token,
-          filter: Type.literal(PFilter.fields.filter, filter),
+          filter: g.Type.literal(PFilter.fields.filter, filter),
           package: pkg,
           path,
           start,
@@ -630,9 +623,10 @@ export const walksOf = (ledger: LedgerLevel) => {
   /**
    * Each category a test expression's filters list ({@link listed}).
    */
-  const WalkCategory = derived(
+  const WalkCategory = g.derived(
     "WalkCategory",
-    query(ledger)
+    g
+      .query(ledger)
       .rule(listed("include", "include-category"))
       .rule(listed("exclude", "exclude-category")),
   );
@@ -651,31 +645,32 @@ export const walksOf = (ledger: LedgerLevel) => {
    * Each inside's area's kind (`area_kind_of`): its shape's, `everywhere` for a default, or
    * `nowhere` where its coordinates hold no point.
    */
-  const WalkArea = derived(
+  const WalkArea = g.derived(
     "WalkArea",
-    query(ledger)
+    g
+      .query(ledger)
       .rule((r) => {
-        const { package: pkg, path, start, value: outline } = v(outlines, "outline");
-        const { value } = v(coordinates, "coords");
+        const { package: pkg, path, start, value: outline } = g.v(outlines, "outline");
+        const { value } = g.v(coordinates, "coords");
 
         return r
           .match(outlines, { package: pkg, path, start, value: outline })
           .match(coordinates, { package: pkg, path, start, value })
           .find({
-            kind: Fn.call(areaKindOf, { coords: value, kind: outline }),
+            kind: g.Fn.call(areaKindOf, { coords: value, kind: outline }),
             package: pkg,
             path,
             start,
           });
       })
       .rule((r) => {
-        const { package: pkg, path, start, value: outline } = v(outlines, "outline");
+        const { package: pkg, path, start, value: outline } = g.v(outlines, "outline");
 
         return r
           .match(outlines, { package: pkg, path, start, value: outline })
           .where(r.not(Attribute, { name: "coords", package: pkg, path, start }))
           .find({
-            kind: Fn.call(areaKindOf, { coords: "", kind: outline }),
+            kind: g.Fn.call(areaKindOf, { coords: "", kind: outline }),
             package: pkg,
             path,
             start,
@@ -687,21 +682,21 @@ export const walksOf = (ledger: LedgerLevel) => {
    * Each coordinate of an inside's area as written (`coords_of`), by its place from 1: none of a
    * default shape's, which reads none.
    */
-  const WalkAreaCoord = derived(
+  const WalkAreaCoord = g.derived(
     "WalkAreaCoord",
-    query(ledger).rule((r) => {
-      const { package: pkg, path, start, value: outline } = v(outlines, "outline");
-      const { value } = v(coordinates, "coords");
-      const { c, place } = v(Fn.rows(coordsOf, { coords: value }), "coordinate");
+    g.query(ledger).rule((r) => {
+      const { package: pkg, path, start, value: outline } = g.v(outlines, "outline");
+      const { value } = g.v(coordinates, "coords");
+      const { c, place } = g.v(g.Fn.rows(coordsOf, { coords: value }), "coordinate");
 
       return r
         .match(outlines, { package: pkg, path, start, value: outline })
         .match(coordinates, { package: pkg, path, start, value })
-        .match(Fn.rows(coordsOf, { coords: value }), { c, place })
+        .match(g.Fn.rows(coordsOf, { coords: value }), { c, place })
         .where(
           r.ne(
-            Fn.call(areaKindOf, { coords: value, kind: outline }),
-            Type.literal(Area.fields.kind, "everywhere"),
+            g.Fn.call(areaKindOf, { coords: value, kind: outline }),
+            g.Type.literal(Area.fields.kind, "everywhere"),
           ),
         )
         .find({ c, package: pkg, path, place, start });
@@ -712,10 +707,10 @@ export const walksOf = (ledger: LedgerLevel) => {
    * An equal's `tolerance`, a list of one or two FloatOrVariableRefs (information model §5.46.2):
    * each token by its place from 0.
    */
-  const toleranceTokens = query(ledger).rule((r) => {
+  const toleranceTokens = g.query(ledger).rule((r) => {
     const values = written(["qti-equal"], "tolerance");
-    const { package: pkg, path, start, value } = v(values, "tolerance");
-    const { at, token } = v(r.tokens(value), "token");
+    const { package: pkg, path, start, value } = g.v(values, "tolerance");
+    const { at, token } = g.v(r.tokens(value), "token");
 
     return r
       .match(values, { package: pkg, path, start, value })
@@ -727,15 +722,16 @@ export const walksOf = (ledger: LedgerLevel) => {
    * The tolerance's first and second as `program_of` read them, where it lists one or two: its
    * first, and its second, or its first again where it lists one.
    */
-  const tolerances = query(ledger)
+  const tolerances = g
+    .query(ledger)
     .rule((r) => {
-      const { package: pkg, path, start, token } = v(toleranceTokens, "first");
+      const { package: pkg, path, start, token } = g.v(toleranceTokens, "first");
 
       return r
         .match(toleranceTokens, { at: 0n, package: pkg, path, start, token })
         .where(r.not(toleranceTokens, { at: 2n, package: pkg, path, start }))
         .find({
-          field: Type.literal(DocWalkInteger.fields.field, "equal.t0"),
+          field: g.Type.literal(DocWalkInteger.fields.field, "equal.t0"),
           package: pkg,
           path,
           start,
@@ -743,13 +739,13 @@ export const walksOf = (ledger: LedgerLevel) => {
         });
     })
     .rule((r) => {
-      const { package: pkg, path, start, token } = v(toleranceTokens, "second");
+      const { package: pkg, path, start, token } = g.v(toleranceTokens, "second");
 
       return r
         .match(toleranceTokens, { at: 1n, package: pkg, path, start, token })
         .where(r.not(toleranceTokens, { at: 2n, package: pkg, path, start }))
         .find({
-          field: Type.literal(DocWalkInteger.fields.field, "equal.t1"),
+          field: g.Type.literal(DocWalkInteger.fields.field, "equal.t1"),
           package: pkg,
           path,
           start,
@@ -757,13 +753,13 @@ export const walksOf = (ledger: LedgerLevel) => {
         });
     })
     .rule((r) => {
-      const { package: pkg, path, start, token } = v(toleranceTokens, "only");
+      const { package: pkg, path, start, token } = g.v(toleranceTokens, "only");
 
       return r
         .match(toleranceTokens, { at: 0n, package: pkg, path, start, token })
         .where(r.not(toleranceTokens, { at: 1n, package: pkg, path, start }))
         .find({
-          field: Type.literal(DocWalkInteger.fields.field, "equal.t1"),
+          field: g.Type.literal(DocWalkInteger.fields.field, "equal.t1"),
           package: pkg,
           path,
           start,
@@ -779,25 +775,25 @@ export const walksOf = (ledger: LedgerLevel) => {
    */
   const integerLiteral =
     ({ field, kind, name }: NumberParameter) =>
-    (r: Rule<LedgerLevel>) => {
+    (r: g.Rule<LedgerLevel>) => {
       const values = written([kind], name);
-      const { package: pkg, path, start, value } = v(values, "integer");
+      const { package: pkg, path, start, value } = g.v(values, "integer");
 
       return r
         .match(values, { package: pkg, path, start, value })
         .where(
           r.eq(
-            Logic.when(
-              Num.within(Text.octetLength(value), 0, regexTextMaxBytes),
+            g.Logic.when(
+              g.Num.within(g.Text.octetLength(value), 0, g.regexTextMaxBytes),
               () =>
-                Logic.when(
-                  Text.matches(value, integerText),
+                g.Logic.when(
+                  g.Text.matches(value, integerText),
                   (digits) =>
-                    Logic.when(
-                      Num.within(Text.octetLength(digits), 0, decimalTextMaxBytes),
+                    g.Logic.when(
+                      g.Num.within(g.Text.octetLength(digits), 0, g.numericTextMaxBytes),
                       () =>
-                        Logic.cond(
-                          Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
+                        g.Logic.cond(
+                          g.Num.within(g.Text.parseNumeric(digits), -integerBound, integerBound),
                           yes,
                           no,
                         ),
@@ -811,22 +807,22 @@ export const walksOf = (ledger: LedgerLevel) => {
           ),
         )
         .find({
-          field: Type.literal(DocWalkInteger.fields.field, field),
+          field: g.Type.literal(DocWalkInteger.fields.field, field),
           package: pkg,
           path,
           start,
-          value: Logic.when(
-            Num.within(Text.octetLength(value), 0, regexTextMaxBytes),
+          value: g.Logic.when(
+            g.Num.within(g.Text.octetLength(value), 0, g.regexTextMaxBytes),
             () =>
-              Logic.when(
-                Text.matches(value, integerText),
+              g.Logic.when(
+                g.Text.matches(value, integerText),
                 (digits) =>
-                  Logic.when(
-                    Num.within(Text.octetLength(digits), 0, decimalTextMaxBytes),
+                  g.Logic.when(
+                    g.Num.within(g.Text.octetLength(digits), 0, g.numericTextMaxBytes),
                     () =>
-                      Logic.when(
-                        Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                        (integer) => Type.cast(integer, QtiInteger, qtiIntegerKey),
+                      g.Logic.when(
+                        g.Num.within(g.Text.parseNumeric(digits), -integerBound, integerBound),
+                        (integer) => g.Type.cast(integer, QtiInteger, qtiIntegerKey),
                         noInteger,
                       ),
                     noInteger,
@@ -847,16 +843,16 @@ export const walksOf = (ledger: LedgerLevel) => {
    */
   const integerDefault =
     ({ field, kind, name }: NumberParameter, absent: bigint) =>
-    (r: Rule<LedgerLevel>) => {
+    (r: g.Rule<LedgerLevel>) => {
       const elements = unwritten([kind], name);
-      const { package: pkg, path, start } = v(elements, "unset");
+      const { package: pkg, path, start } = g.v(elements, "unset");
 
       return r.match(elements, { package: pkg, path, start }).find({
-        field: Type.literal(DocWalkInteger.fields.field, field),
+        field: g.Type.literal(DocWalkInteger.fields.field, field),
         package: pkg,
         path,
         start,
-        value: Type.literal(QtiInteger, toQtiInteger(absent)),
+        value: g.Type.literal(QtiInteger, toQtiInteger(absent)),
       });
     };
 
@@ -867,9 +863,10 @@ export const walksOf = (ledger: LedgerLevel) => {
    * Each integer parameter that is a literal, by its field, and QTI's defaults: a random integer's
    * `min` 0 and `step` 1 (information model §5.110).
    */
-  const WalkInteger = derived(
+  const WalkInteger = g.derived(
     "WalkInteger",
-    query(ledger)
+    g
+      .query(ledger)
       .rule(integerLiteral(anyMax))
       .rule(integerLiteral(anyMin))
       .rule(integerLiteral(indexN))
@@ -885,40 +882,40 @@ export const walksOf = (ledger: LedgerLevel) => {
 
   /**
    * One float parameter where it is a literal, by its field, read as XML Schema reads an
-   * `xs:double` (`Text.parseDouble`).
+   * `xs:double` (`Text.parseFloat8`).
    *
    * @param parameter - The parameter.
    * @returns The rule.
    */
   const floatLiteral =
     ({ field, kind, name }: NumberParameter) =>
-    (r: Rule<LedgerLevel>) => {
+    (r: g.Rule<LedgerLevel>) => {
       const values = written([kind], name);
-      const { package: pkg, path, start, value } = v(values, "float");
+      const { package: pkg, path, start, value } = g.v(values, "float");
 
       return r
         .match(values, { package: pkg, path, start, value })
         .where(
           r.eq(
-            Logic.when(
-              Num.within(Text.octetLength(value), 0, regexTextMaxBytes),
-              () => Logic.cond(Text.matches(value, floatText), yes, no),
+            g.Logic.when(
+              g.Num.within(g.Text.octetLength(value), 0, g.regexTextMaxBytes),
+              () => g.Logic.cond(g.Text.matches(value, floatText), yes, no),
               no,
             ),
             true,
           ),
         )
         .find({
-          field: Type.literal(DocWalkInteger.fields.field, field),
+          field: g.Type.literal(DocWalkInteger.fields.field, field),
           package: pkg,
           path,
           start,
-          value: Logic.when(
-            Num.within(Text.octetLength(value), 0, regexTextMaxBytes),
+          value: g.Logic.when(
+            g.Num.within(g.Text.octetLength(value), 0, g.regexTextMaxBytes),
             () =>
-              Logic.when(
-                Text.matches(value, floatText),
-                (double) => Text.parseDouble(double),
+              g.Logic.when(
+                g.Text.matches(value, floatText),
+                (double) => g.Text.parseFloat8(double),
                 noFloat,
               ),
             noFloat,
@@ -932,21 +929,22 @@ export const walksOf = (ledger: LedgerLevel) => {
    * Each float parameter that is a literal, by its field, and QTI's default: a random float's
    * `min` 0 (information model §5.109).
    */
-  const WalkFloat = derived(
+  const WalkFloat = g.derived(
     "WalkFloat",
-    query(ledger)
+    g
+      .query(ledger)
       .rule(floatLiteral(frangeHi))
       .rule(floatLiteral(frangeLo))
       .rule((r) => {
-        const { field, package: pkg, path, start, text } = v(tolerances, "tolerance");
+        const { field, package: pkg, path, start, text } = g.v(tolerances, "tolerance");
 
         return r
           .match(tolerances, { field, package: pkg, path, start, text })
           .where(
             r.eq(
-              Logic.when(
-                Num.within(Text.octetLength(text), 0, regexTextMaxBytes),
-                () => Logic.cond(Text.matches(text, floatText), yes, no),
+              g.Logic.when(
+                g.Num.within(g.Text.octetLength(text), 0, g.regexTextMaxBytes),
+                () => g.Logic.cond(g.Text.matches(text, floatText), yes, no),
                 no,
               ),
               true,
@@ -957,12 +955,12 @@ export const walksOf = (ledger: LedgerLevel) => {
             package: pkg,
             path,
             start,
-            value: Logic.when(
-              Num.within(Text.octetLength(text), 0, regexTextMaxBytes),
+            value: g.Logic.when(
+              g.Num.within(g.Text.octetLength(text), 0, g.regexTextMaxBytes),
               () =>
-                Logic.when(
-                  Text.matches(text, floatText),
-                  (double) => Text.parseDouble(double),
+                g.Logic.when(
+                  g.Text.matches(text, floatText),
+                  (double) => g.Text.parseFloat8(double),
                   noFloat,
                 ),
               noFloat,
@@ -971,14 +969,14 @@ export const walksOf = (ledger: LedgerLevel) => {
       })
       .rule((r) => {
         const elements = unwritten(["qti-random-float"], "min");
-        const { package: pkg, path, start } = v(elements, "unset");
+        const { package: pkg, path, start } = g.v(elements, "unset");
 
         return r.match(elements, { package: pkg, path, start }).find({
-          field: Type.literal(DocWalkInteger.fields.field, "frange.lo"),
+          field: g.Type.literal(DocWalkInteger.fields.field, "frange.lo"),
           package: pkg,
           path,
           start,
-          value: Type.literal(QtiFloat, 0),
+          value: g.Type.literal(QtiFloat, 0),
         });
       }),
   );
@@ -993,26 +991,26 @@ export const walksOf = (ledger: LedgerLevel) => {
    * @returns The rule.
    */
   const reference =
-    ({ field, kind, name }: NumberParameter, literal: Pattern) =>
-    (r: Rule<LedgerLevel>) => {
+    ({ field, kind, name }: NumberParameter, literal: g.Pattern) =>
+    (r: g.Rule<LedgerLevel>) => {
       const values = written([kind], name);
-      const { package: pkg, path, start, value } = v(values, "reference");
+      const { package: pkg, path, start, value } = g.v(values, "reference");
 
       return r
         .match(values, { package: pkg, path, start, value })
         .where(
           r.eq(
-            Logic.when(
-              Num.within(Text.octetLength(value), 0, regexTextMaxBytes),
-              () => Logic.cond(Text.matches(value, literal), yes, no),
+            g.Logic.when(
+              g.Num.within(g.Text.octetLength(value), 0, g.regexTextMaxBytes),
+              () => g.Logic.cond(g.Text.matches(value, literal), yes, no),
               no,
             ),
             false,
           ),
-          Num.within(Text.octetLength(value), 0, identifierBytes),
+          g.Num.within(g.Text.octetLength(value), 0, identifierBytes),
         )
         .find({
-          field: Type.literal(DocWalkInteger.fields.field, field),
+          field: g.Type.literal(DocWalkInteger.fields.field, field),
           package: pkg,
           path,
           ref: keyedIdentifier(value),
@@ -1024,9 +1022,10 @@ export const walksOf = (ledger: LedgerLevel) => {
    * Each number-or-variable parameter that is no literal, by its field: the variable's name it
    * gives (information model §9.3.1, §9.3.3).
    */
-  const WalkRef = derived(
+  const WalkRef = g.derived(
     "WalkRef",
-    query(ledger)
+    g
+      .query(ledger)
       .rule(reference(anyMax, integerText))
       .rule(reference(anyMin, integerText))
       .rule(reference(indexN, integerText))
@@ -1039,20 +1038,20 @@ export const walksOf = (ledger: LedgerLevel) => {
       .rule(reference(frangeHi, floatText))
       .rule(reference(frangeLo, floatText))
       .rule((r) => {
-        const { field, package: pkg, path, start, text } = v(tolerances, "tolerance");
+        const { field, package: pkg, path, start, text } = g.v(tolerances, "tolerance");
 
         return r
           .match(tolerances, { field, package: pkg, path, start, text })
           .where(
             r.eq(
-              Logic.when(
-                Num.within(Text.octetLength(text), 0, regexTextMaxBytes),
-                () => Logic.cond(Text.matches(text, floatText), yes, no),
+              g.Logic.when(
+                g.Num.within(g.Text.octetLength(text), 0, g.regexTextMaxBytes),
+                () => g.Logic.cond(g.Text.matches(text, floatText), yes, no),
                 no,
               ),
               false,
             ),
-            Num.within(Text.octetLength(text), 0, identifierBytes),
+            g.Num.within(g.Text.octetLength(text), 0, identifierBytes),
           )
           .find({ field, package: pkg, path, ref: keyedIdentifier(text), start });
       }),
@@ -1065,13 +1064,13 @@ export const walksOf = (ledger: LedgerLevel) => {
    * every committed state. A braced name is no pattern: it is the run's reader's to resolve, by the
    * declarations of the document it runs.
    */
-  const writtenPatterns = query(ledger).rule((r) => {
+  const writtenPatterns = g.query(ledger).rule((r) => {
     const patterns = written(["qti-pattern-match"], "pattern");
-    const { package: pkg, path, start, value } = v(patterns, "pattern");
+    const { package: pkg, path, start, value } = g.v(patterns, "pattern");
 
     return r
       .match(patterns, { package: pkg, path, start, value })
-      .where(r.eq(Xml.isPattern(value), true))
+      .where(r.eq(g.Xml.isPattern(value), true))
       .find({ package: pkg, path, pattern: keyedPattern(value), start });
   });
 
@@ -1080,8 +1079,8 @@ export const walksOf = (ledger: LedgerLevel) => {
    * row a text whatever elements of the package write it, keyed by the package and the text, which
    * its `PatternKey` bounds.
    */
-  const patternTexts = query(ledger).rule((r) => {
-    const { package: pkg, pattern } = v(writtenPatterns, "pattern");
+  const patternTexts = g.query(ledger).rule((r) => {
+    const { package: pkg, pattern } = g.v(writtenPatterns, "pattern");
 
     return r.match(writtenPatterns, { package: pkg, pattern }).find({ package: pkg, pattern });
   });
@@ -1091,12 +1090,12 @@ export const walksOf = (ledger: LedgerLevel) => {
    * ({@link patternTexts}' rows), never one an element: gen:mathentry's 469,935 pattern matches
    * write 63 texts.
    */
-  const compiledPatterns = query(ledger).rule((r) => {
-    const { package: pkg, pattern } = v(patternTexts, "text");
+  const compiledPatterns = g.query(ledger).rule((r) => {
+    const { package: pkg, pattern } = g.v(patternTexts, "text");
 
     return r
       .match(patternTexts, { package: pkg, pattern })
-      .find({ package: pkg, pattern, program: Fn.call(xsdCompile, { p: pattern }) });
+      .find({ package: pkg, pattern, program: g.Fn.call(xsdCompile, { p: pattern }) });
   });
 
   /**
@@ -1104,11 +1103,11 @@ export const walksOf = (ledger: LedgerLevel) => {
    * matches by, no grade compiling it. A pattern that names a variable in braces is the run's
    * reader's to resolve, by the declarations of the document it runs.
    */
-  const WalkPattern = derived(
+  const WalkPattern = g.derived(
     "WalkPattern",
-    query(ledger).rule((r) => {
-      const { package: pkg, path, pattern, start } = v(writtenPatterns, "pattern");
-      const { program } = v(compiledPatterns, "compiled");
+    g.query(ledger).rule((r) => {
+      const { package: pkg, path, pattern, start } = g.v(writtenPatterns, "pattern");
+      const { program } = g.v(compiledPatterns, "compiled");
 
       return r
         .match(writtenPatterns, { package: pkg, path, pattern, start })
@@ -1120,9 +1119,9 @@ export const walksOf = (ledger: LedgerLevel) => {
   /**
    * The program's base values: each `qti-base-value`'s text and base type, pantry's `Literal`.
    */
-  const baseValues = query(ledger).rule((r) => {
-    const { package: pkg, path, start } = v(programNodes, "value");
-    const { baseType, text } = v(Literal, "literal");
+  const baseValues = g.query(ledger).rule((r) => {
+    const { package: pkg, path, start } = g.v(programNodes, "value");
+    const { baseType, text } = g.v(Literal, "literal");
 
     return r
       .match(programNodes, { kind: "qti-base-value", package: pkg, path, start })
@@ -1138,21 +1137,21 @@ export const walksOf = (ledger: LedgerLevel) => {
    * @param base - The base type.
    * @returns The rule.
    */
-  const textOf = (base: "identifier" | "uri") => (r: Rule<LedgerLevel>) => {
-    const { package: pkg, path, start, text } = v(baseValues, "text");
+  const textOf = (base: "identifier" | "uri") => (r: g.Rule<LedgerLevel>) => {
+    const { package: pkg, path, start, text } = g.v(baseValues, "text");
 
     return r
       .match(baseValues, { baseType: base, package: pkg, path, start, text })
-      .where(Text.matches(Text.collapse(text), nonEmptyText))
+      .where(g.Text.matches(g.Text.collapse(text), nonEmptyText))
       .find({
         baseType: BaseType.handle(base),
         package: pkg,
         path,
         start,
         value: QtiValue.make(base, {
-          value: Logic.when(
-            Text.matches(Text.collapse(text), nonEmptyText),
-            (nonEmpty) => Type.cast(nonEmpty, QtiValue.arms[base].value),
+          value: g.Logic.when(
+            g.Text.matches(g.Text.collapse(text), nonEmptyText),
+            (nonEmpty) => g.Type.cast(nonEmpty, QtiValue.arms[base].value),
             noText,
           ),
         }),
@@ -1166,21 +1165,21 @@ export const walksOf = (ledger: LedgerLevel) => {
    * @param base - The base type.
    * @returns The rule.
    */
-  const doubleOf = (base: "duration" | "float") => (r: Rule<LedgerLevel>) => {
-    const { package: pkg, path, start, text } = v(baseValues, "double");
+  const doubleOf = (base: "duration" | "float") => (r: g.Rule<LedgerLevel>) => {
+    const { package: pkg, path, start, text } = g.v(baseValues, "double");
 
     return r
       .match(baseValues, { baseType: base, package: pkg, path, start, text })
-      .where(Text.matches(Text.collapse(text), doubleText))
+      .where(g.Text.matches(g.Text.collapse(text), g.float8Text))
       .find({
         baseType: BaseType.handle(base),
         package: pkg,
         path,
         start,
         value: QtiValue.make(base, {
-          value: Logic.when(
-            Text.matches(Text.collapse(text), doubleText),
-            (double) => Text.parseDouble(double),
+          value: g.Logic.when(
+            g.Text.matches(g.Text.collapse(text), g.float8Text),
+            (double) => g.Text.parseFloat8(double),
             noFloat,
           ),
         }),
@@ -1199,43 +1198,44 @@ export const walksOf = (ledger: LedgerLevel) => {
    * keys the relation by the element's place and base type, a key it stores, never by the cell,
    * whose texts no byte bound holds.
    */
-  const WalkLiteral = derived(
+  const WalkLiteral = g.derived(
     "WalkLiteral",
-    query(ledger)
+    g
+      .query(ledger)
       .rule(textOf("identifier"))
       .rule(textOf("uri"))
       .rule((r) => {
-        const { package: pkg, path, start, text } = v(baseValues, "string");
+        const { package: pkg, path, start, text } = g.v(baseValues, "string");
 
         return r
           .match(baseValues, { baseType: "string", package: pkg, path, start, text })
-          .where(Text.matches(text, nonEmptyText))
+          .where(g.Text.matches(text, nonEmptyText))
           .find({
             baseType: BaseType.handle("string"),
             package: pkg,
             path,
             start,
             value: QtiValue.make("string", {
-              value: Logic.when(
-                Text.matches(text, nonEmptyText),
-                (nonEmpty) => Type.cast(nonEmpty, QtiValue.arms.string.value),
+              value: g.Logic.when(
+                g.Text.matches(text, nonEmptyText),
+                (nonEmpty) => g.Type.cast(nonEmpty, QtiValue.arms.string.value),
                 noText,
               ),
             }),
           });
       })
       .rule((r) => {
-        const { package: pkg, path, start, text } = v(baseValues, "integer");
+        const { package: pkg, path, start, text } = g.v(baseValues, "integer");
 
         return r
           .match(baseValues, { baseType: "integer", package: pkg, path, start, text })
           .where(
             r.eq(
-              Logic.when(
-                Text.matches(Text.collapse(text), integerText),
+              g.Logic.when(
+                g.Text.matches(g.Text.collapse(text), integerText),
                 (digits) =>
-                  Logic.cond(
-                    Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
+                  g.Logic.cond(
+                    g.Num.within(g.Text.parseNumeric(digits), -integerBound, integerBound),
                     yes,
                     no,
                   ),
@@ -1250,12 +1250,12 @@ export const walksOf = (ledger: LedgerLevel) => {
             path,
             start,
             value: QtiValue.make("integer", {
-              value: Logic.when(
-                Text.matches(Text.collapse(text), integerText),
+              value: g.Logic.when(
+                g.Text.matches(g.Text.collapse(text), integerText),
                 (digits) =>
-                  Logic.when(
-                    Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                    () => Type.cast(digits, cellInteger),
+                  g.Logic.when(
+                    g.Num.within(g.Text.parseNumeric(digits), -integerBound, integerBound),
+                    () => g.Type.cast(digits, cellInteger),
                     noCellInteger,
                   ),
                 noCellInteger,
@@ -1266,7 +1266,7 @@ export const walksOf = (ledger: LedgerLevel) => {
       .rule(doubleOf("float"))
       .rule(doubleOf("duration"))
       .rule((r) => {
-        const { package: pkg, path, start, text } = v(baseValues, "boolean");
+        const { package: pkg, path, start, text } = g.v(baseValues, "boolean");
 
         return r.match(baseValues, { baseType: "boolean", package: pkg, path, start, text }).find({
           baseType: BaseType.handle("boolean"),
@@ -1274,8 +1274,11 @@ export const walksOf = (ledger: LedgerLevel) => {
           path,
           start,
           value: QtiValue.make("boolean", {
-            value: Logic.cond(
-              Logic.or([Logic.eq(Text.collapse(text), "true"), Logic.eq(Text.collapse(text), "1")]),
+            value: g.Logic.cond(
+              g.Logic.or([
+                g.Logic.eq(g.Text.collapse(text), "true"),
+                g.Logic.eq(g.Text.collapse(text), "1"),
+              ]),
               yes,
               no,
             ),
@@ -1283,9 +1286,9 @@ export const walksOf = (ledger: LedgerLevel) => {
         });
       })
       .rule((r) => {
-        const { package: pkg, path, start, text } = v(baseValues, "pair");
-        const { token: a } = v(r.tokens(text), "a");
-        const { token: b } = v(r.tokens(text), "b");
+        const { package: pkg, path, start, text } = g.v(baseValues, "pair");
+        const { token: a } = g.v(r.tokens(text), "a");
+        const { token: b } = g.v(r.tokens(text), "b");
 
         return r
           .match(baseValues, { baseType: "pair", package: pkg, path, start, text })
@@ -1297,15 +1300,15 @@ export const walksOf = (ledger: LedgerLevel) => {
             path,
             start,
             value: QtiValue.make("pair", {
-              greatest: Type.cast(Logic.greatest(a, b), QtiValue.arms.pair.greatest),
-              least: Type.cast(Logic.least(a, b), QtiValue.arms.pair.least),
+              greatest: g.Type.cast(g.Logic.greatest(a, b), QtiValue.arms.pair.greatest),
+              least: g.Type.cast(g.Logic.least(a, b), QtiValue.arms.pair.least),
             }),
           });
       })
       .rule((r) => {
-        const { package: pkg, path, start, text } = v(baseValues, "directedPair");
-        const { token: source } = v(r.tokens(text), "source");
-        const { token: target } = v(r.tokens(text), "target");
+        const { package: pkg, path, start, text } = g.v(baseValues, "directedPair");
+        const { token: source } = g.v(r.tokens(text), "source");
+        const { token: target } = g.v(r.tokens(text), "target");
 
         return r
           .match(baseValues, { baseType: "directedPair", package: pkg, path, start, text })
@@ -1317,15 +1320,15 @@ export const walksOf = (ledger: LedgerLevel) => {
             path,
             start,
             value: QtiValue.make("directedPair", {
-              source: Type.cast(source, QtiValue.arms.directedPair.source),
-              target: Type.cast(target, QtiValue.arms.directedPair.target),
+              source: g.Type.cast(source, QtiValue.arms.directedPair.source),
+              target: g.Type.cast(target, QtiValue.arms.directedPair.target),
             }),
           });
       })
       .rule((r) => {
-        const { package: pkg, path, start, text } = v(baseValues, "point");
-        const { token: x } = v(r.tokens(text), "x");
-        const { token: y } = v(r.tokens(text), "y");
+        const { package: pkg, path, start, text } = g.v(baseValues, "point");
+        const { token: x } = g.v(r.tokens(text), "x");
+        const { token: y } = g.v(r.tokens(text), "y");
 
         return r
           .match(baseValues, { baseType: "point", package: pkg, path, start, text })
@@ -1333,11 +1336,11 @@ export const walksOf = (ledger: LedgerLevel) => {
           .match(r.tokens(text), { at: 1n, token: y })
           .where(
             r.eq(
-              Logic.when(
-                Text.matches(x, integerText),
+              g.Logic.when(
+                g.Text.matches(x, integerText),
                 (digits) =>
-                  Logic.cond(
-                    Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
+                  g.Logic.cond(
+                    g.Num.within(g.Text.parseNumeric(digits), -integerBound, integerBound),
                     yes,
                     no,
                   ),
@@ -1346,11 +1349,11 @@ export const walksOf = (ledger: LedgerLevel) => {
               true,
             ),
             r.eq(
-              Logic.when(
-                Text.matches(y, integerText),
+              g.Logic.when(
+                g.Text.matches(y, integerText),
                 (digits) =>
-                  Logic.cond(
-                    Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
+                  g.Logic.cond(
+                    g.Num.within(g.Text.parseNumeric(digits), -integerBound, integerBound),
                     yes,
                     no,
                   ),
@@ -1365,22 +1368,22 @@ export const walksOf = (ledger: LedgerLevel) => {
             path,
             start,
             value: QtiValue.make("point", {
-              x: Logic.when(
-                Text.matches(x, integerText),
+              x: g.Logic.when(
+                g.Text.matches(x, integerText),
                 (digits) =>
-                  Logic.when(
-                    Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                    () => Type.cast(digits, cellInteger),
+                  g.Logic.when(
+                    g.Num.within(g.Text.parseNumeric(digits), -integerBound, integerBound),
+                    () => g.Type.cast(digits, cellInteger),
                     noCellInteger,
                   ),
                 noCellInteger,
               ),
-              y: Logic.when(
-                Text.matches(y, integerText),
+              y: g.Logic.when(
+                g.Text.matches(y, integerText),
                 (digits) =>
-                  Logic.when(
-                    Num.within(Text.parseDecimal(digits), -integerBound, integerBound),
-                    () => Type.cast(digits, cellInteger),
+                  g.Logic.when(
+                    g.Num.within(g.Text.parseNumeric(digits), -integerBound, integerBound),
+                    () => g.Type.cast(digits, cellInteger),
                     noCellInteger,
                   ),
                 noCellInteger,

@@ -38,7 +38,7 @@
  * @see {@link https://www.imsglobal.org/spec/qti/v3p0/info#Data_RoundTo | QTI 3.0 information model, §5.119 RoundTo}
  * @see {@link https://www.imsglobal.org/spec/qti/v3p0/info#Data_Equal | QTI 3.0 information model, §5.46 Equal}
  */
-import { contained, on, select, Text } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { Attribute, attributesOf } from "#pantry/qti/attributes.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
 
@@ -55,7 +55,7 @@ const rangeModes = ["absolute", "relative"] as const;
  * which this space refuses, the stricter of the two (readings 144 and 154).
  *
  * It lies inside grizzle's `doubleText`, 1.1's grammar, which is this pattern with `+INF`, so
- * `Text.parseDouble` reads every form of it total: a value of it is the double that parse maps
+ * `Text.parseFloat8` reads every form of it total: a value of it is the double that parse maps
  * it to, XML Schema 1.1's doubleLexicalMap (Part 2 §3.3.5.2, reading 144), and every double pantry
  * reads from a form in the database is read by that parse, guarded by this pattern or typed by it
  * (`Slider_bounds`, `Mastery_range`, `MapKeyFloat`). A tolerance value in it is a number; any other
@@ -63,7 +63,7 @@ const rangeModes = ["absolute", "relative"] as const;
  *
  * @see {@link https://www.w3.org/TR/xmlschema-2/#double | XML Schema Part 2, 3.2.5 double}
  */
-export const doublePattern = Text.pattern(
+export const doublePattern = g.Text.pattern(
   "^(?:[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[Ee][+-]?[0-9]+)?|-?INF|NaN)$",
 );
 
@@ -76,7 +76,7 @@ export const doublePattern = Text.pattern(
  * though binary64 rounds it to 0: "positive" is read of the number the value names, not of its
  * nearest double.
  */
-export const positivePattern = Text.pattern(
+export const positivePattern = g.Text.pattern(
   "^(?:\\+?(?:[0-9]*[1-9][0-9]*(?:\\.[0-9]*)?|[0-9]*\\.[0-9]*[1-9][0-9]*)(?:[Ee][+-]?[0-9]+)?|INF)$",
 );
 
@@ -89,7 +89,7 @@ export const toleranceAttributes = attributesOf("tolerance", ["qti-equal"]);
  * A `qti-equal`'s `tolerance-mode` written as `absolute` or `relative`, each the one lexical form
  * of its value.
  */
-const rangeModeAttributes = select(Attribute, (a) =>
+const rangeModeAttributes = g.select(Attribute, (a) =>
   a.and([a.eq(a.kind, "qti-equal"), a.eq(a.name, "tolerance-mode"), a.in(a.lexical, rangeModes)]),
 );
 
@@ -98,9 +98,9 @@ const rangeModeAttributes = select(Attribute, (a) =>
  * is absolute or relative then the tolerance must be specified"): a `qti-equal` whose
  * `tolerance-mode` is `absolute` or `relative` writes `tolerance`.
  */
-export const toleranceRequired = contained(
-  on(rangeModeAttributes, "package", "path", "start"),
-  on(toleranceAttributes, "package", "path", "start"),
+export const toleranceRequired = g.contained(
+  g.on(rangeModeAttributes, "package", "path", "start"),
+  g.on(toleranceAttributes, "package", "path", "start"),
 );
 
 /**

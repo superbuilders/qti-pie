@@ -15,7 +15,7 @@ import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
-import type { EvaluatedRow } from "@bjornpagen/grizzle/compile";
+import type * as gCompile from "@bjornpagen/grizzle/compile";
 import { Duration, Effect, Formatter, Result } from "effect";
 import { readProgram } from "#pantry/import/program.ts";
 import { readEntries } from "#pantry/package/read.ts";
@@ -127,7 +127,7 @@ const evaluate = evaluatorOf(Qti);
  * @returns Whether it holds the check; the case fails where its domains refuse the row or the host
  *   leaves the check unevaluated.
  */
-const siteCheck = (site: EvaluatedRow<typeof Qti.relations.Site>): boolean => {
+const siteCheck = (site: gCompile.EvaluatedRow<typeof Qti.relations.Site>): boolean => {
   const verdict = evaluate(
     Qti.relations.Site,
     insideDomains(evaluate.admit(Qti.relations.Site, site), "a site"),

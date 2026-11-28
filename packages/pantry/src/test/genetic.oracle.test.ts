@@ -44,7 +44,7 @@ import { int } from "@bjornpagen/testing/gen";
 import { boundedShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect, Option } from "effect";
-import { sameLaw } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { grammar } from "#pantry/grammar/install.ts";
 import { lawTable } from "#pantry/vocab/laws.ts";
 import { corpusOf } from "#pantry/test/gen/genetic/corpus.ts";
@@ -272,7 +272,7 @@ const canShow = (signature: Signature): boolean => {
     case "import-only-law": {
       return judgedLaws.some(
         (law) =>
-          law.kind === signature.law.kind && sameLaw(classLawOf(law), classLawOf(signature.law)),
+          law.kind === signature.law.kind && g.sameLaw(classLawOf(law), classLawOf(signature.law)),
       );
     }
     case "oracle-only-law": {

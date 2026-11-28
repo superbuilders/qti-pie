@@ -11,8 +11,7 @@
  * queries only the database evaluates, so the database is their judge, as it is the media level's
  * (`policyLaws` of `#pantry/test/oracle-laws.ts`).
  */
-import { lawsByStatement } from "@bjornpagen/grizzle/compile";
-import type { CheckVerdict, EvaluatedRow, Unevaluated } from "@bjornpagen/grizzle/compile";
+import * as gCompile from "@bjornpagen/grizzle/compile";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { element } from "@bjornpagen/testing/gen";
@@ -53,7 +52,7 @@ const evaluate = evaluatorOf(QtiLom);
  * A row of `RecordNode`, a node of a document records are read from, as the level's checks over it
  * read one.
  */
-type RecordRow = EvaluatedRow<typeof RecordNode>;
+type RecordRow = gCompile.EvaluatedRow<typeof RecordNode>;
 
 /**
  * A node of a manifest's record as `RecordNode` delivers it: a `lom:value` of a `lom:status`, its
@@ -77,7 +76,10 @@ const recordNode: RecordRow = {
  * @param what - The check and the row, for a failure's words.
  * @returns Whether the row holds the check; the case fails where the host does not evaluate it.
  */
-const heldBy = (verdict: Result.Result<CheckVerdict, Unevaluated>, what: string): boolean =>
+const heldBy = (
+  verdict: Result.Result<gCompile.CheckVerdict, gCompile.Unevaluated>,
+  what: string,
+): boolean =>
   Result.isSuccess(verdict)
     ? verdict.success === "holds"
     : assert.fail(`${what}: ${verdict.failure.why}`);
@@ -100,7 +102,7 @@ const vcardHolds = (row: RecordRow): boolean =>
 /**
  * A row of `LomTerm`, a value of a term of LOM's own vocabulary, as LOM vocabulary reads one.
  */
-type TermRow = EvaluatedRow<typeof LomTerm>;
+type TermRow = gCompile.EvaluatedRow<typeof LomTerm>;
 
 /**
  * Whether a value of a term of LOM's own vocabulary holds LOM vocabulary, as the check's rule over
@@ -387,7 +389,7 @@ describe("the LOM level", () => {
     const own = QtiLom.statements.slice(QtiLomVocabulary.statements.length);
     assert.deepStrictEqual(own, Object.values(lomLawsByName).flat());
 
-    const lawsOf = lawsByStatement(QtiLom);
+    const lawsOf = gCompile.lawsByStatement(QtiLom);
     for (const [law, statements] of Object.entries(lomLawsByName)) {
       for (const statement of statements) {
         for (const stated of lawsOf(statement)) {

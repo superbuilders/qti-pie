@@ -6,7 +6,7 @@
  */
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
-import { ChangeSet, insertableNamesOf } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { Effect, Schema } from "effect";
 import { overlayPartsOf } from "#pantry/import/overlays/index.ts";
 import { readProgram } from "#pantry/import/program.ts";
@@ -72,7 +72,7 @@ layer(NodeServices.layer)("the roster", (it) => {
       // `Qti` before it was committed. Bound: every stored relation of `Qti`; the document layer's
       // names are held to be among them, so a renamed layer relation fails here too.
       Effect.sync(() => {
-        const insertable = sortedNames(insertableNamesOf(Qti));
+        const insertable = sortedNames(g.insertableNamesOf(Qti));
 
         assert.deepStrictEqual(
           [...writtenNames],
@@ -104,7 +104,7 @@ layer(NodeServices.layer)("the roster", (it) => {
       Effect.gen(function* inserts() {
         const { program } = yield* everyRelation;
         const { desc } = Schema.decodeUnknownSync(InsertedRelations)(
-          ChangeSet.empty(Author).insertAll(packageFactsOf(program.inputs)),
+          g.ChangeSet.empty(Author).insertAll(packageFactsOf(program.inputs)),
         );
         const inserted = desc.strata.flatMap(({ members }) =>
           members.map(({ relation }) => relation),

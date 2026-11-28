@@ -5,7 +5,7 @@
  *
  * @module
  */
-import type { RelationCounts, WriteOutcome } from "@bjornpagen/grizzle/client";
+import type * as gClient from "@bjornpagen/grizzle/client";
 import { Cause, Effect } from "effect";
 import { CallWatch, StudentCallFailed } from "#plan-budget/actions.ts";
 
@@ -77,7 +77,7 @@ export const acceptedOrHeld = <A extends { readonly kind: string }, E, R>(
  * @param counts - The outcome's counts.
  * @returns Each relation's added, put and deleted rows.
  */
-const countsText = (counts: readonly RelationCounts[]): string =>
+const countsText = (counts: readonly gClient.RelationCounts[]): string =>
   counts.length === 0
     ? "none"
     : counts
@@ -101,7 +101,7 @@ const countsText = (counts: readonly RelationCounts[]): string =>
 export const wrote = <Reads, E, R>(
   call: string,
   relation: string,
-  effect: Effect.Effect<WriteOutcome<Reads>, E, R>,
+  effect: Effect.Effect<gClient.WriteOutcome<Reads>, E, R>,
 ) =>
   Effect.flatMap(read(call, effect), (outcome) =>
     outcome.kind === "accepted" &&

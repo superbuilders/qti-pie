@@ -27,15 +27,7 @@
  *
  * @module
  */
-import type {
-  DomainOf,
-  Facts,
-  InputOrigin,
-  InstantDomain,
-  NaturalDomain,
-  Term,
-} from "@bjornpagen/grizzle";
-import { query, v } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { markReadsOf } from "#ledger/mark-reads.ts";
 import type { SittingTerms } from "#ledger/saved-rows.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
@@ -46,30 +38,46 @@ import type { SittingKey } from "#ledger/keys.ts";
  * that matches a relation's whole key at inputs holds at most one row of it, which an `"option"`
  * attachment needs proved.
  */
-type TextTerm = Term<string, unknown, InputOrigin, "text", unknown, Facts, unknown>;
+type TextTerm = g.Term<string, unknown, g.InputOrigin, "text", unknown, g.Facts, unknown>;
 
 /**
  * A sitting's stage as a parent row carries it.
  */
-type SittingKeyTerm = Term<
-  DomainOf<typeof SittingKey>,
+type SittingKeyTerm = g.Term<
+  g.DomainOf<typeof SittingKey>,
   unknown,
-  InputOrigin,
-  "bigint",
+  g.InputOrigin,
+  "int8",
   unknown,
-  Facts,
+  g.Facts,
   unknown
 >;
 
 /**
  * An item session's place as a parent row carries it.
  */
-type NaturalTerm = Term<NaturalDomain, unknown, InputOrigin, "bigint", unknown, Facts, unknown>;
+type NaturalTerm = g.Term<
+  g.NaturalDomain,
+  unknown,
+  g.InputOrigin,
+  "int8",
+  unknown,
+  g.Facts,
+  unknown
+>;
 
 /**
  * An instant as a parent row carries it.
  */
-type InstantTerm = Term<InstantDomain, unknown, InputOrigin, "bigint", unknown, Facts, unknown>;
+type InstantTerm = g.Term<
+  g.InstantDomain,
+  unknown,
+  g.InputOrigin,
+  "int8",
+  unknown,
+  g.Facts,
+  unknown
+>;
 
 /**
  * An attempt's key as a parent row carries it: its item session's and its instant.
@@ -130,8 +138,8 @@ export const attemptRowsOf = (delivery: DeliveryLevel) => {
   const marks = markReadsOf(delivery);
 
   const singlesOf = (attempt: AttemptKey) =>
-    query(delivery).rule((r) => {
-      const { value, variable } = v(OutcomeInForceSingle, "value");
+    g.query(delivery).rule((r) => {
+      const { value, variable } = g.v(OutcomeInForceSingle, "value");
 
       return r
         .match(OutcomeInForceSingle, { ...keyOf(attempt), value, variable })
@@ -139,8 +147,8 @@ export const attemptRowsOf = (delivery: DeliveryLevel) => {
     });
 
   const multiplesOf = (attempt: AttemptKey) =>
-    query(delivery).rule((r) => {
-      const { count, value, variable } = v(SnapshotMultiple, "value");
+    g.query(delivery).rule((r) => {
+      const { count, value, variable } = g.v(SnapshotMultiple, "value");
 
       return r
         .match(SnapshotMultiple, { ...keyOf(attempt), count, value, variable })
@@ -148,8 +156,8 @@ export const attemptRowsOf = (delivery: DeliveryLevel) => {
     });
 
   const orderedsOf = (attempt: AttemptKey) =>
-    query(delivery).rule((r) => {
-      const { place, value, variable } = v(SnapshotOrdered, "value");
+    g.query(delivery).rule((r) => {
+      const { place, value, variable } = g.v(SnapshotOrdered, "value");
 
       return r
         .match(SnapshotOrdered, { ...keyOf(attempt), place, value, variable })
@@ -157,8 +165,8 @@ export const attemptRowsOf = (delivery: DeliveryLevel) => {
     });
 
   const recordsOf = (attempt: AttemptKey) =>
-    query(delivery).rule((r) => {
-      const { field, value, variable } = v(SnapshotRecord, "value");
+    g.query(delivery).rule((r) => {
+      const { field, value, variable } = g.v(SnapshotRecord, "value");
 
       return r
         .match(SnapshotRecord, { ...keyOf(attempt), field, value, variable })
@@ -166,8 +174,8 @@ export const attemptRowsOf = (delivery: DeliveryLevel) => {
     });
 
   const processedOf = (attempt: AttemptKey) =>
-    query(delivery).rule((r) => {
-      const { completionStatus } = v(ProcessedAttempt, "processed");
+    g.query(delivery).rule((r) => {
+      const { completionStatus } = g.v(ProcessedAttempt, "processed");
 
       return r
         .match(ProcessedAttempt, { ...keyOf(attempt), completionStatus })
@@ -175,15 +183,15 @@ export const attemptRowsOf = (delivery: DeliveryLevel) => {
     });
 
   const creditOf = (attempt: AttemptKey) =>
-    query(delivery).rule((r) => {
-      const { earned, kind, maximum } = v(AttemptCredit, "credit");
+    g.query(delivery).rule((r) => {
+      const { earned, kind, maximum } = g.v(AttemptCredit, "credit");
 
       return r
         .match(AttemptCredit, { ...keyOf(attempt), earned, kind, maximum })
         .find({ earned, kind, maximum });
     });
 
-  const sittingAt = query(delivery).rule((r) => {
+  const sittingAt = g.query(delivery).rule((r) => {
     const child = r.param("child", ItemSession.fields.child);
     const stage = r.param("stage", ItemSession.fields.stage);
 
@@ -191,11 +199,11 @@ export const attemptRowsOf = (delivery: DeliveryLevel) => {
   });
 
   const marksOf = (attempt: MarkedKey) =>
-    query(delivery).rule((r) => {
+    g.query(delivery).rule((r) => {
       const read = marks.bind({
         sittings: sittingAt.bind({ child: attempt.child, stage: attempt.stage }),
       });
-      const { copies, mark, place, value, variable } = v(read, "mark");
+      const { copies, mark, place, value, variable } = g.v(read, "mark");
 
       return r
         .match(read, { ...keyOf(attempt), copies, mark, place, value, variable })
@@ -215,9 +223,10 @@ export const attemptRowsOf = (delivery: DeliveryLevel) => {
   return {
     attempt,
     sitting: (sitting: SittingTerms) =>
-      query(delivery)
+      g
+        .query(delivery)
         .rule((r) => {
-          const { at, child, n, package: pkg, path, stage } = v(LatestAttempt, "latest");
+          const { at, child, n, package: pkg, path, stage } = g.v(LatestAttempt, "latest");
 
           return r
             .match(LatestAttempt, { at, child, n, package: pkg, path, stage })

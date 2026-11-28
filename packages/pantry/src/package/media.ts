@@ -16,7 +16,7 @@
  * hexadecimal digits only where it names a file outside the program, its key, and an error writes
  * it so in its message.
  */
-import type { Sha256 } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import { Config, Context, Effect, FileSystem, Layer, Option, Path, Schema } from "effect";
 
 /**
@@ -58,8 +58,8 @@ export class MediaUnstored extends Schema.TaggedError<MediaUnstored>()("MediaUns
 export class MediaStore extends Context.Service<
   MediaStore,
   {
-    readonly get: (digest: Sha256) => Effect.Effect<Uint8Array, MediaMissing>;
-    readonly put: (digest: Sha256, bytes: Uint8Array) => Effect.Effect<void, MediaUnstored>;
+    readonly get: (digest: g.Sha256) => Effect.Effect<Uint8Array, MediaMissing>;
+    readonly put: (digest: g.Sha256, bytes: Uint8Array) => Effect.Effect<void, MediaUnstored>;
   }
 >()("pantry/package/MediaStore") {}
 

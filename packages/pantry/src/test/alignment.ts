@@ -918,7 +918,7 @@ export const readings: ReadonlyMap<number, ReadingEntry> = new Map<number, Readi
     144,
     {
       owner:
-        "the grammar's `DoubleBound` and `BoundFacet` (`src/grammar/domains.ts`, `src/grammar/install.ts`: a double's or a float's one lower bound, its pattern the lexical space less NaN); the schema's `Double_bound` checks on `Attribute` and `Node` (`src/qti/attributes.ts`), the value grizzle's `Text.parseDouble` of the collapsed form, under law Double bound (rule `attribute-lexical`); the oracle's Double bound",
+        "the grammar's `DoubleBound` and `BoundFacet` (`src/grammar/domains.ts`, `src/grammar/install.ts`: a double's or a float's one lower bound, its pattern the lexical space less NaN); the schema's `Double_bound` checks on `Attribute` and `Node` (`src/qti/attributes.ts`), the value grizzle's `Text.parseFloat8` of the collapsed form, under law Double bound (rule `attribute-lexical`); the oracle's Double bound",
       status: "G",
     },
   ],
@@ -998,7 +998,7 @@ export const readings: ReadonlyMap<number, ReadingEntry> = new Map<number, Readi
     154,
     {
       owner:
-        "the float base type's values read by `Text.parseDouble` where a law compares them (`src/qti/operators.ts` `doublePattern`); a float map key is its lexical form judged by `Typed_attribute_value`, and no law compares two keys (reading 98); the oracle's `numberOf` (`src/test/oracle.ts`)",
+        "the float base type's values read by `Text.parseFloat8` where a law compares them (`src/qti/operators.ts` `doublePattern`); a float map key is its lexical form judged by `Typed_attribute_value`, and no law compares two keys (reading 98); the oracle's `numberOf` (`src/test/oracle.ts`)",
       status: "G",
     },
   ],
@@ -1613,7 +1613,7 @@ export const readings: ReadonlyMap<number, ReadingEntry> = new Map<number, Readi
     235,
     {
       owner:
-        "every float the model carries read in `xs:double`'s lexical space and computed as a binary64 double: the value domains' doubles (`src/grammar/domains.ts`), grizzle's `Text.parseDouble` in the schema's queries, plate's numbers, and the SQL grader's `float8`; no verdict moves",
+        "every float the model carries read in `xs:double`'s lexical space and computed as a binary64 double: the value domains' doubles (`src/grammar/domains.ts`), grizzle's `Text.parseFloat8` in the schema's queries, plate's numbers, and the SQL grader's `float8`; no verdict moves",
       status: "G",
     },
   ],

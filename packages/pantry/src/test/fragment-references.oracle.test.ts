@@ -10,7 +10,7 @@
  * splices) and by the schema's own laws over the import's rows (`#pantry/test/host-judge.ts`:
  * `FragmentScope`'s placements), and the laws each side breaks must be one set.
  */
-import type { Law } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
@@ -169,7 +169,7 @@ const packageOf = (drawn: FragmentCase): PackageEntries => {
  * @param laws - The broken or skipped laws.
  * @returns Their names.
  */
-const named = (laws: readonly { readonly law: Law }[]): ReadonlySet<string> =>
+const named = (laws: readonly { readonly law: g.Law }[]): ReadonlySet<string> =>
   new Set(laws.flatMap(({ law }) => Option.toArray(lawNameOf(law))));
 
 /**

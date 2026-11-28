@@ -9,7 +9,7 @@
  * A relation's primary key, a generated field, a text type's pattern and a contract take theirs
  * at their declarations the same way.
  */
-import { law } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 
 /**
  * QTI 3.0.1's information model, the page every QTI source names an anchor of.
@@ -513,7 +513,7 @@ export type LedgerLawName = keyof typeof ledgerLaws;
  * @param declaration The declaration the law comes from.
  * @returns The declaration's copy, carrying the entry, which the level declares and reads.
  */
-export const named = <const S extends Parameters<typeof law>[1]>(
+export const named = <const S extends Parameters<typeof g.law>[1]>(
   name: LedgerLawName,
   declaration: S,
-): S => law({ name, source: ledgerLaws[name].source }, declaration);
+): S => g.law({ name, source: ledgerLaws[name].source }, declaration);

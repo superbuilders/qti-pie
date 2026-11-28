@@ -1,29 +1,4 @@
-import {
-  check,
-  closed,
-  closedId,
-  contained,
-  derived,
-  generated,
-  instant,
-  key,
-  natural,
-  on,
-  pg,
-  place,
-  pred,
-  query,
-  relation,
-  schema,
-  select,
-  sha256,
-  str,
-  Type,
-  unit,
-  v,
-  variant,
-} from "@bjornpagen/grizzle";
-import type { Rule } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import type { BuiltIn } from "@qti-pie/pantry/grammar/install.ts";
 import {
   AttributeName,
@@ -71,7 +46,7 @@ import { templatePackage } from "#ledger/template-package.ts";
  * QTI's built-in `completionStatus` outcome, which no item declares (QTI 3.0 information model,
  * 4.4.2), by its four values.
  */
-export const CompletionStatus = closed.ordered("CompletionStatus", [
+export const CompletionStatus = g.closed.ordered("CompletionStatus", [
   "completed",
   "incomplete",
   "not_attempted",
@@ -83,14 +58,14 @@ export const CompletionStatus = closed.ordered("CompletionStatus", [
  * it holds, or a save, the response values a session holds pending or suspended (QTI's
  * pendingSubmission and suspended states), with no response processing run.
  */
-export const SnapshotKind = closed.ordered("SnapshotKind", ["attempt", "save"]);
+export const SnapshotKind = g.closed.ordered("SnapshotKind", ["attempt", "save"]);
 
 /**
  * What an item session's template processing set of one variable, each by the rule that sets it
  * (`qti-set-template-value`, `qti-set-correct-response`, `qti-set-default-value`): a template
  * variable's value, a response's correct response, or a response's or an outcome's default.
  */
-export const SessionValueKind = closed.ordered("SessionValueKind", [
+export const SessionValueKind = g.closed.ordered("SessionValueKind", [
   "template",
   "correct",
   "default",
@@ -106,7 +81,7 @@ export const SessionValueKind = closed.ordered("SessionValueKind", [
  * these two enumerations of `xs:string`, whose white space is preserved, so a stored value is one
  * of them as written. QTI states no order between them.
  */
-export const ExternalScoring = closed.unordered("ExternalScoring", ["externalMachine", "human"]);
+export const ExternalScoring = g.closed.unordered("ExternalScoring", ["externalMachine", "human"]);
 
 /**
  * The most UTF-8 bytes a registry table's name and a registry word each hold as the machine's text
@@ -133,7 +108,7 @@ const registryTextBytes = 1341;
  * A registry table's name or a registry word as the machine's text of it, of at most
  * {@link registryTextBytes} UTF-8 bytes.
  */
-const RegistryText = str.bytes(registryTextBytes, anyText);
+const RegistryText = g.str.bytes(registryTextBytes, anyText);
 
 /**
  * The ledger, `ledger` in PostgreSQL: QTI 3.0.1's session facts, what each learner was served and
@@ -320,10 +295,10 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * name names). A query over pantry's own rows, so nothing copies them: an item's identifier is
    * its root's, and a declared name is one per item (pantry's Item key and Declaration key).
    */
-  const declaredVariables = query(qti).rule((r) => {
-    const { package: pkg, path } = v(ObjectIdentifier, "item");
-    const { identifier, cardinality, declarationKind } = v(DeclarationName, "declaration");
-    const { baseType } = v(TypedDeclarationName, "typed");
+  const declaredVariables = g.query(qti).rule((r) => {
+    const { package: pkg, path } = g.v(ObjectIdentifier, "item");
+    const { identifier, cardinality, declarationKind } = g.v(DeclarationName, "declaration");
+    const { baseType } = g.v(TypedDeclarationName, "typed");
 
     return r
       .match(ObjectIdentifier, { package: pkg, path })
@@ -332,7 +307,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
       .find({ baseType, cardinality, declarationKind, identifier, package: pkg, path });
   });
 
-  const ItemVariable = derived("ItemVariable", declaredVariables);
+  const ItemVariable = g.derived("ItemVariable", declaredVariables);
 
   /**
    * An item's built-in session variable, by its name among QTI's (pantry's `BuiltIn` roster), as a
@@ -344,9 +319,9 @@ export const ledgerOf = (qti: RegistryLevel) => {
    */
   const builtInVariable =
     (variable: (typeof BuiltIn.handles)[number], baseType: (typeof BaseType.handles)[number]) =>
-    (r: Rule<typeof qti>) => {
-      const { package: pkg, path } = v(ObjectIdentifier, "item");
-      const { cardinality, declaration } = v(BuiltInVariable, "builtIn");
+    (r: g.Rule<typeof qti>) => {
+      const { package: pkg, path } = g.v(ObjectIdentifier, "item");
+      const { cardinality, declaration } = g.v(BuiltInVariable, "builtIn");
 
       return r
         .match(ObjectIdentifier, { package: pkg, path })
@@ -356,7 +331,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
           baseType: BaseType.handle(baseType),
           cardinality,
           declarationKind: declaration,
-          identifier: Type.literal(QtiIdentifier, variable),
+          identifier: g.Type.literal(QtiIdentifier, variable),
           package: pkg,
           path,
         });
@@ -381,7 +356,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
     .rule(builtInVariable("numAttempts", "integer"))
     .rule(builtInVariable("duration", "float"))
     .rule(builtInVariable("completionStatus", "identifier"));
-  const ItemSessionVariable = derived("ItemSessionVariable", sessionVariables);
+  const ItemSessionVariable = g.derived("ItemSessionVariable", sessionVariables);
 
   /**
    * QTI's record variables: every variable an item declares of cardinality `record`, which has no
@@ -390,9 +365,9 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * declared identifier, with the kind of declaration: pantry's `DeclarationName` of cardinality
    * `record`.
    */
-  const recordVariables = query(qti).rule((r) => {
-    const { package: pkg, path } = v(ObjectIdentifier, "item");
-    const { identifier, declarationKind } = v(DeclarationName, "declaration");
+  const recordVariables = g.query(qti).rule((r) => {
+    const { package: pkg, path } = g.v(ObjectIdentifier, "item");
+    const { identifier, declarationKind } = g.v(DeclarationName, "declaration");
 
     return r
       .match(ObjectIdentifier, { package: pkg, path })
@@ -405,7 +380,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
       })
       .find({ declarationKind, identifier, package: pkg, path });
   });
-  const ItemRecordVariable = derived("ItemRecordVariable", recordVariables);
+  const ItemRecordVariable = g.derived("ItemRecordVariable", recordVariables);
 
   /**
    * Every variable an item's session holds, by its package, the item's `identifier` and the
@@ -413,18 +388,19 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * ({@link ItemSessionVariable}'s rows) and a record ({@link ItemRecordVariable}'s). What a
    * session's start record is made of (`StartVariable`), a record's among them.
    */
-  const SessionVariableName = derived(
+  const SessionVariableName = g.derived(
     "SessionVariableName",
-    query(qti)
+    g
+      .query(qti)
       .rule((r) => {
-        const { declarationKind, identifier, package: pkg, path } = v(sessionVariables, "typed");
+        const { declarationKind, identifier, package: pkg, path } = g.v(sessionVariables, "typed");
 
         return r
           .match(sessionVariables, { declarationKind, identifier, package: pkg, path })
           .find({ declarationKind, identifier, package: pkg, path });
       })
       .rule((r) => {
-        const { declarationKind, identifier, package: pkg, path } = v(recordVariables, "record");
+        const { declarationKind, identifier, package: pkg, path } = g.v(recordVariables, "record");
 
         return r
           .match(recordVariables, { declarationKind, identifier, package: pkg, path })
@@ -439,30 +415,31 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * same span: "the time limits relate to the durations of all the item sessions plus any other
    * time spent navigating that part of the test" (§2.8.5).
    */
-  const timingScopes = query(qti)
+  const timingScopes = g
+    .query(qti)
     .rule((r) => {
-      const { package: pkg, path, start } = v(TestRoot, "timingRoot");
+      const { package: pkg, path, start } = g.v(TestRoot, "timingRoot");
 
       return r
         .match(TestRoot, { package: pkg, path, start })
         .find({ package: pkg, path, scope: start });
     })
     .rule((r) => {
-      const { package: pkg, path, start } = v(TestPart, "timingPart");
+      const { package: pkg, path, start } = g.v(TestPart, "timingPart");
 
       return r
         .match(TestPart, { package: pkg, path, start })
         .find({ package: pkg, path, scope: start });
     });
 
-  const TimingScope = derived("TimingScope", timingScopes);
+  const TimingScope = g.derived("TimingScope", timingScopes);
 
   /**
    * The tests whose time limits allow late submission, at their root or their part (Table 7.40.3,
    * default false).
    */
-  const lateTests = query(qti).rule((r) => {
-    const { package: pkg, path, scope } = v(timingScopes, "lateScope");
+  const lateTests = g.query(qti).rule((r) => {
+    const { package: pkg, path, scope } = g.v(timingScopes, "lateScope");
 
     return r
       .match(timingScopes, { package: pkg, path, scope })
@@ -475,7 +452,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * learner part's judge reads at every timed response's COMMIT ("Response in time", "Suspended in
    * time"), so it reads the table, never the timing scopes again.
    */
-  const LateTest = derived("LateTest", lateTests);
+  const LateTest = g.derived("LateTest", lateTests);
 
   /**
    * The item-session control of each member of a test (`#ledger/member-controls.ts`), a test's
@@ -494,10 +471,10 @@ export const ledgerOf = (qti: RegistryLevel) => {
    *   takes another attempt after each one (`#ledger/sitting-programs.ts` responseTarget).
    */
   const controls = memberControlsOf(qti);
-  const MemberControl = derived("MemberControl", controls.memberControls);
-  const IndividualRef = derived("IndividualRef", controls.individualRefs);
-  const ValidatedMember = derived("ValidatedMember", controls.validatedMembers);
-  const UnlimitedMember = derived("UnlimitedMember", controls.unlimitedMembers);
+  const MemberControl = g.derived("MemberControl", controls.memberControls);
+  const IndividualRef = g.derived("IndividualRef", controls.individualRefs);
+  const ValidatedMember = g.derived("ValidatedMember", controls.validatedMembers);
+  const UnlimitedMember = g.derived("UnlimitedMember", controls.unlimitedMembers);
 
   /**
    * QTI's outcome declarations a candidate sees, by the document's place `(package, path)` and the
@@ -509,7 +486,8 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * testConstructor | tutor }", the XSD's `xs:list` of `ViewEnumDType`, so its tokens are its
    * audiences (`r.tokens`). The two rules are disjoint by whether the declaration writes a `view`.
    */
-  const candidateOutcomes = query(qti)
+  const candidateOutcomes = g
+    .query(qti)
     .rule((r) => {
       const {
         package: pkg,
@@ -517,7 +495,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
         start,
         identifier,
         cardinality,
-      } = v(DeclarationName, "declaration");
+      } = g.v(DeclarationName, "declaration");
 
       return r
         .match(DeclarationName, {
@@ -538,8 +516,8 @@ export const ledgerOf = (qti: RegistryLevel) => {
         start,
         identifier,
         cardinality,
-      } = v(DeclarationName, "declaration");
-      const { value: view } = v(Attribute, "view");
+      } = g.v(DeclarationName, "declaration");
+      const { value: view } = g.v(Attribute, "view");
 
       return r
         .match(DeclarationName, {
@@ -567,8 +545,8 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * latest assertion (Table 4.5.10; owner, 2026-11-19), the outcome in force's rule, never this
    * one's.
    */
-  const scoreDeclared = query(qti).rule((r) => {
-    const { package: pkg, path, start } = v(candidateOutcomes, "score");
+  const scoreDeclared = g.query(qti).rule((r) => {
+    const { package: pkg, path, start } = g.v(candidateOutcomes, "score");
 
     return r
       .match(candidateOutcomes, {
@@ -593,11 +571,11 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * candidate is the document's statement too, so such a document has no credit at all, never
    * `normal-maximum`'s.
    */
-  const MaximumOutcome = derived(
+  const MaximumOutcome = g.derived(
     "MaximumOutcome",
-    query(qti).rule((r) => {
-      const { package: pkg, path, start } = v(scoreDeclared, "score");
-      const { start: maximumStart } = v(candidateOutcomes, "maximum");
+    g.query(qti).rule((r) => {
+      const { package: pkg, path, start } = g.v(scoreDeclared, "score");
+      const { start: maximumStart } = g.v(candidateOutcomes, "maximum");
 
       return r
         .match(scoreDeclared, { package: pkg, path, start })
@@ -616,18 +594,18 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * The documents whose credit's maximum is their SCORE's `normal-maximum`, by `(package, path)`,
    * with that maximum: a score a credit reads ({@link scoreDeclared}), no MAXSCORE outcome
    * declaration at all, and a `normal-maximum` on SCORE's declaration, the double pantry's view
-   * `NormalMaximum` reads from it (`Text.parseDouble`, XML Schema 1.1's doubleLexicalMap). "The
+   * `NormalMaximum` reads from it (`Text.parseFloat8`, XML Schema 1.1's doubleLexicalMap). "The
    * normalMaximum characteristic optionally defines the maximum magnitude of numeric outcome
    * variables, it must be a positive value." (QTI 3.0.1 information model, Table 4.5.7), its data
    * type `NonNegativeDouble`. The owner's rule's second source (proposal 2026-11-18-grading-in-sql,
    * Decision 3). A text that names no double is one pantry's value domain refuses, so the rule
    * holds no row of it; an infinite maximum is one the credit reads as none (`credit`).
    */
-  const MaximumNormal = derived(
+  const MaximumNormal = g.derived(
     "MaximumNormal",
-    query(qti).rule((r) => {
-      const { package: pkg, path, start } = v(scoreDeclared, "score");
-      const { value: maximum } = v(NormalMaximum, "normal");
+    g.query(qti).rule((r) => {
+      const { package: pkg, path, start } = g.v(scoreDeclared, "score");
+      const { value: maximum } = g.v(NormalMaximum, "normal");
 
       return r
         .match(scoreDeclared, { package: pkg, path, start })
@@ -671,7 +649,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * foreign key carrying the tag.
    */
   const tagged = (row: { readonly value: Parameters<typeof QtiValue.tag>[0] }) => ({
-    baseType: generated(closedId(BaseType, { except: ["file"] }), QtiValue.tag(row.value)),
+    baseType: g.generated(g.closedId(BaseType, { except: ["file"] }), QtiValue.tag(row.value)),
   });
 
   /**
@@ -682,7 +660,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
    */
   const imaged = (row: { readonly value: Parameters<typeof QtiValue.digest>[0] }) => ({
     ...tagged(row),
-    image: named("Value digest", generated(sha256, QtiValue.digest(row.value))),
+    image: named("Value digest", g.generated(g.sha256, QtiValue.digest(row.value))),
   });
 
   /**
@@ -691,7 +669,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
    */
   const sessionFields = {
     child: LearnerId,
-    n: natural,
+    n: g.natural,
     package: PackageName,
     path: ItemPath,
   } as const;
@@ -701,7 +679,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * A response snapshot's key's fields: its item session's, and the instant it was taken, its
    * clock's.
    */
-  const snapshotFields = { ...sessionFields, at: instant } as const;
+  const snapshotFields = { ...sessionFields, at: g.instant } as const;
   const snapshotKey = ["child", "package", "path", "n", "at"] as const;
 
   /**
@@ -716,7 +694,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
    */
   const sessionValue = {
     child: LearnerId,
-    kind: closedId(SessionValueKind),
+    kind: g.closedId(SessionValueKind),
     package: PackageName,
     path: ItemPath,
     stage: SittingKey,
@@ -726,9 +704,9 @@ export const ledgerOf = (qti: RegistryLevel) => {
 
   const ItemSession = named(
     "Item session place",
-    relation(
+    g.relation(
       "ItemSession",
-      { ...sessionFields, n: place.by("stage"), stage: SittingKey },
+      { ...sessionFields, n: g.place.by("stage"), stage: SittingKey },
       sessionKey,
     ),
   );
@@ -741,9 +719,9 @@ export const ledgerOf = (qti: RegistryLevel) => {
    */
   const SessionSeed = named(
     "One seed a session",
-    relation(
+    g.relation(
       "SessionSeed",
-      { child: LearnerId, package: PackageName, path: ItemPath, seed: sha256, stage: SittingKey },
+      { child: LearnerId, package: PackageName, path: ItemPath, seed: g.sha256, stage: SittingKey },
       ["child", "stage", "package", "path"],
     ),
   );
@@ -754,30 +732,34 @@ export const ledgerOf = (qti: RegistryLevel) => {
    */
   const StageControl = named(
     "One control a stage",
-    relation(
+    g.relation(
       "StageControl",
       {
         child: LearnerId,
-        maxAttempts: natural,
-        showFeedback: pg.boolean,
-        showSolution: pg.boolean,
+        maxAttempts: g.natural,
+        showFeedback: g.bool,
+        showSolution: g.bool,
         stage: SittingKey,
-        validateResponses: pg.boolean,
+        validateResponses: g.bool,
       },
       ["child", "stage"],
     ),
   );
   const ResponseSnapshot = named(
     "Snapshot instant",
-    relation("ResponseSnapshot", { ...snapshotFields, kind: closedId(SnapshotKind) }, snapshotKey),
+    g.relation(
+      "ResponseSnapshot",
+      { ...snapshotFields, kind: g.closedId(SnapshotKind) },
+      snapshotKey,
+    ),
   );
   /**
    * A snapshot's key over the snapshots of one kind: an attempt's (`attempt`), which every fact of
    * an attempt is contained in, or a save's.
    */
   const snapshotOf = (kind: (typeof SnapshotKind.handles)[number]) =>
-    on(
-      select(ResponseSnapshot, (s) => s.eq(s.kind, kind)),
+    g.on(
+      g.select(ResponseSnapshot, (s) => s.eq(s.kind, kind)),
       "child",
       "package",
       "path",
@@ -793,9 +775,9 @@ export const ledgerOf = (qti: RegistryLevel) => {
    */
   const ProcessedAttempt = named(
     "Snapshot instant",
-    relation(
+    g.relation(
       "ProcessedAttempt",
-      { ...snapshotFields, completionStatus: closedId(CompletionStatus) },
+      { ...snapshotFields, completionStatus: g.closedId(CompletionStatus) },
       snapshotKey,
     ),
   );
@@ -811,7 +793,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
    */
   const DefaultSubmission = named(
     "Snapshot instant",
-    relation("DefaultSubmission", snapshotFields, snapshotKey),
+    g.relation("DefaultSubmission", snapshotFields, snapshotKey),
   );
   /**
    * A sitting's response snapshot with `given`, the browser's reading of the database's clock when
@@ -823,7 +805,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
    */
   const SnapshotGiven = named(
     "Snapshot instant",
-    relation("SnapshotGiven", { ...snapshotFields, given: BrowserReading }, snapshotKey),
+    g.relation("SnapshotGiven", { ...snapshotFields, given: BrowserReading }, snapshotKey),
   );
 
   /**
@@ -832,7 +814,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
    */
   const SnapshotSingle = named(
     "Single value",
-    relation.generated(
+    g.relation.generated(
       "SnapshotSingle",
       { ...snapshotValue, value: QtiValue },
       snapshotValueKey,
@@ -845,9 +827,9 @@ export const ledgerOf = (qti: RegistryLevel) => {
    */
   const SnapshotMultiple = named(
     "Distinct values",
-    relation.generated(
+    g.relation.generated(
       "SnapshotMultiple",
-      { ...snapshotValue, count: natural, value: QtiValue },
+      { ...snapshotValue, count: g.natural, value: QtiValue },
       [...snapshotValueKey, "image"],
       imaged,
     ),
@@ -857,9 +839,9 @@ export const ledgerOf = (qti: RegistryLevel) => {
    */
   const SnapshotOrdered = named(
     "One value a place",
-    relation.generated(
+    g.relation.generated(
       "SnapshotOrdered",
-      { ...snapshotValue, place: natural, value: QtiValue },
+      { ...snapshotValue, place: g.natural, value: QtiValue },
       [...snapshotValueKey, "place"],
       tagged,
     ),
@@ -877,7 +859,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
    */
   const SnapshotRecord = named(
     "One value a field",
-    relation.generated("SnapshotRecord", { ...fielded, value: QtiValue }, fieldedKey, tagged),
+    g.relation.generated("SnapshotRecord", { ...fielded, value: QtiValue }, fieldedKey, tagged),
   );
 
   /**
@@ -897,14 +879,14 @@ export const ledgerOf = (qti: RegistryLevel) => {
    *   variables, by the test's declared identifier, in the relation of the variable's declared
    *   cardinality, each a cell (`QtiValue`) as a snapshot's is. NULL is no row.
    */
-  const runFields = { at: instant, child: LearnerId, stage: SittingKey } as const;
+  const runFields = { at: g.instant, child: LearnerId, stage: SittingKey } as const;
   const runKey = ["child", "stage", "at"] as const;
   const runValue = { ...runFields, variable: VariableName } as const;
   const runValueKey = [...runKey, "variable"] as const;
   const runFielded = { ...runValue, field: QtiIdentifier } as const;
   const runFieldedKey = [...runValueKey, "field"] as const;
 
-  const TestOutcomeRun = named("Run instant", relation("TestOutcomeRun", runFields, runKey));
+  const TestOutcomeRun = named("Run instant", g.relation("TestOutcomeRun", runFields, runKey));
 
   /**
    * The value the delivery engine bound for one of a sitting's test context declarations (QTI 3.0.1
@@ -920,33 +902,43 @@ export const ledgerOf = (qti: RegistryLevel) => {
   const contextKey = ["child", "stage", "identifier"] as const;
   const SessionContext = named(
     "One context value",
-    relation.generated("SessionContext", { ...contextFields, value: QtiValue }, contextKey, tagged),
+    g.relation.generated(
+      "SessionContext",
+      { ...contextFields, value: QtiValue },
+      contextKey,
+      tagged,
+    ),
   );
   const TestOutcomeSingle = named(
     "Single value",
-    relation.generated("TestOutcomeSingle", { ...runValue, value: QtiValue }, runValueKey, tagged),
+    g.relation.generated(
+      "TestOutcomeSingle",
+      { ...runValue, value: QtiValue },
+      runValueKey,
+      tagged,
+    ),
   );
   const TestOutcomeMultiple = named(
     "Distinct values",
-    relation.generated(
+    g.relation.generated(
       "TestOutcomeMultiple",
-      { ...runValue, count: natural, value: QtiValue },
+      { ...runValue, count: g.natural, value: QtiValue },
       [...runValueKey, "image"],
       imaged,
     ),
   );
   const TestOutcomeOrdered = named(
     "One value a place",
-    relation.generated(
+    g.relation.generated(
       "TestOutcomeOrdered",
-      { ...runValue, place: natural, value: QtiValue },
+      { ...runValue, place: g.natural, value: QtiValue },
       [...runValueKey, "place"],
       tagged,
     ),
   );
   const TestOutcomeRecord = named(
     "One value a field",
-    relation.generated(
+    g.relation.generated(
       "TestOutcomeRecord",
       { ...runFielded, value: QtiValue },
       runFieldedKey,
@@ -960,12 +952,12 @@ export const ledgerOf = (qti: RegistryLevel) => {
    */
   const ItemSessionValue = named(
     "Session value once",
-    relation("ItemSessionValue", sessionValue, sessionValueKey),
+    g.relation("ItemSessionValue", sessionValue, sessionValueKey),
   );
 
   const ItemSessionValueSingle = named(
     "Single value",
-    relation.generated(
+    g.relation.generated(
       "ItemSessionValueSingle",
       { ...sessionValue, value: QtiValue },
       sessionValueKey,
@@ -974,18 +966,18 @@ export const ledgerOf = (qti: RegistryLevel) => {
   );
   const ItemSessionValueMultiple = named(
     "Distinct values",
-    relation.generated(
+    g.relation.generated(
       "ItemSessionValueMultiple",
-      { ...sessionValue, count: natural, value: QtiValue },
+      { ...sessionValue, count: g.natural, value: QtiValue },
       [...sessionValueKey, "image"],
       imaged,
     ),
   );
   const ItemSessionValueOrdered = named(
     "One value a place",
-    relation.generated(
+    g.relation.generated(
       "ItemSessionValueOrdered",
-      { ...sessionValue, place: natural, value: QtiValue },
+      { ...sessionValue, place: g.natural, value: QtiValue },
       [...sessionValueKey, "place"],
       tagged,
     ),
@@ -1019,34 +1011,34 @@ export const ledgerOf = (qti: RegistryLevel) => {
    */
   const StartVariable = named(
     "Start variable once",
-    relation("StartVariable", startValue, startValueKey),
+    g.relation("StartVariable", startValue, startValueKey),
   );
 
   const StartSingle = named(
     "Single value",
-    relation.generated("StartSingle", { ...startValue, value: QtiValue }, startValueKey, tagged),
+    g.relation.generated("StartSingle", { ...startValue, value: QtiValue }, startValueKey, tagged),
   );
   const StartMultiple = named(
     "Distinct values",
-    relation.generated(
+    g.relation.generated(
       "StartMultiple",
-      { ...startValue, count: natural, value: QtiValue },
+      { ...startValue, count: g.natural, value: QtiValue },
       [...startValueKey, "image"],
       imaged,
     ),
   );
   const StartOrdered = named(
     "One value a place",
-    relation.generated(
+    g.relation.generated(
       "StartOrdered",
-      { ...startValue, place: natural, value: QtiValue },
+      { ...startValue, place: g.natural, value: QtiValue },
       [...startValueKey, "place"],
       tagged,
     ),
   );
   const StartRecord = named(
     "One value a field",
-    relation.generated(
+    g.relation.generated(
       "StartRecord",
       { ...startFielded, value: QtiValue },
       startFieldedKey,
@@ -1067,32 +1059,32 @@ export const ledgerOf = (qti: RegistryLevel) => {
 
   const ApplicationDemand = named(
     "One demand an application",
-    relation("ApplicationDemand", { ...snapshotFields, operator: natural }, demandKey),
+    g.relation("ApplicationDemand", { ...snapshotFields, operator: g.natural }, demandKey),
   );
   const OperatorEvaluation = named(
     "Evaluation instant",
-    relation.generated(
+    g.relation.generated(
       "OperatorEvaluation",
       {
         ...snapshotFields,
-        class: closedId(OperatorClass),
-        evaluated: instant,
-        grader: closedId(GraderVersion),
-        operator: natural,
+        class: g.closedId(OperatorClass),
+        evaluated: g.instant,
+        grader: g.closedId(GraderVersion),
+        operator: g.natural,
         outcome: EvaluationOutcome,
-        request: sha256,
+        request: g.sha256,
       },
       evaluationKey,
       (row) => ({
-        result: generated(closedId(EvaluationResult), EvaluationOutcome.tag(row.outcome)),
+        result: g.generated(g.closedId(EvaluationResult), EvaluationOutcome.tag(row.outcome)),
       }),
     ),
   );
   const OperatorFeedback = named(
     "Evaluation instant",
-    relation(
+    g.relation(
       "OperatorFeedback",
-      { ...snapshotFields, evaluated: instant, feedback: Feedback, operator: natural },
+      { ...snapshotFields, evaluated: g.instant, feedback: Feedback, operator: g.natural },
       evaluationKey,
     ),
   );
@@ -1110,7 +1102,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
 
   const HumanDemand = named(
     "One human demand a group",
-    relation("HumanDemand", { ...snapshotFields, rubric: RubricName }, humanDemandKey),
+    g.relation("HumanDemand", { ...snapshotFields, rubric: RubricName }, humanDemandKey),
   );
 
   /**
@@ -1121,9 +1113,9 @@ export const ledgerOf = (qti: RegistryLevel) => {
    */
   const ApplicationMaximum = named(
     "One maximum a demand",
-    relation(
+    g.relation(
       "ApplicationMaximum",
-      { ...snapshotFields, maximum: QtiFloat, operator: natural },
+      { ...snapshotFields, maximum: QtiFloat, operator: g.natural },
       demandKey,
     ),
   );
@@ -1134,7 +1126,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
    */
   const HumanDemandMaximum = named(
     "One maximum a human demand",
-    relation(
+    g.relation(
       "HumanDemandMaximum",
       { ...snapshotFields, maximum: QtiFloat, rubric: RubricName },
       humanDemandKey,
@@ -1148,13 +1140,13 @@ export const ledgerOf = (qti: RegistryLevel) => {
 
   const HumanOperatorValue = named(
     "Human value instant",
-    relation(
+    g.relation(
       "HumanOperatorValue",
       {
         ...snapshotFields,
-        asserted: instant,
+        asserted: g.instant,
         rubric: RubricName,
-        score: pg["double precision"],
+        score: g.float8,
         scorer: ScorerId,
       },
       humanKey,
@@ -1162,9 +1154,9 @@ export const ledgerOf = (qti: RegistryLevel) => {
   );
   const HumanOperatorFeedback = named(
     "Human value instant",
-    relation(
+    g.relation(
       "HumanOperatorFeedback",
-      { ...snapshotFields, asserted: instant, feedback: Feedback, rubric: RubricName },
+      { ...snapshotFields, asserted: g.instant, feedback: Feedback, rubric: RubricName },
       humanKey,
     ),
   );
@@ -1188,8 +1180,8 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * holds a value to its declaration's cardinality and base type alike.
    */
   const recordedOf = (cardinality: CardinalityName) =>
-    on(
-      select(ItemVariable, (i) =>
+    g.on(
+      g.select(ItemVariable, (i) =>
         i.and([i.eq(i.cardinality, cardinality), i.in(i.declarationKind, recorded)]),
       ),
       "package",
@@ -1204,8 +1196,8 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * kind its header's law holds, the value's generated `baseType` carried in the key.
    */
   const declaredOf = (cardinality: CardinalityName) =>
-    on(
-      select(ItemSessionVariable, (i) => i.eq(i.cardinality, cardinality)),
+    g.on(
+      g.select(ItemSessionVariable, (i) => i.eq(i.cardinality, cardinality)),
       "package",
       "path",
       "identifier",
@@ -1226,15 +1218,15 @@ export const ledgerOf = (qti: RegistryLevel) => {
   ) =>
     named(
       "Settable kind",
-      contained(
-        on(
-          select(ItemSessionValue, (s) => s.eq(s.kind, kind)),
+      g.contained(
+        g.on(
+          g.select(ItemSessionValue, (s) => s.eq(s.kind, kind)),
           "package",
           "path",
           "variable",
         ),
-        on(
-          select(ItemSessionVariable, (i) => i.in(i.declarationKind, declarations)),
+        g.on(
+          g.select(ItemSessionVariable, (i) => i.in(i.declarationKind, declarations)),
           "package",
           "path",
           "identifier",
@@ -1276,7 +1268,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
    *   Delivery level's `ExternallyScored` carries the cardinality), never refused (QTI 3.0
    *   Conformance §3, the lead's J1).
    */
-  const assertedFields = { ...snapshotValue, asserted: instant } as const;
+  const assertedFields = { ...snapshotValue, asserted: g.instant } as const;
   /**
    * An assertion's key: its attempt's value's, `(child, package, path, n, at, variable)`, and its
    * own instant.
@@ -1288,23 +1280,23 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * version (`externalMachine`, a handle of the Registry's `GraderVersion`), one arm per kind of
    * {@link ExternalScoring}.
    */
-  const Assessor = variant("Assessor", ExternalScoring, {
-    externalMachine: { grader: closedId(GraderVersion) },
+  const Assessor = g.variant("Assessor", ExternalScoring, {
+    externalMachine: { grader: g.closedId(GraderVersion) },
     human: { scorer: ScorerId },
   });
   const OutcomeAssertion = named(
     "Assertion instant",
-    relation.generated(
+    g.relation.generated(
       "OutcomeAssertion",
       { ...assertedFields, assessor: Assessor },
       assertedKey,
-      (row) => ({ by: generated(closedId(ExternalScoring), Assessor.tag(row.assessor)) }),
+      (row) => ({ by: g.generated(g.closedId(ExternalScoring), Assessor.tag(row.assessor)) }),
     ),
   );
 
   const AssertedSingle = named(
     "Single value",
-    relation.generated(
+    g.relation.generated(
       "AssertedSingle",
       { ...assertedFields, value: QtiValue },
       assertedKey,
@@ -1329,19 +1321,22 @@ export const ledgerOf = (qti: RegistryLevel) => {
   const assertionLaws = [
     named(
       "Assertion of its attempt",
-      contained(on(OutcomeAssertion, "child", "package", "path", "n", "at"), snapshotOf("attempt")),
+      g.contained(
+        g.on(OutcomeAssertion, "child", "package", "path", "n", "at"),
+        snapshotOf("attempt"),
+      ),
     ),
     named(
       "Value in its header",
-      contained(
-        on(AssertedSingle, "child", "package", "path", "n", "at", "variable", "asserted"),
-        on(OutcomeAssertion, "child", "package", "path", "n", "at", "variable", "asserted"),
+      g.contained(
+        g.on(AssertedSingle, "child", "package", "path", "n", "at", "variable", "asserted"),
+        g.on(OutcomeAssertion, "child", "package", "path", "n", "at", "variable", "asserted"),
       ),
     ),
     named(
       "Declared type",
-      contained(
-        on(AssertedSingle, "package", "path", "variable", "baseType"),
+      g.contained(
+        g.on(AssertedSingle, "package", "path", "variable", "baseType"),
         recordedOf("single"),
       ),
     ),
@@ -1354,21 +1349,21 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * declaration's type crosses as the text the machine reads, and one the machine reads none of
    * crosses as no row. grizzle has no term for a closed id's name (W1, punted from tonight's pin).
    */
-  const ProgramNodeKind = closed.relation(
+  const ProgramNodeKind = g.closed.relation(
     "ProgramNodeKind",
-    { kind: closedId(NodeKind), token: ProgramNode.fields.kind },
+    { kind: g.closedId(NodeKind), token: ProgramNode.fields.kind },
     ["kind"],
     processingKinds.map((kind) => ({ kind, token: kind })),
   );
-  const DeclarationNodeKind = closed.relation(
+  const DeclarationNodeKind = g.closed.relation(
     "DeclarationNodeKind",
-    { kind: closedId(NodeKind), token: DeclarationNode.fields.kind },
+    { kind: g.closedId(NodeKind), token: DeclarationNode.fields.kind },
     ["kind"],
     declarationParts.map((kind) => ({ kind, token: kind })),
   );
-  const GradedAttributeName = closed.relation(
+  const GradedAttributeName = g.closed.relation(
     "GradedAttributeName",
-    { name: closedId(AttributeName), token: DocumentAttribute.fields.name },
+    { name: g.closedId(AttributeName), token: DocumentAttribute.fields.name },
     ["name"],
     gradedAttributes.map((name) => ({ name, token: name })),
   );
@@ -1377,9 +1372,9 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * element kind, by its name, the text pantry's roster spells it with; a node that is no element
    * (character data, a comment) crosses as no row.
    */
-  const BodyNodeKind = closed.relation(
+  const BodyNodeKind = g.closed.relation(
     "BodyNodeKind",
-    { kind: closedId(NodeKind), token: BodyNode.fields.kind },
+    { kind: g.closedId(NodeKind), token: BodyNode.fields.kind },
     ["kind"],
     NodeKind.handles
       .filter((kind) => Option.isSome(grammar.kinds.isElement.lookup({ kind })))
@@ -1389,9 +1384,9 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * The attributes of the body's elements response admission reads (`admission_of`'s
    * `body_attributes`), the machine's own list.
    */
-  const AdmittedAttributeName = closed.relation(
+  const AdmittedAttributeName = g.closed.relation(
     "AdmittedAttributeName",
-    { name: closedId(AttributeName), token: BodyAttribute.fields.name },
+    { name: g.closedId(AttributeName), token: BodyAttribute.fields.name },
     ["name"],
     admittedAttributes.map((name) => ({ name, token: name })),
   );
@@ -1401,9 +1396,9 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * interpolation table entry's `target-value` (§5.84.2, §5.68.2) and a lookup table's
    * `default-value` (§4.5.13.1). Keyed by the kind, so an element's place names its one value.
    */
-  const ValueHolder = closed.relation(
+  const ValueHolder = g.closed.relation(
     "ValueHolder",
-    { kind: closedId(NodeKind), name: closedId(AttributeName) },
+    { kind: g.closedId(NodeKind), name: g.closedId(AttributeName) },
     ["kind"],
     [
       { kind: "qti-interpolation-table", name: "default-value" },
@@ -1413,9 +1408,9 @@ export const ledgerOf = (qti: RegistryLevel) => {
       { kind: "qti-match-table-entry", name: "target-value" },
     ],
   );
-  const CardinalityToken = closed.relation(
+  const CardinalityToken = g.closed.relation(
     "CardinalityToken",
-    { cardinality: closedId(Cardinality), token: DocVar.fields.card },
+    { cardinality: g.closedId(Cardinality), token: DocVar.fields.card },
     ["cardinality"],
     Cardinality.handles.map((cardinality) => ({ cardinality, token: cardinality })),
   );
@@ -1424,21 +1419,21 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * (`completionStatus`, §2.2.2.3), the text of the cell's identifier arm: what the grade write
    * reads the run's end by, one query for all four.
    */
-  const CompletionStatusToken = closed.relation(
+  const CompletionStatusToken = g.closed.relation(
     "CompletionStatusToken",
-    { status: closedId(CompletionStatus), token: QtiValue.arms.identifier.value },
+    { status: g.closedId(CompletionStatus), token: QtiValue.arms.identifier.value },
     ["status"],
     CompletionStatus.handles.map((status) => ({ status, token: status })),
   );
-  const BaseTypeToken = closed.relation(
+  const BaseTypeToken = g.closed.relation(
     "BaseTypeToken",
-    { baseType: closedId(BaseType), token: DocBase.fields.base },
+    { baseType: g.closedId(BaseType), token: DocBase.fields.base },
     ["baseType"],
     BaseType.handles.map((baseType) => ({ baseType, token: baseType })),
   );
-  const VariableKindToken = closed.relation(
+  const VariableKindToken = g.closed.relation(
     "VariableKindToken",
-    { declarationKind: closedId(DeclarationKind), token: DocVar.fields.kind },
+    { declarationKind: g.closedId(DeclarationKind), token: DocVar.fields.kind },
     ["declarationKind"],
     [
       { declarationKind: "qti-response-declaration", token: "response" },
@@ -1451,9 +1446,9 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * Each registered class the machine implements, by the machine's text of it (`table_binding`'s
    * `class`): the registry's bindings reach the grading statement through it.
    */
-  const OperatorClassToken = closed.relation(
+  const OperatorClassToken = g.closed.relation(
     "OperatorClassToken",
-    { class: closedId(OperatorClass), token: TableBinding.fields.class },
+    { class: g.closedId(OperatorClass), token: TableBinding.fields.class },
     ["class"],
     customOperators.flatMap((operator) =>
       OperatorClass.handles.includes(operator.class)
@@ -1465,9 +1460,9 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * Each role a primitive reads a seed table in, by the machine's text of it (`table_binding`'s
    * `role`).
    */
-  const TableRoleToken = closed.relation(
+  const TableRoleToken = g.closed.relation(
     "TableRoleToken",
-    { role: closedId(TableRole), token: TableBinding.fields.role },
+    { role: g.closedId(TableRole), token: TableBinding.fields.role },
     ["role"],
     TableRole.handles.map((role) => ({ role, token: role })),
   );
@@ -1475,9 +1470,9 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * Each seed table, by the machine's text of its name (the `identifier` of `table_binding`,
    * `table_entry` and `table_value`).
    */
-  const RegistryTableName = closed.relation(
+  const RegistryTableName = g.closed.relation(
     "RegistryTableName",
-    { name: RegistryText, table: closedId(RegistryTable) },
+    { name: RegistryText, table: g.closedId(RegistryTable) },
     ["table"],
     RegistryTable.handles.map((table) => ({ name: table, table })),
   );
@@ -1485,9 +1480,9 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * Each key a seed table holds, by the machine's text of it (the `key` of `table_entry` and
    * `table_value`).
    */
-  const RegistryWordText = closed.relation(
+  const RegistryWordText = g.closed.relation(
     "RegistryWordText",
-    { key: closedId(RegistryWord), text: RegistryText },
+    { key: g.closedId(RegistryWord), text: RegistryText },
     ["key"],
     RegistryWord.handles.map((word) => ({ key: word, text: word })),
   );
@@ -1497,9 +1492,9 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * the run's value of it holds: a template variable's value its `value`, a correct response its
    * `correct`, a default its `default`.
    */
-  const SessionValueHolds = closed.relation(
+  const SessionValueHolds = g.closed.relation(
     "SessionValueHolds",
-    { holds: DocVar.fields.holds, kind: closedId(SessionValueKind) },
+    { holds: DocVar.fields.holds, kind: g.closedId(SessionValueKind) },
     ["kind"],
     [
       { holds: "value", kind: "template" },
@@ -1518,13 +1513,13 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * responseProcessing template", and a processor that knows a template "from the template
    * identifier alone" ignores its `template-location` (§4.6.2).
    */
-  const PublishedTemplate = closed.ordered("PublishedTemplate", publishedTemplates);
-  const PublishedTemplateDocument = closed.relation(
+  const PublishedTemplate = g.closed.ordered("PublishedTemplate", publishedTemplates);
+  const PublishedTemplateDocument = g.closed.relation(
     "PublishedTemplateDocument",
     {
       package: Package.fields.package,
       path: Document.fields.path,
-      template: closedId(PublishedTemplate),
+      template: g.closedId(PublishedTemplate),
     },
     ["template"],
     publishedTemplates.map((template) => ({
@@ -1537,17 +1532,17 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * Each `template` URI that names a published template, by its form: pantry's `urisOf`, each
    * template's four, under either prefix with or without `.xml`, in the order it gives them.
    */
-  const TemplateUriForm = closed.ordered("TemplateUriForm", [
+  const TemplateUriForm = g.closed.ordered("TemplateUriForm", [
     "purl",
     "purlXml",
     "imsglobal",
     "imsglobalXml",
   ]);
-  const PublishedTemplateUri = closed.relation(
+  const PublishedTemplateUri = g.closed.relation(
     "PublishedTemplateUri",
     {
-      form: closedId(TemplateUriForm),
-      template: closedId(PublishedTemplate),
+      form: g.closedId(TemplateUriForm),
+      template: g.closedId(PublishedTemplate),
       uri: TemplateUri,
     },
     ["template", "form"],
@@ -1560,7 +1555,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
     ),
   );
 
-  return schema.extend(
+  return g.schema.extend(
     [qti],
     "Ledger",
     [
@@ -1657,28 +1652,31 @@ export const ledgerOf = (qti: RegistryLevel) => {
        * key leads with the child, and a child sits one live test session at a time, so holding the
        * child queues nothing but the child's own calls (the read-committed cutover, 2026-11-23).
        */
-      unit("Learner", { child: LearnerId }),
-      named("Item session key", key(on(ItemSession, "child", "stage", "package", "path"))),
+      g.unit("Learner", { child: LearnerId }),
+      named("Item session key", g.key(g.on(ItemSession, "child", "stage", "package", "path"))),
       named(
         "Some attempt",
-        check("Some_attempt", StageControl, (c) => c.ge(c.maxAttempts, 1n)),
+        g.check("Some_attempt", StageControl, (c) => c.ge(c.maxAttempts, 1n)),
       ),
       named(
         "Session seed",
-        contained(
-          on(ItemSession, "child", "stage", "package", "path"),
-          on(SessionSeed, "child", "stage", "package", "path"),
+        g.contained(
+          g.on(ItemSession, "child", "stage", "package", "path"),
+          g.on(SessionSeed, "child", "stage", "package", "path"),
         ),
       ),
       named(
         "Item of the content",
-        contained(on(ItemSession, "package", "path"), on(ObjectIdentifier, "package", "path")),
+        g.contained(
+          g.on(ItemSession, "package", "path"),
+          g.on(ObjectIdentifier, "package", "path"),
+        ),
       ),
       named(
         "Value of its session",
-        contained(
-          on(ItemSessionValue, "child", "stage", "package", "path"),
-          on(ItemSession, "child", "stage", "package", "path"),
+        g.contained(
+          g.on(ItemSessionValue, "child", "stage", "package", "path"),
+          g.on(ItemSession, "child", "stage", "package", "path"),
         ),
       ),
       settable("template", ["qti-template-declaration"]),
@@ -1686,54 +1684,54 @@ export const ledgerOf = (qti: RegistryLevel) => {
       settable("default", recorded),
       named(
         "Value in its header",
-        contained(
-          on(ItemSessionValueSingle, "child", "stage", "package", "path", "kind", "variable"),
-          on(ItemSessionValue, "child", "stage", "package", "path", "kind", "variable"),
+        g.contained(
+          g.on(ItemSessionValueSingle, "child", "stage", "package", "path", "kind", "variable"),
+          g.on(ItemSessionValue, "child", "stage", "package", "path", "kind", "variable"),
         ),
       ),
       named(
         "Declared type",
-        contained(
-          on(ItemSessionValueSingle, "package", "path", "variable", "baseType"),
+        g.contained(
+          g.on(ItemSessionValueSingle, "package", "path", "variable", "baseType"),
           declaredOf("single"),
         ),
       ),
       named(
         "Value in its header",
-        contained(
-          on(ItemSessionValueMultiple, "child", "stage", "package", "path", "kind", "variable"),
-          on(ItemSessionValue, "child", "stage", "package", "path", "kind", "variable"),
+        g.contained(
+          g.on(ItemSessionValueMultiple, "child", "stage", "package", "path", "kind", "variable"),
+          g.on(ItemSessionValue, "child", "stage", "package", "path", "kind", "variable"),
         ),
       ),
       named(
         "Declared type",
-        contained(
-          on(ItemSessionValueMultiple, "package", "path", "variable", "baseType"),
+        g.contained(
+          g.on(ItemSessionValueMultiple, "package", "path", "variable", "baseType"),
           declaredOf("multiple"),
         ),
       ),
       named(
         "Some occurrence",
-        check("SomeOccurrence", ItemSessionValueMultiple, (m) => m.ge(m.count, 1n)),
+        g.check("SomeOccurrence", ItemSessionValueMultiple, (m) => m.ge(m.count, 1n)),
       ),
       named(
         "Value in its header",
-        contained(
-          on(ItemSessionValueOrdered, "child", "stage", "package", "path", "kind", "variable"),
-          on(ItemSessionValue, "child", "stage", "package", "path", "kind", "variable"),
+        g.contained(
+          g.on(ItemSessionValueOrdered, "child", "stage", "package", "path", "kind", "variable"),
+          g.on(ItemSessionValue, "child", "stage", "package", "path", "kind", "variable"),
         ),
       ),
       named(
         "Declared type",
-        contained(
-          on(ItemSessionValueOrdered, "package", "path", "variable", "baseType"),
+        g.contained(
+          g.on(ItemSessionValueOrdered, "package", "path", "variable", "baseType"),
           declaredOf("ordered"),
         ),
       ),
       named(
         "Ordered gapless",
-        contained(
-          on(
+        g.contained(
+          g.on(
             ItemSessionValueOrdered,
             "child",
             "stage",
@@ -1741,9 +1739,9 @@ export const ledgerOf = (qti: RegistryLevel) => {
             "path",
             "kind",
             "variable",
-            pred("place"),
+            g.pred("place"),
           ),
-          on(
+          g.on(
             ItemSessionValueOrdered,
             "child",
             "stage",
@@ -1757,98 +1755,98 @@ export const ledgerOf = (qti: RegistryLevel) => {
       ),
       named(
         "Snapshot of its session",
-        contained(
-          on(ResponseSnapshot, "child", "package", "path", "n"),
-          on(ItemSession, "child", "package", "path", "n"),
+        g.contained(
+          g.on(ResponseSnapshot, "child", "package", "path", "n"),
+          g.on(ItemSession, "child", "package", "path", "n"),
         ),
       ),
       named(
         "Given snapshot",
-        contained(
-          on(SnapshotGiven, "child", "package", "path", "n", "at"),
-          on(ResponseSnapshot, "child", "package", "path", "n", "at"),
+        g.contained(
+          g.on(SnapshotGiven, "child", "package", "path", "n", "at"),
+          g.on(ResponseSnapshot, "child", "package", "path", "n", "at"),
         ),
       ),
       named(
         "Processed attempt",
-        contained(
-          on(ProcessedAttempt, "child", "package", "path", "n", "at"),
+        g.contained(
+          g.on(ProcessedAttempt, "child", "package", "path", "n", "at"),
           snapshotOf("attempt"),
         ),
       ),
       named(
         "Default submission",
-        contained(
-          on(DefaultSubmission, "child", "package", "path", "n", "at"),
+        g.contained(
+          g.on(DefaultSubmission, "child", "package", "path", "n", "at"),
           snapshotOf("attempt"),
         ),
       ),
       named(
         "Value in its header",
-        contained(
-          on(SnapshotSingle, "child", "package", "path", "n", "at"),
-          on(ResponseSnapshot, "child", "package", "path", "n", "at"),
+        g.contained(
+          g.on(SnapshotSingle, "child", "package", "path", "n", "at"),
+          g.on(ResponseSnapshot, "child", "package", "path", "n", "at"),
         ),
       ),
       named(
         "Declared type",
-        contained(
-          on(SnapshotSingle, "package", "path", "variable", "baseType"),
+        g.contained(
+          g.on(SnapshotSingle, "package", "path", "variable", "baseType"),
           recordedOf("single"),
         ),
       ),
       named(
         "Value in its header",
-        contained(
-          on(SnapshotMultiple, "child", "package", "path", "n", "at"),
-          on(ResponseSnapshot, "child", "package", "path", "n", "at"),
+        g.contained(
+          g.on(SnapshotMultiple, "child", "package", "path", "n", "at"),
+          g.on(ResponseSnapshot, "child", "package", "path", "n", "at"),
         ),
       ),
       named(
         "Declared type",
-        contained(
-          on(SnapshotMultiple, "package", "path", "variable", "baseType"),
+        g.contained(
+          g.on(SnapshotMultiple, "package", "path", "variable", "baseType"),
           recordedOf("multiple"),
         ),
       ),
       named(
         "Some occurrence",
-        check("SomeOccurrence", SnapshotMultiple, (m) => m.ge(m.count, 1n)),
+        g.check("SomeOccurrence", SnapshotMultiple, (m) => m.ge(m.count, 1n)),
       ),
       named(
         "Value in its header",
-        contained(
-          on(SnapshotOrdered, "child", "package", "path", "n", "at"),
-          on(ResponseSnapshot, "child", "package", "path", "n", "at"),
+        g.contained(
+          g.on(SnapshotOrdered, "child", "package", "path", "n", "at"),
+          g.on(ResponseSnapshot, "child", "package", "path", "n", "at"),
         ),
       ),
       named(
         "Declared type",
-        contained(
-          on(SnapshotOrdered, "package", "path", "variable", "baseType"),
+        g.contained(
+          g.on(SnapshotOrdered, "package", "path", "variable", "baseType"),
           recordedOf("ordered"),
         ),
       ),
       named(
         "Ordered gapless",
-        contained(
-          on(SnapshotOrdered, "child", "package", "path", "n", "at", "variable", pred("place")),
-          on(SnapshotOrdered, "child", "package", "path", "n", "at", "variable", "place"),
+        g.contained(
+          g.on(SnapshotOrdered, "child", "package", "path", "n", "at", "variable", g.pred("place")),
+          g.on(SnapshotOrdered, "child", "package", "path", "n", "at", "variable", "place"),
         ),
       ),
       named(
         "Value in its header",
-        contained(
-          on(SnapshotRecord, "child", "package", "path", "n", "at"),
-          on(ResponseSnapshot, "child", "package", "path", "n", "at"),
+        g.contained(
+          g.on(SnapshotRecord, "child", "package", "path", "n", "at"),
+          g.on(ResponseSnapshot, "child", "package", "path", "n", "at"),
         ),
       ),
       named(
         "Record declared",
-        contained(
-          on(SnapshotRecord, "package", "path", "variable"),
-          on(
-            select(ItemRecordVariable, (i) => i.in(i.declarationKind, recorded)),
+        g.contained(
+          g.on(SnapshotRecord, "package", "path", "variable"),
+          g.on(
+            g.select(ItemRecordVariable, (i) => i.in(i.declarationKind, recorded)),
             "package",
             "path",
             "identifier",
@@ -1857,133 +1855,136 @@ export const ledgerOf = (qti: RegistryLevel) => {
       ),
       named(
         "Start of its session",
-        contained(
-          on(StartVariable, "child", "stage", "package", "path"),
-          on(ItemSession, "child", "stage", "package", "path"),
+        g.contained(
+          g.on(StartVariable, "child", "stage", "package", "path"),
+          g.on(ItemSession, "child", "stage", "package", "path"),
         ),
       ),
       named(
         "Start of every session",
-        contained(
-          on(ItemSession, "child", "stage", "package", "path"),
-          on(StartVariable, "child", "stage", "package", "path"),
+        g.contained(
+          g.on(ItemSession, "child", "stage", "package", "path"),
+          g.on(StartVariable, "child", "stage", "package", "path"),
         ),
       ),
       named(
         "Start variable declared",
-        contained(
-          on(StartVariable, "package", "path", "variable"),
-          on(SessionVariableName, "package", "path", "identifier"),
+        g.contained(
+          g.on(StartVariable, "package", "path", "variable"),
+          g.on(SessionVariableName, "package", "path", "identifier"),
         ),
       ),
       named(
         "Value in its header",
-        contained(
-          on(StartSingle, "child", "stage", "package", "path", "variable"),
-          on(StartVariable, "child", "stage", "package", "path", "variable"),
+        g.contained(
+          g.on(StartSingle, "child", "stage", "package", "path", "variable"),
+          g.on(StartVariable, "child", "stage", "package", "path", "variable"),
         ),
       ),
       named(
         "Declared type",
-        contained(on(StartSingle, "package", "path", "variable", "baseType"), declaredOf("single")),
+        g.contained(
+          g.on(StartSingle, "package", "path", "variable", "baseType"),
+          declaredOf("single"),
+        ),
       ),
       named(
         "Value in its header",
-        contained(
-          on(StartMultiple, "child", "stage", "package", "path", "variable"),
-          on(StartVariable, "child", "stage", "package", "path", "variable"),
+        g.contained(
+          g.on(StartMultiple, "child", "stage", "package", "path", "variable"),
+          g.on(StartVariable, "child", "stage", "package", "path", "variable"),
         ),
       ),
       named(
         "Declared type",
-        contained(
-          on(StartMultiple, "package", "path", "variable", "baseType"),
+        g.contained(
+          g.on(StartMultiple, "package", "path", "variable", "baseType"),
           declaredOf("multiple"),
         ),
       ),
       named(
         "Some occurrence",
-        check("SomeOccurrence", StartMultiple, (m) => m.ge(m.count, 1n)),
+        g.check("SomeOccurrence", StartMultiple, (m) => m.ge(m.count, 1n)),
       ),
       named(
         "Value in its header",
-        contained(
-          on(StartOrdered, "child", "stage", "package", "path", "variable"),
-          on(StartVariable, "child", "stage", "package", "path", "variable"),
+        g.contained(
+          g.on(StartOrdered, "child", "stage", "package", "path", "variable"),
+          g.on(StartVariable, "child", "stage", "package", "path", "variable"),
         ),
       ),
       named(
         "Declared type",
-        contained(
-          on(StartOrdered, "package", "path", "variable", "baseType"),
+        g.contained(
+          g.on(StartOrdered, "package", "path", "variable", "baseType"),
           declaredOf("ordered"),
         ),
       ),
       named(
         "Ordered gapless",
-        contained(
-          on(StartOrdered, "child", "stage", "package", "path", "variable", pred("place")),
-          on(StartOrdered, "child", "stage", "package", "path", "variable", "place"),
+        g.contained(
+          g.on(StartOrdered, "child", "stage", "package", "path", "variable", g.pred("place")),
+          g.on(StartOrdered, "child", "stage", "package", "path", "variable", "place"),
         ),
       ),
       named(
         "Value in its header",
-        contained(
-          on(StartRecord, "child", "stage", "package", "path", "variable"),
-          on(StartVariable, "child", "stage", "package", "path", "variable"),
+        g.contained(
+          g.on(StartRecord, "child", "stage", "package", "path", "variable"),
+          g.on(StartVariable, "child", "stage", "package", "path", "variable"),
         ),
       ),
       named(
         "Record declared",
-        contained(
-          on(StartRecord, "package", "path", "variable"),
-          on(ItemRecordVariable, "package", "path", "identifier"),
+        g.contained(
+          g.on(StartRecord, "package", "path", "variable"),
+          g.on(ItemRecordVariable, "package", "path", "identifier"),
         ),
       ),
       named(
         "Demand of its attempt",
-        contained(
-          on(ApplicationDemand, "child", "package", "path", "n", "at"),
+        g.contained(
+          g.on(ApplicationDemand, "child", "package", "path", "n", "at"),
           snapshotOf("attempt"),
         ),
       ),
       named(
         "Demand of an application",
-        contained(
-          on(ApplicationDemand, "package", "path", "operator"),
-          on(RecordedApplication, "package", "path", "start"),
+        g.contained(
+          g.on(ApplicationDemand, "package", "path", "operator"),
+          g.on(RecordedApplication, "package", "path", "start"),
         ),
       ),
       named(
         "Evaluation of a demand",
-        contained(
-          on(OperatorEvaluation, "child", "package", "path", "n", "at", "operator"),
-          on(ApplicationDemand, "child", "package", "path", "n", "at", "operator"),
+        g.contained(
+          g.on(OperatorEvaluation, "child", "package", "path", "n", "at", "operator"),
+          g.on(ApplicationDemand, "child", "package", "path", "n", "at", "operator"),
         ),
       ),
       named(
         "Evaluation key",
-        key(on(OperatorEvaluation, "child", "package", "path", "n", "at", "operator")),
+        g.key(g.on(OperatorEvaluation, "child", "package", "path", "n", "at", "operator")),
       ),
       named(
         "Evaluation application",
-        contained(
-          on(OperatorEvaluation, "package", "path", "operator", "class"),
-          on(RecordedApplication, "package", "path", "start", "class"),
+        g.contained(
+          g.on(OperatorEvaluation, "package", "path", "operator", "class"),
+          g.on(RecordedApplication, "package", "path", "start", "class"),
         ),
       ),
       named(
         "Evaluation grader",
-        check("Evaluation_grader", OperatorEvaluation, (e) =>
+        g.check("Evaluation_grader", OperatorEvaluation, (e) =>
           e.eq(Grader.at("class", e.grader), e.class),
         ),
       ),
       named(
         "Reply feedback",
-        contained(
-          on(OperatorFeedback, "child", "package", "path", "n", "at", "operator", "evaluated"),
-          on(
-            select(OperatorEvaluation, (e) => e.eq(e.result, "replied")),
+        g.contained(
+          g.on(OperatorFeedback, "child", "package", "path", "n", "at", "operator", "evaluated"),
+          g.on(
+            g.select(OperatorEvaluation, (e) => e.eq(e.result, "replied")),
             "child",
             "package",
             "path",
@@ -1996,108 +1997,111 @@ export const ledgerOf = (qti: RegistryLevel) => {
       ),
       named(
         "Human demand of its attempt",
-        contained(on(HumanDemand, "child", "package", "path", "n", "at"), snapshotOf("attempt")),
+        g.contained(
+          g.on(HumanDemand, "child", "package", "path", "n", "at"),
+          snapshotOf("attempt"),
+        ),
       ),
       named(
         "Human demand rubric",
-        contained(
-          on(HumanDemand, "package", "path", "rubric"),
-          on(RubricGrader, "package", "path", "rubric"),
+        g.contained(
+          g.on(HumanDemand, "package", "path", "rubric"),
+          g.on(RubricGrader, "package", "path", "rubric"),
         ),
       ),
       named(
         "Maximum of a demand",
-        contained(
-          on(ApplicationMaximum, "child", "package", "path", "n", "at", "operator"),
-          on(ApplicationDemand, "child", "package", "path", "n", "at", "operator"),
+        g.contained(
+          g.on(ApplicationMaximum, "child", "package", "path", "n", "at", "operator"),
+          g.on(ApplicationDemand, "child", "package", "path", "n", "at", "operator"),
         ),
       ),
       named(
         "Maximum of a human demand",
-        contained(
-          on(HumanDemandMaximum, "child", "package", "path", "n", "at", "rubric"),
-          on(HumanDemand, "child", "package", "path", "n", "at", "rubric"),
+        g.contained(
+          g.on(HumanDemandMaximum, "child", "package", "path", "n", "at", "rubric"),
+          g.on(HumanDemand, "child", "package", "path", "n", "at", "rubric"),
         ),
       ),
       named(
         "Value of a human demand",
-        contained(
-          on(HumanOperatorValue, "child", "package", "path", "n", "at", "rubric"),
-          on(HumanDemand, "child", "package", "path", "n", "at", "rubric"),
+        g.contained(
+          g.on(HumanOperatorValue, "child", "package", "path", "n", "at", "rubric"),
+          g.on(HumanDemand, "child", "package", "path", "n", "at", "rubric"),
         ),
       ),
       named(
         "Human score",
-        check("Human_score", HumanOperatorValue, (h) =>
+        g.check("Human_score", HumanOperatorValue, (h) =>
           h.and([h.ge(h.score, 0), h.lt(h.score, Number.POSITIVE_INFINITY)]),
         ),
       ),
       named(
         "Human feedback",
-        contained(
-          on(HumanOperatorFeedback, "child", "package", "path", "n", "at", "rubric", "asserted"),
-          on(HumanOperatorValue, "child", "package", "path", "n", "at", "rubric", "asserted"),
+        g.contained(
+          g.on(HumanOperatorFeedback, "child", "package", "path", "n", "at", "rubric", "asserted"),
+          g.on(HumanOperatorValue, "child", "package", "path", "n", "at", "rubric", "asserted"),
         ),
       ),
       named(
         "Run of its test session",
-        contained(
-          on(TestOutcomeRun, "child", "stage"),
-          on(sittings.tables.TestSession, "child", "stage"),
+        g.contained(
+          g.on(TestOutcomeRun, "child", "stage"),
+          g.on(sittings.tables.TestSession, "child", "stage"),
         ),
       ),
       named(
         "Session context of its test session",
-        contained(
-          on(SessionContext, "child", "stage"),
-          on(sittings.tables.TestSession, "child", "stage"),
+        g.contained(
+          g.on(SessionContext, "child", "stage"),
+          g.on(sittings.tables.TestSession, "child", "stage"),
         ),
       ),
       named(
         "Value in its header",
-        contained(
-          on(TestOutcomeSingle, "child", "stage", "at"),
-          on(TestOutcomeRun, "child", "stage", "at"),
+        g.contained(
+          g.on(TestOutcomeSingle, "child", "stage", "at"),
+          g.on(TestOutcomeRun, "child", "stage", "at"),
         ),
       ),
       named(
         "Value in its header",
-        contained(
-          on(TestOutcomeMultiple, "child", "stage", "at"),
-          on(TestOutcomeRun, "child", "stage", "at"),
+        g.contained(
+          g.on(TestOutcomeMultiple, "child", "stage", "at"),
+          g.on(TestOutcomeRun, "child", "stage", "at"),
         ),
       ),
       named(
         "Some occurrence",
-        check("SomeOccurrence", TestOutcomeMultiple, (m) => m.ge(m.count, 1n)),
+        g.check("SomeOccurrence", TestOutcomeMultiple, (m) => m.ge(m.count, 1n)),
       ),
       named(
         "Value in its header",
-        contained(
-          on(TestOutcomeOrdered, "child", "stage", "at"),
-          on(TestOutcomeRun, "child", "stage", "at"),
+        g.contained(
+          g.on(TestOutcomeOrdered, "child", "stage", "at"),
+          g.on(TestOutcomeRun, "child", "stage", "at"),
         ),
       ),
       named(
         "Ordered gapless",
-        contained(
-          on(TestOutcomeOrdered, "child", "stage", "at", "variable", pred("place")),
-          on(TestOutcomeOrdered, "child", "stage", "at", "variable", "place"),
+        g.contained(
+          g.on(TestOutcomeOrdered, "child", "stage", "at", "variable", g.pred("place")),
+          g.on(TestOutcomeOrdered, "child", "stage", "at", "variable", "place"),
         ),
       ),
       named(
         "Value in its header",
-        contained(
-          on(TestOutcomeRecord, "child", "stage", "at"),
-          on(TestOutcomeRun, "child", "stage", "at"),
+        g.contained(
+          g.on(TestOutcomeRecord, "child", "stage", "at"),
+          g.on(TestOutcomeRun, "child", "stage", "at"),
         ),
       ),
       ...sittings.laws,
       named(
         "Presented item session",
-        contained(
-          on(sittings.tables.TestPresented, "child", "stage", "package", "path"),
-          on(ItemSession, "child", "stage", "package", "path"),
+        g.contained(
+          g.on(sittings.tables.TestPresented, "child", "stage", "package", "path"),
+          g.on(ItemSession, "child", "stage", "package", "path"),
         ),
       ),
       ...assertionLaws,

@@ -14,7 +14,7 @@
  * `namespaceNameBytes`. An item whose names are each 64 KiB, but that one at its bound, is imported
  * and exported byte for byte, and one whose namespace name is a byte past it refused.
  */
-import { keyTextBytes } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { Effect, FileSystem, Layer } from "effect";
@@ -34,7 +34,7 @@ import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
  * The UTF-8 bytes of each case's correct response: 433, the served item's; one past what a lone
  * B-tree entry holds of a text as itself; and 64 KiB.
  */
-const lengths = [433, keyTextBytes([]) + 1, 65_536] as const;
+const lengths = [433, g.keyTextBytes([]) + 1, 65_536] as const;
 
 /**
  * A sentence of exactly `bytes` ASCII bytes: words of a stem, the last one cut to fit.

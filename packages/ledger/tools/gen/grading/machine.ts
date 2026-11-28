@@ -993,16 +993,16 @@ export const machineModules = (): MachineModules => {
    * fields, each row type read once. The cell holds none: its integers are exact integers of any
    * size, no contract's.
    */
-  const heldBy = (spelling: string, seen: Set<string>): ReadonlySet<string> => {
+  const heldBy = (text: string, seen: Set<string>): ReadonlySet<string> => {
     const held = new Set<string>();
 
     for (const [name] of contractKeys) {
-      if (new RegExp(`\\b${name}\\b`, "u").test(spelling)) {
+      if (new RegExp(`\\b${name}\\b`, "u").test(text)) {
         held.add(name);
       }
     }
 
-    for (const token of spelling.match(/\b[A-Z]\w*\b/gu) ?? []) {
+    for (const token of text.match(/\b[A-Z]\w*\b/gu) ?? []) {
       const type = typesByPascal.get(token);
 
       if (type !== undefined && !seen.has(token)) {

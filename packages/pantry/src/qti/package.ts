@@ -59,26 +59,7 @@
  *
  * @see {@link https://www.imsglobal.org/content/packaging/ | IMS Content Packaging 1.2}
  */
-import {
-  check,
-  closed,
-  closedId,
-  contained,
-  Crypto,
-  drawn,
-  generated,
-  law,
-  mirrors,
-  on,
-  relation,
-  sealed,
-  select,
-  sha256,
-  str,
-  Text,
-  unit,
-} from "@bjornpagen/grizzle";
-import type { RowScalars } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import {
   AttributeName,
   DocumentType,
@@ -110,7 +91,7 @@ import { entryOf } from "#pantry/vocab/laws.ts";
 /**
  * A `#` anywhere in a text: an `xi:include`'s parameters that hold a fragment identifier.
  */
-const fragmentMark = Text.pattern("#");
+const fragmentMark = g.Text.pattern("#");
 
 /**
  * A package, keyed by its name, `package` (`PackageName`, `#pantry/qti/limits.ts`), the name its
@@ -124,9 +105,9 @@ const fragmentMark = Text.pattern("#");
  * (`#pantry/qti/overlay-queries/package.ts`), and no key: two packages that share one are two
  * names.
  */
-export const Package = law(
+export const Package = g.law(
   entryOf("Package key"),
-  relation("Package", { package: PackageName }, ["package"]),
+  g.relation("Package", { package: PackageName }, ["package"]),
 );
 
 /**
@@ -141,9 +122,9 @@ export const Package = law(
  * grizzle stores every derived relation over a package's content. Its seal is the law "Package
  * sealed", which {@link packageLawsByName} states with the module's other laws.
  */
-export const PackageUnit = law(
+export const PackageUnit = g.law(
   entryOf("Package sealed"),
-  sealed(unit("Package", { package: PackageName })),
+  g.sealed(g.unit("Package", { package: PackageName })),
 );
 
 /**
@@ -151,7 +132,7 @@ export const PackageUnit = law(
  * ({@link Document}), or `media`, every other file, whose bytes a content-addressed store holds
  * under the digest its {@link Media} row states.
  */
-export const EntryKind = closed.ordered("EntryKind", ["document", "media"]);
+export const EntryKind = g.closed.ordered("EntryKind", ["document", "media"]);
 
 /**
  * One file of a package, keyed by its package and its path: a set, since IMS Content Packaging
@@ -161,9 +142,9 @@ export const EntryKind = closed.ordered("EntryKind", ["document", "media"]);
  * bytes are the content-addressed store's, under its digest. Whether the entry is the manifest is a
  * function of `path`, so it is not stored (review R19).
  */
-export const Entry = law(
+export const Entry = g.law(
   entryOf("Entry family"),
-  relation("Entry", { kind: closedId(EntryKind), package: PackageName, path: EntryPath }, [
+  g.relation("Entry", { kind: g.closedId(EntryKind), package: PackageName, path: EntryPath }, [
     "package",
     "path",
   ]),
@@ -177,9 +158,12 @@ export const Entry = law(
  * content-addressed, so the digest names exactly the bytes a player is served. A player fetches the
  * file by it.
  */
-export const Media = law(
+export const Media = g.law(
   entryOf("Entry kind"),
-  relation("Media", { digest: sha256, package: PackageName, path: EntryPath }, ["package", "path"]),
+  g.relation("Media", { digest: g.sha256, package: PackageName, path: EntryPath }, [
+    "package",
+    "path",
+  ]),
 );
 
 /**
@@ -194,14 +178,14 @@ export const hrefParamsPattern = "^(?:[?#].*)?$";
 /**
  * The pattern of an href's `path` piece: no `?` and no `#`, the characters that start `params`.
  */
-export const hrefPathPattern = Text.pattern("^[^?#]*$");
+export const hrefPathPattern = g.Text.pattern("^[^?#]*$");
 
 /**
  * An href's `params` piece, its query or fragment (reading 102): text no key holds and no law
  * compares but "Include fragment identifier", written beside the reference's target it follows so
  * the pieces concatenate to the lexical form.
  */
-export const HrefParams = law(entryOf("E1 derived"), str.regex(hrefParamsPattern, "su"));
+export const HrefParams = g.law(entryOf("E1 derived"), g.str.regex(hrefParamsPattern, "su"));
 
 /**
  * An external href, which names no package entry and is never resolved: a URI with a scheme
@@ -211,13 +195,13 @@ export const HrefParams = law(entryOf("E1 derived"), str.regex(hrefParamsPattern
  *
  * @see {@link https://www.rfc-editor.org/rfc/rfc3986#section-4.2 | RFC 3986, §4.2}
  */
-export const externalHrefPattern = Text.pattern("^(?:[A-Za-z][A-Za-z0-9+.\\-]*:|/)");
+export const externalHrefPattern = g.Text.pattern("^(?:[A-Za-z][A-Za-z0-9+.\\-]*:|/)");
 
 /**
  * What a `srcset` holds before an image candidate's URL and after its last one: whitespace and
  * commas (HTML, "parse a srcset attribute", which skips both).
  */
-export const SrcsetGap = law(entryOf("E1 derived"), str.regex("^[\\t\\n\\r ,]*$"));
+export const SrcsetGap = g.law(entryOf("E1 derived"), g.str.regex("^[\\t\\n\\r ,]*$"));
 
 /**
  * The pattern of an image candidate's URL as a `srcset` writes it: a run of non-whitespace
@@ -230,7 +214,7 @@ export const srcsetUrlPattern = "^[^\\t\\n\\r ,](?:[^\\t\\n\\r ]*[^\\t\\n\\r ,])
 /**
  * An image candidate's URL, {@link srcsetUrlPattern}'s text.
  */
-export const SrcsetUrl = str.regex(srcsetUrlPattern);
+export const SrcsetUrl = g.str.regex(srcsetUrlPattern);
 
 /**
  * An image candidate's URL as `SrcsetCandidate.url` holds it: {@link SrcsetUrl}'s text, at most
@@ -238,9 +222,9 @@ export const SrcsetUrl = str.regex(srcsetUrlPattern);
  * reads it by `Text.matches`), the bound of `#pantry/qti/limits.ts` (the `srcset`'s stated
  * limit).
  */
-export const SrcsetCandidateUrl = law(
+export const SrcsetCandidateUrl = g.law(
   entryOf("Key text bound"),
-  str.bytes(matchedTextBytes, SrcsetUrl),
+  g.str.bytes(matchedTextBytes, SrcsetUrl),
 );
 
 /**
@@ -248,15 +232,15 @@ export const SrcsetCandidateUrl = law(
  * comma, the one that ended the candidate before it (HTML, "parse a srcset attribute": a
  * candidate's descriptors end at a comma, and a URL's trailing commas end it).
  */
-const srcsetSeparator = Text.pattern("^[\\t\\n\\r ]*,[\\t\\n\\r ,]*$");
+const srcsetSeparator = g.Text.pattern("^[\\t\\n\\r ]*,[\\t\\n\\r ,]*$");
 
 /**
  * An image candidate's descriptors as written: empty, or whitespace and the rest of the candidate
  * up to the comma that ends it, which no law reads (spec reading 124).
  */
-export const SrcsetDescriptor = law(
+export const SrcsetDescriptor = g.law(
   entryOf("E1 derived"),
-  str.regex("^(?:[\\t\\n\\r ].*)?$", "su"),
+  g.str.regex("^(?:[\\t\\n\\r ].*)?$", "su"),
 );
 
 /**
@@ -275,7 +259,7 @@ export const SrcsetDescriptor = law(
  * - `unresolved`: a path this representation reads no name from, refused under the stated limit "Href
  *   form" (`#pantry/import/overlays/package.ts` `Limit`).
  */
-export const HrefScope = closed.ordered("HrefScope", [
+export const HrefScope = g.closed.ordered("HrefScope", [
   "entry",
   "external",
   "document",
@@ -288,7 +272,7 @@ export const HrefScope = closed.ordered("HrefScope", [
  * character allowed, since a decoded name may hold `?`, `#`, `%`, `:` or a space. A path that ends
  * with `/` names a directory, and the empty path the package root, which no entry is.
  */
-export const resolvedPathPattern = Text.pattern(
+export const resolvedPathPattern = g.Text.pattern(
   "^(?:(?:[^/.][^/]*|\\.[^./][^/]*|\\.\\.[^/]+)(?:/(?:[^/.][^/]*|\\.[^./][^/]*|\\.\\.[^/]+)?)*)?$",
 );
 
@@ -301,11 +285,11 @@ export const resolvedPathPattern = Text.pattern(
  * its `Attribute` row's alone, which no row copies (C18). Beside its resource's type code
  * (`resourceTypes` of `#pantry/qti/queries.ts`) it is a typed href, the query `TypedHref`.
  */
-export const ResourceHref = law(
+export const ResourceHref = g.law(
   entryOf("Manifest overlay"),
-  relation(
+  g.relation(
     "ResourceHref",
-    { package: PackageName, path: EntryPath, scope: closedId(HrefScope), start: natural },
+    { package: PackageName, path: EntryPath, scope: g.closedId(HrefScope), start: natural },
     ["package", "path", "start"],
   ),
 );
@@ -315,9 +299,9 @@ export const ResourceHref = law(
  * entry path it resolves to (RFC 3986, §5.2; readings 102 and 103), what it is compared by with its
  * resource's files and with an item ref's target, and the document a document-typed resource names.
  */
-export const ResourceHrefPath = law(
+export const ResourceHrefPath = g.law(
   entryOf("Manifest overlay"),
-  relation(
+  g.relation(
     "ResourceHrefPath",
     { package: PackageName, path: EntryPath, start: natural, target: EntryPath },
     ["package", "path", "start"],
@@ -331,14 +315,17 @@ export const ResourceHrefPath = law(
  * for: its outside comparison, of a text no key bound fits, finds a file by the digest first and
  * the text after it.
  */
-export const ResourceHrefOutside = law(
+export const ResourceHrefOutside = g.law(
   entryOf("Manifest overlay"),
-  relation.generated(
+  g.relation.generated(
     "ResourceHrefOutside",
     { package: PackageName, path: EntryPath, start: natural, target: anyText },
     ["package", "path", "start"],
     (row) => ({
-      targetDigest: law(entryOf("E1 derived"), generated(sha256, Crypto.sha256(row.target))),
+      targetDigest: g.law(
+        entryOf("E1 derived"),
+        g.generated(g.sha256, g.Crypto.sha256(row.target)),
+      ),
     }),
   ),
 );
@@ -355,21 +342,21 @@ export const ResourceHrefOutside = law(
  * - **the database's:** `documentType`, its type's (`ResourceDocumentType`), which its `Document`
  *   holds.
  */
-export const ResourceDocument = law(
+export const ResourceDocument = g.law(
   entryOf("E1 derived"),
-  relation.generated(
+  g.relation.generated(
     "ResourceDocument",
     {
       package: PackageName,
       path: EntryPath,
-      rootKind: closedId(NodeKind),
-      type: closedId(ResourceType),
+      rootKind: g.closedId(NodeKind),
+      type: g.closedId(ResourceType),
     },
     ["package", "path"],
     (r) => ({
-      documentType: law(
+      documentType: g.law(
         entryOf("E1 derived"),
-        generated(closedId(DocumentType), ResourceDocumentType.at("documentType", r.type)),
+        g.generated(g.closedId(DocumentType), ResourceDocumentType.at("documentType", r.type)),
       ),
     }),
   ),
@@ -383,11 +370,11 @@ export const ResourceDocument = law(
  * its `Attribute` row's alone, which no row copies (C18). Its resource is its node's parent, which
  * "Href listed" reads through `Node`.
  */
-export const File = law(
+export const File = g.law(
   entryOf("Manifest overlay"),
-  relation(
+  g.relation(
     "File",
-    { package: PackageName, path: EntryPath, scope: closedId(HrefScope), start: natural },
+    { package: PackageName, path: EntryPath, scope: g.closedId(HrefScope), start: natural },
     ["package", "path", "start"],
   ),
 );
@@ -397,9 +384,9 @@ export const File = law(
  * path it resolves to, which names an entry ("File exists") and which every entry the manifest
  * lists is ("File listed").
  */
-export const FilePath = law(
+export const FilePath = g.law(
   entryOf("Manifest overlay"),
-  relation(
+  g.relation(
     "FilePath",
     { package: PackageName, path: EntryPath, start: natural, target: EntryPath },
     ["package", "path", "start"],
@@ -411,14 +398,17 @@ export const FilePath = law(
  * its launch parameters aside, of no bound. `targetDigest`, its SHA-256, is what "Href listed" pays
  * for, as {@link ResourceHrefOutside}'s.
  */
-export const FileOutside = law(
+export const FileOutside = g.law(
   entryOf("Manifest overlay"),
-  relation.generated(
+  g.relation.generated(
     "FileOutside",
     { package: PackageName, path: EntryPath, start: natural, target: anyText },
     ["package", "path", "start"],
     (row) => ({
-      targetDigest: law(entryOf("E1 derived"), generated(sha256, Crypto.sha256(row.target))),
+      targetDigest: g.law(
+        entryOf("E1 derived"),
+        g.generated(g.sha256, g.Crypto.sha256(row.target)),
+      ),
     }),
   ),
 );
@@ -441,18 +431,18 @@ export const FileOutside = law(
  * `E1_derived` holds what the written form decides: a target with a scheme or a leading `/` is
  * external, and only an empty target names its own document.
  */
-export const Reference = law(
+export const Reference = g.law(
   entryOf("Reference overlay"),
-  relation(
+  g.relation(
     "Reference",
     {
-      kind: closedId(NodeKind),
+      kind: g.closedId(NodeKind),
       lead: Space,
-      name: closedId(AttributeName),
+      name: g.closedId(AttributeName),
       package: PackageName,
       params: HrefParams,
       path: EntryPath,
-      scope: closedId(HrefScope),
+      scope: g.closedId(HrefScope),
       start: natural,
       target: anyText,
       trail: Space,
@@ -470,13 +460,13 @@ export const Reference = law(
  * 1.2, InterchangePackage (d)), and a law that reads what a reference names (an item ref's item,
  * Q5.13's) reads it here. `target` is an `EntryPath`: it rides the containment into `Entry`.
  */
-export const ReferencePath = law(
+export const ReferencePath = g.law(
   entryOf("Reference overlay"),
-  relation(
+  g.relation(
     "ReferencePath",
     {
-      kind: closedId(NodeKind),
-      name: closedId(AttributeName),
+      kind: g.closedId(NodeKind),
+      name: g.closedId(AttributeName),
       package: PackageName,
       path: EntryPath,
       start: natural,
@@ -498,17 +488,17 @@ export const ReferencePath = law(
  * Its {@link HrefScope} is the importer's resolution of its text (readings 102 and 103): a text
  * reference in the package has its {@link TextReferencePath}, and no other has one.
  */
-export const TextReference = law(
+export const TextReference = g.law(
   entryOf("Reference overlay"),
-  relation(
+  g.relation(
     "TextReference",
     {
-      kind: closedId(NodeKind),
+      kind: g.closedId(NodeKind),
       lead: Space,
       package: PackageName,
       params: HrefParams,
       path: EntryPath,
-      scope: closedId(HrefScope),
+      scope: g.closedId(HrefScope),
       start: natural,
       target: anyText,
       trail: Space,
@@ -523,12 +513,12 @@ export const TextReference = law(
  * (RFC 3986, §5.2 and §2.1; readings 102 and 103), which rides the containment into `Entry` as a
  * {@link ReferencePath}'s does.
  */
-export const TextReferencePath = law(
+export const TextReferencePath = g.law(
   entryOf("Reference overlay"),
-  relation(
+  g.relation(
     "TextReferencePath",
     {
-      kind: closedId(NodeKind),
+      kind: g.closedId(NodeKind),
       package: PackageName,
       path: EntryPath,
       start: natural,
@@ -556,9 +546,9 @@ export const TextReferencePath = law(
  *   so a `srcset` has no byte bound of its own, only each candidate's URL
  *   ({@link SrcsetCandidateUrl}).
  */
-export const Srcset = law(
+export const Srcset = g.law(
   entryOf("Reference overlay"),
-  relation.generated(
+  g.relation.generated(
     "Srcset",
     {
       package: PackageName,
@@ -590,27 +580,27 @@ export const Srcset = law(
  * - **drawn:** `at`;
  * - **accumulated:** `piecesWas` and `piecesAfter`, the concatenation before and after it.
  */
-export const SrcsetCandidate = law(
+export const SrcsetCandidate = g.law(
   entryOf("Reference overlay"),
-  relation.generated(
+  g.relation.generated(
     "SrcsetCandidate",
     {
-      at: drawn(natural),
+      at: g.drawn(natural),
       descriptor: SrcsetDescriptor,
       lead: SrcsetGap,
       package: PackageName,
       path: EntryPath,
       piecesAfter: tokenFields.piecesAfter,
       piecesWas: tokenFields.piecesWas,
-      scope: closedId(HrefScope),
+      scope: g.closedId(HrefScope),
       start: natural,
       url: SrcsetCandidateUrl,
     },
     ["package", "path", "start", "at"],
     (c) => ({
-      piece: law(
+      piece: g.law(
         entryOf("E1 derived"),
-        generated(anyText, Text.concat(Text.concat(c.lead, c.url), c.descriptor)),
+        g.generated(anyText, g.Text.concat(g.Text.concat(c.lead, c.url), c.descriptor)),
       ),
       ...piecesDigests(c),
     }),
@@ -622,9 +612,9 @@ export const SrcsetCandidate = law(
  * candidates: `target`, the entry path the importer resolved its URL to in the row's own package,
  * which rides the containment into `Entry` as a {@link ReferencePath}'s does.
  */
-export const CandidatePath = law(
+export const CandidatePath = g.law(
   entryOf("Reference overlay"),
-  relation(
+  g.relation(
     "CandidatePath",
     {
       at: natural,
@@ -646,7 +636,7 @@ export const CandidatePath = law(
  * @param kind - The element's kind.
  * @returns The predicate.
  */
-const inManifest = (a: RowScalars<typeof Attribute>, kind: "cp:file" | "cp:resource") =>
+const inManifest = (a: g.RowScalars<typeof Attribute>, kind: "cp:file" | "cp:resource") =>
   a.and([namedOn(a, "href", [kind]), a.eq(a.path, manifestPath)]);
 
 /**
@@ -667,7 +657,7 @@ const inManifest = (a: RowScalars<typeof Attribute>, kind: "cp:file" | "cp:resou
  * @returns The selection.
  */
 const manifestHrefs = (kind: "cp:file" | "cp:resource") =>
-  select(Attribute, (a) => inManifest(a, kind));
+  g.select(Attribute, (a) => inManifest(a, kind));
 
 /**
  * The `href` of each `cp:resource` that has one.
@@ -688,13 +678,13 @@ const fileHrefs = manifestHrefs("cp:file");
  * @param kind - The kind.
  * @returns The selection.
  */
-const nodesOf = (kind: "cp:file" | "cp:resource") => select(Node, (n) => n.eq(n.kind, kind));
+const nodesOf = (kind: "cp:file" | "cp:resource") => g.select(Node, (n) => n.eq(n.kind, kind));
 
 /**
  * The entries a `cp:file` lists: every one but the manifest. Exported for "File listed"
  * (`#pantry/qti/overlay-queries/package.ts`).
  */
-export const listedEntries = select(Entry, (e) => e.ne(e.path, manifestPath));
+export const listedEntries = g.select(Entry, (e) => e.ne(e.path, manifestPath));
 
 /**
  * The attributes of the reference census (`ReferenceAttribute`, spec reading 103) of the forms that
@@ -703,7 +693,7 @@ export const listedEntries = select(Entry, (e) => e.ne(e.path, manifestPath));
  * {@link Reference} is one's, a containment into this selection at `(package, path, start, name)`,
  * `Attribute`'s key.
  */
-const censusAttributes = select(Attribute, (a) =>
+const censusAttributes = g.select(Attribute, (a) =>
   a.in(ReferenceAttribute.at("form", a.kind, a.name), ["uri", "package", "module"]),
 );
 
@@ -727,20 +717,20 @@ const srcsetAttributes = attributesOf("srcset", srcsetKinds);
  * The image candidates the importer resolved in the package: each has its {@link CandidatePath},
  * and every {@link CandidatePath} is one's.
  */
-const entryCandidates = select(SrcsetCandidate, (c) => c.eq(c.scope, "entry"));
+const entryCandidates = g.select(SrcsetCandidate, (c) => c.eq(c.scope, "entry"));
 
 /**
  * The references the importer resolved in the package, one per element and name by `Reference`'s
  * primary key: each has its {@link ReferencePath}, and every {@link ReferencePath} is one's.
  */
-const entryReferences = select(Reference, (r) => r.eq(r.scope, "entry"));
+const entryReferences = g.select(Reference, (r) => r.eq(r.scope, "entry"));
 
 /**
  * The elements of the text census (`textReferenceKinds`, spec reading R9-b): each a
  * {@link TextReference}'s copy (C18). `Node`'s own key keys it, so the copy's reverse probe reads
  * that key, and no index holds the string value.
  */
-const textReferenceNodes = select(Node, (n) =>
+const textReferenceNodes = g.select(Node, (n) =>
   n.in(
     n.kind,
     NodeKind.handles.filter((handle) => textReferenceKinds.some(({ kind }) => kind === handle)),
@@ -751,25 +741,25 @@ const textReferenceNodes = select(Node, (n) =>
  * The text references the importer resolved in the package, a constant selection keyed by its
  * element: each has its {@link TextReferencePath}, and every {@link TextReferencePath} is one's.
  */
-const entryTextReferences = select(TextReference, (r) => r.eq(r.scope, "entry"));
+const entryTextReferences = g.select(TextReference, (r) => r.eq(r.scope, "entry"));
 
 /**
  * The resolved hrefs of stimulus refs: each names a stimulus document (the UP audit's B5).
  */
-const stimulusPaths = select(ReferencePath, (p) => p.eq(p.kind, "qti-assessment-stimulus-ref"));
+const stimulusPaths = g.select(ReferencePath, (p) => p.eq(p.kind, "qti-assessment-stimulus-ref"));
 
 /**
  * The documents whose root is a stimulus, the documents a stimulus ref names: one per
  * `(package, path)` by `Document`'s key over it ("Document entry").
  */
-const stimulusDocuments = select(Document, (d) => d.eq(d.rootKind, "qti-assessment-stimulus"));
+const stimulusDocuments = g.select(Document, (d) => d.eq(d.rootKind, "qti-assessment-stimulus"));
 
 /**
  * The resolved references of `href` attributes, one per element by `ReferencePath`'s primary key,
  * its name fixed: the side Q5.13's item refs, section refs, stimulus refs and includes resolve
  * through.
  */
-export const hrefPaths = select(ReferencePath, (p) => p.eq(p.name, "href"));
+export const hrefPaths = g.select(ReferencePath, (p) => p.eq(p.name, "href"));
 
 /**
  * Every statement over the package, its entries and the manifest's overlays, each `check` named by
@@ -845,193 +835,199 @@ export const hrefPaths = select(ReferencePath, (p) => p.eq(p.name, "href"));
  */
 export const packageLawsByName = {
   "E1 derived": declared("E1 derived", [
-    contained(
-      on(ResourceDocument, "package", "path", "rootKind", "documentType"),
-      on(Document, "package", "path", "rootKind", "documentType"),
+    g.contained(
+      g.on(ResourceDocument, "package", "path", "rootKind", "documentType"),
+      g.on(Document, "package", "path", "rootKind", "documentType"),
     ),
-    contained(
-      on(
-        select(Document, (d) => d.ne(d.documentType, "manifest")),
+    g.contained(
+      g.on(
+        g.select(Document, (d) => d.ne(d.documentType, "manifest")),
         "package",
         "path",
       ),
-      on(ResourceDocument, "package", "path"),
+      g.on(ResourceDocument, "package", "path"),
     ),
-    check("E1_derived", ResourceHrefPath, (h) => Text.matches(h.target, resolvedPathPattern)),
-    check("E1_derived", FilePath, (f) => Text.matches(f.target, resolvedPathPattern)),
-    check("E1_derived", Reference, (r) =>
+    g.check("E1_derived", ResourceHrefPath, (h) => g.Text.matches(h.target, resolvedPathPattern)),
+    g.check("E1_derived", FilePath, (f) => g.Text.matches(f.target, resolvedPathPattern)),
+    g.check("E1_derived", Reference, (r) =>
       r.and([
-        Text.matches(r.target, hrefPathPattern),
-        r.or([r.not(Text.matches(r.target, externalHrefPattern)), r.eq(r.scope, "external")]),
+        g.Text.matches(r.target, hrefPathPattern),
+        r.or([r.not(g.Text.matches(r.target, externalHrefPattern)), r.eq(r.scope, "external")]),
         r.or([r.ne(r.scope, "document"), r.eq(r.target, "")]),
       ]),
     ),
-    check("E1_derived", ReferencePath, (p) => Text.matches(p.target, resolvedPathPattern)),
-    check("E1_derived", TextReference, (r) =>
+    g.check("E1_derived", ReferencePath, (p) => g.Text.matches(p.target, resolvedPathPattern)),
+    g.check("E1_derived", TextReference, (r) =>
       r.and([
-        Text.matches(r.target, hrefPathPattern),
-        r.or([r.not(Text.matches(r.target, externalHrefPattern)), r.eq(r.scope, "external")]),
+        g.Text.matches(r.target, hrefPathPattern),
+        r.or([r.not(g.Text.matches(r.target, externalHrefPattern)), r.eq(r.scope, "external")]),
         r.or([r.ne(r.scope, "document"), r.eq(r.target, "")]),
       ]),
     ),
-    check("E1_derived", TextReferencePath, (p) => Text.matches(p.target, resolvedPathPattern)),
+    g.check("E1_derived", TextReferencePath, (p) => g.Text.matches(p.target, resolvedPathPattern)),
     ...tokenList(
       SrcsetCandidate,
       Srcset,
-      check("E1_derived", SrcsetCandidate, (c) =>
+      g.check("E1_derived", SrcsetCandidate, (c) =>
         c.and([
-          c.or([c.eq(c.at, 0n), Text.matches(c.lead, srcsetSeparator)]),
-          c.or([c.not(Text.matches(c.url, externalHrefPattern)), c.eq(c.scope, "external")]),
+          c.or([c.eq(c.at, 0n), g.Text.matches(c.lead, srcsetSeparator)]),
+          c.or([c.not(g.Text.matches(c.url, externalHrefPattern)), c.eq(c.scope, "external")]),
           c.ne(c.scope, "document"),
         ]),
       ),
     ),
-    check("E1_derived", CandidatePath, (p) => Text.matches(p.target, resolvedPathPattern)),
+    g.check("E1_derived", CandidatePath, (p) => g.Text.matches(p.target, resolvedPathPattern)),
   ]),
   "Entry family": declared("Entry family", [
-    contained(on(Entry, "package"), on(Package, "package")),
+    g.contained(g.on(Entry, "package"), g.on(Package, "package")),
   ]),
   "Entry kind": declared("Entry kind", [
-    mirrors(
-      on(Document, "package", "path"),
-      on(
-        select(Entry, (e) => e.eq(e.kind, "document")),
+    g.mirrors(
+      g.on(Document, "package", "path"),
+      g.on(
+        g.select(Entry, (e) => e.eq(e.kind, "document")),
         "package",
         "path",
       ),
     ),
-    mirrors(
-      on(Media, "package", "path"),
-      on(
-        select(Entry, (e) => e.eq(e.kind, "media")),
+    g.mirrors(
+      g.on(Media, "package", "path"),
+      g.on(
+        g.select(Entry, (e) => e.eq(e.kind, "media")),
         "package",
         "path",
       ),
     ),
   ]),
   "File exists": declared("File exists", [
-    contained(on(FilePath, "package", "target"), on(Entry, "package", "path")),
-    contained(on(ReferencePath, "package", "target"), on(Entry, "package", "path")),
-    contained(on(TextReferencePath, "package", "target"), on(Entry, "package", "path")),
-    contained(on(CandidatePath, "package", "target"), on(Entry, "package", "path")),
+    g.contained(g.on(FilePath, "package", "target"), g.on(Entry, "package", "path")),
+    g.contained(g.on(ReferencePath, "package", "target"), g.on(Entry, "package", "path")),
+    g.contained(g.on(TextReferencePath, "package", "target"), g.on(Entry, "package", "path")),
+    g.contained(g.on(CandidatePath, "package", "target"), g.on(Entry, "package", "path")),
   ]),
   "Href form": declared("Href form", [
-    check("Href_form", ResourceHref, (h) => h.ne(h.scope, "unresolved")),
-    check("Href_form", File, (f) => f.ne(f.scope, "unresolved")),
-    check("Href_form", Reference, (r) => r.ne(r.scope, "unresolved")),
-    check("Href_form", SrcsetCandidate, (c) => c.ne(c.scope, "unresolved")),
-    check("Href_form", TextReference, (r) => r.ne(r.scope, "unresolved")),
+    g.check("Href_form", ResourceHref, (h) => h.ne(h.scope, "unresolved")),
+    g.check("Href_form", File, (f) => f.ne(f.scope, "unresolved")),
+    g.check("Href_form", Reference, (r) => r.ne(r.scope, "unresolved")),
+    g.check("Href_form", SrcsetCandidate, (c) => c.ne(c.scope, "unresolved")),
+    g.check("Href_form", TextReference, (r) => r.ne(r.scope, "unresolved")),
   ]),
   "Include fragment identifier": declared("Include fragment identifier", [
-    check("Include_fragment_identifier", Reference, (r) =>
-      r.or([r.ne(r.kind, includeKind), r.not(Text.matches(r.params, fragmentMark))]),
+    g.check("Include_fragment_identifier", Reference, (r) =>
+      r.or([r.ne(r.kind, includeKind), r.not(g.Text.matches(r.params, fragmentMark))]),
     ),
   ]),
   "Manifest overlay": declared("Manifest overlay", [
-    mirrors(
-      on(ResourceHrefPath, "package", "path", "start"),
-      on(
-        select(ResourceHref, (h) => h.eq(h.scope, "entry")),
+    g.mirrors(
+      g.on(ResourceHrefPath, "package", "path", "start"),
+      g.on(
+        g.select(ResourceHref, (h) => h.eq(h.scope, "entry")),
         "package",
         "path",
         "start",
       ),
     ),
-    mirrors(
-      on(ResourceHrefOutside, "package", "path", "start"),
-      on(
-        select(ResourceHref, (h) => h.eq(h.scope, "external")),
+    g.mirrors(
+      g.on(ResourceHrefOutside, "package", "path", "start"),
+      g.on(
+        g.select(ResourceHref, (h) => h.eq(h.scope, "external")),
         "package",
         "path",
         "start",
       ),
     ),
-    mirrors(
-      on(FilePath, "package", "path", "start"),
-      on(
-        select(File, (f) => f.eq(f.scope, "entry")),
+    g.mirrors(
+      g.on(FilePath, "package", "path", "start"),
+      g.on(
+        g.select(File, (f) => f.eq(f.scope, "entry")),
         "package",
         "path",
         "start",
       ),
     ),
-    mirrors(
-      on(FileOutside, "package", "path", "start"),
-      on(
-        select(File, (f) => f.eq(f.scope, "external")),
+    g.mirrors(
+      g.on(FileOutside, "package", "path", "start"),
+      g.on(
+        g.select(File, (f) => f.eq(f.scope, "external")),
         "package",
         "path",
         "start",
       ),
     ),
-    mirrors(
-      on(resourceHrefs, "package", "path", "start"),
-      on(ResourceHref, "package", "path", "start"),
+    g.mirrors(
+      g.on(resourceHrefs, "package", "path", "start"),
+      g.on(ResourceHref, "package", "path", "start"),
     ),
-    contained(
-      on(ResourceHref, "package", "path", "start"),
-      on(nodesOf("cp:resource"), "package", "path", "start"),
+    g.contained(
+      g.on(ResourceHref, "package", "path", "start"),
+      g.on(nodesOf("cp:resource"), "package", "path", "start"),
     ),
-    contained(
-      on(File, "package", "path", "start"),
-      on(nodesOf("cp:file"), "package", "path", "start"),
+    g.contained(
+      g.on(File, "package", "path", "start"),
+      g.on(nodesOf("cp:file"), "package", "path", "start"),
     ),
-    contained(on(fileHrefs, "package", "path", "start"), on(File, "package", "path", "start")),
+    g.contained(
+      g.on(fileHrefs, "package", "path", "start"),
+      g.on(File, "package", "path", "start"),
+    ),
   ]),
   "Package sealed": [PackageUnit],
   "Reference overlay": declared("Reference overlay", [
-    contained(
-      on(censusAttributes, "package", "path", "start", "name", "kind"),
-      on(Reference, "package", "path", "start", "name", "kind"),
+    g.contained(
+      g.on(censusAttributes, "package", "path", "start", "name", "kind"),
+      g.on(Reference, "package", "path", "start", "name", "kind"),
     ),
-    contained(
-      on(Reference, "package", "path", "start", "name"),
-      on(censusAttributes, "package", "path", "start", "name"),
+    g.contained(
+      g.on(Reference, "package", "path", "start", "name"),
+      g.on(censusAttributes, "package", "path", "start", "name"),
     ),
-    contained(
-      on(entryReferences, "package", "path", "start", "name", "kind"),
-      on(ReferencePath, "package", "path", "start", "name", "kind"),
+    g.contained(
+      g.on(entryReferences, "package", "path", "start", "name", "kind"),
+      g.on(ReferencePath, "package", "path", "start", "name", "kind"),
     ),
-    contained(
-      on(ReferencePath, "package", "path", "start", "name", "kind"),
-      on(entryReferences, "package", "path", "start", "name", "kind"),
+    g.contained(
+      g.on(ReferencePath, "package", "path", "start", "name", "kind"),
+      g.on(entryReferences, "package", "path", "start", "name", "kind"),
     ),
-    contained(
-      on(textReferenceNodes, "package", "path", "start", "kind"),
-      on(TextReference, "package", "path", "start", "kind"),
+    g.contained(
+      g.on(textReferenceNodes, "package", "path", "start", "kind"),
+      g.on(TextReference, "package", "path", "start", "kind"),
     ),
-    contained(
-      on(TextReference, "package", "path", "start"),
-      on(textReferenceNodes, "package", "path", "start"),
+    g.contained(
+      g.on(TextReference, "package", "path", "start"),
+      g.on(textReferenceNodes, "package", "path", "start"),
     ),
-    contained(
-      on(entryTextReferences, "package", "path", "start", "kind"),
-      on(TextReferencePath, "package", "path", "start", "kind"),
+    g.contained(
+      g.on(entryTextReferences, "package", "path", "start", "kind"),
+      g.on(TextReferencePath, "package", "path", "start", "kind"),
     ),
-    contained(
-      on(TextReferencePath, "package", "path", "start", "kind"),
-      on(entryTextReferences, "package", "path", "start", "kind"),
+    g.contained(
+      g.on(TextReferencePath, "package", "path", "start", "kind"),
+      g.on(entryTextReferences, "package", "path", "start", "kind"),
     ),
-    mirrors(
-      on(srcsetAttributes, "package", "path", "start"),
-      on(Srcset, "package", "path", "start"),
+    g.mirrors(
+      g.on(srcsetAttributes, "package", "path", "start"),
+      g.on(Srcset, "package", "path", "start"),
     ),
-    mirrors(
-      on(entryCandidates, "package", "path", "start", "at"),
-      on(CandidatePath, "package", "path", "start", "at"),
+    g.mirrors(
+      g.on(entryCandidates, "package", "path", "start", "at"),
+      g.on(CandidatePath, "package", "path", "start", "at"),
     ),
   ]),
   RootOfType: declared("RootOfType", [
-    check("RootOfType", Document, (d) =>
+    g.check("RootOfType", Document, (d) =>
       d.or([
         d.and([d.eq(d.documentType, "manifest"), d.eq(d.path, manifestPath)]),
         d.and([d.ne(d.documentType, "manifest"), d.ne(d.path, manifestPath)]),
       ]),
     ),
-    contained(on(ResourceDocument, "type", "rootKind"), on(RootOfType, "type", "root")),
+    g.contained(g.on(ResourceDocument, "type", "rootKind"), g.on(RootOfType, "type", "root")),
   ]),
   "Stimulus ref target": declared("Stimulus ref target", [
-    contained(on(stimulusPaths, "package", "target"), on(stimulusDocuments, "package", "path")),
+    g.contained(
+      g.on(stimulusPaths, "package", "target"),
+      g.on(stimulusDocuments, "package", "path"),
+    ),
   ]),
 } as const;
 

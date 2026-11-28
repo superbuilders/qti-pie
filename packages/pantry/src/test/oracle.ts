@@ -129,7 +129,7 @@ import {
   literalTextBytes,
   matchedTextBytes,
   namespaceNameBytes,
-  parsedDecimalBytes,
+  parsedNumericBytes,
   patternTextBytes,
   utf8Length,
 } from "#pantry/qti/limits.ts";
@@ -2211,15 +2211,15 @@ const numberOf = (form: string): number => {
 const decimalForm = /^(?<sign>[+-]?)(?=\.?[0-9])(?<whole>[0-9]*)(?:\.(?<fraction>[0-9]*))?$/u;
 
 /**
- * Whether a form is an `xs:decimal` whose collapsed text is past the bytes `Text.parseDecimal`
- * reads, `parsedDecimalBytes` (`#pantry/qti/limits.ts`): a text that can name a decimal
+ * Whether a form is an `xs:decimal` whose collapsed text is past the bytes `Text.parseNumeric`
+ * reads, `parsedNumericBytes` (`#pantry/qti/limits.ts`): a text that can name a decimal
  * PostgreSQL's numeric does not hold, which no rule orders.
  *
  * @param form - The form as written.
  * @returns Whether it is.
  */
 const pastParsedDecimal = (form: string): boolean =>
-  decimalForm.test(collapsed(form)) && utf8Length(collapsed(form)) > parsedDecimalBytes;
+  decimalForm.test(collapsed(form)) && utf8Length(collapsed(form)) > parsedNumericBytes;
 
 /**
  * Order two `xs:decimal` lexical forms exactly, by the values XML Schema 1.1's decimalLexicalMap
@@ -3124,7 +3124,7 @@ const checkedIdentifiers: readonly {
  *   `qti-map-entry`'s `map-key`, a lookup table entry's `target-value` and a lookup table's
  *   `default-value`;
  * - As a parse's operand, each ARIA bound of an element that writes both that is an `xs:decimal`
- *   ({@link ariaFields}), at `parsedDecimalBytes`;
+ *   ({@link ariaFields}), at `parsedNumericBytes`;
  * - A foreign element's namespace name and local name (`OpenElementName.namespace`,
  *   `OpenElementName.local`), each at `foreignNameBytes`, half of the regex engine's bytes, within
  *   which a query matches the two as one expanded name, and which no key holds;
@@ -3278,7 +3278,7 @@ const keyTexts = (
       );
 
       return ariaField !== undefined && paired && decimalForm.test(collapsed(lexical))
-        ? [{ bound: parsedDecimalBytes, field: ariaField, node: start, value: collapsed(lexical) }]
+        ? [{ bound: parsedNumericBytes, field: ariaField, node: start, value: collapsed(lexical) }]
         : [];
     }),
     ...view.rows.openElementNames.flatMap(({ local, namespace, start }) => [

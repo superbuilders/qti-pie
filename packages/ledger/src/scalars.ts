@@ -4,8 +4,7 @@
  * one cell every value of the ledger is held in ({@link QtiValue}), typed by pantry's `BaseType`
  * roster.
  */
-import { contract, exactInteger, mintOf, pg, variant } from "@bjornpagen/grizzle";
-import type { VariantValueOf } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { BaseType, Chars } from "@qti-pie/pantry/grammar/install.ts";
 import { someText } from "#ledger/keys.ts";
 import { named } from "#ledger/laws.ts";
@@ -36,20 +35,20 @@ export const qtiIntegerKey = Symbol("QtiInteger");
 
 export const QtiInteger = named(
   "QTI integer",
-  contract<typeof qtiIntegerKey>()("QtiInteger", pg.numeric(integerDigits, 0)),
+  g.contract<typeof qtiIntegerKey>()("QtiInteger", g.numeric(integerDigits, 0)),
 );
 
 /**
  * A QTI integer as the ledger writes one: the evaluator's exact integer.
  */
-export const toQtiInteger = mintOf(qtiIntegerKey);
+export const toQtiInteger = g.mintOf(qtiIntegerKey);
 
 /**
  * QTI's float and duration, an IEEE double as plate holds one: NaN, the infinities and `-0` as
  * themselves. Inside a {@link QtiValue} a double compares by its identity, the cell's one equality:
  * `-0` and `0` two values, every NaN one.
  */
-export const QtiFloat = pg["double precision"];
+export const QtiFloat = g.float8;
 
 /**
  * One single of a QTI value (QTI 3.0.1 information model §8.14, BaseTypeEnum): grizzle's typed sum
@@ -77,18 +76,18 @@ export const QtiFloat = pg["double precision"];
  *
  * A host value is its tag and its arm's fields: `{ tag: "integer", value: 3n }`.
  */
-export const QtiValue = variant(
+export const QtiValue = g.variant(
   "QtiValue",
   BaseType,
   {
-    boolean: { value: pg.boolean },
+    boolean: { value: g.bool },
     directedPair: { source: Chars, target: Chars },
     duration: { value: QtiFloat },
     float: { value: QtiFloat },
     identifier: { value: someText },
-    integer: { value: exactInteger },
+    integer: { value: g.exactInteger },
     pair: { greatest: Chars, least: Chars },
-    point: { x: exactInteger, y: exactInteger },
+    point: { x: g.exactInteger, y: g.exactInteger },
     string: { value: someText },
     uri: { value: someText },
   },
@@ -106,4 +105,4 @@ export const QtiValue = variant(
  * One single as the ledger holds it on the host, a {@link QtiValue}'s value: its tag, the base type,
  * and its arm's fields (`{ tag: "pair", greatest: "B", least: "A" }`).
  */
-export type QtiSingle = VariantValueOf<typeof QtiValue.arms>;
+export type QtiSingle = g.VariantValueOf<typeof QtiValue.arms>;

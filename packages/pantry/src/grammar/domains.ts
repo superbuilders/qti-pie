@@ -39,7 +39,7 @@
  * @see {@link https://www.w3.org/TR/xmlschema-2/#regexs | XML Schema Part 2, Appendix F, Regular Expressions}
  * @see {@link https://www.postgresql.org/docs/current/functions-matching.html#POSIX-SYNTAX-DETAILS | PostgreSQL, Regular Expression Details}
  */
-import { regexMaxRepeat } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { collapsed, replaced } from "@bjornpagen/grizzle-text/text";
 import { Array as Arr, Option, Result, Schema } from "effect";
 import type { Domain, Facet, FacetName, Primitive } from "#pantry/vocab/inventory/types.ts";
@@ -3752,7 +3752,7 @@ const isAtom = (tree: Regex): boolean => tree._tag === "chars";
  * @returns The pattern.
  */
 const spellRepeat = (body: string, min: number, max: Option.Option<number>): string => {
-  const limit = regexMaxRepeat;
+  const limit = g.regexMaxRepeat;
   if (min > limit) {
     return `${body}{${limit}}${spellRepeat(body, min - limit, max.pipe(Option.map((most) => most - limit)))}`;
   }

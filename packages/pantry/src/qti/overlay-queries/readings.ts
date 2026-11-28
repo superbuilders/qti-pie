@@ -41,20 +41,7 @@
  * a scope's `duration` ({@link ScopeDurationRead}), each under each placement of its document, so a
  * document two tests place is typed in each.
  */
-import {
-  check,
-  contained,
-  derived,
-  key,
-  Logic,
-  mirrors,
-  on,
-  query,
-  select,
-  Text,
-  Type,
-  v,
-} from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { BuiltInVariable } from "#pantry/grammar/install.ts";
 import { Attribute } from "#pantry/qti/attributes.ts";
 import { ReferenceDeclaration } from "#pantry/qti/expression-types.ts";
@@ -138,10 +125,10 @@ const mappedTables = ["qti-mapping", "qti-area-mapping"] as const;
  * Each variable reference written in a document a test places, by the test and the reference, with
  * its name, its element's kind and whether it is braced: what reads each name across the test.
  */
-const placedReferences = query(QtiViews).rule((r) => {
-  const { assembly, package: pkg, path } = v(testInstances, "instance");
-  const { attribute, before, identifier, start } = v(VariableRef, "reference");
-  const { kind } = v(Node, "element");
+const placedReferences = g.query(QtiViews).rule((r) => {
+  const { assembly, package: pkg, path } = g.v(testInstances, "instance");
+  const { attribute, before, identifier, start } = g.v(VariableRef, "reference");
+  const { kind } = g.v(Node, "element");
 
   return r
     .match(testInstances, { assembly, package: pkg, path })
@@ -155,9 +142,9 @@ const placedReferences = query(QtiViews).rule((r) => {
  * one, which names no variable where none of its name resolves and is then a string value (reading
  * R15-k).
  */
-const PlacedTestReference = derived(
+const PlacedTestReference = g.derived(
   "PlacedTestReference",
-  query(QtiViews).rule((r) => {
+  g.query(QtiViews).rule((r) => {
     const {
       assembly,
       attribute,
@@ -165,7 +152,7 @@ const PlacedTestReference = derived(
       package: pkg,
       path,
       start,
-    } = v(placedReferences, "reference");
+    } = g.v(placedReferences, "reference");
 
     return r
       .match(placedReferences, { assembly, attribute, before, package: pkg, path, start })
@@ -177,7 +164,8 @@ const PlacedTestReference = derived(
 /**
  * The placed references that read prefixes, every one but a setter's `identifier` (reading 112).
  */
-const prefixingReferences = query(QtiViews)
+const prefixingReferences = g
+  .query(QtiViews)
   .rule((r) => {
     const {
       assembly,
@@ -187,11 +175,11 @@ const prefixingReferences = query(QtiViews)
       package: pkg,
       path,
       start,
-    } = v(placedReferences, "reference");
+    } = g.v(placedReferences, "reference");
 
     return r
       .match(placedReferences, { assembly, attribute, identifier, kind, package: pkg, path, start })
-      .where(Logic.not(r.in(kind, setterKinds)))
+      .where(g.Logic.not(r.in(kind, setterKinds)))
       .find({ assembly, attribute, identifier, kind, package: pkg, path, start });
   })
   .rule((r) => {
@@ -203,7 +191,7 @@ const prefixingReferences = query(QtiViews)
       package: pkg,
       path,
       start,
-    } = v(placedReferences, "reference");
+    } = g.v(placedReferences, "reference");
 
     return r
       .match(placedReferences, { assembly, attribute, identifier, kind, package: pkg, path, start })
@@ -216,9 +204,9 @@ const prefixingReferences = query(QtiViews)
  * item ref, a test part, a section or a section ref of a document the test places, with its
  * identifier and kind.
  */
-const assembledScopes = query(QtiViews).rule((r) => {
-  const { assembly, instance, package: pkg, path } = v(testInstances, "instance");
-  const { identifier, kind, start } = v(structureNodeRows, "scope");
+const assembledScopes = g.query(QtiViews).rule((r) => {
+  const { assembly, instance, package: pkg, path } = g.v(testInstances, "instance");
+  const { identifier, kind, start } = g.v(structureNodeRows, "scope");
 
   return r
     .match(testInstances, { assembly, instance, package: pkg, path })
@@ -230,9 +218,9 @@ const assembledScopes = query(QtiViews).rule((r) => {
  * Each item ref of a test's assembly beside the item document it names, by the test and the item
  * ref's placement.
  */
-const assembledItems = query(QtiViews).rule((r) => {
-  const { assembly, identifier, instance, package: pkg, path, start } = v(assembledScopes, "ref");
-  const { target: item } = v(ItemRefDocument, "item");
+const assembledItems = g.query(QtiViews).rule((r) => {
+  const { assembly, identifier, instance, package: pkg, path, start } = g.v(assembledScopes, "ref");
+  const { target: item } = g.v(ItemRefDocument, "item");
 
   return r
     .match(assembledScopes, {
@@ -254,7 +242,8 @@ const assembledItems = query(QtiViews).rule((r) => {
  * each the item declares (§7.47), and each a variable mapping of the item ref gives one of the
  * item's outcomes (§7.48, reading 107).
  */
-const itemVariables = query(QtiViews)
+const itemVariables = g
+  .query(QtiViews)
   .rule((r) => {
     const {
       assembly,
@@ -264,12 +253,12 @@ const itemVariables = query(QtiViews)
       package: pkg,
       path,
       start,
-    } = v(assembledItems, "ref");
+    } = g.v(assembledItems, "ref");
     const {
       declarationKind,
       identifier: variable,
       start: declaration,
-    } = v(NamedDeclaration, "declaration");
+    } = g.v(NamedDeclaration, "declaration");
 
     return r
       .match(assembledItems, {
@@ -310,9 +299,9 @@ const itemVariables = query(QtiViews)
       package: pkg,
       path,
       start,
-    } = v(assembledItems, "ref");
-    const { source, target: variable } = v(variableMappingRows, "mapping");
-    const { declarationKind, start: declaration } = v(NamedDeclaration, "declaration");
+    } = g.v(assembledItems, "ref");
+    const { source, target: variable } = g.v(variableMappingRows, "mapping");
+    const { declarationKind, start: declaration } = g.v(NamedDeclaration, "declaration");
 
     return r
       .match(assembledItems, {
@@ -351,8 +340,8 @@ const itemVariables = query(QtiViews)
  * the package, by the test and the item ref's placement: a prefixed reading through one names a
  * variable the package declares nowhere, and is read unchecked (spec reading 110).
  */
-const linkScopes = query(QtiViews).rule((r) => {
-  const { assembly, identifier, instance, package: pkg, path, start } = v(assembledScopes, "ref");
+const linkScopes = g.query(QtiViews).rule((r) => {
+  const { assembly, identifier, instance, package: pkg, path, start } = g.v(assembledScopes, "ref");
 
   return r
     .match(assembledScopes, {
@@ -374,7 +363,8 @@ const linkScopes = query(QtiViews).rule((r) => {
  * and its variable's name: what "Prefixed reference" keys and "Variable declared" holds every
  * placed reference to (readings 48, 86, 88, 106, 107, 110 and 112).
  */
-const testReadingRows = query(QtiViews)
+const testReadingRows = g
+  .query(QtiViews)
   .rule((r) => {
     // Unsplit, declared by the test.
     const {
@@ -384,7 +374,7 @@ const testReadingRows = query(QtiViews)
       package: pkg,
       path,
       start,
-    } = v(placedReferences, "reference");
+    } = g.v(placedReferences, "reference");
 
     return r
       .match(placedReferences, { assembly, attribute, identifier, package: pkg, path, start })
@@ -410,7 +400,7 @@ const testReadingRows = query(QtiViews)
       package: pkg,
       path,
       start,
-    } = v(placedReferences, "reference");
+    } = g.v(placedReferences, "reference");
 
     return r
       .match(placedReferences, { assembly, attribute, identifier, package: pkg, path, start })
@@ -436,14 +426,14 @@ const testReadingRows = query(QtiViews)
       package: pkg,
       path,
       start,
-    } = v(prefixingReferences, "reference");
+    } = g.v(prefixingReferences, "reference");
     const {
       instance: scopeInstance,
       path: scopePath,
       scopeName,
       start: scope,
       variable,
-    } = v(itemVariables, "variable");
+    } = g.v(itemVariables, "variable");
 
     return r
       .match(prefixingReferences, { assembly, attribute, identifier, package: pkg, path, start })
@@ -456,7 +446,7 @@ const testReadingRows = query(QtiViews)
         start: scope,
         variable,
       })
-      .where(r.eq(identifier, Text.concat(Text.concat(scopeName, "."), variable)))
+      .where(r.eq(identifier, g.Text.concat(g.Text.concat(scopeName, "."), variable)))
       .find({
         assembly,
         attribute,
@@ -478,13 +468,13 @@ const testReadingRows = query(QtiViews)
       package: pkg,
       path,
       start,
-    } = v(prefixingReferences, "reference");
+    } = g.v(prefixingReferences, "reference");
     const {
       identifier: scopeName,
       instance: scopeInstance,
       path: scopePath,
       start: scope,
-    } = v(assembledItems, "ref");
+    } = g.v(assembledItems, "ref");
 
     return r
       .match(prefixingReferences, { assembly, attribute, identifier, package: pkg, path, start })
@@ -496,7 +486,7 @@ const testReadingRows = query(QtiViews)
         path: scopePath,
         start: scope,
       })
-      .where(r.eq(identifier, Text.concat(scopeName, ".numAttempts")))
+      .where(r.eq(identifier, g.Text.concat(scopeName, ".numAttempts")))
       .find({
         assembly,
         attribute,
@@ -506,7 +496,7 @@ const testReadingRows = query(QtiViews)
         scopeInstance,
         scopePath,
         start,
-        variable: Type.literal(QtiIdentifier, "numAttempts"),
+        variable: g.Type.literal(QtiIdentifier, "numAttempts"),
       });
   })
   .rule((r) => {
@@ -518,13 +508,13 @@ const testReadingRows = query(QtiViews)
       package: pkg,
       path,
       start,
-    } = v(prefixingReferences, "reference");
+    } = g.v(prefixingReferences, "reference");
     const {
       identifier: scopeName,
       instance: scopeInstance,
       path: scopePath,
       start: scope,
-    } = v(assembledItems, "ref");
+    } = g.v(assembledItems, "ref");
 
     return r
       .match(prefixingReferences, { assembly, attribute, identifier, package: pkg, path, start })
@@ -536,7 +526,7 @@ const testReadingRows = query(QtiViews)
         path: scopePath,
         start: scope,
       })
-      .where(r.eq(identifier, Text.concat(scopeName, ".duration")))
+      .where(r.eq(identifier, g.Text.concat(scopeName, ".duration")))
       .find({
         assembly,
         attribute,
@@ -546,7 +536,7 @@ const testReadingRows = query(QtiViews)
         scopeInstance,
         scopePath,
         start,
-        variable: Type.literal(QtiIdentifier, "duration"),
+        variable: g.Type.literal(QtiIdentifier, "duration"),
       });
   })
   .rule((r) => {
@@ -558,13 +548,13 @@ const testReadingRows = query(QtiViews)
       package: pkg,
       path,
       start,
-    } = v(prefixingReferences, "reference");
+    } = g.v(prefixingReferences, "reference");
     const {
       identifier: scopeName,
       instance: scopeInstance,
       path: scopePath,
       start: scope,
-    } = v(assembledItems, "ref");
+    } = g.v(assembledItems, "ref");
 
     return r
       .match(prefixingReferences, { assembly, attribute, identifier, package: pkg, path, start })
@@ -576,7 +566,7 @@ const testReadingRows = query(QtiViews)
         path: scopePath,
         start: scope,
       })
-      .where(r.eq(identifier, Text.concat(scopeName, ".completionStatus")))
+      .where(r.eq(identifier, g.Text.concat(scopeName, ".completionStatus")))
       .find({
         assembly,
         attribute,
@@ -586,7 +576,7 @@ const testReadingRows = query(QtiViews)
         scopeInstance,
         scopePath,
         start,
-        variable: Type.literal(QtiIdentifier, "completionStatus"),
+        variable: g.Type.literal(QtiIdentifier, "completionStatus"),
       });
   })
   .rule((r) => {
@@ -598,13 +588,13 @@ const testReadingRows = query(QtiViews)
       package: pkg,
       path,
       start,
-    } = v(prefixingReferences, "reference");
+    } = g.v(prefixingReferences, "reference");
     const {
       identifier: scopeName,
       instance: scopeInstance,
       path: scopePath,
       start: scope,
-    } = v(assembledItems, "ref");
+    } = g.v(assembledItems, "ref");
 
     return r
       .match(prefixingReferences, { assembly, attribute, identifier, package: pkg, path, start })
@@ -616,7 +606,7 @@ const testReadingRows = query(QtiViews)
         path: scopePath,
         start: scope,
       })
-      .where(r.eq(identifier, Text.concat(scopeName, ".QTI_CONTEXT")))
+      .where(r.eq(identifier, g.Text.concat(scopeName, ".QTI_CONTEXT")))
       .find({
         assembly,
         attribute,
@@ -626,7 +616,7 @@ const testReadingRows = query(QtiViews)
         scopeInstance,
         scopePath,
         start,
-        variable: Type.literal(QtiIdentifier, "QTI_CONTEXT"),
+        variable: g.Type.literal(QtiIdentifier, "QTI_CONTEXT"),
       });
   })
   .rule((r) => {
@@ -641,7 +631,7 @@ const testReadingRows = query(QtiViews)
       scopePath,
       start,
       variable,
-    } = v(LinkReading, "link");
+    } = g.v(LinkReading, "link");
 
     return r
       .match(LinkReading, {
@@ -676,14 +666,14 @@ const testReadingRows = query(QtiViews)
       package: pkg,
       path,
       start,
-    } = v(prefixingReferences, "reference");
+    } = g.v(prefixingReferences, "reference");
     const {
       identifier: scopeName,
       instance: scopeInstance,
       kind,
       path: scopePath,
       start: scope,
-    } = v(assembledScopes, "scope");
+    } = g.v(assembledScopes, "scope");
 
     return r
       .match(prefixingReferences, { assembly, attribute, identifier, package: pkg, path, start })
@@ -696,7 +686,7 @@ const testReadingRows = query(QtiViews)
         path: scopePath,
         start: scope,
       })
-      .where(r.in(kind, durationScopes), r.eq(identifier, Text.concat(scopeName, ".duration")))
+      .where(r.in(kind, durationScopes), r.eq(identifier, g.Text.concat(scopeName, ".duration")))
       .find({
         assembly,
         attribute,
@@ -706,7 +696,7 @@ const testReadingRows = query(QtiViews)
         scopeInstance,
         scopePath,
         start,
-        variable: Type.literal(QtiIdentifier, "duration"),
+        variable: g.Type.literal(QtiIdentifier, "duration"),
       });
   })
   .rule((r) => {
@@ -721,7 +711,7 @@ const testReadingRows = query(QtiViews)
       scopePath,
       start,
       variable,
-    } = v(NumberedReading, "numbered");
+    } = g.v(NumberedReading, "numbered");
 
     return r
       .match(NumberedReading, {
@@ -757,9 +747,9 @@ const testReadingRows = query(QtiViews)
  * linked reading's own, each held within `identifierBytes` where a document writes it ("Key text
  * bound").
  */
-const TestReading = derived(
+const TestReading = g.derived(
   "TestReading",
-  query(QtiViews).rule((r) => {
+  g.query(QtiViews).rule((r) => {
     const {
       assembly,
       attribute,
@@ -769,7 +759,7 @@ const TestReading = derived(
       scopeInstance,
       start,
       variable,
-    } = v(testReadingRows, "reading");
+    } = g.v(testReadingRows, "reading");
 
     return r
       .match(testReadingRows, {
@@ -799,11 +789,11 @@ const TestReading = derived(
  * Each weighted `qti-variable` placed in a test's assembly, by the test and the variable's place:
  * one that writes a `weight-identifier`.
  */
-const PlacedWeightedVariable = derived(
+const PlacedWeightedVariable = g.derived(
   "PlacedWeightedVariable",
-  query(QtiViews).rule((r) => {
-    const { assembly, package: pkg, path } = v(testInstances, "instance");
-    const { start } = v(Attribute, "weight");
+  g.query(QtiViews).rule((r) => {
+    const { assembly, package: pkg, path } = g.v(testInstances, "instance");
+    const { start } = g.v(Attribute, "weight");
 
     return r
       .match(testInstances, { assembly, package: pkg, path })
@@ -822,9 +812,9 @@ const PlacedWeightedVariable = derived(
  * The placed references whose reading resolves through an item ref, by the test and the
  * reference's element: a split or numbered reading whose scope is an item ref.
  */
-const ItemScopedReading = derived(
+const ItemScopedReading = g.derived(
   "ItemScopedReading",
-  query(QtiViews).rule((r) => {
+  g.query(QtiViews).rule((r) => {
     const {
       assembly,
       attribute,
@@ -833,7 +823,7 @@ const ItemScopedReading = derived(
       scope,
       scopePath,
       start,
-    } = v(testReadingRows, "reading");
+    } = g.v(testReadingRows, "reading");
 
     return r
       .match(testReadingRows, { assembly, attribute, package: pkg, path, scope, scopePath, start })
@@ -847,9 +837,9 @@ const ItemScopedReading = derived(
  * Each stated numbered reading beside its reference's name and its scope's, by the reading: what
  * proves its spelling.
  */
-const NumberedSpelling = derived(
+const NumberedSpelling = g.derived(
   "NumberedSpelling",
-  query(QtiViews).rule((r) => {
+  g.query(QtiViews).rule((r) => {
     const {
       assembly,
       attribute,
@@ -861,9 +851,9 @@ const NumberedSpelling = derived(
       scopePath,
       start,
       variable,
-    } = v(NumberedReading, "numbered");
-    const { identifier } = v(VariableRef, "reference");
-    const { identifier: scopeName } = v(structureNodeRows, "scope");
+    } = g.v(NumberedReading, "numbered");
+    const { identifier } = g.v(VariableRef, "reference");
+    const { identifier: scopeName } = g.v(structureNodeRows, "scope");
 
     return r
       .match(NumberedReading, {
@@ -906,9 +896,9 @@ const NumberedSpelling = derived(
  * Each stated link reading beside its reference's name and its scope's, by the reading: what
  * proves its spelling.
  */
-const LinkSpelling = derived(
+const LinkSpelling = g.derived(
   "LinkSpelling",
-  query(QtiViews).rule((r) => {
+  g.query(QtiViews).rule((r) => {
     const {
       assembly,
       attribute,
@@ -919,9 +909,9 @@ const LinkSpelling = derived(
       scopePath,
       start,
       variable,
-    } = v(LinkReading, "link");
-    const { identifier } = v(VariableRef, "reference");
-    const { identifier: scopeName } = v(structureNodeRows, "scope");
+    } = g.v(LinkReading, "link");
+    const { identifier } = g.v(VariableRef, "reference");
+    const { identifier: scopeName } = g.v(structureNodeRows, "scope");
 
     return r
       .match(LinkReading, {
@@ -961,16 +951,17 @@ const LinkSpelling = derived(
 /**
  * {@link linkScopes} as a relation of `Qti`, which a link reading's scope is held to.
  */
-const LinkScope = derived("LinkScope", linkScopes);
+const LinkScope = g.derived("LinkScope", linkScopes);
 
 /**
  * The variables a stated numbered reading may name through its item ref: each its item declares
  * or a mapping names ({@link itemVariables}), each of an item's built-ins, and any through an item
  * ref that names no item document (reading 110).
  */
-const NumberedTarget = derived(
+const NumberedTarget = g.derived(
   "NumberedTarget",
-  query(QtiViews)
+  g
+    .query(QtiViews)
     .rule((r) => {
       const {
         assembly,
@@ -979,7 +970,7 @@ const NumberedTarget = derived(
         scopeInstance,
         scopePath,
         variable,
-      } = v(NumberedReading, "numbered");
+      } = g.v(NumberedReading, "numbered");
 
       return r
         .match(NumberedReading, {
@@ -1008,7 +999,7 @@ const NumberedTarget = derived(
         scopeInstance,
         scopePath,
         variable,
-      } = v(NumberedReading, "numbered");
+      } = g.v(NumberedReading, "numbered");
 
       return r
         .match(NumberedReading, {
@@ -1037,7 +1028,7 @@ const NumberedTarget = derived(
         scopeInstance,
         scopePath,
         variable,
-      } = v(NumberedReading, "numbered");
+      } = g.v(NumberedReading, "numbered");
 
       return r
         .match(NumberedReading, {
@@ -1065,9 +1056,9 @@ const NumberedTarget = derived(
  * declaration's kind: what "Variable kind" holds to the declaration kinds the element may name
  * (reading 166: it "binds a prefixed name as it binds an unprefixed one").
  */
-const PrefixedDeclaration = derived(
+const PrefixedDeclaration = g.derived(
   "PrefixedDeclaration",
-  query(QtiViews).rule((r) => {
+  g.query(QtiViews).rule((r) => {
     const {
       assembly,
       attribute,
@@ -1076,7 +1067,7 @@ const PrefixedDeclaration = derived(
       package: pkg,
       path,
       start,
-    } = v(prefixingReferences, "reference");
+    } = g.v(prefixingReferences, "reference");
     const {
       declarationKind,
       instance: scopeInstance,
@@ -1084,7 +1075,7 @@ const PrefixedDeclaration = derived(
       scopeName,
       start: scope,
       variable,
-    } = v(itemVariables, "variable");
+    } = g.v(itemVariables, "variable");
 
     return r
       .match(prefixingReferences, {
@@ -1108,7 +1099,7 @@ const PrefixedDeclaration = derived(
       })
       .where(
         r.eq(attribute, "identifier"),
-        r.eq(identifier, Text.concat(Text.concat(scopeName, "."), variable)),
+        r.eq(identifier, g.Text.concat(g.Text.concat(scopeName, "."), variable)),
       )
       .find({ assembly, attribute, declarationKind, kind, package: pkg, path, start });
   }),
@@ -1138,7 +1129,7 @@ const builtInTypeOf = (root: string, variable: string) => {
  * Each read placed reference of a test's assembly beside each of its readings (`TestReading`), by
  * the placed reference, with its type and the reading's scope and variable: what its proofs read.
  */
-const readRows = query(QtiViews).rule((r) => {
+const readRows = g.query(QtiViews).rule((r) => {
   const {
     assembly,
     attribute,
@@ -1148,8 +1139,8 @@ const readRows = query(QtiViews).rule((r) => {
     package: pkg,
     path,
     start,
-  } = v(PlacedVariableRef, "placed");
-  const { scope, scopePath, variable } = v(testReadingRows, "reading");
+  } = g.v(PlacedVariableRef, "placed");
+  const { scope, scopePath, variable } = g.v(testReadingRows, "reading");
 
   return r
     .match(PlacedVariableRef, {
@@ -1196,7 +1187,8 @@ const readRows = query(QtiViews).rule((r) => {
  * reference as its declaration (`PlacedVariableDeclaration`,
  * `#pantry/qti/overlay-queries/reference.ts`).
  */
-export const readDeclarations = query(QtiViews)
+export const readDeclarations = g
+  .query(QtiViews)
   .rule((r) => {
     const {
       assembly,
@@ -1210,9 +1202,9 @@ export const readDeclarations = query(QtiViews)
       scopePath,
       start,
       variable,
-    } = v(readRows, "read");
-    const { target: item } = v(ItemRefDocument, "ref");
-    const { start: declaration } = v(NamedDeclaration, "declared");
+    } = g.v(readRows, "read");
+    const { target: item } = g.v(ItemRefDocument, "ref");
+    const { start: declaration } = g.v(NamedDeclaration, "declared");
 
     return r
       .match(readRows, {
@@ -1261,10 +1253,10 @@ export const readDeclarations = query(QtiViews)
       scopePath,
       start,
       variable,
-    } = v(readRows, "read");
-    const { target: item } = v(ItemRefDocument, "ref");
-    const { source } = v(variableMappingRows, "mapping");
-    const { start: declaration } = v(NamedDeclaration, "declared");
+    } = g.v(readRows, "read");
+    const { target: item } = g.v(ItemRefDocument, "ref");
+    const { source } = g.v(variableMappingRows, "mapping");
+    const { start: declaration } = g.v(NamedDeclaration, "declared");
 
     return r
       .match(readRows, {
@@ -1309,9 +1301,9 @@ export const readDeclarations = query(QtiViews)
  * of a variable no mapping of the ref names, an item's built-in (reading 106), with the variable's
  * name and the reference's type: "E1 derived" types each as the built-in stands.
  */
-const ItemRead = derived(
+const ItemRead = g.derived(
   "ItemRead",
-  query(QtiViews).rule((r) => {
+  g.query(QtiViews).rule((r) => {
     const {
       assembly,
       attribute,
@@ -1324,7 +1316,7 @@ const ItemRead = derived(
       scopePath,
       start,
       variable,
-    } = v(readRows, "read");
+    } = g.v(readRows, "read");
 
     return r
       .match(readRows, {
@@ -1364,9 +1356,9 @@ const ItemRead = derived(
  * `duration` (§2.8.5), with the reference's type: "E1 derived" types each as the test's built-in
  * `duration` stands.
  */
-const ScopeDurationRead = derived(
+const ScopeDurationRead = g.derived(
   "ScopeDurationRead",
-  query(QtiViews).rule((r) => {
+  g.query(QtiViews).rule((r) => {
     const {
       assembly,
       attribute,
@@ -1378,8 +1370,8 @@ const ScopeDurationRead = derived(
       scope,
       scopePath,
       start,
-    } = v(readRows, "read");
-    const { kind } = v(Node, "scope");
+    } = g.v(readRows, "read");
+    const { kind } = g.v(Node, "scope");
 
     return r
       .match(readRows, {
@@ -1406,7 +1398,8 @@ const ScopeDurationRead = derived(
  * section or a section ref, whose variable has a type (`readDeclarations`, {@link ItemRead},
  * {@link ScopeDurationRead}).
  */
-const typedReadingRows = query(QtiViews)
+const typedReadingRows = g
+  .query(QtiViews)
   .rule((r) => {
     const {
       assembly,
@@ -1416,7 +1409,7 @@ const typedReadingRows = query(QtiViews)
       scope,
       scopePath,
       start,
-    } = v(testReadingRows, "reading");
+    } = g.v(testReadingRows, "reading");
 
     return r
       .match(testReadingRows, { assembly, attribute, package: pkg, path, scope, scopePath, start })
@@ -1432,8 +1425,8 @@ const typedReadingRows = query(QtiViews)
       scope,
       scopePath,
       start,
-    } = v(testReadingRows, "reading");
-    const { kind } = v(Node, "scope");
+    } = g.v(testReadingRows, "reading");
+    const { kind } = g.v(Node, "scope");
 
     return r
       .match(testReadingRows, { assembly, attribute, package: pkg, path, scope, scopePath, start })
@@ -1447,7 +1440,7 @@ const typedReadingRows = query(QtiViews)
  * their scope's placement or element or in their variable's name, which "Prefixed reference"
  * refuses (reading 86).
  */
-const rivalReadings = query(QtiViews).rule((r) => {
+const rivalReadings = g.query(QtiViews).rule((r) => {
   const {
     assembly,
     attribute,
@@ -1458,13 +1451,13 @@ const rivalReadings = query(QtiViews).rule((r) => {
     scopePath,
     start,
     variable,
-  } = v(testReadingRows, "reading");
+  } = g.v(testReadingRows, "reading");
   const {
     scope: otherScope,
     scopeInstance: otherInstance,
     scopePath: otherPath,
     variable: otherVariable,
-  } = v(testReadingRows, "other");
+  } = g.v(testReadingRows, "other");
 
   return r
     .match(testReadingRows, {
@@ -1508,11 +1501,11 @@ const rivalReadings = query(QtiViews).rule((r) => {
  * scope is never one of these; and a reference read twice is none either, so "Prefixed reference"
  * alone refuses it.
  */
-const SoleReading = derived(
+const SoleReading = g.derived(
   "SoleReading",
-  query(QtiViews).rule((r) => {
-    const { assembly, instance, package: pkg, path } = v(placedDocuments, "placement");
-    const { attribute, start } = v(typedReadingRows, "reading");
+  g.query(QtiViews).rule((r) => {
+    const { assembly, instance, package: pkg, path } = g.v(placedDocuments, "placement");
+    const { attribute, start } = g.v(typedReadingRows, "reading");
 
     return r
       .match(placedDocuments, { assembly, instance, package: pkg, path })
@@ -1530,13 +1523,14 @@ const SoleReading = derived(
  * mappings "allow outcome variables declared with the name source-identifier in the corresponding
  * item to be treated as if they were declared with the name target-identifier").
  */
-const ItemRefTable = derived(
+const ItemRefTable = g.derived(
   "ItemRefTable",
-  query(QtiViews)
+  g
+    .query(QtiViews)
     .rule((r) => {
-      const { package: pkg, path, start, target: item } = v(ItemRefDocument, "ref");
-      const { identifier: variable, start: declaration } = v(NamedDeclaration, "declaration");
-      const { kind: table } = v(Node, "table");
+      const { package: pkg, path, start, target: item } = g.v(ItemRefDocument, "ref");
+      const { identifier: variable, start: declaration } = g.v(NamedDeclaration, "declaration");
+      const { kind: table } = g.v(Node, "table");
 
       return r
         .match(ItemRefDocument, { package: pkg, path, start, target: item })
@@ -1551,10 +1545,10 @@ const ItemRefTable = derived(
         .find({ package: pkg, path, start, table, variable });
     })
     .rule((r) => {
-      const { package: pkg, path, start, target: item } = v(ItemRefDocument, "ref");
-      const { source, target: variable } = v(variableMappingRows, "mapping");
-      const { start: declaration } = v(NamedDeclaration, "declaration");
-      const { kind: table } = v(Node, "table");
+      const { package: pkg, path, start, target: item } = g.v(ItemRefDocument, "ref");
+      const { source, target: variable } = g.v(variableMappingRows, "mapping");
+      const { start: declaration } = g.v(NamedDeclaration, "declaration");
+      const { kind: table } = g.v(Node, "table");
 
       return r
         .match(ItemRefDocument, { package: pkg, path, start, target: item })
@@ -1582,7 +1576,7 @@ const ItemRefTable = derived(
  * @returns The query.
  */
 const tableReadingsOf = (kind: (typeof mappedReaders)[number]) =>
-  query(QtiViews).rule((r) => {
+  g.query(QtiViews).rule((r) => {
     const {
       assembly,
       attribute,
@@ -1592,7 +1586,7 @@ const tableReadingsOf = (kind: (typeof mappedReaders)[number]) =>
       scopePath,
       start,
       variable,
-    } = v(testReadingRows, "reading");
+    } = g.v(testReadingRows, "reading");
 
     return r
       .match(testReadingRows, {
@@ -1620,9 +1614,9 @@ const tableReadingsOf = (kind: (typeof mappedReaders)[number]) =>
  * @returns The view's definition.
  */
 const tableReadersOf = (kind: (typeof mappedReaders)[number]) =>
-  query(QtiViews).rule((r) => {
+  g.query(QtiViews).rule((r) => {
     const readings = tableReadingsOf(kind);
-    const { package: pkg, scope, scopePath, variable } = v(readings, "reading");
+    const { package: pkg, scope, scopePath, variable } = g.v(readings, "reading");
 
     return r
       .match(readings, { package: pkg, scope, scopePath, variable })
@@ -1633,13 +1627,13 @@ const tableReadersOf = (kind: (typeof mappedReaders)[number]) =>
  * The item variables the prefixed map responses read through an item's ref
  * ({@link tableReadersOf}), each of which claims the variable's `qti-mapping` (reading 166).
  */
-const PrefixedMapResponse = derived("PrefixedMapResponse", tableReadersOf("qti-map-response"));
+const PrefixedMapResponse = g.derived("PrefixedMapResponse", tableReadersOf("qti-map-response"));
 
 /**
  * The item variables the prefixed map response points read through an item's ref
  * ({@link tableReadersOf}), each of which claims the variable's `qti-area-mapping` (reading 166).
  */
-const PrefixedMapResponsePoint = derived(
+const PrefixedMapResponsePoint = g.derived(
   "PrefixedMapResponsePoint",
   tableReadersOf("qti-map-response-point"),
 );
@@ -1648,13 +1642,13 @@ const PrefixedMapResponsePoint = derived(
  * The patterns of a numbered reading's instance number: all digits, and at least 1 (reading 88:
  * "its number is all digits and at least 1, the first instance being 1").
  */
-const instanceNumber = Text.pattern("^0*[1-9][0-9]*$");
+const instanceNumber = g.Text.pattern("^0*[1-9][0-9]*$");
 
 /**
  * {@link assembledReplaceableRows} as a relation of `Qti`, which a numbered reading's scope is held
  * to.
  */
-const AssembledReplaceable = derived("AssembledReplaceable", assembledReplaceableRows);
+const AssembledReplaceable = g.derived("AssembledReplaceable", assembledReplaceableRows);
 
 /**
  * The readings' laws, each named by its law:
@@ -1678,9 +1672,9 @@ export const readingLawsByName = {
     // A placed reference is read exactly where its one reading types it, and is typed as its
     // variable (spec reading 167): a declaration's type is stated over `readDeclarations`
     // (overlay-queries/reference.ts), an item built-in's and a scope's duration's here.
-    mirrors(
-      on(
-        select(PlacedVariableRef, (ref) => ref.eq(ref.resolution, "read")),
+    g.mirrors(
+      g.on(
+        g.select(PlacedVariableRef, (ref) => ref.eq(ref.resolution, "read")),
         "package",
         "assembly",
         "instance",
@@ -1688,9 +1682,9 @@ export const readingLawsByName = {
         "start",
         "attribute",
       ),
-      on(SoleReading, "package", "assembly", "instance", "path", "start", "attribute"),
+      g.on(SoleReading, "package", "assembly", "instance", "path", "start", "attribute"),
     ),
-    check("E1_derived", ItemRead, (b) =>
+    g.check("E1_derived", ItemRead, (b) =>
       b.or(
         builtIns
           .filter(({ root }) => root === itemKind)
@@ -1703,62 +1697,78 @@ export const readingLawsByName = {
           ),
       ),
     ),
-    check("E1_derived", ScopeDurationRead, (b) => {
+    g.check("E1_derived", ScopeDurationRead, (b) => {
       const { baseType, cardinality } = builtInTypeOf(testKind, "duration");
 
       return b.and([b.eq(b.baseType, baseType), b.eq(b.cardinality, cardinality)]);
     }),
-    contained(
-      on(NumberedReading, "package", "assembly", "path", "start", "attribute"),
-      on(PlacedTestReference, "package", "assembly", "path", "start", "attribute"),
+    g.contained(
+      g.on(NumberedReading, "package", "assembly", "path", "start", "attribute"),
+      g.on(PlacedTestReference, "package", "assembly", "path", "start", "attribute"),
     ),
-    check("E1_derived", NumberedSpelling, (n) =>
+    g.check("E1_derived", NumberedSpelling, (n) =>
       n.and([
         n.eq(
           n.identifier,
-          Text.concat(
-            Text.concat(Text.concat(Text.concat(n.scopeName, "."), n.number), "."),
+          g.Text.concat(
+            g.Text.concat(g.Text.concat(g.Text.concat(n.scopeName, "."), n.number), "."),
             n.variable,
           ),
         ),
-        Text.matches(n.number, instanceNumber),
+        g.Text.matches(n.number, instanceNumber),
       ]),
     ),
-    contained(
-      on(NumberedReading, "package", "assembly", "scopeInstance", "scopePath", "scope"),
-      on(AssembledReplaceable, "package", "assembly", "instance", "path", "start"),
+    g.contained(
+      g.on(NumberedReading, "package", "assembly", "scopeInstance", "scopePath", "scope"),
+      g.on(AssembledReplaceable, "package", "assembly", "instance", "path", "start"),
     ),
-    contained(
-      on(NumberedReading, "package", "assembly", "scope", "scopeInstance", "scopePath", "variable"),
-      on(NumberedTarget, "package", "assembly", "scope", "scopeInstance", "scopePath", "variable"),
+    g.contained(
+      g.on(
+        NumberedReading,
+        "package",
+        "assembly",
+        "scope",
+        "scopeInstance",
+        "scopePath",
+        "variable",
+      ),
+      g.on(
+        NumberedTarget,
+        "package",
+        "assembly",
+        "scope",
+        "scopeInstance",
+        "scopePath",
+        "variable",
+      ),
     ),
-    contained(
-      on(LinkReading, "package", "assembly", "path", "start", "attribute"),
-      on(PlacedTestReference, "package", "assembly", "path", "start", "attribute"),
+    g.contained(
+      g.on(LinkReading, "package", "assembly", "path", "start", "attribute"),
+      g.on(PlacedTestReference, "package", "assembly", "path", "start", "attribute"),
     ),
-    check("E1_derived", LinkSpelling, (l) =>
-      l.eq(l.identifier, Text.concat(Text.concat(l.scopeName, "."), l.variable)),
+    g.check("E1_derived", LinkSpelling, (l) =>
+      l.eq(l.identifier, g.Text.concat(g.Text.concat(l.scopeName, "."), l.variable)),
     ),
-    contained(
-      on(LinkReading, "package", "assembly", "scopeInstance", "scopePath", "scope"),
-      on(LinkScope, "package", "assembly", "instance", "path", "start"),
+    g.contained(
+      g.on(LinkReading, "package", "assembly", "scopeInstance", "scopePath", "scope"),
+      g.on(LinkScope, "package", "assembly", "instance", "path", "start"),
     ),
   ]),
   "Mapped response": declared("Mapped response", [
-    contained(
-      on(PrefixedMapResponse, "package", "scopePath", "scope", "variable"),
-      on(
-        select(ItemRefTable, (t) => t.eq(t.table, "qti-mapping")),
+    g.contained(
+      g.on(PrefixedMapResponse, "package", "scopePath", "scope", "variable"),
+      g.on(
+        g.select(ItemRefTable, (t) => t.eq(t.table, "qti-mapping")),
         "package",
         "path",
         "start",
         "variable",
       ),
     ),
-    contained(
-      on(PrefixedMapResponsePoint, "package", "scopePath", "scope", "variable"),
-      on(
-        select(ItemRefTable, (t) => t.eq(t.table, "qti-area-mapping")),
+    g.contained(
+      g.on(PrefixedMapResponsePoint, "package", "scopePath", "scope", "variable"),
+      g.on(
+        g.select(ItemRefTable, (t) => t.eq(t.table, "qti-area-mapping")),
         "package",
         "path",
         "start",
@@ -1767,24 +1777,24 @@ export const readingLawsByName = {
     ),
   ]),
   "Prefixed reference": declared("Prefixed reference", [
-    key(on(TestReading, "package", "assembly", "path", "start", "attribute")),
+    g.key(g.on(TestReading, "package", "assembly", "path", "start", "attribute")),
   ]),
   "Variable declared": declared("Variable declared", [
-    contained(
-      on(PlacedTestReference, "package", "assembly", "path", "start", "attribute"),
-      on(TestReading, "package", "assembly", "path", "start", "attribute"),
+    g.contained(
+      g.on(PlacedTestReference, "package", "assembly", "path", "start", "attribute"),
+      g.on(TestReading, "package", "assembly", "path", "start", "attribute"),
     ),
   ]),
   "Variable kind": declared("Variable kind", [
-    contained(
-      on(PrefixedDeclaration, "kind", "attribute", "declarationKind"),
-      on(ReferenceDeclaration, "kind", "attribute", "declaration"),
+    g.contained(
+      g.on(PrefixedDeclaration, "kind", "attribute", "declarationKind"),
+      g.on(ReferenceDeclaration, "kind", "attribute", "declaration"),
     ),
   ]),
   "Weighted variable": declared("Weighted variable", [
-    contained(
-      on(PlacedWeightedVariable, "package", "assembly", "path", "start"),
-      on(ItemScopedReading, "package", "assembly", "path", "start"),
+    g.contained(
+      g.on(PlacedWeightedVariable, "package", "assembly", "path", "start"),
+      g.on(ItemScopedReading, "package", "assembly", "path", "start"),
     ),
   ]),
 } as const;

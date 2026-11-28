@@ -9,7 +9,7 @@
  * names, so no law ahead of its own breaks first.
  */
 import { element, int } from "@bjornpagen/testing/gen";
-import { parsedDecimalBytes } from "#pantry/qti/limits.ts";
+import { parsedNumericBytes } from "#pantry/qti/limits.ts";
 import {
   passageAt,
   replaceDrawn,
@@ -292,7 +292,7 @@ export const packageMutations = {
     '  <xi:include xmlns:xi="http://www.w3.org/2001/XInclude" href="fragment.xml"/>\n  <p id="fragment-note"',
   ]),
   // Key text bound (the stated limit, reading 133): the item's division's aria-valuemin, an
-  // `xs:decimal` of zeros past `parsedDecimalBytes`, the most `Text.parseDecimal` reads
+  // `xs:decimal` of zeros past `parsedNumericBytes`, the most `Text.parseNumeric` reads
   // (`AriaBounds.min`), each digit one byte, its value 0, so its range holds and the bound alone
   // refuses it. A foreign element's names are bounded at half and a text a query matches at all of
   // `matchedTextBytes`, a quarter of a gigabyte, which no drawn package reaches; a path, a prefix,
@@ -309,7 +309,7 @@ export const packageMutations = {
           replaceOnce(
             textOf(entries, item),
             'aria-valuemin="0" aria-valuemax="10"',
-            `aria-valuemin="${"0".repeat(parsedDecimalBytes + 1 + source.draw(int(0, 40)))}" aria-valuemax="10"`,
+            `aria-valuemin="${"0".repeat(parsedNumericBytes + 1 + source.draw(int(0, 40)))}" aria-valuemax="10"`,
           ),
         ),
     over: "package",

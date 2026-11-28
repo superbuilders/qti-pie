@@ -1,5 +1,5 @@
 import path from "node:path";
-import { schemaNameOf } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { Effect, FileSystem } from "effect";
 import { QtiBase } from "#pantry/qti/base.ts";
 
@@ -13,7 +13,7 @@ export const qtiMigrations = path.resolve(
   "..",
   "..",
   "migrations",
-  schemaNameOf(QtiBase),
+  g.schemaNameOf(QtiBase),
 );
 
 /**
@@ -184,7 +184,7 @@ export interface Census {
  *
  * @see https://github.com/bjornpagen/grizzle/blob/1685e15c8f245dace46ddf6a75765dd2e060b218/packages/engine/src/program/names.ts#L78-L100
  */
-const installed = `"${RegExp.escape(schemaNameOf(QtiBase))}"`;
+const installed = `"${RegExp.escape(g.schemaNameOf(QtiBase))}"`;
 
 // GRIZZLE-PENDING: Q10. The census reads the migration's SQL by pattern; the installation map
 // would give the tables, keys, functions and laws as data.

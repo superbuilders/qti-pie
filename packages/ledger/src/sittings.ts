@@ -46,28 +46,7 @@
  * containments and the `pred` chain of candidate sessions. Every law that reads a join is a rule
  * over a query of the level above, `#delivery.ts`.
  */
-import {
-  check,
-  closed,
-  contained,
-  contract,
-  instant,
-  key,
-  Logic,
-  mintOf,
-  mutable,
-  natural,
-  Num,
-  on,
-  pg,
-  pred,
-  relation,
-  select,
-  sha256,
-  span,
-  Type,
-} from "@bjornpagen/grizzle";
-import type { Decimal, Facts, Term } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { LearnerId, SittingKey } from "#ledger/keys.ts";
 import { named } from "#ledger/laws.ts";
 import type { RegistryLevel } from "#ledger/registry/levels.ts";
@@ -82,12 +61,12 @@ import type { RegistryLevel } from "#ledger/registry/levels.ts";
  */
 export const microsKey = Symbol("Micros");
 
-export const Micros = named("Micros", contract<typeof microsKey>()("Micros", pg.numeric(20, 0)));
+export const Micros = named("Micros", g.contract<typeof microsKey>()("Micros", g.numeric(20, 0)));
 
 /**
  * A timed sitting's time as an application states it, in microseconds.
  */
-export const toMicros = mintOf(microsKey);
+export const toMicros = g.mintOf(microsKey);
 
 /**
  * The reach of every span of microseconds the ledger computes, either way: a budget less the time
@@ -105,7 +84,7 @@ const microsReach = 10n ** 19n;
 /**
  * A numeric a query computes, a span of microseconds.
  */
-type NumericTerm = Term<Decimal, unknown, unknown, "numeric", Decimal, Facts, Decimal>;
+type NumericTerm = g.Term<g.Numeric, unknown, unknown, "numeric", g.Numeric, g.Facts, g.Numeric>;
 
 /**
  * Cast a span of microseconds a query computes into {@link Micros}, under grizzle's range guard
@@ -116,10 +95,10 @@ type NumericTerm = Term<Decimal, unknown, unknown, "numeric", Decimal, Facts, De
  * @returns It, as a Micros.
  */
 export const asMicros = (micros: NumericTerm) =>
-  Logic.when(
-    Num.within(micros, -microsReach, microsReach),
-    (bounded) => Type.cast(Type.cast(bounded, pg.numeric(20, 0)), Micros, microsKey),
-    Type.literal(Micros, toMicros(0n)),
+  g.Logic.when(
+    g.Num.within(micros, -microsReach, microsReach),
+    (bounded) => g.Type.cast(g.Type.cast(bounded, g.numeric(20, 0)), Micros, microsKey),
+    g.Type.literal(Micros, toMicros(0n)),
   );
 
 /**
@@ -148,7 +127,7 @@ export const momentKey = Symbol("Moment");
 
 export const Moment = named(
   "Presence moment",
-  contract<typeof momentKey>()("Moment", pg.bigint, (t) => Num.within(t, 0n, clockTop)),
+  g.contract<typeof momentKey>()("Moment", g.int8, (t) => g.Num.within(t, 0n, clockTop)),
 );
 
 /**
@@ -160,7 +139,7 @@ export const readingKey = Symbol("Reading");
 
 export const Reading = named(
   "Presence reading",
-  contract<typeof readingKey>()("Reading", pg.bigint, (t) => Num.within(t, 0n, clockTop - 1n)),
+  g.contract<typeof readingKey>()("Reading", g.int8, (t) => g.Num.within(t, 0n, clockTop - 1n)),
 );
 
 /**
@@ -175,13 +154,13 @@ const browserReadingKey = Symbol("BrowserReading");
 
 export const BrowserReading = named(
   "Browser reading",
-  contract<typeof browserReadingKey>()("BrowserReading", pg.bigint),
+  g.contract<typeof browserReadingKey>()("BrowserReading", g.int8),
 );
 
 /**
  * The browser's reading as the application sends it.
  */
-export const toBrowserReading = mintOf(browserReadingKey);
+export const toBrowserReading = g.mintOf(browserReadingKey);
 
 /**
  * A sitting's standing, in the order a sitting moves through them (§2.2.1, the item session's
@@ -190,7 +169,7 @@ export const toBrowserReading = mintOf(browserReadingKey);
  * outcomes are (`SittingFinal`). What each sitting program reads back (`#ledger/sitting-queries.ts`
  * sittingStandingOf), so an application maps a call's outcome in its own transaction.
  */
-export const SittingStanding = closed.ordered("SittingStanding", [
+export const SittingStanding = g.closed.ordered("SittingStanding", [
   "unstarted",
   "open",
   "suspended",
@@ -273,42 +252,50 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
   const sitting = { child: LearnerId, stage: SittingKey } as const;
   const TestSession = named(
     "One test session a sitting",
-    relation("TestSession", { ...sitting, package: PackageName, path: DocumentPath }, [
+    g.relation("TestSession", { ...sitting, package: PackageName, path: DocumentPath }, [
       "child",
       "stage",
     ]),
   );
   const TestMoment = named(
     "Moment instant",
-    relation("TestMoment", { ...sitting, at: instant }, ["child", "stage", "at"]),
+    g.relation("TestMoment", { ...sitting, at: g.instant }, ["child", "stage", "at"]),
   );
   const TestVisit = named(
     "Candidate session place",
-    relation("TestVisit", { ...sitting, at: instant, k: natural }, ["child", "stage", "k"]),
+    g.relation("TestVisit", { ...sitting, at: g.instant, k: g.natural }, ["child", "stage", "k"]),
   );
   const TestSuspension = named(
     "Candidate session place",
-    relation("TestSuspension", { ...sitting, at: instant, k: natural }, ["child", "stage", "k"]),
+    g.relation("TestSuspension", { ...sitting, at: g.instant, k: g.natural }, [
+      "child",
+      "stage",
+      "k",
+    ]),
   );
   const TestBudget = named(
     "Candidate session place",
-    relation("TestBudget", { ...sitting, k: natural, remaining: Micros }, ["child", "stage", "k"]),
+    g.relation("TestBudget", { ...sitting, k: g.natural, remaining: Micros }, [
+      "child",
+      "stage",
+      "k",
+    ]),
   );
   const TestPresented = named(
     "Moment instant",
-    relation(
+    g.relation(
       "TestPresented",
-      { ...sitting, at: instant, k: natural, package: PackageName, path: DocumentPath },
+      { ...sitting, at: g.instant, k: g.natural, package: PackageName, path: DocumentPath },
       ["child", "stage", "at"],
     ),
   );
   const TestEnd = named(
     "One end a sitting",
-    relation("TestEnd", { ...sitting, at: instant, k: natural }, ["child", "stage"]),
+    g.relation("TestEnd", { ...sitting, at: g.instant, k: g.natural }, ["child", "stage"]),
   );
   const Presence = named(
     "Presence window",
-    relation("Presence", { ...sitting, during: span(Moment) }, ["child", "stage", "during"]),
+    g.relation("Presence", { ...sitting, during: g.range(Moment) }, ["child", "stage", "during"]),
   );
   /**
    * A sitting whose outcomes are final, stored at the instant the write that made it so stamps (a
@@ -319,35 +306,35 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
    */
   const SittingFinal = named(
     "Final instant",
-    relation("SittingFinal", { ...sitting, at: instant }, ["child", "stage", "at"]),
+    g.relation("SittingFinal", { ...sitting, at: g.instant }, ["child", "stage", "at"]),
   );
   const ShuffleRank = named(
     "One rank a member",
-    relation(
+    g.relation(
       "ShuffleRank",
       {
         ...sitting,
         package: PackageName,
         path: DocumentPath,
-        rank: sha256,
-        ref: natural,
-        section: natural,
+        rank: g.sha256,
+        ref: g.natural,
+        section: g.natural,
       },
       ["child", "stage", "package", "path"],
     ),
   );
   const MemberPlace = named(
     "One place a member",
-    relation(
+    g.relation(
       "MemberPlace",
       {
         ...sitting,
         package: PackageName,
         path: DocumentPath,
-        place: natural,
-        prior: pg.bigint,
-        ref: natural,
-        section: natural,
+        place: g.natural,
+        prior: g.int8,
+        ref: g.natural,
+        section: g.natural,
       },
       ["child", "stage", "package", "path"],
     ),
@@ -357,7 +344,7 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
   ) =>
     named(
       "Moment",
-      contained(on(r, "child", "stage", "at"), on(TestMoment, "child", "stage", "at")),
+      g.contained(g.on(r, "child", "stage", "at"), g.on(TestMoment, "child", "stage", "at")),
     );
 
   const tables = {
@@ -377,87 +364,93 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
   const laws = [
     named(
       "Moment of its test session",
-      contained(on(TestMoment, "child", "stage"), on(TestSession, "child", "stage")),
+      g.contained(g.on(TestMoment, "child", "stage"), g.on(TestSession, "child", "stage")),
     ),
     moment(TestVisit),
     moment(TestSuspension),
     moment(TestPresented),
     moment(TestEnd),
-    named("Moment key", key(on(TestVisit, "child", "stage", "at"))),
-    named("Moment key", key(on(TestSuspension, "child", "stage", "at"))),
+    named("Moment key", g.key(g.on(TestVisit, "child", "stage", "at"))),
+    named("Moment key", g.key(g.on(TestSuspension, "child", "stage", "at"))),
     named(
       "Visits between suspensions",
-      contained(
-        on(TestVisit, "child", "stage", pred("k")),
-        on(TestSuspension, "child", "stage", "k"),
+      g.contained(
+        g.on(TestVisit, "child", "stage", g.pred("k")),
+        g.on(TestSuspension, "child", "stage", "k"),
       ),
     ),
     named(
       "Suspension of a visit",
-      contained(on(TestSuspension, "child", "stage", "k"), on(TestVisit, "child", "stage", "k")),
+      g.contained(
+        g.on(TestSuspension, "child", "stage", "k"),
+        g.on(TestVisit, "child", "stage", "k"),
+      ),
     ),
     named(
       "Budget of a visit",
-      contained(on(TestBudget, "child", "stage", "k"), on(TestVisit, "child", "stage", "k")),
+      g.contained(g.on(TestBudget, "child", "stage", "k"), g.on(TestVisit, "child", "stage", "k")),
     ),
     named(
       "Presented in a visit",
-      contained(on(TestPresented, "child", "stage", "k"), on(TestVisit, "child", "stage", "k")),
+      g.contained(
+        g.on(TestPresented, "child", "stage", "k"),
+        g.on(TestVisit, "child", "stage", "k"),
+      ),
     ),
     named(
       "End of a visit",
-      contained(on(TestEnd, "child", "stage", "k"), on(TestVisit, "child", "stage", "k")),
+      g.contained(g.on(TestEnd, "child", "stage", "k"), g.on(TestVisit, "child", "stage", "k")),
     ),
     named(
       "Presence of its test session",
-      contained(on(Presence, "child", "stage"), on(TestSession, "child", "stage")),
+      g.contained(g.on(Presence, "child", "stage"), g.on(TestSession, "child", "stage")),
     ),
-    mutable(Presence),
-    named("Final key", key(on(SittingFinal, "child", "stage"))),
+    g.mutable(Presence),
+    named("Final key", g.key(g.on(SittingFinal, "child", "stage"))),
     named(
       "Rank of its test session",
-      contained(on(ShuffleRank, "child", "stage"), on(TestSession, "child", "stage")),
+      g.contained(g.on(ShuffleRank, "child", "stage"), g.on(TestSession, "child", "stage")),
     ),
-    named("One member a rank", key(on(ShuffleRank, "child", "stage", "rank"))),
+    named("One member a rank", g.key(g.on(ShuffleRank, "child", "stage", "rank"))),
     named(
       "Ranked members only",
-      contained(
-        on(ShuffleRank, "child", "stage", "package", "path", "ref", "section"),
-        on(MemberPlace, "child", "stage", "package", "path", "ref", "section"),
+      g.contained(
+        g.on(ShuffleRank, "child", "stage", "package", "path", "ref", "section"),
+        g.on(MemberPlace, "child", "stage", "package", "path", "ref", "section"),
       ),
     ),
     named(
       "Place of its test session",
-      contained(
-        on(MemberPlace, "child", "stage", "package"),
-        on(TestSession, "child", "stage", "package"),
+      g.contained(
+        g.on(MemberPlace, "child", "stage", "package"),
+        g.on(TestSession, "child", "stage", "package"),
       ),
     ),
-    named("One member a place", key(on(MemberPlace, "child", "stage", "place"))),
-    named("One member a place", key(on(MemberPlace, "child", "stage", "prior"))),
+    named("One member a place", g.key(g.on(MemberPlace, "child", "stage", "place"))),
+    named("One member a place", g.key(g.on(MemberPlace, "child", "stage", "prior"))),
     named(
       "Placed from the first",
-      check("Placed_from_first", MemberPlace, (p) =>
-        p.and([p.ge(p.place, 1n), p.eq(Num.sub(Type.base(p.place), Type.base(p.prior)), 1n)]),
+      g.check("Placed_from_first", MemberPlace, (p) =>
+        p.and([p.ge(p.place, 1n), p.eq(g.Num.sub(g.Type.base(p.place), g.Type.base(p.prior)), 1n)]),
       ),
     ),
     // Each prior of a place after a sitting's first is a member's place, so with the check above a
     // sitting's places are 1 to its count of members.
     named(
       "Placed from the first",
-      contained(
-        on(
-          select(MemberPlace, (p) => p.gt(p.place, 1n)),
+      g.contained(
+        g.on(
+          g.select(MemberPlace, (p) => p.gt(p.place, 1n)),
           "child",
           "stage",
           "prior",
         ),
-        on(MemberPlace, "child", "stage", "place"),
+        g.on(MemberPlace, "child", "stage", "place"),
       ),
     ),
     named(
       "Final after the end",
-      contained(on(SittingFinal, "child", "stage"), on(TestEnd, "child", "stage")),
+      g.contained(g.on(SittingFinal, "child", "stage"), g.on(TestEnd, "child", "stage")),
     ),
   ];
 

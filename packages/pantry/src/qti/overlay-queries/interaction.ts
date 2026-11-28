@@ -8,24 +8,7 @@
  * identifier)`, of kind `qti-response-declaration` (decision S3), the placed binding's in its
  * assembly's item (spec reading 117).
  */
-import {
-  check,
-  contained,
-  decimalText,
-  derived,
-  key,
-  Logic,
-  mirrors,
-  Num,
-  on,
-  query,
-  select,
-  Text,
-  Type,
-  v,
-  Xml,
-} from "@bjornpagen/grizzle";
-import type { RowScalars } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { Option } from "effect";
 import {
   BindingFit,
@@ -59,7 +42,7 @@ import {
   PlacedBinding,
 } from "#pantry/qti/interactions.ts";
 import { doublesInOrder } from "#pantry/qti/declarations.ts";
-import { keyedPattern, parsedDecimalBytes, patternTextBytes } from "#pantry/qti/limits.ts";
+import { keyedPattern, parsedNumericBytes, patternTextBytes } from "#pantry/qti/limits.ts";
 import { VariableRef } from "#pantry/qti/expressions.ts";
 import {
   attributeValues,
@@ -82,11 +65,11 @@ import { declared } from "#pantry/qti/law-entries.ts";
  * Each interaction beside its node's kind, by its place: its {@link Interaction} row's count of
  * module forms, which "PCI module source" reads.
  */
-const InteractionNode = derived(
+const InteractionNode = g.derived(
   "InteractionNode",
-  query(QtiBase).rule((r) => {
-    const { moduleForms, package: pkg, path, start } = v(Interaction, "interaction");
-    const { kind } = v(Node, "node");
+  g.query(QtiBase).rule((r) => {
+    const { moduleForms, package: pkg, path, start } = g.v(Interaction, "interaction");
+    const { kind } = g.v(Node, "node");
 
     return r
       .match(Interaction, { moduleForms, package: pkg, path, start })
@@ -99,11 +82,11 @@ const InteractionNode = derived(
  * Each choice beside its node's kind and nearest interaction, by its place: its {@link Choice}
  * row's identifier.
  */
-const ChoiceNode = derived(
+const ChoiceNode = g.derived(
   "ChoiceNode",
-  query(QtiBase).rule((r) => {
-    const { identifier, package: pkg, path, start } = v(Choice, "choice");
-    const { kind, nearest } = v(Node, "node");
+  g.query(QtiBase).rule((r) => {
+    const { identifier, package: pkg, path, start } = g.v(Choice, "choice");
+    const { kind, nearest } = g.v(Node, "node");
 
     return r
       .match(Choice, { identifier, package: pkg, path, start })
@@ -117,11 +100,11 @@ const ChoiceNode = derived(
  * (`nearest`, the document node's 0 where it sits in none), its kind (`document` there), and the
  * document it is a position in (`nearestPath`: the hottext's own, or its document's context's).
  */
-const HottextNode = derived(
+const HottextNode = g.derived(
   "HottextNode",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, start } = v(Hottext, "hottext");
-    const { nearest, nearestKind, nearestPath } = v(Node, "node");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start } = g.v(Hottext, "hottext");
+    const { nearest, nearestKind, nearestPath } = g.v(Node, "node");
 
     return r
       .match(Hottext, { package: pkg, path, start })
@@ -136,12 +119,12 @@ const HottextNode = derived(
  * (`elements`), and its parent's kind and element count (`parentElementChildren`), which the
  * last-slot law compares. A hotspot that writes no `shape` has none, and AL3 refuses it.
  */
-const HotspotNode = derived(
+const HotspotNode = g.derived(
   "HotspotNode",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, value: area } = v(InteractionAttribute, "shape");
-    const { elements, kind, parent, parentKind } = v(Node, "node");
-    const { elementChildren: parentElementChildren } = v(Node, "parent");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start, value: area } = g.v(InteractionAttribute, "shape");
+    const { elements, kind, parent, parentKind } = g.v(Node, "node");
+    const { elementChildren: parentElementChildren } = g.v(Node, "parent");
 
     return r
       .match(InteractionAttribute, { name: "shape", package: pkg, path, start, value: area })
@@ -165,9 +148,9 @@ const HotspotNode = derived(
  * Each bound beside its node's kind, by its place: what its {@link CountBound} row
  * writes of its counts.
  */
-const CountBoundNode = derived(
+const CountBoundNode = g.derived(
   "CountBoundNode",
-  query(QtiBase).rule((r) => {
+  g.query(QtiBase).rule((r) => {
     const {
       maxName,
       maxWritten,
@@ -176,8 +159,8 @@ const CountBoundNode = derived(
       package: pkg,
       path,
       start,
-    } = v(CountBound, "bound");
-    const { kind } = v(Node, "node");
+    } = g.v(CountBound, "bound");
+    const { kind } = g.v(Node, "node");
 
     return r
       .match(CountBound, { maxName, maxWritten, minName, minWritten, package: pkg, path, start })
@@ -191,12 +174,12 @@ const CountBoundNode = derived(
  * row's value as written and as an integer, its {@link CountBound}'s least attribute and whether
  * it writes it, and its node's kind.
  */
-const LeastCountNode = derived(
+const LeastCountNode = g.derived(
   "LeastCountNode",
-  query(QtiBase).rule((r) => {
-    const { least, leastValue, package: pkg, path, start } = v(LeastCount, "least");
-    const { minName, minWritten } = v(CountBound, "bound");
-    const { kind } = v(Node, "node");
+  g.query(QtiBase).rule((r) => {
+    const { least, leastValue, package: pkg, path, start } = g.v(LeastCount, "least");
+    const { minName, minWritten } = g.v(CountBound, "bound");
+    const { kind } = g.v(Node, "node");
 
     return r
       .match(LeastCount, { least, leastValue, package: pkg, path, start })
@@ -210,12 +193,12 @@ const LeastCountNode = derived(
  * Each most count beside its bound and its node, by its bound's place, as {@link LeastCountNode}
  * is the least's, with whether its bound writes its least.
  */
-const MostCountNode = derived(
+const MostCountNode = g.derived(
   "MostCountNode",
-  query(QtiBase).rule((r) => {
-    const { most, mostValue, package: pkg, path, start } = v(MostCount, "most");
-    const { maxName, maxWritten, minWritten } = v(CountBound, "bound");
-    const { kind } = v(Node, "node");
+  g.query(QtiBase).rule((r) => {
+    const { most, mostValue, package: pkg, path, start } = g.v(MostCount, "most");
+    const { maxName, maxWritten, minWritten } = g.v(CountBound, "bound");
+    const { kind } = g.v(Node, "node");
 
     return r
       .match(MostCount, { most, mostValue, package: pkg, path, start })
@@ -240,13 +223,13 @@ const MostCountNode = derived(
  * beside the interaction's choices, by its place: its {@link LeastCount} row's integer, whether its
  * bound writes it, its node's kind, and its {@link Interaction}'s count of choices.
  */
-const LeastChoiceBound = derived(
+const LeastChoiceBound = g.derived(
   "LeastChoiceBound",
-  query(QtiBase).rule((r) => {
-    const { leastValue, package: pkg, path, start } = v(LeastCount, "least");
-    const { minWritten } = v(CountBound, "bound");
-    const { kind } = v(Node, "node");
-    const { choices } = v(Interaction, "interaction");
+  g.query(QtiBase).rule((r) => {
+    const { leastValue, package: pkg, path, start } = g.v(LeastCount, "least");
+    const { minWritten } = g.v(CountBound, "bound");
+    const { kind } = g.v(Node, "node");
+    const { choices } = g.v(Interaction, "interaction");
 
     return r
       .match(LeastCount, { leastValue, package: pkg, path, start })
@@ -262,13 +245,13 @@ const LeastChoiceBound = derived(
  * Each most count of an interaction whose choices bound its counts beside the interaction's
  * choices, by its place, as {@link LeastChoiceBound} is the least's.
  */
-const MostChoiceBound = derived(
+const MostChoiceBound = g.derived(
   "MostChoiceBound",
-  query(QtiBase).rule((r) => {
-    const { mostValue, package: pkg, path, start } = v(MostCount, "most");
-    const { minWritten } = v(CountBound, "bound");
-    const { kind } = v(Node, "node");
-    const { choices } = v(Interaction, "interaction");
+  g.query(QtiBase).rule((r) => {
+    const { mostValue, package: pkg, path, start } = g.v(MostCount, "most");
+    const { minWritten } = g.v(CountBound, "bound");
+    const { kind } = g.v(Node, "node");
+    const { choices } = g.v(Interaction, "interaction");
 
     return r
       .match(MostCount, { mostValue, package: pkg, path, start })
@@ -284,13 +267,13 @@ const MostChoiceBound = derived(
  * Each bound both of whose counts have a value, by its place: its {@link LeastCount} and
  * {@link MostCount} rows' integers, whether it writes its least, and its node's kind.
  */
-const BoundRange = derived(
+const BoundRange = g.derived(
   "BoundRange",
-  query(QtiBase).rule((r) => {
-    const { leastValue, package: pkg, path, start } = v(LeastCount, "least");
-    const { mostValue } = v(MostCount, "most");
-    const { minWritten } = v(CountBound, "bound");
-    const { kind } = v(Node, "node");
+  g.query(QtiBase).rule((r) => {
+    const { leastValue, package: pkg, path, start } = g.v(LeastCount, "least");
+    const { mostValue } = g.v(MostCount, "most");
+    const { minWritten } = g.v(CountBound, "bound");
+    const { kind } = g.v(Node, "node");
 
     return r
       .match(LeastCount, { leastValue, package: pkg, path, start })
@@ -306,12 +289,12 @@ const BoundRange = derived(
  * decides (spec reading 92, {@link cardinalityKinds}), where that most has a value, by the
  * binding's place and attribute: the {@link MostCount} row's integer.
  */
-const SingleBindingMost = derived(
+const SingleBindingMost = g.derived(
   "SingleBindingMost",
-  query(QtiViews).rule((r) => {
-    const { attribute, identifier, package: pkg, path, start } = v(BoundVariable, "binding");
-    const { kind } = v(Node, "node");
-    const { mostValue } = v(MostCount, "most");
+  g.query(QtiViews).rule((r) => {
+    const { attribute, identifier, package: pkg, path, start } = g.v(BoundVariable, "binding");
+    const { kind } = g.v(Node, "node");
+    const { mostValue } = g.v(MostCount, "most");
 
     return r
       .match(BoundVariable, { attribute, identifier, package: pkg, path, start })
@@ -334,9 +317,9 @@ const SingleBindingMost = derived(
  * the placement and the binding's place and attribute, as {@link SingleBindingMost} is an item's
  * own binding's.
  */
-const PlacedSingleBindingMost = derived(
+const PlacedSingleBindingMost = g.derived(
   "PlacedSingleBindingMost",
-  query(QtiViews).rule((r) => {
+  g.query(QtiViews).rule((r) => {
     const {
       assembly,
       attribute,
@@ -345,9 +328,9 @@ const PlacedSingleBindingMost = derived(
       package: pkg,
       path,
       start,
-    } = v(PlacedBinding, "binding");
-    const { kind } = v(Node, "node");
-    const { mostValue } = v(MostCount, "most");
+    } = g.v(PlacedBinding, "binding");
+    const { kind } = g.v(Node, "node");
+    const { mostValue } = g.v(MostCount, "most");
 
     return r
       .match(PlacedBinding, {
@@ -380,12 +363,12 @@ const PlacedSingleBindingMost = derived(
  * reads a cardinality it does not have, and AL3 or its value domain refuses it alone (spec readings
  * 158 and 159).
  */
-const BindingCardinalityNode = derived(
+const BindingCardinalityNode = g.derived(
   "BindingCardinalityNode",
-  query(QtiViews).rule((r) => {
-    const { attribute, identifier, package: pkg, path, start } = v(BoundVariable, "binding");
-    const { cardinality } = v(DeclarationName, "name");
-    const { kind } = v(Node, "node");
+  g.query(QtiViews).rule((r) => {
+    const { attribute, identifier, package: pkg, path, start } = g.v(BoundVariable, "binding");
+    const { cardinality } = g.v(DeclarationName, "name");
+    const { kind } = g.v(Node, "node");
 
     return r
       .match(BoundVariable, { attribute, identifier, package: pkg, path, start })
@@ -406,9 +389,9 @@ const BindingCardinalityNode = derived(
  * binding's place and attribute, as {@link BindingCardinalityNode} is an item's own binding's: its
  * response declaration the assembly's item's.
  */
-const PlacedBindingCardinalityNode = derived(
+const PlacedBindingCardinalityNode = g.derived(
   "PlacedBindingCardinalityNode",
-  query(QtiViews).rule((r) => {
+  g.query(QtiViews).rule((r) => {
     const {
       assembly,
       attribute,
@@ -417,9 +400,9 @@ const PlacedBindingCardinalityNode = derived(
       package: pkg,
       path,
       start,
-    } = v(PlacedBinding, "binding");
-    const { cardinality } = v(DeclarationName, "name");
-    const { kind } = v(Node, "node");
+    } = g.v(PlacedBinding, "binding");
+    const { cardinality } = g.v(DeclarationName, "name");
+    const { kind } = g.v(Node, "node");
 
     return r
       .match(PlacedBinding, {
@@ -450,13 +433,13 @@ const PlacedBindingCardinalityNode = derived(
  * with the kind. A record has no base type, and its binding no row; nor has a binding to a
  * declaration with no cardinality, which no fit law judges (spec reading 159).
  */
-const BindingBaseTypeNode = derived(
+const BindingBaseTypeNode = g.derived(
   "BindingBaseTypeNode",
-  query(QtiViews).rule((r) => {
-    const { attribute, identifier, package: pkg, path, start } = v(BoundVariable, "binding");
-    const { cardinality } = v(DeclarationName, "name");
-    const { baseType } = v(TypedDeclarationName, "typed");
-    const { kind } = v(Node, "node");
+  g.query(QtiViews).rule((r) => {
+    const { attribute, identifier, package: pkg, path, start } = g.v(BoundVariable, "binding");
+    const { cardinality } = g.v(DeclarationName, "name");
+    const { baseType } = g.v(TypedDeclarationName, "typed");
+    const { kind } = g.v(Node, "node");
 
     return r
       .match(BoundVariable, { attribute, identifier, package: pkg, path, start })
@@ -478,9 +461,9 @@ const BindingBaseTypeNode = derived(
  * placement, the binding's place and attribute, as {@link BindingBaseTypeNode} is an item's own
  * binding's: its response declaration the assembly's item's.
  */
-const PlacedBindingBaseTypeNode = derived(
+const PlacedBindingBaseTypeNode = g.derived(
   "PlacedBindingBaseTypeNode",
-  query(QtiViews).rule((r) => {
+  g.query(QtiViews).rule((r) => {
     const {
       assembly,
       attribute,
@@ -489,10 +472,10 @@ const PlacedBindingBaseTypeNode = derived(
       package: pkg,
       path,
       start,
-    } = v(PlacedBinding, "binding");
-    const { cardinality } = v(DeclarationName, "name");
-    const { baseType } = v(TypedDeclarationName, "typed");
-    const { kind } = v(Node, "node");
+    } = g.v(PlacedBinding, "binding");
+    const { cardinality } = g.v(DeclarationName, "name");
+    const { baseType } = g.v(TypedDeclarationName, "typed");
+    const { kind } = g.v(Node, "node");
 
     return r
       .match(PlacedBinding, {
@@ -523,11 +506,11 @@ const PlacedBindingBaseTypeNode = derived(
  * the interaction, through its {@link ChoiceInteraction}. "Binding cardinality" keys these rows by
  * the binding, so such an interaction holds at most one gap.
  */
-const SingleResponseGap = derived(
+const SingleResponseGap = g.derived(
   "SingleResponseGap",
-  query(QtiViews).rule((r) => {
-    const { identifier, package: pkg, path, start } = v(BoundVariable, "binding");
-    const { path: gapPath, start: gap } = v(ChoiceInteraction, "gap");
+  g.query(QtiViews).rule((r) => {
+    const { identifier, package: pkg, path, start } = g.v(BoundVariable, "binding");
+    const { path: gapPath, start: gap } = g.v(ChoiceInteraction, "gap");
 
     return r
       .match(BoundVariable, {
@@ -561,9 +544,9 @@ const SingleResponseGap = derived(
  * Each gap a gap match interaction bound to a single response under a placement encloses, by the
  * placement and the binding's place, as {@link SingleResponseGap} is an item's own binding's.
  */
-const PlacedSingleResponseGap = derived(
+const PlacedSingleResponseGap = g.derived(
   "PlacedSingleResponseGap",
-  query(QtiViews).rule((r) => {
+  g.query(QtiViews).rule((r) => {
     const {
       assembly,
       identifier,
@@ -571,8 +554,8 @@ const PlacedSingleResponseGap = derived(
       package: pkg,
       path,
       start,
-    } = v(PlacedBinding, "binding");
-    const { path: gapPath, start: gap } = v(ChoiceInteraction, "gap");
+    } = g.v(PlacedBinding, "binding");
+    const { path: gapPath, start: gap } = g.v(ChoiceInteraction, "gap");
 
     return r
       .match(PlacedBinding, {
@@ -609,11 +592,11 @@ const PlacedSingleResponseGap = derived(
  * ({@link InteractionAttribute}), each collapsed. A slider that writes only one has none, and AL3
  * refuses it.
  */
-export const SliderBounds = derived(
+export const SliderBounds = g.derived(
   "SliderBounds",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, value: lower } = v(InteractionAttribute, "lower");
-    const { value: upper } = v(InteractionAttribute, "upper");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start, value: lower } = g.v(InteractionAttribute, "lower");
+    const { value: upper } = g.v(InteractionAttribute, "upper");
 
     return r
       .match(InteractionAttribute, { name: "lower-bound", package: pkg, path, start, value: lower })
@@ -626,11 +609,11 @@ export const SliderBounds = derived(
  * Each element that carries both ARIA range attributes, by its place: its read `aria-valuemin` and
  * `aria-valuemax` ({@link InteractionAttribute}), each collapsed.
  */
-export const AriaBounds = derived(
+export const AriaBounds = g.derived(
   "AriaBounds",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, value: min } = v(InteractionAttribute, "min");
-    const { value: max } = v(InteractionAttribute, "max");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start, value: min } = g.v(InteractionAttribute, "min");
+    const { value: max } = g.v(InteractionAttribute, "max");
 
     return r
       .match(InteractionAttribute, { name: "aria-valuemin", package: pkg, path, start, value: min })
@@ -677,7 +660,7 @@ const defaultedMost = defaultedValues("max");
  * @param defaulted - The count's defaults ({@link defaultedLeast} or {@link defaultedMost}).
  * @returns The predicate.
  */
-const hasDefault = (b: RowScalars<typeof CountBoundNode>, defaulted: typeof defaultedLeast) =>
+const hasDefault = (b: g.RowScalars<typeof CountBoundNode>, defaulted: typeof defaultedLeast) =>
   b.or(defaulted.map(({ kinds }) => b.in(b.kind, kinds)));
 
 /**
@@ -687,12 +670,12 @@ const hasDefault = (b: RowScalars<typeof CountBoundNode>, defaulted: typeof defa
  * @param l - The row.
  * @returns The predicate.
  */
-const leastBounds = (l: RowScalars<typeof LeastChoiceBound>) =>
+const leastBounds = (l: g.RowScalars<typeof LeastChoiceBound>) =>
   l.or([
     l.ne(ChoiceBound.at("zero", l.kind), "counted"),
     l.eq(l.minWritten, false),
     l.not(l.in(l.kind, choiceCountKinds)),
-    l.le(l.leastValue, Type.base(l.choices)),
+    l.le(l.leastValue, g.Type.base(l.choices)),
   ]);
 
 /**
@@ -702,12 +685,12 @@ const leastBounds = (l: RowScalars<typeof LeastChoiceBound>) =>
  * @param m - The row.
  * @returns The predicate.
  */
-const mostBounds = (m: RowScalars<typeof MostChoiceBound>) =>
+const mostBounds = (m: g.RowScalars<typeof MostChoiceBound>) =>
   m.or([
     m.ne(ChoiceBound.at("zero", m.kind), "counted"),
     m.eq(m.minWritten, false),
     m.not(m.in(m.kind, choiceCountKinds)),
-    m.le(m.mostValue, Type.base(m.choices)),
+    m.le(m.mostValue, g.Type.base(m.choices)),
   ]);
 
 /**
@@ -725,7 +708,7 @@ const mostBounds = (m: RowScalars<typeof MostChoiceBound>) =>
  * @param r - The row.
  * @returns The predicate.
  */
-const rangeBounds = (r: RowScalars<typeof BoundRange>) =>
+const rangeBounds = (r: g.RowScalars<typeof BoundRange>) =>
   r.or([
     r.and([
       r.eq(ChoiceBound.at("zero", r.kind), "unbounded"),
@@ -746,7 +729,7 @@ const rangeBounds = (r: RowScalars<typeof BoundRange>) =>
  * @param h - The row.
  * @returns The predicate.
  */
-const lastWhere = (h: RowScalars<typeof HotspotNode>) =>
+const lastWhere = (h: g.RowScalars<typeof HotspotNode>) =>
   h.and(
     lastWhereRules
       .filter(({ attribute }) => attribute === "shape")
@@ -783,16 +766,17 @@ const matchPatterns = attributeValues("pattern", ["qti-pattern-match"]);
  * and P24), never as a pattern. Each value is its attribute's as written, an `xs:string`'s
  * whiteSpace keeping it.
  */
-const patternTexts = query(QtiBase)
+const patternTexts = g
+  .query(QtiBase)
   .rule((r) => {
-    const { package: pkg, path, start, value } = v(patternMasks, "mask");
+    const { package: pkg, path, start, value } = g.v(patternMasks, "mask");
 
     return r
       .match(patternMasks, { package: pkg, path, start, value })
       .find({ package: pkg, path, start, text: value });
   })
   .rule((r) => {
-    const { package: pkg, path, start, value } = v(matchPatterns, "pattern");
+    const { package: pkg, path, start, value } = g.v(matchPatterns, "pattern");
 
     return r
       .match(matchPatterns, { package: pkg, path, start, value })
@@ -804,17 +788,17 @@ const patternTexts = query(QtiBase)
  * {@link patternTexts} as a relation of `Qti`, which "Key text bound" holds within
  * `patternTextBytes`.
  */
-const PatternKeyText = derived("PatternKeyText", patternTexts);
+const PatternKeyText = g.derived("PatternKeyText", patternTexts);
 
 /**
  * Every regular expression a document writes, by its element's place ({@link patternTexts}), each a
  * `PatternKey` cast under grizzle's byte guard, whose other arm, the empty text, never stands in a
  * committed state ("Key text bound" refuses a longer one at import over {@link PatternKeyText}).
  */
-export const PatternText = derived(
+export const PatternText = g.derived(
   "PatternText",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, text } = v(patternTexts, "written");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start, text } = g.v(patternTexts, "written");
 
     return r
       .match(patternTexts, { package: pkg, path, start, text })
@@ -827,7 +811,7 @@ export const PatternText = derived(
  *
  * - **"Aria value range"** (§5.2.31, reading 91) and **"Slider bounds"** (reading 9) over each
  *   element's two read bounds; and **"Key text bound"** over a pair's ARIA bound that is an
- *   `xs:decimal` past the bytes `Text.parseDecimal` reads (`parsedDecimalBytes`), which can name a
+ *   `xs:decimal` past the bytes `Text.parseNumeric` reads (`parsedNumericBytes`), which can name a
  *   decimal PostgreSQL's numeric does not hold: a stated limit of the representation, where "Aria
  *   value range" holds by its own arm.
  * - **"Binding cardinality"** (reading 92): a single response bound by an interaction whose most
@@ -858,29 +842,29 @@ export const PatternText = derived(
  */
 export const interactionOverlayLawsByName = {
   "Aria value range": declared("Aria value range", [
-    check("Aria_value_range", AriaBounds, (r) =>
+    g.check("Aria_value_range", AriaBounds, (r) =>
       r.or([
-        r.not(Text.matches(r.min, decimalText)),
-        r.not(Text.matches(r.max, decimalText)),
-        r.gt(Text.octetLength(r.min), parsedDecimalBytes),
-        r.gt(Text.octetLength(r.max), parsedDecimalBytes),
+        r.not(g.Text.matches(r.min, g.numericText)),
+        r.not(g.Text.matches(r.max, g.numericText)),
+        r.gt(g.Text.octetLength(r.min), parsedNumericBytes),
+        r.gt(g.Text.octetLength(r.max), parsedNumericBytes),
         r.le(
-          Logic.when(
-            Text.matches(r.min, decimalText),
+          g.Logic.when(
+            g.Text.matches(r.min, g.numericText),
             (min) =>
-              Logic.when(
-                Num.within(Text.octetLength(min), 0, parsedDecimalBytes),
-                () => Text.parseDecimal(min),
+              g.Logic.when(
+                g.Num.within(g.Text.octetLength(min), 0, parsedNumericBytes),
+                () => g.Text.parseNumeric(min),
                 0n,
               ),
             0n,
           ),
-          Logic.when(
-            Text.matches(r.max, decimalText),
+          g.Logic.when(
+            g.Text.matches(r.max, g.numericText),
             (max) =>
-              Logic.when(
-                Num.within(Text.octetLength(max), 0, parsedDecimalBytes),
-                () => Text.parseDecimal(max),
+              g.Logic.when(
+                g.Num.within(g.Text.octetLength(max), 0, parsedNumericBytes),
+                () => g.Text.parseNumeric(max),
                 0n,
               ),
             0n,
@@ -890,30 +874,30 @@ export const interactionOverlayLawsByName = {
     ),
   ]),
   "Binding cardinality": declared("Binding cardinality", [
-    check("Binding_cardinality", SingleBindingMost, (b) => b.eq(b.mostValue, 1n)),
-    check("Binding_cardinality", PlacedSingleBindingMost, (b) => b.eq(b.mostValue, 1n)),
-    key(on(SingleResponseGap, "package", "path", "start")),
-    key(on(PlacedSingleResponseGap, "package", "assembly", "instance", "start")),
+    g.check("Binding_cardinality", SingleBindingMost, (b) => b.eq(b.mostValue, 1n)),
+    g.check("Binding_cardinality", PlacedSingleBindingMost, (b) => b.eq(b.mostValue, 1n)),
+    g.key(g.on(SingleResponseGap, "package", "path", "start")),
+    g.key(g.on(PlacedSingleResponseGap, "package", "assembly", "instance", "start")),
   ]),
   BindingFit: declared("BindingFit", [
     // A string identifier's variable is "of base-type string" (§5.48.2, §5.162.3), which a record,
     // having no base type, is not: its whole value is judged by its cardinality alone, and a
     // typed variable's base type by its declaration's.
-    check("BindingFit", BindingCardinalityNode, (r) =>
+    g.check("BindingFit", BindingCardinalityNode, (r) =>
       r.or([r.ne(r.attribute, "string-identifier"), r.ne(r.cardinality, "record")]),
     ),
-    check("BindingFit", BindingBaseTypeNode, (r) =>
+    g.check("BindingFit", BindingBaseTypeNode, (r) =>
       r.or([r.ne(r.attribute, "string-identifier"), r.eq(r.baseType, "string")]),
     ),
-    check("BindingFit", PlacedBindingCardinalityNode, (r) =>
+    g.check("BindingFit", PlacedBindingCardinalityNode, (r) =>
       r.or([r.ne(r.attribute, "string-identifier"), r.ne(r.cardinality, "record")]),
     ),
-    check("BindingFit", PlacedBindingBaseTypeNode, (r) =>
+    g.check("BindingFit", PlacedBindingBaseTypeNode, (r) =>
       r.or([r.ne(r.attribute, "string-identifier"), r.eq(r.baseType, "string")]),
     ),
-    contained(
-      on(
-        select(BindingBaseTypeNode, (r) =>
+    g.contained(
+      g.on(
+        g.select(BindingBaseTypeNode, (r) =>
           r.and([
             r.eq(r.attribute, "response-identifier"),
             r.ne(r.cardinality, "record"),
@@ -924,11 +908,11 @@ export const interactionOverlayLawsByName = {
         "cardinality",
         "kind",
       ),
-      on(BindingFit, "baseType", "cardinality", "kind"),
+      g.on(BindingFit, "baseType", "cardinality", "kind"),
     ),
-    contained(
-      on(
-        select(PlacedBindingBaseTypeNode, (r) =>
+    g.contained(
+      g.on(
+        g.select(PlacedBindingBaseTypeNode, (r) =>
           r.and([
             r.eq(r.attribute, "response-identifier"),
             r.ne(r.cardinality, "record"),
@@ -939,62 +923,62 @@ export const interactionOverlayLawsByName = {
         "cardinality",
         "kind",
       ),
-      on(BindingFit, "baseType", "cardinality", "kind"),
+      g.on(BindingFit, "baseType", "cardinality", "kind"),
     ),
   ]),
   "Choice bounds": declared("Choice bounds", [
-    check("Choice_bounds", LeastChoiceBound, leastBounds),
-    check("Choice_bounds", MostChoiceBound, mostBounds),
-    check("Choice_bounds", BoundRange, rangeBounds),
+    g.check("Choice_bounds", LeastChoiceBound, leastBounds),
+    g.check("Choice_bounds", MostChoiceBound, mostBounds),
+    g.check("Choice_bounds", BoundRange, rangeBounds),
   ]),
   "E1 derived": declared("E1 derived", [
-    check("E1_derived", InteractionNode, (i) => i.in(i.kind, interactionKinds)),
-    check("E1_derived", ChoiceNode, (c) => c.in(c.kind, choiceKinds)),
-    check("E1_derived", HottextNode, (h) =>
+    g.check("E1_derived", InteractionNode, (i) => i.in(i.kind, interactionKinds)),
+    g.check("E1_derived", ChoiceNode, (c) => c.in(c.kind, choiceKinds)),
+    g.check("E1_derived", HottextNode, (h) =>
       h.or([
         h.and([h.eq(h.nearest, 0n), h.eq(h.nearestKind, "document")]),
         h.and([h.ne(h.nearest, 0n), h.in(h.nearestKind, interactionKinds)]),
       ]),
     ),
-    contained(
-      on(
-        select(InteractionNode, (i) => i.in(i.kind, boundKinds)),
+    g.contained(
+      g.on(
+        g.select(InteractionNode, (i) => i.in(i.kind, boundKinds)),
         "package",
         "path",
         "start",
       ),
-      on(CountBound, "package", "path", "start"),
+      g.on(CountBound, "package", "path", "start"),
     ),
-    contained(
-      on(
-        select(ChoiceNode, (c) => c.in(c.kind, boundKinds)),
+    g.contained(
+      g.on(
+        g.select(ChoiceNode, (c) => c.in(c.kind, boundKinds)),
         "package",
         "path",
         "start",
       ),
-      on(CountBound, "package", "path", "start"),
+      g.on(CountBound, "package", "path", "start"),
     ),
-    check("E1_derived", CountBoundNode, (b) =>
+    g.check("E1_derived", CountBoundNode, (b) =>
       b.and([
         b.eq(b.minName, ChoiceBound.at("min", b.kind)),
         b.eq(b.maxName, ChoiceBound.at("max", b.kind)),
       ]),
     ),
-    contained(
-      on(
-        select(CountBoundNode, (b) =>
+    g.contained(
+      g.on(
+        g.select(CountBoundNode, (b) =>
           b.and([b.eq(b.minWritten, false), hasDefault(b, defaultedLeast)]),
         ),
         "package",
         "path",
         "start",
       ),
-      on(LeastCount, "package", "path", "start"),
+      g.on(LeastCount, "package", "path", "start"),
     ),
-    mirrors(
-      on(integerReadOf(minNames), "package", "path", "start", "name", "value"),
-      on(
-        select(LeastCountNode, (l) => l.eq(l.minWritten, true)),
+    g.mirrors(
+      g.on(integerReadOf(minNames), "package", "path", "start", "name", "value"),
+      g.on(
+        g.select(LeastCountNode, (l) => l.eq(l.minWritten, true)),
         "package",
         "path",
         "start",
@@ -1002,7 +986,7 @@ export const interactionOverlayLawsByName = {
         "least",
       ),
     ),
-    check("E1_derived", LeastCountNode, (l) =>
+    g.check("E1_derived", LeastCountNode, (l) =>
       l.or([
         l.eq(l.minWritten, true),
         ...defaultedLeast.map(({ kinds, value }) =>
@@ -1010,21 +994,21 @@ export const interactionOverlayLawsByName = {
         ),
       ]),
     ),
-    contained(
-      on(
-        select(CountBoundNode, (b) =>
+    g.contained(
+      g.on(
+        g.select(CountBoundNode, (b) =>
           b.and([b.eq(b.maxWritten, false), hasDefault(b, defaultedMost)]),
         ),
         "package",
         "path",
         "start",
       ),
-      on(MostCount, "package", "path", "start"),
+      g.on(MostCount, "package", "path", "start"),
     ),
-    mirrors(
-      on(integerReadOf(maxNames), "package", "path", "start", "name", "value"),
-      on(
-        select(MostCountNode, (m) => m.eq(m.maxWritten, true)),
+    g.mirrors(
+      g.on(integerReadOf(maxNames), "package", "path", "start", "name", "value"),
+      g.on(
+        g.select(MostCountNode, (m) => m.eq(m.maxWritten, true)),
         "package",
         "path",
         "start",
@@ -1032,7 +1016,7 @@ export const interactionOverlayLawsByName = {
         "most",
       ),
     ),
-    check("E1_derived", MostCountNode, (m) =>
+    g.check("E1_derived", MostCountNode, (m) =>
       m.or([
         m.eq(m.maxWritten, true),
         ...defaultedMost.map(({ kinds, value }) =>
@@ -1042,7 +1026,7 @@ export const interactionOverlayLawsByName = {
     ),
   ]),
   "Graphic gap match default hotspot": declared("Graphic gap match default hotspot", [
-    check("Graphic_gap_match_default_hotspot", HotspotNode, (h) =>
+    g.check("Graphic_gap_match_default_hotspot", HotspotNode, (h) =>
       h.or([
         h.ne(h.kind, "qti-associable-hotspot"),
         h.ne(h.parentKind, graphicGapMatch),
@@ -1051,26 +1035,26 @@ export const interactionOverlayLawsByName = {
     ),
   ]),
   "Key text bound": declared("Key text bound", [
-    check("Key_text_bound", PatternKeyText, (t) =>
-      t.le(Text.octetLength(t.text), patternTextBytes),
+    g.check("Key_text_bound", PatternKeyText, (t) =>
+      t.le(g.Text.octetLength(t.text), patternTextBytes),
     ),
-    check("Key_text_bound", AriaBounds, (r) =>
+    g.check("Key_text_bound", AriaBounds, (r) =>
       r.and([
         r.or([
-          r.not(Text.matches(r.min, decimalText)),
-          r.le(Text.octetLength(r.min), parsedDecimalBytes),
+          r.not(g.Text.matches(r.min, g.numericText)),
+          r.le(g.Text.octetLength(r.min), parsedNumericBytes),
         ]),
         r.or([
-          r.not(Text.matches(r.max, decimalText)),
-          r.le(Text.octetLength(r.max), parsedDecimalBytes),
+          r.not(g.Text.matches(r.max, g.numericText)),
+          r.le(g.Text.octetLength(r.max), parsedNumericBytes),
         ]),
       ]),
     ),
   ]),
   "Max strings required": declared("Max strings required", [
-    contained(
-      on(
-        select(BindingCardinalityNode, (r) =>
+    g.contained(
+      g.on(
+        g.select(BindingCardinalityNode, (r) =>
           r.and([
             r.eq(r.attribute, "response-identifier"),
             r.eq(r.kind, extendedTextKind),
@@ -1081,16 +1065,16 @@ export const interactionOverlayLawsByName = {
         "path",
         "start",
       ),
-      on(
-        select(CountBound, (b) => b.eq(b.maxWritten, true)),
+      g.on(
+        g.select(CountBound, (b) => b.eq(b.maxWritten, true)),
         "package",
         "path",
         "start",
       ),
     ),
-    contained(
-      on(
-        select(PlacedBindingCardinalityNode, (r) =>
+    g.contained(
+      g.on(
+        g.select(PlacedBindingCardinalityNode, (r) =>
           r.and([
             r.eq(r.attribute, "response-identifier"),
             r.eq(r.kind, extendedTextKind),
@@ -1101,8 +1085,8 @@ export const interactionOverlayLawsByName = {
         "path",
         "start",
       ),
-      on(
-        select(CountBound, (b) => b.eq(b.maxWritten, true)),
+      g.on(
+        g.select(CountBound, (b) => b.eq(b.maxWritten, true)),
         "package",
         "path",
         "start",
@@ -1110,43 +1094,43 @@ export const interactionOverlayLawsByName = {
     ),
   ]),
   "N8 nearest": declared("N8 nearest", [
-    contained(
-      on(ChoiceInteraction, "package", "path", "start", "interaction"),
-      on(ChoiceNode, "package", "path", "start", "nearest"),
+    g.contained(
+      g.on(ChoiceInteraction, "package", "path", "start", "interaction"),
+      g.on(ChoiceNode, "package", "path", "start", "nearest"),
     ),
-    contained(
-      on(
-        select(HottextNode, (h) => h.in(h.nearestKind, interactionKinds)),
+    g.contained(
+      g.on(
+        g.select(HottextNode, (h) => h.in(h.nearestKind, interactionKinds)),
         "package",
         "nearestPath",
         "nearest",
         "nearestKind",
       ),
-      on(InteractionNode, "package", "path", "start", "kind"),
+      g.on(InteractionNode, "package", "path", "start", "kind"),
     ),
-    contained(
-      on(
-        select(HottextNode, (h) => h.ne(h.nearestPath, h.path)),
+    g.contained(
+      g.on(
+        g.select(HottextNode, (h) => h.ne(h.nearestPath, h.path)),
         "package",
         "path",
         "nearestPath",
         "nearest",
       ),
-      on(Document, "package", "path", "contextPath", "contextNearest"),
+      g.on(Document, "package", "path", "contextPath", "contextNearest"),
     ),
   ]),
   "PCI module source": declared("PCI module source", [
-    check("PCI_module_source", InteractionNode, (i) =>
+    g.check("PCI_module_source", InteractionNode, (i) =>
       i.or([i.ne(i.kind, pciKind), i.gt(i.moduleForms, 0n)]),
     ),
   ]),
   "Pattern language": declared("Pattern language", [
-    check("Pattern_language", PatternText, (p) => p.eq(Xml.isPattern(p.pattern), true)),
+    g.check("Pattern_language", PatternText, (p) => p.eq(g.Xml.isPattern(p.pattern), true)),
   ]),
   RecordBindingFit: declared("RecordBindingFit", [
-    contained(
-      on(
-        select(BindingCardinalityNode, (r) =>
+    g.contained(
+      g.on(
+        g.select(BindingCardinalityNode, (r) =>
           r.and([
             r.eq(r.attribute, "response-identifier"),
             r.eq(r.cardinality, "record"),
@@ -1155,11 +1139,11 @@ export const interactionOverlayLawsByName = {
         ),
         "kind",
       ),
-      on(RecordBindingFit, "kind"),
+      g.on(RecordBindingFit, "kind"),
     ),
-    contained(
-      on(
-        select(PlacedBindingCardinalityNode, (r) =>
+    g.contained(
+      g.on(
+        g.select(PlacedBindingCardinalityNode, (r) =>
           r.and([
             r.eq(r.attribute, "response-identifier"),
             r.eq(r.cardinality, "record"),
@@ -1168,14 +1152,14 @@ export const interactionOverlayLawsByName = {
         ),
         "kind",
       ),
-      on(RecordBindingFit, "kind"),
+      g.on(RecordBindingFit, "kind"),
     ),
   ]),
   "Slider bounds": declared("Slider bounds", [
-    check("Slider_bounds", SliderBounds, (b) => doublesInOrder(b.lower, b.upper)),
+    g.check("Slider_bounds", SliderBounds, (b) => doublesInOrder(b.lower, b.upper)),
   ]),
   "default hotspot last slot": declared("default hotspot last slot", [
-    check("default_hotspot_last_slot", HotspotNode, lastWhere),
+    g.check("default_hotspot_last_slot", HotspotNode, lastWhere),
   ]),
 } as const;
 
