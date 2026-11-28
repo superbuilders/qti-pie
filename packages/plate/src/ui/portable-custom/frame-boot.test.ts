@@ -26,11 +26,9 @@
  * @module
  */
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
 import type { Profiler } from "node:inspector";
 import { Session } from "node:inspector/promises";
 import { setImmediate } from "node:timers/promises";
-import { stripTypeScriptTypes } from "node:module";
 import { createContext, runInContext } from "node:vm";
 import { regex } from "arkregex";
 import { Brand, Effect, Predicate, Result } from "effect";
@@ -48,7 +46,6 @@ import type {
 import { afterEach, assert, beforeEach, describe, it, vi } from "vitest";
 import type { FrameFailure, FrameToPage, PciFrameRoute } from "#plate/pci/frame-protocol.ts";
 import { bootFrame } from "#plate/ui/portable-custom/frame-boot.ts";
-import { frameDigest } from "#plate/ui/portable-custom/frame-digest.ts";
 import { framePage } from "#plate/ui/portable-custom/frame-page.ts";
 import {
   lackedIn,
@@ -58,11 +55,20 @@ import {
 } from "#plate/test/browser-floor.ts";
 import { presenceBeaconPeriodMillis, presenceInputEvents } from "#plate/ui/presence/beacon.ts";
 import type {
+  FrameDigest,
   FrameNonce,
   PageLanded,
   PageLoad,
   PageMessage,
 } from "#plate/ui/portable-custom/protocol.ts";
+
+/**
+ * The digest of the frame page this build writes, as `framePage` computes it, which every load the
+ * test sends carries.
+ */
+const { digest: frameDigest } = await Effect.runPromise(
+  framePage.pipe(Effect.provide(Digest.layerWebCrypto)),
+);
 
 /**
  * The frame's nonce, its URL's fragment.
@@ -6542,7 +6548,11 @@ const thrownEarly = async (run: Run): Promise<void> => {
  * @returns Once driven.
  */
 const staleLoad = async (run: Run): Promise<void> => {
-  dispatch(run.on, "message", fromIsland(run, { ...loadOfA, digest: "another" }));
+  dispatch(
+    run.on,
+    "message",
+    fromIsland(run, { ...loadOfA, digest: Brand.nominal<FrameDigest>()("another") }),
+  );
   dispatch(run.on, "message", fromIsland(run, { kind: "load", nonce }));
   await setImmediate();
 };
@@ -6880,28 +6890,26 @@ describe("the frame's boot, run", () => {
     );
   });
 
-  it("names its page by frameDigest, the SHA-256 of the page's HTML as Node strips plate's source, its own digest written empty", async () => {
+  it("names its page by its digest, the SHA-256 of the page's HTML as this build writes it, its own digest written empty, which the boot holds as its own", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-    const source = stripTypeScriptTypes(
-      readFileSync(new URL("frame-boot.ts", import.meta.url), "utf8"),
-    );
-    const head = "export const bootFrame = ";
-    const stripped = source.slice(source.indexOf(head) + head.length, source.lastIndexOf("};") + 1);
-    const html = page.html
-      .replace(String(bootFrame), () => stripped)
-      .replace(`(${JSON.stringify(frameDigest)})`, () => '("")');
-    const digest = createHash("sha256").update(html).digest("hex");
+    const unsigned = page.html.replace(`(${JSON.stringify(page.digest)});`, () => '("");');
+    const run = ran(scriptOf(page.html), `#${nonce}`, true);
 
-    assert.strictEqual(page.digest, frameDigest, "the page gives the digest its boot holds");
     assert.include(
       page.html,
-      `(${JSON.stringify(frameDigest)});`,
-      "and writes it as the boot's argument",
+      `(${JSON.stringify(page.digest)});`,
+      "the page writes it as the boot's argument",
     );
     assert.strictEqual(
-      digest,
-      frameDigest,
-      `frame-digest.ts holds the page's digest, which a change to the boot or the page changes: write ${digest} there`,
+      page.digest,
+      createHash("sha256").update(unsigned).digest("hex"),
+      "the digest is the page's own HTML's, whatever text of the boot this build writes",
+    );
+    dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+    assert.deepStrictEqual(
+      run.posted.map(postedAs),
+      ["booted"],
+      "and the boot takes a load that carries it",
     );
   });
 

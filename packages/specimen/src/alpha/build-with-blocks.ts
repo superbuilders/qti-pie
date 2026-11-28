@@ -67,7 +67,7 @@ import { admitted } from "@qti-pie/plate/test/admitted";
 import { Item, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf, Responses } from "@qti-pie/plate/ui/client";
-import { frameDigest, framePage, landHeight } from "@qti-pie/plate/ui/pci-frame";
+import { framePage, landHeight } from "@qti-pie/plate/ui/pci-frame";
 import type { FramePage } from "@qti-pie/plate/ui/pci-frame";
 import {
   anchoredAt,
@@ -95,6 +95,14 @@ import { chromeFor, unboundedPrimaryWait } from "#specimen/ui/chrome.ts";
 import { clientExports } from "#specimen/ui/clients.ts";
 import { islandsIn } from "#specimen/ui/rendered.ts";
 import type { Island } from "#specimen/ui/rendered.ts";
+
+/**
+ * The digest of the frame page this build writes, as `framePage` computes it, which the host's
+ * facts carry and the harness's page hands the frame as plate's island does.
+ */
+const { digest: frameDigest } = await Effect.runPromise(
+  framePage.pipe(Effect.provide(Digest.layerWebCrypto)),
+);
 
 /**
  * A kind of base-ten piece, as the item's supply names it.
@@ -404,7 +412,11 @@ export const blocksHosted = Effect.fn("specimen.blocks.hosted")(function* blocks
     (file) => blocksPackage.has(file),
   );
   const host: HostFacts = {
-    pci: { loader, modules: new Map([[pci.response, resolution.routes.map(servedRoute)]]) },
+    pci: {
+      digest: frameDigest,
+      loader,
+      modules: new Map([[pci.response, resolution.routes.map(servedRoute)]]),
+    },
   };
   const configuration = yield* Effect.orDie(configure({ assets: [], seed: "" }));
   const props: ItemProps = {

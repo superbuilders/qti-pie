@@ -10,7 +10,9 @@
  * @module
  */
 import type { HostFacts } from "@qti-pie/plate";
-import { Option } from "effect";
+import { Effect, Option } from "effect";
+import { Digest } from "effect/crypto";
+import { framePage } from "@qti-pie/plate/ui/pci-frame";
 import { Base64 } from "effect/encoding";
 import type { Answered } from "#specimen/answer.ts";
 import { integerValue, responding } from "#specimen/posted.ts";
@@ -19,6 +21,14 @@ import { dimension } from "#specimen/dimension.ts";
 import { kind } from "#specimen/kind.ts";
 import { correctResponse, declaration } from "#specimen/response.ts";
 import { element } from "#specimen/xml.ts";
+
+/**
+ * The digest of the frame page this build writes, as `framePage` computes it, which the host's
+ * facts carry and the harness's page hands the frame as plate's island does.
+ */
+const { digest: frameDigest } = await Effect.runPromise(
+  framePage.pipe(Effect.provide(Digest.layerWebCrypto)),
+);
 
 /**
  * The response's identifier.
@@ -100,6 +110,7 @@ const moduleText = `define(["qtiCustomInteractionContext"], function (context) {
  */
 const host: HostFacts = {
   pci: {
+    digest: frameDigest,
     loader: "/pci/frame.html",
     modules: new Map([
       [

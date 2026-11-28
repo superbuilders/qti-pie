@@ -42,6 +42,8 @@ import { requiredInSpace } from "@bjornpagen/testing/features";
 import { element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
+import { framePage } from "@qti-pie/plate/ui/pci-frame";
+import { Digest as DigestService } from "effect/crypto";
 import { importRowsOf } from "@qti-pie/pantry/import/program.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import { MediaStore, memoryMediaStore } from "@qti-pie/pantry/package/media.ts";
@@ -624,11 +626,19 @@ const manifestXml = (name: string, c: Case) =>
   })}</resources></manifest>`;
 
 /**
- * The application's addresses as a host gives them: each file at `media/<the hex of its SHA-256>`.
+ * The frame page this build writes, as the application serves it.
+ */
+const framed = await Effect.runPromise(
+  framePage.pipe(Effect.provide(DigestService.layerWebCrypto)),
+);
+
+/**
+ * The application's addresses as a host gives them, its frame page with the digest `framePage`
+ * gives it.
  */
 const host = {
   mediaUrlOf: (digest: { readonly toHex: () => string }) => `media/${digest.toHex()}`,
-  pciFrame: "/pci/frame.html",
+  pciFrame: { digest: framed.digest, loader: "/pci/frame.html" },
 };
 
 /**
