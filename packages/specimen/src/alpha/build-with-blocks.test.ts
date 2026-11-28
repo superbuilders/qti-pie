@@ -99,7 +99,8 @@ import type {
 import { boxHolds } from "#specimen/test/box.ts";
 
 /**
- * How long one case may run before vitest stops it: a hang guard, never a budget.
+ * Each box's case hang guard, the testing library's work guard: a case opens a page of its own and
+ * drives it, seconds alone and a minute or more on a loaded machine.
  */
 const caseHang = 300_000;
 
