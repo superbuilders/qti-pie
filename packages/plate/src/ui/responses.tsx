@@ -13,15 +13,10 @@
 import { Option } from "effect";
 import { createContext, use, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { isRecordValue } from "#plate/model/values.ts";
-import type {
-  Declared,
-  RecordDeclared,
-  ResponseValue,
-  Responses as ResponsesOf,
-  Single,
-  Value,
-} from "#plate/model/values.ts";
+import { isText, sameValueType, single, valueTypeOf } from "@qti-pie/processing/value.ts";
+import type { Single, Value } from "@qti-pie/processing/value.ts";
+import { fromSingles, singlesIn } from "#plate/model/values.ts";
+import type { Declared, RecordDeclared, Responses as ResponsesOf } from "#plate/model/values.ts";
 import { ResponseMistyped, ResponsesMissing, ResponseUnheld } from "#plate/ui/defects.ts";
 import type { Held, Typed } from "#plate/held.ts";
 import type { Key } from "#plate/ui/text-entry/keypad.ts";
@@ -106,7 +101,7 @@ const useResponses = (): ResponsesValue => {
  * @throws {ResponseUnheld} When the state holds none: the host did not start from the server's
  *   start, which holds every response the page shows.
  */
-const heldValue = (held: Held, identifier: string): ResponseValue => {
+const heldValue = (held: Held, identifier: string): Value => {
   const value = Object.hasOwn(held.responses, identifier) ? held.responses[identifier] : undefined;
 
   if (value === undefined) {
@@ -118,14 +113,15 @@ const heldValue = (held: Held, identifier: string): ResponseValue => {
 
 /**
  * How an island reads its response's singles and writes them back: the value one single holds of
- * the island's kind, none for a single of another base type, and the single a value is. Plate's
- * islands read through the codecs below, one per kind of value they write.
+ * the island's kind, none for a single of another base type, and the single a value is, none for a
+ * value no single holds, such as an empty identifier, which is NULL (§2.2.2). Plate's islands read
+ * through the codecs below, one per kind of value they write.
  *
  * @template V The value an island holds of one single.
  */
 export interface SingleCodec<V> {
   readonly read: (single: Single) => Option.Option<V>;
-  readonly write: (value: V) => Single;
+  readonly write: (value: V) => readonly Single[];
 }
 
 /**
@@ -133,16 +129,18 @@ export interface SingleCodec<V> {
  * Graphic Order's choices.
  */
 export const identifierSingles: SingleCodec<string> = {
-  read: (single) => (single.baseType === "identifier" ? Option.some(single.value) : Option.none()),
-  write: (value) => ({ baseType: "identifier", value }),
+  read: (held) => (held.base === "identifier" ? Option.some(held.value) : Option.none()),
+  write: (value) => (isText(value) ? [single("identifier", value)] : []),
 };
 
 /**
  * A pair's two identifiers, as written: an Associate's and a Graphic Associate's boxes.
  */
 export const pairSingles: SingleCodec<readonly [string, string]> = {
-  read: (single) => (single.baseType === "pair" ? Option.some(single.value) : Option.none()),
-  write: (value) => ({ baseType: "pair", value }),
+  read: (held) =>
+    held.base === "pair" ? Option.some([held.value.first, held.value.second]) : Option.none(),
+  write: ([first, second]) =>
+    isText(first) && isText(second) ? [single("pair", { first, second })] : [],
 };
 
 /**
@@ -150,25 +148,29 @@ export const pairSingles: SingleCodec<readonly [string, string]> = {
  * placements.
  */
 export const directedPairSingles: SingleCodec<readonly [string, string]> = {
-  read: (single) =>
-    single.baseType === "directedPair" ? Option.some(single.value) : Option.none(),
-  write: (value) => ({ baseType: "directedPair", value }),
+  read: (held) =>
+    held.base === "directedPair"
+      ? Option.some([held.value.source, held.value.target])
+      : Option.none(),
+  write: ([source, target]) =>
+    isText(source) && isText(target) ? [single("directedPair", { source, target })] : [],
 };
 
 /**
  * A point's two coordinates, x then y: a Select Point's and a Position Object's points.
  */
 export const pointSingles: SingleCodec<readonly [bigint, bigint]> = {
-  read: (single) => (single.baseType === "point" ? Option.some(single.value) : Option.none()),
-  write: (value) => ({ baseType: "point", value }),
+  read: (held) =>
+    held.base === "point" ? Option.some([held.value.x, held.value.y]) : Option.none(),
+  write: ([x, y]) => [single("point", { x, y })],
 };
 
 /**
  * An integer: a Media's count of plays.
  */
 export const integerSingles: SingleCodec<bigint> = {
-  read: (single) => (single.baseType === "integer" ? Option.some(single.value) : Option.none()),
-  write: (value) => ({ baseType: "integer", value }),
+  read: (held) => (held.base === "integer" ? Option.some(held.value) : Option.none()),
+  write: (value) => [single("integer", value)],
 };
 
 /**
@@ -180,20 +182,17 @@ export const integerSingles: SingleCodec<bigint> = {
  * @returns Its singles' values, in order.
  * @throws {ResponseMistyped} When the state holds a value of another type than the declaration's.
  */
-const valuesIn = <V,>(
-  value: ResponseValue,
-  declared: Declared,
-  codec: SingleCodec<V>,
-): readonly V[] => {
+const valuesIn = <V,>(value: Value, declared: Declared, codec: SingleCodec<V>): readonly V[] => {
   if (
-    isRecordValue(value) ||
-    value.baseType !== declared.baseType ||
-    value.cardinality !== declared.cardinality
+    !sameValueType(valueTypeOf(value), {
+      base: declared.baseType,
+      cardinality: declared.cardinality,
+    })
   ) {
     throw new ResponseMistyped({ response: declared.identifier });
   }
 
-  return value.values.flatMap((single) => Option.toArray(codec.read(single)));
+  return singlesIn(value).flatMap((member) => Option.toArray(codec.read(member)));
 };
 
 /**
@@ -204,11 +203,8 @@ const valuesIn = <V,>(
  * @param values The singles' values, in order.
  * @returns The value.
  */
-const valueOf = <V,>(declared: Declared, codec: SingleCodec<V>, values: readonly V[]): Value => ({
-  baseType: declared.baseType,
-  cardinality: declared.cardinality,
-  values: values.map(codec.write),
-});
+const valueOf = <V,>(declared: Declared, codec: SingleCodec<V>, values: readonly V[]): Value =>
+  fromSingles(declared.baseType, declared.cardinality, values.flatMap(codec.write));
 
 /**
  * Give the state with some responses written, every other response and every box kept as it was.
@@ -263,7 +259,7 @@ export const useResponse = <V,>(
  * The values several responses hold, by identifier, and the held values they were read from.
  */
 interface Kept<V> {
-  readonly sources: readonly ResponseValue[];
+  readonly sources: readonly Value[];
   readonly values: ReadonlyMap<string, readonly V[]>;
 }
 
@@ -341,11 +337,11 @@ export const useResponsesOf = <V,>(
  */
 export const useResponseValue = (
   declared: Declared | RecordDeclared,
-): readonly [value: ResponseValue, set: (next: ResponseValue) => void] => {
+): readonly [value: Value, set: (next: Value) => void] => {
   const { held, onChange } = useResponses();
   const value = heldValue(held, declared.identifier);
 
-  const set = (next: ResponseValue) => {
+  const set = (next: Value) => {
     onChange(writtenInto(held, { [declared.identifier]: next }), [declared.identifier]);
   };
 
@@ -358,7 +354,7 @@ export const useResponseValue = (
  */
 export interface TypedResponse {
   readonly typed: Typed | undefined;
-  readonly value: ResponseValue;
+  readonly value: Value;
 }
 
 /**
@@ -377,7 +373,7 @@ export interface TypedResponse {
 export const useTypedResponse = (
   declared: Declared | RecordDeclared,
   typer: Typer | undefined,
-): readonly [held: TypedResponse, set: (typed: Typed, value: ResponseValue) => void] => {
+): readonly [held: TypedResponse, set: (typed: Typed, value: Value) => void] => {
   const { held, onChange, typers } = useResponses();
   const value = heldValue(held, declared.identifier);
   const typed = Object.hasOwn(held.typed, declared.identifier)
@@ -399,7 +395,7 @@ export const useTypedResponse = (
     };
   }, [identifier, typer, typers]);
 
-  const set = (next: Typed, read: ResponseValue) => {
+  const set = (next: Typed, read: Value) => {
     onChange(writtenInto(held, { [identifier]: read }, { [identifier]: next }), [identifier]);
   };
 

@@ -21,12 +21,14 @@
  *   `max-time` (no `min-time`), and refers to no adaptive item and no item with template processing
  *   (whose template values the take would draw: §2.7.3, "Template processing consists of one or
  *   more TemplateRules that are followed by the cloning engine or delivery system in order to
- *   assign values to the template variables"). Every other valid test is content pantry admits and
- *   this runtime does not open: "Delivered shape" holds every sitting to DeliveredTest's clauses at
- *   every write, so no test is ever delivered half to its rules. Each construct it leaves out has
- *   no form in AlphaTest's 2,825 served tests (`qti-port/registry/tests.md`, T-ABSENT and
- *   T-FORM-01; 0 of 2,825 refused, QP-CONVERTER's count), and each is lifted by the runtime that
- *   delivers it.
+ *   assign values to the template variables"), and no item that holds a `qti-upload-interaction` or
+ *   declares a variable of base-type `file`: this runtime's page posts no file and AlphaTest's
+ *   served tests hold none, so no file value reaches a delivered session (authoring still admits
+ *   them). Every other valid test is content pantry admits and this runtime does not open:
+ *   "Delivered shape" holds every sitting to DeliveredTest's clauses at every write, so no test is
+ *   ever delivered half to its rules. Each construct it leaves out has no form in AlphaTest's 2,825
+ *   served tests (`qti-port/registry/tests.md`, T-ABSENT and T-FORM-01; 0 of 2,825 refused,
+ *   QP-CONVERTER's count), and each is lifted by the runtime that delivers it.
  * - The laws of a sitting's candidate sessions: each later budget is the time its sitting has left,
  *   no candidate session ran, up to its last sign of presence, past its deadline unless the test
  *   allows late submission (a closed tab's time, after the last sign, is not charged: H10) (Table
@@ -71,26 +73,24 @@ import {
 } from "@bjornpagen/grizzle";
 import { booleanTrue } from "@qti-pie/pantry/grammar/domains.ts";
 import { nonElementKinds } from "@qti-pie/pantry/grammar/install.ts";
-import { assertionViewsOf } from "#ledger/assertion-views.ts";
-import { creditRelationsOf } from "#ledger/credit-relations.ts";
+import { gradedLawsOf } from "#ledger/graded-laws.ts";
+import { itemSessionsOf } from "#ledger/item-sessions.ts";
 import { named } from "#ledger/laws.ts";
 import type { ledgerOf } from "#ledger/ledger.ts";
 import { moduleHeldOf } from "#ledger/module-held.ts";
 import { applicationOperandRelationsOf } from "#ledger/operands.ts";
 import { resultRelationsOf } from "#ledger/results.ts";
-import { responseProgramsOf } from "#ledger/response-programs.ts";
 import { servableOf } from "#ledger/servable.ts";
 import { sessionAttemptsOf } from "#ledger/session-attempts.ts";
 import { sessionControlsOf } from "#ledger/session-control.ts";
 import { asMicros, clockTop, Moment } from "#ledger/sittings.ts";
-import { storedContentOf } from "#ledger/stored-content.ts";
 import { testLawsOf } from "#ledger/test-laws.ts";
-import { walksOf } from "#ledger/walks.ts";
 
 /**
- * The Ledger level the delivery level extends.
+ * The Sessions level the delivery level extends: the ledger's stored relations with its derived
+ * item sessions (`#ledger/item-sessions.ts`).
  */
-export type LedgerLevel = ReturnType<typeof ledgerOf>;
+export type LedgerLevel = ReturnType<typeof itemSessionsOf>;
 
 /**
  * The elements a delivered test holds none of: what this runtime does not deliver, each a construct
@@ -213,18 +213,19 @@ const PieceEnd = named(
 );
 
 /**
- * The delivery level over the ledger.
+ * The delivery level over the ledger, above its derived item sessions (`#ledger/item-sessions.ts`).
  *
- * @param ledger The Ledger level, the installation's composition of qti-pie's levels below this
+ * @param stored The Ledger level, the installation's composition of qti-pie's levels below this
  *   one.
  * @returns The Delivery level.
  */
-export const deliveryOf = (ledger: LedgerLevel) => {
+export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
+  const ledger = itemSessionsOf(stored);
   const {
     Attribute,
+    DeclarationBaseType,
     DeliverableTest,
     ItemMode,
-    ItemSession,
     MaxAttempts,
     MaxTime,
     MemberPlace,
@@ -250,11 +251,14 @@ export const deliveryOf = (ledger: LedgerLevel) => {
   /**
    * The test documents this runtime does not deliver, by their document: one holds an element of
    * {@link undeliveredKinds}, a time limit on a part, section or item ref, a `min-time`, a second
-   * part, a `max-time` past {@link longestMaxTime}, an item ref to an adaptive item or to one with
-   * template processing, an ordering extended by an element of any namespace or none (§5.98.3: its
-   * character data, comments and instructions extend nothing), or a shuffling section that
-   * holds a section or a fixed item ref (§5.98.1, §5.6.3: a fixed one's place, a section's
-   * visibility and keep-together, which the sitting's ranks do not keep).
+   * part, a `max-time` past {@link longestMaxTime}, an item ref to an adaptive item, to one with
+   * template processing, or to one that holds a `qti-upload-interaction` or declares a variable of
+   * base-type `file` (this runtime's page posts no file, and AlphaTest's served tests hold none, so
+   * no file value ever reaches a delivered item's session; authoring still admits them), an
+   * ordering extended by an element of any namespace or none (§5.98.3: its character data, comments
+   * and instructions extend nothing), or a shuffling section that holds a section or a fixed item
+   * ref (§5.98.1, §5.6.3: a fixed one's place, a section's visibility and keep-together, which the
+   * sitting's ranks do not keep).
    */
   /**
    * The elements a delivered test's time limits may stand on, and the tests that allow late
@@ -343,6 +347,26 @@ export const deliveryOf = (ledger: LedgerLevel) => {
         .match(TestRoot, { package: pkg, path })
         .match(TestMember, { document: itemPath, package: pkg, path })
         .match(Node, { kind: "qti-template-processing", package: pkg, path: itemPath })
+        .find({ package: pkg, path });
+    })
+    .rule((r) => {
+      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
+      const { document: itemPath } = v(TestMember, "uploadRef");
+
+      return r
+        .match(TestRoot, { package: pkg, path })
+        .match(TestMember, { document: itemPath, package: pkg, path })
+        .match(Node, { kind: "qti-upload-interaction", package: pkg, path: itemPath })
+        .find({ package: pkg, path });
+    })
+    .rule((r) => {
+      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
+      const { document: itemPath } = v(TestMember, "fileRef");
+
+      return r
+        .match(TestRoot, { package: pkg, path })
+        .match(TestMember, { document: itemPath, package: pkg, path })
+        .match(DeclarationBaseType, { code: "file", package: pkg, path: itemPath })
         .find({ package: pkg, path });
     })
     .rule((r) => {
@@ -545,14 +569,12 @@ export const deliveryOf = (ledger: LedgerLevel) => {
    * candidate's or the end's.
    */
   const testSnapshots = query(ledger).rule((r) => {
-    const { child, package: pkg, path, n, at } = v(ResponseSnapshot, "testSnapshot");
-    const { stage } = v(ItemSession, "snapshotSession");
+    const { child, package: pkg, path, stage, at } = v(ResponseSnapshot, "testSnapshot");
 
     return r
-      .match(ResponseSnapshot, { at, child, n, package: pkg, path })
-      .match(ItemSession, { child, n, package: pkg, path, stage })
+      .match(ResponseSnapshot, { at, child, package: pkg, path, stage })
       .match(TestSession, { child, stage })
-      .find({ at, child, n, package: pkg, path, stage });
+      .find({ at, child, package: pkg, path, stage });
   });
 
   const TestSnapshot = derived("TestSnapshot", testSnapshots);
@@ -566,42 +588,42 @@ export const deliveryOf = (ledger: LedgerLevel) => {
    */
   const sessionSnapshots = query(ledger)
     .rule((r) => {
-      const { child, stage, package: pkg, path, n, at } = v(testSnapshots, "openSnapshot");
+      const { child, stage, package: pkg, path, at } = v(testSnapshots, "openSnapshot");
       const { k, at: began } = v(TestVisit, "openVisit");
 
       return r
-        .match(testSnapshots, { at, child, n, package: pkg, path, stage })
+        .match(testSnapshots, { at, child, package: pkg, path, stage })
         .match(TestVisit, { at: began, child, k, stage })
         .where(
           r.le(began, at),
           r.not(TestSuspension, { child, k, stage }),
           r.not(TestEnd, { child, stage }),
         )
-        .find({ at, began, child, k, n, package: pkg, path, stage });
+        .find({ at, began, child, k, package: pkg, path, stage });
     })
     .rule((r) => {
-      const { child, stage, package: pkg, path, n, at } = v(testSnapshots, "suspendedSnapshot");
+      const { child, stage, package: pkg, path, at } = v(testSnapshots, "suspendedSnapshot");
       const { k, at: began } = v(TestVisit, "suspendedVisit");
       const { at: suspended } = v(TestSuspension, "suspension");
 
       return r
-        .match(testSnapshots, { at, child, n, package: pkg, path, stage })
+        .match(testSnapshots, { at, child, package: pkg, path, stage })
         .match(TestVisit, { at: began, child, k, stage })
         .match(TestSuspension, { at: suspended, child, k, stage })
         .where(r.le(began, at), r.le(at, suspended))
-        .find({ at, began, child, k, n, package: pkg, path, stage });
+        .find({ at, began, child, k, package: pkg, path, stage });
     })
     .rule((r) => {
-      const { child, stage, package: pkg, path, n, at } = v(testSnapshots, "endedSnapshot");
+      const { child, stage, package: pkg, path, at } = v(testSnapshots, "endedSnapshot");
       const { k, at: began } = v(TestVisit, "endedVisit");
       const { at: end } = v(TestEnd, "end");
 
       return r
-        .match(testSnapshots, { at, child, n, package: pkg, path, stage })
+        .match(testSnapshots, { at, child, package: pkg, path, stage })
         .match(TestVisit, { at: began, child, k, stage })
         .match(TestEnd, { at: end, child, k, stage })
         .where(r.le(began, at), r.le(at, end))
-        .find({ at, began, child, k, n, package: pkg, path, stage });
+        .find({ at, began, child, k, package: pkg, path, stage });
     });
 
   const SessionSnapshot = derived("SessionSnapshot", sessionSnapshots);
@@ -1028,13 +1050,13 @@ export const deliveryOf = (ledger: LedgerLevel) => {
   const TimedResponse = derived(
     "TimedResponse",
     query(ledger).rule((r) => {
-      const { child, stage, package: pkg, path, n, at, k, began } = v(sessionSnapshots, "timed");
+      const { child, stage, package: pkg, path, at, k, began } = v(sessionSnapshots, "timed");
       const { remaining } = v(TestBudget, "timedBudget");
       const { package: testPackage, path: test } = v(TestSession, "timedSitting");
 
       return r
-        .match(sessionSnapshots, { at, began, child, k, n, package: pkg, path, stage })
-        .match(SnapshotGiven, { at, child, n, package: pkg, path })
+        .match(sessionSnapshots, { at, began, child, k, package: pkg, path, stage })
+        .match(SnapshotGiven, { at, child, package: pkg, path, stage })
         .match(TestBudget, { child, k, remaining, stage })
         .match(TestSession, { child, package: testPackage, path: test, stage })
         .where(r.not(LateTest, { package: testPackage, path: test }))
@@ -1042,7 +1064,6 @@ export const deliveryOf = (ledger: LedgerLevel) => {
           arrived: Num.sub(Num.sub(Type.base(at), inFlightGraceMicros), Type.base(began)),
           at,
           child,
-          n,
           package: pkg,
           path,
           remaining,
@@ -1195,15 +1216,10 @@ export const deliveryOf = (ledger: LedgerLevel) => {
   const testLaws = testLawsOf(ledger);
 
   /**
-   * The outcomes in force after external scoring, and the kind law (IMPL-ASSERT).
-   */
-  const assertions = assertionViewsOf(ledger);
-
-  /**
    * Each attempt's status and what it waits for, the sittings that are final, and each sitting's
    * run in force.
    */
-  const results = resultRelationsOf(ledger, assertions);
+  const results = resultRelationsOf(ledger);
 
   /**
    * What a recorded application's request is made of, and the laws that bound its answer.
@@ -1216,26 +1232,12 @@ export const deliveryOf = (ledger: LedgerLevel) => {
   const servable = servableOf(ledger);
 
   /**
-   * The program each item's response processing runs, by the item (COMPILE-AT-PUBLISH C2).
-   */
-  const programs = responseProgramsOf(ledger);
-
-  /**
    * The modules a package holds for its portable custom interactions: every one a PCI names is a
    * file of its package ("Module held").
    */
   const modules = moduleHeldOf(ledger);
 
-  /**
-   * The walk of every processing program a package holds, by the document that holds it
-   * (COMPILE-AT-PUBLISH C2, the walk).
-   */
-  const walks = walksOf(ledger);
-
-  /**
-   * The content of a package's documents the grader and admission read, stored at publication.
-   */
-  const content = storedContentOf(ledger);
+  const graded = gradedLawsOf(ledger);
 
   const deliveryRelations = [
     DeliveredTest,
@@ -1252,17 +1254,13 @@ export const deliveryOf = (ledger: LedgerLevel) => {
     PresentTime,
     LastPresence,
     ...testLaws.relations,
-    ...assertions.relations,
     ...servable.relations,
-    ...programs.relations,
     ...modules.relations,
-    ...walks.relations,
-    ...content.relations,
-    ...creditRelationsOf(ledger, assertions),
     ...results.relations,
     ...sessionAttemptsOf(ledger),
     ...sessionControls.relations,
     ...operands.relations,
+    ...graded.relations,
   ] as const;
   const deliveryLaws = [
     named(
@@ -1296,8 +1294,8 @@ export const deliveryOf = (ledger: LedgerLevel) => {
     named(
       "Test snapshot of its session",
       contained(
-        on(TestSnapshot, "child", "stage", "package", "path", "n", "at"),
-        on(SessionSnapshot, "child", "stage", "package", "path", "n", "at"),
+        on(TestSnapshot, "child", "stage", "package", "path", "at"),
+        on(SessionSnapshot, "child", "stage", "package", "path", "at"),
       ),
     ),
     /**
@@ -1311,14 +1309,17 @@ export const deliveryOf = (ledger: LedgerLevel) => {
       ),
     ),
     ...testLaws.laws,
-    ...assertions.laws,
     ...servable.laws,
-    ...programs.laws,
     ...modules.laws,
     ...results.laws,
     ...sessionControls.laws,
     ...operands.laws,
   ] as const;
 
-  return schema.extend([ledger], "Delivery", [...deliveryRelations], [...deliveryLaws]);
+  return schema.extend(
+    [ledger],
+    "Delivery",
+    [...deliveryRelations],
+    [...deliveryLaws, ...graded.laws],
+  );
 };

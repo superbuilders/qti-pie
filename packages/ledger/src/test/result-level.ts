@@ -1,46 +1,29 @@
 /**
- * The composition the result relations' database suite (`#ledger/results.db.test.ts`, its AI-graded
- * essay, its templated item's take, its operators item and its adaptive item's attempts) runs on,
- * and its one login: pantry's QTI levels, the registry of qti-pie's general-purpose operators with
- * one grader version of `rubric-score` and the `ext:criteria` rubric use registered, as an
- * application that grades essays registers its own (metis's alphatest-operators;
- * `#ledger/evaluations.test.ts` composes the same), and the ledger and the delivery level over
- * them: the Delivery relations every application reads, here with a grader in force.
+ * The composition the result relations' database suite (`#ledger/results.db.test.ts`) runs on, and
+ * its one login: pantry's QTI levels, the registry of qti-pie's general-purpose operators with one
+ * grader version of `rubric-score` and the `ext:criteria` rubric use registered, as an application
+ * that grades essays registers its own (metis's alphatest-operators; `#ledger/evaluations.test.ts`
+ * composes the same), and the ledger and the delivery level over them.
  * `grizzle.result.config.ts` installs it in a run's own database on the shared test cluster, and
  * nothing else does.
  *
- * The login publishes a package (pantry's `insertWrite`), writes an attempt's session facts as host
- * rows (`facts`, one insert of each relation it names, its rows the call's), grades the attempt's
- * sitting as the write that records it does (`grade`, P4's `gradeAttemptOf` over the sitting of the
- * session the call names, `sittingOfSessionOf`), records each application's evaluation through the
- * ledger's own evaluator write (`recordEvaluations`, `evaluationProgramsOf`) and a person's value
- * through its own person's-value write (`evaluate`, `personValueOf`'s `recordValue` over the call's
- * `scorer`), each grading and settling the attempt's sitting in its own transaction; begins every
- * item stage's session as an application's decision does (`begin`: its item session and seed, the
- * session the call names, and `takeValuesOf` over it, in one stratum, so what template processing
- * set and the record it begins with are the machine's), reading both what the take
- * stored and the machine's own run of it (`templateProcessingOf` over `takeArgumentsOf`); takes a
+ * The login publishes a package with its compile's verdicts (`#ledger/publication.ts`); takes a
  * test's sitting through the test runtime's own take (`takeSitting`, and `takeGuarded` under the
- * guard an application states in its `taken`), writes an attempt of a member
- * as host rows (`sittingFacts`), then enters, presents in, saves in, answers in, beacons in (on the
- * database's clock), pauses (a beacon, then a suspension, in one
- * transaction), suspends and ends it through the test runtime's own programs (`sittingProgramsOf`),
- * writes a presence window as host rows, each over the sitting the call names, a timed entry with
- * the first budget the call gives, as an application's level writes it from its applied limit, and
- * an end followed by the finish (`finishTest`, `finishTestOf` sequenced after `endTest`, as every
- * application ends a sitting); and reads the Delivery relations the suite holds to its table, the
- * tests it delivers, each attempt's completion status and outcomes as its response processing wrote
- * them, each attempt's string values, its candidate sessions' budgets, each item session's control
- * and state as every application reads them (`sessionControlOf`), each sitting's item sessions at
- * their latest attempts as a review reads them (`attemptRowsOf`), and its presence windows,
- * present time and last beacons, one child's at a time.
+ * guard an application states in its `taken`); enters, presents in, saves in and suspends it
+ * through the test runtime's own programs (`sittingProgramsOf`); answers and submits it graded in
+ * TypeScript, each a clocked read (`answerInputs`, `submitInputs`) and one graded write
+ * (`answerGraded`, `submitGraded`); records an evaluator's replies, feedbacks and declines with the
+ * completion of what they answer (`evaluationInputs`, the stored reads a pending grade was computed
+ * from, and `evaluationGraded`), each of which `#ledger/test/graded-calls.ts` composes around the
+ * pure grade; and reads the Delivery relations the suite holds to its table, one child's at a
+ * time. Its presence role beacons and pauses on the database's clock and writes a presence window
+ * as host rows ({@link presenceWorkload}).
  *
  * @module
  */
 import {
   ChangeSet,
   clocked,
-  Fn,
   login,
   pg,
   query,
@@ -53,24 +36,17 @@ import {
 } from "@bjornpagen/grizzle";
 import type { Login } from "@bjornpagen/grizzle";
 import { EntryPath, PackageName } from "@qti-pie/pantry/qti/limits.ts";
-import { authorWrites, insertWrite } from "@qti-pie/pantry/qti/logins.ts";
+import { authorWrites } from "@qti-pie/pantry/qti/logins.ts";
 import { QtiLom } from "@qti-pie/pantry/qti/lom.ts";
 import { deliveryOf } from "#ledger/delivery.ts";
+import { evaluationWrites } from "#ledger/evaluation-programs.ts";
+import { answerInputsOf, evaluationInputsOf, submitInputsOf } from "#ledger/grading/reads.ts";
 import {
-  evaluationProgramsOf,
-  evaluationWrites,
-  personValueOf,
-  personValueWrites,
-} from "#ledger/evaluation-programs.ts";
-import { finishTestOf } from "#ledger/finish.ts";
-import {
-  gradeAttemptOf,
-  gradeAttemptWrites,
-  takeArgumentsOf,
-  takeValuesOf,
-  takeValuesWrites,
-} from "#ledger/grade.ts";
-import { templateProcessingOf } from "#ledger/grading.ts";
+  answerGradedOf,
+  evaluationGradedOf,
+  gradeWrites,
+  submitGradedOf,
+} from "#ledger/grading/writes.ts";
 import { LearnerId, SittingKey } from "#ledger/keys.ts";
 import { ledgerOf, sessionWrites } from "#ledger/ledger.ts";
 import { microsKey, Moment, readingKey } from "#ledger/sittings.ts";
@@ -79,10 +55,10 @@ import { registryOf } from "#ledger/registry/levels.ts";
 import { customOperators } from "#ledger/registry/operators.ts";
 import { sessionControlOf } from "#ledger/session-control.ts";
 import { presenceWrites, sittingProgramsOf, sittingWrites } from "#ledger/sitting-programs.ts";
+import { publicationWrites, publishWriteOf } from "#ledger/publication.ts";
 import { attemptRowsOf } from "#ledger/attempt-rows.ts";
 import { savedRowsOf } from "#ledger/saved-rows.ts";
-import { sittingHeading, sittingOfSessionOf, takenHeading } from "#ledger/sitting-queries.ts";
-import { settleWrites } from "#ledger/test-run-writes.ts";
+import { sittingHeading, takenHeading } from "#ledger/sitting-queries.ts";
 import { itemRowsOf } from "#ledger/served-reads.ts";
 
 /**
@@ -128,17 +104,12 @@ const {
   ApplicationMaximum,
   ApplicationOperands,
   AttemptCredit,
-  AwaitingHumanEvaluation,
   DeliveredTest,
-  HumanOperatorValue,
   ItemDuration,
   ItemSession,
   ItemSessionStatus,
-  ItemSessionValue,
-  ItemSessionValueSingle,
   LastPresence,
   MemberPlace,
-  OutcomeInForceSingle,
   Package,
   PendingApplication,
   Presence,
@@ -146,11 +117,10 @@ const {
   ProcessedAttempt,
   ResponseSnapshot,
   RubricGrader,
-  SessionSeed,
   SittingFinal,
   SnapshotMultiple,
   SnapshotSingle,
-  StartVariable,
+  SubmittedSave,
   TestBudget,
   TestOutcomeSingle,
   TestPresented,
@@ -160,47 +130,27 @@ const {
 } = ResultLevel.relations;
 
 /**
- * The session facts a case writes as host rows, one insert of each relation it names, with no row
- * of its own, its rows the call's: an attempt with its response, every instant the insert's own;
- * and, for history, the grading an import carries with it, the attempt's `ProcessedAttempt` and its
- * outcomes, in the same write. A fact that names a stored instant (an evaluation of the attempt, a
- * person's value) is no host row (grizzle's insert stamps every instant it is given none of), so
- * each is written by its own program below. An item session is no fact of it: a session begins by
- * {@link begin} or a sitting's take, so the machine writes its start ("Start of every session").
- */
-const facts = ChangeSet.empty(ResultLevel).insertAll({
-  ProcessedAttempt: [],
-  ResponseSnapshot: [],
-  SnapshotMultiple: [],
-  SnapshotSingle: [],
-});
-
-/**
  * The suite's role: every relation to read, and each family it writes by the mode the ledger
- * exports it in (pantry's `authorWrites` and the ledger's `*Writes`): a package's relations, an
- * item session's, the evaluations and a person's value, the take's values, grading's, what settling
- * a sitting writes, and what the test runtime's programs write of a sitting. The presence window is
- * {@link PresenceRunner}'s.
+ * exports it in (pantry's `authorWrites` and the ledger's `*Writes`): a package's relations with
+ * its verdicts, an item session's, the evaluations and a person's value, the take's values,
+ * grading's, what settling a sitting writes, and what the test runtime's programs write of a
+ * sitting. The presence window is {@link PresenceRunner}'s.
  */
 const Suite = role(ResultLevel, "result_runner", wholeEntriesOf(ResultLevel), {
   insert: [
     ...authorWrites.insert,
+    ...publicationWrites.insert,
     ...sessionWrites.insert,
     ...evaluationWrites.insert,
-    ...personValueWrites.insert,
-    ...takeValuesWrites.insert,
-    ...gradeAttemptWrites.insert,
-    ...settleWrites.insert,
+    ...gradeWrites.insert,
     ...sittingWrites.insert,
   ],
   write: [
     ...authorWrites.write,
+    ...publicationWrites.write,
     ...sessionWrites.write,
     ...evaluationWrites.write,
-    ...personValueWrites.write,
-    ...takeValuesWrites.write,
-    ...gradeAttemptWrites.write,
-    ...settleWrites.write,
+    ...gradeWrites.write,
     ...sittingWrites.write,
   ],
 });
@@ -232,14 +182,6 @@ const namedSitting = query(ResultLevel).rule((r) =>
 );
 
 /**
- * An attempt of a sitting's member as host rows: its snapshot, of kind `attempt`, every instant the
- * insert's own.
- */
-const sittingFacts = ChangeSet.empty(ResultLevel).insertAll({
-  ResponseSnapshot: [],
-});
-
-/**
  * A timed sitting's first budget, `remaining`, beside its start: what an application's level
  * writes from its applied limit (edullm's `firstBudget`), here the call's.
  */
@@ -264,51 +206,6 @@ const firstBudget = ChangeSet.empty(ResultLevel).insert(
         stage,
       });
   }),
-);
-
-/**
- * The sitting of the session a call names (`child`, `package`, `path`, `n`), the one every write
- * over a session binds `sittings` to.
- */
-const sessionSitting = sittingOfSessionOf(ResultLevel);
-
-/**
- * The item stage's session a call names, by its key, its stage and the seed its processing draws
- * under, as an application's decision makes one: what {@link begin} writes and takes.
- */
-const namedSession = query(ResultLevel).rule((r) =>
-  r.find({
-    child: r.param("child", LearnerId),
-    package: r.param("package", ItemSession.fields.package),
-    path: r.param("path", ItemSession.fields.path),
-    seed: r.param("seed", SessionSeed.fields.seed),
-    stage: r.param("stage", ItemSession.fields.stage),
-  }),
-);
-
-/**
- * An item stage's session, begun as an application's decision begins one (edullm's decideStage),
- * in one stratum: its item session and the seed its processing draws under ({@link namedSession}),
- * the control its stage states as host rows, and its take (`takeValuesOf`) over the same session,
- * so what its template processing set and the record it begins with are the machine's, as "Start
- * of every session" and "Item stage control" hold.
- */
-const begin = ChangeSet.union(
-  ChangeSet.empty(ResultLevel)
-    .insert(
-      ItemSession,
-      query(ResultLevel).rule((r) =>
-        r.find({
-          child: r.param("child", LearnerId),
-          package: r.param("package", ItemSession.fields.package),
-          path: r.param("path", ItemSession.fields.path),
-          stage: r.param("stage", ItemSession.fields.stage),
-        }),
-      ),
-    )
-    .insert(SessionSeed, namedSession)
-    .insertAll({ StageControl: [] }),
-  takeValuesOf(ResultLevel).bind({ takenSessions: namedSession }),
 );
 
 /**
@@ -349,211 +246,39 @@ const guardedTaken = query(ResultLevel).rule((r) => {
 });
 
 /**
- * The machine's own run of the template processing of the call's `sittings` (`sittingHeading`),
- * over takeArgumentsOf's readers bound to them as the take binds them, the registry's tables
- * unbound as the take passes them: what the take's stored values are held to
- * (`templateProcessingOf`, its seed the session's `SessionSeed`, its label `templateLabel` of the
- * item's identifier, no given value).
- */
-const takeArguments = takeArgumentsOf(ResultLevel);
-
-/**
- * The item sessions of the call's `sittings`, each with the seed its processing draws under, as the
- * take stored them: what the machine's own run of their template processing is given, as the take
- * gave its run the sessions it wrote.
- */
-const storedSessions = query(ResultLevel).rule((r) => {
-  const sittings = r.relation("sittings", sittingHeading);
-  const { child, stage } = v(sittings, "storedSitting");
-  const { package: pkg, path, seed } = v(SessionSeed, "storedSeed");
-
-  return r
-    .match(sittings, { child, stage })
-    .match(SessionSeed, { child, package: pkg, path, seed, stage })
-    .find({ child, package: pkg, path, seed, stage });
-});
-
-/**
- * The run's values once it ends, by holder, each single at its place a cell, keyed to the call's
- * sitting by its run key (child and stage, with package and path): the template variable's drawn
- * value among them.
- */
-const takeRunValuesOf = query(ResultLevel).rule((r) => {
-  const sittings = r.relation("sittings", sittingHeading);
-  const sitting = { takenSessions: storedSessions.bind({ sittings }) };
-  const run = Fn.row(templateProcessingOf, {
-    area_coords: takeArguments.area_coords.bind(sitting),
-    area_entries: takeArguments.area_entries.bind(sitting),
-    area_mappings: takeArguments.area_mappings.bind(sitting),
-    declaration_attributes: takeArguments.declaration_attributes.bind(sitting),
-    declaration_texts: takeArguments.declaration_texts.bind(sitting),
-    declarations: takeArguments.declarations.bind(sitting),
-    declared_values: takeArguments.declared_values.bind(sitting),
-    fields: takeArguments.fields.bind(sitting),
-    interpolation_entries: takeArguments.interpolation_entries.bind(sitting),
-    kinds: takeArguments.kinds.bind(sitting),
-    lookups: takeArguments.lookups.bind(sitting),
-    map_entries: takeArguments.map_entries.bind(sitting),
-    mappings: takeArguments.mappings.bind(sitting),
-    match_entries: takeArguments.match_entries.bind(sitting),
-    multiples: takeArguments.multiples.bind(sitting),
-    ordereds: takeArguments.ordereds.bind(sitting),
-    programs: takeArguments.programs.bind(sitting),
-    replies: takeArguments.replies.bind(sitting),
-    runs: takeArguments.runs.bind(sitting),
-    singles: takeArguments.singles.bind(sitting),
-    table_bindings: takeArguments.table_bindings,
-    table_entries: takeArguments.table_entries,
-    table_values: takeArguments.table_values,
-    vars: takeArguments.vars.bind(sitting),
-    walk_areas: takeArguments.walk_areas.bind(sitting),
-    walk_categories: takeArguments.walk_categories.bind(sitting),
-    walk_coords: takeArguments.walk_coords.bind(sitting),
-    walk_customs: takeArguments.walk_customs.bind(sitting),
-    walk_equals: takeArguments.walk_equals.bind(sitting),
-    walk_filters: takeArguments.walk_filters.bind(sitting),
-    walk_floats: takeArguments.walk_floats.bind(sitting),
-    walk_idents: takeArguments.walk_idents.bind(sitting),
-    walk_integers: takeArguments.walk_integers.bind(sitting),
-    walk_literals: takeArguments.walk_literals.bind(sitting),
-    walk_names: takeArguments.walk_names.bind(sitting),
-    walk_patterns: takeArguments.walk_patterns.bind(sitting),
-    walk_refs: takeArguments.walk_refs.bind(sitting),
-    walk_rounds: takeArguments.walk_rounds.bind(sitting),
-    walk_texts: takeArguments.walk_texts.bind(sitting),
-  });
-  const { child, stage } = v(sittings, "runSitting");
-  const { holds, identifier, package: pkg, path, place, value } = v(run.values, "runValue");
-
-  return r
-    .match(sittings, { child, stage })
-    .match(run.values, { child, holds, identifier, package: pkg, path, place, stage, value })
-    .find({ holds, identifier, path, place, value });
-});
-
-/**
- * What the take stored of the child's sessions: each value's header, by the rule that set it.
- */
-const takenHeadersOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, stage, kind, variable } = v(ItemSessionValue, "takenHeader");
-
-  return r
-    .match(ItemSessionValue, {
-      child: r.param("child", LearnerId),
-      kind,
-      package: pkg,
-      path,
-      stage,
-      variable,
-    })
-    .find({ kind, path, variable });
-});
-
-/**
- * Its singles, each a cell.
- */
-const takenSinglesOf = query(ResultLevel).rule((r) => {
-  const {
-    package: pkg,
-    path,
-    stage,
-    kind,
-    variable,
-    value,
-  } = v(ItemSessionValueSingle, "takenSingle");
-
-  return r
-    .match(ItemSessionValueSingle, {
-      child: r.param("child", LearnerId),
-      kind,
-      package: pkg,
-      path,
-      stage,
-      value,
-      variable,
-    })
-    .find({ kind, path, value, variable });
-});
-
-/**
- * The ledger's evaluator write, `recordEvaluations` { replies, feedbacks, declines }, each grading
- * and settling the sitting its rows name in the strata after it, and its read-back of what still
- * waits for a person, which the suite's workload puts over its role as every application does.
- */
-const evaluations = evaluationProgramsOf(ResultLevel);
-
-/**
- * The suite's scorer: the call's `scorer`, whom the suite's role admits, as an application binds
- * the scorers it admits.
- */
-const suiteScorer = query(ResultLevel).rule((r) =>
-  r.find({ scorer: r.param("scorer", HumanOperatorValue.fields.scorer) }),
-);
-
-/**
- * A person's value of a rubric group while it waits for one (`AwaitingHumanEvaluation`), through
- * the ledger's own person's-value write (`personValueOf`'s `recordValue`), as every application
- * records one, over the suite's scorer: then the grading and settling of its attempt's sitting in
- * the same transaction. A group that does not wait finds no row, records nothing and answers
- * `unchanged`. It reads back what of the attempt still waits after it.
- */
-const evaluate = personValueOf(ResultLevel).recordValue.bind({ scorers: suiteScorer });
-
-/**
  * The child's attempts, each with its status and its item session's stage.
  */
 const statusesOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, stage, status } = v(ItemSessionStatus, "status");
+  const { package: pkg, path, at, stage, status } = v(ItemSessionStatus, "status");
 
   return r
     .match(ItemSessionStatus, {
       at,
       child: r.param("child", LearnerId),
-      n,
       package: pkg,
       path,
       stage,
       status,
     })
-    .find({ at, n, package: pkg, path, stage, status });
+    .find({ at, package: pkg, path, stage, status });
 });
 
 /**
  * The child's recorded applications that wait for their evaluation.
  */
 const applicationsOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, operator, stage } = v(PendingApplication, "application");
+  const { package: pkg, path, at, operator, stage } = v(PendingApplication, "application");
 
   return r
     .match(PendingApplication, {
       at,
       child: r.param("child", LearnerId),
-      n,
       operator,
       package: pkg,
       path,
       stage,
     })
-    .find({ at, n, operator, package: pkg, path, stage });
-});
-
-/**
- * The child's rubric groups that wait for a person's value.
- */
-const awaitingOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, rubric, stage } = v(AwaitingHumanEvaluation, "group");
-
-  return r
-    .match(AwaitingHumanEvaluation, {
-      at,
-      child: r.param("child", LearnerId),
-      n,
-      package: pkg,
-      path,
-      rubric,
-      stage,
-    })
-    .find({ at, n, package: pkg, path, rubric, stage });
+    .find({ at, operator, package: pkg, path, stage });
 });
 
 /**
@@ -564,7 +289,6 @@ const operandsOf = query(ResultLevel).rule((r) => {
   const {
     package: pkg,
     path,
-    n,
     at,
     operator,
     identifier,
@@ -580,7 +304,6 @@ const operandsOf = query(ResultLevel).rule((r) => {
       child: r.param("child", LearnerId),
       grader: version,
       identifier,
-      n,
       operator,
       package: pkg,
       path,
@@ -592,7 +315,6 @@ const operandsOf = query(ResultLevel).rule((r) => {
       at,
       grader: version,
       identifier,
-      n,
       operator,
       package: pkg,
       path,
@@ -614,7 +336,7 @@ const gradersOf = query(ResultLevel).rule((r) => {
     .match(RubricGrader, {
       block,
       grader: version,
-      package: r.param("package", ItemSession.fields.package),
+      package: r.param("package", PackageName),
       path,
       rubric,
       use,
@@ -626,19 +348,19 @@ const gradersOf = query(ResultLevel).rule((r) => {
  * The child's recorded applications' maxima.
  */
 const maximaOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, operator, maximum } = v(ApplicationMaximum, "maximum");
+  const { package: pkg, path, stage, at, operator, maximum } = v(ApplicationMaximum, "maximum");
 
   return r
     .match(ApplicationMaximum, {
       at,
       child: r.param("child", LearnerId),
       maximum,
-      n,
       operator,
       package: pkg,
       path,
+      stage,
     })
-    .find({ at, maximum, n, operator, package: pkg, path });
+    .find({ at, maximum, operator, package: pkg, path, stage });
 });
 
 /**
@@ -658,25 +380,6 @@ const drawsOf = query(ResultLevel).rule((r) => {
 });
 
 /**
- * The child's single outcomes in force, each a cell.
- */
-const inForceSinglesOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, variable, value } = v(OutcomeInForceSingle, "inForce");
-
-  return r
-    .match(OutcomeInForceSingle, {
-      at,
-      child: r.param("child", LearnerId),
-      n,
-      package: pkg,
-      path,
-      value,
-      variable,
-    })
-    .find({ at, n, package: pkg, path, value, variable });
-});
-
-/**
  * The credit of the attempts of the item session a call names (`child`, `package`, `path`, `n`),
  * the session it graded.
  */
@@ -690,9 +393,9 @@ const creditsOf = query(ResultLevel).rule((r) => {
       earned,
       kind,
       maximum,
-      n: r.param("n", ItemSession.fields.n),
-      package: r.param("package", ItemSession.fields.package),
-      path: r.param("path", ItemSession.fields.path),
+      package: r.param("package", ResponseSnapshot.fields.package),
+      path: r.param("path", ResponseSnapshot.fields.path),
+      stage: r.param("stage", ResponseSnapshot.fields.stage),
     })
     .find({ at, earned, kind, maximum });
 });
@@ -701,37 +404,37 @@ const creditsOf = query(ResultLevel).rule((r) => {
  * The child's processed attempts, each with the completion status its response processing left.
  */
 const completionsOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, completionStatus } = v(ProcessedAttempt, "processed");
+  const { package: pkg, path, stage, at, completionStatus } = v(ProcessedAttempt, "processed");
 
   return r
     .match(ProcessedAttempt, {
       at,
       child: r.param("child", LearnerId),
       completionStatus,
-      n,
       package: pkg,
       path,
+      stage,
     })
-    .find({ at, completionStatus, n, package: pkg, path });
+    .find({ at, completionStatus, package: pkg, path, stage });
 });
 
 /**
  * The child's snapshots' single values, each a cell, as they hold them.
  */
 const snapshotSinglesOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, variable, value } = v(SnapshotSingle, "single");
+  const { package: pkg, path, stage, at, variable, value } = v(SnapshotSingle, "single");
 
   return r
     .match(SnapshotSingle, {
       at,
       child: r.param("child", LearnerId),
-      n,
       package: pkg,
       path,
+      stage,
       value,
       variable,
     })
-    .find({ at, n, package: pkg, path, value, variable });
+    .find({ at, package: pkg, path, stage, value, variable });
 });
 
 /**
@@ -739,20 +442,20 @@ const snapshotSinglesOf = query(ResultLevel).rule((r) => {
  * snapshots hold them.
  */
 const snapshotMultiplesOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, variable, value, count } = v(SnapshotMultiple, "bag");
+  const { package: pkg, path, stage, at, variable, value, count } = v(SnapshotMultiple, "bag");
 
   return r
     .match(SnapshotMultiple, {
       at,
       child: r.param("child", LearnerId),
       count,
-      n,
       package: pkg,
       path,
+      stage,
       value,
       variable,
     })
-    .find({ at, count, n, package: pkg, path, value, variable });
+    .find({ at, count, package: pkg, path, stage, value, variable });
 });
 
 /**
@@ -774,21 +477,40 @@ const testOutcomeSinglesOf = query(ResultLevel).rule((r) => {
 });
 
 /**
+ * The save each of the child's attempts submitted (`SubmittedSave`), by the attempt and the save's
+ * instant: an end's attempt names the save its values are, and copies none of them.
+ */
+const submittedSavesOf = query(ResultLevel).rule((r) => {
+  const { package: pkg, path, stage, at, saved } = v(SubmittedSave, "submitted");
+
+  return r
+    .match(SubmittedSave, {
+      at,
+      child: r.param("child", LearnerId),
+      package: pkg,
+      path,
+      saved,
+      stage,
+    })
+    .find({ at, package: pkg, path, saved, stage });
+});
+
+/**
  * The child's attempts, each by its item session and its instant.
  */
 const attemptsOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at } = v(ResponseSnapshot, "attempt");
+  const { package: pkg, path, stage, at } = v(ResponseSnapshot, "attempt");
 
   return r
     .match(ResponseSnapshot, {
       at,
       child: r.param("child", LearnerId),
       kind: "attempt",
-      n,
       package: pkg,
       path,
+      stage,
     })
-    .find({ at, n, package: pkg, path });
+    .find({ at, package: pkg, path, stage });
 });
 
 /**
@@ -862,11 +584,11 @@ const budgetsOf = query(ResultLevel).rule((r) => {
  */
 const sessionsOf = query(ResultLevel)
   .rule((r) => {
-    const { package: pkg, path, n, stage } = v(ItemSession, "served");
+    const { package: pkg, path, stage } = v(ItemSession, "served");
 
     return r
-      .match(ItemSession, { child: r.param("child", LearnerId), n, package: pkg, path, stage })
-      .find({ child: r.param("child", LearnerId), n, package: pkg, path, stage });
+      .match(ItemSession, { child: r.param("child", LearnerId), package: pkg, path, stage })
+      .find({ child: r.param("child", LearnerId), package: pkg, path, stage });
   })
   .attach("control", sessionControlOf(ResultLevel), "array");
 
@@ -892,24 +614,6 @@ const savesOf = query(ResultLevel)
 const reviewOf = query(ResultLevel)
   .rule((r) => r.find({ child: r.param("child", LearnerId), stage: r.param("stage", SittingKey) }))
   .attach("attempts", attemptRowsOf(ResultLevel).sitting, "array");
-
-/**
- * The child's item sessions' start records (`StartVariable`), each variable by its session's
- * sitting and item.
- */
-const startsOf = query(ResultLevel).rule((r) => {
-  const { stage, path, variable } = v(StartVariable, "start");
-
-  return r
-    .match(StartVariable, {
-      child: r.param("child", LearnerId),
-      package: r.param("package", StartVariable.fields.package),
-      path,
-      stage,
-      variable,
-    })
-    .find({ path, stage, variable });
-});
 
 /**
  * The entry at the member a call names (`namedEntries`, its `item`), and the entry where its
@@ -986,9 +690,14 @@ const beaconTest = clocked(
 );
 
 /**
- * The end of the sitting the call names.
+ * A sitting's submit read, served clocked: the sitting the call names as its grade reads it.
  */
-const endTest = sittingPrograms.endTest.bind({ sittings: namedSitting });
+const submitInputs = clocked(submitInputsOf(ResultLevel), { readAt: "micros" });
+
+/**
+ * A sitting's submit write: its end, graded, over the sitting the call names.
+ */
+const submitGraded = submitGradedOf(ResultLevel).bind({ sittings: namedSitting });
 
 /**
  * An entry at the member the call names.
@@ -999,13 +708,6 @@ const enterTest = namedEntry.bind({ sittings: namedSitting });
  * A timed entry, with the first budget the call gives.
  */
 const enterTimedTest = ChangeSet.union(namedEntry, firstBudget).bind({ sittings: namedSitting });
-
-/**
- * The end followed by the finish, as every application ends a sitting.
- */
-const finishTest = ChangeSet.sequence(sittingPrograms.endTest, finishTestOf(ResultLevel)).bind({
-  sittings: namedSitting,
-});
 
 /**
  * A pause: a beacon, then a suspension, in one transaction, on the database's clock.
@@ -1052,27 +754,24 @@ export const presenceWorkload = workload(PresenceRunner, { beaconTest, pauseTest
 export const ResultSuite = login(ResultLevel, "result_suite", [Suite, PresenceRunner], {
   workload: [
     workload(Suite, {
-      answerTestItem: sittingPrograms.answerTestItem.bind({ sittings: namedSitting }),
+      answerGraded: answerGradedOf(ResultLevel).bind({ sittings: namedSitting }),
+      answerInputs: clocked(answerInputsOf(ResultLevel), {
+        readAt: "micros",
+      }),
       applicationsOf,
       attemptsOf,
-      awaitingOf,
-      begin,
       budgetsOf,
       completionsOf,
       creditsOf,
       deliveredTestsOf,
       drawsOf,
       durationsOf,
-      endTest,
       enterTest,
       enterTimedTest,
-      evaluate,
-      facts,
+      evaluationGraded: evaluationGradedOf(ResultLevel).bind({ sittings: namedSitting }),
+      evaluationInputs: evaluationInputsOf(ResultLevel),
       finalsOf,
-      finishTest,
-      grade: gradeAttemptOf(ResultLevel).bind({ sittings: sessionSitting }),
       gradersOf,
-      inForceSinglesOf,
       lastPresencesOf,
       maximaOf,
       operandsOf,
@@ -1080,25 +779,22 @@ export const ResultSuite = login(ResultLevel, "result_suite", [Suite, PresenceRu
       presentItem,
       presentTimesOf,
       presentationsOf,
-      publish: ChangeSet.union(insertWrite, ChangeSet.empty(ResultLevel)),
-      recordEvaluations: ChangeSet.over(Suite, evaluations.recordEvaluations),
+      publish: publishWriteOf(ResultLevel),
       resumeTest: resumedEntry.bind({ sittings: namedSitting }),
       reviewOf,
       saveTestItem,
       savesOf,
       servedItemOf,
       sessionsOf,
-      sittingFacts,
       snapshotMultiplesOf,
       snapshotSinglesOf,
-      startsOf,
       statusesOf,
+      submitGraded,
+      submitInputs,
+      submittedSavesOf,
       suspendTest,
       takeGuarded: sittingPrograms.take.bind({ taken: guardedTaken }),
-      takeRunValuesOf,
       takeSitting,
-      takenHeadersOf,
-      takenSinglesOf,
       testOutcomeSinglesOf,
       windowsOf,
     }),
@@ -1109,7 +805,7 @@ export const ResultSuite = login(ResultLevel, "result_suite", [Suite, PresenceRu
 /**
  * The programs of the suite's runner its families over a moved clock call
  * (`#ledger/test/result-clock.ts`): a sitting's take, its entries, suspension, saves, presentation
- * and end, written as host rows where the family writes them, and the reads that hold their time;
+ * and its submit, graded (its clocked read and its write), and the reads that hold their time;
  * the beacon and the pause are the presence role's ({@link presenceWorkload}). A workload of no
  * login's: `#ledger/test/result-clock.ts` compiles the login with it and the presence workload in
  * the place of the login's own, so the file `grizzle generate` writes for the login is untouched
@@ -1119,16 +815,16 @@ export const clockedWorkload = workload(Suite, {
   attemptsOf,
   budgetsOf,
   durationsOf,
-  endTest,
   enterTest,
   enterTimedTest,
-  finishTest,
   lastPresencesOf,
   presentItem,
   presentTimesOf,
   saveTestItem,
-  sittingFacts,
   snapshotSinglesOf,
+  submitGraded,
+  submitInputs,
+  submittedSavesOf,
   suspendTest,
   takeSitting,
   windowsOf,

@@ -22,8 +22,9 @@ import { writeIn } from "#plate/interactions/text-entry.ts";
 import { textOfXhtml } from "#plate/interactions/xhtml-text.ts";
 import { message, messageText } from "#plate/messages.ts";
 import type { Locale } from "#plate/messages.ts";
-import { format, isNullResponse, isRecordValue } from "#plate/model/values.ts";
-import type { ResponseValue, Single } from "#plate/model/values.ts";
+import { writeValue } from "@qti-pie/processing/value.ts";
+import type { Value, Writable } from "@qti-pie/processing/value.ts";
+import { singlesIn, writable } from "#plate/model/values.ts";
 import type { Paired } from "#plate/payload.ts";
 import { ExtendedText } from "#plate/ui/extended-text/extended-text.tsx";
 import { RichAnswer } from "#plate/ui/extended-text/rich-answer.tsx";
@@ -138,7 +139,7 @@ export const island = (
  */
 interface BoxMark {
   readonly mark: Exclude<AnswerMark, "missed"> | undefined;
-  readonly missed: Option.Option<Single>;
+  readonly missed: Option.Option<Writable>;
 }
 
 /**
@@ -151,7 +152,7 @@ const none: BoxMark = { mark: undefined, missed: Option.none() };
  * right answers written after the last box, which no box stands for.
  */
 interface BoxMarks {
-  readonly after: readonly Single[];
+  readonly after: readonly Writable[];
   readonly boxes: readonly BoxMark[];
 }
 
@@ -169,7 +170,7 @@ interface BoxMarks {
  * @returns The marks.
  */
 const marksOf = (
-  shown: ResponseValue | undefined,
+  shown: Value | undefined,
   marking: Marking,
   count: number,
   cardinality: ExtendedTextInteraction["cardinality"],
@@ -178,11 +179,10 @@ const marksOf = (
     return { after: [], boxes: Array.from({ length: count }, () => none) };
   }
 
-  const given =
-    shown === undefined || isNullResponse(shown) || isRecordValue(shown) ? [] : shown.values;
+  const given = shown === undefined ? [] : singlesIn(shown);
 
   if (cardinality === "multiple") {
-    const marks = bagMarks(given, marking, (values) => values, format);
+    const marks = bagMarks(given, marking, (values) => values, writeValue);
 
     return {
       after: marks.missed,
@@ -193,15 +193,15 @@ const marksOf = (
     };
   }
 
-  const missed = (place: number): Option.Option<Single> =>
+  const missed = (place: number): Option.Option<Writable> =>
     Arr.findFirst(partsMarked(marking, "missed"), (part) => part.place === place).pipe(
-      Option.map((part) => part.value),
+      Option.flatMap((part) => Arr.head(writable(part.value))),
     );
 
   return {
     after: partsMarked(marking, "missed")
       .filter((part) => part.place >= count)
-      .map((part) => part.value),
+      .flatMap((part) => writable(part.value)),
     boxes: Array.from({ length: count }, (_, index): BoxMark => {
       if (given[index] === undefined) {
         return { mark: undefined, missed: missed(index) };
@@ -223,7 +223,7 @@ const marksOf = (
  * @param key Its key among its siblings.
  * @returns The `plate-extended-text-answer` part, `data-mark="missed"`.
  */
-const answerPart = (single: Single, base: number, locale: Locale, key: string): ReactNode => (
+const answerPart = (single: Writable, base: number, locale: Locale, key: string): ReactNode => (
   <p key={key} data-mark="missed" data-slot="plate-extended-text-answer">
     {message(locale, "markMissedAnswer", { answer: writeIn(single, base) })}
   </p>

@@ -24,6 +24,13 @@
  * @module
  */
 import { Option } from "effect";
+import type {
+  ContainerCardinality,
+  Null,
+  RecordValue,
+  Single,
+  Value,
+} from "@qti-pie/processing/value.ts";
 import type { ContentNode, ItemNodesHeld } from "#plate/content/modules.ts";
 import type { SourceDocument, SourceElement } from "#plate/document/source.ts";
 import type { ContainerKind, ModuleKind } from "#plate/interactions/contract.ts";
@@ -56,15 +63,9 @@ import {
 } from "#plate/model/declarations.ts";
 import type { IntegerOrRef } from "#plate/model/integer-ref.ts";
 import type { ModuleModel } from "#plate/model/interactions.ts";
-import type { ModelledBaseType, RecordValue, Single, Value } from "#plate/model/values.ts";
+import type { DeliveredBaseType } from "#plate/model/values.ts";
 import type { AdmittedDocument } from "#plate/validate/verdict.ts";
-import type {
-  AreaGeometry,
-  BaseType,
-  Cardinality,
-  ExternalScoring,
-  OutcomeView,
-} from "#plate/vocabulary.ts";
+import type { AreaGeometry, Cardinality, ExternalScoring, OutcomeView } from "#plate/vocabulary.ts";
 
 /**
  * A feature the item holds and plate does not render, where it is, and how it is shown: a
@@ -89,7 +90,7 @@ export interface UnsupportedFeature {
  */
 export interface MapEntry {
   readonly caseSensitive: boolean;
-  readonly key: Single;
+  readonly key: Null | Single;
   readonly value: number;
 }
 
@@ -148,8 +149,8 @@ export interface ResponseDeclaration {
    * type.
    */
   readonly areaMapping: Option.Option<AreaMapping>;
-  readonly baseType: ModelledBaseType;
-  readonly cardinality: Value["cardinality"];
+  readonly baseType: DeliveredBaseType;
+  readonly cardinality: "single" | ContainerCardinality;
   /**
    * The `qti-correct-response`, when the declaration has one.
    */
@@ -174,7 +175,7 @@ export interface MatchTableEntry {
    * `target-value`, a value of the outcome's base type (reading 8), read as written for `string`
    * and collapsed for every other base type (reading 7).
    */
-  readonly targetValue: Single;
+  readonly targetValue: Null | Single;
 }
 
 /**
@@ -185,7 +186,7 @@ interface MatchTable {
    * `default-value`, a value of the outcome's base type, read as written for `string` and
    * collapsed for every other base type (reading 7), when the table has one.
    */
-  readonly defaultValue: Option.Option<Single>;
+  readonly defaultValue: Option.Option<Null | Single>;
   readonly entries: readonly MatchTableEntry[];
   readonly kind: "match";
 }
@@ -208,7 +209,7 @@ export interface InterpolationTableEntry {
    * `target-value`, a value of the outcome's base type, read as written for `string` and
    * collapsed for every other base type (reading 7).
    */
-  readonly targetValue: Single;
+  readonly targetValue: Null | Single;
 }
 
 /**
@@ -219,7 +220,7 @@ interface InterpolationTable {
    * `default-value`, a value of the outcome's base type, read as written for `string` and
    * collapsed for every other base type (reading 7), when the table has one.
    */
-  readonly defaultValue: Option.Option<Single>;
+  readonly defaultValue: Option.Option<Null | Single>;
   readonly entries: readonly InterpolationTableEntry[];
   readonly kind: "interpolation";
 }
@@ -238,8 +239,8 @@ export type LookupTable = InterpolationTable | MatchTable;
  * filled in, so an absent `normal-minimum` is none, not 0. Nothing renders them.
  */
 export interface OutcomeDeclaration {
-  readonly baseType: ModelledBaseType;
-  readonly cardinality: Value["cardinality"];
+  readonly baseType: DeliveredBaseType;
+  readonly cardinality: "single" | ContainerCardinality;
   /**
    * The `qti-default-value`, when the declaration has one.
    */
@@ -302,8 +303,8 @@ export type OutcomeReporting = Pick<
  * information model's TemplateDeclaration, section 5.151).
  */
 export interface TemplateDeclaration {
-  readonly baseType: ModelledBaseType;
-  readonly cardinality: Value["cardinality"];
+  readonly baseType: DeliveredBaseType;
+  readonly cardinality: "single" | ContainerCardinality;
   /**
    * The `qti-default-value`, when the declaration has one.
    */
@@ -328,8 +329,8 @@ export interface TemplateDeclaration {
  * session, as no host supplies the value of a declared context variable.
  */
 export interface ContextDeclaration {
-  readonly baseType: ModelledBaseType;
-  readonly cardinality: Value["cardinality"];
+  readonly baseType: DeliveredBaseType;
+  readonly cardinality: "single" | ContainerCardinality;
   /**
    * The `qti-default-value`, when the declaration has one.
    */
@@ -709,8 +710,8 @@ export type Nodes<L extends Level = ModelLevel> = readonly BodyNode<L>[];
  * declaration has none.
  */
 export interface RecordDeclaration {
-  readonly correct: Option.Option<RecordValue>;
-  readonly defaultValue: Option.Option<RecordValue>;
+  readonly correct: Option.Option<Null | RecordValue>;
+  readonly defaultValue: Option.Option<Null | RecordValue>;
   readonly identifier: string;
 }
 
@@ -718,7 +719,7 @@ export interface RecordDeclaration {
  * The identifier, and the base type and cardinality as written, of an {@link UnheldDeclaration}.
  */
 interface UnheldType {
-  readonly baseType: Option.Option<BaseType>;
+  readonly baseType: Option.Option<DeliveredBaseType>;
   readonly cardinality: Cardinality;
   readonly identifier: string;
 }

@@ -19,7 +19,7 @@ import type { ReactNode } from "react";
 import { message } from "#plate/messages.ts";
 import type { Locale } from "#plate/messages.ts";
 import type { DataRoot } from "#plate/ui/attributes.ts";
-import type { Single } from "#plate/model/values.ts";
+import type { Writable } from "@qti-pie/processing/value.ts";
 import { matchedWhole, valuesMarked } from "#plate/ui/item/interactions/marks.ts";
 import type { AnswerMark, Marking } from "#plate/ui/item/interactions/marks.ts";
 import { markPart } from "#plate/ui/item/interactions/words.tsx";
@@ -60,7 +60,7 @@ export type ControlMark<A = string> =
 export const controlMarkOf = <A,>(
   marking: Marking,
   shows: boolean,
-  answerOf: (missed: readonly Single[]) => Option.Option<A>,
+  answerOf: (missed: readonly Writable[]) => Option.Option<A>,
 ): ControlMark<A> => {
   if (marking.kind !== "marked") {
     return { kind: "unmarked" };

@@ -30,21 +30,23 @@ import type { Typed } from "#plate/held.ts";
 import { compileLanguage, languageOf, matches, prefixesOf } from "#plate/model/regex.ts";
 import type { Language, Matcher } from "#plate/model/regex.ts";
 import {
-  format,
-  isXmlText,
   nullOf,
-  nullRecord,
-  parseLexical,
-  trimXmlSpace,
-} from "#plate/model/values.ts";
+  readValue,
+  recordOf,
+  single,
+  textValue,
+  writeValue,
+} from "@qti-pie/processing/value.ts";
 import type {
-  Declared,
-  RecordDeclared,
+  Null,
   RecordField,
   RecordValue,
-  ResponseValue,
   Single,
-} from "#plate/model/values.ts";
+  Value,
+  Writable,
+} from "@qti-pie/processing/value.ts";
+import { fromSingles, isXmlText, trimXmlSpace } from "#plate/model/values.ts";
+import type { Declared, RecordDeclared } from "#plate/model/values.ts";
 
 /**
  * How a box's text is read as an answer.
@@ -206,6 +208,21 @@ const readInteger = (text: string, base: number): Option.Option<bigint> => {
 const notANumber = (): UnreadReason => "number";
 
 /**
+ * Read a number's lexical form as the value model reads one.
+ *
+ * @param baseType `integer` or `float`.
+ * @param lexical The number's lexical form.
+ * @returns The single, or none when the text is no value of the base type.
+ */
+const numberOf = (baseType: "float" | "integer", lexical: string): Option.Option<Writable> => {
+  const read = readValue(baseType, lexical);
+
+  return read.kind === "read" && read.value.kind === "single" && read.value.base !== "file"
+    ? Option.some(read.value)
+    : Option.none();
+};
+
+/**
  * Read one box's text as a value of its base type.
  *
  * Text holding a character XML cannot carry is unread first, whatever the base type, since the
@@ -225,7 +242,7 @@ const notANumber = (): UnreadReason => "number";
 export const readTyped = (
   text: string,
   reading: TypedReading,
-): Result.Result<Option.Option<Single>, UnreadReason> => {
+): Result.Result<Option.Option<Writable>, UnreadReason> => {
   if (!isXmlText(text)) {
     return Result.fail("character");
   }
@@ -238,7 +255,9 @@ export const readTyped = (
   const lexical = typed.value;
   const { baseType } = reading;
   if (baseType === "string") {
-    return Result.succeedSome({ baseType, value: lexical.replaceAll(/\r\n?/gu, "\n") });
+    const value = textValue(baseType, lexical.replaceAll(/\r\n?/gu, "\n"));
+
+    return Result.succeed(value.kind === "null" ? Option.none() : Option.some(value));
   }
 
   const decimal =
@@ -247,9 +266,9 @@ export const readTyped = (
       : Option.some(lexical);
 
   return Result.fromOption(decimal, notANumber).pipe(
-    Result.flatMap((number) => Result.mapError(parseLexical(baseType, number), notANumber)),
+    Result.flatMap((number) => Result.fromOption(numberOf(baseType, number), notANumber)),
     Result.filterOrFail(
-      (single) => single.baseType !== "float" || Number.isFinite(single.value),
+      (number) => number.base !== "float" || Number.isFinite(number.value),
       notANumber,
     ),
     Result.map(Option.some),
@@ -257,7 +276,7 @@ export const readTyped = (
 };
 
 /**
- * A number in a record's text: xs:double's lexical form, as `parseLexical` reads a float, without
+ * A number in a record's text: xs:double's lexical form, as `readValue` reads a float, without
  * `INF`, `-INF` and `NaN`. An optional sign, the digits before the point, the point and the digits
  * after it when written, and `e` or `E` with the exponent when written; {@link numberFields} also
  * asks for at least one digit before or after the point. Each run of digits ends at a character the
@@ -274,18 +293,18 @@ const nonZeroDigit = /[1-9]/u;
 /**
  * Construct an integer field of a record.
  *
- * @param identifier The field's identifier.
+ * @param name The field's name.
  * @param value The field's value.
  * @returns The field.
  */
-const integerField = (identifier: string, value: bigint): RecordField => ({
-  identifier,
-  value: { baseType: "integer", value },
+const integerField = (name: string, value: bigint): RecordField => ({
+  name,
+  value: single("integer", value),
 });
 
 /**
  * Give the fields a record's text gives when it is a number: `floatValue`, `integerValue`,
- * `leftDigits`, `rightDigits`, `ndp`, `nsf` and `exponent`, in that order.
+ * `leftDigits`, `rightDigits`, `ndp`, `nsf` and `exponent`.
  *
  * The text is trimmed of XML whitespace only, so a no-break space keeps it from being a number.
  * `floatValue` is the value model's reading of a float, so past the largest double it is an
@@ -316,14 +335,12 @@ const numberFields = (text: string): readonly RecordField[] => {
   const first = digits.search(nonZeroDigit);
   const significant = first === -1 ? Math.max(fraction.length, 1) : digits.length - first;
   const isInteger = Option.isNone(written) && fraction === "" && whole !== "";
-  const integer = isInteger
-    ? Result.getSuccess(parseLexical("integer", sign + whole))
-    : Option.none<Single>();
-  const float = Result.getSuccess(parseLexical("float", trimmed));
+  const integer = isInteger ? numberOf("integer", sign + whole) : Option.none<Writable>();
+  const float = numberOf("float", trimmed);
 
   return [
-    ...Option.toArray(float.pipe(Option.map((value) => ({ identifier: "floatValue", value })))),
-    ...Option.toArray(integer.pipe(Option.map((value) => ({ identifier: "integerValue", value })))),
+    ...Option.toArray(float.pipe(Option.map((value) => ({ name: "floatValue", value })))),
+    ...Option.toArray(integer.pipe(Option.map((value) => ({ name: "integerValue", value })))),
     integerField("leftDigits", BigInt(whole.length)),
     integerField("rightDigits", BigInt(fraction.length)),
     integerField("ndp", BigInt(fraction.length) - Option.getOrElse(exponent, () => 0n)),
@@ -352,40 +369,41 @@ const numberFields = (text: string): readonly RecordField[] => {
  *
  * @param text The box's text, as typed.
  * @param blankIsEmpty Whether text of XML white space alone is no answer too.
- * @returns The record, the NULL record (no field) for no answer, or `character`.
+ * @returns The record, the NULL record for no answer, or `character`.
  */
 export const readRecord = (
   text: string,
   blankIsEmpty: boolean,
-): Result.Result<RecordValue, UnreadReason> =>
+): Result.Result<Null | RecordValue, UnreadReason> =>
   readTyped(text, { base: 10, baseType: "string", blankIsEmpty }).pipe(
-    Result.map((stringValue): RecordValue => ({
-      cardinality: "record",
-      fields: Option.match(stringValue, {
-        onNone: () => [],
-        onSome: (value) => [{ identifier: "stringValue", value }, ...numberFields(text)],
-      }),
-    })),
+    Result.map((stringValue) =>
+      recordOf(
+        Option.match(stringValue, {
+          onNone: () => [],
+          onSome: (value) => [{ name: "stringValue", value }, ...numberFields(text)],
+        }),
+      ),
+    ),
   );
 
 /**
  * Write a value back into a box's text: an integer's digits in the interaction's `base`, any other
  * single in its lexical form, which {@link readTyped} reads back to the same value.
  *
- * @param single The value, a `string`, an `integer` or a `float`.
+ * @param value The value, a `string`, an `integer` or a `float`.
  * @param base The number base an integer is written in, from 2 to 36; base 10 when it is no whole
  *   number from 2 to 36, a base no typed integer is read in.
  * @returns The text a box shows for it.
  */
 export const typedText = (
-  single: Extract<Single, { readonly baseType: TypedReading["baseType"] }>,
+  value: Extract<Single, { readonly base: TypedReading["baseType"] }>,
   base: number,
 ): string => {
-  if (single.baseType === "integer") {
-    return single.value.toString(Number.isInteger(base) && base >= 2 && base <= 36 ? base : 10);
+  if (value.base === "integer") {
+    return value.value.toString(Number.isInteger(base) && base >= 2 && base <= 36 ? base : 10);
   }
 
-  return format(single);
+  return writeValue(value);
 };
 
 /**
@@ -549,7 +567,7 @@ export const typedResponseOf = (
   declared: TypedDeclared,
   reading: TypedReading,
   written: Written,
-): readonly [typed: Typed, value: ResponseValue] => {
+): readonly [typed: Typed, value: Value] => {
   const answers = texts
     .filter((text) => Option.isSome(typedLexical(text, reading)))
     .map(written.write);
@@ -557,20 +575,19 @@ export const typedResponseOf = (
     const [text = ""] = answers;
 
     return Result.match(readRecord(text, reading.blankIsEmpty), {
-      onFailure: () => [{ texts, unread: true }, nullRecord],
+      onFailure: () => [{ texts, unread: true }, nullOf({ cardinality: "record" })],
       onSuccess: (value) => [{ texts, unread: false }, value],
     });
   }
 
   return Result.match(Result.all(answers.map((text) => readTyped(text, reading))), {
-    onFailure: () => [{ texts, unread: true }, nullOf(declared.baseType, declared.cardinality)],
+    onFailure: () => [
+      { texts, unread: true },
+      nullOf({ base: declared.baseType, cardinality: declared.cardinality }),
+    ],
     onSuccess: (singles) => [
       { texts, unread: false },
-      {
-        baseType: declared.baseType,
-        cardinality: declared.cardinality,
-        values: Array.getSomes(singles),
-      },
+      fromSingles(declared.baseType, declared.cardinality, Array.getSomes(singles)),
     ],
   });
 };
