@@ -226,7 +226,6 @@ const constructed: ReadonlySet<LawName> = new Set(
  * The encoding label of a hand-built tree, spelled as crust's reader reports it, so the tree is one
  * a read gives back.
  */
-// oxlint-disable-next-line unicorn/text-encoding-identifier-case -- crust's reader reports the label as `UTF-8`.
 const builtCharset = "UTF-8";
 
 /**
