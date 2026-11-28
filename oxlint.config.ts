@@ -460,7 +460,7 @@ const restrictions: ReadonlyArray<Restriction> = [
   ),
   importsOn(
     [
-      "packages/plate/src/alpha/emit-pci-modules.ts",
+      "packages/plate/src/alpha/generate-pci-modules.ts",
       ...pathsOf("packages/plate/src/alpha/**/*.test.{ts,tsx}"),
     ],
     nothing,
