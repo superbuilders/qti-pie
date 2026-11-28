@@ -1,3 +1,4 @@
+import { regex } from "arkregex";
 import type { Fragments } from "#tools/gen/grade/fragments.ts";
 import {
   arrows,
@@ -65,7 +66,7 @@ const kept = (rule: string): boolean =>
  * @returns The rule over the values in force.
  */
 const inForce = (rule: string): string => {
-  const types = [...rule.matchAll(/fields\.SnapshotSingle(?<type>[A-Z]\w*)/gu)].map(
+  const types = [...rule.matchAll(regex("fields\\.SnapshotSingle(?<type>[A-Z]\\w*)", "gu"))].map(
     (match) => match.groups?.["type"] ?? "",
   );
   if (types.length === 0) {
@@ -117,7 +118,7 @@ const valuesInForceText = (views: string): string => {
     "query(delivery)",
   );
   must(
-    !/\bledger\b/u.test(written.replaceAll(/\/\*\*[\s\S]*?\*\//gu, "")),
+    !regex("\\bledger\\b", "u").test(written.replaceAll(regex("/\\*\\*[\\s\\S]*?\\*/", "gu"), "")),
     "no other read of the level",
   );
 
@@ -205,7 +206,7 @@ export const membersStage = (src: string, fragment: Fragments, views: string): s
   must(doc !== -1, "gradeArgumentsOf's doc comment");
 
   const withViews = `${src.slice(0, doc)}${valuesInForceText(views)}\n${src.slice(doc)}`;
-  const out = `${withViews.replace(/\n+$/u, "")}\n${walkedTest(fragment("members/test-tree-and-member-values"))}${readers.join("")}\n  return { ${ret} } as const;\n};\n`;
+  const out = `${withViews.replace(regex("\n+$", "u"), "")}\n${walkedTest(fragment("members/test-tree-and-member-values"))}${readers.join("")}\n  return { ${ret} } as const;\n};\n`;
   const [single, multiple] = GRADING_IMPORT;
   must(count(out, single) === 1, "the grading module's one import");
 

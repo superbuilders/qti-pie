@@ -5,6 +5,8 @@
  * every SQL function has one. The oracle is the language's reading of the template, not the
  * generator's escaping.
  */
+import { regex } from "arkregex";
+
 /**
  * A PascalCase row type's SQL name.
  *
@@ -12,7 +14,7 @@
  * @returns Its snake_case spelling.
  */
 const snake = (pascal: string): string =>
-  pascal.replaceAll(/(?<!^)(?<upper>[A-Z])/gu, "_$<upper>").toLowerCase();
+  pascal.replaceAll(regex("(?<!^)(?<upper>[A-Z])", "gu"), "_$<upper>").toLowerCase();
 
 /**
  * A camelCase function's SQL name.
@@ -21,7 +23,7 @@ const snake = (pascal: string): string =>
  * @returns Its snake_case spelling.
  */
 const camelToSnake = (camel: string): string =>
-  camel.replaceAll(/(?<upper>[A-Z])/gu, "_$<upper>").toLowerCase();
+  camel.replaceAll(regex("(?<upper>[A-Z])", "gu"), "_$<upper>").toLowerCase();
 
 /**
  * The single-character escapes of a template, ECMA-262's SingleEscapeCharacter.
@@ -102,7 +104,10 @@ export const uncookedBodies = (module: string, bodies: ReadonlyMap<string, strin
   const generated = new Map(
     [
       ...module.matchAll(
-        /export const (?<name>\w+) = fn\("\w+", \{[\s\S]*?\n\s*body: fn\.body`(?<source>(?:[^`\\]|\\[\s\S])*)`/gu,
+        regex(
+          'export const (?<name>\\w+) = fn\\("\\w+", \\{[\\s\\S]*?\n\\s*body: fn\\.body`(?<source>(?:[^`\\\\]|\\\\[\\s\\S])*)`',
+          "gu",
+        ),
       ),
     ].map(
       (m) => [camelToSnake(m.groups?.["name"] ?? ""), cooked(m.groups?.["source"] ?? "")] as const,

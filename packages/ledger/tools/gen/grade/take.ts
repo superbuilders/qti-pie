@@ -1,3 +1,4 @@
+import { regex } from "arkregex";
 import type { BaseTypeName } from "#tools/gen/grade/base.ts";
 import {
   CARDINALITIES,
@@ -140,7 +141,7 @@ const takeArguments = (fragment: Fragments): string => {
     [
       ...valueRules(head),
       ...(head === "integers" ? [fragment("base/num-attempts")] : []),
-      ...(head === "texts" ? [STATUS.replace(/^\n+/u, "")] : []),
+      ...(head === "texts" ? [STATUS.replace(regex("^\n+", "u"), "")] : []),
     ].join("\n"),
   ]);
   const out = [
@@ -203,8 +204,10 @@ const setMember = (
     "const out = runOf(session)",
     "const out = run",
   );
-  const taken =
-    /const attempt = gradableOf\(session\)\.bind\(bySession\(session\)\)\n(?<tabs>\t+)const \{ child, package: pkg, path, n, stage, at \} = v\(attempt, "attempt"\)/gu;
+  const taken = regex.as(
+    'const attempt = gradableOf\\(session\\)\\.bind\\(bySession\\(session\\)\\)\n(?<tabs>\t+)const \\{ child, package: pkg, path, n, stage, at \\} = v\\(attempt, "attempt"\\)',
+    "gu",
+  );
   must(keyed.match(taken)?.length === 1, `one attempt key in ${keyed.slice(0, 300)}`);
 
   const vk = one ? `kind: ${kinds[0]}, ` : "kind, ";
@@ -240,7 +243,7 @@ const setMember = (
   m = replaceAll(
     replaceAll(
       replaceAll(
-        m.replaceAll(/\n\t*\n/gu, "\n"),
+        m.replaceAll(regex("\n\t*\n", "gu"), "\n"),
         "find({ child, package: pkg, path, n, at, variable:",
         `find({ child, stage, package: pkg, path, kind: SessionValueKind.handle("${kind}"), variable:`,
       ),
@@ -463,8 +466,10 @@ const emptyName = (name: string): string =>
  * @returns The start's.
  */
 const startOf = (member: string): string => {
-  const attempt =
-    /const attempt = gradableOf\(session\)\.bind\(bySession\(session\)\)\n(?<tabs>\t+)const \{ child, package: pkg, path, n, stage, at \} = v\(attempt, "attempt"\)/gu;
+  const attempt = regex.as(
+    'const attempt = gradableOf\\(session\\)\\.bind\\(bySession\\(session\\)\\)\n(?<tabs>\t+)const \\{ child, package: pkg, path, n, stage, at \\} = v\\(attempt, "attempt"\\)',
+    "gu",
+  );
   must(member.match(attempt)?.length === 1, `one attempt key in ${member.slice(0, 300)}`);
 
   let m = member.replaceAll(
@@ -517,11 +522,11 @@ const startWrite = (binds: readonly string[]) => {
   );
   const readers = startReaders();
   const own = new Set(
-    readers.binds.map((bind) => /^\t\t(?<arg>\w+):/u.exec(bind)?.groups?.["arg"] ?? ""),
+    readers.binds.map((bind) => regex("^\t\t(?<arg>\\w+):", "u").exec(bind)?.groups.arg ?? ""),
   );
   const startBinds = [
     ...binds.filter((bind) => {
-      const arg = /^\t\t(?<arg>\w+):/u.exec(bind)?.groups?.["arg"] ?? "";
+      const arg = regex("^\t\t(?<arg>\\w+):", "u").exec(bind)?.groups.arg ?? "";
 
       return !programArguments.has(arg) && !own.has(arg);
     }),
@@ -785,7 +790,7 @@ const SCALARS_IMPORT = 'import { QtiInteger } from "#ledger/scalars.ts";\n';
 export const takeStage = (stage: string, fragment: Fragments): string => {
   must(!stage.includes("export const takeArgumentsOf = "), "take stage: already generated");
 
-  const src = `${stage.replace(/\n+$/u, "")}\n${hoist(takeArguments(fragment))}${takeValues(fragment)}${takeTables()}`;
+  const src = `${stage.replace(regex("\n+$", "u"), "")}\n${hoist(takeArguments(fragment))}${takeValues(fragment)}${takeTables()}`;
   must(count(src, GRADING_IMPORT_END) === 1, "the grading module's one import");
   must(count(src, SCALARS_IMPORT) === 1, "the scalars module's one import");
 
