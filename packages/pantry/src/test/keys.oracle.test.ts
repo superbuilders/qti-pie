@@ -1313,20 +1313,22 @@ it("writes every text the cases draw at its place's bound within it and one char
   for (const script of scripts) {
     for (const site of sites) {
       const bound = siteBounds[site];
-      if (bound !== undefined) {
-        const [within = 1, past = 1] = countsAt(site, script);
-
-        assert.isAtMost(
-          utf8Length(textOf("a", { count: within, script })),
-          bound,
-          `${site} in ${script}: within its declared bound (#pantry/qti/limits.ts)`,
-        );
-        assert.isAbove(
-          utf8Length(textOf("a", { count: past, script })),
-          bound,
-          `${site} in ${script}: past its declared bound (#pantry/qti/limits.ts)`,
-        );
+      if (bound === undefined) {
+        continue;
       }
+
+      const [within = 1, past = 1] = countsAt(site, script);
+
+      assert.isAtMost(
+        utf8Length(textOf("a", { count: within, script })),
+        bound,
+        `${site} in ${script}: within its declared bound (#pantry/qti/limits.ts)`,
+      );
+      assert.isAbove(
+        utf8Length(textOf("a", { count: past, script })),
+        bound,
+        `${site} in ${script}: past its declared bound (#pantry/qti/limits.ts)`,
+      );
     }
 
     for (const bytes of longBytes) {
