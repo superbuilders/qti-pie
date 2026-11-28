@@ -45,13 +45,13 @@
  *   never clamped.
  *
  * And a templated item's take (`begin`, `takeValuesOf`), held to its own table
- * ({@link takeExpectedOf}): a fresh child's session of the item under each of a set of seeds, taken
- * as every take takes one, records exactly what template processing set (QTI 3.0.1 §2.2.1; ASI
- * `qti-set-template-value`, `qti-set-correct-response`, `qti-set-default-value`), each value by the
- * rule that set it, and nothing declared: T at the machine's own run of the session's template
- * processing (`templateProcessingOf` over `takeArgumentsOf`, as the take ran it), RESPONSE's
- * correct response T, RESPONSE's default T where T is past 5, and FEEDBACK's default NULL where T
- * is even, a header with no value row.
+ * ({@link takeExpectedOf}): a fresh child's session of the item under seeds drawn from the whole
+ * domain of a session's seed, taken as every take takes one, records exactly what template
+ * processing set (QTI 3.0.1 §2.2.1; ASI `qti-set-template-value`, `qti-set-correct-response`,
+ * `qti-set-default-value`), each value by the rule that set it, and nothing declared: T at the
+ * machine's own run of the session's template processing (`templateProcessingOf` over
+ * `takeArgumentsOf`, as the take ran it), RESPONSE's correct response T, RESPONSE's default T where
+ * T is past 5, and FEEDBACK's default NULL where T is even, a header with no value row.
  *
  * And an item session's attempts, each graded as the write that records it grades it, held to a
  * table of QTI 3.0.1's outcome rule ({@link drawExpectedOf}; info §2.2.2.3): "For Adaptive Items
@@ -77,21 +77,22 @@
  * browser's reading of when it was given says, a reading a day ahead of the stamp included, which
  * no law holds to it (`BrowserReading`). Every program reads back its sitting's standing,
  * which the table holds after each move. And the latest save admitted is what the end submits: a
- * save superseding an in-time one 1.5 s past the deadline is submitted, and one 11 s past it is
- * refused, so the in-time one is ({@link supersedeExpectedOf}). And a candidate session is charged
+ * save superseding an in-time one before the deadline or up to the in-flight grace past it, its
+ * last microsecond included, is submitted, and one past it is refused, so the in-time one is
+ * ({@link supersedeExpectedOf}). And a candidate session is charged
  * up to its last sign of presence (its start, a beacon, a presentation, a response), never a closed
  * tab's time: a pause, which carries a beacon, to the pause, a session suspended after a closed tab
  * to its last beacon, even across its deadline, and one whose last sign is past its deadline is
  * refused its suspension ({@link presenceExpectedOf}).
  *
  * And a sitting's presence windows (`beaconTest`, served on the database's clock), held to their
- * table ({@link windowExpected}): a beacon within 3 s of the sitting's latest window grows it, one
- * past the grace opens a window of its own, a window overlapping another is refused by Presence's
- * key and one from its end admitted, half-open, and a question visit is credited from the first
- * beacon to the last, cut at a suspension and never charged a closed tab's tail (`PresentTime`,
- * `LastPresence`). And any run of up to twelve beacons, in order or not, across a UTC midnight or
- * not, leaves the windows, the visit's present time by day and the last beacon a serial reference
- * gives ({@link windowsOfReadings}, {@link creditByDayOf}).
+ * table ({@link windowExpectedOf}): a beacon within 3 s of the sitting's latest window grows it,
+ * one past the grace opens a window of its own, a window overlapping another is refused by
+ * Presence's key and one from its end admitted, half-open, and a question visit is credited from
+ * the first beacon to the last, cut at a suspension and never charged a closed tab's tail
+ * (`PresentTime`, `LastPresence`). And any run of up to twelve beacons, in order or not, across a
+ * UTC midnight or not, leaves the windows, the visit's present time by day and the last beacon a
+ * serial reference gives ({@link windowsOfReadings}, {@link creditByDayOf}).
  *
  * Each family whose verdict turns on time (the responses, the supersedes, the presences, the
  * windows and the beacon runs) runs over a moved clock (`#ledger/test/result-clock.ts`): its case
@@ -101,21 +102,22 @@
  * application runs.
  *
  * And a test's item-session controls (`presentItem`, `saveTestItem`, `answerTestItem`, and
- * `finishTest`, the end with its finish), held to their table ({@link controlsExpectedOf}):
- * validate-responses and max-attempts 0 are delivered on an individual part's item ref alone ("only
- * applicable when the item is in a qti-test-part with individual submission mode", Table 7.19.7),
- * never on a simultaneous part's ref or a part's own control; a validated member refuses its
- * candidate's invalid answer, and nothing else is held to it (no other member's answer, no save, no
- * presentation, not the end, §2.2.4); an unlimited member takes an attempt after each (Table
- * 7.19.1); and the end submits, unvalidated, every presented member whose attempt is in progress,
- * and none never presented (Tables 7.19.6, 5.115).
+ * `finishTest`, the end with its finish), held to their rule ({@link controlsExpectedOf}) over
+ * each member's own run of moves, the runs interleaved: validate-responses and max-attempts 0 are
+ * delivered on an individual part's item ref alone ("only applicable when the item is in a
+ * qti-test-part with individual submission mode", Table 7.19.7), never on a simultaneous part's ref
+ * or a part's own control; a validated member refuses its candidate's invalid answer, and nothing
+ * else is held to it (no other member's answer, no save, no presentation, not the end, §2.2.4); an
+ * unlimited member takes an attempt after each (Table 7.19.1); and the end submits, unvalidated,
+ * every presented member whose attempt is in progress, and none never presented (Tables 7.19.6,
+ * 5.115).
  *
  * And a simultaneous part's shown members (`presentItem`, `saveTestItem`, `finishTest`), held to
- * their table ({@link shownExpectedOf}): a save of a member never presented is refused by "Shown
- * before saved" and stores nothing (§2.2.1, §2.3), the end submits every presented member from its
- * latest save or at its defaults and none never presented, and an attempt of a human-scored essay
- * waits for its score (`pendingExternalScoring`, Results Reporting Table 2.7.7), so its sitting is
- * final only where the essay was never presented.
+ * their rule ({@link shownExpectedOf}) over every run of up to three moves: a save of a member
+ * never presented is refused by "Shown before saved" and stores nothing (§2.2.1, §2.3), the end
+ * submits every presented member from its latest save or at its defaults and none never presented,
+ * and an attempt of a human-scored essay waits for its score (`pendingExternalScoring`, Results
+ * Reporting Table 2.7.7), so its sitting is final only where the essay was never presented.
  *
  * And a shuffling section's sittings (`takeSitting`, `startFirstTest`, `resumeLastTest`,
  * `presentItem`, `suspendTest`),
@@ -132,24 +134,26 @@
  * delivers.
  *
  * And a sitting's entries (`startTest` and `resumeTest` at a named member, `startFirstTest` at its
- * first, `resumeLastTest` where its candidate left it, `suspendTest`, `saveTestItem`), held to
- * their table ({@link entryExpectedOf}): an entry presents the member it names, the last presented
- * or else the first for a resumed one, any in a nonlinear part, and in a linear part only one whose
- * every member before it was presented ("Linear in order"), and in an individual one the one the
- * candidate is on at a resumption ("In turn", moving on submitting only there); a name of no member
- * enters nothing; and a save of the member entered at is accepted.
+ * first, `resumeLastTest` where its candidate left it, `suspendTest`, `saveTestItem`), every walk
+ * of up to three entries of each entry test held to their rule ({@link entryExpectedOf}): an entry
+ * presents the member it names, the last presented or else the first for a resumed one, any in a
+ * nonlinear part, and in a linear part only one whose every member before it was presented
+ * ("Linear in order"), and in an individual one the one the candidate is on at a resumption ("In
+ * turn", moving on submitting only there); a name of no member enters nothing; and a save of the
+ * member entered at is accepted.
  */
 import { Sha256 } from "@bjornpagen/grizzle";
 import { factsDecoder } from "@bjornpagen/grizzle/compile";
 import { compareCodePoints } from "@bjornpagen/grizzle-text/text";
 import type { BrokenLaws } from "@bjornpagen/grizzle";
 import { Db } from "@bjornpagen/grizzle/runtime";
-import { drawn as drawnBy, exhaust, explore } from "@bjornpagen/testing/explore";
+import { aimed, drawn as drawnBy, exhaust, explore } from "@bjornpagen/testing/explore";
 import { required, requiredInSpace } from "@bjornpagen/testing/features";
 import type { Gen } from "@bjornpagen/testing/gen";
 import {
   array,
   boolean,
+  bytes,
   constant,
   element,
   int,
@@ -157,6 +161,7 @@ import {
   oneOf,
   option,
   shuffled,
+  weighted,
 } from "@bjornpagen/testing/gen";
 import { notesOnly } from "@bjornpagen/testing/sense";
 import { completeShrink } from "@bjornpagen/testing/shrink";
@@ -332,33 +337,36 @@ const SHUFFLED_MARKUP_TEST = "shuffled-markup.xml";
 const HUMAN = "items/human.xml";
 
 /**
- * The bounded items ({@link boundedXml}), each the document of the item ref of its own identifier
- * in the outcome bounds test: SCORE's declared bounds and BONUS's maximum where it declares
- * one.
+ * The item ref of an outcome bounds case's member at its place, and its bounded item's own
+ * identifier ({@link boundedXml}).
+ *
+ * @param at - The member's place in its test.
  */
-const BOUNDED_A = "items/bounded-a.xml";
-
-const BOUNDED_B = "items/bounded-b.xml";
-
-const BOUNDED_A_REF = "bounded-a";
-
-const BOUNDED_B_REF = "bounded-b";
+const boundedRefOf = (at: number) => `bounded-${String(at)}`;
 
 /**
- * The bounded items' SCORE bounds, {@link BOUNDED_A_REF}'s BONUS maximum (its item declares one,
- * {@link BOUNDED_B_REF}'s none), and the weight W {@link BOUNDED_A_REF}'s item ref states.
+ * The document of an outcome bounds case's member at its place, in the case's own package.
+ *
+ * @param at - The member's place in its test.
  */
-const A_SCORE = { maximum: 2, minimum: 0 } as const;
-
-const B_SCORE = { maximum: 3, minimum: -1 } as const;
-
-const A_BONUS_MAXIMUM = 5;
-
-const A_WEIGHT = 2;
+const boundedPathOf = (at: number) => `items/${boundedRefOf(at)}.xml`;
 
 /**
- * The outcome bounds test ({@link outcomeBoundsTestXml}): its outcome processing reads its
- * members' declared bounds through qti-outcome-maximum and qti-outcome-minimum.
+ * One member of an outcome bounds case's test: its bounded item's SCORE `normal-minimum` and
+ * `normal-maximum`, its BONUS `normal-maximum` where the item declares one, and the weight W its
+ * item ref states, where it states one.
+ */
+type BoundedMember = Readonly<{
+  minimum: number;
+  maximum: number;
+  bonusMaximum: Option.Option<number>;
+  weight: Option.Option<number>;
+}>;
+
+/**
+ * The outcome bounds test's document in each outcome bounds case's package
+ * ({@link outcomeBoundsTestXmlOf}): its outcome processing reads its members' declared bounds
+ * through qti-outcome-maximum and qti-outcome-minimum.
  */
 const OUTCOME_BOUNDS_TEST = "outcome-bounds.xml";
 
@@ -549,6 +557,16 @@ const patternsLocatedXml = `<?xml version="1.0" encoding="UTF-8"?>
 const drawPoints = ["c1", "c2", "c3", "c4"] as const;
 
 /**
+ * The choice the checklist offers that the model lacks.
+ */
+const drawOutside = "d1";
+
+/**
+ * Every choice the checklist offers, in its order: the model's points, then the one it lacks.
+ */
+const drawChoices = [...drawPoints, drawOutside] as const;
+
+/**
  * The draw item's MAXSCORE default.
  */
 const drawMaximum = 1;
@@ -574,9 +592,9 @@ const variableOf = (identifier: string) => `<qti-variable identifier="${identifi
  * The draw item: DRAWN, an end-attempt button the child presses once the drawing is on paper, and
  * RESPONSE, the checklist of the model's points (and one point the model lacks). Response
  * processing reveals the model (FEEDBACK gains `model`, HINT goes NULL, `incomplete`) until it is
- * revealed; once it is, SCORE is 1 iff every point is ticked, HINT_NULL says whether HINT is NULL,
- * and the item is `completed`. HINT's default is `start`, so a run that started HINT at its default
- * would see it non-NULL.
+ * revealed; once it is, SCORE is 1 iff RESPONSE matches its correct response, every point of the
+ * model and no other, HINT_NULL says whether HINT is NULL, and the item is `completed`. HINT's
+ * default is `start`, so a run that started HINT at its default would see it non-NULL.
  *
  * @param adaptive - Whether the item is adaptive.
  * @returns Its document.
@@ -585,7 +603,7 @@ const drawXmlOf = (adaptive: boolean) => {
   const score = `<qti-response-condition><qti-response-if><qti-match>${variableOf("RESPONSE")}<qti-correct identifier="RESPONSE"/></qti-match>${setOutcome("SCORE", baseValue("float", "1"))}</qti-response-if><qti-response-else>${setOutcome("SCORE", baseValue("float", "0"))}</qti-response-else></qti-response-condition>`;
   const revealed = `<qti-member>${baseValue("identifier", "model")}${variableOf("FEEDBACK")}</qti-member>${score}${setOutcome("HINT_NULL", `<qti-is-null>${variableOf("HINT")}</qti-is-null>`)}${setOutcome("completionStatus", baseValue("identifier", "completed"))}`;
   const reveal = `${setOutcome("FEEDBACK", `<qti-multiple>${variableOf("FEEDBACK")}${baseValue("identifier", "model")}</qti-multiple>`)}${setOutcome("HINT", "<qti-null/>")}${setOutcome("completionStatus", baseValue("identifier", "incomplete"))}`;
-  const choices = [...drawPoints, "d1"]
+  const choices = drawChoices
     .map((point) => `<qti-simple-choice identifier="${point}">${point}</qti-simple-choice>`)
     .join("");
 
@@ -905,14 +923,30 @@ const boundedXml = (
 </qti-assessment-item>`;
 
 /**
- * The outcome bounds test: one individual, nonlinear part of {@link BOUNDED_A_REF}, weighted 2 by
- * W, and {@link BOUNDED_B_REF}, which states no W; its outcome processing sets, from its members'
- * declared bounds, MAX_WEIGHTED the sum of SCORE's maxima weighted by W, MIN_WEIGHTED the sum of
- * SCORE's minima weighted by W, MAX the sum of SCORE's maxima, and BONUS_MAX_NULL whether BONUS's
- * maxima are NULL.
+ * An outcome bounds test: one individual, nonlinear part of `members`, each the item ref
+ * {@link boundedRefOf} names at its place, stating the weight W where its member states one; its
+ * outcome processing sets, from its members' declared bounds, MAX_WEIGHTED the sum of SCORE's
+ * maxima weighted by W, MIN_WEIGHTED the sum of SCORE's minima weighted by W, MAX the sum of
+ * SCORE's maxima, and BONUS_MAX_NULL whether BONUS's maxima are NULL.
+ *
+ * @param members - The test's members, in order.
  */
-const outcomeBoundsTestXml = `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-test xmlns="${asi}" identifier="outcome-bounds" title="outcome-bounds"><qti-outcome-declaration identifier="MAX_WEIGHTED" cardinality="single" base-type="float"/><qti-outcome-declaration identifier="MIN_WEIGHTED" cardinality="single" base-type="float"/><qti-outcome-declaration identifier="MAX" cardinality="single" base-type="float"/><qti-outcome-declaration identifier="BONUS_MAX_NULL" cardinality="single" base-type="boolean"/><qti-test-part identifier="part" navigation-mode="nonlinear" submission-mode="individual"><qti-assessment-section identifier="section" title="section" visible="true"><qti-assessment-item-ref identifier="${BOUNDED_A_REF}" href="${BOUNDED_A}"><qti-weight identifier="W" value="${String(A_WEIGHT)}"/></qti-assessment-item-ref><qti-assessment-item-ref identifier="${BOUNDED_B_REF}" href="${BOUNDED_B}"/></qti-assessment-section></qti-test-part><qti-outcome-processing><qti-set-outcome-value identifier="MAX_WEIGHTED"><qti-sum><qti-outcome-maximum outcome-identifier="SCORE" weight-identifier="W"/></qti-sum></qti-set-outcome-value><qti-set-outcome-value identifier="MIN_WEIGHTED"><qti-sum><qti-outcome-minimum outcome-identifier="SCORE" weight-identifier="W"/></qti-sum></qti-set-outcome-value><qti-set-outcome-value identifier="MAX"><qti-sum><qti-outcome-maximum outcome-identifier="SCORE"/></qti-sum></qti-set-outcome-value><qti-set-outcome-value identifier="BONUS_MAX_NULL"><qti-is-null><qti-outcome-maximum outcome-identifier="BONUS"/></qti-is-null></qti-set-outcome-value></qti-outcome-processing>
+const outcomeBoundsTestXmlOf = (members: Arr.NonEmptyReadonlyArray<BoundedMember>) =>
+  `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="${asi}" identifier="outcome-bounds" title="outcome-bounds"><qti-outcome-declaration identifier="MAX_WEIGHTED" cardinality="single" base-type="float"/><qti-outcome-declaration identifier="MIN_WEIGHTED" cardinality="single" base-type="float"/><qti-outcome-declaration identifier="MAX" cardinality="single" base-type="float"/><qti-outcome-declaration identifier="BONUS_MAX_NULL" cardinality="single" base-type="boolean"/><qti-test-part identifier="part" navigation-mode="nonlinear" submission-mode="individual"><qti-assessment-section identifier="section" title="section" visible="true">${members
+    .map(
+      (member, at) =>
+        `<qti-assessment-item-ref identifier="${boundedRefOf(at)}" href="${boundedPathOf(at)}">${Option.match(
+          member.weight,
+          {
+            onNone: () => "",
+            onSome: (weight) => `<qti-weight identifier="W" value="${String(weight)}"/>`,
+          },
+        )}</qti-assessment-item-ref>`,
+    )
+    .join(
+      "",
+    )}</qti-assessment-section></qti-test-part><qti-outcome-processing><qti-set-outcome-value identifier="MAX_WEIGHTED"><qti-sum><qti-outcome-maximum outcome-identifier="SCORE" weight-identifier="W"/></qti-sum></qti-set-outcome-value><qti-set-outcome-value identifier="MIN_WEIGHTED"><qti-sum><qti-outcome-minimum outcome-identifier="SCORE" weight-identifier="W"/></qti-sum></qti-set-outcome-value><qti-set-outcome-value identifier="MAX"><qti-sum><qti-outcome-maximum outcome-identifier="SCORE"/></qti-sum></qti-set-outcome-value><qti-set-outcome-value identifier="BONUS_MAX_NULL"><qti-is-null><qti-outcome-maximum outcome-identifier="BONUS"/></qti-is-null></qti-set-outcome-value></qti-outcome-processing>
 </qti-assessment-test>`;
 
 /**
@@ -937,7 +971,7 @@ const itemResource = (path: string) =>
   `<resource identifier="${path.replace("items/", "").replace(".xml", "")}" type="imsqti_item_xmlv3p0" href="${path}"><file href="${path}"/></resource>`;
 
 const manifest = `<?xml version="1.0" encoding="UTF-8"?>
-<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${PACKAGE}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="essay" type="imsqti_item_xmlv3p0" href="${ESSAY}"><file href="${ESSAY}"/></resource><resource identifier="wave" type="imsqti_item_xmlv3p0" href="${WAVE}"><file href="${WAVE}"/></resource><resource identifier="take" type="imsqti_item_xmlv3p0" href="${TAKE}"><file href="${TAKE}"/></resource><resource identifier="operators" type="imsqti_item_xmlv3p0" href="${OPERATORS}"><file href="${OPERATORS}"/></resource><resource identifier="patterns" type="imsqti_item_xmlv3p0" href="${PATTERNS}"><file href="${PATTERNS}"/></resource><resource identifier="patterns-located" type="imsqti_item_xmlv3p0" href="${PATTERNS_LOCATED}"><file href="${PATTERNS_LOCATED}"/><dependency identifierref="patterns-template"/></resource><resource identifier="patterns-template" type="imsqti_rptemplate_xmlv3p0" href="${PATTERNS_TEMPLATE}"><file href="${PATTERNS_TEMPLATE}"/></resource><resource identifier="draw-adaptive" type="imsqti_item_xmlv3p0" href="${drawPathOf(true)}"><file href="${drawPathOf(true)}"/></resource><resource identifier="draw" type="imsqti_item_xmlv3p0" href="${drawPathOf(false)}"><file href="${drawPathOf(false)}"/></resource><resource identifier="short" type="imsqti_item_xmlv3p0" href="${SHORT}"><file href="${SHORT}"/></resource><resource identifier="other" type="imsqti_item_xmlv3p0" href="${OTHER}"><file href="${OTHER}"/></resource>${[ESSAY_MIN, MEMBER_MIN, DRAFT_MIN, HUMAN].map(itemResource).join("")}${tests.map(([path]) => testResource(path, ["short", "other"])).join("")}${controlTests.map(([path]) => testResource(path, ["essay-min", "member-min", "draft-min", "other"])).join("")}${testResource(SHOWING_TEST, ["short", "other", "member-min", "draft-min"])}${testResource(SHOWN_TEST, ["short", HUMAN_REF])}${testResource(LINEAR_TEST, ["short", "other"])}${testResource(LINEAR_TOGETHER_TEST, ["short", "other"])}${[SHUFFLED_TEST, SHUFFLED_INDIVIDUAL_TEST, SHUFFLED_MIXED_TEST, SHUFFLED_FREE_TEST].map((path) => testResource(path, sixMembers)).join("")}${[SHUFFLED_LOOSE_TEST, SHUFFLED_NESTED_TEST, SHUFFLED_FIXED_TEST, SHUFFLED_EXTENDED_TEST, SHUFFLED_MARKUP_TEST].map((path) => testResource(path, ["short", "other"])).join("")}${[BOUNDED_A, BOUNDED_B].map(itemResource).join("")}${testResource(OUTCOME_BOUNDS_TEST, [BOUNDED_A_REF, BOUNDED_B_REF])}</resources></manifest>`;
+<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${PACKAGE}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="essay" type="imsqti_item_xmlv3p0" href="${ESSAY}"><file href="${ESSAY}"/></resource><resource identifier="wave" type="imsqti_item_xmlv3p0" href="${WAVE}"><file href="${WAVE}"/></resource><resource identifier="take" type="imsqti_item_xmlv3p0" href="${TAKE}"><file href="${TAKE}"/></resource><resource identifier="operators" type="imsqti_item_xmlv3p0" href="${OPERATORS}"><file href="${OPERATORS}"/></resource><resource identifier="patterns" type="imsqti_item_xmlv3p0" href="${PATTERNS}"><file href="${PATTERNS}"/></resource><resource identifier="patterns-located" type="imsqti_item_xmlv3p0" href="${PATTERNS_LOCATED}"><file href="${PATTERNS_LOCATED}"/><dependency identifierref="patterns-template"/></resource><resource identifier="patterns-template" type="imsqti_rptemplate_xmlv3p0" href="${PATTERNS_TEMPLATE}"><file href="${PATTERNS_TEMPLATE}"/></resource><resource identifier="draw-adaptive" type="imsqti_item_xmlv3p0" href="${drawPathOf(true)}"><file href="${drawPathOf(true)}"/></resource><resource identifier="draw" type="imsqti_item_xmlv3p0" href="${drawPathOf(false)}"><file href="${drawPathOf(false)}"/></resource><resource identifier="short" type="imsqti_item_xmlv3p0" href="${SHORT}"><file href="${SHORT}"/></resource><resource identifier="other" type="imsqti_item_xmlv3p0" href="${OTHER}"><file href="${OTHER}"/></resource>${[ESSAY_MIN, MEMBER_MIN, DRAFT_MIN, HUMAN].map(itemResource).join("")}${tests.map(([path]) => testResource(path, ["short", "other"])).join("")}${controlTests.map(([path]) => testResource(path, ["essay-min", "member-min", "draft-min", "other"])).join("")}${testResource(SHOWING_TEST, ["short", "other", "member-min", "draft-min"])}${testResource(SHOWN_TEST, ["short", HUMAN_REF])}${testResource(LINEAR_TEST, ["short", "other"])}${testResource(LINEAR_TOGETHER_TEST, ["short", "other"])}${[SHUFFLED_TEST, SHUFFLED_INDIVIDUAL_TEST, SHUFFLED_MIXED_TEST, SHUFFLED_FREE_TEST].map((path) => testResource(path, sixMembers)).join("")}${[SHUFFLED_LOOSE_TEST, SHUFFLED_NESTED_TEST, SHUFFLED_FIXED_TEST, SHUFFLED_EXTENDED_TEST, SHUFFLED_MARKUP_TEST].map((path) => testResource(path, ["short", "other"])).join("")}</resources></manifest>`;
 
 /**
  * The response every answered case gives.
@@ -1398,26 +1432,40 @@ const situationsOf = (c: Case, expected: Expected): readonly Situation[] => {
 };
 
 /**
- * How an attempt ends: by DRAWN with nothing ticked, or by submitting the checklist with every
- * point ticked or with all but the last two.
+ * How an attempt of the draw item ends: by DRAWN, the end-attempt button the child presses once the
+ * drawing is on paper, or by a submission of the checklist, with the choices it ticked either way,
+ * each of the checklist's choices ticked or not, in the checklist's order. Response processing
+ * reads RESPONSE alone; DRAWN is recorded and decides nothing.
  */
-const endings = ["drawn", "right", "wrong"] as const;
-
-type Ending = (typeof endings)[number];
-
-/**
- * An attempt's responses: whether DRAWN ended it, and the points it ticked.
- */
-type DrawResponses = Readonly<{ drawn: boolean; ticked: readonly string[] }>;
+type DrawEnding = Readonly<{ drawn: boolean; ticked: readonly string[] }>;
 
 /**
- * The responses an attempt ending so gives: DRAWN, true only where the button ended it, and the
- * ticked points.
+ * True five draws in six, shrinking toward true.
  */
-const responsesOf = (ending: Ending): DrawResponses => ({
-  drawn: ending === "drawn",
-  ticked: { drawn: [], right: drawPoints, wrong: drawPoints.slice(0, 2) }[ending],
+const likely: Gen<boolean> = weighted([
+  [5, constant(true)],
+  [1, constant(false)],
+]);
+
+/**
+ * An attempt's ending: DRAWN pressed or not, and each choice of the checklist ticked or not, a
+ * point of the model five draws in six and the choice it lacks one draw in six, so every subset of
+ * the checklist is drawn, and the model's points exactly about two draws in five.
+ */
+const drawEndingOf: Gen<DrawEnding> = (source) => ({
+  drawn: source.draw(boolean),
+  ticked: drawChoices.filter((choice) =>
+    choice === drawOutside ? !source.draw(likely) : source.draw(likely),
+  ),
 });
+
+/**
+ * An ending's name: how the attempt ended, and the choices it ticked.
+ *
+ * @param ending - The ending.
+ */
+const drawEndingName = (ending: DrawEnding) =>
+  `${ending.drawn ? "drawn" : "submitted"} {${ending.ticked.join(", ")}}`;
 
 /**
  * The attempts of one draw case's item session.
@@ -1428,19 +1476,19 @@ const drawAttempts = 3;
  * A draw case: a fresh child's item session of the draw item, adaptive or not, and how each of its
  * attempts ends, each graded before the next is recorded.
  */
-type DrawCase = Readonly<{ name: string; adaptive: boolean; endings: readonly Ending[] }>;
+type DrawCase = Readonly<{ name: string; adaptive: boolean; endings: readonly DrawEnding[] }>;
 
 /**
- * The adaptive family: either item, and every way of ending each of its attempts.
+ * The adaptive family: either item, and any ending of each of its attempts.
  */
 const drawSpace: Gen<DrawCase> = (source) => {
   const adaptive = source.draw(boolean);
-  const ended = Array.from({ length: drawAttempts }, () => source.draw(element(endings)));
+  const ended = Array.from({ length: drawAttempts }, () => source.draw(drawEndingOf));
 
   return {
     adaptive,
     endings: ended,
-    name: `draw ${adaptive ? "adaptive" : "non-adaptive"} ${ended.join(" ")}`,
+    name: `draw ${adaptive ? "adaptive" : "non-adaptive"}: ${ended.map(drawEndingName).join(", then ")}`,
   };
 };
 
@@ -1471,12 +1519,25 @@ const drawDefaults = {
 } as const satisfies Omit<DrawOutcomes, "status">;
 
 /**
+ * Whether the choices an attempt ticked match RESPONSE's correct response, the model's points, as
+ * `qti-match` compares two multiple containers (the information model's Table 6.9.21): as
+ * multisets, the same values each as often, in any order. No choice is ticked twice, so the ticked
+ * choices match exactly where they are the model's points, every one and no other; a response with
+ * nothing ticked is NULL, whose match is NULL, so its condition does not hold.
+ *
+ * @param ticked - The choices ticked.
+ */
+const matchesModel = (ticked: readonly string[]) =>
+  ticked.length === drawPoints.length && drawPoints.every((point) => ticked.includes(point));
+
+/**
  * The oracle of the adaptive family: each attempt's outcomes after its response processing. An
  * attempt starts from its outcomes' defaults where it is the session's first or its item is not
  * adaptive, and from the outcomes the previous attempt left, a NULL one NULL, where the item is
  * adaptive (info §2.2.2.3). Then until FEEDBACK holds `model`, the model is revealed: FEEDBACK
- * gains it, HINT goes NULL, `incomplete`; once it does, SCORE is 1 iff every point is ticked,
- * HINT_NULL says whether HINT is NULL, `completed`.
+ * gains it, HINT goes NULL, `incomplete`; once it does, SCORE is 1 where RESPONSE matches its
+ * correct response ({@link matchesModel}) and 0 where it does not, HINT_NULL says whether HINT is
+ * NULL, `completed`. DRAWN, which no rule reads, changes nothing.
  */
 const drawExpectedOf = (c: DrawCase): readonly DrawOutcomes[] => {
   const after: DrawOutcomes[] = [];
@@ -1489,7 +1550,7 @@ const drawExpectedOf = (c: DrawCase): readonly DrawOutcomes[] => {
         ? {
             ...start,
             hintNull: [start.hint.length === 0],
-            score: [ending === "right" ? 1 : 0],
+            score: [matchesModel(ending.ticked) ? 1 : 0],
             status: "completed",
           }
         : { ...start, feedback: [...start.feedback, "model"], hint: [], status: "incomplete" },
@@ -1509,6 +1570,7 @@ const drawSituations = [
   "completed after the reveal",
   "full credit after the reveal",
   "no credit after the reveal",
+  "no credit for the model's points ticked with the choice it lacks",
   "a NULL outcome with a default kept NULL",
   "kept after a completed attempt",
   "a non-adaptive item starts over",
@@ -1517,7 +1579,7 @@ const drawSituations = [
 type DrawSituation = (typeof drawSituations)[number];
 
 /**
- * The situations a draw case reaches, read off what its oracle expects.
+ * The situations a draw case reaches, read off the case and what its oracle expects.
  */
 const drawSituationsOf = (
   c: DrawCase,
@@ -1534,9 +1596,14 @@ const drawSituationsOf = (
       return ["a non-adaptive item starts over"];
     }
 
+    const { ticked } = Option.getOrThrow(Arr.get(c.endings, k));
+
     return [
       "completed after the reveal",
       want.score[0] === 1 ? "full credit after the reveal" : "no credit after the reveal",
+      ...(ticked.includes(drawOutside) && drawPoints.every((point) => ticked.includes(point))
+        ? ["no credit for the model's points ticked with the choice it lacks" as const]
+        : []),
       ...(want.hintNull[0] === true ? ["a NULL outcome with a default kept NULL" as const] : []),
       ...(previous.status === "completed" ? ["kept after a completed attempt" as const] : []),
     ];
@@ -1571,14 +1638,6 @@ const published = Effect.gen(function* publish() {
     yield* fs.writeFileString(`${dir}/${path}`, minimumXml(ref));
   }
   yield* fs.writeFileString(`${dir}/${HUMAN}`, humanXml);
-  yield* fs.writeFileString(
-    `${dir}/${BOUNDED_A}`,
-    boundedXml(BOUNDED_A_REF, A_SCORE.minimum, A_SCORE.maximum, Option.some(A_BONUS_MAXIMUM)),
-  );
-  yield* fs.writeFileString(
-    `${dir}/${BOUNDED_B}`,
-    boundedXml(BOUNDED_B_REF, B_SCORE.minimum, B_SCORE.maximum, Option.none()),
-  );
   for (const [path, xml] of [
     ...tests,
     ...controlTests,
@@ -1595,7 +1654,6 @@ const published = Effect.gen(function* publish() {
     [SHUFFLED_FIXED_TEST, shuffledFixedTestXml],
     [SHUFFLED_EXTENDED_TEST, shuffledExtendedTestXml],
     [SHUFFLED_MARKUP_TEST, shuffledMarkupTestXml],
-    [OUTCOME_BOUNDS_TEST, outcomeBoundsTestXml],
   ]) {
     yield* fs.writeFileString(`${dir}/${path}`, xml);
   }
@@ -1924,27 +1982,36 @@ const holdCase = (c: Case, child: string, note: (situation: Situation) => void) 
   });
 
 /**
- * A take's case: a fresh child's session of the templated item under one seed, named (`seedOf`),
- * whose T is whatever the machine's template processing draws under it.
+ * A take's case: a fresh child's session of the templated item under one seed (`SessionSeed`),
+ * whose T is whatever the machine's template processing draws under it, named by the seed's hex.
  */
-type TakeCase = Readonly<{ name: string; seed: string }>;
+type TakeCase = Readonly<{ name: string; seed: Sha256 }>;
 
 /**
- * The seeds a take draws under (`SessionSeed`), twenty-four, enough that T falls on both sides of 5
- * and of evenness: the first and the twenty-three after it.
+ * The bytes a SHA-256 holds, and so a seed (`SessionSeed`, `seedOf`).
  */
-const takeSeeds = [
-  "take-0",
-  ...Array.from({ length: 23 }, (_, k) => `take-${String(k + 1)}`),
-] as const;
+const seedBytes = 32;
 
 /**
- * Every take's case: one per seed.
+ * A take's case under any seed of the domain: the digest of 32 drawn bytes, so every seed a
+ * session can draw under is equally likely, and the machine's run, not the suite, picks T.
  */
-const takeSpace: Gen<TakeCase> = map(element(takeSeeds), (seed): TakeCase => ({
-  name: `take ${seed}`,
-  seed,
-}));
+const takeSpace: Gen<TakeCase> = map(
+  bytes({ max: seedBytes, min: seedBytes }),
+  (drawn): TakeCase => {
+    const seed = Sha256.ofBytes(drawn);
+
+    return { name: `take ${Sha256.toHex(seed)}`, seed };
+  },
+);
+
+/**
+ * The seeds the take's search draws, and the most its steered phase draws to reach a branch its
+ * floor missed: twenty-four. T is one of eight values, each branch of its template processing
+ * taken by half of them, so every draw of the floor misses a branch with chance 2^-24; the floor's
+ * draws are fixed by the suite's label, so the coverage is met on every run or on none.
+ */
+const takeRuns = 24;
 
 /**
  * What a take stores of the templated item for a drawn T, each list ordered by kind and variable:
@@ -2021,7 +2088,7 @@ const holdTake = (c: TakeCase, child: string, note: (situation: TakeSituation) =
           StageControl: rowsOf("StageControl", [{ child, stage, ...directControl }]),
         },
       },
-      params: { child, package: PACKAGE, path: TAKE, seed: seedOf(c.seed), stage },
+      params: { child, package: PACKAGE, path: TAKE, seed: c.seed, stage },
     });
     assert.strictEqual(taken.kind, "accepted", `${c.name}: the take writes what its run set`);
 
@@ -2379,7 +2446,7 @@ const holdDrawCase = (c: DrawCase, child: string, note: (situation: DrawSituatio
     const stage = 1n;
     const atChild = { facts: {}, params: { child } };
     for (const [k, ending] of c.endings.entries()) {
-      const { drawn, ticked } = responsesOf(ending);
+      const { drawn, ticked } = ending;
       const first = k === 0;
 
       if (first) {
@@ -2440,16 +2507,32 @@ const holdDrawCase = (c: DrawCase, child: string, note: (situation: DrawSituatio
 
 /**
  * A review case: a fresh child's sitting, one item stage, holding the adaptive draw item answered
- * twice (drawn, then `ending`), the non-adaptive draw item answered once (`ending`), the essay
+ * twice (`first`, then `second`), the non-adaptive draw item answered once (`single`), the essay
  * answered and waiting for a person (both its draws declined), and a text entry begun and never
  * answered; and a second sitting of the child, a text entry answered there.
  */
-type ReviewCase = Readonly<{ name: string; ending: Ending }>;
+type ReviewCase = Readonly<{
+  name: string;
+  first: DrawEnding;
+  second: DrawEnding;
+  single: DrawEnding;
+}>;
 
-const reviewSpace: Gen<ReviewCase> = map(element(endings), (ending): ReviewCase => ({
-  ending,
-  name: `review: the adaptive draw drawn then ${ending}, the draw ${ending}, an essay waiting for a person`,
-}));
+/**
+ * Every review case: any ending of each of the draws' three attempts.
+ */
+const reviewSpace: Gen<ReviewCase> = (source) => {
+  const first = source.draw(drawEndingOf);
+  const second = source.draw(drawEndingOf);
+  const single = source.draw(drawEndingOf);
+
+  return {
+    first,
+    name: `review: the adaptive draw ${drawEndingName(first)}, then ${drawEndingName(second)}; the draw ${drawEndingName(single)}; an essay waiting for a person`,
+    second,
+    single,
+  };
+};
 
 /**
  * One item session's row of the review read, as the table states it: its item, the completion
@@ -2485,37 +2568,67 @@ const reviewCreditOf = (score: number, maximum: number): string => {
 };
 
 /**
+ * A review's mark on a part of a response.
+ */
+type DrawMark = "missed" | "right" | "wrong";
+
+/**
+ * The marks, in the order the review read gives a value's: by its text, the missed before the right
+ * before the wrong.
+ */
+const drawMarks = ["missed", "right", "wrong"] as const satisfies readonly DrawMark[];
+
+/**
+ * A choice's mark on RESPONSE after an attempt that ticked `ticked`, by the review's rule stated
+ * apart from its read (`#ledger/mark-reads.ts`, the owner's, 2026-11-18): `right` on a ticked
+ * choice the correct response, the model's points, holds; `wrong` on a ticked one it does not hold;
+ * `missed` on a point of the model nobody ticked; and none on an unticked choice outside the
+ * model.
+ *
+ * @param choice The choice.
+ * @param ticked The choices the attempt ticked.
+ * @returns Its mark, if it has one.
+ */
+const markOf = (choice: string, ticked: readonly string[]): Option.Option<DrawMark> => {
+  const held = drawPoints.some((point) => point === choice);
+  if (ticked.includes(choice)) {
+    return Option.some<DrawMark>(held ? "right" : "wrong");
+  }
+
+  return held ? Option.some<DrawMark>("missed") : Option.none();
+};
+
+/**
  * A draw item's row after its attempts end so: its latest attempt's outcomes as the draw family's
- * table states them (info §2.2.2.3; {@link drawExpectedOf}), the responses that attempt gave
- * ({@link responsesOf}), its credit, SCORE over MAXSCORE, and its marks on RESPONSE, whose correct
- * response is every point of the model: a ticked point `right`, a point nobody ticked `missed`
- * (no point the checklist offers outside the model is ever ticked here). DRAWN, a boolean with no
- * correct response, has no mark.
+ * table states them (info §2.2.2.3; {@link drawExpectedOf}), the responses that attempt gave, its
+ * credit, SCORE over MAXSCORE, and its marks on RESPONSE, whose correct response is every point of
+ * the model ({@link markOf}). DRAWN, a boolean with no correct response, has no mark.
  *
  * Each list is in the review read's order. A text mark's key is its whole heading, (baseType,
  * copies, mark, place, value, variable), and each here is an identifier's one copy at place 0, so
- * the marks come by mark, the missed before the right, then by value. The singles in force come a
- * base type's after another's in the order the case merges the read's arrays (boolean, float,
- * identifier, string), and each array by value and then variable ({@link valueThenVariable}).
+ * the marks come by mark, the missed before the right before the wrong, then by value. The singles
+ * in force come a base type's after another's in the order the case merges the read's arrays
+ * (boolean, float, identifier, string), and each array by value and then variable
+ * ({@link valueThenVariable}).
  *
  * @param adaptive Whether the item is the adaptive one.
  * @param ended How each attempt ended.
  * @returns The row.
  */
-const drawRowOf = (adaptive: boolean, ended: readonly Ending[]): ReviewRow => {
+const drawRowOf = (adaptive: boolean, ended: readonly DrawEnding[]): ReviewRow => {
   const after = Option.getOrThrow(
     Arr.last(drawExpectedOf({ adaptive, endings: ended, name: "review" })),
   );
-  const { drawn, ticked } = responsesOf(Option.getOrThrow(Arr.last(ended)));
+  const { drawn, ticked } = Option.getOrThrow(Arr.last(ended));
 
   return {
     credit: after.score.flatMap((score) =>
       after.maxScore.map((maximum) => [score, maximum, reviewCreditOf(score, maximum)] as const),
     ),
-    marks: (["missed", "right"] as const).flatMap((mark) =>
-      drawPoints
-        .filter((point) => ticked.includes(point) === (mark === "right"))
-        .map((point) => ["RESPONSE", point, mark] as const),
+    marks: drawMarks.flatMap((mark) =>
+      drawChoices
+        .filter((choice) => Option.contains(markOf(choice, ticked), mark))
+        .map((choice) => ["RESPONSE", choice, mark] as const),
     ),
     multiples: [
       ...after.feedback.map((value) => ["FEEDBACK", "identifier", value, 1n] as const),
@@ -2549,7 +2662,8 @@ const drawRowOf = (adaptive: boolean, ended: readonly Ending[]): ReviewRow => {
  * session's variables at the end of its last attempt), and none that has none.
  *
  * - The adaptive draw at its second attempt, its outcomes those its response processing left after
- *   the first's (info §2.2.2.3); the non-adaptive draw at its one attempt.
+ *   the first's (info §2.2.2.3); the non-adaptive draw at its one attempt; each marked by
+ *   {@link markOf}.
  * - The essay, both its draws declined, waits for a person: `pendingResponseProcessing` (Results
  *   Reporting, Table 2.7.7: "the item variables represent the values of the response variables
  *   after submission but before response processing has taken place"), so it holds its response
@@ -2564,8 +2678,8 @@ const drawRowOf = (adaptive: boolean, ended: readonly Ending[]): ReviewRow => {
 const reviewExpectedOf = (c: ReviewCase): readonly ReviewRow[] =>
   Arr.sort(
     [
-      drawRowOf(true, ["drawn", c.ending]),
-      drawRowOf(false, [c.ending]),
+      drawRowOf(true, [c.first, c.second]),
+      drawRowOf(false, [c.single]),
       {
         credit: [],
         marks: [],
@@ -2587,12 +2701,27 @@ const reviewSituations = [
   "no credit",
   "a mark right",
   "a mark missed",
+  "a mark wrong",
   "an essay waiting for a person, its response alone",
   "a session with no attempt has no row",
   "another sitting's attempt is not read",
 ] as const;
 
 type ReviewSituation = (typeof reviewSituations)[number];
+
+/**
+ * The situation a review's mark reaches.
+ *
+ * @param mark The mark.
+ * @returns Its situation.
+ */
+const markSituationOf = (mark: string): ReviewSituation => {
+  if (mark === "right") {
+    return "a mark right";
+  }
+
+  return mark === "wrong" ? "a mark wrong" : "a mark missed";
+};
 
 /**
  * The situations a review case reaches, read off what its table expects.
@@ -2609,9 +2738,7 @@ const reviewSituationsOf = (expected: readonly ReviewRow[]): readonly ReviewSitu
     ...row.credit.map((credit): ReviewSituation =>
       credit[2] === "full" ? "full credit" : "no credit",
     ),
-    ...row.marks.map((mark): ReviewSituation =>
-      mark[2] === "right" ? "a mark right" : "a mark missed",
-    ),
+    ...row.marks.map((mark) => markSituationOf(mark[2])),
   ]),
 ];
 
@@ -2738,24 +2865,21 @@ const holdReview = (c: ReviewCase, child: string, note: (situation: ReviewSituat
       package: PACKAGE,
       path: drawPathOf(adaptive),
     });
-    const drawAttempt = (adaptive: boolean, ending: Ending) => {
-      const { drawn, ticked } = responsesOf(ending);
-
-      return attempt(drawKey(adaptive), {
-        booleans: [{ value: drawn, variable: "DRAWN" }],
-        identifiers: ticked,
+    const drawAttempt = (adaptive: boolean, ending: DrawEnding) =>
+      attempt(drawKey(adaptive), {
+        booleans: [{ value: ending.drawn, variable: "DRAWN" }],
+        identifiers: ending.ticked,
         strings: [],
       });
-    };
 
     yield* beginAt(drawPathOf(true), stage, true);
     yield* beginAt(drawPathOf(false), stage, false);
     yield* beginAt(ESSAY, stage, false);
     yield* beginAt(OTHER, stage, false);
     yield* beginAt(SHORT, other, true);
-    yield* drawAttempt(true, "drawn");
-    yield* drawAttempt(true, c.ending);
-    yield* drawAttempt(false, c.ending);
+    yield* drawAttempt(true, c.first);
+    yield* drawAttempt(true, c.second);
+    yield* drawAttempt(false, c.single);
 
     const essay = { child, n: 0n, package: PACKAGE, path: ESSAY };
     yield* attempt(essay, {
@@ -2940,114 +3064,154 @@ const entryInstantsOf = (reads: Readonly<{ entered: Iterable<Readonly<{ at: bigi
 
 /**
  * When a response case's save is given: before the sitting's first candidate session, in its open
- * one, after its suspension, or after its end.
+ * one, after its suspension, or after its end, every place a save can fall among a sitting's
+ * candidate sessions.
  */
 type When = "unstarted" | "open" | "suspended" | "ended";
 
 /**
- * A response case's timing, its save arriving at an instant of the moved clock it states: an
- * untimed sitting; or a timed one, its save arriving within its time (in time), at the last
- * microsecond of the in-flight grace past a deadline at its session's beginning (in flight), within
- * that grace with a browser's reading a microsecond past the deadline (which decides nothing), or
- * at the microsecond after the grace (arrived late); or at that microsecond where the test allows
- * late submission; or an untimed sitting's save whose browser reading runs a day ahead of the
- * database's stamp, a skewed clock, which no law holds to the stamp (`BrowserReading`), so it is
- * admitted, where the parent's "Given before" refused it.
+ * Where a response case's save falls, each place of {@link When}: in the open session four draws in
+ * six, shrinking toward it, else before the first session, or after the session was left, by its
+ * suspension or by the end.
  */
-type Timing =
-  | "untimed"
-  | "inTime"
-  | "inFlight"
-  | "givenLate"
-  | "givenAhead"
-  | "arrivedLate"
-  | "lateAllowed";
-
-type ResponseCase = Readonly<{ name: string; when: When; timing: Timing }>;
+const whenOf: Gen<When> = weighted<When>([
+  [4, constant<When>("open")],
+  [1, constant<When>("unstarted")],
+  [1, map(boolean, (ended): When => (ended ? "ended" : "suspended"))],
+]);
 
 /**
- * Each timing's test, its first budget (none for an untimed sitting), when its save arrives, the
- * database's stamp, and the save's `given`, the browser's reading, each from its candidate
- * session's beginning, all in microseconds.
+ * A timed test's limits: its `max-time`, an hour, late submission allowed (the late test) or not
+ * (the timed test; Table 7.40.3, `allow-late-submission`, its default false), with `remaining`, the
+ * first budget its candidate session begins with, in microseconds, the application's grant.
  */
-const timings = {
-  arrivedLate: {
-    arrives: inFlightGraceMicros + 1n,
-    given: 0n,
-    remaining: Option.some(0n),
-    test: TIMED_TEST,
-  },
-  givenAhead: {
-    arrives: oneSecond,
-    given: 86_400_000_000n,
-    remaining: Option.none<bigint>(),
-    test: UNTIMED_TEST,
-  },
-  givenLate: { arrives: oneSecond, given: 1n, remaining: Option.some(0n), test: TIMED_TEST },
-  inFlight: {
-    arrives: inFlightGraceMicros,
-    given: 0n,
-    remaining: Option.some(0n),
-    test: TIMED_TEST,
-  },
-  inTime: {
-    arrives: oneSecond,
-    given: 0n,
-    remaining: Option.some(3_600_000_000n),
-    test: TIMED_TEST,
-  },
-  lateAllowed: {
-    arrives: inFlightGraceMicros + 1n,
-    given: 1n,
-    remaining: Option.some(0n),
-    test: LATE_TEST,
-  },
-  untimed: { arrives: oneSecond, given: 0n, remaining: Option.none<bigint>(), test: UNTIMED_TEST },
-} as const satisfies Record<
-  Timing,
-  Readonly<{ arrives: bigint; given: bigint; remaining: Option.Option<bigint>; test: string }>
->;
+type TimedLimits = Readonly<{ kind: "timed"; lateAllowed: boolean; remaining: number }>;
 
 /**
- * A save in the open candidate session, under the timing `timing`.
+ * A response case's test's time limits: none, the untimed test, or the timed ones'.
+ */
+type Limits = Readonly<{ kind: "untimed" }> | TimedLimits;
+
+/**
+ * The timed tests' `max-time`, an hour, in microseconds.
+ */
+const maxTimeMicros = 3_600_000_000;
+
+/**
+ * A response case's limits: timed three draws in four, shrinking toward it, late submission allowed
+ * or not, its first budget anywhere from none to the test's `max-time`, the range's ends most
+ * often; else untimed.
+ */
+const limitsOf: Gen<Limits> = weighted<Limits>([
+  [
+    3,
+    (source) => ({
+      kind: "timed",
+      lateAllowed: source.draw(boolean),
+      remaining: source.draw(int(0, maxTimeMicros)),
+    }),
+  ],
+  [1, constant<Limits>({ kind: "untimed" })],
+]);
+
+/**
+ * The in-flight grace in microseconds ({@link inFlightGraceMicros}), as a response case's sketch
+ * holds its instants.
+ */
+const graceMicros = Number(inFlightGraceMicros);
+
+/**
+ * How far a browser's reading of a response case's save may run either way of its session's
+ * beginning, a day, in microseconds: a skewed clock, ahead of the database's or behind it.
+ */
+const skewMicros = 86_400_000_000;
+
+/**
+ * The first microsecond after its session's beginning at which a response case's save may arrive: a
+ * microsecond after the last move before it (the entry for a save in the open session, and the
+ * instant the entry would have had for one before any; the suspension a tenth in; the end's
+ * unchanged suspension four tenths in), so the moved clock's instants follow the calls' order.
  *
- * @param timing - The case's timing.
+ * @param when - Where the save falls.
  */
-const openCase = (timing: Timing): ResponseCase => ({
-  name: `a save ${timing}, in the open session`,
-  timing,
-  when: "open",
-});
+const earliestArrivalOf = (when: When) =>
+  ({ ended: 4 * Number(tenth), open: 0, suspended: Number(tenth), unstarted: 0 })[when] + 1;
 
 /**
- * An untimed sitting's save at the moment `when`, outside its open candidate session.
+ * When a response case's save arrives, by the database's stamp, in microseconds after its session's
+ * beginning: in an untimed sitting, anywhere in the hour after its earliest; in a timed one, half
+ * the draws at the edge of its time and the in-flight grace past it, its last microsecond or one on
+ * either side, and the other half anywhere from its earliest to a minute past that edge.
  *
- * @param when - When the save is given.
+ * @param limits - The test's limits.
+ * @param when - Where the save falls.
  */
-const closedCase = (when: Exclude<When, "open">): ResponseCase => ({
-  name: `an untimed sitting's save, ${when}`,
-  timing: "untimed",
-  when,
-});
+const arrivalOf =
+  (limits: Limits, when: When): Gen<number> =>
+  (source) => {
+    const earliest = earliestArrivalOf(when);
+    if (limits.kind === "untimed") {
+      return source.draw(int(earliest, earliest + maxTimeMicros));
+    }
+
+    const edge = limits.remaining + graceMicros;
+
+    return source.draw(boolean)
+      ? edge + source.draw(int(-1, 1))
+      : source.draw(int(earliest, edge + 60_000_000));
+  };
 
 /**
- * Every response case: each timing of a save in the open candidate session, and an untimed
- * sitting's save before, between and after its candidate sessions.
+ * A response case: where its save falls, its test's limits, and when the save arrives, by the
+ * database's stamp, and when the browser read that it was given, each in microseconds after its
+ * candidate session's beginning (for a save before any session, after the instant the entry would
+ * have had, a second past the take).
  */
-const responseCases = [
-  openCase("untimed"),
-  openCase("inTime"),
-  openCase("inFlight"),
-  openCase("givenLate"),
-  openCase("givenAhead"),
-  openCase("arrivedLate"),
-  openCase("lateAllowed"),
-  closedCase("unstarted"),
-  closedCase("suspended"),
-  closedCase("ended"),
-] as const;
+type ResponseCase = Readonly<{
+  arrives: number;
+  given: number;
+  limits: Limits;
+  name: string;
+  when: When;
+}>;
 
-const responseSpace: Gen<ResponseCase> = element(responseCases);
+/**
+ * Every response case: a save at any place among a sitting's candidate sessions, under any test's
+ * limits, arriving at any instant its bounds allow and read by the browser at any instant up to a
+ * day either way.
+ */
+const responseSpace: Gen<ResponseCase> = (source) => {
+  const when = source.draw(whenOf);
+  const limits = source.draw(limitsOf);
+  const arrives = source.draw(arrivalOf(limits, when));
+  const given = source.draw(int(-skewMicros, skewMicros));
+  const tested =
+    limits.kind === "untimed"
+      ? "untimed"
+      : `timed${limits.lateAllowed ? ", late submission allowed," : ""} from ${String(limits.remaining)} µs`;
+
+  return {
+    arrives,
+    given,
+    limits,
+    name: `a save ${when}, ${tested}, arriving at ${String(arrives)} µs and read at ${String(given)} µs`,
+    when,
+  };
+};
+
+/**
+ * The test a response case's sitting takes, by its limits: the untimed test, the late test, or the
+ * timed one.
+ *
+ * @param limits - The case's limits.
+ */
+const responseTestOf = (limits: Limits) => {
+  if (limits.kind === "untimed") {
+    return UNTIMED_TEST;
+  }
+
+  return limits.lateAllowed ? LATE_TEST : TIMED_TEST;
+};
 
 /**
  * What the table expects of a save: accepted, or refused, naming one of the laws it breaks, each by
@@ -3065,13 +3229,14 @@ type ResponseExpected =
  * candidate session", whose target is `SessionSnapshot` (§2.2.1: "During each attempt the candidate
  * interacts with the item through one or more candidate sessions"), whatever its timing; one before
  * the sitting's first is also of a member never presented, which "Shown before saved" refuses
- * (target `PresentedMember`), and the refusal names either. In the
- * open one, a save arriving, by the database's stamp, past its timed session's deadline and the
- * in-flight grace is refused by "Response in time", unless the test allows late submission (Table
- * 7.40.3: "The allow-late-submission attribute regulates whether a candidate's response that is
- * beyond the max-time should still be accepted"); the browser's reading `given` decides nothing, so
- * a save it reads past the deadline that arrives within the grace is accepted. Every other save is
- * accepted.
+ * (target `PresentedMember`), and the refusal names either. In the open one, a save arriving, by
+ * the database's stamp, past its timed session's time and the in-flight grace past it
+ * ({@link inFlightGraceMicros}) is refused by "Response in time", unless the test allows late
+ * submission (Table 7.40.3: "The allow-late-submission attribute regulates whether a candidate's
+ * response that is beyond the max-time should still be accepted"); one arriving at the grace's last
+ * microsecond is in time. The browser's reading `given` decides nothing, whether it reads the save
+ * past the deadline or ahead of the database's stamp (`BrowserReading`, which no law relates to an
+ * instant). Every other save is accepted.
  *
  * @param c - The case.
  */
@@ -3084,7 +3249,9 @@ const responseExpectedOf = (c: ResponseCase): ResponseExpected => {
     return { kind: "refused", laws: ["Test snapshot of its session"] };
   }
 
-  return c.timing === "arrivedLate"
+  return c.limits.kind === "timed" &&
+    !c.limits.lateAllowed &&
+    c.arrives > c.limits.remaining + graceMicros
     ? { kind: "refused", laws: ["Response in time"] }
     : { kind: "accepted" };
 };
@@ -3094,12 +3261,14 @@ const responseExpectedOf = (c: ResponseCase): ResponseExpected => {
  */
 const responseSituations = [
   "accepted in the open session",
+  "accepted at the in-flight grace's last microsecond",
   "accepted past its deadline: late submission allowed",
   "accepted though the browser read it past its deadline: the database's stamp decides",
   "accepted though the browser's reading runs ahead of the database's stamp: no law relates the two clocks",
   "refused: Inside a candidate session",
   "refused: before the sitting's first candidate session",
   "refused: Response in time",
+  "refused a microsecond past the in-flight grace",
   "standing: open",
   "standing: suspended",
   "standing: ended",
@@ -3107,6 +3276,59 @@ const responseSituations = [
 ] as const;
 
 type ResponseSituation = (typeof responseSituations)[number];
+
+/**
+ * The situations a response case's save reaches, read off the case and what the table expects of
+ * it.
+ *
+ * @param c - The case.
+ * @param want - What the table expects of its save.
+ */
+const saveSituationsOf = (
+  c: ResponseCase,
+  want: ResponseExpected,
+): readonly ResponseSituation[] => {
+  if (c.when === "unstarted") {
+    return ["refused: before the sitting's first candidate session"];
+  }
+
+  if (c.when !== "open") {
+    return ["refused: Inside a candidate session"];
+  }
+
+  const timed: Option.Option<TimedLimits> =
+    c.limits.kind === "timed" ? Option.some(c.limits) : Option.none();
+  const strict = Option.filter(timed, (limits) => !limits.lateAllowed);
+  const pastEdge = (limits: TimedLimits) => c.arrives - (limits.remaining + graceMicros);
+  if (want.kind === "refused") {
+    return [
+      "refused: Response in time",
+      ...(Option.exists(strict, (limits) => pastEdge(limits) === 1)
+        ? ["refused a microsecond past the in-flight grace" as const]
+        : []),
+    ];
+  }
+
+  return [
+    "accepted in the open session",
+    ...(Option.exists(strict, (limits) => pastEdge(limits) === 0)
+      ? ["accepted at the in-flight grace's last microsecond" as const]
+      : []),
+    ...(Option.exists(timed, (limits) => limits.lateAllowed && pastEdge(limits) > 0)
+      ? ["accepted past its deadline: late submission allowed" as const]
+      : []),
+    ...(Option.exists(strict, (limits) => c.given > limits.remaining)
+      ? [
+          "accepted though the browser read it past its deadline: the database's stamp decides" as const,
+        ]
+      : []),
+    ...(c.given > c.arrives
+      ? [
+          "accepted though the browser's reading runs ahead of the database's stamp: no law relates the two clocks" as const,
+        ]
+      : []),
+  ];
+};
 
 /**
  * A program's standings, as its `standing` read-back gives them.
@@ -3139,28 +3361,28 @@ const holdResponse = (
 ) =>
   Effect.gen(function* hold() {
     const { at, db } = yield* clockedDb;
-    const timing = timings[c.timing];
     const sitting = { child, stage: 1n };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
-      params: { ...sitting, package: PACKAGE, path: timing.test, seed: DECISION },
+      params: { ...sitting, package: PACKAGE, path: responseTestOf(c.limits), seed: DECISION },
     });
     assert.strictEqual(taken.kind, "accepted", `${c.name}: the sitting, as the take writes it`);
 
     const began = clockStart + oneSecond;
     if (c.when !== "unstarted") {
-      const entered = Option.isSome(timing.remaining)
-        ? yield* at(
-            began,
-            db.workload.startTimedTest.once({
-              facts: {},
-              params: { ...sitting, item: SAVED, remaining: timing.remaining.value },
-            }),
-          )
-        : yield* at(
-            began,
-            db.workload.startTest.once({ facts: {}, params: { ...sitting, item: SAVED } }),
-          );
+      const entered =
+        c.limits.kind === "timed"
+          ? yield* at(
+              began,
+              db.workload.startTimedTest.once({
+                facts: {},
+                params: { ...sitting, item: SAVED, remaining: BigInt(c.limits.remaining) },
+              }),
+            )
+          : yield* at(
+              began,
+              db.workload.startTest.once({ facts: {}, params: { ...sitting, item: SAVED } }),
+            );
       assert.deepStrictEqual<unknown>(
         {
           at: entryInstantsOf(entered.reads),
@@ -3235,10 +3457,10 @@ const holdResponse = (
     }
 
     const values = yield* responseParamsOf({});
-    const given = BrowserReading(c.when === "unstarted" ? 1n : began + timing.given);
+    const given = BrowserReading(began + BigInt(c.given));
     const saved = yield* Effect.result(
       at(
-        began + timing.arrives,
+        began + BigInt(c.arrives),
         db.workload.saveTestItem.once({
           facts: {},
           params: { ...sitting, given, item: SAVED, ...values },
@@ -3246,6 +3468,10 @@ const holdResponse = (
       ),
     );
     const want = responseExpectedOf(c);
+    for (const situation of saveSituationsOf(c, want)) {
+      note(situation);
+    }
+
     if (want.kind === "refused") {
       assert.isTrue(
         Result.isFailure(saved) &&
@@ -3253,13 +3479,6 @@ const holdResponse = (
           refusedBy(saved.failure.refused, want.laws),
         `${c.name}: refused by one of ${want.laws.join(", ")}, got ${Formatter.format(saved)}`,
       );
-      if (c.when === "unstarted") {
-        note("refused: before the sitting's first candidate session");
-      } else if (c.timing === "arrivedLate") {
-        note("refused: Response in time");
-      } else {
-        note("refused: Inside a candidate session");
-      }
 
       return;
     }
@@ -3270,25 +3489,33 @@ const holdResponse = (
       { kind: "accepted", standing: ["open"] },
       `${c.name}: the save, the sitting still open after it`,
     );
-    if (c.timing === "lateAllowed") {
-      note("accepted past its deadline: late submission allowed");
-    } else if (c.timing === "givenLate") {
-      note("accepted though the browser read it past its deadline: the database's stamp decides");
-    } else if (c.timing === "givenAhead") {
-      note(
-        "accepted though the browser's reading runs ahead of the database's stamp: no law relates the two clocks",
-      );
-    } else {
-      note("accepted in the open session");
-    }
   });
 
 /**
- * A text a controls case gives: two words, short of {@link wordMinimum}, or five, within it.
+ * The words a controls case's texts are made of, in order: a text of `n` words is the first `n` of
+ * them, ending in a full stop, so "A push." holds two and "A push moves the cart." all five.
  */
-const controlTexts = { long: "A push moves the cart.", short: "A push." } as const;
+const controlWords = ["A", "push", "moves", "the", "cart"] as const;
 
-type ControlText = keyof typeof controlTexts;
+/**
+ * The words {@link wordMinimum} requires of a whole string: `\S+`, then `(\s+\S+){2,}`, three or
+ * more, so a text of two is short of it and one of three is the least within it.
+ */
+const minimumWords = 3;
+
+/**
+ * A controls case's text: the first `words` of {@link controlWords}, joined by single spaces and
+ * ending in a full stop.
+ *
+ * @param words - How many words it holds, from one to all of {@link controlWords}.
+ */
+const controlTextOf = (words: number) => `${controlWords.slice(0, words).join(" ")}.`;
+
+/**
+ * The longest text a controls case gives, every word of {@link controlWords}, within
+ * {@link wordMinimum}, which the showing cases answer too.
+ */
+const controlTexts = { long: controlTextOf(controlWords.length) } as const;
 
 /**
  * An item ref of the controls test a case acts on: every member but {@link SAVED}, which no case
@@ -3297,13 +3524,13 @@ type ControlText = keyof typeof controlTexts;
 type ControlRef = typeof MEMBER_REF | typeof ESSAY_REF | typeof DRAFT_REF;
 
 /**
- * A move of a controls case in the sitting's open candidate session: a presentation of a member, a
- * save of a text, or an answer of one, each only of a member presented before it, as "In turn"
- * requires of an attempt.
+ * A move of a controls case in the sitting's open candidate session: a presentation of a member,
+ * or a save or an answer of a text of `words` words, each only of a member presented before it, as
+ * "Shown before saved" requires of a save and "In turn" of an attempt.
  */
 type ControlMove =
   | Readonly<{ kind: "present"; ref: ControlRef }>
-  | Readonly<{ kind: "save" | "answer"; ref: ControlRef; text: ControlText }>;
+  | Readonly<{ kind: "save" | "answer"; ref: ControlRef; words: number }>;
 
 type ControlsCase = Readonly<{ name: string; moves: readonly ControlMove[] }>;
 
@@ -3325,70 +3552,190 @@ const textDeclarations = {
   responses: new Map([["RESPONSE", { baseType: "string", cardinality: "single" }] as const]),
 } as const;
 
-const present = (ref: ControlRef): ControlMove => ({ kind: "present", ref });
-
-const save = (ref: ControlRef, text: ControlText): ControlMove => ({ kind: "save", ref, text });
-
-const answer = (ref: ControlRef, text: ControlText): ControlMove => ({ kind: "answer", ref, text });
-
 /**
- * Every controls case: each moves through the controls test's open session, then ends it, the
- * start presenting {@link MEMBER_REF}.
+ * The members a controls case acts on: the controls test's own, in its order, but {@link SAVED},
+ * so each pair of validate-responses and max-attempts its item refs write is a member's.
  */
-const controlsCases = [
-  { moves: [], name: "the start alone" },
-  {
-    moves: [
-      present(ESSAY_REF),
-      answer(ESSAY_REF, "short"),
-      answer(ESSAY_REF, "long"),
-      answer(ESSAY_REF, "long"),
-    ],
-    name: "the essay answered short, then long twice",
-  },
-  {
-    moves: [answer(MEMBER_REF, "short"), answer(MEMBER_REF, "long")],
-    name: "the member answered short, then long",
-  },
-  {
-    moves: [present(DRAFT_REF), save(DRAFT_REF, "short"), present(ESSAY_REF)],
-    name: "the draft saved short and left",
-  },
-  {
-    moves: [present(ESSAY_REF), answer(ESSAY_REF, "long"), save(ESSAY_REF, "short")],
-    name: "the essay answered, then saved short",
-  },
-  {
-    moves: [present(ESSAY_REF), save(ESSAY_REF, "short"), answer(ESSAY_REF, "long")],
-    name: "the essay saved short, then answered",
-  },
-  {
-    moves: [
-      present(DRAFT_REF),
-      answer(DRAFT_REF, "short"),
-      answer(DRAFT_REF, "long"),
-      save(DRAFT_REF, "short"),
-    ],
-    name: "the draft answered short, then long, then saved short",
-  },
-  {
-    moves: [
-      present(ESSAY_REF),
-      save(ESSAY_REF, "short"),
-      present(DRAFT_REF),
-      present(ESSAY_REF),
-      answer(ESSAY_REF, "short"),
-      answer(MEMBER_REF, "short"),
-    ],
-    name: "the essay saved short, left and returned to, answered short; the member answered short",
-  },
-] as const satisfies readonly ControlsCase[];
-
-const controlsSpace: Gen<ControlsCase> = element(controlsCases);
+const controlRefs = controlsMembers
+  .map(({ ref }) => ref)
+  .filter((ref): ref is ControlRef => ref !== SAVED);
 
 /**
- * What the table holds of each member: whether its item ref's own control sets validate-responses
- * true, and whether it sets max-attempts 0 (QTI 3.0.1 Tables 7.19.7 and 7.19.1).
+ * The most responses a member's own run holds in a controls case.
+ */
+const controlResponses = 4;
+
+/**
+ * The controls search's rotating cases, a run's fresh sample; its floor stream runs a quarter as
+ * many.
+ */
+const controlsRuns = 32;
+
+/**
+ * The most cases the controls search's steered phase draws to reach a situation its floor stream
+ * missed.
+ */
+const controlsSteered = 32;
+
+/**
+ * A controls case's name: each of its moves in order, or the start alone where it makes none.
+ *
+ * @param moves - The case's moves.
+ */
+const controlsNameOf = (moves: readonly ControlMove[]) =>
+  moves.length === 0
+    ? "the start alone"
+    : moves
+        .map((move) =>
+          move.kind === "present"
+            ? `present ${move.ref}`
+            : `${move.kind} ${move.ref} ${String(move.words)} words`,
+        )
+        .join(", ");
+
+/**
+ * A save or an answer of a member, equally often, of a text of one word to every word of
+ * {@link controlWords}.
+ *
+ * @param ref - The member.
+ */
+const responseOf =
+  (ref: ControlRef): Gen<ControlMove> =>
+  (source) => ({
+    kind: source.draw(boolean) ? "answer" : "save",
+    ref,
+    words: source.draw(int(1, controlWords.length)),
+  });
+
+/**
+ * A member's own run in a controls case: none to {@link controlResponses} of its responses
+ * ({@link responseOf}); {@link MEMBER_REF}'s from the start, which presents it, and every other
+ * member's after its presentation, three draws in four, or none, a member never presented.
+ *
+ * @param ref - The member.
+ */
+const runOf =
+  (ref: ControlRef): Gen<readonly ControlMove[]> =>
+  (source) => {
+    const presented = ref === MEMBER_REF || source.draw(int(0, 3)) > 0;
+    if (!presented) {
+      return [];
+    }
+
+    const responses = source.draw(array(responseOf(ref), { max: controlResponses, min: 0 }));
+
+    return ref === MEMBER_REF ? responses : [{ kind: "present", ref }, ...responses];
+  };
+
+/**
+ * A controls case of each member's own run, `runFor` its member: the runs interleaved in a drawn
+ * order, each keeping its own, so every move on a member follows its presentation ("Shown before
+ * saved", "In turn"); and a response to a member the candidate is not on, the one last presented,
+ * follows the candidate's move back to it one draw in two, else is given from where the candidate
+ * is, which a nonlinear part allows. Each draw shrinks toward fewer moves, the first member and the
+ * shortest text.
+ *
+ * @param runFor - Each member's run.
+ */
+const controlsCaseOf =
+  (runFor: (ref: ControlRef) => Gen<readonly ControlMove[]>): Gen<ControlsCase> =>
+  (source) => {
+    const runs = controlRefs.map((ref) => source.draw(runFor(ref)));
+    const taken = runs.map(() => 0);
+    const total = runs.reduce((count, run) => count + run.length, 0);
+    const moves: ControlMove[] = [];
+    let current: ControlRef = MEMBER_REF;
+    for (let step = 0; step < total; step += 1) {
+      const open = runs.flatMap((run, at) => (Arr.getUnsafe(taken, at) < run.length ? [at] : []));
+      const at = Arr.getUnsafe(open, source.draw(int(0, open.length - 1)));
+      const move = Arr.getUnsafe(Arr.getUnsafe(runs, at), Arr.getUnsafe(taken, at));
+      taken[at] = Arr.getUnsafe(taken, at) + 1;
+      const returns = move.kind !== "present" && move.ref !== current && source.draw(boolean);
+      if (returns) {
+        moves.push({ kind: "present", ref: move.ref });
+      }
+
+      if (returns || move.kind === "present") {
+        current = move.ref;
+      }
+
+      moves.push(move);
+    }
+
+    return { moves, name: controlsNameOf(moves) };
+  };
+
+/**
+ * Any controls case: every member of {@link controlRefs} its own run ({@link runOf}),
+ * interleaved ({@link controlsCaseOf}).
+ */
+const controlsSpace: Gen<ControlsCase> = controlsCaseOf(runOf);
+
+/**
+ * A text within {@link wordMinimum}: {@link minimumWords} words to every word of
+ * {@link controlWords}.
+ */
+const validWords = int(minimumWords, controlWords.length);
+
+/**
+ * A text short of {@link wordMinimum}: one word to one fewer than {@link minimumWords}.
+ */
+const shortWords = int(1, minimumWords - 1);
+
+/**
+ * The essay's run ending as `ending` draws it, after a run of its own ({@link runOf}): the
+ * essay is the member under max-attempts 0, whose attempt after each the rarer situations read.
+ *
+ * @param ending - The responses the run ends with.
+ */
+const essayEndingIn = (ending: Gen<readonly ControlMove[]>) =>
+  controlsCaseOf((ref) =>
+    ref === ESSAY_REF
+      ? (source) => [
+          { kind: "present", ref },
+          ...source.draw(array(responseOf(ref), { max: controlResponses, min: 0 })),
+          ...source.draw(ending),
+        ]
+      : runOf(ref),
+  );
+
+/**
+ * The cases a steered case draws instead where its turn aims at a situation the plain space
+ * reaches least often, each a case constructed to reach it from the same parts: the essay's run
+ * ending in two valid answers, or in a valid answer and then a save; and the draft's, the member
+ * under validate-responses and max-attempts 1, a short save alone.
+ */
+const controlsAims: readonly (readonly [ControlsSituation, Gen<ControlsCase>])[] = [
+  [
+    "an unlimited member answered again",
+    essayEndingIn((source) => [
+      { kind: "answer", ref: ESSAY_REF, words: source.draw(validWords) },
+      { kind: "answer", ref: ESSAY_REF, words: source.draw(validWords) },
+    ]),
+  ],
+  [
+    "the end submits an unlimited member saved since its last attempt",
+    essayEndingIn((source) => [
+      { kind: "answer", ref: ESSAY_REF, words: source.draw(validWords) },
+      { kind: "save", ref: ESSAY_REF, words: source.draw(int(1, controlWords.length)) },
+    ]),
+  ],
+  [
+    "the end submits an invalid save of a validated member, unvalidated",
+    controlsCaseOf((ref) =>
+      ref === DRAFT_REF
+        ? (source) => [
+            { kind: "present", ref },
+            { kind: "save", ref, words: source.draw(shortWords) },
+          ]
+        : runOf(ref),
+    ),
+  ],
+];
+
+/**
+ * What the controls test's item refs write of each member: whether its own control sets
+ * validate-responses true, and whether it sets max-attempts 0 (QTI 3.0.1 Tables 7.19.7 and 7.19.1).
  */
 const controlsOf = {
   [DRAFT_REF]: { unlimited: false, validated: true },
@@ -3406,23 +3753,45 @@ const controlPathOf = {
 } as const satisfies Record<ControlRef, string>;
 
 /**
- * An attempt's response as the table states it: its text, or NULL where the end submitted the
- * member at its default.
+ * An attempt's response as the rule states it: the words of its text, or `default` where the end
+ * submitted the member at its defaults, its response NULL.
  */
-type SubmittedText = ControlText | "default";
+type SubmittedText = number | "default";
 
-type ControlsExpected = Readonly<{
-  moves: readonly ("accepted" | "unchanged")[];
-  attempts: Readonly<Record<ControlRef | typeof SAVED, readonly SubmittedText[]>>;
+/**
+ * What the rule gives a move: its outcome, and the situations of the rule it reaches.
+ */
+type ControlVerdict = Readonly<{
+  verdict: "accepted" | "unchanged";
+  reaches: readonly ControlsSituation[];
 }>;
 
 /**
- * A member's state as the controls' table folds a case's moves: whether it was presented, its
- * attempts' texts, its latest save, and whether that save came after its last attempt.
+ * What the rule gives a controls case: each move's verdict, every member's attempts after the end,
+ * in order, and the situations the end reaches.
+ */
+type ControlsExpected = Readonly<{
+  moves: readonly ControlVerdict[];
+  attempts: Readonly<Record<ControlRef | typeof SAVED, readonly SubmittedText[]>>;
+  ends: readonly ControlsSituation[];
+}>;
+
+/**
+ * What the end does to one member: its attempts after the end, in order, and the situations it
+ * reaches.
+ */
+type ClosedMember = Readonly<{
+  attempts: readonly SubmittedText[];
+  reaches: readonly ControlsSituation[];
+}>;
+
+/**
+ * A member's state as the rule folds a case's moves: whether it was presented, the words of its
+ * attempts, its latest save, and whether that save came after its last attempt.
  */
 interface MemberState {
-  readonly attempts: SubmittedText[];
-  latest: Option.Option<ControlText>;
+  readonly attempts: number[];
+  latest: Option.Option<number>;
   presented: boolean;
   since: boolean;
 }
@@ -3440,7 +3809,16 @@ const freshMember = (presented: boolean): MemberState => ({
 });
 
 /**
- * The controls' table, a fold over the case's moves of each member's state (presented, its
+ * A situation where it holds, none where it does not.
+ *
+ * @param holds - Whether the move or the end reaches it.
+ * @param situation - The situation.
+ */
+const reachedWhere = (holds: boolean, situation: ControlsSituation): readonly ControlsSituation[] =>
+  holds ? [situation] : [];
+
+/**
+ * The controls' rule, a fold over the case's moves of each member's state (presented, its
  * attempts, its latest save, and whether that save came after its last attempt):
  *
  * - A presentation is accepted, and submits nothing: "navigation" in a nonlinear part moves the
@@ -3451,10 +3829,10 @@ const freshMember = (presented: boolean): MemberState => ({
  *   fixed", §2.2.1), and under max-attempts 0, always ("A value of 0 indicates no limit"). A save
  *   or an answer of a member that takes none writes nothing.
  * - An answer is the candidate's submission: a validated member's is accepted only where its text is
- *   valid ("the candidates are not allowed to submit the item until they have provided valid
- *   responses for all interactions", Table 7.19.7), and an unvalidated member's whatever its text
- *   (tier (b) of admission holds only under validate-responses). A save is no submission, and is
- *   never held to it.
+ *   valid, {@link minimumWords} words or more by its `pattern-mask` ("the candidates are not
+ *   allowed to submit the item until they have provided valid responses for all interactions",
+ *   Table 7.19.7), and an unvalidated member's whatever its text (tier (b) of admission holds only
+ *   under validate-responses). A save is no submission, and is never held to it.
  * - The end submits, unvalidated, every presented member whose attempt is in progress: one with no
  *   attempt from its latest save, or at its defaults where it has none (Table 7.19.6), and an
  *   unlimited member saved since its last attempt from that save; never a member never presented,
@@ -3469,72 +3847,120 @@ const controlsExpectedOf = (c: ControlsCase): ControlsExpected => {
     [MEMBER_REF]: freshMember(true),
   };
   const takes = (ref: ControlRef) => controlsOf[ref].unlimited || state[ref].attempts.length === 0;
-  const moves = c.moves.map((move): "accepted" | "unchanged" => {
+  const moves = c.moves.map((move): ControlVerdict => {
     const member = state[move.ref];
     if (move.kind === "present") {
       member.presented = true;
 
-      return "accepted";
+      return { reaches: ["a presentation submits nothing"], verdict: "accepted" };
     }
 
     if (!takes(move.ref)) {
-      return "unchanged";
+      return {
+        reaches: [
+          move.kind === "save"
+            ? "a limited member's save after its attempt writes nothing"
+            : "a limited member's second answer writes nothing",
+        ],
+        verdict: "unchanged",
+      };
     }
 
     if (move.kind === "save") {
-      member.latest = Option.some(move.text);
+      member.latest = Option.some(move.words);
       member.since = true;
 
-      return "accepted";
+      return { reaches: [], verdict: "accepted" };
     }
 
-    if (controlsOf[move.ref].validated && move.text === "short") {
-      return "unchanged";
+    const { validated } = controlsOf[move.ref];
+    const valid = move.words >= minimumWords;
+    if (validated && !valid) {
+      return {
+        reaches: ["a validated member's invalid answer writes nothing"],
+        verdict: "unchanged",
+      };
     }
 
-    member.attempts.push(move.text);
+    const again = member.attempts.length > 0;
+    member.attempts.push(move.words);
     member.since = false;
 
-    return "accepted";
+    return {
+      reaches: [
+        ...reachedWhere(validated, "a validated member's valid answer is accepted"),
+        ...reachedWhere(
+          validated && move.words === minimumWords,
+          "a validated member's answer of exactly the minimum's words is accepted",
+        ),
+        ...reachedWhere(!validated && !valid, "an unvalidated member's invalid answer is accepted"),
+        ...reachedWhere(again, "an unlimited member answered again"),
+      ],
+      verdict: "accepted",
+    };
   });
-  const closed = (ref: ControlRef): readonly SubmittedText[] => {
+  const closed = (ref: ControlRef): ClosedMember => {
     const member = state[ref];
-    if (!member.presented) {
-      return member.attempts;
+    const submitted = Option.getOrElse(member.latest, (): SubmittedText => "default");
+    const submits =
+      member.presented &&
+      (member.attempts.length === 0 || (controlsOf[ref].unlimited && member.since));
+    if (!submits) {
+      return { attempts: member.attempts, reaches: [] };
     }
 
-    if (member.attempts.length === 0) {
-      return [Option.getOrElse(member.latest, (): SubmittedText => "default")];
-    }
-
-    return controlsOf[ref].unlimited && member.since
-      ? [...member.attempts, Option.getOrElse(member.latest, (): SubmittedText => "default")]
-      : member.attempts;
+    return {
+      attempts: [...member.attempts, submitted],
+      reaches: [
+        ...reachedWhere(
+          submitted === "default",
+          "the end submits a presented member at its defaults",
+        ),
+        ...reachedWhere(
+          member.attempts.length > 0,
+          "the end submits an unlimited member saved since its last attempt",
+        ),
+        ...reachedWhere(
+          controlsOf[ref].validated &&
+            member.attempts.length === 0 &&
+            submitted !== "default" &&
+            submitted < minimumWords,
+          "the end submits an invalid save of a validated member, unvalidated",
+        ),
+      ],
+    };
+  };
+  const ends = {
+    [DRAFT_REF]: closed(DRAFT_REF),
+    [ESSAY_REF]: closed(ESSAY_REF),
+    [MEMBER_REF]: closed(MEMBER_REF),
   };
 
   return {
     attempts: {
-      [DRAFT_REF]: closed(DRAFT_REF),
-      [ESSAY_REF]: closed(ESSAY_REF),
-      [MEMBER_REF]: closed(MEMBER_REF),
+      [DRAFT_REF]: ends[DRAFT_REF].attempts,
+      [ESSAY_REF]: ends[ESSAY_REF].attempts,
+      [MEMBER_REF]: ends[MEMBER_REF].attempts,
       [SAVED]: [],
     },
+    ends: [...ends[MEMBER_REF].reaches, ...ends[ESSAY_REF].reaches, ...ends[DRAFT_REF].reaches],
     moves,
   };
 };
 
 /**
- * The situations the controls' space must reach.
+ * The situations the controls' space must reach, each a branch of the rule.
  */
 const controlsSituations = [
-  "a validated member's short answer writes nothing",
+  "a validated member's invalid answer writes nothing",
   "a validated member's valid answer is accepted",
-  "an unvalidated member's short answer is accepted",
+  "a validated member's answer of exactly the minimum's words is accepted",
+  "an unvalidated member's invalid answer is accepted",
   "an unlimited member answered again",
   "a limited member's second answer writes nothing",
   "a limited member's save after its attempt writes nothing",
   "a presentation submits nothing",
-  "the end submits a short save unvalidated",
+  "the end submits an invalid save of a validated member, unvalidated",
   "the end submits an unlimited member saved since its last attempt",
   "the end submits a presented member at its defaults",
   "the end submits nothing of a member never presented",
@@ -3543,62 +3969,24 @@ const controlsSituations = [
 type ControlsSituation = (typeof controlsSituations)[number];
 
 /**
- * The situations a case reaches, read from its moves and the table's verdicts.
+ * The situations a case reaches, read from the branches of the rule its moves and its end take:
+ * {@link SAVED}, which no case presents, is a member never presented in every case.
  *
- * @param c - The case.
- * @param expected - The table's verdicts.
+ * @param expected - What the rule gives the case.
  */
-const controlsSituationsOf = (c: ControlsCase, expected: ControlsExpected) => {
-  const reached = new Set<ControlsSituation>([
+const controlsSituationsOf = (expected: ControlsExpected): readonly ControlsSituation[] =>
+  Arr.dedupe<readonly ControlsSituation[]>([
     "the end submits nothing of a member never presented",
+    ...expected.moves.flatMap(({ reaches }) => reaches),
+    ...expected.ends,
   ]);
-  const answered = new Map<ControlRef, number>();
-  for (const [i, move] of c.moves.entries()) {
-    const verdict = expected.moves[i];
-    if (move.kind === "present") {
-      reached.add("a presentation submits nothing");
-    } else if (move.kind === "answer") {
-      const before = answered.get(move.ref) ?? 0;
-      if (verdict === "accepted") {
-        answered.set(move.ref, before + 1);
-        reached.add(
-          controlsOf[move.ref].validated
-            ? "a validated member's valid answer is accepted"
-            : "an unvalidated member's short answer is accepted",
-        );
-        if (before > 0) {
-          reached.add("an unlimited member answered again");
-        }
-      } else if (!controlsOf[move.ref].unlimited && before > 0) {
-        reached.add("a limited member's second answer writes nothing");
-      } else {
-        reached.add("a validated member's short answer writes nothing");
-      }
-    } else if (verdict === "unchanged") {
-      reached.add("a limited member's save after its attempt writes nothing");
-    }
-  }
-  for (const ref of [MEMBER_REF, ESSAY_REF, DRAFT_REF] as const) {
-    const attempts = expected.attempts[ref];
-    const ends = attempts.length - (answered.get(ref) ?? 0);
-    if (ends > 0 && attempts.at(-1) === "default") {
-      reached.add("the end submits a presented member at its defaults");
-    } else if (ends > 0 && (answered.get(ref) ?? 0) > 0) {
-      reached.add("the end submits an unlimited member saved since its last attempt");
-    } else if (ends > 0) {
-      reached.add("the end submits a short save unvalidated");
-    }
-  }
-
-  return [...reached];
-};
 
 /**
  * One controls case: a fresh child's sitting of the controls test, taken by the test runtime's own
  * take (`takeSitting`), entered, which presents {@link MEMBER_REF}; then each move through the test
- * runtime's own programs, its outcome held to the table, and the child's attempts after a
+ * runtime's own programs, its outcome held to the rule, and the child's attempts after a
  * presentation held to be the attempts before it; then the end with its finish (`finishTest`), and
- * every member's attempts, in their order, held to the table, each by the string its snapshot
+ * every member's attempts, in their order, held to the rule, each by the string its snapshot
  * holds, none where the end submitted it at its default.
  *
  * @param c - The case.
@@ -3612,7 +4000,7 @@ const holdControls = (
 ) =>
   Effect.gen(function* hold() {
     const expected = controlsExpectedOf(c);
-    for (const situation of controlsSituationsOf(c, expected)) {
+    for (const situation of controlsSituationsOf(expected)) {
       note(situation);
     }
 
@@ -3638,9 +4026,8 @@ const holdControls = (
       (rows) => Arr.fromIterable(rows).length,
     );
 
-    for (const [i, move] of c.moves.entries()) {
-      const want = expected.moves[i];
-      const what = `${c.name}: move ${String(i + 1)}, ${move.kind} ${move.ref}${move.kind === "present" ? "" : ` ${move.text}`}`;
+    for (const [i, [move, { verdict: want }]] of Arr.zip(c.moves, expected.moves).entries()) {
+      const what = `${c.name}: move ${String(i + 1)}, ${move.kind} ${move.ref}${move.kind === "present" ? "" : ` of ${String(move.words)} words`}`;
       if (move.kind === "present") {
         const before = yield* attemptCount;
         const presented = yield* db.workload.presentItem.once({
@@ -3654,7 +4041,7 @@ const holdControls = (
           RESPONSE: {
             baseType: "string",
             cardinality: "single",
-            values: [{ baseType: "string", value: controlTexts[move.text] }],
+            values: [{ baseType: "string", value: controlTextOf(move.words) }],
           },
         } as const;
         const values = yield* responseParamsOf(responses);
@@ -3695,16 +4082,12 @@ const holdControls = (
     const strings = Arr.fromIterable(
       yield* db.workload.snapshotStringsOf.once({ facts: {}, params: { child } }),
     );
-    const textOf = (value: string): SubmittedText => {
-      if (value === controlTexts.long) {
-        return "long";
-      }
+    const wordsOf = (value: string): SubmittedText => {
+      const words = value.split(" ").length;
 
-      if (value === controlTexts.short) {
-        return "short";
-      }
-
-      return assert.fail(`${c.name}: an attempt of ${value}`);
+      return controlTextOf(words) === value
+        ? words
+        : assert.fail(`${c.name}: an attempt of ${value}`);
     };
     const submittedOf = (path: string) =>
       attempts
@@ -3718,7 +4101,7 @@ const holdControls = (
               value.variable === "RESPONSE",
           );
 
-          return held.length === 0 ? "default" : textOf(Option.getOrThrow(Arr.head(held)).value);
+          return held.length === 0 ? "default" : wordsOf(Option.getOrThrow(Arr.head(held)).value);
         });
     assert.deepStrictEqual<unknown>(
       {
@@ -3746,25 +4129,31 @@ type ShownCase = Readonly<{ name: string; moves: readonly ShownMove[] }>;
 const shownText = "A push moves the cart.";
 
 /**
- * Every shown case: each moves the human-scored essay through the shown test's open session, then
- * ends it, the start presenting {@link MEMBER}.
+ * The most moves a shown case makes before its end.
  */
-const shownCases = [
-  { moves: [], name: "the essay never presented" },
-  { moves: ["save"], name: "the essay saved before it is presented" },
-  { moves: ["present"], name: "the essay presented and left blank" },
-  {
-    moves: ["save", "present", "save"],
-    name: "the essay saved before it is presented, then presented and saved",
-  },
-] as const satisfies readonly ShownCase[];
-
-const shownSpace: Gen<ShownCase> = element(shownCases);
+const shownMoves = 3;
 
 /**
- * What the shown table holds of a case: each move's verdict, each member's attempts after the end
- * (its saved text, or `default` where the end submitted it unsaved), each attempt's status, and
- * whether the sitting is final.
+ * A move on the essay: its presentation, or a save, shrinking toward the presentation.
+ */
+const shownMove: Gen<ShownMove> = map(boolean, (saves): ShownMove => (saves ? "save" : "present"));
+
+/**
+ * Every shown case: each run of none to {@link shownMoves} presentations and saves of the essay,
+ * then the end, the start presenting {@link MEMBER}.
+ */
+const shownSpace: Gen<ShownCase> = map(
+  array(shownMove, { max: shownMoves, min: 0 }),
+  (moves): ShownCase => ({
+    moves,
+    name: moves.length === 0 ? "the essay never moved" : `the essay: ${moves.join(", ")}`,
+  }),
+);
+
+/**
+ * What the shown rule gives a case: each move's verdict, each member's attempts after the end (its
+ * saved text, or `default` where the end submitted it unsaved), each attempt's status, and whether
+ * the sitting is final.
  */
 type ShownExpected = Readonly<{
   moves: readonly ("accepted" | "refused")[];
@@ -3775,7 +4164,13 @@ type ShownExpected = Readonly<{
 }>;
 
 /**
- * The shown table, a fold over the case's moves of whether the essay was presented and whether it
+ * The essay as the shown rule folds a case's moves: whether it was presented, and whether it holds
+ * a save.
+ */
+type ShownState = Readonly<{ presented: boolean; saved: boolean }>;
+
+/**
+ * The shown rule, a fold over the case's moves of whether the essay was presented and whether it
  * holds a save:
  *
  * - A save of a member never presented is refused by "Shown before saved": an item session is in its
@@ -3795,34 +4190,28 @@ type ShownExpected = Readonly<{
  * @param c - The case.
  */
 const shownExpectedOf = (c: ShownCase): ShownExpected => {
-  let presented = false;
-  let saved = false;
-  const moves = c.moves.map((move): "accepted" | "refused" => {
-    if (move === "present") {
-      presented = true;
+  const [essay, moves] = Arr.mapAccum(
+    c.moves,
+    { presented: false, saved: false },
+    (held: ShownState, move): readonly [ShownState, "accepted" | "refused"] => {
+      if (move === "present") {
+        return [{ ...held, presented: true }, "accepted"];
+      }
 
-      return "accepted";
-    }
-
-    if (!presented) {
-      return "refused";
-    }
-
-    saved = true;
-
-    return "accepted";
-  });
+      return held.presented ? [{ ...held, saved: true }, "accepted"] : [held, "refused"];
+    },
+  );
 
   return {
     attempts: {
-      [HUMAN_REF]: presented ? [saved ? "saved" : "default"] : [],
+      [HUMAN_REF]: essay.presented ? [essay.saved ? "saved" : "default"] : [],
       [MEMBER]: ["default"],
     },
-    awaiting: presented,
-    final: !presented,
+    awaiting: essay.presented,
+    final: !essay.presented,
     moves,
     statuses: {
-      [HUMAN_REF]: presented ? ["pendingExternalScoring"] : [],
+      [HUMAN_REF]: essay.presented ? ["pendingExternalScoring"] : [],
       [MEMBER]: ["final"],
     },
   };
@@ -3842,9 +4231,9 @@ const shownSituations = [
 type ShownSituation = (typeof shownSituations)[number];
 
 /**
- * The situations a case reaches, read from the table's verdicts.
+ * The situations a case reaches, read from the rule's verdicts.
  *
- * @param expected - The table's verdicts.
+ * @param expected - The rule's verdicts.
  */
 const shownSituationsOf = (expected: ShownExpected) => {
   const reached = new Set<ShownSituation>();
@@ -3873,10 +4262,10 @@ const shownSituationsOf = (expected: ShownExpected) => {
 /**
  * One shown case: a fresh child's sitting of the shown test, taken by the test runtime's own take
  * (`takeSitting`), entered, which presents {@link MEMBER}; then each move on the essay through the
- * test runtime's own programs (`presentItem`, `saveTestItem`), its outcome held to the table, a
+ * test runtime's own programs (`presentItem`, `saveTestItem`), its outcome held to the rule, a
  * refused save to name "Shown before saved" and to leave the essay with no save; then the end with
  * its finish (`finishTest`), and each member's attempts, their statuses and the sitting's
- * finality held to the table.
+ * finality held to the rule.
  *
  * @param c - The case.
  * @param child - The run's fresh child.
@@ -4085,67 +4474,11 @@ const entryDocuments = {
 } as const satisfies Record<EntryMember, string>;
 
 /**
- * Every entry case.
+ * The most entries a case makes: three, the longest walk any rule of the entries reads, a start,
+ * a move on and a move back ("Linear never back" in a simultaneous part, whose moving on submits
+ * nothing).
  */
-const entryCases = [
-  {
-    entries: [enteredAt(MEMBER), enteredAt(HUMAN_REF)],
-    name: "a nonlinear sitting resumed at its essay",
-    test: SHOWN_TEST,
-  },
-  {
-    entries: [enteredAt(HUMAN_REF)],
-    name: "a nonlinear sitting started at its essay",
-    test: SHOWN_TEST,
-  },
-  {
-    entries: [resumedEntry],
-    name: "a nonlinear sitting started where it begins",
-    test: SHOWN_TEST,
-  },
-  {
-    entries: [enteredAt(HUMAN_REF), resumedEntry],
-    name: "a nonlinear sitting resumed where its candidate left it",
-    test: SHOWN_TEST,
-  },
-  {
-    entries: [enteredAt(NOBODY)],
-    name: "a sitting entered at no member of its test",
-    test: SHOWN_TEST,
-  },
-  {
-    entries: [enteredAt(SAVED)],
-    name: "a linear sitting started at its second member",
-    test: LINEAR_TEST,
-  },
-  {
-    entries: [enteredAt(MEMBER), enteredAt(SAVED)],
-    name: "a linear sitting resumed at a member after the one it is on",
-    test: LINEAR_TEST,
-  },
-  {
-    entries: [enteredAt(MEMBER), enteredAt(MEMBER)],
-    name: "a linear sitting resumed at the member it is on",
-    test: LINEAR_TEST,
-  },
-  {
-    entries: [resumedEntry, resumedEntry],
-    name: "a linear sitting started and resumed where its candidate left it",
-    test: LINEAR_TEST,
-  },
-  {
-    entries: [enteredAt(MEMBER), enteredAt(SAVED)],
-    name: "a linear simultaneous sitting resumed at its next member",
-    test: LINEAR_TOGETHER_TEST,
-  },
-  {
-    entries: [enteredAt(MEMBER), enteredAt(SAVED), enteredAt(MEMBER)],
-    name: "a linear simultaneous sitting moved on, then resumed at the member before",
-    test: LINEAR_TOGETHER_TEST,
-  },
-] as const satisfies readonly EntryCase[];
-
-const entrySpace: Gen<EntryCase> = element(entryCases);
+const mostEntries = 3;
 
 /**
  * A law an entry breaks: "Linear in order" or "In turn", by the relations its containment reads,
@@ -4162,7 +4495,7 @@ type EntryVerdict =
   | Readonly<{ kind: "refused"; law: EntryLaw }>;
 
 /**
- * What the entry table holds of a case: each entry's verdict, the member an accepted one presents,
+ * What the entry rule holds of a case: each entry's verdict, the member an accepted one presents,
  * up to the first that is not accepted, and the member the save after the last presents, where
  * every one was accepted.
  */
@@ -4172,8 +4505,24 @@ type EntryExpected = Readonly<{
 }>;
 
 /**
- * The entry table, a fold over the case's entries of the members the sitting presented and the one
- * it presented last:
+ * What a sitting's entries so far leave the next one to be judged by: the members they presented,
+ * and the one presented last, none before the first.
+ */
+type EntryState = Readonly<{ presented: readonly EntryMember[]; last: Option.Option<EntryMember> }>;
+
+/**
+ * The state of a sitting no entry has entered: nothing presented, nothing last.
+ */
+const unentered = (): EntryState => ({ last: Option.none(), presented: [] });
+
+/**
+ * One entry judged: its verdict, and the state it leaves, the next presented where it is accepted,
+ * else the state before it.
+ */
+type EntryStep = Readonly<{ verdict: EntryVerdict; state: EntryState }>;
+
+/**
+ * One entry judged by the entry rule, after the entries that left `state`:
  *
  * - An entry presents the member its entry names. A named one names its item ref; a resumed one names
  *   the member last presented, where a candidate session showed one, else the test's first
@@ -4191,60 +4540,157 @@ type EntryExpected = Readonly<{
  *   so a resumption at the next member presents it. In either, a resumption at a member before the
  *   one last presented is refused by "Linear never back" ("Once the candidate moves on they are not
  *   permitted to return").
- * - A save of the member the last entry presented is accepted ("Shown before saved").
+ *
+ * @param test - The sitting's test.
+ * @param state - What the entries before it left.
+ * @param entry - The entry.
+ * @returns Its verdict, and the state it leaves.
+ */
+const entryStepOf = (test: EntryTest, state: EntryState, entry: Entry): EntryStep => {
+  const members: readonly EntryMember[] = entryMembers[test];
+  const linear = test !== SHOWN_TEST;
+  const wanted =
+    entry.kind === "named"
+      ? entry.item
+      : Option.getOrElse(state.last, () => Option.getOrThrow(Arr.head(members)));
+  const found = Arr.findFirst(members, (member) => member === wanted);
+  if (Option.isNone(found)) {
+    return { state, verdict: { kind: "unchanged" } };
+  }
+
+  const item = found.value;
+
+  if (linear && members.slice(0, members.indexOf(item)).some((m) => !state.presented.includes(m))) {
+    return {
+      state,
+      verdict: {
+        kind: "refused",
+        law: { from: "LinearPreceding", kind: "contained", to: "PresentedMember" },
+      },
+    };
+  }
+
+  if (
+    linear &&
+    Option.exists(state.last, (last) => members.indexOf(item) < members.indexOf(last))
+  ) {
+    return {
+      state,
+      verdict: { kind: "refused", law: { kind: "check", name: "Linear_never_back" } },
+    };
+  }
+
+  if (test === LINEAR_TEST && Option.exists(state.last, (last) => item !== last)) {
+    return {
+      state,
+      verdict: {
+        kind: "refused",
+        law: { from: "MovedOn", kind: "contained", to: "AttemptedMember" },
+      },
+    };
+  }
+
+  return {
+    state: { last: Option.some(item), presented: Arr.append(state.presented, item) },
+    verdict: { item, kind: "accepted" },
+  };
+};
+
+/**
+ * The entry rule over a case, a fold of {@link entryStepOf} over its entries, up to the first it
+ * does not accept; then a save of the member the last entry presented is accepted ("Shown before
+ * saved"), where every one was accepted.
  *
  * @param c - The case.
  */
 const entryExpectedOf = (c: EntryCase): EntryExpected => {
-  const members: readonly EntryMember[] = entryMembers[c.test];
-  const linear = c.test !== SHOWN_TEST;
-  const entries: EntryVerdict[] = [];
-  const presented = new Set<EntryMember>();
-  let last = Option.none<EntryMember>();
-  for (const entry of c.entries) {
-    const wanted =
-      entry.kind === "named"
-        ? entry.item
-        : Option.getOrElse(last, () => Option.getOrThrow(Arr.head(members)));
-    const found = Arr.findFirst(members, (member) => member === wanted);
-    if (Option.isNone(found)) {
-      entries.push({ kind: "unchanged" });
+  const walk = (state: EntryState, at: number, verdicts: readonly EntryVerdict[]): EntryExpected =>
+    Option.match(Arr.get(c.entries, at), {
+      onNone: (): EntryExpected => ({ entries: verdicts, saved: state.last }),
+      onSome: (entry): EntryExpected => {
+        const step = entryStepOf(c.test, state, entry);
+        const entries = Arr.append(verdicts, step.verdict);
 
-      return { entries, saved: Option.none() };
-    }
+        return step.verdict.kind === "accepted"
+          ? walk(step.state, at + 1, entries)
+          : { entries, saved: Option.none() };
+      },
+    });
 
-    const item = found.value;
+  return walk(unentered(), 0, []);
+};
 
-    if (linear && members.slice(0, members.indexOf(item)).some((m) => !presented.has(m))) {
-      entries.push({
-        kind: "refused",
-        law: { from: "LinearPreceding", kind: "contained", to: "PresentedMember" },
-      });
+/**
+ * An entry of a sitting of a test whose members are `members`: at one of them, at
+ * {@link NOBODY}, or where its candidate left it, shrinking toward the test's first member.
+ *
+ * @param members - The test's members, in its order.
+ */
+const entryOf =
+  (members: readonly EntryMember[]): Gen<Entry> =>
+  (source) => {
+    const at = source.draw(int(0, members.length + 1));
 
-      return { entries, saved: Option.none() };
-    }
+    return at > members.length
+      ? resumedEntry
+      : enteredAt(Option.getOrElse(Arr.get(members, at), () => NOBODY));
+  };
 
-    if (linear && Option.isSome(last) && members.indexOf(item) < members.indexOf(last.value)) {
-      entries.push({ kind: "refused", law: { kind: "check", name: "Linear_never_back" } });
+/**
+ * The entries of a case of `test` after `made`, which left `state`: one drawn, then, where the rule
+ * accepts it and the case has made fewer than {@link mostEntries}, more or none. A case ends at its
+ * first entry the rule does not accept, since the hold runs a case's entries only until then and a
+ * later one would run nothing; every entry drawn is held to the database's own verdict, so one the
+ * rule accepts or refuses wrongly fails where it stands.
+ *
+ * @param test - The sitting's test.
+ * @param state - What the entries made left.
+ * @param made - The entries made so far.
+ */
+const entriesFrom =
+  (test: EntryTest, state: EntryState, made: readonly Entry[]): Gen<readonly Entry[]> =>
+  (source) => {
+    const entry = source.draw(entryOf(entryMembers[test]));
+    const step = entryStepOf(test, state, entry);
+    const entries = Arr.append(made, entry);
 
-      return { entries, saved: Option.none() };
-    }
+    return step.verdict.kind === "accepted" && entries.length < mostEntries && source.draw(boolean)
+      ? source.draw(entriesFrom(test, step.state, entries))
+      : entries;
+  };
 
-    if (c.test === LINEAR_TEST && Option.isSome(last) && item !== last.value) {
-      entries.push({
-        kind: "refused",
-        law: { from: "MovedOn", kind: "contained", to: "AttemptedMember" },
-      });
-
-      return { entries, saved: Option.none() };
-    }
-
-    entries.push({ item, kind: "accepted" });
-    presented.add(item);
-    last = Option.some(item);
+/**
+ * An entry test by its part's modes, each pair of TestPart's `navigation-mode` and
+ * `submission-mode` the suite publishes an entry test under (Tables 5.159.4 and 5.159.5): a
+ * nonlinear part, the shown test's, simultaneous; or a linear part, individual or simultaneous.
+ */
+const entryTest: Gen<EntryTest> = (source) => {
+  if (!source.draw(boolean)) {
+    return SHOWN_TEST;
   }
 
-  return { entries, saved: last };
+  return source.draw(boolean) ? LINEAR_TOGETHER_TEST : LINEAR_TEST;
+};
+
+/**
+ * An entry's words in a case's name.
+ *
+ * @param entry - The entry.
+ */
+const entryName = (entry: Entry) =>
+  entry.kind === "named" ? `at ${entry.item}` : "where its candidate left it";
+
+/**
+ * The entry family: a sitting of each entry test, entered by every walk of up to
+ * {@link mostEntries} entries, each at one of its members, at {@link NOBODY} or where its candidate
+ * left it, that ends at its first entry the rule does not accept: 52 walks of the shown test, 28
+ * of the linear individual one and 36 of the linear simultaneous one, 116 cases.
+ */
+const entrySpace: Gen<EntryCase> = (source) => {
+  const test = source.draw(entryTest);
+  const entries = source.draw(entriesFrom(test, unentered(), []));
+
+  return { entries, name: `${test}: ${entries.map(entryName).join(", then ")}`, test };
 };
 
 /**
@@ -4266,15 +4712,20 @@ const entrySituations = [
 type EntrySituation = (typeof entrySituations)[number];
 
 /**
- * The situations a case reaches, read from its entries and the table's verdicts.
+ * The situations one entry of a case reaches, read from its verdict, its place and the member the
+ * entry before it presented.
  *
  * @param c - The case.
- * @param expected - The table's verdicts.
+ * @param expected - The rule's verdicts.
+ * @param at - The entry's place.
+ * @param verdict - Its verdict.
  */
-const entrySituationsOf = (c: EntryCase, expected: EntryExpected): EntrySituation[] => {
-  const linear = c.test !== SHOWN_TEST;
-  const verdict = Option.getOrThrow(Arr.last(expected.entries));
-  const entry = Option.getOrThrow(Arr.get(c.entries, expected.entries.length - 1));
+const entrySituationsAt = (
+  c: EntryCase,
+  expected: EntryExpected,
+  at: number,
+  verdict: EntryVerdict,
+): readonly EntrySituation[] => {
   if (verdict.kind === "unchanged") {
     return ["an entry naming no member of its test enters nothing"];
   }
@@ -4291,30 +4742,43 @@ const entrySituationsOf = (c: EntryCase, expected: EntryExpected): EntrySituatio
     ];
   }
 
+  const entry = Option.getOrThrow(Arr.get(c.entries, at));
   if (entry.kind === "resumed") {
     return [
-      expected.entries.length === 1
+      at === 0
         ? "a start where its candidate left it presents the first member"
         : "a resumption where its candidate left it presents the member last presented",
     ];
   }
 
-  if (expected.entries.length === 1) {
-    return linear ? [] : ["a nonlinear start presents the member it names"];
+  const before = Arr.get(expected.entries, at - 1);
+  if (Option.isNone(before)) {
+    return c.test === SHOWN_TEST ? ["a nonlinear start presents the member it names"] : [];
   }
 
-  if (c.test === LINEAR_TOGETHER_TEST) {
-    return [
-      "a linear simultaneous resumption at its next member presents it, moving on submitting nothing",
-    ];
+  if (c.test === SHOWN_TEST) {
+    return at === expected.entries.length - 1 && Option.isSome(expected.saved)
+      ? ["a nonlinear resumption presents the member it names, and a save of it is accepted"]
+      : [];
   }
 
   return [
-    linear
-      ? "a linear resumption at the member it is on presents it"
-      : "a nonlinear resumption presents the member it names, and a save of it is accepted",
+    before.value.kind === "accepted" && before.value.item !== verdict.item
+      ? "a linear simultaneous resumption at its next member presents it, moving on submitting nothing"
+      : "a linear resumption at the member it is on presents it",
   ];
 };
+
+/**
+ * The situations a case reaches: each of its entries'.
+ *
+ * @param c - The case.
+ * @param expected - The rule's verdicts.
+ */
+const entrySituationsOf = (c: EntryCase, expected: EntryExpected): readonly EntrySituation[] =>
+  Arr.dedupe(
+    expected.entries.flatMap((verdict, at) => entrySituationsAt(c, expected, at, verdict)),
+  );
 
 /**
  * One entry case: a fresh child's sitting of the case's test, taken by the test runtime's own take
@@ -4424,7 +4888,7 @@ const holdEntry = (c: EntryCase, child: string, note: (situation: EntrySituation
 
 /**
  * A supersede case: a timed sitting's member saved in time, then saved again the case's offset past
- * its deadline, by the database's stamp.
+ * its deadline, by the database's stamp, negative for a later save before the deadline.
  */
 type SupersedeCase = Readonly<{ name: string; pastMicros: bigint }>;
 
@@ -4436,15 +4900,31 @@ type SupersedeCase = Readonly<{ name: string; pastMicros: bigint }>;
 const supersedeBudgetMicros = 2_000_000n;
 
 /**
- * Every supersede case: the later save 1.5 s past the deadline, within the in-flight grace, and 11
- * s past it, beyond the grace.
+ * How many odd seconds past the deadline the supersede box's sweep holds: the in-flight grace's
+ * whole seconds, so its last is one short of twice the grace.
  */
-const supersedeCases = [
-  { name: "the later save 1.5 s past the deadline", pastMicros: 1_500_000n },
-  { name: "the later save 11 s past the deadline", pastMicros: 11_000_000n },
-] as const satisfies readonly SupersedeCase[];
+const sweepSeconds = Number(inFlightGraceMicros / oneSecond);
 
-const supersedeSpace: Gen<SupersedeCase> = element(supersedeCases);
+/**
+ * The supersede box: the later save at every offset of three bounded runs, the microseconds the
+ * rule's verdict turns at and the span between: the deadline's edge (a microsecond before it, at
+ * it, a microsecond past it), the in-flight grace's edge (its last microsecond but one, its last,
+ * and the first past it), and a sweep of every odd second from one past the deadline to one short
+ * of twice the grace past it, so every offset from the deadline to twice the grace lies within a
+ * second of a case: 16 cases. The first save lands a second into the two-second budget, so every
+ * later save comes after it.
+ */
+const supersedeSpace: Gen<SupersedeCase> = map(
+  oneOf([
+    map(int(-1, 1), BigInt),
+    map(int(-1, 1), (micros) => inFlightGraceMicros + BigInt(micros)),
+    map(int(0, sweepSeconds - 1), (step) => BigInt(2 * step + 1) * oneSecond),
+  ]),
+  (pastMicros): SupersedeCase => ({
+    name: `the later save ${String(pastMicros)} µs past the deadline`,
+    pastMicros,
+  }),
+);
 
 /**
  * The two saves' texts: the in-time one, and the later one that would supersede it.
@@ -4466,11 +4946,15 @@ const supersedeExpectedOf = (c: SupersedeCase) =>
     : ({ later: "refused", submitted: supersedeTexts.first } as const);
 
 /**
- * The situations the supersede space must reach.
+ * The situations the supersede space must reach: each verdict, and each at the instant the rule
+ * turns.
  */
 const supersedeSituations = [
   "a later save within the grace supersedes the in-time one",
   "a later save past the grace is refused, and the in-time one is submitted",
+  "a later save before the deadline supersedes the in-time one",
+  "a later save at the grace's last microsecond supersedes the in-time one",
+  "a later save a microsecond past the grace is refused",
 ] as const;
 
 type SupersedeSituation = (typeof supersedeSituations)[number];
@@ -4499,6 +4983,17 @@ const holdSupersede = (
         ? "a later save within the grace supersedes the in-time one"
         : "a later save past the grace is refused, and the in-time one is submitted",
     );
+    if (c.pastMicros < 0n) {
+      note("a later save before the deadline supersedes the in-time one");
+    }
+
+    if (c.pastMicros === inFlightGraceMicros) {
+      note("a later save at the grace's last microsecond supersedes the in-time one");
+    }
+
+    if (c.pastMicros === inFlightGraceMicros + 1n) {
+      note("a later save a microsecond past the grace is refused");
+    }
 
     const { at, db } = yield* clockedDb;
     const sitting = { child, stage: 1n };
@@ -4591,75 +5086,69 @@ const holdSupersede = (
   });
 
 /**
- * A presence case: how a timed sitting's first candidate session ends, and the budget it begins
- * with, each instant on the moved clock and stated from the session's beginning.
- *
- * - `pause`: a second in, the candidate pauses, a beacon, then a suspension, in one transaction, then
- *   resumes.
- * - `lapse`: a beacon a second in, then two seconds of no sign (a closed tab), then the application
- *   suspends the session it finds abandoned, and the candidate resumes.
- * - `lapsePastDeadline`: the same with a one-second budget and the beacon half a second in, so the
- *   deadline passes while the tab is closed.
- * - `presentPastDeadline`: a beacon a microsecond past a one-second budget's deadline, then, two
- *   seconds later, a suspension.
+ * How a presence case's first candidate session ends at its last sign of presence: the candidate's
+ * pause there (a beacon, then a suspension, in one transaction), or a closed tab, a beacon there
+ * and then `absence` microseconds of no sign before the application suspends the session it finds
+ * abandoned.
+ */
+type PresenceEnding =
+  | Readonly<{ kind: "pause" }>
+  | Readonly<{ absence: number; kind: "closedTab" }>;
+
+/**
+ * A presence case: a fresh child's sitting of the timed test, its first candidate session begun
+ * with `budget` microseconds, its last sign of presence `sign` microseconds in, and how it ends
+ * there, each instant on the moved clock and stated from the session's beginning; where the
+ * suspension is accepted, the candidate resumes a second after it.
  */
 type PresenceCase = Readonly<{
+  budget: number;
+  ending: PresenceEnding;
   name: string;
-  ending: "pause" | "lapse" | "lapsePastDeadline" | "presentPastDeadline";
+  sign: number;
 }>;
 
 /**
- * Every presence case.
+ * Every presence case: a budget of up to two seconds or up to ten minutes; its last sign at the
+ * deadline's own microsecond or one on either side half the draws, else anywhere from a microsecond
+ * in to two seconds past the deadline; and a closed tab of up to ten minutes two draws in three,
+ * shrinking toward it, else a pause.
  */
-const presenceCases = [
-  { ending: "pause", name: "a pause the candidate makes" },
-  { ending: "lapse", name: "a closed tab, then the application's suspension" },
-  { ending: "lapsePastDeadline", name: "a closed tab past the deadline, then the suspension" },
-  { ending: "presentPastDeadline", name: "a beacon past the deadline, then a suspension" },
-] as const satisfies readonly PresenceCase[];
+const presenceSpace: Gen<PresenceCase> = (source) => {
+  const budget = source.draw(oneOf([int(2, 2_000_000), int(2, 600_000_000)]));
+  const sign = source.draw(boolean)
+    ? budget + source.draw(int(-1, 1))
+    : source.draw(int(1, budget + 2_000_000));
+  const ending = source.draw(
+    weighted<PresenceEnding>([
+      [2, map(int(1, 600_000_000), (absence): PresenceEnding => ({ absence, kind: "closedTab" }))],
+      [1, constant<PresenceEnding>({ kind: "pause" })],
+    ]),
+  );
+  const ends = ending.kind === "pause" ? "a pause" : `a closed tab of ${String(ending.absence)} µs`;
 
-const presenceSpace: Gen<PresenceCase> = element(presenceCases);
-
-/**
- * The budgets a presence case begins with: ten minutes, or one second for the cases whose deadline
- * passes.
- */
-const presenceBudgetOf = (c: PresenceCase): bigint =>
-  c.ending === "lapsePastDeadline" || c.ending === "presentPastDeadline"
-    ? oneSecond
-    : 600n * oneSecond;
-
-/**
- * Each presence case's last sign of presence, its pause or its beacon, from its session's
- * beginning: a second in, half a second into a one-second budget whose deadline then passes while
- * the tab is closed, or the microsecond past that deadline for a sign past it.
- */
-const lastSigns = {
-  lapse: oneSecond,
-  lapsePastDeadline: oneSecond / 2n,
-  pause: oneSecond,
-  presentPastDeadline: oneSecond + 1n,
-} as const satisfies Readonly<Record<PresenceCase["ending"], bigint>>;
-
-/**
- * A closed tab's time, from a presence case's beacon to the suspension, two seconds: a pause
- * carries its own beacon and has none.
- */
-const absence = 2n * oneSecond;
+  return {
+    budget,
+    ending,
+    name: `a budget of ${String(budget)} µs, its last sign at ${String(sign)} µs, then ${ends}`,
+    sign,
+  };
+};
 
 /**
  * The presence table: a candidate session is charged up to its last sign of presence (its start, a
  * beacon, a presentation, a response): the time after it, a closed tab's, is no time the candidate
  * used (H10). So a pause, which carries a beacon, is charged to the pause; a session suspended
  * after a closed tab is charged to its last beacon, and resumes with the rest, even where the
- * deadline passed while the tab was closed; and a session whose last sign is past its deadline is
- * refused its suspension by "Suspended in time" (Table 7.40), the test allowing no late
- * submission.
+ * deadline passed while the tab was closed; a last sign at the deadline's own microsecond is
+ * charged the whole budget, and resumes with none left; and a session whose last sign is past its
+ * deadline is refused its suspension by "Suspended in time" (Table 7.40), the test allowing no late
+ * submission, whether the candidate's pause or the application's suspension asks for it.
  *
  * @param c - The case.
  */
 const presenceExpectedOf = (c: PresenceCase) =>
-  c.ending === "presentPastDeadline"
+  c.sign > c.budget
     ? ({ kind: "refused", law: "Suspended in time" } as const)
     : ({ kind: "charged to the last sign" } as const);
 
@@ -4670,11 +5159,38 @@ const presenceSituations = [
   "a pause charged to the pause",
   "a closed tab's time not charged",
   "a closed tab across the deadline resumes with the rest",
+  "a last sign at the deadline's own microsecond charged the whole budget",
   "a sign past the deadline refused its suspension",
+  "a pause past the deadline refused",
   "an item's duration ends at the last sign of presence",
 ] as const;
 
 type PresenceSituation = (typeof presenceSituations)[number];
+
+/**
+ * The situations a presence case reaches, read off the case and what the table expects of it.
+ *
+ * @param c - The case.
+ */
+const presenceSituationsOf = (c: PresenceCase): readonly PresenceSituation[] => {
+  if (presenceExpectedOf(c).kind === "refused") {
+    return [
+      "a sign past the deadline refused its suspension",
+      ...(c.ending.kind === "pause" ? ["a pause past the deadline refused" as const] : []),
+    ];
+  }
+
+  return [
+    "an item's duration ends at the last sign of presence",
+    c.ending.kind === "pause" ? "a pause charged to the pause" : "a closed tab's time not charged",
+    ...(c.ending.kind === "closedTab" && c.sign + c.ending.absence > c.budget
+      ? ["a closed tab across the deadline resumes with the rest" as const]
+      : []),
+    ...(c.sign === c.budget
+      ? ["a last sign at the deadline's own microsecond charged the whole budget" as const]
+      : []),
+  ];
+};
 
 /**
  * One presence case: a fresh child's sitting of the timed test, taken by the test runtime's own
@@ -4697,6 +5213,10 @@ const holdPresence = (
 ) =>
   Effect.gen(function* hold() {
     const want = presenceExpectedOf(c);
+    for (const situation of presenceSituationsOf(c)) {
+      note(situation);
+    }
+
     const { at, db, presence } = yield* clockedDb;
     const sitting = { child, stage: 1n };
     const taken = yield* db.workload.takeSitting.once({
@@ -4705,7 +5225,7 @@ const holdPresence = (
     });
     assert.strictEqual(taken.kind, "accepted", `${c.name}: the sitting, as the take writes it`);
 
-    const budget = presenceBudgetOf(c);
+    const budget = BigInt(c.budget);
     const began = clockStart + oneSecond;
     const entered = yield* at(
       began,
@@ -4720,14 +5240,20 @@ const holdPresence = (
       `${c.name}: the timed entry, at the instant the case states`,
     );
 
-    const sign = began + lastSigns[c.ending];
-    const suspension = c.ending === "pause" ? sign : sign + absence;
-    if (c.ending === "pause") {
-      const paused = yield* at(
-        sign,
-        presence.workload.pauseTest.once({ facts: {}, params: sitting }),
+    const sign = began + BigInt(c.sign);
+    const suspension = c.ending.kind === "pause" ? sign : sign + BigInt(c.ending.absence);
+    if (c.ending.kind === "pause") {
+      const paused = yield* Effect.result(
+        at(sign, presence.workload.pauseTest.once({ facts: {}, params: sitting })),
       );
-      assert.strictEqual(paused.kind, "accepted", `${c.name}: the pause`);
+      assert.isTrue(
+        want.kind === "refused"
+          ? Result.isFailure(paused) &&
+              paused.failure.kind === "refused" &&
+              refusedBy(paused.failure.refused, [want.law])
+          : Result.isSuccess(paused) && paused.success.kind === "accepted",
+        `${c.name}: the pause, ${want.kind === "refused" ? `refused by ${want.law}` : "accepted"}, got ${Formatter.format(paused)}`,
+      );
     } else {
       const beaconed = yield* at(
         sign,
@@ -4738,22 +5264,18 @@ const holdPresence = (
       const suspended = yield* Effect.result(
         at(suspension, db.workload.suspendTest.once({ facts: {}, params: sitting })),
       );
-      if (want.kind === "refused") {
-        assert.isTrue(
-          Result.isFailure(suspended) &&
-            suspended.failure.kind === "refused" &&
-            refusedBy(suspended.failure.refused, [want.law]),
-          `${c.name}: the suspension refused by ${want.law}, got ${Formatter.format(suspended)}`,
-        );
-        note("a sign past the deadline refused its suspension");
-
-        return;
-      }
-
       assert.isTrue(
-        Result.isSuccess(suspended) && suspended.success.kind === "accepted",
-        `${c.name}: the suspension, got ${Formatter.format(suspended)}`,
+        want.kind === "refused"
+          ? Result.isFailure(suspended) &&
+              suspended.failure.kind === "refused" &&
+              refusedBy(suspended.failure.refused, [want.law])
+          : Result.isSuccess(suspended) && suspended.success.kind === "accepted",
+        `${c.name}: the suspension, ${want.kind === "refused" ? `refused by ${want.law}` : "accepted"}, got ${Formatter.format(suspended)}`,
       );
+    }
+
+    if (want.kind === "refused") {
+      return;
     }
 
     const resumed = yield* at(
@@ -4770,7 +5292,7 @@ const holdPresence = (
     );
     assert.deepStrictEqual<unknown>(
       budgets.filter((row) => row.k === 1n).map((row) => String(row.remaining)),
-      [String(budget - lastSigns[c.ending])],
+      [String(budget - BigInt(c.sign))],
       `${c.name}: the resumption's budget, the first less the time to the last sign of presence`,
     );
 
@@ -4779,21 +5301,13 @@ const holdPresence = (
     ).filter((row) => row.package === PACKAGE && row.path === SHORT);
     assert.deepStrictEqual<unknown>(
       durations.map((row) => String(row.micros)),
-      [String(lastSigns[c.ending])],
+      [String(c.sign)],
       `${c.name}: the member's duration, from its presentation at the start to the last sign of presence`,
     );
-    note("an item's duration ends at the last sign of presence");
-    if (c.ending === "pause") {
-      note("a pause charged to the pause");
-    } else if (c.ending === "lapse") {
-      note("a closed tab's time not charged");
-    } else {
-      note("a closed tab across the deadline resumes with the rest");
-    }
   });
 
 /**
- * An item session's control and state, as the showing table states them for one session at one
+ * An item session's control and state, as the showing rule states them for one session at one
  * checkpoint: the control it is delivered under, its attempts, whether it is closed, and the
  * attempts its max-attempts leaves it, none under 0 and for an adaptive item.
  */
@@ -4805,30 +5319,370 @@ type SessionWant = Readonly<{
 }>;
 
 /**
- * A showing case: an item stage of one item, its control stated by its decision and its attempts,
- * each ending as the draw family's do (an item that is no draw item takes host-row attempts with no
- * response); or a sitting of a test, taken, then its members answered (`answered`), or its first
- * member attempted and the sitting ended (`ended`). Each lists what its item sessions are, by item,
- * at each checkpoint: after the begin or the take, then after each attempt or move.
+ * Every item session of a case's child at one checkpoint, by its item's path, as the rule states
+ * it.
+ */
+type Checkpoint = readonly (readonly [string, SessionWant])[];
+
+/**
+ * A test the showing family takes: the test of inherited item-session controls
+ * ({@link SHOWING_TEST}), whose part, sections and item refs each write some settings, or the
+ * untimed test, which writes none, as metis's converted tests do.
+ */
+type ShowingTest = typeof SHOWING_TEST | typeof UNTIMED_TEST;
+
+/**
+ * A member of a showing test, by its item ref.
+ */
+type ShowingRef = typeof MEMBER | typeof SAVED | typeof MEMBER_REF | typeof DRAFT_REF;
+
+/**
+ * The settings a scope's `qti-item-session-control` writes, each it states and none it leaves to
+ * the scopes around it.
+ */
+type ScopeControl = Readonly<Partial<SessionControl>>;
+
+/**
+ * A scope of a test that may hold an item-session control (information model §7.19: a test part,
+ * a section or an item ref), with the settings its control writes.
+ */
+type Scope = Readonly<{ kind: "part" | "section" | "ref"; writes: ScopeControl }>;
+
+/**
+ * A test's scopes as its document nests them: its part or a section, holding its sections and item
+ * refs in document order; or an item ref, with its item's document, its item session's path.
+ */
+type ScopeNode =
+  | Readonly<{ kind: "part" | "section"; writes: ScopeControl; holds: readonly ScopeNode[] }>
+  | Readonly<{ kind: "ref"; ref: ShowingRef; path: string; writes: ScopeControl }>;
+
+/**
+ * Each showing test's scopes as its document writes them: the showing test's part writing
+ * max-attempts 1 and show-solution true, its outer section show-feedback true, around
+ * {@link MEMBER}, which writes show-feedback and show-solution false, {@link SAVED}, which writes
+ * none, and the inner section, writing show-feedback false, around {@link MEMBER_REF}, which writes
+ * none, and {@link DRAFT_REF}, which writes max-attempts 0 ({@link showingTestXml}); the untimed
+ * test's part, section and two item refs writing none ({@link testXml}).
+ */
+const showingScopes = {
+  [SHOWING_TEST]: {
+    holds: [
+      {
+        holds: [
+          {
+            kind: "ref",
+            path: SHORT,
+            ref: MEMBER,
+            writes: { showFeedback: false, showSolution: false },
+          },
+          { kind: "ref", path: OTHER, ref: SAVED, writes: {} },
+          {
+            holds: [
+              { kind: "ref", path: MEMBER_MIN, ref: MEMBER_REF, writes: {} },
+              { kind: "ref", path: DRAFT_MIN, ref: DRAFT_REF, writes: { maxAttempts: 0n } },
+            ],
+            kind: "section",
+            writes: { showFeedback: false },
+          },
+        ],
+        kind: "section",
+        writes: { showFeedback: true },
+      },
+    ],
+    kind: "part",
+    writes: { maxAttempts: 1n, showSolution: true },
+  },
+  [UNTIMED_TEST]: {
+    holds: [
+      {
+        holds: [
+          { kind: "ref", path: SHORT, ref: MEMBER, writes: {} },
+          { kind: "ref", path: OTHER, ref: SAVED, writes: {} },
+        ],
+        kind: "section",
+        writes: {},
+      },
+    ],
+    kind: "part",
+    writes: {},
+  },
+} as const satisfies Record<ShowingTest, ScopeNode>;
+
+/**
+ * A member of a showing test: its item ref, its item session's path, and the scopes that hold it,
+ * outermost first, ending at its own item ref.
+ */
+type ShowingMember = Readonly<{ ref: ShowingRef; path: string; scopes: readonly Scope[] }>;
+
+/**
+ * The members a test's scope holds, in document order, each with the scopes around it.
+ *
+ * @param node - The scope.
+ * @param around - The scopes around it, outermost first.
+ */
+const showingMembersOf = (node: ScopeNode, around: readonly Scope[]): readonly ShowingMember[] =>
+  node.kind === "ref"
+    ? [
+        {
+          path: node.path,
+          ref: node.ref,
+          scopes: [...around, { kind: "ref", writes: node.writes }],
+        },
+      ]
+    : node.holds.flatMap((held) =>
+        showingMembersOf(held, [...around, { kind: node.kind, writes: node.writes }]),
+      );
+
+/**
+ * A showing test's members, in document order.
+ *
+ * @param test - The test.
+ */
+const membersOfShowing = (test: ShowingTest) => showingMembersOf(showingScopes[test], []);
+
+/**
+ * The member a showing sitting is entered at, its test's first.
+ *
+ * @param test - The test.
+ */
+const showingEntryOf = (test: ShowingTest) =>
+  Option.getOrThrow(Arr.head(membersOfShowing(test))).ref;
+
+/**
+ * QTI's item-session control where no scope writes a setting (information model Tables 7.19.1 to
+ * 7.19.3): max-attempts 1 ("If it is unspecified it is treated as 1 for non-adaptive items"),
+ * show-feedback false, show-solution false.
+ */
+const qtiDefaults = {
+  maxAttempts: 1n,
+  showFeedback: false,
+  showSolution: false,
+} as const satisfies SessionControl;
+
+/**
+ * The settings an item-session control states, each read from the nearest scope that writes it.
+ */
+const controlSettings = [
+  "maxAttempts",
+  "showFeedback",
+  "showSolution",
+] as const satisfies readonly (keyof SessionControl)[];
+
+/**
+ * The control a member is delivered under (information model §7.19): each setting the nearest
+ * scope's that writes it, its own item ref's, then each section's from the innermost out, then its
+ * part's, else QTI's default.
+ *
+ * @param scopes - The scopes around the member, outermost first.
+ */
+const inheritedControlOf = (scopes: readonly Scope[]): SessionControl => ({
+  maxAttempts: Option.getOrElse(
+    Arr.findLast(scopes, (scope) => Option.fromUndefinedOr(scope.writes.maxAttempts)),
+    () => qtiDefaults.maxAttempts,
+  ),
+  showFeedback: Option.getOrElse(
+    Arr.findLast(scopes, (scope) => Option.fromUndefinedOr(scope.writes.showFeedback)),
+    () => qtiDefaults.showFeedback,
+  ),
+  showSolution: Option.getOrElse(
+    Arr.findLast(scopes, (scope) => Option.fromUndefinedOr(scope.writes.showSolution)),
+    () => qtiDefaults.showSolution,
+  ),
+});
+
+/**
+ * A showing case: an item stage of the non-adaptive text entry {@link SHORT} or the adaptive draw
+ * item, under the control its decision states, attempted as far as the rule lets it be
+ * ({@link stageAttemptsOf}); or a sitting of a showing test, taken and entered at its first member,
+ * then each member of `answered` presented and answered, in document order, and ended where
+ * `ended`.
  */
 type ShowingCase =
-  | Readonly<{
-      kind: "stage";
-      name: string;
-      path: string;
-      control: SessionControl & Readonly<{ validateResponses: boolean }>;
-      endings: readonly Ending[];
-      checkpoints: readonly (readonly (readonly [string, SessionWant])[])[];
-      situations: readonly ShowingSituation[];
-    }>
+  | Readonly<{ kind: "stage"; name: string; adaptive: boolean; control: SessionControl }>
   | Readonly<{
       kind: "sitting";
       name: string;
-      test: string;
-      moves: "answered" | "ended";
-      checkpoints: readonly (readonly (readonly [string, SessionWant])[])[];
-      situations: readonly ShowingSituation[];
+      test: ShowingTest;
+      answered: readonly ShowingRef[];
+      ended: boolean;
     }>;
+
+/**
+ * An item stage's case of the showing family.
+ */
+type StageShowing = Extract<ShowingCase, { kind: "stage" }>;
+
+/**
+ * The fewest max-attempts an item stage's control states: 1, since its decision states at least one
+ * ("Some attempt", the check beside the ledger's StageControl), no stage taking max-attempts 0.
+ */
+const leastStageAttempts = 1;
+
+/**
+ * The most max-attempts an item stage's control states: 3, as the served-item suite's review box
+ * reaches, enough for a limit above 1 to stay open past an attempt.
+ */
+const mostStageAttempts = 3;
+
+/**
+ * The item stage's item: the adaptive draw item, or the non-adaptive text entry.
+ *
+ * @param c - The case.
+ */
+const stagePathOf = (c: StageShowing) => (c.adaptive ? drawPathOf(true) : SHORT);
+
+/**
+ * The attempts an item stage takes, as far as the rule lets it be attempted: the adaptive draw item
+ * two, whatever its max-attempts, the reveal its response processing makes at the first and the
+ * completion it sets at the second ({@link drawXmlOf}); a non-adaptive item every attempt its
+ * max-attempts allows.
+ *
+ * @param c - The case.
+ */
+const stageAttemptsOf = (c: StageShowing): bigint => (c.adaptive ? 2n : c.control.maxAttempts);
+
+/**
+ * An item session's want by the rule (information model Table 7.19.1): closed where its sitting
+ * ended, the end of its test part ending its every attempt (§2.2.4: "in response to some expected
+ * event, such as the end of a test"); else, for an adaptive item, where it completed ("For adaptive
+ * items, the value of max-attempts is ignored as the number of attempts is limited by the value of
+ * the completionStatus built-in outcome variable"); else where its attempts reach a max-attempts
+ * above 0 ("A value of 0 indicates no limit"). Its attempts left are what a non-adaptive item's
+ * max-attempts above 0 leaves, none otherwise.
+ *
+ * @param session - The session's control, its attempts, whether its item is adaptive and
+ *   completed, and whether its sitting ended.
+ */
+const sessionWantOf = (
+  session: Readonly<{
+    control: SessionControl;
+    attempts: bigint;
+    adaptive: boolean;
+    completed: boolean;
+    ended: boolean;
+  }>,
+): SessionWant => {
+  const limits = !session.adaptive && session.control.maxAttempts > 0n;
+  const spent = session.adaptive
+    ? session.completed
+    : limits && session.attempts >= session.control.maxAttempts;
+
+  return {
+    attempts: session.attempts,
+    closed: session.ended || spent,
+    control: session.control,
+    left: limits ? Option.some(session.control.maxAttempts - session.attempts) : Option.none(),
+  };
+};
+
+/**
+ * A sitting's case of the showing family.
+ */
+type SittingShowing = Extract<ShowingCase, { kind: "sitting" }>;
+
+/**
+ * What an item stage's one session is at each checkpoint, by the rule: after the begin, then after
+ * each attempt, under its decision's control, the draw item completed from its second attempt on.
+ *
+ * @param c - The case.
+ */
+const stageCheckpointsOf = (c: StageShowing): readonly Checkpoint[] =>
+  Array.from({ length: Number(stageAttemptsOf(c)) + 1 }, (_, k): Checkpoint => [
+    [
+      stagePathOf(c),
+      sessionWantOf({
+        adaptive: c.adaptive,
+        attempts: BigInt(k),
+        completed: k > 1,
+        control: c.control,
+        ended: false,
+      }),
+    ],
+  ]);
+
+/**
+ * What a sitting's item sessions are at each checkpoint, by the rule: after the take, after each
+ * answer, then after the end where the sitting ends; its members under the controls their scopes
+ * give them ({@link inheritedControlOf}), each answered member with its one attempt, and at the end
+ * every presented member's attempt ended too, its entry member's among them (§2.2.4; an attempt
+ * begins at a member's first presentation), every member never presented with none.
+ *
+ * @param c - The case.
+ */
+const sittingCheckpointsOf = (c: SittingShowing): readonly Checkpoint[] => {
+  const entry = showingEntryOf(c.test);
+  const members = membersOfShowing(c.test);
+  const at = (answered: readonly ShowingRef[], ended: boolean): Checkpoint =>
+    members.map(({ path, ref, scopes }): readonly [string, SessionWant] => [
+      path,
+      sessionWantOf({
+        adaptive: false,
+        attempts: answered.includes(ref) || (ended && ref === entry) ? 1n : 0n,
+        completed: false,
+        control: inheritedControlOf(scopes),
+        ended,
+      }),
+    ]);
+
+  return [
+    ...Array.from({ length: c.answered.length + 1 }, (_, k) => at(c.answered.slice(0, k), false)),
+    ...(c.ended ? [at(c.answered, true)] : []),
+  ];
+};
+
+/**
+ * What each of a case's item sessions is at each checkpoint, by the rule.
+ *
+ * @param c - The case.
+ */
+const showingCheckpointsOf = (c: ShowingCase): readonly Checkpoint[] =>
+  c.kind === "stage" ? stageCheckpointsOf(c) : sittingCheckpointsOf(c);
+
+/**
+ * An item stage of the showing family: the adaptive draw item or the text entry, under every
+ * control of max-attempts {@link leastStageAttempts} to {@link mostStageAttempts}, show-feedback
+ * and show-solution.
+ */
+const showingStage: Gen<ShowingCase> = (source) => {
+  const adaptive = source.draw(boolean);
+  const control: SessionControl = {
+    maxAttempts: BigInt(source.draw(int(leastStageAttempts, mostStageAttempts))),
+    showFeedback: source.draw(boolean),
+    showSolution: source.draw(boolean),
+  };
+
+  return {
+    adaptive,
+    control,
+    kind: "stage",
+    name: `${adaptive ? "an adaptive" : "a non-adaptive"} item stage, max-attempts ${String(control.maxAttempts)}, show-feedback ${String(control.showFeedback)}, show-solution ${String(control.showSolution)}`,
+  };
+};
+
+/**
+ * A sitting of the showing family: the showing test or the untimed one, each of its members
+ * answered or not, in document order, and ended or not.
+ */
+const showingSitting: Gen<ShowingCase> = (source) => {
+  const test: ShowingTest = source.draw(boolean) ? UNTIMED_TEST : SHOWING_TEST;
+  const answered = membersOfShowing(test).flatMap(({ ref }) => (source.draw(boolean) ? [ref] : []));
+  const ended = source.draw(boolean);
+
+  return {
+    answered,
+    ended,
+    kind: "sitting",
+    name: `${test}, ${answered.length === 0 ? "nothing answered" : `${answered.join(", ")} answered`}${ended ? ", then ended" : ""}`,
+    test,
+  };
+};
+
+/**
+ * The showing family: every item stage (2 items by 12 controls) and every sitting (the showing
+ * test's 16 sets of answered members and the untimed test's 4, each ended or not): 64 cases.
+ */
+const showingSpace: Gen<ShowingCase> = (source) =>
+  source.draw(boolean) ? source.draw(showingSitting) : source.draw(showingStage);
 
 /**
  * The situations the showing space must reach.
@@ -4845,224 +5699,116 @@ const showingSituations = [
   "feedback shown once closed under show-feedback true",
   "the solution once closed under show-solution true",
   "marks after the last attempt with feedback hidden",
-  "max-attempts 3 open until its third",
+  "a limit above 1 open until its last attempt",
   "max-attempts 0 open after an attempt",
-  "an adaptive item open until completed",
+  "an adaptive item open past its max-attempts until completed",
   "the end closes every member",
 ] as const;
 
 type ShowingSituation = (typeof showingSituations)[number];
 
 /**
- * A session's want: limited, its left what its max-attempts leaves after `attempts`.
+ * A situation where it holds, none where it does not.
+ *
+ * @param holds - Whether it holds.
+ * @param situation - The situation.
  */
-const limited = (control: SessionControl, attempts: bigint, closed: boolean): SessionWant => ({
-  attempts,
-  closed,
-  control,
-  left: Option.some(control.maxAttempts - attempts),
-});
+const whereHolds = (holds: boolean, situation: ShowingSituation): readonly ShowingSituation[] =>
+  holds ? [situation] : [];
 
 /**
- * A session's want with no left: under max-attempts 0, or of an adaptive item.
+ * Where each setting of a member's control comes from: its own item ref, the section that holds it
+ * (an inner one over an outer one that writes it too), its part, or QTI's default.
+ *
+ * @param scopes - The scopes around the member, outermost first.
  */
-const unlimited = (control: SessionControl, attempts: bigint, closed: boolean): SessionWant => ({
-  attempts,
-  closed,
-  control,
-  left: Option.none(),
-});
+const settingSourcesOf = (scopes: readonly Scope[]): readonly ShowingSituation[] =>
+  controlSettings.flatMap((setting): readonly ShowingSituation[] =>
+    Option.match(
+      Arr.findLastIndex(scopes, (scope) => Object.hasOwn(scope.writes, setting)),
+      {
+        onNone: (): readonly ShowingSituation[] => ["QTI's defaults where no scope writes one"],
+        onSome: (at): readonly ShowingSituation[] => {
+          const { kind } = Option.getOrThrow(Arr.get(scopes, at));
+          if (kind === "ref") {
+            return ["a setting from the item ref's own control"];
+          }
+
+          if (kind === "part") {
+            return ["a setting from the part"];
+          }
+
+          return [
+            "a setting from the section that holds it",
+            ...whereHolds(
+              scopes
+                .slice(0, at)
+                .some((outer) => outer.kind === "section" && Object.hasOwn(outer.writes, setting)),
+              "the inner section's setting over the outer's",
+            ),
+          ];
+        },
+      },
+    ),
+  );
 
 /**
- * The controls the showing test's members are delivered under, each the nearest scope's
- * ({@link showingTestXml}), and a member's under no control.
+ * The situations a case reaches, read from the case and the rule's checkpoints.
+ *
+ * @param c - The case.
+ * @param checkpoints - What the rule states of its item sessions at each checkpoint.
  */
-const showingControls = {
-  draft: { maxAttempts: 0n, showFeedback: false, showSolution: true },
-  member: { maxAttempts: 1n, showFeedback: false, showSolution: false },
-  memberMin: { maxAttempts: 1n, showFeedback: false, showSolution: true },
-  none: { maxAttempts: 1n, showFeedback: false, showSolution: false },
-  saved: { maxAttempts: 1n, showFeedback: true, showSolution: true },
-} as const satisfies Record<string, SessionControl>;
-
-/**
- * The stage controls the showing cases state, each as an application's decision states one.
- */
-const stageControls = {
-  adaptive: { maxAttempts: 1n, showFeedback: false, showSolution: true, validateResponses: false },
-  direct: directControl,
-  hidden: { maxAttempts: 1n, showFeedback: false, showSolution: true, validateResponses: false },
-  three: { maxAttempts: 3n, showFeedback: false, showSolution: false, validateResponses: false },
-} as const;
-
-/**
- * The control part of a stage control.
- */
-const controlOf = ({
-  maxAttempts,
-  showFeedback,
-  showSolution,
-}: SessionControl): SessionControl => ({
-  maxAttempts,
-  showFeedback,
-  showSolution,
-});
-
-/**
- * The showing table: every case, with what each of its item sessions is at each checkpoint,
- * written from QTI 3.0.1's rule (information model §7.19 and Table 7.19.1), not the code.
- */
-const showingCases = [
-  {
-    checkpoints: [
-      [[SHORT, limited(controlOf(stageControls.direct), 0n, false)]],
-      [[SHORT, limited(controlOf(stageControls.direct), 1n, true)]],
-    ],
-    control: stageControls.direct,
-    endings: ["drawn"],
-    kind: "stage",
-    name: "an item stage under direct's control, one attempt",
-    path: SHORT,
-    situations: [
-      "an item stage under its decision's control",
-      "feedback shown while attempts remain",
-      "feedback shown once closed under show-feedback true",
-    ],
-  },
-  {
-    checkpoints: [
-      [[SHORT, limited(controlOf(stageControls.hidden), 0n, false)]],
-      [[SHORT, limited(controlOf(stageControls.hidden), 1n, true)]],
-    ],
-    control: stageControls.hidden,
-    endings: ["drawn"],
-    kind: "stage",
-    name: "an item stage hiding its feedback, its solution once closed",
-    path: SHORT,
-    situations: [
-      "an item stage under its decision's control",
-      "feedback hidden once closed under show-feedback false",
-      "the solution once closed under show-solution true",
-      "marks after the last attempt with feedback hidden",
-    ],
-  },
-  {
-    checkpoints: [0n, 1n, 2n, 3n].map((attempts) => [
-      [SHORT, limited(controlOf(stageControls.three), attempts, attempts === 3n)],
+const showingSituationsOf = (
+  c: ShowingCase,
+  checkpoints: readonly Checkpoint[],
+): readonly ShowingSituation[] => {
+  const adaptive = c.kind === "stage" && c.adaptive;
+  const endAt = c.kind === "sitting" && c.ended ? checkpoints.length - 1 : checkpoints.length;
+  const ofCase: readonly ShowingSituation[] =
+    c.kind === "stage"
+      ? [
+          "an item stage under its decision's control",
+          ...whereHolds(
+            c.adaptive && c.control.maxAttempts < stageAttemptsOf(c),
+            "an adaptive item open past its max-attempts until completed",
+          ),
+          ...whereHolds(
+            !c.adaptive && c.control.maxAttempts > 1n,
+            "a limit above 1 open until its last attempt",
+          ),
+        ]
+      : [
+          ...membersOfShowing(c.test).flatMap(({ scopes }) => settingSourcesOf(scopes)),
+          ...whereHolds(c.ended, "the end closes every member"),
+        ];
+  const ofSessions = checkpoints.flatMap((sessions, k) =>
+    sessions.flatMap(([, want]): readonly ShowingSituation[] => [
+      ...whereHolds(!want.closed && want.attempts > 0n, "feedback shown while attempts remain"),
+      ...whereHolds(
+        want.closed && !want.control.showFeedback,
+        "feedback hidden once closed under show-feedback false",
+      ),
+      ...whereHolds(
+        want.closed && want.control.showFeedback,
+        "feedback shown once closed under show-feedback true",
+      ),
+      ...whereHolds(
+        want.closed && want.control.showSolution,
+        "the solution once closed under show-solution true",
+      ),
+      ...whereHolds(
+        want.closed && k < endAt && want.attempts > 0n && !want.control.showFeedback,
+        "marks after the last attempt with feedback hidden",
+      ),
+      ...whereHolds(
+        !adaptive && want.control.maxAttempts === 0n && want.attempts > 0n && !want.closed,
+        "max-attempts 0 open after an attempt",
+      ),
     ]),
-    control: stageControls.three,
-    endings: ["drawn", "drawn", "drawn"],
-    kind: "stage",
-    name: "an item stage of max-attempts 3",
-    path: SHORT,
-    situations: [
-      "an item stage under its decision's control",
-      "max-attempts 3 open until its third",
-      "feedback shown while attempts remain",
-      "feedback hidden once closed under show-feedback false",
-    ],
-  },
-  {
-    checkpoints: [
-      [[drawPathOf(true), unlimited(controlOf(stageControls.adaptive), 0n, false)]],
-      [[drawPathOf(true), unlimited(controlOf(stageControls.adaptive), 1n, false)]],
-      [[drawPathOf(true), unlimited(controlOf(stageControls.adaptive), 2n, true)]],
-    ],
-    control: stageControls.adaptive,
-    endings: ["drawn", "right"],
-    kind: "stage",
-    name: "an adaptive item stage, open past its max-attempts until completed",
-    path: drawPathOf(true),
-    situations: [
-      "an item stage under its decision's control",
-      "an adaptive item open until completed",
-      "the solution once closed under show-solution true",
-    ],
-  },
-  {
-    checkpoints: [
-      [
-        [SHORT, limited(showingControls.member, 0n, false)],
-        [OTHER, limited(showingControls.saved, 0n, false)],
-        [MEMBER_MIN, limited(showingControls.memberMin, 0n, false)],
-        [DRAFT_MIN, unlimited(showingControls.draft, 0n, false)],
-      ],
-      [
-        [SHORT, limited(showingControls.member, 1n, true)],
-        [OTHER, limited(showingControls.saved, 0n, false)],
-        [MEMBER_MIN, limited(showingControls.memberMin, 0n, false)],
-        [DRAFT_MIN, unlimited(showingControls.draft, 0n, false)],
-      ],
-      [
-        [SHORT, limited(showingControls.member, 1n, true)],
-        [OTHER, limited(showingControls.saved, 0n, false)],
-        [MEMBER_MIN, limited(showingControls.memberMin, 0n, false)],
-        [DRAFT_MIN, unlimited(showingControls.draft, 1n, false)],
-      ],
-    ],
-    kind: "sitting",
-    moves: "answered",
-    name: "a test's members under the nearest scope's settings, answered",
-    situations: [
-      "a setting from the item ref's own control",
-      "a setting from the section that holds it",
-      "the inner section's setting over the outer's",
-      "a setting from the part",
-      "max-attempts 0 open after an attempt",
-      "feedback hidden once closed under show-feedback false",
-      "marks after the last attempt with feedback hidden",
-    ],
-    test: SHOWING_TEST,
-  },
-  {
-    checkpoints: [
-      [
-        [SHORT, limited(showingControls.member, 0n, false)],
-        [OTHER, limited(showingControls.saved, 0n, false)],
-        [MEMBER_MIN, limited(showingControls.memberMin, 0n, false)],
-        [DRAFT_MIN, unlimited(showingControls.draft, 0n, false)],
-      ],
-      [
-        [SHORT, limited(showingControls.member, 1n, true)],
-        [OTHER, limited(showingControls.saved, 0n, true)],
-        [MEMBER_MIN, limited(showingControls.memberMin, 0n, true)],
-        [DRAFT_MIN, unlimited(showingControls.draft, 0n, true)],
-      ],
-    ],
-    kind: "sitting",
-    moves: "ended",
-    name: "a test's members after its end",
-    situations: [
-      "the end closes every member",
-      "feedback shown once closed under show-feedback true",
-      "the solution once closed under show-solution true",
-    ],
-    test: SHOWING_TEST,
-  },
-  {
-    checkpoints: [
-      [
-        [SHORT, limited(showingControls.none, 0n, false)],
-        [OTHER, limited(showingControls.none, 0n, false)],
-      ],
-      [
-        [SHORT, limited(showingControls.none, 1n, true)],
-        [OTHER, limited(showingControls.none, 0n, false)],
-      ],
-    ],
-    kind: "sitting",
-    moves: "answered",
-    name: "a test under no control, answered, as metis's converted tests are",
-    situations: [
-      "QTI's defaults where no scope writes one",
-      "marks after the last attempt with feedback hidden",
-      "feedback shown while attempts remain",
-    ],
-    test: UNTIMED_TEST,
-  },
-] as const satisfies readonly ShowingCase[];
+  );
 
-const showingSpace: Gen<ShowingCase> = element(showingCases);
+  return Arr.dedupe([...ofCase, ...ofSessions]);
+};
 
 /**
  * What a review of a session shows by the rule (§1 of BL-FINISH's Showing note): feedback while it
@@ -5091,12 +5837,18 @@ const byPath = <A>(pairs: readonly (readonly [string, A])[]) =>
   );
 
 /**
- * One showing case: a fresh child's item stage, begun with its decision's control and attempted,
- * or its sitting, taken by the test runtime's own take and moved as the case says; after the begin
- * or the take and after each attempt or move, every item session of the child is read as every
- * application reads it (`sessionsOf`, the ledger's `sessionControlOf`), and its control, its
- * attempts, whether it is closed, its attempts left and what its review shows
- * (`sessionFactsOf`, `reviewShowsOf`) are held to the table.
+ * One showing case: a fresh child's item stage, begun with its decision's control, validating no
+ * response (validate-responses governs what an attempt may submit, Table 7.19.7, nothing a review
+ * shows), and attempted as {@link stageAttemptsOf} says, the draw item's attempts ended by its
+ * button with no point ticked and graded, the text entry's host rows with no response; or its
+ * sitting, taken by the test runtime's own take, entered at its first member, then each answered
+ * member presented (the first already is) and answered, then, where the case ends it, ended with
+ * its finish (`finishTest`, the end and its outcome processing in one write, as the runtime
+ * submits); after the begin or the take, after each attempt or answer and after the end, every item
+ * session of the child is read as every application reads it (`sessionsOf`, the ledger's
+ * `sessionControlOf`), and its control, its attempts, whether it is closed, its attempts left and
+ * what its review shows (`sessionFactsOf`, `reviewShowsOf`) are held to the rule ({@link
+ * showingCheckpointsOf}, {@link showsOfWant}).
  *
  * @param c - The case.
  * @param child - The run's fresh child.
@@ -5104,7 +5856,8 @@ const byPath = <A>(pairs: readonly (readonly [string, A])[]) =>
  */
 const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSituation) => void) =>
   Effect.gen(function* hold() {
-    for (const situation of c.situations) {
+    const checkpoints = showingCheckpointsOf(c);
+    for (const situation of showingSituationsOf(c, checkpoints)) {
       note(situation);
     }
 
@@ -5122,7 +5875,7 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
             sessionFactsOf(row.control).pipe(Effect.map((facts) => [row.path, facts] as const)),
           ),
         );
-        const want = c.checkpoints[k] ?? [];
+        const want = checkpoints[k] ?? [];
         assert.deepStrictEqual<unknown>(
           got.map(([path, facts]) => [
             path,
@@ -5143,36 +5896,32 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
       });
 
     if (c.kind === "stage") {
-      const key = { child, n: 0n, package: PACKAGE, path: c.path };
+      const path = stagePathOf(c);
+      const key = { child, n: 0n, package: PACKAGE, path };
       const begun = yield* db.workload.begin.once({
         facts: {
           insert: {
-            StageControl: rowsOf("StageControl", [{ child, stage, ...c.control }]),
+            StageControl: rowsOf("StageControl", [
+              { child, stage, ...c.control, validateResponses: false },
+            ]),
           },
         },
-        params: { child, package: PACKAGE, path: c.path, seed: SEED, stage },
+        params: { child, package: PACKAGE, path, seed: SEED, stage },
       });
       assert.strictEqual(begun.kind, "accepted", `${c.name}: the item stage, begun`);
       yield* checkpoint(0);
 
-      for (const [k, ending] of c.endings.entries()) {
-        const draws = c.path === drawPathOf(true);
-        const { drawn, ticked } = responsesOf(ending);
+      for (const [at] of checkpoints.slice(1).entries()) {
         yield* db.workload.facts.once({
           facts: {
             insert: {
               Attempt: rowsOf("Attempt", [key]),
               ProcessedAttempt: rowsOf("ProcessedAttempt", []),
               ResponseSnapshot: rowsOf("ResponseSnapshot", [{ ...key, kind: "attempt" }]),
-              SnapshotMultipleIdentifier: rowsOf(
-                "SnapshotMultipleIdentifier",
-                draws
-                  ? ticked.map((value) => ({ ...key, count: 1n, value, variable: "RESPONSE" }))
-                  : [],
-              ),
+              SnapshotMultipleIdentifier: rowsOf("SnapshotMultipleIdentifier", []),
               SnapshotSingleBoolean: rowsOf(
                 "SnapshotSingleBoolean",
-                draws ? [{ ...key, value: drawn, variable: "DRAWN" }] : [],
+                c.adaptive ? [{ ...key, value: true, variable: "DRAWN" }] : [],
               ),
               SnapshotSingleFloat: rowsOf("SnapshotSingleFloat", []),
               SnapshotSingleString: rowsOf("SnapshotSingleString", []),
@@ -5181,11 +5930,11 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
           params: {},
         });
 
-        if (draws) {
+        if (c.adaptive) {
           yield* db.workload.grade.once({ facts: {}, params: key });
         }
 
-        yield* checkpoint(k + 1);
+        yield* checkpoint(at + 1);
       }
 
       return;
@@ -5198,11 +5947,12 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
     assert.strictEqual(taken.kind, "accepted", `${c.name}: the sitting, as the take writes it`);
     yield* checkpoint(0);
 
+    const first = showingEntryOf(c.test);
     const entered = yield* db.workload.startTest.once({
       facts: {},
-      params: { ...sitting, item: MEMBER },
+      params: { ...sitting, item: first },
     });
-    assert.strictEqual(entered.kind, "accepted", `${c.name}: the entry`);
+    assert.strictEqual(entered.kind, "accepted", `${c.name}: the entry at ${first}`);
 
     const began = Option.getOrThrow(Arr.head(Arr.fromIterable(entered.reads.entered))).at;
     const values = yield* responseParamsOf({
@@ -5212,46 +5962,30 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
         values: [{ baseType: "string", value: controlTexts.long }],
       },
     });
-    const answerMember = (item: string) =>
-      Effect.gen(function* answered() {
-        const outcome = yield* db.workload.answerTestItem.once({
+    for (const [at, item] of c.answered.entries()) {
+      if (item !== first) {
+        const presented = yield* db.workload.presentItem.once({
           facts: {},
-          params: { ...sitting, given: BrowserReading(began), item, next: [], ...values },
+          params: { ...sitting, item },
         });
-        assert.strictEqual(outcome.kind, "accepted", `${c.name}: the answer of ${item}`);
+        assert.strictEqual(presented.kind, "accepted", `${c.name}: the presentation of ${item}`);
+      }
+
+      const answered = yield* db.workload.answerTestItem.once({
+        facts: {},
+        params: { ...sitting, given: BrowserReading(began), item, next: [], ...values },
       });
+      assert.strictEqual(answered.kind, "accepted", `${c.name}: the answer of ${item}`);
+      yield* checkpoint(at + 1);
+    }
 
-    if (c.moves === "ended") {
-      const attempt = { child, n: 0n, package: PACKAGE, path: SHORT };
-      const attempted = yield* db.workload.sittingFacts.once({
-        facts: {
-          insert: {
-            Attempt: rowsOf("Attempt", [attempt]),
-            ResponseSnapshot: rowsOf("ResponseSnapshot", [{ ...attempt, kind: "attempt" }]),
-          },
-        },
-        params: {},
-      });
-      assert.strictEqual(attempted.kind, "accepted", `${c.name}: the first member's attempt`);
-
-      const ended = yield* db.workload.endTest.once({ facts: {}, params: sitting });
-      assert.strictEqual(ended.kind, "accepted", `${c.name}: the end`);
-      yield* checkpoint(1);
-
+    if (!c.ended) {
       return;
     }
 
-    yield* answerMember(MEMBER);
-    yield* checkpoint(1);
-    if (c.test === SHOWING_TEST) {
-      const presented = yield* db.workload.presentItem.once({
-        facts: {},
-        params: { ...sitting, item: DRAFT_REF },
-      });
-      assert.strictEqual(presented.kind, "accepted", `${c.name}: the presentation of ${DRAFT_REF}`);
-      yield* answerMember(DRAFT_REF);
-      yield* checkpoint(2);
-    }
+    const ended = yield* db.workload.finishTest.once({ facts: {}, params: sitting });
+    assert.strictEqual(ended.kind, "accepted", `${c.name}: the end and its finish`);
+    yield* checkpoint(c.answered.length + 1);
   });
 
 /**
@@ -5346,151 +6080,88 @@ const presenceReadsOf = (db: ClockedDb["db"], child: string) =>
   });
 
 /**
- * A presence-window case: how its moves go on a fresh child's untimed sitting, entered, its first
- * member on screen from the entry, each move at an instant of the moved clock the case states.
+ * A move of a presence-window case: a beacon, the candidate's pause (a beacon, then a suspension,
+ * in one transaction), the application's suspension of a session it finds abandoned, or a
+ * resumption at {@link MEMBER}.
+ */
+type WindowMoveKind = "beacon" | "pause" | "resume" | "suspend";
+
+/**
+ * A step of a presence-window case: its move, `gap` microseconds after the step before it, or after
+ * the sitting's entry for the first.
+ */
+type WindowStep = Readonly<{ gap: number; move: WindowMoveKind }>;
+
+/**
+ * A presence-window case: its steps on a fresh child's untimed sitting, entered, its first member
+ * on screen from the entry.
+ */
+type WindowCase = Readonly<{ name: string; steps: readonly WindowStep[] }>;
+
+/**
+ * A gap between two steps of a presence-window case, in microseconds: up to a tenth of a second
+ * two draws in seven, anywhere within the grace two in seven, the grace exactly, a microsecond past
+ * it, or far past it, one draw in seven each; never none, so every move has an instant of its own.
+ */
+const windowGapOf: Gen<number> = weighted([
+  [2, int(1, Number(tenth))],
+  [2, int(1, Number(presenceGraceMicros) - 1)],
+  [1, constant(Number(presenceGraceMicros))],
+  [1, constant(Number(presenceGraceMicros) + 1)],
+  [1, int(Number(presenceGraceMicros) + 1, 60_000_000)],
+]);
+
+/**
+ * A move of a sitting with an open candidate session: a beacon two draws in five, shrinking toward
+ * it, the candidate's pause two in five, or the application's suspension.
+ */
+const openMoveOf: Gen<WindowMoveKind> = weighted<WindowMoveKind>([
+  [2, constant<WindowMoveKind>("beacon")],
+  [2, constant<WindowMoveKind>("pause")],
+  [1, constant<WindowMoveKind>("suspend")],
+]);
+
+/**
+ * A move of a suspended sitting: its resumption three draws in four, shrinking toward it, else a
+ * beacon, which finds no open candidate session.
+ */
+const suspendedMoveOf: Gen<WindowMoveKind> = weighted<WindowMoveKind>([
+  [3, constant<WindowMoveKind>("resume")],
+  [1, constant<WindowMoveKind>("beacon")],
+]);
+
+/**
+ * Whether a presence-window case's sitting has an open candidate session after these steps: its
+ * entry opened one, a pause or a suspension closes it, a resumption opens it again, and a beacon
+ * changes nothing.
  *
- * - `grows`: two beacons 1.5 s apart, within the grace.
- * - `graceJoins`: two beacons exactly the grace apart.
- * - `opensPastGrace`: two beacons the grace and a microsecond apart.
- * - `overlapRefused`: a window, then a window written as host rows inside it, and one just past it.
- * - `pause`: a beacon, a pause (a beacon, then a suspension, in one transaction) two seconds later, a
- *   resumption a second after it and a beacon a second after that, each gap within the grace.
- * - `tail`: a beacon, another a second later, then two seconds of no sign (a closed tab) and the
- *   application's suspension of the session it finds abandoned.
+ * @param steps - The steps so far.
  */
-type WindowCase = Readonly<{
-  beacons: "grows" | "graceJoins" | "opensPastGrace" | "overlapRefused" | "pause" | "tail";
-  name: string;
-}>;
+const openAfter = (steps: readonly WindowStep[]) =>
+  Option.match(
+    Arr.findLast(steps, ({ move }) => move !== "beacon"),
+    { onNone: () => true, onSome: ({ move }) => move === "resume" },
+  );
 
 /**
- * Every presence-window case.
+ * Every presence-window case: a beacon first, so the sitting has a window to read, then up to five
+ * steps, each a move its standing allows, every gap drawn.
  */
-const windowCases = [
-  { beacons: "grows", name: "two beacons within the grace grow one window" },
-  { beacons: "graceJoins", name: "two beacons exactly the grace apart share one window" },
-  { beacons: "opensPastGrace", name: "a beacon past the grace opens a window of its own" },
-  { beacons: "overlapRefused", name: "a window overlapping another is refused by the key" },
-  { beacons: "pause", name: "a window across a pause credits nothing of the suspension" },
-  { beacons: "tail", name: "a closed tab's time after the last beacon credits nothing" },
-] as const satisfies readonly WindowCase[];
+const windowSpace: Gen<WindowCase> = (source) => {
+  const steps: WindowStep[] = [{ gap: source.draw(windowGapOf), move: "beacon" }];
+  const more = source.draw(int(0, 5));
+  for (let step = 0; step < more; step += 1) {
+    steps.push({
+      gap: source.draw(windowGapOf),
+      move: source.draw(openAfter(steps) ? openMoveOf : suspendedMoveOf),
+    });
+  }
 
-const windowSpace: Gen<WindowCase> = element(windowCases);
-
-/**
- * A move of a presence-window case: a beacon, a pause, a resumption at {@link MEMBER} or the
- * application's suspension, at microseconds after the sitting's entry.
- */
-type WindowMove = Readonly<{ after: bigint; move: "beacon" | "pause" | "resume" | "suspend" }>;
-
-/**
- * What a presence-window case's moves are and what its reads must say after them: the windows, the
- * present time of each question visit with any, by its instant, and the last beacon they leave,
- * all in microseconds after the sitting's entry; or, after its beacons, a window overlapping
- * another, and one adjacent.
- */
-type WindowExpected =
-  | Readonly<{
-      credits: readonly (readonly [visit: bigint, micros: bigint])[];
-      kind: "moves";
-      last: bigint;
-      moves: readonly WindowMove[];
-      reaches: WindowSituation;
-      windows: readonly Window[];
-    }>
-  | Readonly<{ adjacent: Window; inside: Window; kind: "overlap"; moves: readonly WindowMove[] }>;
-
-/**
- * A beacon a case sends, at microseconds after the sitting's entry.
- *
- * @param after - When it is sent.
- */
-const beaconAfter = (after: bigint): WindowMove => ({ after, move: "beacon" });
-
-/**
- * The presence-window table, each case's moves at microseconds after the sitting's entry and what
- * its reads must say, by the owner's presence design (2026-11-23): a beacon within 3 s of the
- * sitting's latest window grows it, any other opens one; a window is `[first, last + 1 µs)` and
- * credits from its first beacon to its last; no two windows of a sitting overlap; time credit is
- * cut at a suspension, and ends at the last beacon, never at what follows it.
- */
-const windowExpected = {
-  graceJoins: {
-    credits: [[0n, 3_000_000n]],
-    kind: "moves",
-    last: 3_500_000n,
-    moves: [beaconAfter(500_000n), beaconAfter(3_500_000n)],
-    reaches: "a gap of exactly the grace joins",
-    windows: [[500_000n, 3_500_001n]],
-  },
-  grows: {
-    credits: [[0n, 1_500_000n]],
-    kind: "moves",
-    last: 2_000_000n,
-    moves: [beaconAfter(500_000n), beaconAfter(2_000_000n)],
-    reaches: "a window grown within the grace",
-    windows: [[500_000n, 2_000_001n]],
-  },
-  opensPastGrace: {
-    credits: [],
-    kind: "moves",
-    last: 3_500_001n,
-    moves: [beaconAfter(500_000n), beaconAfter(3_500_001n)],
-    reaches: "a gap past the grace opens a window",
-    windows: [
-      [500_000n, 500_001n],
-      [3_500_001n, 3_500_002n],
-    ],
-  },
-  overlapRefused: {
-    adjacent: [2_000_001n, 2_000_002n],
-    inside: [1_000_000n, 1_000_001n],
-    kind: "overlap",
-    moves: [beaconAfter(500_000n), beaconAfter(2_000_000n)],
-  },
-  pause: {
-    credits: [
-      [0n, 2_000_000n],
-      [4_000_000n, 1_000_000n],
-    ],
-    kind: "moves",
-    last: 5_000_000n,
-    moves: [
-      beaconAfter(1_000_000n),
-      { after: 3_000_000n, move: "pause" },
-      { after: 4_000_000n, move: "resume" },
-      beaconAfter(5_000_000n),
-    ],
-    reaches: "a pause's suspended time credited to nothing",
-    windows: [[1_000_000n, 5_000_001n]],
-  },
-  tail: {
-    credits: [[0n, 1_000_000n]],
-    kind: "moves",
-    last: 2_000_000n,
-    moves: [
-      beaconAfter(1_000_000n),
-      beaconAfter(2_000_000n),
-      { after: 4_000_000n, move: "suspend" },
-    ],
-    reaches: "a closed tab's tail credited to nothing",
-    windows: [[1_000_000n, 2_000_001n]],
-  },
-} as const satisfies Readonly<Record<WindowCase["beacons"], WindowExpected>>;
-
-/**
- * The situations the presence-window space must reach.
- */
-const windowSituations = [
-  "a window grown within the grace",
-  "a gap of exactly the grace joins",
-  "a gap past the grace opens a window",
-  "an overlapping window refused, an adjacent one admitted",
-  "a pause's suspended time credited to nothing",
-  "a closed tab's tail credited to nothing",
-] as const;
-
-type WindowSituation = (typeof windowSituations)[number];
+  return {
+    name: `presence: ${steps.map(({ gap, move }) => `${move} ${String(gap)} µs on`).join(", ")}`,
+    steps,
+  };
+};
 
 /**
  * A presence-window move, through the test runtime's own program for it, at the instant the case
@@ -5505,7 +6176,7 @@ const windowMoveOf = (
   db: ClockedDb["db"],
   presence: ClockedDb["presence"],
   sitting: Readonly<{ child: string; stage: bigint }>,
-  move: WindowMove["move"],
+  move: WindowMoveKind,
 ) =>
   Effect.gen(function* windowMove() {
     switch (move) {
@@ -5525,69 +6196,6 @@ const windowMoveOf = (
         return (yield* db.workload.suspendTest.once({ facts: {}, params: sitting })).kind;
       }
     }
-  });
-
-/**
- * One presence-window case, held to {@link windowExpected}: its moves, each at the instant the
- * table states, then its reads, or its overlapping and adjacent windows.
- *
- * @param c - The case.
- * @param child - The run's fresh child.
- * @param note - Records the situation the case reaches.
- */
-const holdWindow = (c: WindowCase, child: string, note: (situation: WindowSituation) => void) =>
-  Effect.gen(function* hold() {
-    const want = windowExpected[c.beacons];
-    const { at, began, db, presence, sitting } = yield* enteredSitting(c.name, child);
-    for (const { after, move } of want.moves) {
-      const moved = yield* at(began + after, windowMoveOf(db, presence, sitting, move));
-      assert.strictEqual(moved, "accepted", `${c.name}: the ${move} at ${String(after)}`);
-    }
-
-    if (want.kind === "moves") {
-      assert.deepStrictEqual<unknown>(
-        yield* presenceReadsOf(db, child),
-        {
-          credits: new Map(want.credits.map(([visit, micros]) => [began + visit, micros])),
-          last: began + want.last,
-          windows: want.windows.map(([start, end]) => [began + start, began + end]),
-        },
-        `${c.name}: the windows, each visit's present time and the last beacon`,
-      );
-      note(want.reaches);
-
-      return;
-    }
-
-    const windowAt = ([start, end]: Window) =>
-      Effect.result(
-        presence.workload.windowFacts.once({
-          facts: {
-            insert: {
-              Presence: rowsOf("Presence", [
-                { ...sitting, during: { end: began + end, start: began + start } },
-              ]),
-            },
-          },
-          params: {},
-        }),
-      );
-    const inside = yield* windowAt(want.inside);
-    assert.isTrue(
-      Result.isFailure(inside) &&
-        inside.failure.kind === "refused" &&
-        refusedLawsOf(inside.failure.refused).some(
-          (refusal) => refusal.law.kind === "primaryKey" && refusal.law.relation === "Presence",
-        ),
-      `${c.name}: the window inside another refused by Presence's key, got ${Formatter.format(inside)}`,
-    );
-
-    const adjacent = yield* windowAt(want.adjacent);
-    assert.isTrue(
-      Result.isSuccess(adjacent) && adjacent.success.kind === "accepted",
-      `${c.name}: the window from the other's end admitted, half-open, got ${Formatter.format(adjacent)}`,
-    );
-    note("an overlapping window refused, an adjacent one admitted");
   });
 
 /**
@@ -5667,6 +6275,219 @@ const creditByDayOf = (windows: readonly Window[], at: bigint) => {
 
   return days;
 };
+
+/**
+ * A presence-window case's move with the instant it is made, in microseconds after the sitting's
+ * entry, and the kind of outcome its program gives.
+ */
+type WindowMove = Readonly<{
+  after: bigint;
+  move: WindowMoveKind;
+  outcome: "accepted" | "unchanged";
+}>;
+
+/**
+ * What a presence-window case's moves give and its reads must say after them, every instant in
+ * microseconds after the sitting's entry: each move's outcome; the windows; the present time of
+ * each question visit with any, by the visit's instant; and the last beacon.
+ */
+type WindowExpected = Readonly<{
+  credits: readonly (readonly [visit: bigint, micros: bigint])[];
+  last: bigint;
+  moves: readonly WindowMove[];
+  windows: readonly Window[];
+}>;
+
+/**
+ * The presence-window table, a serial reference stated apart from the programs, by the owner's
+ * presence design (2026-11-23) and PresentTime's statement in `#ledger/delivery.ts`:
+ *
+ * - Every move is accepted but a beacon of a suspended sitting, which finds no open candidate
+ *   session, so it writes nothing and reads back `unchanged`.
+ * - An open session's beacon, a pause's among them, puts a window, and the windows are
+ *   {@link windowsOfReadings}'s of those beacons' instants: a run whose gaps are each within the
+ *   grace one window, `[first, last + 1 µs)`, whatever falls between them.
+ * - A question visit is a presentation, the entry's and each resumption's, its span running to the
+ *   sitting's next moment (a pause, a suspension or a resumption; a beacon is none) or, for the one
+ *   on screen at the sitting's latest moment, unended. A visit is credited each window's part from
+ *   its first beacon to its last that lies in its span, so a suspension's time and a closed tab's
+ *   after the last beacon are credited to nothing, and a visit credited nothing has no row.
+ * - The last beacon is the latest beacon a window holds.
+ *
+ * @param c - The case.
+ */
+const windowExpectedOf = (c: WindowCase): WindowExpected => {
+  const moves: WindowMove[] = [];
+  for (const [step, { gap, move }] of c.steps.entries()) {
+    moves.push({
+      after: (moves.at(-1)?.after ?? 0n) + BigInt(gap),
+      move,
+      outcome: move === "beacon" && !openAfter(c.steps.slice(0, step)) ? "unchanged" : "accepted",
+    });
+  }
+
+  const beacons = moves
+    .filter(
+      ({ move, outcome }) => (move === "beacon" || move === "pause") && outcome === "accepted",
+    )
+    .map(({ after }) => after);
+  const windows = windowsOfReadings(beacons);
+  const moments = [0n, ...moves.filter(({ move }) => move !== "beacon").map(({ after }) => after)];
+  const visits = [0n, ...moves.filter(({ move }) => move === "resume").map(({ after }) => after)];
+  const credits = visits.flatMap((visit) => {
+    const next = Option.fromUndefinedOr(moments.find((moment) => moment > visit));
+    const micros = sumOf(
+      windows.map(([start, end]) => {
+        const from = start > visit ? start : visit;
+        const to = Option.match(next, {
+          onNone: () => end - 1n,
+          onSome: (moment) => (end - 1n < moment ? end - 1n : moment),
+        });
+
+        return from < to ? to - from : 0n;
+      }),
+    );
+
+    return micros > 0n ? [[visit, micros] as const] : [];
+  });
+
+  return {
+    credits,
+    last: Option.getOrThrow(Arr.last(beacons)),
+    moves,
+    windows,
+  };
+};
+
+/**
+ * The situations the presence-window space must reach.
+ */
+const windowSituations = [
+  "a window grown within the grace",
+  "a gap of exactly the grace joins",
+  "a gap past the grace opens a window",
+  "an overlapping window refused, an adjacent one admitted",
+  "a pause's suspended time credited to nothing",
+  "a closed tab's tail credited to nothing",
+  "a beacon of a suspended sitting writes nothing",
+] as const;
+
+type WindowSituation = (typeof windowSituations)[number];
+
+/**
+ * Whether a pause is followed by its resumption with one window running from before the pause to
+ * past the resumption, the suspended time between them inside it and credited to nothing.
+ *
+ * @param want - What a case's table expects.
+ * @param at - The pause's place among its moves.
+ */
+const pausedInsideWindow = (want: WindowExpected, at: number) => {
+  const paused = Option.getOrThrow(Arr.get(want.moves, at)).after;
+  const resumed = Arr.findFirst(want.moves.slice(at + 1), ({ move }) => move !== "beacon");
+
+  return Option.exists(
+    resumed,
+    ({ after, move }) =>
+      move === "resume" && want.windows.some(([start, end]) => start <= paused && after < end - 1n),
+  );
+};
+
+/**
+ * The situations a presence-window case reaches, read off what its table expects.
+ *
+ * @param want - What the case's table expects.
+ */
+const windowSituationsOf = (want: WindowExpected): readonly WindowSituation[] => {
+  const beacons = want.moves
+    .filter(
+      ({ move, outcome }) => (move === "beacon" || move === "pause") && outcome === "accepted",
+    )
+    .map(({ after }) => after);
+  const gaps = Arr.zip(beacons, beacons.slice(1)).map(([earlier, later]) => later - earlier);
+
+  return [
+    "an overlapping window refused, an adjacent one admitted",
+    ...(gaps.some((gap) => gap < grace) ? ["a window grown within the grace" as const] : []),
+    ...(gaps.some((gap) => gap === grace) ? ["a gap of exactly the grace joins" as const] : []),
+    ...(want.windows.length > 1 ? ["a gap past the grace opens a window" as const] : []),
+    ...(want.moves.some(({ move }, at) => move === "pause" && pausedInsideWindow(want, at))
+      ? ["a pause's suspended time credited to nothing" as const]
+      : []),
+    ...(want.moves.some(({ move }) => move === "suspend")
+      ? ["a closed tab's tail credited to nothing" as const]
+      : []),
+    ...(want.moves.some(({ outcome }) => outcome === "unchanged")
+      ? ["a beacon of a suspended sitting writes nothing" as const]
+      : []),
+  ];
+};
+
+/**
+ * One presence-window case, held to {@link windowExpectedOf}: its moves, each at the instant the
+ * table states and with the outcome it states, then its reads; then a window written as host rows
+ * from its first window's start to a microsecond past that window's end, overlapping it and no copy
+ * of it (a copy is the same fact, which the write leaves unchanged), refused by Presence's key,
+ * since no two windows of a sitting overlap, and one from its latest window's end, admitted, a
+ * window being half-open.
+ *
+ * @param c - The case.
+ * @param child - The run's fresh child.
+ * @param note - Records the situation the case reaches.
+ */
+const holdWindow = (c: WindowCase, child: string, note: (situation: WindowSituation) => void) =>
+  Effect.gen(function* hold() {
+    const want = windowExpectedOf(c);
+    for (const situation of windowSituationsOf(want)) {
+      note(situation);
+    }
+
+    const { at, began, db, presence, sitting } = yield* enteredSitting(c.name, child);
+    for (const { after, move, outcome } of want.moves) {
+      const moved = yield* at(began + after, windowMoveOf(db, presence, sitting, move));
+      assert.strictEqual(moved, outcome, `${c.name}: the ${move} at ${String(after)}`);
+    }
+
+    assert.deepStrictEqual<unknown>(
+      yield* presenceReadsOf(db, child),
+      {
+        credits: new Map(want.credits.map(([visit, micros]) => [began + visit, micros])),
+        last: began + want.last,
+        windows: want.windows.map(([start, end]) => [began + start, began + end]),
+      },
+      `${c.name}: the windows, each visit's present time and the last beacon`,
+    );
+
+    const windowAt = ([start, end]: Window) =>
+      Effect.result(
+        presence.workload.windowFacts.once({
+          facts: {
+            insert: {
+              Presence: rowsOf("Presence", [
+                { ...sitting, during: { end: began + end, start: began + start } },
+              ]),
+            },
+          },
+          params: {},
+        }),
+      );
+    const [start, end] = Option.getOrThrow(Arr.head(want.windows));
+    const over = yield* windowAt([start, end + 1n]);
+    assert.isTrue(
+      Result.isFailure(over) &&
+        over.failure.kind === "refused" &&
+        refusedLawsOf(over.failure.refused).some(
+          (refusal) => refusal.law.kind === "primaryKey" && refusal.law.relation === "Presence",
+        ),
+      `${c.name}: a window over its first refused by Presence's key, got ${Formatter.format(over)}`,
+    );
+
+    const [, latest] = Option.getOrThrow(Arr.last(want.windows));
+    const adjacent = yield* windowAt([latest, latest + 1n]);
+    assert.isTrue(
+      Result.isSuccess(adjacent) && adjacent.success.kind === "accepted",
+      `${c.name}: a window from its latest's end admitted, half-open, got ${Formatter.format(adjacent)}`,
+    );
+  });
 
 /**
  * A run of a sitting's beacons: the gaps in microseconds between its consecutive beacons by time,
@@ -6176,12 +6997,14 @@ const holdBeacons = (run: BeaconRun, child: string, note: (situation: BeaconSitu
  */
 type GuardedTakeCase = Readonly<{ again: boolean; name: string }>;
 
-const guardedTakeCases = [
-  { again: false, name: "a first take" },
-  { again: true, name: "a take, then another of the same test" },
-] as const satisfies readonly GuardedTakeCase[];
-
-const guardedTakeSpace: Gen<GuardedTakeCase> = element(guardedTakeCases);
+/**
+ * The guarded take's space, the guard's whole domain: the child holds no unended sitting of the
+ * test when it takes, or holds the one its first take wrote and takes again.
+ */
+const guardedTakeSpace: Gen<GuardedTakeCase> = map(boolean, (again): GuardedTakeCase => ({
+  again,
+  name: again ? "a take, then another of the same test" : "a first take",
+}));
 
 /**
  * The situations the guarded take's space must reach.
@@ -6386,17 +7209,64 @@ const holdWave = (c: WaveCase, child: string, note: (situation: WaveSituation) =
   });
 
 /**
- * An outcome bounds case: a fresh child's sitting of the outcome bounds test, taken, entered and
- * ended, with no move between: the bounds its outcome processing reads are its members'
- * declarations, so no response bears on them.
+ * An outcome bounds case: a test of one to three members, each a bounded item declaring its own
+ * bounds, published in a package of the case's own, which a fresh child's sitting takes, enters at
+ * its first member and ends, with no move between: the bounds its outcome processing reads are its
+ * members' declarations, so no response bears on them.
  */
-type OutcomeBoundsCase = Readonly<{ name: string }>;
+type OutcomeBoundsCase = Readonly<{
+  name: string;
+  members: Arr.NonEmptyReadonlyArray<BoundedMember>;
+}>;
 
-const outcomeBoundsCases = [
-  { name: "the outcome bounds test taken, entered and ended" },
-] as const satisfies readonly OutcomeBoundsCase[];
+/**
+ * A member's declarations: SCORE's normal-minimum from -3 to 3 and its normal-maximum from it to 3
+ * above it, BONUS's normal-maximum from 0 to 5 or none, and a weight W from 1 to 3 or none, a
+ * stated 1 among them, which must weigh as none does. Each is whole, so every product and sum the
+ * oracle forms is a float's exactly, and none is -0. A normal-maximum of 0 or less is among them,
+ * which QTI refuses (`normal-maximum-positive`, minExclusive 0), so its package is the schema's to
+ * refuse ({@link refusesMaximum}).
+ */
+const boundedMember: Gen<BoundedMember> = (source) => {
+  const minimum = source.draw(int(-3, 3));
 
-const outcomeBoundsSpace: Gen<OutcomeBoundsCase> = element(outcomeBoundsCases);
+  return {
+    bonusMaximum: source.draw(option(int(0, 5))),
+    maximum: minimum + source.draw(int(0, 3)),
+    minimum,
+    weight: source.draw(option(int(1, 3))),
+  };
+};
+
+/**
+ * A member's declarations as a case's name shows them.
+ *
+ * @param member - The member.
+ */
+const boundedMemberText = (member: BoundedMember) =>
+  `SCORE ${String(member.minimum)} to ${String(member.maximum)}, BONUS's maximum ${Option.match(
+    member.bonusMaximum,
+    { onNone: () => "undeclared", onSome: String },
+  )}, W ${Option.match(member.weight, { onNone: () => "unstated", onSome: String })}`;
+
+/**
+ * The outcome bounds space: a test of a first member and up to two more, each member's
+ * declarations drawn by {@link boundedMember}.
+ */
+const outcomeBoundsSpace: Gen<OutcomeBoundsCase> = (source) => {
+  const members: Arr.NonEmptyReadonlyArray<BoundedMember> = [
+    source.draw(boundedMember),
+    ...source.draw(array(boundedMember, { max: 2, min: 0 })),
+  ];
+
+  return { members, name: `outcome bounds of ${members.map(boundedMemberText).join("; ")}` };
+};
+
+/**
+ * The cases the outcome bounds search draws, and the most its steered phase draws to reach a
+ * situation its floor missed.
+ */
+const outcomeBoundsRuns = 16;
 
 /**
  * What the outcome bounds test's outcome processing leaves its outcomes.
@@ -6407,6 +7277,14 @@ interface OutcomeBoundsExpected {
 }
 
 /**
+ * The weight a member's item ref gives its bounds: the W it states, and 1.0 where it states none
+ * ("If no matching definition is found the weight is assumed to be 1.0", Table 7.47.2).
+ *
+ * @param member - The member.
+ */
+const boundedWeightOf = (member: BoundedMember) => Option.getOrElse(member.weight, () => 1);
+
+/**
  * The table, from QTI 3.0.1's text, read apart from the machine. qti-outcome-maximum and
  * qti-outcome-minimum are test-level expressions of outcome processing, each "simultaneously looks
  * up the normalMaximum [normalMinimum] value of an outcome variable in a sub-set of the items
@@ -6414,34 +7292,105 @@ interface OutcomeBoundsExpected {
  *
  * - Each member's bound of SCORE, multiplied by its item ref's weight W where one names it ("the
  *   resulting value is obtained by multiplying the variable's value by the associated weight"), and
- *   by 1.0 where none does ("If no matching definition is found the weight is assumed to be 1.0",
- *   Table 7.47.2): {@link BOUNDED_A_REF}'s weighs {@link A_WEIGHT}, {@link BOUNDED_B_REF}'s 1.0;
+ *   by 1.0 where none does ({@link boundedWeightOf});
  * - "If any of the items within the given subset have no declared maximum the result is NULL" (Table
- *   6.9.64): {@link BOUNDED_B_REF} declares no BONUS maximum, so BONUS's maxima are NULL;
+ *   6.9.64): BONUS's maxima are NULL exactly where some member declares no BONUS maximum;
  * - Each sum the sum of its multiple's values (qti-sum).
  *
- * @param _c - The case.
+ * @param c - The case.
  */
-const outcomeBoundsExpectedOf = (_c: OutcomeBoundsCase): OutcomeBoundsExpected => ({
-  booleans: { BONUS_MAX_NULL: true },
+const outcomeBoundsExpectedOf = (c: OutcomeBoundsCase): OutcomeBoundsExpected => ({
+  booleans: {
+    BONUS_MAX_NULL: c.members.some((member) => Option.isNone(member.bonusMaximum)),
+  },
   floats: {
-    MAX: A_SCORE.maximum + B_SCORE.maximum,
-    MAX_WEIGHTED: A_SCORE.maximum * A_WEIGHT + B_SCORE.maximum * 1,
-    MIN_WEIGHTED: A_SCORE.minimum * A_WEIGHT + B_SCORE.minimum * 1,
+    MAX: Arr.reduce(c.members, 0, (sum, member) => sum + member.maximum),
+    MAX_WEIGHTED: Arr.reduce(
+      c.members,
+      0,
+      (sum, member) => sum + member.maximum * boundedWeightOf(member),
+    ),
+    MIN_WEIGHTED: Arr.reduce(
+      c.members,
+      0,
+      (sum, member) => sum + member.minimum * boundedWeightOf(member),
+    ),
   },
 });
 
 /**
- * The situations the outcome bounds space must reach.
+ * The situations the outcome bounds space must reach: each part of the rule where a case shows it,
+ * a weight or its absence on a member whose bounds are not both 0, and BONUS's maxima NULL and not.
  */
 const outcomeBoundsSituations = [
-  "a member's declared maximum, weighted by its item ref's weight",
-  "a member's declared minimum, weighted by its item ref's weight",
-  "a member whose item ref names no such weight weighs 1.0",
-  "a member declaring no maximum makes the maximum NULL",
+  "a member's declared bounds, weighted by the weight its item ref states",
+  "a member whose item ref states no weight weighs 1.0",
+  "a member declaring no BONUS maximum makes BONUS's maxima NULL",
+  "every member declaring a BONUS maximum, BONUS's maxima are not NULL",
+  "the bounds of several members summed",
+  "a normal-maximum of 0 or less, its package refused by Double bound",
 ] as const;
 
 type OutcomeBoundsSituation = (typeof outcomeBoundsSituations)[number];
+
+/**
+ * Whether a member declares a bound other than 0, so its weight moves the weighted sums.
+ *
+ * @param member - The member.
+ */
+const bounded = (member: BoundedMember) => member.minimum !== 0 || member.maximum !== 0;
+
+/**
+ * Whether a member's item declares a BONUS maximum.
+ *
+ * @param member - The member.
+ */
+const declaresBonus = (member: BoundedMember) => Option.isSome(member.bonusMaximum);
+
+/**
+ * Whether a member's item declares a normal-maximum of 0 or less, SCORE's or BONUS's, which QTI
+ * refuses: a normal-maximum is a double above 0 (reading `normal-maximum-positive`), the schema's
+ * "Double bound".
+ *
+ * @param member - The member.
+ */
+const refusesMaximum = (member: BoundedMember) =>
+  member.maximum <= 0 || Option.exists(member.bonusMaximum, (bonus) => bonus <= 0);
+
+/**
+ * The situations an outcome bounds case reaches.
+ *
+ * @param c - The case.
+ */
+const outcomeBoundsSituationsOf = (c: OutcomeBoundsCase): readonly OutcomeBoundsSituation[] => {
+  if (c.members.some(refusesMaximum)) {
+    return ["a normal-maximum of 0 or less, its package refused by Double bound"];
+  }
+
+  const reached: readonly (readonly [OutcomeBoundsSituation, boolean])[] = [
+    [
+      "a member's declared bounds, weighted by the weight its item ref states",
+      c.members.some(
+        (member) => bounded(member) && Option.exists(member.weight, (weight) => weight !== 1),
+      ),
+    ],
+    [
+      "a member whose item ref states no weight weighs 1.0",
+      c.members.some((member) => bounded(member) && Option.isNone(member.weight)),
+    ],
+    [
+      "a member declaring no BONUS maximum makes BONUS's maxima NULL",
+      !c.members.every(declaresBonus),
+    ],
+    [
+      "every member declaring a BONUS maximum, BONUS's maxima are not NULL",
+      c.members.every(declaresBonus),
+    ],
+    ["the bounds of several members summed", c.members.length > 1],
+  ];
+
+  return reached.filter(([, holds]) => holds).map(([situation]) => situation);
+};
 
 /**
  * Each variable's row of the latest run among a sitting's test outcome runs' rows.
@@ -6462,9 +7411,26 @@ const latestOf = <A extends Readonly<{ at: bigint; variable: string }>>(rows: It
 };
 
 /**
- * One outcome bounds case: a fresh child's sitting of the outcome bounds test, taken by the test
- * runtime's own take (`takeSitting`), entered at {@link BOUNDED_A_REF}, then ended with its finish
- * (`finishTest`), whose outcome processing runs over its members; the test's outcomes its run left
+ * A case's package: its outcome bounds test and each member's bounded item, every document listed
+ * in its manifest, the test's resource depending on each item's.
+ *
+ * @param name - The package's name, its manifest's identifier.
+ * @param c - The case.
+ */
+const outcomeBoundsManifestOf = (name: string, c: OutcomeBoundsCase) =>
+  `<?xml version="1.0" encoding="UTF-8"?>
+<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${name}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources>${c.members
+    .map((_, at) => itemResource(boundedPathOf(at)))
+    .join("")}${testResource(
+    OUTCOME_BOUNDS_TEST,
+    c.members.map((_, at) => boundedRefOf(at)),
+  )}</resources></manifest>`;
+
+/**
+ * One outcome bounds case: its package, named for its fresh child, published through the suite's
+ * login, as the suite's own is; the child's sitting of its test, taken by the test runtime's own
+ * take (`takeSitting`), entered at its first member, then ended with its finish (`finishTest`),
+ * whose outcome processing runs over its members; the test's outcomes its run left
  * (`TestOutcomeSingleFloat`, `TestOutcomeSingleBoolean`), the latest run's of each, held to the
  * table.
  *
@@ -6479,22 +7445,68 @@ const holdOutcomeBounds = (
 ) =>
   Effect.gen(function* hold() {
     const expected = outcomeBoundsExpectedOf(c);
-    for (const situation of outcomeBoundsSituations) {
+    for (const situation of outcomeBoundsSituationsOf(c)) {
       note(situation);
     }
 
     const { suite } = yield* SuiteLogin;
     const db = yield* Db.open(suite.roles.result_runner, {});
+    const name = `bounds-${child}`;
+    const stored = yield* Effect.scoped(
+      Effect.gen(function* publishBounds() {
+        const fs = yield* FileSystem.FileSystem;
+        const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${name}-` });
+        yield* fs.makeDirectory(`${dir}/items`, { recursive: true });
+        yield* fs.writeFileString(`${dir}/imsmanifest.xml`, outcomeBoundsManifestOf(name, c));
+        yield* fs.writeFileString(
+          `${dir}/${OUTCOME_BOUNDS_TEST}`,
+          outcomeBoundsTestXmlOf(c.members),
+        );
+        for (const [at, member] of c.members.entries()) {
+          yield* fs.writeFileString(
+            `${dir}/${boundedPathOf(at)}`,
+            boundedXml(boundedRefOf(at), member.minimum, member.maximum, member.bonusMaximum),
+          );
+        }
+
+        const read = yield* readPackage(dir, name);
+        const rows = yield* importRowsOf(read);
+
+        return yield* Effect.result(
+          db.workload.publish.once({
+            facts: { insert: rows.insert },
+            params: { package: rows.package },
+          }),
+        );
+      }),
+    );
+    if (c.members.some(refusesMaximum)) {
+      assert.isTrue(
+        Result.isFailure(stored) &&
+          stored.failure.kind === "refused" &&
+          refusedLawsOf(stored.failure.refused).some(
+            ({ law }) => law.entry.name === "Double bound",
+          ),
+        `${c.name}: its package, declaring a normal-maximum of 0 or less, refused by Double bound, got ${Formatter.format(stored)}`,
+      );
+
+      return;
+    }
+    assert.isTrue(
+      Result.isSuccess(stored) && stored.success.kind === "accepted",
+      `${c.name}: its package published, got ${Formatter.format(stored)}`,
+    );
+
     const sitting = { child, stage: 1n };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
-      params: { ...sitting, package: PACKAGE, path: OUTCOME_BOUNDS_TEST, seed: DECISION },
+      params: { ...sitting, package: name, path: OUTCOME_BOUNDS_TEST, seed: DECISION },
     });
     assert.strictEqual(taken.kind, "accepted", `${c.name}: the sitting, as the take writes it`);
 
     const entered = yield* db.workload.startTest.once({
       facts: {},
-      params: { ...sitting, item: BOUNDED_A_REF },
+      params: { ...sitting, item: boundedRefOf(0) },
     });
     assert.strictEqual(entered.kind, "accepted", `${c.name}: the entry`);
 
@@ -6605,25 +7617,31 @@ describe.skipIf(Option.isNone(lease))(
         );
 
         it.effect(
-          "takes the templated item under each seed, and holds what the take stored to its run",
+          "takes the templated item under any seed, and holds what the take stored to its run",
           (ctx) =>
             Effect.gen(function* holdEveryTake() {
               yield* Effect.scoped(published);
 
               const runs = yield* Ref.make(0);
-              const exhausted = yield* searched(
+              const explored = yield* searched(
                 ctx,
-                exhaust(
+                explore(
                   {
-                    box: "the templated item taken under each of its seeds, each on a fresh child",
                     caseHang,
-                    coverage: requiredInSpace<TakeSituation>(takeSituations),
-                    generator: takeSpace,
-                    literal: (c: TakeCase) => c.name,
+                    coverage: required<TakeSituation>(takeSituations, {
+                      cases: takeRuns,
+                      sense: notesOnly,
+                    }),
+                    draw: drawnBy(takeSpace),
+                    kept: [],
+                    literal: (c) => c.name,
                     oracle: {
                       kind: "specification",
                       name: "takeExpectedOf, the take's table: what template processing set (QTI 3.0.1 §2.2.1) and nothing declared, T the machine's own run's",
                     },
+                    runs: takeRuns,
+                    shrink: completeShrink,
+                    steerEvery: 8,
                     suite: "ledger/results/take",
                   },
                   (row, c) =>
@@ -6637,7 +7655,7 @@ describe.skipIf(Option.isNone(lease))(
                     ),
                 ),
               );
-              yield* Effect.log(`the take held over ${String(exhausted.cases)} seeds`);
+              yield* Effect.log(`the take held over ${String(explored.cases)} seeds`);
             }).pipe(Effect.orDie),
           searchTimeout,
         );
@@ -6725,19 +7743,25 @@ describe.skipIf(Option.isNone(lease))(
               yield* Effect.scoped(published);
 
               const runs = yield* Ref.make(0);
-              const exhausted = yield* searched(
+              const explored = yield* searched(
                 ctx,
-                exhaust(
+                explore(
                   {
-                    box: "the draw item adaptive and not, every ending of each of its three attempts, each case on a fresh child",
                     caseHang,
-                    coverage: requiredInSpace<DrawSituation>(drawSituations),
-                    generator: drawSpace,
-                    literal: (c: DrawCase) => c.name,
+                    coverage: required<DrawSituation>(drawSituations, {
+                      cases: mostCases,
+                      sense: notesOnly,
+                    }),
+                    draw: drawnBy(drawSpace),
+                    kept: [],
+                    literal: (c) => JSON.stringify(c),
                     oracle: {
                       kind: "specification",
-                      name: "drawExpectedOf, the rule table: info §2.2.2.3 (an adaptive item's outcomes retained, a non-adaptive item's at their defaults), ASI Table 4.5's defaults, the draw item's response processing",
+                      name: "drawExpectedOf: info §2.2.2.3 (an adaptive item's outcomes retained, a non-adaptive item's at their defaults), ASI Table 4.5's defaults, the draw item's response processing, qti-match over a multiple container (Table 6.9.21)",
                     },
+                    runs: 48,
+                    shrink: completeShrink,
+                    steerEvery: 16,
                     suite: "ledger/results/adaptive",
                   },
                   (row, c) =>
@@ -6752,7 +7776,7 @@ describe.skipIf(Option.isNone(lease))(
                 ),
               );
               yield* Effect.log(
-                `the draw item's outcomes held over ${String(exhausted.cases)} cases`,
+                `the draw item's outcomes held over ${String(explored.cases)} cases`,
               );
             }).pipe(Effect.orDie),
           searchTimeout,
@@ -6765,19 +7789,25 @@ describe.skipIf(Option.isNone(lease))(
               yield* Effect.scoped(published);
 
               const runs = yield* Ref.make(0);
-              const exhausted = yield* searched(
+              const explored = yield* searched(
                 ctx,
-                exhaust(
+                explore(
                   {
-                    box: "a sitting of the adaptive draw answered twice, the draw once, each ending every way, an essay both of whose draws declined and a session never answered, beside a second sitting, each case on a fresh child",
                     caseHang,
-                    coverage: requiredInSpace<ReviewSituation>(reviewSituations),
-                    generator: reviewSpace,
-                    literal: (c: ReviewCase) => c.name,
+                    coverage: required<ReviewSituation>(reviewSituations, {
+                      cases: mostCases,
+                      sense: notesOnly,
+                    }),
+                    draw: drawnBy(reviewSpace),
+                    kept: [],
+                    literal: (c) => JSON.stringify(c),
                     oracle: {
                       kind: "specification",
-                      name: "reviewExpectedOf, the rule table: Results Reporting reports an item session at its last attempt (Table 2.7.7, pendingResponseProcessing's responses alone), info §2.2.2.3, the owner's credit, a mark right on a given value the correct response holds and missed on one no given value took",
+                      name: "reviewExpectedOf: Results Reporting reports an item session at its last attempt (Table 2.7.7, pendingResponseProcessing's responses alone), info §2.2.2.3, the owner's credit, a mark right on a given value the correct response holds, wrong on one it does not and missed on one no given value took",
                     },
+                    runs: 12,
+                    shrink: completeShrink,
+                    steerEvery: 4,
                     suite: "ledger/results/review",
                   },
                   (row, c) =>
@@ -6791,7 +7821,7 @@ describe.skipIf(Option.isNone(lease))(
                     ),
                 ),
               );
-              yield* Effect.log(`the review read held over ${String(exhausted.cases)} cases`);
+              yield* Effect.log(`the review read held over ${String(explored.cases)} cases`);
             }).pipe(Effect.orDie),
           searchTimeout,
         );
@@ -6803,20 +7833,26 @@ describe.skipIf(Option.isNone(lease))(
               yield* Effect.scoped(published);
 
               const runs = yield* Ref.make(0);
-              const exhausted = yield* onMovedClock(
+              const explored = yield* onMovedClock(
                 searched(
                   ctx,
-                  exhaust(
+                  explore(
                     {
-                      box: "each timing of a save in the open session, and an untimed sitting's save before, between and after its candidate sessions, each on a fresh child",
                       caseHang,
-                      coverage: requiredInSpace<ResponseSituation>(responseSituations),
-                      generator: responseSpace,
-                      literal: (c: ResponseCase) => c.name,
+                      coverage: required<ResponseSituation>(responseSituations, {
+                        cases: mostCases,
+                        sense: notesOnly,
+                      }),
+                      draw: drawnBy(responseSpace),
+                      kept: [],
+                      literal: (c) => JSON.stringify(c),
                       oracle: {
                         kind: "specification",
-                        name: "responseExpectedOf: inside a candidate session (QTI 3.0.1 §2.2.1), of a member shown (§2.3), arriving, by the database's stamp, within its time and the in-flight grace unless the test allows late submission (Table 7.40.3)",
+                        name: "responseExpectedOf: inside a candidate session (QTI 3.0.1 §2.2.1), of a member shown (§2.3), arriving, by the database's stamp, within its time and the in-flight grace unless the test allows late submission (Table 7.40.3), the browser's reading deciding nothing",
                       },
+                      runs: 32,
+                      shrink: completeShrink,
+                      steerEvery: 8,
                       suite: "ledger/results/responses",
                     },
                     (row, c) =>
@@ -6831,7 +7867,7 @@ describe.skipIf(Option.isNone(lease))(
                   ),
                 ),
               );
-              yield* Effect.log(`the responses held over ${String(exhausted.cases)} cases`);
+              yield* Effect.log(`the responses held over ${String(explored.cases)} cases`);
             }).pipe(Effect.orDie),
           searchTimeout,
         );
@@ -6848,7 +7884,7 @@ describe.skipIf(Option.isNone(lease))(
                   ctx,
                   exhaust(
                     {
-                      box: "an in-time save, then a later one within and past the in-flight grace, each on a fresh child",
+                      box: "an in-time save, then a later one at each microsecond of the deadline's edge and the in-flight grace's edge and every odd second from one to one short of twice the grace past the deadline, 16 cases, each on a fresh child",
                       caseHang,
                       coverage: requiredInSpace<SupersedeSituation>(supersedeSituations),
                       generator: supersedeSpace,
@@ -6883,20 +7919,26 @@ describe.skipIf(Option.isNone(lease))(
               yield* Effect.scoped(published);
 
               const runs = yield* Ref.make(0);
-              const exhausted = yield* onMovedClock(
+              const explored = yield* onMovedClock(
                 searched(
                   ctx,
-                  exhaust(
+                  explore(
                     {
-                      box: "a pause, a closed tab before and across the deadline, and a sign past it, each on a fresh child",
                       caseHang,
-                      coverage: requiredInSpace<PresenceSituation>(presenceSituations),
-                      generator: presenceSpace,
-                      literal: (c: PresenceCase) => c.name,
+                      coverage: required<PresenceSituation>(presenceSituations, {
+                        cases: mostCases,
+                        sense: notesOnly,
+                      }),
+                      draw: drawnBy(presenceSpace),
+                      kept: [],
+                      literal: (c) => JSON.stringify(c),
                       oracle: {
                         kind: "specification",
                         name: "presenceExpectedOf: a candidate session is charged up to its last sign of presence (H10), and one whose last sign is past its deadline is refused its suspension (Table 7.40)",
                       },
+                      runs: 24,
+                      shrink: completeShrink,
+                      steerEvery: 8,
                       suite: "ledger/results/presence",
                     },
                     (row, c) =>
@@ -6911,7 +7953,7 @@ describe.skipIf(Option.isNone(lease))(
                   ),
                 ),
               );
-              yield* Effect.log(`the presences held over ${String(exhausted.cases)} cases`);
+              yield* Effect.log(`the presences held over ${String(explored.cases)} cases`);
             }).pipe(Effect.orDie),
           searchTimeout,
         );
@@ -6923,20 +7965,26 @@ describe.skipIf(Option.isNone(lease))(
               yield* Effect.scoped(published);
 
               const runs = yield* Ref.make(0);
-              const exhausted = yield* onMovedClock(
+              const explored = yield* onMovedClock(
                 searched(
                   ctx,
-                  exhaust(
+                  explore(
                     {
-                      box: "beacons within, at and past the grace, an overlapping window, a pause and a closed tab, each on a fresh child",
                       caseHang,
-                      coverage: requiredInSpace<WindowSituation>(windowSituations),
-                      generator: windowSpace,
-                      literal: (c: WindowCase) => c.name,
+                      coverage: required<WindowSituation>(windowSituations, {
+                        cases: mostCases,
+                        sense: notesOnly,
+                      }),
+                      draw: drawnBy(windowSpace),
+                      kept: [],
+                      literal: (c) => JSON.stringify(c),
                       oracle: {
                         kind: "specification",
-                        name: "windowExpected: the owner's presence design (2026-11-23), a window grown within 3 s, `[first, last + 1 µs)`, no two overlapping, credit cut at a suspension and ending at the last beacon",
+                        name: "windowExpectedOf: the owner's presence design (2026-11-23), a window grown within 3 s, `[first, last + 1 µs)`, no two overlapping, only an open session's beacon putting one, each visit credited from a window's first beacon to its last within its span, cut at the sitting's next moment",
                       },
+                      runs: 32,
+                      shrink: completeShrink,
+                      steerEvery: 8,
                       suite: "ledger/results/windows",
                     },
                     (row, c) =>
@@ -6951,7 +7999,7 @@ describe.skipIf(Option.isNone(lease))(
                   ),
                 ),
               );
-              yield* Effect.log(`the windows held over ${String(exhausted.cases)} cases`);
+              yield* Effect.log(`the windows held over ${String(explored.cases)} cases`);
             }).pipe(Effect.orDie),
           searchTimeout,
         );
@@ -7034,19 +8082,25 @@ describe.skipIf(Option.isNone(lease))(
               );
 
               const runs = yield* Ref.make(0);
-              const exhausted = yield* searched(
+              const explored = yield* searched(
                 ctx,
-                exhaust(
+                explore(
                   {
-                    box: "each sequence of presentations, saves and answers of the controls test's members, then its end, each on a fresh child",
                     caseHang,
-                    coverage: requiredInSpace<ControlsSituation>(controlsSituations),
-                    generator: controlsSpace,
-                    literal: (c: ControlsCase) => c.name,
+                    coverage: required<ControlsSituation>(controlsSituations, {
+                      cases: controlsSteered,
+                      sense: notesOnly,
+                    }),
+                    draw: aimed(controlsSpace, controlsAims),
+                    kept: [],
+                    literal: (c) => JSON.stringify(c),
                     oracle: {
                       kind: "specification",
-                      name: "controlsExpectedOf: validate-responses holds the candidate's answer alone (Table 7.19.7, §2.2.4), max-attempts 0 takes an attempt after each (Table 7.19.1), the end submits every presented member in progress unvalidated and none never presented (Tables 7.19.6, 5.115)",
+                      name: "controlsExpectedOf: validate-responses holds the candidate's answer alone to the word minimum its pattern-mask states (Table 7.19.7, §2.2.4), max-attempts 0 takes an attempt after each (Table 7.19.1), the end submits every presented member in progress unvalidated and none never presented (Tables 7.19.6, 5.115)",
                     },
+                    runs: controlsRuns,
+                    shrink: completeShrink,
+                    steerEvery: 8,
                     suite: "ledger/results/controls",
                   },
                   (row, c) =>
@@ -7060,7 +8114,7 @@ describe.skipIf(Option.isNone(lease))(
                     ),
                 ),
               );
-              yield* Effect.log(`the controls held over ${String(exhausted.cases)} cases`);
+              yield* Effect.log(`the controls held over ${String(explored.cases)} cases`);
             }).pipe(Effect.orDie),
           searchTimeout,
         );
@@ -7091,14 +8145,14 @@ describe.skipIf(Option.isNone(lease))(
                 ctx,
                 exhaust(
                   {
-                    box: "each item stage's control and attempts, and each test's members under its scopes, answered and ended, each on a fresh child",
+                    box: "every item stage of the text entry and the adaptive draw item under every control of max-attempts 1 to 3, show-feedback and show-solution, attempted as far as the rule lets it, and every sitting of the showing and untimed tests with any of its members answered in document order, ended or not: 64 cases, each on a fresh child",
                     caseHang,
                     coverage: requiredInSpace<ShowingSituation>(showingSituations),
                     generator: showingSpace,
                     literal: (c: ShowingCase) => c.name,
                     oracle: {
                       kind: "specification",
-                      name: "the showing table: each setting the nearest scope's, else QTI's default (§7.19); open while attempts remain, closed at the last, at completion or at the end (Table 7.19.1); feedback while open, else show-feedback; marks once feedback shows or closed; the solution once closed under show-solution (Tables 7.19.2, 7.19.3)",
+                      name: "showingCheckpointsOf and showsOfWant, the showing rule: each setting the nearest scope's, else QTI's default (§7.19); open while attempts remain, closed at a non-adaptive item's last under max-attempts above 0, at an adaptive item's completion whatever its max-attempts, or at the end, which ends every presented member's attempt (Table 7.19.1, §2.2.4); feedback while open, else show-feedback; marks once feedback shows or closed; the solution once closed under show-solution (Tables 7.19.2, 7.19.3)",
                     },
                     suite: "ledger/results/showing",
                   },
@@ -7129,7 +8183,7 @@ describe.skipIf(Option.isNone(lease))(
                 ctx,
                 exhaust(
                   {
-                    box: "each sequence of presentations and saves of the shown test's human-scored essay, then its end, each on a fresh child",
+                    box: "every run of none to three presentations and saves of the shown test's human-scored essay, then its end, 15 cases, each on a fresh child",
                     caseHang,
                     coverage: requiredInSpace<ShownSituation>(shownSituations),
                     generator: shownSpace,
@@ -7167,7 +8221,7 @@ describe.skipIf(Option.isNone(lease))(
                 ctx,
                 exhaust(
                   {
-                    box: "each sequence of entries of the shown test and the linear tests, a suspension between each two, then a save of the member entered at, each on a fresh child",
+                    box: "every walk of up to three entries of the shown test and the linear tests, each at one of its members, at no member or where its candidate left it, ending at the first the rule does not accept, a suspension between each two, then a save of the member entered at: 116 cases, each on a fresh child",
                     caseHang,
                     coverage: requiredInSpace<EntrySituation>(entrySituations),
                     generator: entrySpace,
@@ -7284,7 +8338,7 @@ describe.skipIf(Option.isNone(lease))(
                 ctx,
                 exhaust(
                   {
-                    box: "a guarded take of the untimed test, once and twice, each on a fresh child",
+                    box: "a guarded take of the untimed test, once, and twice, its guard true and then false, each on a fresh child",
                     caseHang,
                     coverage: requiredInSpace<GuardedTakeSituation>(guardedTakeSituations),
                     generator: guardedTakeSpace,
@@ -7312,25 +8366,31 @@ describe.skipIf(Option.isNone(lease))(
         );
 
         it.effect(
-          "reads a test's members' declared bounds through qti-outcome-maximum and qti-outcome-minimum, weighted, and NULL where a member declares no maximum",
+          "reads any test's members' declared bounds through qti-outcome-maximum and qti-outcome-minimum, weighted, and NULL where a member declares no maximum",
           (ctx) =>
             Effect.gen(function* holdEveryOutcomeBoundsCase() {
               yield* Effect.scoped(published);
 
               const runs = yield* Ref.make(0);
-              const exhausted = yield* searched(
+              const explored = yield* searched(
                 ctx,
-                exhaust(
+                explore(
                   {
-                    box: "the outcome bounds test taken, entered and ended, on a fresh child",
                     caseHang,
-                    coverage: requiredInSpace<OutcomeBoundsSituation>(outcomeBoundsSituations),
-                    generator: outcomeBoundsSpace,
-                    literal: (c: OutcomeBoundsCase) => c.name,
+                    coverage: required<OutcomeBoundsSituation>(outcomeBoundsSituations, {
+                      cases: outcomeBoundsRuns,
+                      sense: notesOnly,
+                    }),
+                    draw: drawnBy(outcomeBoundsSpace),
+                    kept: [],
+                    literal: (c) => c.name,
                     oracle: {
                       kind: "specification",
                       name: "outcomeBoundsExpectedOf: each member's declared bound times its item ref's weight, 1.0 where it names none (Tables 6.9.63, 6.9.64, 7.28, 7.47.2), NULL where a member declares no maximum (Table 6.9.64)",
                     },
+                    runs: outcomeBoundsRuns,
+                    shrink: completeShrink,
+                    steerEvery: 8,
                     suite: "ledger/results/outcome-bounds",
                   },
                   (row, c) =>
@@ -7348,7 +8408,7 @@ describe.skipIf(Option.isNone(lease))(
                     ),
                 ),
               );
-              yield* Effect.log(`the outcome bounds held over ${String(exhausted.cases)} cases`);
+              yield* Effect.log(`the outcome bounds held over ${String(explored.cases)} cases`);
             }).pipe(Effect.orDie),
           searchTimeout,
         );

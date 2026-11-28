@@ -23,7 +23,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it, layer } from "@effect/vitest";
 import { drawn, exhaust, explore } from "@bjornpagen/testing/explore";
 import { required, requiredInSpace } from "@bjornpagen/testing/features";
-import { element } from "@bjornpagen/testing/gen";
+import { constant, element, oneOf } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { notesOnly } from "@bjornpagen/testing/sense";
 import { completeShrink } from "@bjornpagen/testing/shrink";
@@ -48,6 +48,7 @@ import {
   utf8Length,
 } from "#pantry/qti/limits.ts";
 import { Qti } from "#pantry/qti/schema.ts";
+import { boxHolds } from "#pantry/test/box.ts";
 import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import { evaluatorFor, previewRowsOf, withGenerated } from "#pantry/test/host-judge.ts";
 import type { HeldRow } from "#pantry/test/host-judge.ts";
@@ -533,9 +534,9 @@ const countOf = (script: Script, bytes: number): number =>
  * @param script - The script.
  * @returns The counts.
  */
-const countsAt = (site: Site, script: Script): readonly number[] =>
+const countsAt = (site: Site, script: Script): Arr.NonEmptyReadonlyArray<number> =>
   Option.match(Option.fromUndefinedOr(siteBounds[site]), {
-    onNone: () => longBytes.map((bytes) => countOf(script, bytes)),
+    onNone: () => Arr.map(longBytes, (bytes) => countOf(script, bytes)),
     onSome: (bound) => [withinOf(script, bound), withinOf(script, bound) + 1],
   });
 
@@ -1137,18 +1138,39 @@ const catalogToken = {
 } as const;
 
 /**
- * The box: the package with every place short; then each place alone, in each script, at each of
- * its counts ({@link countsAt}: its bound and one past it, or each of {@link longBytes}; a language
- * tag in ASCII alone).
+ * The scripts a place's text is drawn in: every script, but a language tag's ASCII alone.
+ *
+ * @param site - The place.
+ * @returns Its scripts.
  */
-const boxCases: Arr.NonEmptyReadonlyArray<Sketch> = [
-  {},
-  ...sites.flatMap((site) =>
-    (site === "xml:lang" ? (["1-byte"] as const) : scripts).flatMap((script) =>
-      countsAt(site, script).map((count): Sketch => ({ [site]: { count, script } })),
-    ),
-  ),
-];
+const scriptsAt = (site: Site): Arr.NonEmptyReadonlyArray<Script> =>
+  site === "xml:lang" ? ["1-byte"] : scripts;
+
+/**
+ * Draw one place alone, in one of its scripts ({@link scriptsAt}), at one of its counts
+ * ({@link countsAt}: its bound and one past it, or each of {@link longBytes}).
+ */
+const placeAlone: Gen<Sketch> = (source) => {
+  const site = source.draw(element(sites));
+  const script = source.draw(element(scriptsAt(site)));
+
+  return { [site]: { count: source.draw(element(countsAt(site, script))), script } };
+};
+
+/**
+ * The box: the package with every place short, or one place alone ({@link placeAlone}).
+ */
+const boxSketch: Gen<Sketch> = oneOf([constant<Sketch>({}), placeAlone]);
+
+/**
+ * How many packages the box holds: the one with every place short, and each place at each of its
+ * counts in each of its scripts.
+ */
+const boxSize =
+  1 +
+  Arr.reduce(sites, 0, (all, site) =>
+    Arr.reduce(scriptsAt(site), all, (sum, script) => sum + countsAt(site, script).length),
+  );
 
 /**
  * Draw a package by its own swarm of the places and scripts: the places it lengthens, each in a
@@ -1161,7 +1183,7 @@ const swarmedSketch: Gen<{ readonly sketch: Sketch; readonly swarm: Swarm<Script
   const sketch: Partial<Record<Site, Drawn>> = {};
   for (const site of sites) {
     if (source.draw(keep(drawnSwarm, site))) {
-      const script = site === "xml:lang" ? "1-byte" : source.draw(swarmChoice(drawnSwarm, scripts));
+      const script = source.draw(swarmChoice(drawnSwarm, scriptsAt(site)));
       sketch[site] = {
         count: source.draw(element([1, ...countsAt(site, script)])),
         script,
@@ -1179,7 +1201,8 @@ layer(NodeServices.layer, { excludeTestServices: true })(
       "refuses each package of the box under Key text bound exactly where its import's rows hold a text its field's type does not admit, under the rule the database names",
       (ctx) =>
         Effect.gen(function* box() {
-          const exhausted = yield* searched(
+          yield* boxHolds(boxSketch, boxSize);
+          yield* searched(
             ctx,
             exhaust(
               {
@@ -1202,7 +1225,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
                   "response identifier past its limit",
                   "xml:lang past its limit",
                 ]),
-                generator: element(boxCases),
+                generator: boxSketch,
                 literal: Formatter.format,
                 oracle: {
                   kind: "second-implementation",
@@ -1216,8 +1239,6 @@ layer(NodeServices.layer, { excludeTestServices: true })(
                 }),
             ),
           );
-
-          assert.strictEqual(exhausted.cases, boxCases.length);
         }),
     );
 
@@ -1317,7 +1338,7 @@ it("writes every text the cases draw at its place's bound within it and one char
         continue;
       }
 
-      const [within = 1, past = 1] = countsAt(site, script);
+      const [within, past = 1] = countsAt(site, script);
 
       assert.isAtMost(
         utf8Length(textOf("a", { count: within, script })),
