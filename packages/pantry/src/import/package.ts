@@ -95,18 +95,19 @@ export interface Imported {
  * any author login, and the content-addressed store its media files' bytes go to.
  *
  * Builds every row from the package's documents and files, reading nothing of its directory and
- * minting nothing, puts every media file's bytes in the store under the digest its `Media` row
- * states, then applies the rows as one ChangeSet through the workload's `insertWrite`. The name is
- * the one `readPackage` was given: a package under a name no package holds is `accepted`; the same
- * package again under its name is `unchanged`; another package under a stored name is refused on
- * the keys the two share, `ImportRefused` naming them, since a name is one revision for as long as
- * it stands. The apply is made once: a transient refusal, which changed nothing, fails the import
- * with grizzle's `transient` `CallError`, and a commit with no answer fails it with
- * `commitUnknown`; importing the package again is the caller's, and answers `unchanged` where that
- * commit landed, since the write only inserts. Its member is grizzle's `MemberHandle` of the
- * program the login serves, so the handle of either author login is one, `AuthorApp`'s over `Qti`
- * and `MediaAuthorApp`'s over `QtiMedia`. Each attempt of the apply runs through {@link WrapApply},
- * a reference whose default is the live one, so a caller provides nothing.
+ * minting nothing, puts every media file's bytes in the store, which holds them under the digest it
+ * computes, the one its `Media` row states (`digestOf`), then applies the rows as one ChangeSet
+ * through the workload's `insertWrite`. The name is the one `readPackage` was given: a package
+ * under a name no package holds is `accepted`; the same package again under its name is
+ * `unchanged`; another package under a stored name is refused on the keys the two share,
+ * `ImportRefused` naming them, since a name is one revision for as long as it stands. The apply is
+ * made once: a transient refusal, which changed nothing, fails the import with grizzle's
+ * `transient` `CallError`, and a commit with no answer fails it with `commitUnknown`; importing the
+ * package again is the caller's, and answers `unchanged` where that commit landed, since the write
+ * only inserts. Its member is grizzle's `MemberHandle` of the program the login serves, so the
+ * handle of either author login is one, `AuthorApp`'s over `Qti` and `MediaAuthorApp`'s over
+ * `QtiMedia`. Each attempt of the apply runs through {@link WrapApply}, a reference whose default is
+ * the live one, so a caller provides nothing.
  *
  * @param workload - The author `Db`'s workload: its `insertWrite` member.
  * @param pkg - The package, as `readPackage` read it under its name.
@@ -124,7 +125,7 @@ export const importPackage = Effect.fn("import.importPackage")(function* importP
   const rows = yield* importRowsOf(pkg);
   const name = rows.package;
 
-  yield* Effect.forEach(rows.media, ({ bytes, digest }) => store.put(digest, bytes), {
+  yield* Effect.forEach(rows.media, ({ bytes }) => store.put(bytes), {
     concurrency: "unbounded",
     discard: true,
   });
