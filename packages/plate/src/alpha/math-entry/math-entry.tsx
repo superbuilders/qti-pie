@@ -126,11 +126,14 @@ const makeField = async (
  *   toggle that shows its virtual keyboard. The field has no speech of its own: MathLive's speak
  *   commands and read-aloud say nothing (`setUpElement` in `#plate/alpha/math-entry/field.ts`).
  *
- * Every change writes the field's LaTeX, `field.value`, as typed, and the response read from it: an
- * empty field is no answer. A change the box does not take, a LaTeX no integer is written as in an
- * `integer` field (`typedEntry` in `#plate/model/typed-text.ts`), puts the field back to the text
- * the response holds, so the field always shows what it posts. A response that changes from
- * outside the field, such as a host's restore, is written into it.
+ * The field owns its text once it stands in the page. Every change writes the field's LaTeX,
+ * `field.value`, as typed, and the response read from it: an empty field is no answer. A change the
+ * box does not take, a LaTeX no integer is written as in an `integer` field (`typedEntry` in
+ * `#plate/model/typed-text.ts`), puts the field back at once, in the same change, to the last text
+ * it took, so the field always shows what it posts. Nothing else from outside writes into it but a
+ * restore: the host replacing the item's state (`<Responses>` in `#plate/ui/responses.tsx`), whose
+ * text the field then shows. A host's state that lags the field, giving back a change after the
+ * child has typed past it, is the field's own and never written over a newer keystroke.
  *
  * The island makes its field once, and the field goes with it.
  *
@@ -140,7 +143,7 @@ const makeField = async (
 export const MathEntry = (props: MathEntryProps) => {
   const { base, baseType, naming, response, root } = props;
   const reading: TypedReading = { base, baseType, blankIsEmpty: true };
-  const [[box], write] = useBoxes({
+  const [[box], write, , [restored]] = useBoxes({
     counts: oneBox,
     declared: response,
     patternMask: undefined,
@@ -150,17 +153,35 @@ export const MathEntry = (props: MathEntryProps) => {
   });
   const place = useRef<HTMLSpanElement>(null);
   const field = useRef<MathfieldElement | null>(null);
+  const taken = useRef("");
 
   /**
-   * Write the field's LaTeX to the response, through the boxes as they are when it changes.
+   * Write the field's LaTeX to the response, through the boxes as they are when it changes, or put
+   * the field back to the last text it took where the box does not take it.
    *
    * @param latex The field's value.
    */
   const typed = useEffectEvent((latex: string) => {
     const made = field.current;
 
-    if (!write(0, latex) && made !== null) {
-      made.value = box.text;
+    if (write(0, latex)) {
+      taken.current = latex;
+    } else if (made !== null) {
+      made.value = taken.current;
+    }
+  });
+
+  /**
+   * Show a restore's text in the field, once it stands in the page.
+   *
+   * @param text The text the host restored.
+   */
+  const restore = useEffectEvent((text: string) => {
+    const made = field.current;
+
+    if (made !== null) {
+      made.value = text;
+      taken.current = text;
     }
   });
 
@@ -186,9 +207,11 @@ export const MathEntry = (props: MathEntryProps) => {
     }
 
     const gone = new AbortController();
+    const opening = hooks();
 
-    void makeField(at, gone.signal, hooks(), (made) => {
+    void makeField(at, gone.signal, opening, (made) => {
       field.current = made;
+      taken.current = opening.opened;
     });
 
     return () => {
@@ -198,12 +221,8 @@ export const MathEntry = (props: MathEntryProps) => {
   }, []);
 
   useEffect(() => {
-    const made = field.current;
-
-    if (made !== null && made.value !== box.text) {
-      made.value = box.text;
-    }
-  }, [box.text]);
+    restore(restored.text);
+  }, [restored]);
 
   return (
     <span {...root} data-slot="plate-text-entry">

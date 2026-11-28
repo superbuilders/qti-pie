@@ -41,12 +41,19 @@ type OnChange = (next: Held, written: readonly string[]) => void;
 type Typer = (key: Key) => void;
 
 /**
- * What the context carries: the host's state and its setter, and the typers of the boxes mounted,
- * by response, which a keypad types through, plate's own or the host's ({@link useTyping}).
+ * What the context carries: the host's state and its setter, the state the host last restored, and
+ * the typers of the boxes mounted, by response, which a keypad types through, plate's own or the
+ * host's ({@link useTyping}).
  */
 interface ResponsesValue {
   readonly held: Held;
   readonly onChange: OnChange;
+  /**
+   * The state the host last gave that no island wrote: the state it started from, or the one it
+   * replaced the islands' with, a save restored or another origin's. It is another object exactly
+   * when the host has replaced the state since.
+   */
+  readonly restored: Held;
   readonly typers: Map<string, Typer>;
 }
 
@@ -59,6 +66,13 @@ const ResponsesContext = createContext<ResponsesValue | undefined>(undefined);
  * Hold an item's responses for its islands. The host owns the state, and keeps the contract of
  * `#plate/held.ts`: it starts from `heldOf` of the server's start, saves `savedOf`, and answers
  * only what `answerOf` gives, with the End Attempt `endedOf` reads from its form's entries.
+ *
+ * The state's origin is told by the object, never by what it holds: a state an island wrote, which
+ * `onChange` handed the host, is the islands' own, whenever the host gives it back, and any other
+ * the host gives is a restore, which replaces what every island shows. A host hands back the very
+ * state `onChange` gave it, and gives another only to replace the islands' state: so a host whose
+ * state lags the islands', giving back a change after the child has typed past it, never writes an
+ * older text over a newer one.
  *
  * @param props.value The state the item holds now.
  * @param props.onChange Called with the state after a child's change, and the responses that change
@@ -76,7 +90,27 @@ export const Responses = ({
   children: ReactNode;
 }>) => {
   const [typers] = useState(() => new Map<string, Typer>());
-  const responses = useMemo(() => ({ held: value, onChange, typers }), [value, onChange, typers]);
+  const [written] = useState(() => new WeakSet<Held>());
+  const [restoredBefore, setRestored] = useState(value);
+  let restored = restoredBefore;
+
+  if (value !== restoredBefore && !written.has(value)) {
+    restored = value;
+    setRestored(value);
+  }
+
+  const responses = useMemo(
+    () => ({
+      held: value,
+      onChange: (next: Held, names: readonly string[]) => {
+        written.add(next);
+        onChange(next, names);
+      },
+      restored,
+      typers,
+    }),
+    [value, onChange, restored, typers, written],
+  );
 
   return <ResponsesContext value={responses}>{children}</ResponsesContext>;
 };
@@ -363,28 +397,49 @@ export interface TypedResponse {
 }
 
 /**
+ * Give what a state holds of a typed response: its boxes, none before the first keystroke, and its
+ * value.
+ *
+ * @param held The state.
+ * @param identifier The response's identifier.
+ * @returns What the response holds.
+ * @throws {ResponseUnheld} When the state holds no value of the response.
+ */
+const typedIn = (held: Held, identifier: string): TypedResponse => ({
+  typed: Object.hasOwn(held.typed, identifier) ? held.typed[identifier] : undefined,
+  value: heldValue(held, identifier),
+});
+
+/**
  * Read and write a typed response, a Text Entry's or an Extended Text's: its boxes' texts as the
  * child typed them and the value read from them, written together, so the state holds what each box
  * shows and the value it posts. Its `type` registers the box's typer under the response for
  * {@link useTyping}, a host keypad's keys typing as the box's own keyboard does.
  *
+ * It also gives the response as the host last restored it, from the state it started from or the
+ * one it replaced the islands' with ({@link Responses}): another object at each restore, and the
+ * same one across every change an island writes, so a box that owns its text takes a restore, and
+ * nothing else, from outside.
+ *
  * @param declared The response's declaration.
  * @param typer How the island types a key into its box, none for an Extended Text, whose boxes no
  *   host keypad types into.
- * @returns What the response holds, and a setter of its boxes and the value read from them.
+ * @returns What the response holds, a setter of its boxes and the value read from them, and what it
+ *   held as the host last restored it.
  * @throws {ResponsesMissing} Outside a `<Responses>`.
  * @throws {ResponseUnheld} When the state holds no value of the response.
  */
 export const useTypedResponse = (
   declared: Declared | RecordDeclared,
   typer: Typer | undefined,
-): readonly [held: TypedResponse, set: (typed: Typed, value: ResponseValue) => void] => {
-  const { held, onChange, typers } = useResponses();
-  const value = heldValue(held, declared.identifier);
-  const typed = Object.hasOwn(held.typed, declared.identifier)
-    ? held.typed[declared.identifier]
-    : undefined;
+): readonly [
+  held: TypedResponse,
+  set: (typed: Typed, value: ResponseValue) => void,
+  restored: TypedResponse,
+] => {
+  const { held, onChange, restored, typers } = useResponses();
   const { identifier } = declared;
+  const { typed, value } = typedIn(held, identifier);
 
   useEffect((): (() => void) | undefined => {
     if (typer === undefined) {
@@ -404,7 +459,11 @@ export const useTypedResponse = (
     onChange(writtenInto(held, { [identifier]: read }, { [identifier]: next }), [identifier]);
   };
 
-  return [useMemo(() => ({ typed, value }), [typed, value]), set];
+  return [
+    useMemo(() => ({ typed, value }), [typed, value]),
+    set,
+    useMemo(() => typedIn(restored, identifier), [restored, identifier]),
+  ];
 };
 
 /**
