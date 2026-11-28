@@ -139,7 +139,10 @@ const camel = (snake: string): string =>
 
 /**
  * Text fields that hold a closed vocabulary's token, by heading and field: their field is the
- * roster's refined text.
+ * roster's refined text. A text single's value is `someText`: s_text refuses the empty text, which
+ * QTI reads as NULL (info, isNull), so every heading that carries one states it non-empty, as the
+ * ledger's leaves do. So is a file's name: every file the machine holds is a stored row's, and a
+ * stored file is named (FileName).
  */
 const tokens = new Map([
   ["base", "BaseType"],
@@ -225,8 +228,6 @@ const tokens = new Map([
   ["admission_count.name", "AdmissionCountName"],
   ["admission_number.name", "AdmissionNumberName"],
   ["admission_hidden.response", "QtiIdentifier"],
-  // A text single's value: s_text refuses the empty text, which QTI reads as NULL (info, isNull), so every heading
-  // that carries one states it non-empty, as the ledger's leaves do.
   ["out_text.value", "someText"],
   ["out_field_text.value", "someText"],
   ["in_text.value", "someText"],
@@ -236,7 +237,6 @@ const tokens = new Map([
   ["doc_text.value", "someText"],
   ["doc_field_text.value", "someText"],
   ["doc_value_text.value", "someText"],
-  // A file's name: every file the machine holds is a stored row's, and a stored file is named (FileName).
   ["doc_file.name", "someText"],
   ["doc_field_file.name", "someText"],
   ["mark_file.name", "someText"],
@@ -268,7 +268,10 @@ interface AdmissionRosters {
 
 /**
  * Admission's rosters, read from admission_one's CTEs: `codes` holds its two tiers' lists, tier
- * (a)'s then tier (b)'s, and each of `reasons` writes its code.
+ * (a)'s then tier (b)'s, and each of `reasons` writes its code. Every reason names a code of the
+ * roster and every code is some reason's: a code no list holds would meet no row of `codes` and its
+ * reason would vanish, so the generator refuses it. Each form's names are read by the heading its
+ * array casts to, never by position (KEYORDER orders admission_one's result).
  *
  * @param admissionSql Admission.sql's text.
  * @returns The rosters.
@@ -298,8 +301,6 @@ const admissionRosters = (admissionSql: string): AdmissionRosters => {
       (m) => m.groups?.["code"] ?? "",
     ),
   );
-  // Every reason names a code of the roster and every code is some reason's: a code no list holds would meet no row
-  // of `codes` and its reason would vanish, so the generator refuses it.
   if (
     reasonCodes.size !== admissionCodes.length ||
     admissionCodes.some((c) => !reasonCodes.has(c))
@@ -309,8 +310,6 @@ const admissionRosters = (admissionSql: string): AdmissionRosters => {
     );
   }
 
-  // Each form's names, by the heading its array casts to, never by position (KEYORDER orders admission_one's
-  // result).
   const formNames = new Map(
     [
       ...oneBody.matchAll(
@@ -386,7 +385,8 @@ const closedFields = new Map([
  * code point order of their names, whatever order a source writes them in, so every positional use
  * in a body (a ROW, a select list, $n) reads them in that order. The SQL states them so, and the
  * module emits them so, which is also sort-keys' order; SQL in any other order is refused, since
- * its bodies would read another order than grizzle installs.
+ * its bodies would read another order than grizzle installs. Equal code points take equal code
+ * units, so one index walks both names.
  *
  * @param a A name.
  * @param b Another.
@@ -401,7 +401,6 @@ const codePointOrder = (a: string, b: string): number => {
       return x - y;
     }
 
-    // Equal code points take equal code units, so one index walks both names.
     i += x > 0xff_ff ? 2 : 1;
   }
 
@@ -619,7 +618,9 @@ const spelling = {
 };
 
 /**
- * A scalar SQL type's grizzle field.
+ * A scalar SQL type's grizzle field. Every bytes value the machine takes or gives is a SHA-256
+ * output, 32 raw bytes: a file's content digest and a processing seed (machine-leaves.sql's
+ * header).
  *
  * @param t The SQL type.
  * @returns Its field's spelling.
@@ -632,8 +633,6 @@ const scalar = (t: string): string => {
   const named = new Map([
     ["bigint", "pg.bigint"],
     ["boolean", "pg.boolean"],
-    // Every bytes value the machine takes or gives is a SHA-256 output, 32 raw bytes: a file's content digest and a
-    // processing seed (machine-leaves.sql's header).
     ["bytea", "sha256"],
     ["float8", 'pg["double precision"]'],
     ["int", "pg.integer"],
@@ -735,7 +734,9 @@ const paramTokens = new Map([
 const naturalParams = new Set(["copies.count", "response_label.attempts"]);
 
 /**
- * A declared function's argument's or result's grizzle spelling.
+ * A declared function's argument's or result's grizzle spelling. A declared function returns rows
+ * as a set (SETOF): rows in order, an array of a heading, are one row's field, so a function
+ * returning an array of rows is refused.
  *
  * @param sql The SQL type.
  * @param at The function and argument (`f.arg`), or the function alone for its result.
@@ -760,7 +761,6 @@ const sigType = (sql: string, at: string): string => {
     return token;
   }
 
-  // A declared function returns rows as a set (SETOF): rows in order, an array of a heading, are one row's field.
   if (!at.includes(".") && /^p3\.\w+\[\]$/u.test(t)) {
     throw new Error(
       `p3.${at} returns an array of rows, which grizzle installs as a set (SETOF): return one row whose field holds them`,
@@ -913,7 +913,10 @@ interface MachineModules {
 }
 
 /**
- * The machine's module, from the SQL of machine/ as it is now.
+ * The machine's module, from the SQL of machine/ as it is now. Each declared function's descriptor
+ * writes its keys in sorted order, which carries no meaning, and its args in code point order, the
+ * order grizzle installs them in (KEYORDER), which every body's call names (named notation) rather
+ * than counts.
  *
  * @returns The module and the bodies it must read back.
  */
@@ -1136,8 +1139,6 @@ const AdmissionNumberName = str.regex("^(${admissionNumbers.join("|")})$")`,
       .toSorted((a, b) => codePointOrder(a.name, b.name))
       .map((a) => `${a.name}: ${sigType(a.type, `${f.name}.${a.name}`)}`)
       .join(", ");
-    // The descriptor's keys in sorted order, which carries no meaning; the args' in code point order, the order grizzle
-    // installs them in (KEYORDER), which every body's call names (named notation) rather than counts.
     lines.push(
       ``,
       `export const ${camel(f.name)} = fn("${camel(f.name)}", {

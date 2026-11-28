@@ -5941,8 +5941,6 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
         };
       });
 
-    // The linear mixed test: the first member by place, refusals across the sections' runs, then
-    // its order walked.
     const mixed = drawnOrderOf(run.first, mixedMembers);
     const mixedAt = (i: number) => Option.getOrThrow(Arr.get(mixed, i));
     const linear = yield* started(SHUFFLED_MIXED_TEST, run.first, `${child}c`);
@@ -6010,7 +6008,6 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
     );
     note("a mixed sitting walks its members, then each section in rank order");
 
-    // The nonlinear mixed test: placed in its order, and free to move either way.
     const free = drawnOrderOf(run.second, mixedMembers);
     const nonlinear = yield* started(SHUFFLED_FREE_TEST, run.second, `${child}d`);
     assert.deepStrictEqual<unknown>(nonlinear.presented, [SHORT], `${run.second}: the free start`);
@@ -6028,7 +6025,6 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
     }
     note("a nonlinear sitting is placed in its order and moves freely");
 
-    // The loose test: whitespace and a comment in its ordering, its refs fixed false, delivered.
     const loose = drawnOrderOf(run.first, looseMembers);
     const looseSitting = yield* started(SHUFFLED_LOOSE_TEST, run.first, `${child}e`);
     assert.deepStrictEqual<unknown>(
@@ -6038,13 +6034,12 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
     );
     note("an ordering of whitespace and a comment, over refs fixed false, is delivered");
 
-    // The individual test, FastMath's shape: its start and its places.
     const individual = shuffledOrderOf(run.second);
     const alone = yield* started(SHUFFLED_INDIVIDUAL_TEST, run.second, `${child}f`);
     assert.deepStrictEqual<unknown>(
       [alone.presented, alone.places],
       [individual.slice(0, 1).map(({ path }) => path), individual.map(({ path }) => path)],
-      `${run.second}: the individual sitting starts at its least-ranked member and places its order`,
+      `${run.second}: the individual sitting, FastMath's shape, starts at its least-ranked member and places its order`,
     );
     note("an individual part's sitting starts at its least-ranked member");
   });

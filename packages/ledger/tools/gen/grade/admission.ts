@@ -85,7 +85,8 @@ const matchObject = (rule: string, source: string) => {
 
 /**
  * A snapshot rule of gradeArgumentsOf, read from the call's posted parameter list instead of the
- * stored attempt.
+ * stored attempt. A float's or a duration's multiple names each distinct value by its bits beside
+ * it (the snapshot write's heading, values.ts); the run reads the value alone.
  *
  * @param source The rule's text.
  * @returns The posted list's name and the rule over it.
@@ -101,8 +102,6 @@ const posted = (source: string): readonly [string, string] => {
   const name = cardinality.toLowerCase() + base;
   const { keys, match } = matchObject(source, `fields.${rel}`);
   const fields = keys.filter((key) => !KEYS.has(key.split(":")[0] ?? ""));
-  // A float's or a duration's multiple names each distinct value by its bits beside it (the
-  // snapshot write's heading, values.ts); the run reads the value alone.
   const head = [
     ...fields,
     ...(cardinality === "Multiple" && (base === "Float" || base === "Duration") ? ["bits"] : []),
