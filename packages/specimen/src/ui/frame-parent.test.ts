@@ -29,12 +29,23 @@
  * boot's pin of the root's `overscroll-behavior-x` (without it, Chrome chains the pan out of the
  * frame and scrolls the host page by the swipe).
  *
+ * The frame relays the child's input as `touched`: on a page running plate's presence beacon on a
+ * clock the test moves, clicks inside the frame alone keep the beacon posting past its five-minute
+ * idle limit, and it stops five minutes after the last; where the page drops the frame's `touched`,
+ * the beacon stops at the idle limit, since the page's window hears no input inside the frame.
+ *
  * @module
  */
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { Digest } from "effect/crypto";
 import type { Browser, Page } from "playwright-core";
+import {
+  presenceBeaconPeriodMillis,
+  presenceIdleMillis,
+  presenceInputEvents,
+  runPresenceBeacon,
+} from "@qti-pie/plate/ui/client";
 import { chromeFor } from "#specimen/ui/chrome.ts";
 import { laterMembers, reachedMembers } from "@qti-pie/plate/test/browser-floor";
 import { frameDigest, framePage, landHeight } from "@qti-pie/plate/ui/pci-frame";
@@ -104,6 +115,61 @@ window.openFrame = (hash) => {
   document.body.append(frame);
 };
 </script></body></html>`;
+
+/**
+ * The test's page for the presence beacon: the island, as {@link host} is, with plate's beacon
+ * (`runPresenceBeacon`) running on a clock the test moves, `virtual`, its ticks run when the test
+ * says (`tick`), and each post recorded at the clock's time; each `touched` the frame posts is
+ * handed to the beacon's `touch` where `relay` holds. The frame covers the page, so every input the
+ * test makes lands in the frame's document, none in the page's.
+ */
+const beaconHost = `<!doctype html><html><body style="margin:0"><script>
+window.posts = [];
+window.beaconPosts = [];
+window.virtual = 0;
+const ticks = [];
+window.tick = (by) => { window.virtual += by; for (const each of ticks) each(); };
+window.send = (message) => document.querySelector("iframe").contentWindow.postMessage(message, "*");
+const presenceInputEvents = ${JSON.stringify(presenceInputEvents)};
+const presenceIdleMillis = ${String(presenceIdleMillis)};
+const presenceBeaconPeriodMillis = ${String(presenceBeaconPeriodMillis)};
+const runPresenceBeacon = ${String(runPresenceBeacon)};
+const beacon = runPresenceBeacon(() => { window.beaconPosts.push(window.virtual); }, {
+  document,
+  now: () => window.virtual,
+  window: { addEventListener: (...given) => window.addEventListener(...given), clearInterval: () => {}, setInterval: (each) => ticks.push(each) },
+});
+addEventListener("message", (event) => {
+  const frame = document.querySelector("iframe");
+  if (frame === null || event.source !== frame.contentWindow) return;
+  window.posts.push(event.data);
+  if (event.data.kind === "booted") window.send(window.life);
+  if (event.data.kind === "touched" && window.relay) beacon.touch();
+});
+window.openFrame = (hash) => {
+  const frame = document.createElement("iframe");
+  frame.setAttribute("style", "border:0;position:fixed;left:0;top:0;width:100vw;height:100vh");
+  frame.src = "/frame.html" + hash;
+  document.body.append(frame);
+};
+</script></body></html>`;
+
+/**
+ * A PCI that fills its frame with one plain block, where the test's clicks land.
+ */
+const filling = `
+define(["qtiCustomInteractionContext"], function (context) {
+  context.register({
+    getInstance: function (dom, configuration) {
+      var instance = { getResponse: function () { return null; }, getState: function () { return ""; } };
+      dom.innerHTML = '<div data-part="pad" style="height:500px"></div>';
+      configuration.onready(instance, "");
+      return instance;
+    },
+    typeIdentifier: "urn:qti-pie:test:filling",
+  });
+});
+`;
 
 /**
  * A module of the whole life: named modules that resolve as AMD has them, and an anonymous entry
@@ -470,6 +536,18 @@ declare global {
      * Post the frame a message, as the island.
      */
     send: (message: IslandMessage) => void;
+    /**
+     * The beacon's posts on the beacon page, by its clock's time.
+     */
+    readonly beaconPosts?: readonly number[];
+    /**
+     * Whether the beacon page hands each `touched` to the beacon.
+     */
+    relay?: boolean;
+    /**
+     * Move the beacon page's clock on and run the beacon's tick.
+     */
+    readonly tick?: (by: number) => void;
     /**
      * The fixture PCI's `ondone`, which its instance keeps.
      */
@@ -907,6 +985,127 @@ const lived = (browser: Browser, page: FramePage, life: Life) =>
     }),
   );
 
+/**
+ * How far the test moves the beacon's clock at each step, and how many steps the child works in
+ * the frame and then rests: seven minutes of work, beyond the idle limit, then six of rest.
+ */
+const presenceSteps = { by: 60_000, rest: 6, work: 7 } as const;
+
+/**
+ * Host the filling PCI on {@link beaconHost} and live the child's presence: in each working step a
+ * click inside the frame, then, once the frame has posted `touched` for it, the clock one step on
+ * and the beacon's tick; then the resting steps with no input. Give the clock's time at each post
+ * of the beacon.
+ *
+ * @param html The frame page's HTML.
+ * @param headers The frame page's response headers.
+ * @param relay Whether the page hands each `touched` to the beacon.
+ * @returns The beacon's posts, by the clock's time.
+ */
+const presentIn = (html: string, headers: Readonly<Record<string, string>>, relay: boolean) =>
+  Effect.scoped(
+    Effect.gen(function* present() {
+      const browser = yield* Effect.orDie(chrome.browser);
+      const context = yield* Effect.orDie(
+        chrome.context(browser, { viewport: { height: 600, width: 800 } }),
+      );
+
+      yield* Effect.promise(() =>
+        context.route(`${origin}/**`, async (route) => {
+          const { pathname } = new URL(route.request().url());
+
+          if (pathname === "/") {
+            await route.fulfill({ body: beaconHost, contentType: "text/html" });
+          } else if (pathname === "/frame.html") {
+            await route.fulfill({ body: html, headers: { ...headers } });
+          } else if (pathname === "/modules/a.js") {
+            await route.fulfill({
+              body: filling,
+              contentType: "text/javascript",
+              headers: { "access-control-allow-origin": "*" },
+            });
+          } else {
+            await route.fulfill({ body: "", status: 404 });
+          }
+        }),
+      );
+
+      const tab = yield* Effect.orDie(chrome.page(context));
+      const life: Life = {
+        entry: "a",
+        hash: `#${nonce}`,
+        live: settled,
+        modules: {},
+        name: "filling",
+        routes: [routeOf("a")],
+      };
+
+      yield* Effect.promise(async () => {
+        await tab.goto(`${origin}/`);
+        await tab.evaluate(
+          ({ hash, load, relayed }) => {
+            window.relay = relayed;
+            window.life = load;
+            window.openFrame(hash);
+          },
+          { hash: life.hash, load: loadOf(life), relayed: relay },
+        );
+        await posted(tab, ["registered"]);
+        await tab.evaluate(
+          (message) => {
+            window.send(message);
+          },
+          {
+            configuration: {
+              boundTo: {},
+              contextVariables: {},
+              properties: {},
+              responseIdentifier: "RESPONSE",
+              status: "interacting",
+              templateVariables: {},
+            },
+            kind: "instantiate",
+            nonce,
+            state: "",
+            typeIdentifier: "urn:qti-pie:test:filling",
+          },
+        );
+        await posted(tab, ["ready"]);
+      });
+
+      const pad = tab.locator("iframe").contentFrame().locator('[data-part="pad"]');
+      const step = (touches: number) =>
+        Effect.promise(async () => {
+          await tab.waitForTimeout(presenceBeaconPeriodMillis + 100);
+          await pad.click();
+          await tab.waitForFunction(
+            (count) => window.posts.filter(({ kind }) => kind === "touched").length >= count,
+            touches,
+            { timeout: 0 },
+          );
+          await tab.evaluate((by) => {
+            window.tick?.(by);
+          }, presenceSteps.by);
+        });
+      const rest = Effect.promise(() =>
+        tab.evaluate((by) => {
+          window.tick?.(by);
+        }, presenceSteps.by),
+      );
+
+      yield* Effect.forEach(
+        Array.from({ length: presenceSteps.work }, (_unused, index) => index + 1),
+        step,
+        { discard: true },
+      );
+      yield* Effect.forEach(Array.from({ length: presenceSteps.rest }), () => rest, {
+        discard: true,
+      });
+
+      return yield* Effect.promise(() => tab.evaluate(() => window.beaconPosts));
+    }),
+  );
+
 describe("plate's PCI frame page in Chrome", () => {
   it.live(
     "reads its window's `parent` once over every way the frame lives, and not at all with no nonce",
@@ -1137,5 +1336,34 @@ describe("plate's PCI frame page in Chrome", () => {
           );
         }),
       ),
+  );
+
+  it.live(
+    "keeps plate's presence beacon posting past the idle limit while the child's input lands only inside the PCI's frame, and lets it stop once that input stops",
+    () =>
+      Effect.gen(function* alive() {
+        const page = yield* Effect.promise(() =>
+          Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto))),
+        );
+        const relayed = yield* presentIn(page.html, page.headers, true);
+        const dropped = yield* presentIn(page.html, page.headers, false);
+        const every = (until: number): readonly number[] =>
+          Array.from(
+            { length: until / presenceSteps.by + 1 },
+            (_unused, at) => at * presenceSteps.by,
+          );
+        const lastTouch = (presenceSteps.work - 1) * presenceSteps.by;
+
+        assert.deepStrictEqual(
+          relayed,
+          every(lastTouch + presenceIdleMillis - presenceSteps.by),
+          "with the frame's touched handed to the beacon, it posts at each step through seven minutes of input inside the frame, past the five-minute idle limit, and stops five minutes after the last",
+        );
+        assert.deepStrictEqual(
+          dropped,
+          every(presenceIdleMillis - presenceSteps.by),
+          "without the relay the page's window hears none of the input inside the frame, and the beacon stops at the idle limit",
+        );
+      }),
   );
 });
