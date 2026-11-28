@@ -52,9 +52,9 @@ export type { AssociableChoice } from "#plate/ui/placement/associable.ts";
 
 export type { PlacementLabels } from "#plate/ui/placement/labels.ts";
 
-export { PciFailures } from "#plate/ui/portable-custom/failures.tsx";
+export { PciFailures, pciFailureText } from "#plate/ui/portable-custom/failures.tsx";
 
-export type { PciFailure } from "#plate/ui/portable-custom/failures.tsx";
+export type { PciFailure, PciFailureCause } from "#plate/ui/portable-custom/failures.tsx";
 
 export {
   presenceBeaconPeriodMillis,

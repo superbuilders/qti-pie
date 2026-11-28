@@ -635,7 +635,7 @@ const started = Effect.fnUntraced(function* started(page: RingPage, item: MarkIt
   const ready = yield* Effect.orDie(page.start(item, start));
   const messages = yield* Effect.orDie(page.messages);
 
-  assert.strictEqual(ready.kind, "ready", `the PCI runs: ${ready.reason ?? ""}`);
+  assert.strictEqual(ready.kind, "ready", `the PCI runs: ${JSON.stringify(ready.failure)}`);
   assert.deepStrictEqual(
     messages.find((message) => message.kind === "registered")?.typeIdentifiers,
     [item.typeIdentifier],
@@ -1397,7 +1397,11 @@ layer(RingLayer, { timeout: Duration.millis(ruleHang) })("the mark-objects PCI",
             { elements: ["img"], pictures: 1, text: "" },
             `${golden.id}'s frame shows its one picture alone while its module loads`,
           );
-          assert.strictEqual(settled.kind, "ready", `the PCI runs: ${settled.reason ?? ""}`);
+          assert.strictEqual(
+            settled.kind,
+            "ready",
+            `the PCI runs: ${JSON.stringify(settled.failure)}`,
+          );
           holdsScreen(golden, yield* Effect.orDie(page.drawn));
         }),
       ruleHang,
@@ -1545,7 +1549,7 @@ layer(RingLayer, { timeout: Duration.millis(ruleHang) })("the mark-objects PCI",
                   assert.strictEqual(
                     outcome.kind,
                     "ready",
-                    `an item breaking no rule runs: ${outcome.reason ?? ""}`,
+                    `an item breaking no rule runs: ${JSON.stringify(outcome.failure)}`,
                   );
                 } else {
                   const thrown = yield* Effect.orDie(page.thrown);

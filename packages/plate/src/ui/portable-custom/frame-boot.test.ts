@@ -30,7 +30,7 @@ import { Session } from "node:inspector/promises";
 import { setImmediate } from "node:timers/promises";
 import { createContext, runInContext } from "node:vm";
 import { regex } from "arkregex";
-import { Brand, Effect, Predicate } from "effect";
+import { Brand, Effect, Predicate, Result } from "effect";
 import { Digest } from "effect/crypto";
 import { parseSync, Visitor } from "oxc-parser/src-js";
 import type {
@@ -43,7 +43,7 @@ import type {
   ParamPattern,
 } from "oxc-parser/src-js";
 import { afterEach, assert, beforeEach, describe, it, vi } from "vitest";
-import type { FrameToPage, PciFrameRoute } from "#plate/pci/frame-protocol.ts";
+import type { FrameFailure, FrameToPage, PciFrameRoute } from "#plate/pci/frame-protocol.ts";
 import { bootFrame } from "#plate/ui/portable-custom/frame-boot.ts";
 import { framePage } from "#plate/ui/portable-custom/frame-page.ts";
 import {
@@ -96,6 +96,22 @@ interface Island {
 }
 
 /**
+ * An uncaught error as the frame's window's `error` listener is handed it: its message, and the
+ * file, line and column it was thrown at, unmasked.
+ */
+interface ThrownEvent {
+  readonly colno: number;
+  readonly filename: string;
+  readonly lineno: number;
+  readonly message: string;
+}
+
+/**
+ * The file every uncaught error a case throws is thrown in.
+ */
+const thrower = "https://frame.example/modules/thrower.js";
+
+/**
  * An element of the test's document: the listeners the frame adds to it, by type, and the
  * elements appended to it; every other member the frame writes or calls does nothing.
  */
@@ -133,7 +149,7 @@ interface LoaderFrame {
   readonly document: ScriptedDocument<LoaderElement>;
   readonly head: LoaderElement;
   readonly island: Island;
-  readonly thrown: (message: string) => void;
+  readonly thrown: (message: string, file: string) => void;
   readonly window: LoaderWindow;
 }
 
@@ -188,10 +204,7 @@ const routedFrame = (routes: readonly PciFrameRoute[], entry: string | null): Lo
     },
     posted,
   };
-  const listeners = new Map<
-    string,
-    (event: IslandMessage | { readonly message: string }) => void
-  >();
+  const listeners = new Map<string, (event: IslandMessage | ThrownEvent) => void>();
   const head = elementOf();
   const frameWindow: LoaderWindow = {};
   const frameDocument: ScriptedDocument<LoaderElement> = { currentScript: null };
@@ -200,10 +213,7 @@ const routedFrame = (routes: readonly PciFrameRoute[], entry: string | null): Lo
   vi.stubGlobal(
     "window",
     Object.assign(frameWindow, {
-      addEventListener: (
-        type: string,
-        listener: (event: IslandMessage | { readonly message: string }) => void,
-      ) => {
+      addEventListener: (type: string, listener: (event: IslandMessage | ThrownEvent) => void) => {
         listeners.set(type, listener);
       },
       parent: island,
@@ -250,8 +260,8 @@ const routedFrame = (routes: readonly PciFrameRoute[], entry: string | null): Lo
     document: frameDocument,
     head,
     island,
-    thrown: (message) => {
-      listeners.get("error")?.({ message });
+    thrown: (message, file) => {
+      listeners.get("error")?.({ colno: 7, filename: file, lineno: 3, message });
     },
     window: frameWindow,
   };
@@ -366,13 +376,13 @@ const failedIn = (frame: LoaderFrame): boolean =>
   frame.island.posted.some(({ kind }) => kind === "failed");
 
 /**
- * The reason of each failure the frame has told the island, in order.
+ * The closed cause of each failure the frame has told the island, in order.
  *
  * @param frame The frame.
- * @returns The reasons.
+ * @returns The causes.
  */
-const failuresIn = (frame: LoaderFrame): readonly string[] =>
-  frame.island.posted.flatMap((message) => (message.kind === "failed" ? [message.reason] : []));
+const failuresIn = (frame: LoaderFrame): readonly FrameFailure[] =>
+  frame.island.posted.flatMap((message) => (message.kind === "failed" ? [message.failure] : []));
 
 /**
  * Whether the frame has told the island its modules registered, so the route loaded.
@@ -411,8 +421,7 @@ const twoRoutes: readonly PciFrameRoute[] = [
  * What the frame tells the island of an anonymous `define` that no module script of the frame's
  * runs.
  */
-const unnamedDefine =
-  "An anonymous define() ran outside every module script this frame loaded, in a later task or in a script the PCI added itself, so it names no module and was refused. Define a module while its own script runs, and list each script that defines one anonymously among the PCI's modules.";
+const unnamedDefine: FrameFailure = { cause: "anonymous-define" };
 
 /**
  * Boot a frame with RED i4's two routes and let route `a`'s primary run out its wait, its fallback
@@ -514,7 +523,7 @@ describe("a PCI frame's wait for a module script", () => {
     await vi.advanceTimersByTimeAsync(longestTimerMs + 1);
     assert.deepStrictEqual(
       failuresIn(frame),
-      [`The module script at ${primary} defined no module "a".`, unnamedDefine],
+      [{ cause: "undefined-module", module: "a", url: primary }, unnamedDefine],
       "refused at its script's load, and the define that came after, which no script runs, refused by name",
     );
     assert.isFalse(registeredIn(frame), "the define that came after registers nothing");
@@ -575,9 +584,14 @@ describe("a PCI frame's wait for a module script", () => {
     assert.deepStrictEqual(
       failuresIn(frame),
       [
-        `The module script at ${primary} did not load within 1 seconds. The module script at ${fallbackAt} did not load.`,
+        {
+          cause: "load",
+          module: "a",
+          primary: { cause: "timeout", module: "a", url: primary, waitSeconds: 1 },
+          url: fallbackAt,
+        },
       ],
-      "one failure, the primary's reason first",
+      "one failure, the fallback's cause with the primary's beside it",
     );
   });
 
@@ -608,7 +622,7 @@ describe("a PCI frame's wait for a module script", () => {
     await vi.advanceTimersByTimeAsync(0);
     assert.deepStrictEqual(
       failuresIn(frame),
-      [`The module script at ${secondAt} defined no module "b".`],
+      [{ cause: "undefined-module", module: "b", url: secondAt }],
       "`b`'s own script defined nothing, so `b` fails by name: the late primary's module is `a`'s, set aside as its wait ran out, and never stands under `b`",
     );
     assert.isFalse(registeredIn(frame), "nothing registered");
@@ -634,7 +648,7 @@ describe("a PCI frame's wait for a module script", () => {
     const frame = await lateAfterFallback();
 
     runAs(frame, 0, () => {
-      frame.thrown("thrown by the late primary");
+      frame.thrown("thrown by the late primary", thrower);
     });
     arriveRegistering(frame, 2, "urn:qti-pie:test:b");
     await vi.advanceTimersByTimeAsync(0);
@@ -649,7 +663,7 @@ describe("a PCI frame's wait for a module script", () => {
     });
 
     runAs(frame, 0, () => {
-      frame.thrown("thrown as it ran");
+      frame.thrown("thrown as it ran", thrower);
     });
     await vi.advanceTimersByTimeAsync(0);
     assert.deepStrictEqual(
@@ -663,6 +677,43 @@ describe("a PCI frame's wait for a module script", () => {
     assert.isFalse(failedIn(frame), "and never failed");
   });
 
+  it("names a location's throw by its message, file and line, and one the browser masked, with no file, as masked, never as a throw", async () => {
+    const frame = loadingFrame({
+      fallback: { location: fallbackAt, primaryWaitSeconds: 30 },
+      primary,
+    });
+
+    runAs(frame, 0, () => {
+      frame.thrown("thrown as it ran", thrower);
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    runAs(frame, 1, () => {
+      frame.thrown("Script error.", "");
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    frame.thrown("Script error.", "");
+    assert.deepStrictEqual(
+      failuresIn(frame),
+      [
+        {
+          cause: "masked",
+          module: "a",
+          primary: {
+            cause: "threw",
+            column: 7,
+            line: 3,
+            message: "thrown as it ran",
+            module: "a",
+            url: thrower,
+          },
+          url: fallbackAt,
+        },
+        { cause: "masked" },
+      ],
+      "the route fails as its fallback's masked error, the primary's throw beside it with its file, line and column; a masked error no script of the frame's runs is the frame's, masked, with no file to name",
+    );
+  });
+
   it("fails the frame, by name, for an anonymous define or an uncaught error that no script of the frame's runs, and leaves the route loading its own", async () => {
     const frame = loadingFrame({
       fallback: { location: fallbackAt, primaryWaitSeconds: 30 },
@@ -670,11 +721,14 @@ describe("a PCI frame's wait for a module script", () => {
     });
 
     frame.window.define?.(() => ({}));
-    frame.thrown("thrown in a timer");
+    frame.thrown("thrown in a timer", thrower);
     await vi.advanceTimersByTimeAsync(0);
     assert.deepStrictEqual(
       failuresIn(frame),
-      [unnamedDefine, "thrown in a timer"],
+      [
+        unnamedDefine,
+        { cause: "threw", column: 7, line: 3, message: "thrown in a timer", url: thrower },
+      ],
       "the define and the error are the frame's, each named",
     );
     assert.deepStrictEqual(
@@ -5106,9 +5160,12 @@ describe("content sized from its own viewport, which no height fits", () => {
  * `persisted`.
  */
 interface RunEvent {
+  readonly colno?: number;
   readonly composedPath?: () => readonly object[];
   readonly currentTarget?: object;
   readonly data?: object | number | undefined;
+  readonly filename?: string;
+  readonly lineno?: number;
   readonly message?: string;
   readonly persisted?: boolean;
   readonly reason?: Error | string;
@@ -5135,6 +5192,13 @@ interface RunElement {
   sheet: object | null;
   src: string;
   readonly tag: string;
+}
+
+/**
+ * An event the frame dispatches at a target of its own in a run, by its type.
+ */
+interface RunDispatched {
+  readonly type: string;
 }
 
 /**
@@ -5300,6 +5364,41 @@ const ran = (script: string, hash: string, styled: boolean): Run => {
   const sandbox = {
     CustomEvent: class {
       detail: unknown = undefined;
+    },
+    Event: class {
+      readonly type: string;
+
+      constructor(type: string) {
+        this.type = type;
+      }
+    },
+    EventTarget: class {
+      readonly listeners: ((event: RunDispatched) => void)[] = [];
+
+      addEventListener(_type: string, listener: (event: RunDispatched) => void): void {
+        this.listeners.push(listener);
+      }
+
+      dispatchEvent(event: RunDispatched): boolean {
+        for (const listener of this.listeners) {
+          Result.try(() => {
+            listener(event);
+          }).pipe(
+            Result.mapError((thrown) => {
+              dispatch(on, "error", {
+                colno: 1,
+                currentTarget: sandbox,
+                filename: "module.js",
+                lineno: 1,
+                message: `Uncaught ${String(thrown)}`,
+                target: sandbox,
+              });
+            }),
+          );
+        }
+
+        return true;
+      }
     },
     MutationObserver: class {
       readonly observed: Document[] = [];
@@ -6265,7 +6364,11 @@ const wholeLife = async (run: Run): Promise<void> => {
     }),
   );
 
-  dispatch(run.on, "error", atWindow(run, { message: "thrown" }));
+  dispatch(
+    run.on,
+    "error",
+    atWindow(run, { colno: 1, filename: thrower, lineno: 1, message: "thrown" }),
+  );
   dispatch(run.on, "unhandledrejection", atWindow(run, { reason: new Error("rejected") }));
   run.evaluate(
     'fire("unhandledrejection", { currentTarget: window, reason: new Error("rejected"), target: window });',
@@ -6371,23 +6474,54 @@ const missingEntry = async (run: Run): Promise<void> => {
 };
 
 /**
- * Drive a run in which a route's script throws as it runs, then, with no script running, one
- * throws with no message, an anonymous `define` names no module, and a promise is rejected, with
- * no error, before the PCI runs.
+ * Drive a run in which a route's primary throws an error the browser masks as it runs, and its
+ * fallback one unmasked; then, with no script running, one throws masked and one unmasked, an
+ * anonymous `define` names no module, and a promise is rejected, with no error, before the PCI
+ * runs.
  *
  * @param run The run.
  * @returns Once driven.
  */
 const thrownEarly = async (run: Run): Promise<void> => {
-  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  dispatch(run.on, "message", fromIsland(run, loadOf([fallingBackOf("a", 0)], "a")));
   run.ranAs(
-    'fire("error", { currentTarget: window, message: "thrown while loading", target: window });',
+    'fire("error", { colno: 0, currentTarget: window, filename: "", lineno: 0, message: "Script error.", target: window });',
     lastScript(run),
   );
   await setImmediate();
-  dispatch(run.on, "error", atWindow(run, { message: "" }));
+  run.ranAs(
+    'fire("error", { colno: 7, currentTarget: window, filename: "modules/fallback.js", lineno: 3, message: "thrown while loading", target: window });',
+    lastScript(run),
+  );
+  await setImmediate();
+  dispatch(
+    run.on,
+    "error",
+    atWindow(run, { colno: 0, filename: "", lineno: 0, message: "Script error." }),
+  );
+  dispatch(
+    run.on,
+    "error",
+    atWindow(run, { colno: 5, filename: thrower, lineno: 9, message: "thrown in a timer" }),
+  );
   run.evaluate("define(function () {});");
   dispatch(run.on, "unhandledrejection", atWindow(run, { reason: "no error" }));
+};
+
+/**
+ * Drive a run whose entry module's factory throws as the frame runs it, after its script loaded.
+ *
+ * @param run The run.
+ * @returns Once driven.
+ */
+const factoryThrew = async (run: Run): Promise<void> => {
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.ranAs(
+    'define(["b"], function () {}); define("b", function () { throw new Error("thrown in its factory"); });',
+    lastScript(run),
+  );
+  lastScript(run)?.fire("load", {});
+  await setImmediate();
 };
 
 /**
@@ -6515,6 +6649,7 @@ const lives: readonly {
   { drive: missingDependency, hash: `#${nonce}`, name: "a missing dependency", styled: true },
   { drive: missingEntry, hash: `#${nonce}`, name: "a missing entry", styled: true },
   { drive: thrownEarly, hash: `#${nonce}`, name: "errors before the PCI runs", styled: true },
+  { drive: factoryThrew, hash: `#${nonce}`, name: "a factory that throws", styled: true },
   { drive: noInteraction, hash: `#${nonce}`, name: "no interaction", styled: true },
   { drive: async () => {}, hash: `#${nonce}`, name: "a policy refusing the pins", styled: false },
   {
@@ -6598,15 +6733,15 @@ const inlineScript = regex("<script>(?<text>[\\s\\S]*)</script>", "u");
 const scriptOf = (html: string): string => inlineScript.exec(html)?.groups.text ?? "";
 
 /**
- * Write what a run posted, as the posts test lists it: a failure with its reason, a height with
- * its pixels, any other message by its kind.
+ * Write what a run posted, as the posts test lists it: a failure with its closed cause as JSON, a
+ * height with its pixels, any other message by its kind.
  *
  * @param message The message.
  * @returns Its text.
  */
 const postedAs = (message: FrameToPage): string => {
   if (message.kind === "failed") {
-    return `failed (${message.reason})`;
+    return `failed ${JSON.stringify(message.failure)}`;
   }
 
   return message.kind === "height" ? `height ${String(message.pixels)}` : message.kind;
@@ -6696,7 +6831,7 @@ describe("the frame's boot, run", () => {
     );
   });
 
-  it("posts what its whole life posts, each failure by name", async () => {
+  it("posts what its whole life posts, each failure by its closed cause", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
     const script = scriptOf(page.html);
     const posts = await Effect.runPromise(
@@ -6713,15 +6848,16 @@ describe("the frame's boot, run", () => {
 
     assert.deepStrictEqual(posts, [
       "no nonce: ",
-      'its whole life: booted, registered, failed (No registered factory serves the type identifier "urn:qti-pie:test:unregistered", or its getInstance returned no interaction.), ready, changed, changed, changed, changed, changed, done, height 216, height 240, height 258, height 343, height 360, height 375, height 400, height 500, height 520, height 520, height 520, height 530, height 600, height 610, height 900, height 888, height 5, height 7, height 1100, height 1300, height 1500, height 1540, height 1600, height 1610, height 2050, height 2125, height 2350, height 2238, height 3000, height 3100, height 3200, height 3700, height 4200, height 4534, height 4600, height 5000, height 5200, height 10598, height 6000, height 6100, height 6300, height 6299, height 6300, height 6299, height 6298, height 7200, height 8000, height 8100, height 8300, height 500, height 600, height 599, height 598, height 600, height 800, height 900, height 3000, height 3100, height 3200, height 3700, height 4200, height 4534, height 4600, height 4650, height 9000, height 9100, height 9300, height 9310, height 372, height 444, height 443, height 444, height 443, height 700, completed',
+      'its whole life: booted, registered, failed {"cause":"no-instance","typeIdentifier":"urn:qti-pie:test:unregistered"}, ready, changed, changed, changed, changed, changed, done, height 216, height 240, height 258, height 343, height 360, height 375, height 400, height 500, height 520, height 520, height 520, height 530, height 600, height 610, height 900, height 888, height 5, height 7, height 1100, height 1300, height 1500, height 1540, height 1600, height 1610, height 2050, height 2125, height 2350, height 2238, height 3000, height 3100, height 3200, height 3700, height 4200, height 4534, height 4600, height 5000, height 5200, height 10598, height 6000, height 6100, height 6300, height 6299, height 6300, height 6299, height 6298, height 7200, height 8000, height 8100, height 8300, height 500, height 600, height 599, height 598, height 600, height 800, height 900, height 3000, height 3100, height 3200, height 3700, height 4200, height 4534, height 4600, height 4650, height 9000, height 9100, height 9300, height 9310, height 372, height 444, height 443, height 444, height 443, height 700, completed',
       "a fallback: booted, registered, completed",
-      "a route exhausted: booted, failed (The module script at modules/a.js did not load.)",
-      'a wait run out: booted, failed (The module script at modules/a.js did not load within 5 seconds. The module script at modules/fallback.js defined no module "a".)',
-      'a missing dependency: booted, failed (The module "a" depends on "missing", which no route defines.)',
-      'a missing entry: booted, failed (The entry module "x" was not defined by any route.)',
-      "errors before the PCI runs: booted, failed (thrown while loading), failed (A script in the frame threw.), failed (An anonymous define() ran outside every module script this frame loaded, in a later task or in a script the PCI added itself, so it names no module and was refused. Define a module while its own script runs, and list each script that defines one anonymously among the PCI's modules.), failed (A promise in the frame was rejected.)",
-      'no interaction: booted, registered, failed (No registered factory serves the type identifier "urn:qti-pie:test:none", or its getInstance returned no interaction.)',
-      "a policy refusing the pins: failed (The frame page's content-security policy refused the boot's own stylesheet, the pins of the root's geometry, so no height the frame posts could be trusted: its style-src must allow 'unsafe-inline', with no nonce or hash in style-src (which would make it ignored), as PCIs' own inline styles need.)",
+      'a route exhausted: booted, failed {"cause":"load","module":"a","url":"modules/a.js"}',
+      'a wait run out: booted, failed {"cause":"undefined-module","module":"a","url":"modules/fallback.js","primary":{"cause":"timeout","module":"a","url":"modules/a.js","waitSeconds":5}}',
+      'a missing dependency: booted, failed {"cause":"dependency","from":"a","module":"missing"}',
+      'a missing entry: booted, failed {"cause":"undefined-entry","module":"x"}',
+      'errors before the PCI runs: booted, failed {"cause":"threw","column":7,"line":3,"message":"thrown while loading","url":"modules/fallback.js","module":"a","primary":{"cause":"masked","module":"a","url":"modules/a.js"}}, failed {"cause":"masked"}, failed {"cause":"threw","column":5,"line":9,"message":"thrown in a timer","url":"https://frame.example/modules/thrower.js"}, failed {"cause":"anonymous-define"}, failed {"cause":"rejected"}',
+      'a factory that throws: booted, failed {"cause":"threw","column":1,"line":1,"message":"Uncaught Error: thrown in its factory","url":"module.js"}',
+      'no interaction: booted, registered, failed {"cause":"no-instance","typeIdentifier":"urn:qti-pie:test:none"}',
+      'a policy refusing the pins: failed {"cause":"pins"}',
       "content toggled at each look: booted, height 300, height 320",
       "a host moving the frame back and forth: booted, height 300",
     ]);

@@ -12,7 +12,10 @@
  * registered and then one that is, inputs, the PCI's `qti-interaction-changed`, `ondone`, a
  * resize, an uncaught error and a rejection, `complete`, and its unload), a fallback, a route
  * exhausted, a wait run out, a missing dependency, a missing entry, a module that throws while it
- * loads, a factory that gives no interaction; and a frame with no nonce, which reads nothing.
+ * loads, a module whose factory throws, a factory that gives no interaction; and a frame with no
+ * nonce, which reads nothing. The two that throw post their error by its closed cause, `threw`,
+ * with Chrome's message, file, line and column: every module script is fetched with CORS, and
+ * served with `Access-Control-Allow-Origin`, so no error is masked.
  *
  * Every frame runs, as each suite's does (`#specimen/ui/chrome.ts`), without the built-ins and DOM
  * members past the hosts' browser floor (`@qti-pie/plate/test/browser-floor`). There the frame
@@ -31,10 +34,11 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { Digest } from "effect/crypto";
-import type { Page } from "playwright-core";
+import type { Browser, Page } from "playwright-core";
 import { chromeFor } from "#specimen/ui/chrome.ts";
 import { laterMembers, reachedMembers } from "@qti-pie/plate/test/browser-floor";
 import { framePage, landHeight } from "@qti-pie/plate/ui/pci-frame";
+import type { FramePage } from "@qti-pie/plate/ui/pci-frame";
 
 /**
  * The machine's Google Chrome, through specimen's one launcher, a step's failure a defect.
@@ -389,6 +393,14 @@ const lives: readonly Life[] = [
   {
     entry: "a",
     hash: `#${nonce}`,
+    live: settled,
+    modules: { a: 'define(function () {\n  throw new Error("thrown in its factory");\n});' },
+    name: "a module whose factory throws",
+    routes: [routeOf("a")],
+  },
+  {
+    entry: "a",
+    hash: `#${nonce}`,
     live: async (page) => {
       await posted(page, ["registered"]);
       await page.evaluate(
@@ -620,7 +632,9 @@ const laidIn = (html: string, headers: Readonly<Record<string, string>>) =>
                 return `height ${String(message.pixels)}`;
               }
 
-              return "reason" in message ? `failed (${String(message.reason)})` : message.kind;
+              return "failure" in message
+                ? `failed ${JSON.stringify(message.failure)}`
+                : message.kind;
             })
             .join(", "),
         );
@@ -824,6 +838,73 @@ const swipedIn = (html: string, headers: Readonly<Record<string, string>>) =>
     }),
   );
 
+/**
+ * Live one life of the frame in a context of its own in `browser`: serve the test's page, the
+ * frame page and the life's modules, each module with `Access-Control-Allow-Origin: *` as the
+ * frame's CORS fetch needs, open the frame and live it. Give how many times the frame read its
+ * `parent`, and each failure it posted, by its closed cause.
+ *
+ * @param browser Chrome.
+ * @param page The frame page.
+ * @param life The life.
+ * @returns The reads and the failures.
+ */
+const lived = (browser: Browser, page: FramePage, life: Life) =>
+  Effect.scoped(
+    Effect.gen(function* living() {
+      const context = yield* Effect.orDie(
+        chrome.context(browser, { viewport: { height: 900, width: 1000 } }),
+      );
+
+      yield* Effect.promise(async () => {
+        await context.addInitScript(counting);
+        await context.route(`${origin}/**`, async (route) => {
+          const { pathname } = new URL(route.request().url());
+          const module =
+            pathname.startsWith("/modules/") && pathname.endsWith(".js")
+              ? pathname.slice("/modules/".length, -".js".length)
+              : undefined;
+          const body = module === undefined ? undefined : life.modules[module];
+
+          if (pathname === "/") {
+            await route.fulfill({ body: host, contentType: "text/html" });
+          } else if (pathname === "/frame.html") {
+            await route.fulfill({ body: page.html, headers: { ...page.headers } });
+          } else if (body === undefined) {
+            await route.fulfill({ body: "", status: 404 });
+          } else if (body !== hung) {
+            await route.fulfill({
+              body,
+              contentType: "text/javascript",
+              headers: { "access-control-allow-origin": "*" },
+            });
+          }
+        });
+      });
+
+      const tab = yield* Effect.orDie(chrome.page(context));
+
+      return yield* Effect.promise(async () => {
+        await tab.goto(`${origin}/`);
+        await tab.evaluate(
+          ({ hash, load }) => {
+            window.life = load;
+            window.openFrame(hash);
+          },
+          { hash: life.hash, load: loadOf(life) },
+        );
+        await life.live(tab);
+
+        const count = await frameOf(tab)?.evaluate(() => window.parentReads ?? -1);
+        const failures = await tab.evaluate(() =>
+          window.posts.flatMap((message) => ("failure" in message ? [message.failure] : [])),
+        );
+
+        return { failures, reads: String(count) };
+      });
+    }),
+  );
+
 describe("plate's PCI frame page in Chrome", () => {
   it.live(
     "reads its window's `parent` once over every way the frame lives, and not at all with no nonce",
@@ -835,58 +916,7 @@ describe("plate's PCI frame page in Chrome", () => {
             Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto))),
           );
           const reads = yield* Effect.forEach(lives, (life) =>
-            Effect.scoped(
-              Effect.gen(function* lived() {
-                const context = yield* Effect.orDie(
-                  chrome.context(browser, { viewport: { height: 900, width: 1000 } }),
-                );
-
-                yield* Effect.promise(async () => {
-                  await context.addInitScript(counting);
-                  await context.route(`${origin}/**`, async (route) => {
-                    const { pathname } = new URL(route.request().url());
-                    const module =
-                      pathname.startsWith("/modules/") && pathname.endsWith(".js")
-                        ? pathname.slice("/modules/".length, -".js".length)
-                        : undefined;
-
-                    const body = module === undefined ? undefined : life.modules[module];
-
-                    if (pathname === "/") {
-                      await route.fulfill({ body: host, contentType: "text/html" });
-                    } else if (pathname === "/frame.html") {
-                      await route.fulfill({ body: page.html, headers: { ...page.headers } });
-                    } else if (body === undefined) {
-                      await route.fulfill({ body: "", status: 404 });
-                    } else if (body !== hung) {
-                      await route.fulfill({
-                        body,
-                        contentType: "text/javascript",
-                        headers: { "access-control-allow-origin": "*" },
-                      });
-                    }
-                  });
-                });
-
-                const tab = yield* Effect.orDie(chrome.page(context));
-
-                return yield* Effect.promise(async () => {
-                  await tab.goto(`${origin}/`);
-                  await tab.evaluate(
-                    ({ hash, load }) => {
-                      window.life = load;
-                      window.openFrame(hash);
-                    },
-                    { hash: life.hash, load: loadOf(life) },
-                  );
-                  await life.live(tab);
-
-                  const count = await frameOf(tab)?.evaluate(() => window.parentReads ?? -1);
-
-                  return `${life.name}: ${String(count)}`;
-                });
-              }),
-            ),
+            Effect.map(lived(browser, page, life), ({ reads: count }) => `${life.name}: ${count}`),
           );
 
           assert.deepStrictEqual(
@@ -933,8 +963,7 @@ describe("plate's PCI frame page in Chrome", () => {
           {
             hosts: endOf(plates),
             plates: "632 for 632, posted 632 last, at most 3 posts after ready",
-            refused:
-              "failed (The frame page's content-security policy refused the boot's own stylesheet, the pins of the root's geometry, so no height the frame posts could be trusted: its style-src must allow 'unsafe-inline', with no nonce or hash in style-src (which would make it ignored), as PCIs' own inline styles need.)",
+            refused: 'failed {"cause":"pins"}',
           },
           "the boot puts its pins first in the head before any PCI code, so a host's frame page whose own stylesheet sets the root and the body to the viewport's height, with margins, a zoom and a clip, ends where plate's page ends, 632 for 632, the fixed point of 300 px over `50vh`, in at most three posts after the PCI's `ready` (341, then 487 or not, then 632, as Chrome's renderings fall); a page whose policy refuses an inline style leaves the pins no sheet, and the frame fails by name before it boots",
         );
@@ -1063,5 +1092,48 @@ describe("plate's PCI frame page in Chrome", () => {
           "a swipe to the right does neither either",
         );
       }),
+  );
+
+  it.live(
+    "names a module's throw, as it loads or in its factory, by its message and its script's file and line, never masked",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* named() {
+          const browser = yield* Effect.orDie(chrome.browser);
+          const page = yield* Effect.promise(() =>
+            Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto))),
+          );
+          const thrown = lives.filter(({ name }) => name.includes("throws"));
+          const failures = yield* Effect.forEach(thrown, (life) =>
+            Effect.map(lived(browser, page, life), (seen) => seen.failures),
+          );
+
+          assert.deepStrictEqual(
+            failures,
+            [
+              [
+                {
+                  cause: "threw",
+                  column: 7,
+                  line: 1,
+                  message: "Uncaught Error: thrown while loading",
+                  module: "a",
+                  url: `${origin}/modules/a.js`,
+                },
+              ],
+              [
+                {
+                  cause: "threw",
+                  column: 9,
+                  line: 2,
+                  message: "Uncaught Error: thrown in its factory",
+                  url: `${origin}/modules/a.js`,
+                },
+              ],
+            ],
+            "the module scripts are fetched with CORS, so Chrome gives each error its message, file, line and column, which the frame posts as threw: as the script runs, its location's failure; in its factory, run after every script loaded, the frame's",
+          );
+        }),
+      ),
   );
 });

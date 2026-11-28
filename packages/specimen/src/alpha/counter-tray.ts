@@ -249,7 +249,7 @@ const FrameMessageJson = Schema.Union([
     typeIdentifiers: Schema.Array(Schema.String),
   }),
   Schema.Struct({ kind: Schema.Literal("ready") }),
-  Schema.Struct({ kind: Schema.Literal("failed"), reason: Schema.String }),
+  Schema.Struct({ failure: Schema.Unknown, kind: Schema.Literal("failed") }),
   Schema.Struct({ kind: Schema.Literal("changed"), value: BoundJson }),
   Schema.Struct({ kind: Schema.Literal("completed"), response: BoundJson }),
 ]);
@@ -1848,11 +1848,11 @@ const act = (
 
 /**
  * What the frame said when the harness started a counter tray: it runs, with the factories its
- * module registered; or it cannot, with the frame's reason and the messages of every error the
- * page threw, as Chrome's devtools read them.
+ * module registered; or it cannot, with the frame's closed cause and the messages of every error
+ * the page threw, as Chrome's devtools read them.
  */
 export type Started =
-  | { readonly kind: "failed"; readonly reason: string; readonly thrown: readonly string[] }
+  | { readonly failure: unknown; readonly kind: "failed"; readonly thrown: readonly string[] }
   | { readonly kind: "running"; readonly registered: readonly string[]; readonly running: Running };
 
 /**
@@ -1906,7 +1906,7 @@ const startIn = (
     const registered = yield* awaited(page, ["registered", "failed"]);
 
     if (registered.kind === "failed") {
-      return { kind: "failed", reason: registered.reason, thrown } satisfies Started;
+      return { failure: registered.failure, kind: "failed", thrown } satisfies Started;
     }
 
     const instantiate: PageMessage = {
@@ -1928,7 +1928,7 @@ const startIn = (
     const ready = yield* awaited(page, ["ready", "failed"]);
 
     if (ready.kind === "failed") {
-      return { kind: "failed", reason: ready.reason, thrown } satisfies Started;
+      return { failure: ready.failure, kind: "failed", thrown } satisfies Started;
     }
 
     const complete: PageMessage = { kind: "complete", nonce };

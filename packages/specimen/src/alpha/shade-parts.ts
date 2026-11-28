@@ -379,7 +379,7 @@ const chrome = launched.browser;
  */
 export interface FrameMessage {
   readonly kind: string;
-  readonly reason?: string;
+  readonly failure?: unknown;
   readonly response?: unknown;
   readonly state?: unknown;
   readonly value?: unknown;
