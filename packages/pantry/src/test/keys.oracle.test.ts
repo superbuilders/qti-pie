@@ -238,22 +238,19 @@ const placesByIdentity: ReadonlyMap<string, ReadonlySet<number>> = (() => {
 
 describe("the oracle's key-text list", () => {
   it("is every containment and fold the law table states of a document's text into a key text", () => {
-    // Oracle: the law table (`statedLaws`), read independently of key-copies.ts: each stated
-    // containment pairing a document field of no matchedText type with a matchedText field, and each concat
-    // fold into a matchedText accumulator over a document relation's own rows.
-    // Bound: every law the schema states that is no check.
     const stated = new Set(statedCopies.filter(({ document }) => document).map(({ copy }) => copy));
     const listed = new Set(
       keyCopies.filter(({ by }) => by !== "check").map(({ field, law }) => `${law} → ${field}`),
     );
 
-    assert.deepStrictEqual([...listed].toSorted(), [...stated].toSorted());
+    assert.deepStrictEqual(
+      [...listed].toSorted(),
+      [...stated].toSorted(),
+      "the list against the law table (statedLaws), read independently of key-copies.ts, over every law the schema states that is no check: each stated containment pairing a document field of no matchedText type with a matchedText field, and each concat fold into a matchedText accumulator over a document relation's own rows",
+    );
   });
 
   it("holds one copy for each statement and field that writes it, so no copy of several sharing an identity is left out", () => {
-    // Oracle: the schema's statements, read independently of key-copies.ts: each containment whose
-    // identity is a stated copy's is one place, and the list holds a copy at each such place.
-    // Bound: every containment and mirrors of the composed Qti.
     const keyed = new Set(keyCopies.map(({ field, statement }) => `${String(statement)} ${field}`));
 
     assert.strictEqual(keyed.size, keyCopies.length, "two copies share a statement and a field");
@@ -268,21 +265,13 @@ describe("the oracle's key-text list", () => {
         assert.deepStrictEqual(
           [...listed].toSorted((a, b) => a - b),
           [...(placesByIdentity.get(law) ?? [])].toSorted((a, b) => a - b),
-          `${copy}: the list holds it at other statements than the schema states it`,
+          `${copy}: the list holds it at other statements than the schema's own, read independently of key-copies.ts, where each containment or mirrors of the composed Qti whose identity is a stated copy's is one place, and the list holds a copy at each`,
         );
       }
     }
   });
 
   it("holds every key text field of a document relation by a copy, as a prefix of a held fold's end, or where the oracle reads it", () => {
-    // Oracle: the schema's field types: every field of a key text type of Attribute and Node is the
-    // field of a copy, a running accumulator of a concat fold whose end a copy holds, or a text the
-    // host writes that the oracle reads where it stands: a document's path, which every entry's is
-    // (`Entry.path`, the package's), its nearest interaction's document's and that one's copy on
-    // the owner axis, each an entry's path (`#pantry/test/oracle.ts` `keyTexts`); or a running
-    // text or the end of the string value's
-    // fold, which its axes carry by their digests (node.ts), so no key holds it.
-    // Bound: the document relations' fields.
     const held = new Set(keyCopies.map(({ field }) => field));
     const prefixes = new Set(
       statedLaws().flatMap(([law]) =>
@@ -306,43 +295,19 @@ describe("the oracle's key-text list", () => {
         "Node.path",
         "Node.stringValue",
       ],
+      "the document relations' fields of a key text type that are neither a copy's field nor a running accumulator of a concat fold whose end a copy holds: each a text the host writes that the oracle reads where it stands, a document's path, which every entry's is (`Entry.path`, the package's), its nearest interaction's document's and that one's copy on the owner axis, each an entry's path (`#pantry/test/oracle.ts` `keyTexts`), or a running text or the end of the string value's fold, which its axes carry by their digests (node.ts), so no key holds it",
     );
     assert.deepStrictEqual(
       keyCopies
         .filter(({ by }) => by === "check")
         .map(({ field, reads, source }) => `${source}.${reads} = ${field}`)
         .toSorted(),
-      // No check equates a document field with a bounded text on one row: an IDREF's tokens'
-      // concatenation, `Attribute.idrefText`, is of any length, held in no key of its own
-      // (attributes.ts), each token held as `Idref.token`. A member's characters are its string
-      // value's step itself (node.ts), held by the fold's accumulators, whose digests its axes
-      // carry.
       [],
+      "no check equates a document field with a bounded text on one row: an IDREF's tokens' concatenation, `Attribute.idrefText`, is of any length, held in no key of its own (attributes.ts), each token held as `Idref.token`, and a member's characters are its string value's step itself (node.ts), held by the fold's accumulators, whose digests its axes carry",
     );
   });
 
   it("lists every copy whose source is no document row: each bounded where it is written, or read by the oracle where its text stands", () => {
-    // Oracle: the law table's copies into a field of a narrower bound from a relation the oracle
-    // has no rows of. Bounded where its row is written: `LeastCountNode.least` and
-    // `MostCountNode.most` are a written count's `LeastCount.least` and `MostCount.most`, which
-    // the import writes where it writes its count's row (overlay-queries/interaction.ts). An
-    // `m:cn`'s `typeLexical` and `baseLexical` are held to its attributes' lexical forms by their
-    // SHA-256s (mathml-cn.ts), and a reference's token to its catalog's id by theirs
-    // (overlay-queries/catalog.ts), no copy of a text into a narrower field. A derived
-    // relation's column is a codec to grizzle, its bound unread, so a copy from one is listed
-    // where its column is a stored field of the target's own type read unchanged: a placed
-    // reference site's identifier, its `VariableRef.identifier`. A required SSML property's name
-    // is held to a written one by their SHA-256s (queries.ts), no copy of a text into a narrower
-    // field, and so is a cell's header token to its table's header's `id` ("Table headers"). A
-    // copy into an entry path holds an entry's path, which
-    // `Entry.path` bounds where the import writes its entry, so none is listed: a file's target in
-    // the package is an entry path already (`FilePath.target`), so "File exists" narrows no bound.
-    // Read by the oracle where its
-    // text stands (`#pantry/test/oracle.ts` `keyTexts`): an interaction's binding, a choice's and a
-    // hottext's identifier, each its attribute's collapsed value, which `InteractionAttribute`
-    // copies. The rest of `InteractionAttribute.value`'s copies into an identifier, a content
-    // reference's and a fragment's names, are the oracle's to read where they stand.
-    // Bound: every law the schema states that is no check.
     assert.deepStrictEqual(
       [
         ...new Set(
@@ -370,6 +335,7 @@ describe("the oracle's key-text list", () => {
         "MostCountNode.most → InteractionAttribute.value",
         "PlacedReferenceSite.identifier → PlacedVariableRef.identifier",
       ],
+      "the law table's copies, over every law the schema states that is no check, into a field of a narrower bound from a relation the oracle has no rows of. Bounded where its row is written: `LeastCountNode.least` and `MostCountNode.most` are a written count's `LeastCount.least` and `MostCount.most`, which the import writes where it writes its count's row (overlay-queries/interaction.ts). An `m:cn`'s `typeLexical` and `baseLexical` are held to its attributes' lexical forms by their SHA-256s (mathml-cn.ts), and a reference's token to its catalog's id by theirs (overlay-queries/catalog.ts), no copy of a text into a narrower field. A derived relation's column is a codec to grizzle, its bound unread, so a copy from one is listed where its column is a stored field of the target's own type read unchanged: a placed reference site's identifier, its `VariableRef.identifier`. A required SSML property's name is held to a written one by their SHA-256s (queries.ts), no copy of a text into a narrower field, and so is a cell's header token to its table's header's `id` (\"Table headers\"). A copy into an entry path holds an entry's path, which `Entry.path` bounds where the import writes its entry, so none is listed: a file's target in the package is an entry path already (`FilePath.target`), so \"File exists\" narrows no bound. Read by the oracle where its text stands (`#pantry/test/oracle.ts` `keyTexts`): an interaction's binding, a choice's and a hottext's identifier, each its attribute's collapsed value, which `InteractionAttribute` copies. The rest of `InteractionAttribute.value`'s copies into an identifier, a content reference's and a fragment's names, are the oracle's to read where they stand",
     );
   });
 });
@@ -1180,8 +1146,8 @@ const boxCases: Arr.NonEmptyReadonlyArray<Sketch> = [
 ];
 
 /**
- * Draw a package by its own swarm: the places it lengthens, each in a script the case's swarm
- * weighs, at one character or at one of its counts ({@link countsAt}).
+ * Draw a package by its own swarm of the places and scripts: the places it lengthens, each in a
+ * script the case's swarm weighs, at one character or at one of its counts ({@link countsAt}).
  */
 const swarmedSketch: Gen<{ readonly sketch: Sketch; readonly swarm: Swarm<Script | Site> }> = (
   source,
@@ -1207,16 +1173,12 @@ layer(NodeServices.layer, { excludeTestServices: true })(
     test.effect(
       "refuses each package of the box under Key text bound exactly where its import's rows hold a text its field's type does not admit, under the rule the database names",
       (ctx) =>
-        // Oracle: a differential, the import's rows (readProgram, every overlay's copy and every
-        // concat fold's end) under the schema's own key text types, against the oracle's breaches.
-        // Bound: every place alone, at its bound and one character past it or at each of the three
-        // long lengths, in each of four scripts, and the package with every place short.
         Effect.gen(function* box() {
           const exhausted = yield* searched(
             ctx,
             exhaust(
               {
-                box: "each place alone at its bound and one character past it, or at 433 bytes, past an index entry and at 64 KiB, in 1-, 2-, 3- and 4-byte scripts",
+                box: "the package with every place short, and each place alone at its bound and one character past it, or at 433 bytes, past an index entry and at 64 KiB, in 1-, 2-, 3- and 4-byte scripts",
                 caseHang: Duration.seconds(120),
                 concurrency: 1,
                 coverage: requiredInSpace<Situation>([
@@ -1239,7 +1201,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
                 literal: Formatter.format,
                 oracle: {
                   kind: "second-implementation",
-                  name: "the import's rows under their fields' types",
+                  name: "the import's rows (readProgram, every overlay's copy and every concat fold's end) under the schema's own key text types, against the oracle's breaches",
                 },
                 suite: "pantry/test/oracle-keys-box",
               },
@@ -1257,8 +1219,6 @@ layer(NodeServices.layer, { excludeTestServices: true })(
     test.effect(
       "refuses each swarmed package under Key text bound exactly where its import's rows hold a text its field's type does not admit, under the rule the database names",
       (ctx) =>
-        // Oracle: as the box's. Bound: each case under its own swarm of the 13 places and 4 scripts,
-        // each place at one character or at one of its counts; 60 runs.
         searched(
           ctx,
           explore(
@@ -1274,7 +1234,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
               literal: ({ sketch }) => Formatter.format(sketch),
               oracle: {
                 kind: "second-implementation",
-                name: "the import's rows under their fields' types",
+                name: "the import's rows (readProgram, every overlay's copy and every concat fold's end) under the schema's own key text types, against the oracle's breaches",
               },
               runs: 60,
               shrink: completeShrink,
@@ -1292,17 +1252,16 @@ layer(NodeServices.layer, { excludeTestServices: true })(
     test.effect(
       "refuses a reference whose in-package path resolves past entryPathBytes, an include's, a resource's or a file's, and admits one at it",
       () =>
-        // Oracle: as the box's, the import's rows under the schema's own types: an include's resolved
-        // path is an `EntryPath`, held in a key of at most `entryPathBytes`, and so is a resource's
-        // and a file's href resolved in the package, its arm's `target` (`ResourceHrefPath`,
-        // `FilePath`). Bound: an include resolved to the bound and a byte past it, and a based
-        // resource and file at each of the three long lengths, the first within the bound.
         Effect.gen(function* eachReferenceCase() {
           for (const { entries, literal, refused: past } of referenceCases) {
             const { breaches, refused } = yield* judgedEntries(entries, literal, Option.none());
             const bound = breaches.filter(({ law }) => law === "Key text bound");
 
-            assert.strictEqual(refused.size > 0, past, `${literal}: the import's rows`);
+            assert.strictEqual(
+              refused.size > 0,
+              past,
+              `${literal}: the import's rows under the schema's own types, where an include's resolved path is an EntryPath, held in a key of at most entryPathBytes, and so is a resource's and a file's href resolved in the package, its arm's target (ResourceHrefPath, FilePath)`,
+            );
             assert.strictEqual(bound.length > 0, past, `${literal}: the oracle's Key text bound`);
           }
         }),
@@ -1311,17 +1270,16 @@ layer(NodeServices.layer, { excludeTestServices: true })(
     test.effect(
       "admits a th's id, a catalog's id, a share's fragment, an assembled document's ID and an ID text past any B-tree entry, on the import's rows and in the oracle",
       () =>
-        // Oracle: QTI bounds no ID (`xs:ID`) and no URI's fragment (XML Schema Part 2 §3.3.8), so
-        // each value a key holds (`TableHeader`'s and `CatalogId`'s `id`, `ShareFragment.id`,
-        // `PlacedId.id`) and every ID of a document is held whole, a key holding it by its
-        // SHA-256, and none is refused for its length. Bound: each place a byte past what one
-        // B-tree entry holds of a text as itself.
         Effect.gen(function* eachHeldCase() {
           for (const { entries, literal } of heldCases) {
             const { breaches, refused } = yield* judgedEntries(entries, literal, Option.none());
             const bound = breaches.filter(({ law }) => law === "Key text bound");
 
-            assert.deepStrictEqual([...refused], [], `${literal}: the import's rows`);
+            assert.deepStrictEqual(
+              [...refused],
+              [],
+              `${literal}: the import's rows, where QTI bounds no ID (xs:ID) and no URI's fragment (XML Schema Part 2 §3.3.8), so each value a key holds (TableHeader's and CatalogId's id, ShareFragment.id, PlacedId.id) and every ID of a document is held whole, a key holding it by its SHA-256, and none is refused for its length`,
+            );
             assert.deepStrictEqual(bound, [], `${literal}: the oracle's Key text bound`);
           }
         }),
@@ -1330,16 +1288,16 @@ layer(NodeServices.layer, { excludeTestServices: true })(
     test.effect(
       "admits a data-catalog-idref token past any B-tree entry: its Idref token is an xs:ID a key holds by its digest",
       () =>
-        // Oracle: QTI bounds no IDREF (XML Schema Part 2 §3.3.9), so a reference's token
-        // (`Idref.token`, and its document's `IdrefTarget.id`) is held whole, a key holding it by
-        // its SHA-256 (`tokenDigest`, `idDigest`), and the pieces' running end and their fold end
-        // are of any length. Bound: one token a byte past what one B-tree entry holds.
         Effect.gen(function* eachReferenceToken() {
           const { entries, literal } = catalogToken;
           const { breaches, refused } = yield* judgedEntries(entries, literal, Option.none());
           const bound = breaches.filter(({ law }) => law === "Key text bound");
 
-          assert.deepStrictEqual([...refused], [], `${literal}: the import's rows`);
+          assert.deepStrictEqual(
+            [...refused],
+            [],
+            `${literal}: the import's rows, where QTI bounds no IDREF (XML Schema Part 2 §3.3.9), so a reference's token (Idref.token, and its document's IdrefTarget.id) is held whole, a key holding it by its SHA-256 (tokenDigest, idDigest), and the pieces' running end and their fold end are of any length`,
+          );
           assert.deepStrictEqual(bound, [], `${literal}: the oracle's Key text bound`);
         }),
     );
@@ -1347,16 +1305,22 @@ layer(NodeServices.layer, { excludeTestServices: true })(
 );
 
 it("writes every text the cases draw at its place's bound within it and one character past it outside it, and every long text within the bound a matched text meets and past what a B-tree entry holds", () => {
-  // Oracle: the declared bounds of `#pantry/qti/limits.ts` and grizzle's entry bound.
-  // Bound: the four scripts at each place's counts.
   for (const script of scripts) {
     for (const site of sites) {
       const bound = siteBounds[site];
       if (bound !== undefined) {
         const [within = 1, past = 1] = countsAt(site, script);
 
-        assert.isAtMost(utf8Length(textOf("a", { count: within, script })), bound, site);
-        assert.isAbove(utf8Length(textOf("a", { count: past, script })), bound, site);
+        assert.isAtMost(
+          utf8Length(textOf("a", { count: within, script })),
+          bound,
+          `${site} in ${script}: within its declared bound (#pantry/qti/limits.ts)`,
+        );
+        assert.isAbove(
+          utf8Length(textOf("a", { count: past, script })),
+          bound,
+          `${site} in ${script}: past its declared bound (#pantry/qti/limits.ts)`,
+        );
       }
     }
 
@@ -1370,8 +1334,9 @@ it("writes every text the cases draw at its place's bound within it and one char
     assert.isAbove(
       utf8Length(textOf("a", { count: countOf(script, entryBytes + 1), script })),
       entryBytes,
+      `${script}: past grizzle's entry bound`,
     );
   }
 
-  assert.isAbove(entryBytes, entryPathBytes);
+  assert.isAbove(entryBytes, entryPathBytes, "grizzle's entry bound against entryPathBytes");
 });

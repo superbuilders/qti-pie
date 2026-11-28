@@ -552,19 +552,32 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
               yield* frame.relayed({ list: null });
               assert.strictEqual(yield* frame.count("rods", "tray"), row.supply.rods);
               assert.strictEqual(yield* frame.chosen("rods", "tray"), 0);
-              // After a tap sets a piece down on a mat, the next tap on that mat is the gesture's
-              // second tap and does nothing; the one after acts: here it chooses a piece of the
-              // tray, which a tap on the mat puts down, and the same holds there.
               yield* frame.tapPiece("rods", "tray");
-              assert.strictEqual(yield* frame.chosen("rods", "tray"), 0);
+              assert.strictEqual(
+                yield* frame.chosen("rods", "tray"),
+                0,
+                "after a tap sets a piece down on the tray, the next tap there is the gesture's second tap and does nothing",
+              );
               yield* frame.tapPiece("rods", "tray");
-              assert.strictEqual(yield* frame.chosen("rods", "tray"), 1);
+              assert.strictEqual(
+                yield* frame.chosen("rods", "tray"),
+                1,
+                "the tap after the gesture's second acts: it chooses a piece of the tray",
+              );
               yield* frame.tapMat("mat");
               yield* frame.relayed(posted(row.supply, { rods: 1 }));
               yield* frame.tapPiece("rods", "mat");
-              assert.strictEqual(yield* frame.chosen("rods", "mat"), 0);
+              assert.strictEqual(
+                yield* frame.chosen("rods", "mat"),
+                0,
+                "after a tap sets a piece down on the mat, the next tap there is the gesture's second tap and does nothing",
+              );
               yield* frame.tapPiece("rods", "mat");
-              assert.strictEqual(yield* frame.chosen("rods", "mat"), 1);
+              assert.strictEqual(
+                yield* frame.chosen("rods", "mat"),
+                1,
+                "the tap after the gesture's second acts: it chooses a piece of the mat",
+              );
               yield* frame.tapMat("tray");
               yield* frame.relayed({ list: null });
               assert.strictEqual(yield* frame.count("rods", "tray"), row.supply.rods);
@@ -676,16 +689,21 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
               const row = rowOf(item);
               const frame = yield* opened(hosted, { list: null });
 
-              // On a piece of the tray: it is chosen, as one tap chooses it.
               yield* frame.doubleTap("cubes", "tray");
-              assert.strictEqual(yield* frame.chosen("cubes", "tray"), 1);
+              assert.strictEqual(
+                yield* frame.chosen("cubes", "tray"),
+                1,
+                "a double tap on a piece of the tray chooses it, as one tap does",
+              );
               assert.strictEqual(yield* frame.count("cubes", "mat"), 0);
 
-              // Where the chosen cube lands on the mat: put it down, note where, take it back by
-              // drag, choose it again and double-tap there, so the second tap lands on it.
               yield* frame.tapMat("mat");
               yield* frame.relayed(posted(row.supply, { cubes: 1 }));
 
+              /**
+               * Where the chosen cube lands on the mat: it is put down there, taken back by drag,
+               * chosen again and double-tapped there, so the second tap lands on it.
+               */
               const [landing] = yield* frame.boxes("cubes", "mat");
               const mat = yield* frame.mat("mat");
 
@@ -698,14 +716,20 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
               assert.strictEqual(yield* frame.count("cubes", "mat"), 1);
               assert.strictEqual(yield* frame.chosen("cubes", "mat"), 0);
 
-              // On a piece already on the mat, with a rod chosen: one rod goes down, and the cube
-              // under the second tap is not chosen, so the next tap on the tray chooses there.
               yield* frame.tapPiece("rods", "tray");
               yield* frame.doubleTap("cubes", "mat");
               yield* frame.relayed(posted(row.supply, { cubes: 1, rods: 1 }));
-              assert.strictEqual(yield* frame.chosen("cubes", "mat"), 0);
+              assert.strictEqual(
+                yield* frame.chosen("cubes", "mat"),
+                0,
+                "a double tap on a piece on the mat, with a rod chosen, puts one rod down and chooses nothing under its second tap",
+              );
               yield* frame.tapPiece("cubes", "tray");
-              assert.strictEqual(yield* frame.chosen("cubes", "tray"), 1);
+              assert.strictEqual(
+                yield* frame.chosen("cubes", "tray"),
+                1,
+                "so the next tap on the tray chooses there",
+              );
               assert.strictEqual(yield* frame.count("cubes", "mat"), 1);
               yield* frame.tapMat("mat");
               yield* frame.relayed(posted(row.supply, { cubes: 2, rods: 1 }));
@@ -714,15 +738,25 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
 
               const before = new Set((yield* frame.boxes("cubes", "mat")).map(cornerOf));
 
-              // On a piece of the mat: it is chosen; then on a piece of the tray: that one cube goes
-              // back, and the piece under the second tap is not chosen.
               yield* frame.doubleTap("cubes", "mat");
-              assert.strictEqual(yield* frame.chosen("cubes", "mat"), 1);
+              assert.strictEqual(
+                yield* frame.chosen("cubes", "mat"),
+                1,
+                "a double tap on a piece of the mat chooses it",
+              );
               assert.strictEqual(yield* frame.count("cubes", "mat"), 4);
               yield* frame.doubleTap("rods", "tray");
               yield* frame.relayed(posted(row.supply, { cubes: 3, rods: 1 }));
-              assert.strictEqual(yield* frame.count("cubes", "mat"), 3);
-              assert.strictEqual(yield* frame.chosen("rods", "tray"), 0);
+              assert.strictEqual(
+                yield* frame.count("cubes", "mat"),
+                3,
+                "a double tap on a piece of the tray then takes that one cube back",
+              );
+              assert.strictEqual(
+                yield* frame.chosen("rods", "tray"),
+                0,
+                "and leaves the piece under its second tap unchosen",
+              );
               assert.strictEqual(yield* frame.chosen("cubes", "tray"), 0);
 
               const after = (yield* frame.boxes("cubes", "mat")).map(cornerOf);
@@ -769,10 +803,13 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
               assert.deepStrictEqual(yield* frame.leftovers, { copies: 0, lifted: 0, ready: 0 });
               assert.strictEqual(yield* frame.count("cubes", "mat"), 0);
               assert.strictEqual(yield* frame.count("cubes", "tray"), row.supply.cubes);
-              // The mats still answer: a drag after the lost one moves its piece.
               yield* frame.drag("rods", "mat");
               yield* frame.relayed(posted(row.supply, { rods: 1 }));
-              assert.deepStrictEqual(yield* frame.complete, posted(row.supply, { rods: 1 }));
+              assert.deepStrictEqual(
+                yield* frame.complete,
+                posted(row.supply, { rods: 1 }),
+                "the mats still answer: a drag after the lost one moves its piece",
+              );
             }),
           ),
       );
@@ -800,12 +837,14 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
               yield* frame.touchDrag("cubes", "mat");
               yield* frame.relayed(posted(row.supply, { rods: 2 }));
 
-              // Where a chosen cube lands: put it down, note where, drag it back, choose it again and
-              // double-tap there, so the second tap lands on the cube the first set down.
               yield* frame.touchTapPiece("cubes", "tray");
               yield* frame.touchTapMat("mat");
               yield* frame.relayed(posted(row.supply, { cubes: 1, rods: 2 }));
 
+              /**
+               * Where a chosen cube lands: it is put down there, dragged back, chosen again and
+               * double-tapped there, so the second tap lands on the cube the first set down.
+               */
               const [landing] = yield* frame.boxes("cubes", "mat");
               const mat = yield* frame.mat("mat");
 
@@ -848,9 +887,12 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
               assert.strictEqual(yield* frame.chosen("rods", "mat"), 1);
               yield* frame.dragBetween("tray", "mat");
               assert.strictEqual(yield* frame.count("rods", "mat"), 1);
-              // The rod is still chosen, so the tray it can go to is still ringed, and nothing else.
-              assert.strictEqual(yield* frame.chosen("rods", "mat"), 1);
-              assert.deepStrictEqual(yield* frame.leftovers, { copies: 0, lifted: 0, ready: 1 });
+              assert.strictEqual(yield* frame.chosen("rods", "mat"), 1, "the rod is still chosen");
+              assert.deepStrictEqual(
+                yield* frame.leftovers,
+                { copies: 0, lifted: 0, ready: 1 },
+                "so the tray it can go to is still ringed, and nothing else",
+              );
               assert.deepStrictEqual(yield* frame.complete, posted(row.supply, { rods: 1 }));
             }),
           ),

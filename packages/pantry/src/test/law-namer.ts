@@ -229,12 +229,13 @@ export const plantedLaw = (spelled: StatedLaw, source: string): Law => ({
   },
 });
 
-// GRIZZLE-PENDING: Q3. lawKeyOf would key a law's id by its law; until then the id is found by
-// `sameLaw` within the law's bucket.
 /**
  * The laws of `lawsOf(Qti)`, each with its id, grouped by bucket ({@link bucketOf}) for the search
  * {@link lawIdOf} makes. Built at its first read, which compiles Qti's law model once with
  * {@link schemaLawsOf}'s list (grizzle's `lawsOf`).
+ *
+ * GRIZZLE-PENDING: Q3. lawKeyOf would key a law's id by its law; until then the id is found by
+ * `sameLaw` within the law's bucket.
  */
 const identifiedByBucket = Fn.memoize((schema: typeof Qti) =>
   Arr.groupBy(lawsOf(schema), ({ law }) => bucketOf(law)),

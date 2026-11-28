@@ -386,6 +386,10 @@ const collapsed = (text: string): string => text.replaceAll(/[\t\n\r ]+/gu, " ")
  * item's text states beside the positions of the database's own tree. Each read comes back in its
  * result key's order (grizzle's canonical order), a text by code point and a roster's value by its
  * code, and each table is stated in that order.
+ *
+ * Oracle: the item's text, each attribute's value by its whitespace class, beside the positions of
+ * the database's own tree, and a walk up the tree's parents written here. Bound: one package, every
+ * kind of row of each view.
  */
 const viewsRead = Effect.gen(function* viewsRead() {
   const db = yield* Db.open((yield* ViewLogin).roles.author, {});
@@ -565,9 +569,6 @@ describe.skipIf(!hasLease)("qti/attribute-views.db.test.ts, on the lease", () =>
     it.effect(
       "hold each map key, lookup value, catalog id and binding, header token, cell table, tabled header, rounding operator's figures and mode, tolerance value and usage value the package's trees state",
       () =>
-        // Oracle: the item's text, each attribute's value by its whitespace class, beside the
-        // positions of the database's own tree, and a walk up the tree's parents written here.
-        // Bound: one package, every kind of row of each view.
         Effect.gen(function* viewsOfOnePackage() {
           const imported = yield* importDir(yield* scopedPackage(entries), packageName);
           assert.include(["accepted", "unchanged"], imported.outcome, "the package");

@@ -1543,12 +1543,10 @@ layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (i
                 assert.strictEqual(look.mat, expected, `${where}: the counters on the mat`);
                 assert.strictEqual(look.tray, played.supply - expected, `${where}: the tray`);
 
-                // Nothing moved leaves the count it was bound to: the frame relays the response after
-                // any input event, so the page holds that count again, or nothing new.
                 assert.deepStrictEqual(
                   Option.getOrElse(posted, () => integer(2)),
                   integer(expected),
-                  `${where}: the value the page holds`,
+                  `${where}: the value the page holds, the count it was bound to where nothing moved, since the frame relays the response after any input event`,
                 );
               }),
             ),
@@ -1575,7 +1573,10 @@ layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (i
             Effect.scoped(
               Effect.gen(function* resumed() {
                 const where = `${each.item.id} bound to ${String(left)}`;
-                // The child who left an empty mat left NULL, the only value an empty mat reports.
+                /**
+                 * The tray bound to what the child left: NULL for an empty mat, the only value an
+                 * empty mat reports.
+                 */
                 const tray = yield* running(trays, each, left === 0 ? empty : integer(left));
                 const look = yield* Effect.orDie(tray.look);
 
