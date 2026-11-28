@@ -176,8 +176,8 @@ interface Piece {
  * @param feature The feature it brings, none for a plain word or space.
  * @returns The piece.
  */
-const piece = (text: string, plain: boolean, feature?: Feature): Piece => ({
-  feature: Option.fromUndefinedOr(feature),
+const piece = (text: string, plain: boolean, feature: Option.Option<Feature>): Piece => ({
+  feature,
   plain,
   text,
 });
@@ -186,34 +186,34 @@ const piece = (text: string, plain: boolean, feature?: Feature): Piece => ({
  * The pieces an answer is drawn from.
  */
 const PIECES = [
-  piece("one", true),
-  piece("Two", true),
-  piece("é", true),
-  piece("well-known", true, "punctuation, a hyphen or a digit in a word"),
-  piece("3.14", true, "punctuation, a hyphen or a digit in a word"),
-  piece("?!", true, "punctuation, a hyphen or a digit in a word"),
-  piece(" ", true),
-  piece("  ", true),
-  piece("\t", true),
-  piece("\n", true),
-  piece(" ", true, "white space beyond XML's four"),
-  piece("　", true, "white space beyond XML's four"),
-  piece("﻿", true, "white space beyond XML's four"),
-  piece("​", true, "a zero-width space"),
-  piece("<br/>", false, "a br"),
-  piece("<br>", false, "a br"),
-  piece("<p>", false),
-  piece("</p>", false),
-  piece("</p><p>", false, "a paragraph boundary"),
-  piece("</p>\n<p>", false, "a paragraph boundary"),
-  piece("<h1>", false, "a block boundary"),
-  piece("</h1><p>", false, "a block boundary"),
-  piece("</li><li>", false, "a block boundary"),
-  piece("<ul><li>", false, "a block boundary"),
-  piece("<b>", false, "an inline tag"),
-  piece("</b>", false, "an inline tag"),
-  piece("&nbsp;", false, "a no-break space reference"),
-  piece("&amp;", false),
+  piece("one", true, Option.none()),
+  piece("Two", true, Option.none()),
+  piece("é", true, Option.none()),
+  piece("well-known", true, Option.some("punctuation, a hyphen or a digit in a word")),
+  piece("3.14", true, Option.some("punctuation, a hyphen or a digit in a word")),
+  piece("?!", true, Option.some("punctuation, a hyphen or a digit in a word")),
+  piece(" ", true, Option.none()),
+  piece("  ", true, Option.none()),
+  piece("\t", true, Option.none()),
+  piece("\n", true, Option.none()),
+  piece(" ", true, Option.some("white space beyond XML's four")),
+  piece("　", true, Option.some("white space beyond XML's four")),
+  piece("﻿", true, Option.some("white space beyond XML's four")),
+  piece("​", true, Option.some("a zero-width space")),
+  piece("<br/>", false, Option.some("a br")),
+  piece("<br>", false, Option.some("a br")),
+  piece("<p>", false, Option.none()),
+  piece("</p>", false, Option.none()),
+  piece("</p><p>", false, Option.some("a paragraph boundary")),
+  piece("</p>\n<p>", false, Option.some("a paragraph boundary")),
+  piece("<h1>", false, Option.some("a block boundary")),
+  piece("</h1><p>", false, Option.some("a block boundary")),
+  piece("</li><li>", false, Option.some("a block boundary")),
+  piece("<ul><li>", false, Option.some("a block boundary")),
+  piece("<b>", false, Option.some("an inline tag")),
+  piece("</b>", false, Option.some("an inline tag")),
+  piece("&nbsp;", false, Option.some("a no-break space reference")),
+  piece("&amp;", false, Option.none()),
 ] as const;
 
 /**
@@ -277,7 +277,7 @@ const situations = [
  * @param parameters Its parameters.
  * @returns Its rows.
  */
-const query = (client: Client, statement: string, parameters: readonly string[] = []) =>
+const query = (client: Client, statement: string, parameters: readonly string[]) =>
   Effect.promise(() => client.query<{ readonly ok: boolean | null }>(statement, [...parameters]));
 
 /**
@@ -293,7 +293,7 @@ const query = (client: Client, statement: string, parameters: readonly string[] 
  */
 const acceptedIn = (client: Client, schemaName: string, pattern: string, drawnAnswer: Drawn) =>
   Effect.map(
-    Effect.andThen(query(client, `set local search_path = ${schemaName}`), () =>
+    Effect.andThen(query(client, `set local search_path = ${schemaName}`, []), () =>
       query(
         client,
         `select ${schemaName}.xsd_run(program => ${schemaName}.xsd_compile(p => $1), v => ${
@@ -318,14 +318,14 @@ const sessionOf = (database: string) =>
     Effect.gen(function* openSession() {
       const client = yield* migrationClientOf(database).pipe(Effect.orDie);
       yield* Effect.promise(() => client.connect());
-      yield* query(client, "begin");
+      yield* query(client, "begin", []);
 
       const create = (schemaName: string, text: string) =>
         Effect.gen(function* createIn() {
-          yield* query(client, `create schema ${schemaName}`);
-          yield* query(client, `set local search_path = ${schemaName}`);
-          yield* query(client, xsdText.replaceAll("p3.", `${schemaName}.`));
-          yield* query(client, text.replaceAll("p3.", `${schemaName}.`));
+          yield* query(client, `create schema ${schemaName}`, []);
+          yield* query(client, `set local search_path = ${schemaName}`, []);
+          yield* query(client, xsdText.replaceAll("p3.", `${schemaName}.`), []);
+          yield* query(client, text.replaceAll("p3.", `${schemaName}.`), []);
         });
 
       yield* create("words_machine", standing.text);
