@@ -1,58 +1,10 @@
 import { regex } from "arkregex";
+import type { Context, NodeOf, Visitor } from "@bjornpagen/devtools/oxlint/rule";
 
 /**
- * The parts of a parsed syntax node the rule reads.
+ * What a call calls: oxlint's own callee node.
  */
-interface SyntaxNode {
-  type: string;
-  name?: string;
-  computed?: boolean;
-  object?: SyntaxNode;
-  property?: SyntaxNode;
-  range: [number, number];
-}
-
-/**
- * A parsed call expression: its callee and the node it sits in.
- */
-interface CallExpressionNode {
-  callee: SyntaxNode;
-  parent: SyntaxNode;
-  range: [number, number];
-}
-
-/**
- * An edit Oxlint's fixer makes: the text that replaces a range of the source.
- */
-interface Fix {
-  range: [number, number];
-  text: string;
-}
-
-/**
- * The part of Oxlint's fixer the rule's fix uses.
- */
-interface RuleFixer {
-  insertTextBefore: (node: CallExpressionNode, text: string) => Fix;
-}
-
-/**
- * The part of Oxlint's rule context the rule reports through.
- */
-interface RuleContext {
-  report: (descriptor: {
-    fix?: (fixer: RuleFixer) => Fix;
-    messageId: "throwNewError";
-    node: CallExpressionNode;
-  }) => void;
-}
-
-/**
- * The rule's visitor: it inspects parsed call expressions.
- */
-interface Visitor {
-  CallExpression: (node: CallExpressionNode) => void;
-}
+type Callee = NodeOf<"CallExpression">["callee"];
 
 /**
  * The rule summary exposed by Oxlint configuration and editor tooling.
@@ -82,13 +34,17 @@ const factories: readonly (readonly [string, string])[] = [
  * @param callee - The call's callee.
  * @returns Whether it is `Data.TaggedError` or `Schema.TaggedError`.
  */
-const isFactory = (callee: SyntaxNode): boolean =>
+const isFactory = (callee: Callee): boolean =>
   callee.type === "MemberExpression" &&
-  callee.computed === false &&
-  callee.object?.type === "Identifier" &&
-  callee.property?.type === "Identifier" &&
+  !callee.computed &&
+  callee.object.type === "Identifier" &&
+  callee.property.type === "Identifier" &&
   factories.some(
-    ([object, member]) => callee.object?.name === object && callee.property?.name === member,
+    ([object, member]) =>
+      callee.object.type === "Identifier" &&
+      callee.property.type === "Identifier" &&
+      callee.object.name === object &&
+      callee.property.name === member,
   );
 
 /**
@@ -98,11 +54,8 @@ const isFactory = (callee: SyntaxNode): boolean =>
  * @param name - The called name.
  * @returns Whether it names an error.
  */
-const isErrorName = (name: string | undefined): boolean =>
-  name !== undefined &&
-  name.length >= 5 &&
-  regex("^[A-Z]", "u").test(name) &&
-  name.endsWith("Error");
+const isErrorName = (name: string): boolean =>
+  name.length >= 5 && regex("^[A-Z]", "u").test(name) && name.endsWith("Error");
 
 /**
  * Decide whether a call is made by an error's name: an identifier's, or a non-computed member's
@@ -111,15 +64,15 @@ const isErrorName = (name: string | undefined): boolean =>
  * @param callee - The call's callee.
  * @returns Whether its name is an error's.
  */
-const callsErrorName = (callee: SyntaxNode): boolean => {
+const callsErrorName = (callee: Callee): boolean => {
   if (callee.type === "Identifier") {
     return isErrorName(callee.name);
   }
 
   return (
     callee.type === "MemberExpression" &&
-    callee.computed === false &&
-    callee.property?.type === "Identifier" &&
+    !callee.computed &&
+    callee.property.type === "Identifier" &&
     isErrorName(callee.property.name)
   );
 };
@@ -129,7 +82,8 @@ const callsErrorName = (callee: SyntaxNode): boolean => {
  * oxc implements it (`crates/oxc_linter/src/rules/unicorn/throw_new_error.rs`), which exempts only
  * `Data.TaggedError`, with `Schema.TaggedError` exempt beside it. `Schema.TaggedError<Self>()` is a
  * class factory called once in an `extends` clause and never thrown, and the rule has no option to
- * exempt it.
+ * exempt it. Its nodes are oxlint's own, typed by the toolchain's rule types, so the plugin is the
+ * preset's `Plugin`.
  *
  * A call that is a decorator is no construction and is skipped. A call in an `extends` clause is
  * reported without a fix, and every other is fixed by writing `new` before it.
@@ -139,12 +93,9 @@ const throwNewError = {
    * @param context Oxlint rule context for reporting diagnostics.
    * @returns Visitor that inspects parsed call expressions.
    */
-  create(context: RuleContext): Visitor {
+  create(context: Context): Visitor {
     return {
-      /**
-       * @param node Parsed call expression candidate.
-       */
-      CallExpression(node: CallExpressionNode): void {
+      CallExpression: (node) => {
         if (
           node.parent.type === "Decorator" ||
           isFactory(node.callee) ||

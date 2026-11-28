@@ -1,23 +1,4 @@
-/**
- * A parsed try statement: the rule reads only its handler.
- */
-interface TryStatementNode {
-  handler?: unknown;
-}
-
-/**
- * The part of Oxlint's rule context the rule reports through.
- */
-interface RuleContext {
-  report: (descriptor: { messageId: "noBuiltInTryCatch"; node: TryStatementNode }) => void;
-}
-
-/**
- * The rule's visitor: it inspects parsed try statements.
- */
-interface Visitor {
-  TryStatement: (node: TryStatementNode) => void;
-}
+import type { Context, Visitor } from "@bjornpagen/devtools/oxlint/rule";
 
 /**
  * The rule summary exposed by Oxlint configuration and editor tooling.
@@ -34,31 +15,21 @@ const message = [
 ].join(" ");
 
 /**
- * Reports built-in try/catch blocks that obscure atomic failure boundaries.
+ * Reports built-in try/catch blocks that obscure atomic failure boundaries: a `try` with a `catch`,
+ * its handler present. Its nodes are oxlint's own, typed by the toolchain's rule types, so the
+ * plugin is the preset's `Plugin`.
  */
 const noBuiltInTryCatch = {
   /**
    * @param context Oxlint rule context for reporting diagnostics.
    * @returns Visitor that inspects parsed try statements.
    */
-  create(context: RuleContext): Visitor {
+  create(context: Context): Visitor {
     return {
-      /**
-       * @param node Parsed try statement candidate.
-       */
-      TryStatement(node: TryStatementNode): void {
-        if (node.handler === undefined) {
-          return;
+      TryStatement: (node) => {
+        if (node.handler !== null) {
+          context.report({ messageId: "noBuiltInTryCatch", node });
         }
-
-        if (node.handler === null) {
-          return;
-        }
-
-        context.report({
-          messageId: "noBuiltInTryCatch",
-          node,
-        });
       },
     };
   },
