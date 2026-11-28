@@ -16,7 +16,7 @@ import {
 } from "@bjornpagen/grizzle";
 import type { MigrationConnectionConfig } from "@bjornpagen/grizzle";
 import type { DbConnection } from "@bjornpagen/grizzle/runtime";
-import { roleNameOf } from "@bjornpagen/grizzle/runtime";
+import { CredentialError, roleNameOf } from "@bjornpagen/grizzle/runtime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
@@ -537,7 +537,6 @@ const firstAttempt = ({ password }: DbConnection) =>
  * @param cause - The value.
  * @returns Whether it is an instance of one of their classes.
  */
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- A guard over a `CredentialError`'s cause, which grizzle types as unknown.
 const isPasswordCommandError = (cause: unknown): cause is PasswordCommandError =>
   cause instanceof PasswordCommandFailed ||
   cause instanceof PasswordCommandNotRun ||
@@ -547,19 +546,16 @@ const isPasswordCommandError = (cause: unknown): cause is PasswordCommandError =
 /**
  * The cause of a connection attempt's failure, which must be grizzle's `CredentialError`.
  *
- * @param failure - What the attempt failed with.
+ * @param failure - What the attempt failed with: a side's build's failure or a password's, or
+ *   nothing where the attempt succeeded.
  * @returns The `CredentialError`'s cause where it is a password command's error, else nothing.
  */
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- A test reads the failure of a `Result` it already narrowed to no type.
-const attemptCause = (failure: unknown): PasswordCommandError | undefined => {
-  assert.strictEqual(
-    Predicate.hasProperty(failure, "_tag") ? failure._tag : undefined,
-    "CredentialError",
-  );
+const attemptCause = (
+  failure: CredentialError | Effect.Error<SideBuild> | undefined,
+): PasswordCommandError | undefined => {
+  assert.instanceOf(failure, CredentialError);
 
-  const cause = Predicate.hasProperty(failure, "cause") ? failure.cause : undefined;
-
-  return isPasswordCommandError(cause) ? cause : undefined;
+  return isPasswordCommandError(failure.cause) ? failure.cause : undefined;
 };
 
 /**

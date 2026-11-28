@@ -55,7 +55,6 @@ import { itemKind } from "#pantry/vocab/terms/tests.ts";
  * @param path - The document's path.
  * @returns The document's text.
  */
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- A document's package and path as rows of several relations hold them, each its codec's host value.
 const documentKeyOf = (pkg: unknown, path: unknown): string =>
   JSON.stringify([textOfField("Node", "package", pkg), textOfField("Node", "path", path)]);
 
@@ -116,7 +115,6 @@ interface Index {
   readonly at: (relation: string) => ReadonlyMap<string, HeldRow>;
   readonly attributeAt: (place: string, name: string) => string | undefined;
   readonly holdsChild: (child: readonly [unknown, unknown, unknown, unknown]) => boolean;
-  // oxlint-disable-next-line anti-slop/no-unknown-returns -- A node's kind, its codec's host value, which the restatements compare with kinds.
   readonly kindAt: (place: string) => unknown;
   readonly nodeAt: (place: string) => HeldRow | undefined;
   readonly parentOf: (row: HeldRow) => string | undefined;
@@ -299,7 +297,6 @@ const declaredNamesOf = (index: Index): readonly DeclaredName[] =>
  * @param name - The name.
  * @returns The declaration's `start`, none where the document declares no such name.
  */
-// oxlint-disable-next-line anti-slop/no-unknown-returns -- A declaration's start, its codec's host value, which a place's text reads.
 const resolvedIn = (index: Index, document: string, name: string): unknown =>
   declaredNamesOf(index).find(
     (declared) =>
@@ -661,7 +658,6 @@ const fieldKeyHolds = (index: Index): boolean => {
  * @param text - The text.
  * @returns Whether it is one.
  */
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- A node's text as its row holds it, its codec's host value.
 const typedText = (baseType: string | undefined, text: unknown): boolean => {
   const pattern = BaseTypePattern.rows.find((row) => row.baseType === baseType)?.pattern;
 

@@ -1,4 +1,3 @@
-/* oxlint-disable unicorn/text-encoding-identifier-case -- The codec search spells encoding labels (`UTF-8`, `UTF-16LE`) as XML 1.0 section 4.3.3 and crust's trees spell them: they are the data under test, not names passed to a Node encoding API. */
 /**
  * The codec search's genome: an XML document as the intentions its source text is written from,
  * not as bytes and not as crust's tree. Crust's tree is what a reader resolved: it has no
@@ -713,6 +712,24 @@ const singleByte = (text: string, highest: number): Uint8Array =>
   );
 
 /**
+ * A text's UTF-16 code units, read off its code points: one above the Basic Multilingual Plane is
+ * its surrogate pair (Unicode 16.0, section 3.9, D91), and every other, a lone surrogate among
+ * them, is its own unit, so the units are the text's own.
+ *
+ * @param text - The text.
+ * @returns Its code units.
+ */
+const utf16Units = (text: string): readonly number[] =>
+  Array.from(text, (character) => character.codePointAt(0) ?? 0).flatMap((point) =>
+    point > 0xff_ff
+      ? [
+          0xd8_00 + Math.floor((point - 0x1_00_00) / 0x4_00),
+          0xdc_00 + ((point - 0x1_00_00) % 0x4_00),
+        ]
+      : [point],
+  );
+
+/**
  * Encode text as UTF-16 code units, with a byte order mark or without one.
  *
  * @param text - The text.
@@ -721,16 +738,16 @@ const singleByte = (text: string, highest: number): Uint8Array =>
  * @returns The bytes.
  */
 const utf16 = (text: string, little: boolean, marked: boolean): Uint8Array => {
+  const units = utf16Units(text);
   const start = marked ? 2 : 0;
-  const bytes = new Uint8Array(start + 2 * text.length);
+  const bytes = new Uint8Array(start + 2 * units.length);
   const view = new DataView(bytes.buffer);
   if (marked) {
     view.setUint16(0, 0xfe_ff, little);
   }
 
-  for (let index = 0; index < text.length; index += 1) {
-    // oxlint-disable-next-line unicorn/prefer-code-point -- UTF-16 is written unit by unit.
-    view.setUint16(start + 2 * index, text.charCodeAt(index), little);
+  for (const [index, unit] of units.entries()) {
+    view.setUint16(start + 2 * index, unit, little);
   }
 
   return bytes;

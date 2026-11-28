@@ -6581,25 +6581,28 @@ const slotsTo = (tree: XdmDocument<Composed>, node: bigint): Option.Option<reado
 };
 
 /**
- * Rebuild an element with one of its descendants changed: the element the slots lead to, given to
- * `change`.
+ * What a change of an element gives it: its attributes and its children, every other field of the
+ * element kept as it was.
+ */
+type ElementParts = Pick<XdmElement<Composed>, "attributes" | "children">;
+
+/**
+ * Rebuild an element with one of its descendants changed: the element the slots lead to, its
+ * attributes and children as `change` gives them.
  *
  * @param element - The element.
  * @param slots - The slots from it down to the element to change, empty for itself.
- * @param change - The change.
+ * @param change - The change, from the element's attributes and children to their new ones.
  * @returns The element rebuilt.
  */
 const changedAt = <E extends XdmElement<Composed>>(
   element: E,
   slots: readonly number[],
-  change: (target: XdmElement<Composed>) => XdmElement<Composed>,
+  change: (target: ElementParts) => ElementParts,
 ): E => {
   const [slot, ...rest] = slots;
   if (slot === undefined) {
-    // SAFETY: each change spreads the element it is given and replaces only its children or its
-    // attributes, so the element it returns keeps every field of E.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The invariant is the SAFETY note above.
-    return change(element) as E;
+    return { ...element, ...change(element) };
   }
 
   return {
@@ -6631,20 +6634,20 @@ const withoutRefused = (
         ? Option.none()
         : Option.some({
             ...tree,
-            root: changedAt(tree.root, parent, (element) => ({
-              ...element,
-              children: element.children.filter((_, at) => at !== slot),
+            root: changedAt(tree.root, parent, ({ attributes, children }) => ({
+              attributes,
+              children: children.filter((_, at) => at !== slot),
             })),
           });
     }
 
     return Option.some({
       ...tree,
-      root: changedAt(tree.root, slots, (element) => ({
-        ...element,
-        attributes: element.attributes.filter(
+      root: changedAt(tree.root, slots, ({ attributes, children }) => ({
+        attributes: attributes.filter(
           ({ name }) => (name._tag === "closed" ? name.handle : name._tag) !== refusal.name,
         ),
+        children,
       })),
     });
   });
