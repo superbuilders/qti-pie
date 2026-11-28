@@ -470,6 +470,7 @@ export const walked = (readers: string): string => {
   const at = indexOf(
     readers,
     "/** The graded items' declarations' nodes of the kinds the machine reads",
+    0,
   );
 
   return `${readers.slice(0, at)}${walkReaders(gradeRoots)}\n\n${readers.slice(at)}`;
@@ -483,7 +484,7 @@ export const walked = (readers: string): string => {
  */
 export const withWalkReturns = (text: string): string => {
   const line = "\t\tprograms: programNodesOf(gradedSitting),\n";
-  const at = indexOf(text, line) + line.length;
+  const at = indexOf(text, line, 0) + line.length;
 
   return `${text.slice(0, at)}${walkReturns("gradedSitting")}\n${text.slice(at)}`;
 };
@@ -496,7 +497,7 @@ export const withWalkReturns = (text: string): string => {
  */
 export const withWalkBinds = (text: string): string => {
   const line = "\t\t\tprograms: args.programs.bind(bySession(session)),\n";
-  const at = indexOf(text, line) + line.length;
+  const at = indexOf(text, line, 0) + line.length;
 
   return `${text.slice(0, at)}${walkBinds()}\n${text.slice(at)}`;
 };
@@ -577,10 +578,11 @@ export const walkedTest = (tree: string): string => {
   const readersAt = indexOf(
     tree,
     "  /**\n   * Each document's declarations' nodes of the kinds the machine reads.",
+    0,
   );
   const withReaders = `${tree.slice(0, readersAt)}${walkTestReaders()}\n\n${tree.slice(readersAt)}`;
   const returnLine = "  return {\n    area_coords: areaCoords,\n";
-  const returnAt = indexOf(withReaders, returnLine) + "  return {\n".length;
+  const returnAt = indexOf(withReaders, returnLine, 0) + "  return {\n".length;
 
   return `${withReaders.slice(0, returnAt)}${walkTestReturns()}\n${withReaders.slice(returnAt)}`;
 };

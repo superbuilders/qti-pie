@@ -1051,10 +1051,10 @@ const referenceCases = [
  * instance's among them.
  *
  * @param body - The item body's content.
- * @param after - What follows the item body, a catalog for one case.
+ * @param after - What follows the item body: a catalog for one case, nothing for the others.
  * @returns Its entries.
  */
-const heldItemOf = (body: string, after = ""): ReadonlyMap<string, Uint8Array> =>
+const heldItemOf = (body: string, after: string): ReadonlyMap<string, Uint8Array> =>
   new Map([
     [
       "imsmanifest.xml",
@@ -1081,7 +1081,7 @@ const heldItemOf = (body: string, after = ""): ReadonlyMap<string, Uint8Array> =
 const heldPlaces = [
   {
     entriesOf: (n: number) =>
-      heldItemOf(`<table><tbody><tr><th id="${segmentOf(n)}">H</th></tr></tbody></table>`),
+      heldItemOf(`<table><tbody><tr><th id="${segmentOf(n)}">H</th></tr></tbody></table>`, ""),
     place: "a th's id",
   },
   {
@@ -1096,18 +1096,20 @@ const heldPlaces = [
     entriesOf: (n: number) =>
       heldItemOf(
         `<m:math><m:mi id="${segmentOf(n)}">x</m:mi><m:share src="#${segmentOf(n)}"/></m:math>`,
+        "",
       ),
     place: "a share's fragment",
   },
   {
     entriesOf: (n: number) =>
-      heldItemOf(`<p id="${segmentOf(n)}">Hi</p><xi:include href="fragment.xml"/>`),
+      heldItemOf(`<p id="${segmentOf(n)}">Hi</p><xi:include href="fragment.xml"/>`, ""),
     place: "an assembled document's ID",
   },
   {
     entriesOf: (n: number) =>
       heldItemOf(
         `<qti-custom-interaction response-identifier="RESPONSE"><x:e xmlns:x="urn:x" xsi:type="xs:ID">${segmentOf(n)}</x:e></qti-custom-interaction>`,
+        "",
       ),
     place: "an ID text",
   },

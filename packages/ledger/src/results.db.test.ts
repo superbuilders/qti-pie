@@ -777,7 +777,7 @@ const sixMembers = ["short", "other", "member-min", "draft-min", "essay-min", HU
 const shuffledSectionXmlOf = (
   identifier: string,
   content: string,
-  submission: "individual" | "simultaneous" = "simultaneous",
+  submission: "individual" | "simultaneous",
 ) =>
   `<?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-test xmlns="${asi}" identifier="${identifier}" title="${identifier}"><qti-test-part identifier="part" navigation-mode="linear" submission-mode="${submission}"><qti-assessment-section identifier="section" title="section" visible="true">${content}</qti-assessment-section></qti-test-part>
@@ -785,7 +785,7 @@ const shuffledSectionXmlOf = (
 
 const shuffledContent = `<qti-ordering shuffle="true"/>${shuffledMembers.map(({ path, ref }) => refXml(ref, path, "")).join("")}`;
 
-const shuffledTestXml = shuffledSectionXmlOf("shuffled", shuffledContent);
+const shuffledTestXml = shuffledSectionXmlOf("shuffled", shuffledContent, "simultaneous");
 
 const shuffledIndividualTestXml = shuffledSectionXmlOf(
   "shuffled-individual",
@@ -835,26 +835,31 @@ const shuffledLooseTestXml = shuffledSectionXmlOf(
   `<qti-ordering shuffle="true">
   <!-- each sitting draws its own order -->
 </qti-ordering>${looseMembers.map(({ path, ref }) => `<qti-assessment-item-ref identifier="${ref}" href="${path}" fixed="false"/>`).join("")}`,
+  "simultaneous",
 );
 
 const shuffledNestedTestXml = shuffledSectionXmlOf(
   "shuffled-nested",
   `<qti-ordering shuffle="true"/>${refXml(MEMBER, SHORT, "")}<qti-assessment-section identifier="inner" title="inner" visible="true">${refXml(SAVED, OTHER, "")}</qti-assessment-section>`,
+  "simultaneous",
 );
 
 const shuffledFixedTestXml = shuffledSectionXmlOf(
   "shuffled-fixed",
   `<qti-ordering shuffle="true"/><qti-assessment-item-ref identifier="${MEMBER}" href="${SHORT}" fixed="true"/>${refXml(SAVED, OTHER, "")}`,
+  "simultaneous",
 );
 
 const shuffledExtendedTestXml = shuffledSectionXmlOf(
   "shuffled-extended",
   `<qti-ordering shuffle="true"><by:rank xmlns:by="urn:example:ordering"/></qti-ordering>${refXml(MEMBER, SHORT, "")}${refXml(SAVED, OTHER, "")}`,
+  "simultaneous",
 );
 
 const shuffledMarkupTestXml = shuffledSectionXmlOf(
   "shuffled-markup",
   `<qti-ordering shuffle="true"><span>by rank</span></qti-ordering>${refXml(MEMBER, SHORT, "")}${refXml(SAVED, OTHER, "")}`,
+  "simultaneous",
 );
 
 /**

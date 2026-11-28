@@ -82,7 +82,7 @@ const inForce = (rule: string): string => {
   const read = `v(fields.SnapshotSingle${type}, "value")`;
   must(count(rule, read) === 1, `the single's read: ${rule}`);
 
-  const statement = lastIndexBefore(rule, "const {", indexOf(rule, read));
+  const statement = lastIndexBefore(rule, "const {", indexOf(rule, read, 0));
   must(statement !== -1, `the single's destructuring: ${rule}`);
 
   const bound = `const inForce = valuesInForce.${type}.bind({ sessions: latestSession });\n`;
@@ -107,7 +107,7 @@ const inForce = (rule: string): string => {
  */
 const valuesInForceText = (views: string): string => {
   const head = "export const valuesInForceOf = (ledger: LedgerLevel) => {\n";
-  const start = indexOf(views, head);
+  const start = indexOf(views, head, 0);
   const end = indexOf(views, "\n};\n", start) + "\n};\n".length;
   const body = views.slice(start + head.length, end);
   must(count(body, "} = ledger.relations;") === 1, "valuesInForceOf's one read of its level");
@@ -177,7 +177,7 @@ const GRADING_IMPORT = [
  * @returns The stage's text.
  */
 export const membersStage = (src: string, fragment: Fragments, views: string): string => {
-  const start = indexOf(src, "export const attemptArgumentsOf = ");
+  const start = indexOf(src, "export const attemptArgumentsOf = ", 0);
   const block = src.slice(start, indexOf(src, "\nexport const gradeAttemptOf = ", start));
   const readers = READERS.map(([key, name, doc]) => {
     const rules = [
@@ -201,7 +201,7 @@ export const membersStage = (src: string, fragment: Fragments, views: string): s
     ...READERS.map(([key, name]) => [key, name.slice(0, -"Of".length)] as const),
   ].toSorted(([a], [b]) => byCodeUnits(a, b));
   const ret = entries.map(([key, local]) => (key === local ? key : `${key}: ${local}`)).join(", ");
-  const builders = indexOf(src, "export const gradeArgumentsOf = ");
+  const builders = indexOf(src, "export const gradeArgumentsOf = ", 0);
   const doc = lastIndexBefore(src, "/**", builders);
   must(doc !== -1, "gradeArgumentsOf's doc comment");
 
