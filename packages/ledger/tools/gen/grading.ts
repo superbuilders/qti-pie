@@ -28,6 +28,7 @@ export const generator: Generator = {
 
     return text;
   },
+  kind: "process",
   reads: ["machine/"],
   target: "src/grading.ts",
 };

@@ -11,8 +11,9 @@
  * that differs from it (`pnpm generate:check`).
  *
  * The level loads `src/grading.ts`, a generated file, which loads plate's `admission-codes.ts`,
- * another: so `generate` imports the level when it runs, after their generators (`reads`), never
- * statically, which would load them before any generator runs.
+ * another: so the level's program (`#tools/gen/level.ts`), a process of its own, builds the level
+ * and prints this target's text from {@link sidecarsOf} and {@link finishCopiesText}, after their
+ * generators (`reads`), and the runner's graph never loads it.
  */
 import type { LedgerLevel } from "#ledger/delivery.ts";
 import type { Generator } from "#tools/gen/generator.ts";
@@ -42,8 +43,11 @@ interface Sidecar {
 
 /**
  * The Ledger level's snapshot sidecars, in the order it declares them.
+ *
+ * @param ledger The level.
+ * @returns The sidecars.
  */
-const sidecarsOf = (ledger: LedgerLevel): readonly Sidecar[] => {
+export const sidecarsOf = (ledger: LedgerLevel): readonly Sidecar[] => {
   const snapshotKey: readonly string[] = ledger.relations.Save.primaryKey;
 
   return Object.values(ledger.relations).flatMap((relation) =>
@@ -135,8 +139,11 @@ const closingSavesOf = (delivery: DeliveryLevel, { closing, saves }: CloseReads)
 
 /**
  * `src/finish-copies.ts` as this generator prints it, before the formatter.
+ *
+ * @param sidecars The level's snapshot sidecars.
+ * @returns The text.
  */
-const finishCopiesText = (sidecars: readonly Sidecar[]): string => {
+export const finishCopiesText = (sidecars: readonly Sidecar[]): string => {
   const names = sidecars.map(({ name }) => name).toSorted();
   const groups = cardinalities.map(
     ({ group, prefix }) =>
@@ -162,29 +169,11 @@ export const savedCopiesOf = (delivery: DeliveryLevel, reads: CloseReads) => {
 
 /**
  * The generator of `src/finish-copies.ts`: the Ledger level's sidecars, the level built over any
- * roster's registry, since a sidecar's fields are the same under every roster, printed and passed
- * through the formatter's one pass, whose output is its own fixed point.
+ * roster's registry, since a sidecar's fields are the same under every roster, printed by the
+ * level's program and passed through the formatter's one pass, whose output is its own fixed point.
  */
 export const generator: Generator = {
-  generate: async (tools) => {
-    const [{ QtiLom }, { ledgerOf }, { registryOf }, { customOperators }] = await Promise.all([
-      import("@qti-pie/pantry/qti/lom.ts"),
-      import("#ledger/ledger.ts"),
-      import("#ledger/registry/levels.ts"),
-      import("#ledger/registry/operators.ts"),
-    ]);
-    const ledger = ledgerOf(
-      registryOf(QtiLom, {
-        bindings: [],
-        graders: [],
-        operators: customOperators,
-        rubricUses: [],
-        tables: [],
-      }).Registry,
-    );
-
-    return await tools.format(finishCopiesText(sidecarsOf(ledger)));
-  },
+  kind: "level",
   reads: [
     "../crust/src/",
     "../pantry/src/",
