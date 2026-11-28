@@ -558,7 +558,11 @@ const laidIn = (html: string, headers: Readonly<Record<string, string>>) =>
           } else if (pathname === "/frame.html") {
             await route.fulfill({ body: html, headers: { ...headers } });
           } else if (pathname === "/modules/a.js") {
-            await route.fulfill({ body: contracting, contentType: "text/javascript" });
+            await route.fulfill({
+              body: contracting,
+              contentType: "text/javascript",
+              headers: { "access-control-allow-origin": "*" },
+            });
           } else {
             await route.fulfill({ body: "", status: 404 });
           }
@@ -694,7 +698,11 @@ const swipedIn = (html: string, headers: Readonly<Record<string, string>>) =>
           } else if (pathname === "/frame.html") {
             await route.fulfill({ body: html, headers: { ...headers } });
           } else if (pathname === "/modules/a.js") {
-            await route.fulfill({ body: manipulating, contentType: "text/javascript" });
+            await route.fulfill({
+              body: manipulating,
+              contentType: "text/javascript",
+              headers: { "access-control-allow-origin": "*" },
+            });
           } else {
             await route.fulfill({ body: "", status: 404 });
           }
@@ -851,7 +859,11 @@ describe("plate's PCI frame page in Chrome", () => {
                     } else if (body === undefined) {
                       await route.fulfill({ body: "", status: 404 });
                     } else if (body !== hung) {
-                      await route.fulfill({ body, contentType: "text/javascript" });
+                      await route.fulfill({
+                        body,
+                        contentType: "text/javascript",
+                        headers: { "access-control-allow-origin": "*" },
+                      });
                     }
                   });
                 });
@@ -954,6 +966,7 @@ describe("plate's PCI frame page in Chrome", () => {
                 await route.fulfill({
                   body: "define(function () { return 1; });",
                   contentType: "text/javascript",
+                  headers: { "access-control-allow-origin": "*" },
                 });
               } else {
                 await route.fulfill({ body: "", status: 404 });

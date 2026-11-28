@@ -304,7 +304,12 @@ const serveWith =
     } else if (pathname === "/frame.html") {
       response.writeHead(200, frame.headers).end(frame.html);
     } else if (pathname === `/${modulePath}`) {
-      response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" }).end(module);
+      response
+        .writeHead(200, {
+          "access-control-allow-origin": "*",
+          "content-type": "text/javascript; charset=utf-8",
+        })
+        .end(module);
     } else {
       response.writeHead(404).end();
     }

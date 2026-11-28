@@ -18,6 +18,11 @@
  * so it never runs as the host's origin, and `frame-ancestors 'self'` lets only the host's own
  * pages frame it.
  *
+ * The boot fetches every module script in CORS mode (`crossOrigin = "anonymous"`), so an error a
+ * module throws reaches the frame with its message, file and line rather than masked: a host
+ * serves its module files with `Access-Control-Allow-Origin: *`, the frame's origin being opaque,
+ * and a module served without it fails to load, by name.
+ *
  * What a PCI may fetch is held to `https:` (and `data:` and `blob:` URLs for images, media and
  * fonts): its stylesheets, images, media, fonts and its own requests. Its inline styles apply:
  * `style-src` allows `'unsafe-inline'`, in this page alone, so a `style` element or a `style`

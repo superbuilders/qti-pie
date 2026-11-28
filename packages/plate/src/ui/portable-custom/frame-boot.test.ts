@@ -5123,6 +5123,7 @@ interface RunEvent {
  * members it writes, its document, and a way for the run's own scripts to fire it an event.
  */
 interface RunElement {
+  crossOrigin?: string;
   readonly addEventListener: (type: string, listener: (event: RunEvent) => void) => void;
   readonly append: (...children: readonly unknown[]) => void;
   readonly before: (moved: SheetOwner) => void;
@@ -6666,6 +6667,32 @@ describe("the frame's boot, run", () => {
       },
       { lacked: [], reached: "" },
       "the boot runs as written in a browser of the floor, with no polyfill: the runs drive it in a realm that lacks every member of `#plate/test/browser-floor.ts`'s roster, and its source names none of them and uses no syntax that came later",
+    );
+  });
+
+  it("loads every module script it makes in CORS mode, crossOrigin anonymous, so no error a module throws is masked", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const script = scriptOf(page.html);
+    const made = await Effect.runPromise(
+      Effect.forEach(lives, (life) =>
+        Effect.promise(async () => {
+          const run = ran(script, life.hash, life.styled);
+
+          await life.drive(run);
+
+          return run.elements
+            .filter(({ tag }) => tag === "script")
+            .map((each) => each.crossOrigin ?? "none");
+        }),
+      ),
+    );
+    const scripts = made.flat();
+
+    assert.isNotEmpty(scripts, "the lives load module scripts");
+    assert.deepStrictEqual(
+      scripts,
+      scripts.map(() => "anonymous"),
+      "every module script the frame makes is fetched with crossOrigin anonymous",
     );
   });
 
