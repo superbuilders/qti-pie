@@ -246,9 +246,15 @@ const answers: Gen<Drawn> = (source) => {
 };
 
 /**
- * The word minimums judged: two to six words.
+ * The word minimums an answer of `words` words is judged under: every least from 2, the least a
+ * minimum states, to one past its count, where the verdict turns from accepted to refused, and 2
+ * alone where it counts fewer than two.
+ *
+ * @param words The answer's count of words.
+ * @returns The minimums' leasts.
  */
-const leasts = [2, 3, 4, 5, 6] as const;
+const leastsOf = (words: number): readonly number[] =>
+  Array.from({ length: Math.max(words, 1) }, (_, k) => k + 2);
 
 /**
  * Every situation the search must reach: each feature drawn, both verdicts, and each plant caught.
@@ -375,7 +381,6 @@ describe.skipIf(Option.isNone(lease))("a word minimum, as the database judges it
             explore(
               {
                 caseHang,
-                concurrency: 1,
                 coverage: required<Feature | Caught>(situations, {
                   cases: runs,
                   sense: notesOnly,
@@ -402,7 +407,7 @@ describe.skipIf(Option.isNone(lease))("a word minimum, as the database judges it
                       : drawnAnswer.value,
                     drawnAnswer.read,
                   );
-                  for (const least of leasts) {
+                  for (const least of leastsOf(words)) {
                     const minimum: WordMinimum = { least, text: drawnAnswer.read };
                     const expected = words >= least;
                     c.note(expected ? "accepted" : "refused");
