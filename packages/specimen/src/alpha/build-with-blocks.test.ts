@@ -70,7 +70,7 @@
  * @module
  */
 import { assert, layer } from "@effect/vitest";
-import { Context, Effect, Layer, Option } from "effect";
+import { Array as Arr, Context, Effect, Layer, Option } from "effect";
 import { buildWithBlocks } from "@qti-pie/plate/alpha/pci-modules";
 import {
   blocksHosted,
@@ -226,7 +226,7 @@ const propertiesOf = (supply: Counts): Readonly<Record<string, string>> =>
  * @returns The edge.
  */
 const rightOf = (boxes: readonly Box[]): number =>
-  Math.max(...boxes.map((box) => box.x + box.width));
+  Arr.reduce(boxes, Number.NEGATIVE_INFINITY, (most, box) => Math.max(most, box.x + box.width));
 
 /**
  * The left edge of the leftmost box.
@@ -234,7 +234,8 @@ const rightOf = (boxes: readonly Box[]): number =>
  * @param boxes The boxes.
  * @returns The edge.
  */
-const leftOf = (boxes: readonly Box[]): number => Math.min(...boxes.map((box) => box.x));
+const leftOf = (boxes: readonly Box[]): number =>
+  Arr.reduce(boxes, Number.POSITIVE_INFINITY, (least, box) => Math.min(least, box.x));
 
 /**
  * The bottom edge of the lowest box.
@@ -243,7 +244,7 @@ const leftOf = (boxes: readonly Box[]): number => Math.min(...boxes.map((box) =>
  * @returns The edge.
  */
 const bottomOf = (boxes: readonly Box[]): number =>
-  Math.max(...boxes.map((box) => box.y + box.height));
+  Arr.reduce(boxes, Number.NEGATIVE_INFINITY, (most, box) => Math.max(most, box.y + box.height));
 
 /**
  * The top edge of the highest box.
@@ -251,7 +252,8 @@ const bottomOf = (boxes: readonly Box[]): number =>
  * @param boxes The boxes.
  * @returns The edge.
  */
-const topOf = (boxes: readonly Box[]): number => Math.min(...boxes.map((box) => box.y));
+const topOf = (boxes: readonly Box[]): number =>
+  Arr.reduce(boxes, Number.POSITIVE_INFINITY, (least, box) => Math.min(least, box.y));
 
 /**
  * Report whether a box lies inside another.
