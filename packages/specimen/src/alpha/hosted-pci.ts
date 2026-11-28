@@ -61,6 +61,7 @@ import {
   probedAt,
   settledFor,
   settledRead,
+  settledForPress,
 } from "#specimen/alpha/delivered.ts";
 import type { KeyNotDelivered, TapNotDelivered } from "#specimen/alpha/delivered.ts";
 import { chromeFor, unboundedPrimaryWait } from "#specimen/ui/chrome.ts";
@@ -673,14 +674,17 @@ export const hostedPageServing = (
             (point) => {
               const step = `tap ${String(point.x)},${String(point.y)}`;
 
-              return pressInto(
-                frame,
-                attempt,
-                step,
-                { anchor: anchoredAt(0, 0, point.x, point.y), meant: meantFor(":root", 0) },
-                (aim) => attempt(step, () => page.mouse.click(aim.x, aim.y)),
-                (aim) =>
-                  attempt(`probe after ${step}`, () => page.mouse.move(probedAt(aim).x, aim.y)),
+              return Effect.flatMap(settledForPress(frame, attempt, step), (placed) =>
+                pressInto(
+                  frame,
+                  attempt,
+                  step,
+                  placed,
+                  { anchor: anchoredAt(0, 0, point.x, point.y), meant: meantFor(":root", 0) },
+                  (aim) => attempt(step, () => page.mouse.click(aim.x, aim.y)),
+                  (aim) =>
+                    attempt(`probe after ${step}`, () => page.mouse.move(probedAt(aim).x, aim.y)),
+                ),
               );
             },
             { discard: true },

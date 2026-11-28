@@ -39,7 +39,7 @@ import { Data, Effect, Option, Schema } from "effect";
 import type { Scope } from "effect";
 import { Digest } from "effect/crypto";
 import { parseHTML } from "linkedom";
-import type { Frame, Page, Route } from "playwright-core";
+import type { CDPSession, Frame, Page, Route } from "playwright-core";
 import { chromeFor, unboundedPrimaryWait } from "#specimen/ui/chrome.ts";
 import { resolvePciModules } from "@qti-pie/plate";
 import type { PciModules } from "@qti-pie/plate";
@@ -54,8 +54,11 @@ import {
   nameOf,
   pressInto,
   probedAt,
+  strokeInto,
   settledFor,
   settledRead,
+  stateRead,
+  settledForPress,
 } from "#specimen/alpha/delivered.ts";
 import type { KeyNotDelivered, TapNotDelivered, Target } from "#specimen/alpha/delivered.ts";
 import { markObjects } from "@qti-pie/plate/alpha/pci-modules";
@@ -533,6 +536,29 @@ export interface ShownBeforeModule {
 export type Widening = "at-once" | "late";
 
 /**
+ * An object's state, by its place: its press, whether it takes a tap, and how many rings it holds.
+ */
+export interface ObjectState {
+  readonly disabled: boolean;
+  readonly pressed: string | null;
+  readonly rings: number;
+}
+
+/**
+ * What of a frame's document an input could leave behind and a state read sees: each object's
+ * state, by place; what holds the focus, the active element by its tag and its object's place,
+ * none where the document's body does; and the text the document's selection holds. Left out on
+ * purpose: the frame's and the page's scroll, a pointer's capture, and `:hover` and `:active`,
+ * which a touch the browser took for its own would change only by cancelling its pointer, which
+ * every swipe counts.
+ */
+export interface HeldState {
+  readonly focus: string | null;
+  readonly objects: readonly ObjectState[];
+  readonly selection: string;
+}
+
+/**
  * A page of the harness, holding one mark item's frame at a time.
  */
 export interface RingPage {
@@ -550,6 +576,12 @@ export interface RingPage {
    */
   readonly messages: Effect.Effect<readonly FrameMessage[], MarkObjectsFailure>;
   /**
+   * What of the frame an input could leave behind, its state and none of its geometry ({@link
+   * HeldState}), read as a state read (`stateRead` in `#specimen/alpha/delivered.ts`): at once, so
+   * a caller that needs the frame's pending work done first settles before it (`drawn`).
+   */
+  readonly held: Effect.Effect<HeldState, MarkObjectsFailure>;
+  /**
    * Make a fresh frame for the item with its module file held back, read what the frame shows once
    * it asks for the module, by when its markup is in place, then let the module load and settle on
    * the frame's `ready` or `failed`.
@@ -565,14 +597,27 @@ export interface RingPage {
    */
   readonly start: (item: MarkItem, start: Start) => Effect.Effect<FrameMessage, MarkObjectsFailure>;
   /**
-   * Put a finger down at an object's centre, by its place, delivered to the frame's document there
+   * How many touch points the host page says its device has (`navigator.maxTouchPoints`), read as a
+   * state read: 0 with touch off, as the page starts, and 1 while a touch session has touch on
+   * ({@link RingPage.touchSession}), which emulates touch for the page's own target.
+   */
+  readonly touchPoints: Effect.Effect<number, MarkObjectsFailure>;
+  /**
+   * A touch session with touch on, for the swipes of one scope: opened and touch turned on as the
+   * scope takes it, touch turned off and the session closed as the scope ends, however it ends, a
+   * failure to turn touch on included.
+   */
+  readonly touchSession: Effect.Effect<CDPSession, MarkObjectsFailure, Scope.Scope>;
+  /**
+   * Put a finger down at an object's centre, by its place, on a touch session ({@link
+   * RingPage.touchSession}), delivered to the frame's document there
    * (`#specimen/alpha/delivered.ts`), and swipe it sideways by a distance in CSS pixels, then lift
-   * it, as a child's swipe does on a touch screen: a devtools session of its own with touch on for
-   * the swipe alone. Give where the host page stood before and after (after a navigation that took
-   * its document, the address "navigated away"), and how many of the frame's pointers the browser
-   * cancelled, taking the gesture for its own.
+   * it, as a child's swipe does on a touch screen. Give where the host page stood before and after
+   * (after a navigation that took its document, the address "navigated away"), and how many of the
+   * frame's pointers the browser cancelled, taking the gesture for its own.
    */
   readonly swipe: (
+    session: CDPSession,
     place: number,
     by: number,
   ) => Effect.Effect<
@@ -901,109 +946,67 @@ const whereabouts = (page: Page): Effect.Effect<Whereabouts, MarkObjectsFailure>
   );
 
 /**
- * Start counting, in the frame's document, the pointers the browser cancels: it cancels a touch's
- * pointer once it takes the gesture for its own (a pan, or the swipe back), and never while the PCI
- * takes every touch. The count lives on the document's element; its listener is added once.
- */
-const watchCancels = (): void => {
-  const root = document.documentElement;
-
-  if (root.dataset["cancelsWatched"] === undefined) {
-    root.dataset["cancelsWatched"] = "";
-    document.addEventListener(
-      "pointercancel",
-      () => {
-        root.dataset["cancels"] = String(Number(root.dataset["cancels"] ?? "0") + 1);
-      },
-      { capture: true },
-    );
-  }
-
-  root.dataset["cancels"] = "0";
-};
-
-/**
- * Read how many pointers the browser cancelled in the frame's document since {@link watchCancels}.
+ * Swipe one finger sideways from what it is meant to start on, on the frame's touch session
+ * (touch on for the frame's swipes): down, delivered to the frame's document there
+ * (`#specimen/alpha/delivered.ts`) or failing as `tap not delivered`, then `swipeSteps` equal moves
+ * from where it went down and the lift, sent one after another and confirmed by the document's own
+ * end of the stroke (`strokeInto`). The frame's pointers the browser cancelled are counted by the
+ * stroke's end: none where the PCI kept the whole swipe. A browser takes a touch for its own pan,
+ * zoom or swipe back only by cancelling its pointer, so a stroke that ended in its release took
+ * the page nowhere by the browser's hand, and the page's address is read after it with no wait.
  *
- * @returns The count.
- */
-const cancelsSeen = (): number => Number(document.documentElement.dataset["cancels"] ?? "0");
-
-/**
- * Swipe one finger sideways from what it is meant to start on, on a devtools session of its own
- * that turns touch on for the swipe alone and is detached with it: down, delivered to the frame's
- * document there (`#specimen/alpha/delivered.ts`) or failing as `tap not delivered`, then
- * `swipeSteps` equal moves from where it went down, up, then two of the page's animation frames.
- * The frame's cancelled pointers are counted meanwhile: none where the PCI kept the whole swipe,
- * and -1 where the frame went with its page.
- *
- * @param page The page.
+ * @param session The frame's touch session.
  * @param frame The PCI's frame.
  * @param from What the finger goes down on, and where inside its box.
  * @param by How far it moves sideways, in CSS pixels, to the right where positive.
  * @returns The pointers the browser cancelled.
  */
 const swiped = (
-  page: Page,
+  session: CDPSession,
   frame: Frame,
   from: Target,
   by: number,
 ): Effect.Effect<number, MarkObjectsFailure | TapNotDelivered> =>
-  Effect.scoped(
-    Effect.gen(function* swiping() {
-      yield* attempt("count the frame's cancelled pointers", () => frame.evaluate(watchCancels));
+  Effect.gen(function* swiping() {
+    const { aim, at } = yield* pressInto(
+      frame,
+      attempt,
+      `put a finger down on ${nameOf(from.meant)}`,
+      yield* settledForPress(frame, attempt, `put a finger down on ${nameOf(from.meant)}`),
+      from,
+      (point) =>
+        attempt("put a finger down", () =>
+          session.send("Input.dispatchTouchEvent", { touchPoints: [point], type: "touchStart" }),
+        ).pipe(Effect.asVoid),
+      (point) =>
+        attempt("probe after the finger went down", () =>
+          session.send("Input.dispatchTouchEvent", {
+            touchPoints: [probedAt(point)],
+            type: "touchMove",
+          }),
+        ).pipe(Effect.asVoid),
+    );
 
-      const session = yield* Effect.acquireRelease(
-        attempt("open a touch session", () => page.context().newCDPSession(page)),
-        (opened) => Effect.promise(() => opened.detach()),
-      );
-
-      yield* attempt("turn touch on", () =>
-        session.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 }),
-      );
-
-      const { aim } = yield* pressInto(
-        frame,
-        attempt,
-        `put a finger down on ${nameOf(from.meant)}`,
-        from,
-        (point) =>
-          attempt("put a finger down", () =>
-            session.send("Input.dispatchTouchEvent", { touchPoints: [point], type: "touchStart" }),
-          ).pipe(Effect.asVoid),
-        (point) =>
-          attempt("probe after the finger went down", () =>
+    const { cancelled } = yield* strokeInto(
+      frame,
+      attempt,
+      "swipe the finger and lift it",
+      { x: at.x + by, y: at.y },
+      attempt("swipe the finger and lift it", () =>
+        Promise.all([
+          ...Array.from({ length: swipeSteps }, (_unused, step) =>
             session.send("Input.dispatchTouchEvent", {
-              touchPoints: [probedAt(point)],
-              type: "touchMove",
-            }),
-          ).pipe(Effect.asVoid),
-      );
-
-      yield* Effect.forEach(
-        Array.from({ length: swipeSteps }, (_unused, step) => step + 1),
-        (step) =>
-          attempt("move the finger", () =>
-            session.send("Input.dispatchTouchEvent", {
-              touchPoints: [{ x: aim.x + (by * step) / swipeSteps, y: aim.y }],
+              touchPoints: [{ x: aim.x + (by * (step + 1)) / swipeSteps, y: aim.y }],
               type: "touchMove",
             }),
           ),
-        { discard: true },
-      );
-      yield* attempt("lift the finger", () =>
-        session.send("Input.dispatchTouchEvent", { touchPoints: [], type: "touchEnd" }),
-      );
-      yield* attempt("turn touch off", () =>
-        session.send("Emulation.setTouchEmulationEnabled", { enabled: false }),
-      );
-      yield* Effect.ignore(attempt("let the page settle", () => page.evaluate(framesIn)));
+          session.send("Input.dispatchTouchEvent", { touchPoints: [], type: "touchEnd" }),
+        ]),
+      ).pipe(Effect.asVoid),
+    );
 
-      return yield* attempt("read the frame's cancelled pointers", () =>
-        frame.evaluate(cancelsSeen),
-      ).pipe(Effect.orElseSucceed(() => -1));
-    }),
-  );
+    return cancelled;
+  });
 
 /**
  * Open a page of the harness in Chrome, on its server.
@@ -1019,7 +1022,6 @@ export const ringPage: Effect.Effect<RingPage, MarkObjectsFailure, Scope.Scope> 
     yield* attempt("listen in every document of the page", () => page.addInitScript(listening));
 
     const thrown: string[] = [];
-
     page.on("pageerror", (error) => {
       thrown.push(`${error.name}: ${error.message}`);
     });
@@ -1087,6 +1089,26 @@ export const ringPage: Effect.Effect<RingPage, MarkObjectsFailure, Scope.Scope> 
                 document.querySelector("iframe")?.setAttribute("width", String(pixels));
               }, width),
         ),
+      held: Effect.flatMap(framed, (inner) =>
+        stateRead(inner, attempt, "read what the frame holds", (): HeldState => {
+          const active = document.activeElement;
+
+          return {
+            focus:
+              active === null || active === document.body
+                ? null
+                : `${active.localName}${active.closest<HTMLElement>('[data-part="object"]')?.dataset["place"] ?? ""}`,
+            objects: [...document.querySelectorAll<HTMLElement>('[data-part="object"]')].map(
+              (object) => ({
+                disabled: object instanceof HTMLButtonElement && object.disabled,
+                pressed: object.getAttribute("aria-pressed"),
+                rings: object.querySelectorAll(':scope > [data-part="ring"]').length,
+              }),
+            ),
+            selection: document.getSelection()?.toString() ?? "",
+          };
+        }),
+      ),
       messages: attempt("read the frame's messages", () =>
         page.evaluate<readonly FrameMessage[]>("window.frameMessages"),
       ),
@@ -1131,12 +1153,12 @@ export const ringPage: Effect.Effect<RingPage, MarkObjectsFailure, Scope.Scope> 
 
           return message;
         }),
-      swipe: (place, by) =>
+      swipe: (session, place, by) =>
         Effect.gen(function* swipe() {
           const document = yield* framed;
           const before = yield* whereabouts(page);
           const cancelled = yield* swiped(
-            page,
+            session,
             document,
             {
               anchor: centred,
@@ -1161,6 +1183,7 @@ export const ringPage: Effect.Effect<RingPage, MarkObjectsFailure, Scope.Scope> 
               document,
               attempt,
               step,
+              yield* settledForPress(document, attempt, step),
               {
                 anchor: centred,
                 meant: meantFor(`[data-part="object"][data-place="${String(place)}"]`, 0),
@@ -1180,6 +1203,36 @@ export const ringPage: Effect.Effect<RingPage, MarkObjectsFailure, Scope.Scope> 
             return [...thrown];
           }),
         ),
+      ),
+      touchPoints: stateRead(
+        page.mainFrame(),
+        attempt,
+        "read the page's touch points",
+        () => navigator.maxTouchPoints,
+      ),
+      touchSession: Effect.flatMap(
+        Effect.acquireRelease(
+          attempt("open a touch session", () => page.context().newCDPSession(page)),
+          (session) => Effect.promise(() => session.detach()),
+        ),
+        (session) =>
+          Effect.as(
+            Effect.acquireRelease(
+              attempt("turn touch on", () =>
+                session.send("Emulation.setTouchEmulationEnabled", {
+                  enabled: true,
+                  maxTouchPoints: 1,
+                }),
+              ),
+              () =>
+                Effect.ignore(
+                  attempt("turn touch off", () =>
+                    session.send("Emulation.setTouchEmulationEnabled", { enabled: false }),
+                  ),
+                ),
+            ),
+            session,
+          ),
       ),
     } satisfies RingPage;
   },

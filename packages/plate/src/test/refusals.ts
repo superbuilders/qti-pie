@@ -24,70 +24,80 @@ export interface Refused {
 }
 
 /**
- * The package's root, whose `tsconfig.json` the module compiles under.
+ * Plate's root, whose `tsconfig.json` its refused calls compile under.
  */
 const packageRoot = path.resolve(import.meta.dirname, "..", "..");
 
 /**
- * Where the module stands, in plate's `src/` beside the sources it imports; no file is there, and
- * the compiler reads it from memory alone.
+ * Where a module of refused calls stands and what it compiles under: a path beside the sources it
+ * imports, where no file is and the compiler reads it from memory alone; the `tsconfig.json` whose
+ * compiler options it takes; and the folder the compiler runs from.
  */
-const modulePath = path.join(packageRoot, "src", "refused-calls.ts");
+export interface RefusalsUnder {
+  readonly modulePath: string;
+  readonly root: string;
+  readonly tsconfig: string;
+}
 
 /**
  * Compile a module of the given imports and declarations, then the given calls, each on a line of
- * its own, and give every diagnostic the compiler gives it, syntactic and semantic, in the order of
- * the lines they start on.
+ * its own, where and under what `under` says, and give every diagnostic the compiler gives it,
+ * syntactic and semantic, in the order of the lines they start on.
  *
- * @param head The module's imports and declarations, a line each.
- * @param calls The calls, a line each.
- * @returns Each diagnostic, as the line it starts on and its code.
+ * @param under Where the module stands and what it compiles under.
+ * @returns The compile, of the module's imports and declarations, a line each, and its calls, a
+ *   line each, giving each diagnostic as the line it starts on and its code.
  */
-export const refusedCalls = (
-  head: readonly string[],
-  calls: readonly string[],
-): Effect.Effect<readonly Refused[]> => {
-  const lines = [...head, ...calls];
-  const text = lines.join("\n");
+export const refusedCallsUnder =
+  ({ modulePath, root, tsconfig }: RefusalsUnder) =>
+  (head: readonly string[], calls: readonly string[]): Effect.Effect<readonly Refused[]> => {
+    const lines = [...head, ...calls];
+    const text = lines.join("\n");
 
-  return Effect.acquireUseRelease(
-    Effect.sync(
-      () =>
-        new API({
-          cwd: packageRoot,
-          fs: {
-            directoryExists: serverFS.useOS,
-            fileExists: (name) => (name === modulePath ? true : serverFS.useOS),
-            getAccessibleEntries: serverFS.useOS,
-            readFile: (name) => (name === modulePath ? text : serverFS.useOS),
-            realpath: (name) => (name === modulePath ? serverFS.identity : serverFS.useOS),
-            removeFile: serverFS.error,
-            stat: (name) => (name === modulePath ? serverFS.fakeStat : serverFS.useOS),
-            writeFile: serverFS.error,
-          },
+    return Effect.acquireUseRelease(
+      Effect.sync(
+        () =>
+          new API({
+            cwd: root,
+            fs: {
+              directoryExists: serverFS.useOS,
+              fileExists: (name) => (name === modulePath ? true : serverFS.useOS),
+              getAccessibleEntries: serverFS.useOS,
+              readFile: (name) => (name === modulePath ? text : serverFS.useOS),
+              realpath: (name) => (name === modulePath ? serverFS.identity : serverFS.useOS),
+              removeFile: serverFS.error,
+              stat: (name) => (name === modulePath ? serverFS.fakeStat : serverFS.useOS),
+              writeFile: serverFS.error,
+            },
+          }),
+      ),
+      (api) =>
+        Effect.sync(() => {
+          const program = api.createProgram([modulePath], api.parseConfigFile(tsconfig).options);
+
+          return [
+            ...program.getSyntacticDiagnostics(modulePath),
+            ...program.getSemanticDiagnostics(modulePath),
+          ]
+            .map((diagnostic) => ({
+              at: diagnostic.startPosition?.line ?? -1,
+              code: diagnostic.code,
+            }))
+            .toSorted((one, other) => one.at - other.at)
+            .map(({ at, code }) => ({ code, line: lines[at] ?? `line ${String(at)}` }));
         }),
-    ),
-    (api) =>
-      Effect.sync(() => {
-        const program = api.createProgram(
-          [modulePath],
-          api.parseConfigFile(path.join(packageRoot, "tsconfig.json")).options,
-        );
+      (api) =>
+        Effect.sync(() => {
+          api.close();
+        }),
+    );
+  };
 
-        return [
-          ...program.getSyntacticDiagnostics(modulePath),
-          ...program.getSemanticDiagnostics(modulePath),
-        ]
-          .map((diagnostic) => ({
-            at: diagnostic.startPosition?.line ?? -1,
-            code: diagnostic.code,
-          }))
-          .toSorted((one, other) => one.at - other.at)
-          .map(({ at, code }) => ({ code, line: lines[at] ?? `line ${String(at)}` }));
-      }),
-    (api) =>
-      Effect.sync(() => {
-        api.close();
-      }),
-  );
-};
+/**
+ * Plate's refused calls: a module in plate's `src/`, compiled under plate's `tsconfig.json`.
+ */
+export const refusedCalls = refusedCallsUnder({
+  modulePath: path.join(packageRoot, "src", "refused-calls.ts"),
+  root: packageRoot,
+  tsconfig: path.join(packageRoot, "tsconfig.json"),
+});
