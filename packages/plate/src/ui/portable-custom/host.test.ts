@@ -81,8 +81,8 @@ const plainly: Shown = { border: 0, pulsing: false };
 /**
  * The page and the frame end as the test holds them: the frame element's `height` attribute as the
  * island wrote it; the failures the island was told of, in order; a way to post the island a
- * message from the frame, and one to post it anything at all; the frame's nonce; what the
- * island told the frame, in order; and a way to run the page's next animation frame, the host's
+ * message from the frame, and one to post it anything at all; the frame's nonce and its `src`; what
+ * the island told the frame, in order; and a way to run the page's next animation frame, the host's
  * tween first and then the callbacks queued for it.
  */
 interface Hosted {
@@ -92,6 +92,7 @@ interface Hosted {
   readonly from: (message: FrameToPage) => void;
   readonly fromAny: (data: Posted) => void;
   readonly nonce: string;
+  readonly src: string;
   readonly told: PageMessage[];
 }
 
@@ -225,6 +226,7 @@ const hosted = (tween: Tween | null, shown: Shown, touched: () => void): Hosted 
     from,
     fromAny,
     nonce,
+    src: frame.src,
     told,
   };
 };
@@ -389,6 +391,17 @@ describe("plate's island, as it answers its frame", () => {
         presenceIdleMillis - presenceBeaconPeriodMillis,
       ],
       "without the relay, the beacon stops at the idle limit though the child is at the PCI",
+    );
+  });
+
+  it("loads the host's frame page under the digest of the page it was built with, so no cache keyed by URL gives it another page", () => {
+    const page = hosted(null, plainly, Function.constVoid);
+    const src = new URL(page.src);
+
+    assert.deepStrictEqual(
+      { digest: src.searchParams.get("digest"), page: `${src.origin}${src.pathname}` },
+      { digest: frameDigest, page: pci.facts.loader },
+      "the frame's src is the host's loader with the island's frame digest as its digest parameter",
     );
   });
 
