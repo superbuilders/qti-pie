@@ -632,7 +632,7 @@ const hostIn = (
     const stage = root?.querySelector('[data-slot="plate-portable-custom-stage"]');
     const markup = root?.querySelector('[data-slot="plate-portable-custom-markup"]');
 
-    if (root === null || root === undefined || stage === null || stage === undefined) {
+    if (root === null || stage === null || stage === undefined) {
       return yield* failed(`found ${item.id}'s PCI on its page`, document.body.innerHTML);
     }
 
@@ -828,9 +828,6 @@ const pointOf = (page: Page, spot: Spot): Effect.Effect<Point, CounterTrayFailur
       }
       case "between the zones": {
         return { x: mat.x + 30, y: (mat.y + mat.height + tray.y) / 2 };
-      }
-      default: {
-        return spot satisfies never;
       }
     }
   });
@@ -1745,9 +1742,6 @@ const focusable = (
     case "cell": {
       return Option.none();
     }
-    default: {
-      return spot satisfies never;
-    }
   }
 };
 
@@ -1851,9 +1845,6 @@ const act = (
           yield* tapOn(page, { at: 1, kind: "counter", zone: from }, way.by);
           yield* tapOn(page, { kind: "zone", zone: other }, way.by);
           break;
-        }
-        default: {
-          gesture satisfies never;
         }
       }
     }

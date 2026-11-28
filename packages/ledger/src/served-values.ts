@@ -284,9 +284,6 @@ const cellOf = (variable: string, single: Single): Effect.Effect<Cell> => {
     case "file": {
       return Effect.die(UnpostedFile.make({ variable }));
     }
-    default: {
-      return single satisfies never;
-    }
   }
 };
 
