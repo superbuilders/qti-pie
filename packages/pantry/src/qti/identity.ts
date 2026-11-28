@@ -113,24 +113,7 @@
  * @see {@link https://www.imsglobal.org/sites/default/files/spec/qti/v3/md-bind/index.html | QTI 3.0 Metadata, §2.7.1.3 Language}
  * @see {@link https://www.rfc-editor.org/rfc/rfc5646#section-2.1.1 | RFC 5646, §2.1.1 Formatting of Language Tags}
  */
-import {
-  check,
-  closedId,
-  contained,
-  counted,
-  Crypto,
-  drawn,
-  fin,
-  generated,
-  key,
-  law,
-  on,
-  pg,
-  relation,
-  select,
-  sha256,
-} from "@bjornpagen/grizzle";
-import type { RowScalars } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import {
   Identity,
   NodeKind,
@@ -174,12 +157,12 @@ import { entryOf } from "#pantry/vocab/laws.ts";
  * the text stays complete, and each document's IDs are counted by `Document.ids`; only an admitted
  * element's ID is bound (its `admitted`).
  */
-export const DocumentId = law(
+export const DocumentId = g.law(
   entryOf("DocumentId key"),
-  relation(
+  g.relation(
     "DocumentId",
     {
-      admitted: pg.boolean,
+      admitted: g.bool,
       owner: natural,
       package: PackageName,
       path: EntryPath,
@@ -204,9 +187,9 @@ export const DocumentId = law(
  * - **accumulated:** `tokenText`, the end of its tokens' concatenation;
  * - **generated:** `tokenTextDigest`, its digest, the fold's end on the family's last axis.
  */
-export const IdentityText = law(
+export const IdentityText = g.law(
   entryOf("E1 derived"),
-  relation.generated(
+  g.relation.generated(
     "IdentityText",
     {
       package: PackageName,
@@ -227,21 +210,21 @@ export const IdentityText = law(
  * (`#pantry/qti/token-list.ts`), its family's group its element's, which `Idref target` reads. The
  * order is the text's: an `xs:IDREFS` value is an `xs:list`, an ordered sequence of tokens.
  */
-export const TextIdref = law(entryOf("E1 derived"), listTokens("TextIdref"));
+export const TextIdref = g.law(entryOf("E1 derived"), listTokens("TextIdref"));
 
 /**
  * One `label` on an element of a document that asks for its tool, keyed by the element ({@link
  * labelAttributes}, spec reading `label-tool`), with its document's root kind, which says whether
  * Label tools binds it.
  */
-export const LabelUse = law(
+export const LabelUse = g.law(
   entryOf("Label tools"),
-  relation(
+  g.relation(
     "LabelUse",
     {
       package: PackageName,
       path: EntryPath,
-      rootKind: closedId(NodeKind),
+      rootKind: g.closedId(NodeKind),
       start: natural,
     },
     ["package", "path", "start"],
@@ -257,9 +240,9 @@ export const LabelUse = law(
  * with no copy on `Node`. The element's kind and parent are its node's, which the scope's laws read
  * through `Node` (`#pantry/qti/overlay-queries/identity.ts`).
  */
-export const SsmlScope = law(
+export const SsmlScope = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "SsmlScope",
     { fragment: natural, package: PackageName, path: EntryPath, start: natural },
     ["package", "path", "start"],
@@ -275,9 +258,9 @@ export const SsmlScope = law(
  * info, and every other element its parent's, so a scope is read up the tree with no copy on
  * `Node`, as {@link SsmlScope} reads a fragment, through its node's kind and parent.
  */
-export const CatalogScope = law(
+export const CatalogScope = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "CatalogScope",
     { package: PackageName, path: EntryPath, scope: natural, start: natural },
     ["package", "path", "start"],
@@ -292,14 +275,14 @@ export const CatalogScope = law(
  * assembly, in its assembly's, once per instance ({@link PlacedIdref}). Its rows count as
  * `Document.idrefTargets`.
  */
-export const IdrefTarget = law(
+export const IdrefTarget = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "IdrefTarget",
     {
-      assembled: pg.boolean,
+      assembled: g.bool,
       id: matchedText,
-      idDigest: sha256,
+      idDigest: g.sha256,
       package: PackageName,
       path: EntryPath,
     },
@@ -326,17 +309,17 @@ export const IdrefTarget = law(
  * IDs, from one in an assembly, whose share resolves once per instance; and `placements`, the count
  * of its `PlacedShareTarget` rows (`#pantry/qti/mathml-share.ts`).
  */
-export const ShareFragment = law(
+export const ShareFragment = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "ShareFragment",
     {
-      assembled: pg.boolean,
+      assembled: g.bool,
       id: matchedText,
-      idDigest: sha256,
+      idDigest: g.sha256,
       package: PackageName,
       path: EntryPath,
-      placements: drawn(natural),
+      placements: g.drawn(natural),
       start: natural,
     },
     ["package", "path", "start"],
@@ -352,13 +335,13 @@ export const ShareFragment = law(
  * merged document holds it in, so a fragment placed twice holds its IDs twice. `idDigest`, the id's
  * SHA-256, is what a law that finds a placed ID by its value reads, since the id has no bound.
  */
-export const PlacedId = law(
+export const PlacedId = g.law(
   entryOf("E1 derived"),
-  relation.generated(
+  g.relation.generated(
     "PlacedId",
     {
       assembly: EntryPath,
-      assemblyKind: closedId(NodeKind),
+      assemblyKind: g.closedId(NodeKind),
       id: matchedText,
       instance: natural,
       owner: natural,
@@ -367,7 +350,9 @@ export const PlacedId = law(
       start: natural,
     },
     ["package", "assembly", "instance", "start"],
-    (p) => ({ idDigest: law(entryOf("E1 derived"), generated(sha256, Crypto.sha256(p.id))) }),
+    (p) => ({
+      idDigest: g.law(entryOf("E1 derived"), g.generated(g.sha256, g.Crypto.sha256(p.id))),
+    }),
   ),
 );
 
@@ -377,14 +362,14 @@ export const PlacedId = law(
  * id: an {@link IdrefTarget} of the instance's document, `path`, which resolves among its assembly's
  * IDs ("Idref target").
  */
-export const PlacedIdref = law(
+export const PlacedIdref = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "PlacedIdref",
     {
       assembly: EntryPath,
       id: matchedText,
-      idDigest: sha256,
+      idDigest: g.sha256,
       instance: natural,
       package: PackageName,
       path: EntryPath,
@@ -396,30 +381,30 @@ export const PlacedIdref = law(
 /**
  * Each document's IDs, counted by `Document.ids`.
  */
-const documentIdFamily = counted(on(DocumentId, "package", "path"), fin(Document, "ids"));
+const documentIdFamily = g.counted(g.on(DocumentId, "package", "path"), g.fin(Document, "ids"));
 
 /**
  * Each document's IDREF targets, counted by `Document.idrefTargets`.
  */
-const idrefTargetFamily = counted(
-  on(IdrefTarget, "package", "path"),
-  fin(Document, "idrefTargets"),
+const idrefTargetFamily = g.counted(
+  g.on(IdrefTarget, "package", "path"),
+  g.fin(Document, "idrefTargets"),
 );
 
 /**
  * Each instance's IDs, counted by `Instance.ids`, its document's count.
  */
-const placedIdFamily = counted(
-  on(PlacedId, "package", "assembly", "instance"),
-  fin(Instance, "ids"),
+const placedIdFamily = g.counted(
+  g.on(PlacedId, "package", "assembly", "instance"),
+  g.fin(Instance, "ids"),
 );
 
 /**
  * Each instance's IDREF targets, counted by `Instance.idrefTargets`, its document's count.
  */
-const placedIdrefFamily = counted(
-  on(PlacedIdref, "package", "assembly", "instance"),
-  fin(Instance, "idrefTargets"),
+const placedIdrefFamily = g.counted(
+  g.on(PlacedIdref, "package", "assembly", "instance"),
+  g.fin(Instance, "idrefTargets"),
 );
 
 /**
@@ -441,7 +426,7 @@ export const identityRelations = [
 /**
  * An `Attribute` row as a selection reads it.
  */
-type AttributeRow = RowScalars<typeof Attribute>;
+type AttributeRow = g.RowScalars<typeof Attribute>;
 
 /**
  * Read the identity type of an element's text: its governor's `TextDomain`'s `ValueIdentity`. It
@@ -476,12 +461,12 @@ export const textIdentityOf = (governor: Parameters<typeof TextDomain.at>[1]) =>
  * idTyped reads namedOn.
  */
 const idTyped = (a: AttributeRow) =>
-  a.or(
+  a.or([
     identityIn(a, ["ID"]),
     ...idSpaceAttributes.flatMap(([name, kinds]) =>
-      kinds.map((kind) => a.and(a.eq(a.kind, kind), a.eq(a.name, name))),
+      kinds.map((kind) => a.and([a.eq(a.kind, kind), a.eq(a.name, name)])),
     ),
-  );
+  ]);
 
 /**
  * The ID-typed attributes, each the source of a {@link DocumentId}, which the key over their element
@@ -492,62 +477,62 @@ const idTyped = (a: AttributeRow) =>
  * installs are `xs:NCName`'s with XML whitespace around it (spec readings `ncname-names` and
  * `id-is-ncname`).
  */
-export const idAttributes = select(Attribute, idTyped);
+export const idAttributes = g.select(Attribute, idTyped);
 
 /**
  * The elements whose text is of an identity type, the source of {@link IdentityText}.
  */
-const identityNodes = select(Node, (n) => n.in(textIdentityOf(n.governor), Identity.handles));
+const identityNodes = g.select(Node, (n) => n.in(textIdentityOf(n.governor), Identity.handles));
 
 /**
  * The elements whose text is an ID, each the source of a {@link DocumentId}: those whose text is
  * of an `xs:ID` domain, bound to their parent. TextDomain holds the text to an NCName once
  * collapsed (spec readings `ncname-names` and `id-is-ncname`), as AL1 holds an attribute's form.
  */
-const idTextNodes = select(Node, (n) => n.in(textIdentityOf(n.governor), ["ID"]));
+const idTextNodes = g.select(Node, (n) => n.in(textIdentityOf(n.governor), ["ID"]));
 
 /**
  * The IDs an attribute carries: those whose owner is their own element.
  */
-const attributeIds = select(DocumentId, (d) => d.eq(d.owner, d.start));
+const attributeIds = g.select(DocumentId, (d) => d.eq(d.owner, d.start));
 
 /**
  * The IDs an element's text carries: those bound to another element, its parent.
  */
-const textIds = select(DocumentId, (d) => d.ne(d.owner, d.start));
+const textIds = g.select(DocumentId, (d) => d.ne(d.owner, d.start));
 
 /**
  * The nodes the grammar admits where they stand, whose IDs bind: their parent's family's admission
  * map holds their kind (`#pantry/qti/node.ts` `admitsHere`, the guard decision 440 put in
  * `positioned`). "N5 admitted" refuses every member it is false of.
  */
-const admittedNodes = select(Node, admitsHere);
+const admittedNodes = g.select(Node, admitsHere);
 
 /**
  * The nodes the grammar does not admit where they stand, whose IDs bind nothing.
  */
-const unadmittedNodes = select(Node, (n) => n.not(admitsHere(n)));
+const unadmittedNodes = g.select(Node, (n) => n.not(admitsHere(n)));
 
 /**
  * The IDs of admitted elements.
  */
-const admittedIds = select(DocumentId, (d) => d.eq(d.admitted, true));
+const admittedIds = g.select(DocumentId, (d) => d.eq(d.admitted, true));
 
 /**
  * The IDs of elements the grammar does not admit where they stand.
  */
-const unadmittedIds = select(DocumentId, (d) => d.eq(d.admitted, false));
+const unadmittedIds = g.select(DocumentId, (d) => d.eq(d.admitted, false));
 
 /**
  * Every element's `xml:lang`, each of whose elements has its {@link CatalogScope}.
  */
-const langAttributes = select(Attribute, (a) => a.eq(a.name, "xml:lang"));
+const langAttributes = g.select(Attribute, (a) => a.eq(a.name, "xml:lang"));
 
 /**
  * The IDREF targets of documents in no assembly, each an id of its own document; an assembled
  * document's resolve per instance ({@link PlacedIdref}).
  */
-export const unassembledTargets = select(IdrefTarget, (t) => t.eq(t.assembled, false));
+export const unassembledTargets = g.select(IdrefTarget, (t) => t.eq(t.assembled, false));
 
 /**
  * Every `label` that asks for its tool, the source of {@link LabelUse} (spec reading `label-tool`):
@@ -563,29 +548,29 @@ const labelAttributes = attributesOf("label", toolLabelKinds);
 /**
  * An item root's `tool-name`, one per item document.
  */
-const toolNames = select(Attribute, (a) =>
-  a.and(a.eq(a.name, "tool-name"), a.eq(a.kind, itemKind)),
+const toolNames = g.select(Attribute, (a) =>
+  a.and([a.eq(a.name, "tool-name"), a.eq(a.kind, itemKind)]),
 );
 
 /**
  * An item root's `tool-version`, one per item document.
  */
-const toolVersions = select(Attribute, (a) =>
-  a.and(a.eq(a.name, "tool-version"), a.eq(a.kind, itemKind)),
+const toolVersions = g.select(Attribute, (a) =>
+  a.and([a.eq(a.name, "tool-version"), a.eq(a.kind, itemKind)]),
 );
 
 /**
  * The SSML attributes reading `ssml-document-is-fragment`'s laws read (`ssmlReads`), each of whose
  * elements has its {@link SsmlScope}.
  */
-const ssmlAttributes = select(Attribute, (a) =>
-  a.or(...ssmlReads.map(([name, kinds]) => namedOn(a, name, kinds))),
+const ssmlAttributes = g.select(Attribute, (a) =>
+  a.or(ssmlReads.map(([name, kinds]) => namedOn(a, name, kinds))),
 );
 
 /**
  * The labels Label tools binds: those in a document whose root is an item's.
  */
-const itemLabels = select(LabelUse, (l) => l.eq(l.rootKind, itemKind));
+const itemLabels = g.select(LabelUse, (l) => l.eq(l.rootKind, itemKind));
 
 /**
  * Every statement over the identity overlays, each `check` named by its oracle law:
@@ -628,105 +613,117 @@ const itemLabels = select(LabelUse, (l) => l.eq(l.rootKind, itemKind));
  */
 export const identityLawsByName = {
   "DocumentId key": declared("DocumentId key", [
-    key(on(idAttributes, "package", "path", "start")),
-    contained(
-      on(idAttributes, "package", "path", "start"),
-      on(DocumentId, "package", "path", "start"),
+    g.key(g.on(idAttributes, "package", "path", "start")),
+    g.contained(
+      g.on(idAttributes, "package", "path", "start"),
+      g.on(DocumentId, "package", "path", "start"),
     ),
-    contained(
-      on(attributeIds, "package", "path", "start"),
-      on(idAttributes, "package", "path", "start"),
+    g.contained(
+      g.on(attributeIds, "package", "path", "start"),
+      g.on(idAttributes, "package", "path", "start"),
     ),
-    contained(
-      on(idTextNodes, "package", "path", "start", "parent"),
-      on(DocumentId, "package", "path", "start", "owner"),
+    g.contained(
+      g.on(idTextNodes, "package", "path", "start", "parent"),
+      g.on(DocumentId, "package", "path", "start", "owner"),
     ),
-    contained(on(textIds, "package", "path", "start"), on(idTextNodes, "package", "path", "start")),
+    g.contained(
+      g.on(textIds, "package", "path", "start"),
+      g.on(idTextNodes, "package", "path", "start"),
+    ),
   ]),
   "E1 derived": declared("E1 derived", [
-    contained(
-      on(admittedIds, "package", "path", "start"),
-      on(admittedNodes, "package", "path", "start"),
+    g.contained(
+      g.on(admittedIds, "package", "path", "start"),
+      g.on(admittedNodes, "package", "path", "start"),
     ),
-    contained(
-      on(unadmittedIds, "package", "path", "start"),
-      on(unadmittedNodes, "package", "path", "start"),
+    g.contained(
+      g.on(unadmittedIds, "package", "path", "start"),
+      g.on(unadmittedNodes, "package", "path", "start"),
     ),
-    contained(
-      on(identityNodes, "package", "path", "start"),
-      on(IdentityText, "package", "path", "start"),
+    g.contained(
+      g.on(identityNodes, "package", "path", "start"),
+      g.on(IdentityText, "package", "path", "start"),
     ),
-    contained(on(IdentityText, "package", "path", "start"), on(Node, "package", "path", "start")),
+    g.contained(
+      g.on(IdentityText, "package", "path", "start"),
+      g.on(Node, "package", "path", "start"),
+    ),
     ...tokenList(TextIdref, IdentityText, whitespaceTokens(TextIdref)),
-    contained(
-      on(IdrefTarget, "package", "path", "assembled"),
-      on(Document, "package", "path", "assembled"),
+    g.contained(
+      g.on(IdrefTarget, "package", "path", "assembled"),
+      g.on(Document, "package", "path", "assembled"),
     ),
-    contained(
-      on(ShareFragment, "package", "path", "assembled"),
-      on(Document, "package", "path", "assembled"),
+    g.contained(
+      g.on(ShareFragment, "package", "path", "assembled"),
+      g.on(Document, "package", "path", "assembled"),
     ),
     idrefTargetFamily,
     documentIdFamily,
     placedIdFamily,
     placedIdrefFamily,
-    contained(
-      on(PlacedId, "package", "assembly", "instance", "path", "assemblyKind"),
-      on(Instance, "package", "assembly", "start", "document", "assemblyKind"),
+    g.contained(
+      g.on(PlacedId, "package", "assembly", "instance", "path", "assemblyKind"),
+      g.on(Instance, "package", "assembly", "start", "document", "assemblyKind"),
     ),
-    contained(
-      on(PlacedIdref, "package", "assembly", "instance", "path"),
-      on(Instance, "package", "assembly", "start", "document"),
+    g.contained(
+      g.on(PlacedIdref, "package", "assembly", "instance", "path"),
+      g.on(Instance, "package", "assembly", "start", "document"),
     ),
-    contained(
-      on(PlacedIdref, "package", "path", "idDigest"),
-      on(IdrefTarget, "package", "path", "idDigest"),
+    g.contained(
+      g.on(PlacedIdref, "package", "path", "idDigest"),
+      g.on(IdrefTarget, "package", "path", "idDigest"),
     ),
-    check("E1_derived", IdrefTarget, (t) => t.eq(t.idDigest, Crypto.sha256(t.id))),
-    check("E1_derived", PlacedIdref, (t) => t.eq(t.idDigest, Crypto.sha256(t.id))),
-    check("E1_derived", ShareFragment, (t) => t.eq(t.idDigest, Crypto.sha256(t.id))),
-    contained(
-      on(langAttributes, "package", "path", "start"),
-      on(CatalogScope, "package", "path", "start"),
+    g.check("E1_derived", IdrefTarget, (t) => t.eq(t.idDigest, g.Crypto.sha256(t.id))),
+    g.check("E1_derived", PlacedIdref, (t) => t.eq(t.idDigest, g.Crypto.sha256(t.id))),
+    g.check("E1_derived", ShareFragment, (t) => t.eq(t.idDigest, g.Crypto.sha256(t.id))),
+    g.contained(
+      g.on(langAttributes, "package", "path", "start"),
+      g.on(CatalogScope, "package", "path", "start"),
     ),
-    contained(on(CatalogScope, "package", "path", "start"), on(Node, "package", "path", "start")),
-    contained(
-      on(ssmlAttributes, "package", "path", "start"),
-      on(SsmlScope, "package", "path", "start"),
+    g.contained(
+      g.on(CatalogScope, "package", "path", "start"),
+      g.on(Node, "package", "path", "start"),
     ),
-    contained(on(SsmlScope, "package", "path", "start"), on(Node, "package", "path", "start")),
+    g.contained(
+      g.on(ssmlAttributes, "package", "path", "start"),
+      g.on(SsmlScope, "package", "path", "start"),
+    ),
+    g.contained(
+      g.on(SsmlScope, "package", "path", "start"),
+      g.on(Node, "package", "path", "start"),
+    ),
   ]),
   "Idref target": declared("Idref target", [
-    contained(
-      on(Idref, "package", "path", "tokenDigest"),
-      on(IdrefTarget, "package", "path", "idDigest"),
+    g.contained(
+      g.on(Idref, "package", "path", "tokenDigest"),
+      g.on(IdrefTarget, "package", "path", "idDigest"),
     ),
-    contained(
-      on(TextIdref, "package", "path", "tokenDigest"),
-      on(IdrefTarget, "package", "path", "idDigest"),
+    g.contained(
+      g.on(TextIdref, "package", "path", "tokenDigest"),
+      g.on(IdrefTarget, "package", "path", "idDigest"),
     ),
-    contained(
-      on(ShareFragment, "package", "path", "idDigest"),
-      on(IdrefTarget, "package", "path", "idDigest"),
+    g.contained(
+      g.on(ShareFragment, "package", "path", "idDigest"),
+      g.on(IdrefTarget, "package", "path", "idDigest"),
     ),
   ]),
   "Label tools": declared("Label tools", [
-    contained(
-      on(labelAttributes, "package", "path", "start"),
-      on(LabelUse, "package", "path", "start"),
+    g.contained(
+      g.on(labelAttributes, "package", "path", "start"),
+      g.on(LabelUse, "package", "path", "start"),
     ),
-    contained(
-      on(LabelUse, "package", "path", "start"),
-      on(labelAttributes, "package", "path", "start"),
+    g.contained(
+      g.on(LabelUse, "package", "path", "start"),
+      g.on(labelAttributes, "package", "path", "start"),
     ),
-    contained(
-      on(LabelUse, "package", "path", "rootKind"),
-      on(Document, "package", "path", "rootKind"),
+    g.contained(
+      g.on(LabelUse, "package", "path", "rootKind"),
+      g.on(Document, "package", "path", "rootKind"),
     ),
-    key(on(toolNames, "package", "path")),
-    key(on(toolVersions, "package", "path")),
-    contained(on(itemLabels, "package", "path"), on(toolNames, "package", "path")),
-    contained(on(itemLabels, "package", "path"), on(toolVersions, "package", "path")),
+    g.key(g.on(toolNames, "package", "path")),
+    g.key(g.on(toolVersions, "package", "path")),
+    g.contained(g.on(itemLabels, "package", "path"), g.on(toolNames, "package", "path")),
+    g.contained(g.on(itemLabels, "package", "path"), g.on(toolVersions, "package", "path")),
   ]),
 } as const;
 

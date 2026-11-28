@@ -23,7 +23,7 @@
  */
 import { randomBytes } from "node:crypto";
 import path from "node:path";
-import { Db } from "@bjornpagen/grizzle/runtime";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { drawn as drawnBy, explore } from "@bjornpagen/testing/explore";
 import { required } from "@bjornpagen/testing/features";
 import type { Gen } from "@bjornpagen/testing/gen";
@@ -347,13 +347,13 @@ const publishedItemOf = (pkg: string, entries: readonly string[]) =>
       }
 
       const rows = yield* importRowsOf(yield* readPackage(dir, pkg));
-      const db = yield* Db.open(suite.roles.result_runner, {});
+      const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
       const published = yield* db.workload.publish.once({
         facts: { insert: rows.insert },
         params: { package: rows.package },
       });
 
-      assert.include(["accepted", "unchanged"], published.kind, `${pkg}: published`);
+      assert.include(["accepted", "unchanged"], published._tag, `${pkg}: published`);
 
       const found = yield* db.workload.servedItemOf.once({
         facts: {},

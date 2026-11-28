@@ -57,16 +57,7 @@
  * - Lexical forms of coded enumerations (C17).
  */
 import { regex } from "arkregex";
-import {
-  closed,
-  closedId,
-  fin,
-  law,
-  natural as builtinNatural,
-  pg,
-  slot,
-  str,
-} from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { Array as Arr, Option, pipe, Result } from "effect";
 import { attributeCounts, openDomain } from "#pantry/grammar/attributes.ts";
 import type { AttributeCount } from "#pantry/grammar/attributes.ts";
@@ -88,7 +79,7 @@ import { entryOf } from "#pantry/vocab/laws.ts";
  * of its own rows, or a set of a closed relation's bits, and grizzle draws or accumulates the rest,
  * so no row breaks it, and its law is the law of the values the import derives, "E1 derived".
  */
-export const natural = law(entryOf("E1 derived"), builtinNatural);
+export const natural = g.law(entryOf("E1 derived"), g.natural);
 
 /**
  * The composed grammar of production, every relation below read from it.
@@ -137,7 +128,7 @@ const nonEmpty = <H extends string>(name: string, handles: readonly H[]): readon
  * (`physical/ddl/domains.ts` `structuralRegex` of the vendored engine). It is declared once, here,
  * so grizzle analyzes the pattern once.
  */
-export const anyText = str.regex("^.*$", "su");
+export const anyText = g.str.regex("^.*$", "su");
 
 /**
  * A run of XML 1.0's `Char`, tabs, line feeds and carriage returns included.
@@ -154,7 +145,7 @@ const charsPattern = "^[\\t\\n\\r\\u{20}-\\u{D7FF}\\u{E000}-\\u{FFFD}\\u{10000}-
  * characters. One declaration, so grizzle analyzes the pattern once. Exported for
  * `src/import/refusal.ts`, which names its pattern law.
  */
-export const Chars = law(entryOf("XML production"), str.regex(charsPattern));
+export const Chars = g.law(entryOf("XML production"), g.str.regex(charsPattern));
 
 /**
  * {@link Chars}' pattern as a JavaScript host reads it, under `u`.
@@ -222,13 +213,13 @@ const manifestDocument = "manifest";
  * The `NodeKind` roster: the document layer's fixed kinds, then every vocabulary's in composition
  * order (`kinds.ts`).
  */
-export const NodeKind = closed.ordered("NodeKind", grammar.kinds.nodeKind.handles);
+export const NodeKind = g.closed.ordered("NodeKind", grammar.kinds.nodeKind.handles);
 
 /**
  * The `AttributeName` roster: the open classes, the document layer's `xml:` and `xsi:` names, then
  * every vocabulary's names (`kinds.ts`).
  */
-export const AttributeName = closed.ordered("AttributeName", grammar.kinds.attributeName.handles);
+export const AttributeName = g.closed.ordered("AttributeName", grammar.kinds.attributeName.handles);
 
 /**
  * The `TypeName` roster: the pinned XSDs' named types, each its namespace's prefix and its local
@@ -236,7 +227,7 @@ export const AttributeName = closed.ordered("AttributeName", grammar.kinds.attri
  * has no row of the relation that holds its type (`ElementType`, `OpenElementType`). Nothing
  * orders by a type, so the roster states no order and lists the types as the derivations name them.
  */
-export const TypeName = closed.unordered(
+export const TypeName = g.closed.unordered(
   "TypeName",
   nonEmpty("TypeName", grammar.xsi.typeName.handles),
 );
@@ -247,14 +238,14 @@ export const TypeName = closed.unordered(
  * 5.34.3, 5.115.3 and 5.151.3), so no handle stands for its absence: a declaration's base type is a
  * row of its own (`DeclarationBaseType`), which a record does not have (lane NIL's audit, B12).
  */
-export const BaseType = closed.ordered("BaseType", grammar.baseTypes.handles);
+export const BaseType = g.closed.ordered("BaseType", grammar.baseTypes.handles);
 
 /**
  * The `Cardinality` roster: the cardinalities of a typed variable, each spelled as its lexical
  * form, then `record`, so a record declaration is (none, record). `BindingFit` holds the typed
  * cardinalities alone, and `RecordBindingFit` a record's interactions.
  */
-export const Cardinality = closed.ordered("Cardinality", [
+export const Cardinality = g.closed.ordered("Cardinality", [
   ...grammar.typedCardinalities.handles,
   recordCardinality,
 ] as const);
@@ -268,7 +259,7 @@ export const Cardinality = closed.ordered("Cardinality", [
  * of the query `ItemRefTarget` (a missing value is a row of its own relation, or no row). Nothing
  * orders by a resource type, so the roster states no order and lists the types as the XSD does.
  */
-export const ResourceType = closed.unordered(
+export const ResourceType = g.closed.unordered(
   "ResourceType",
   nonEmpty("ResourceType", grammar.package.resourceType.handles),
 );
@@ -281,7 +272,7 @@ export const ResourceType = closed.unordered(
  * `document-type-total`). Every document is one or the other, so the type is total and names no
  * absence. Nothing orders by a document type, so the roster states no order.
  */
-export const DocumentType = closed.unordered(
+export const DocumentType = g.closed.unordered(
   "DocumentType",
   Arr.prepend(grammar.package.resourceType.handles, manifestDocument),
 );
@@ -292,9 +283,9 @@ export const DocumentType = closed.unordered(
  * that resource, a row of its own (`ResourceDocument`), and its `DocumentType` by this function.
  * Every resource type has a row.
  */
-export const ResourceDocumentType = closed.relation(
+export const ResourceDocumentType = g.closed.relation(
   "ResourceDocumentType",
-  { documentType: closedId(DocumentType), type: closedId(ResourceType) },
+  { documentType: g.closedId(DocumentType), type: g.closedId(ResourceType) },
   ["type"],
   grammar.package.resourceType.handles.map((type) => ({ documentType: type, type })),
 );
@@ -303,20 +294,20 @@ export const ResourceDocumentType = closed.relation(
  * The `Flag` roster: the ancestry flags, `bits(Flag)` the ancestry a node's children inherit
  * (`ancestry.ts`).
  */
-export const Flag = closed.ordered("Flag", grammar.ancestry.enters.key[1].roster.handles);
+export const Flag = g.closed.ordered("Flag", grammar.ancestry.enters.key[1].roster.handles);
 
 /**
  * The `Position` roster: a family's content positions, 0 its start, then 1 to the widest model's
  * last, each spelled as its numeral (`content.ts`).
  */
-export const Position = closed.ordered("Position", grammar.content.positions.handles);
+export const Position = g.closed.ordered("Position", grammar.content.positions.handles);
 
 /**
  * The `AttributeSlot` roster: an admitted attribute's position among the names its kind admits,
  * numbered in `AttributeName` code order, so an element's attributes are a `bits` over it
  * (`attributes.ts`, D8).
  */
-export const AttributeSlot = closed.ordered(
+export const AttributeSlot = g.closed.ordered(
   "AttributeSlot",
   nonEmpty("AttributeSlot", grammar.attributes.positions.handles),
 );
@@ -324,7 +315,7 @@ export const AttributeSlot = closed.ordered(
 /**
  * The `ValueDomain` roster: every value domain an attribute or a text is read in (`attributes.ts`).
  */
-export const ValueDomain = closed.ordered(
+export const ValueDomain = g.closed.ordered(
   "ValueDomain",
   nonEmpty("ValueDomain", grammar.attributes.valueDomain.key[0].roster.handles),
 );
@@ -332,12 +323,12 @@ export const ValueDomain = closed.ordered(
 /**
  * The `Use` roster: whether an element of a kind must carry an attribute.
  */
-export const Use = closed.ordered("Use", grammar.attributes.admission.payload[1].roster.handles);
+export const Use = g.closed.ordered("Use", grammar.attributes.admission.payload[1].roster.handles);
 
 /**
  * The `DomainPrimitive` roster: the primitive a value domain's typed value is derived in.
  */
-export const DomainPrimitive = closed.ordered(
+export const DomainPrimitive = g.closed.ordered(
   "DomainPrimitive",
   grammar.attributes.valueDomain.payload[0].roster.handles,
 );
@@ -346,7 +337,7 @@ export const DomainPrimitive = closed.ordered(
  * The `WhiteSpace` roster: XML Schema Part 2's whitespace classes (§4.3.6), the one a value domain
  * normalizes a lexical form into its value in ({@link ValueDomainOf}).
  */
-export const WhiteSpace = closed.ordered(
+export const WhiteSpace = g.closed.ordered(
   "WhiteSpace",
   grammar.attributes.valueDomain.payload[2].roster.handles,
 );
@@ -355,7 +346,7 @@ export const WhiteSpace = closed.ordered(
  * The `BoundFacet` roster: the facets a double's or a float's lower bound is, `minExclusive` and
  * `minInclusive` ({@link DoubleBound}).
  */
-export const BoundFacet = closed.ordered(
+export const BoundFacet = g.closed.ordered(
   "BoundFacet",
   grammar.attributes.doubleBound.payload[0].roster.handles,
 );
@@ -364,7 +355,7 @@ export const BoundFacet = closed.ordered(
  * The `Identity` roster: `xs:ID`, `xs:IDREF` and `xs:IDREFS`, the identity types a domain may have.
  * A domain of none has no {@link ValueIdentity} row.
  */
-export const Identity = closed.ordered(
+export const Identity = g.closed.ordered(
   "Identity",
   grammar.attributes.identity.payload[0].roster.handles,
 );
@@ -378,7 +369,7 @@ export const Identity = closed.ordered(
  * no two spellings meet. The pairs follow the attribute grammar's order; codes are history, so
  * `grizzle generate` refuses a reorder of either part.
  */
-export const Governor = closed.ordered(
+export const Governor = g.closed.ordered(
   "Governor",
   Arr.appendAll(
     grammar.kinds.nodeKind.handles,
@@ -389,7 +380,7 @@ export const Governor = closed.ordered(
 /**
  * The `DeclarationKind` roster: the kinds that declare a variable (`references.ts`).
  */
-export const DeclarationKind = closed.ordered(
+export const DeclarationKind = g.closed.ordered(
   "DeclarationKind",
   nonEmpty("DeclarationKind", grammar.references.declarationKind.handles),
 );
@@ -398,7 +389,7 @@ export const DeclarationKind = closed.ordered(
  * The `BuiltIn` roster: the built-in variables a reference may name without a declaration. The
  * function from each to the kind of declaration it stands as is {@link BuiltInVariable}.
  */
-export const BuiltIn = closed.ordered(
+export const BuiltIn = g.closed.ordered(
   "BuiltIn",
   nonEmpty("BuiltIn", grammar.references.builtInVariable.handles),
 );
@@ -406,7 +397,7 @@ export const BuiltIn = closed.ordered(
 /**
  * The `ReferenceSpelling` roster: how a reference's value spells a variable's name.
  */
-export const ReferenceSpelling = closed.ordered(
+export const ReferenceSpelling = g.closed.ordered(
   "ReferenceSpelling",
   grammar.references.spelling.handles,
 );
@@ -415,7 +406,7 @@ export const ReferenceSpelling = closed.ordered(
  * The `ReferenceForm` roster: how a file reference's value names its files, one URI reference or an
  * image candidate list (spec reading `file-references`).
  */
-export const ReferenceForm = closed.ordered(
+export const ReferenceForm = g.closed.ordered(
   "ReferenceForm",
   grammar.references.referenceForm.handles,
 );
@@ -423,7 +414,7 @@ export const ReferenceForm = closed.ordered(
 /**
  * The `BoundZero` roster: what a most of 0 means on a kind's choice bound.
  */
-export const BoundZero = closed.ordered(
+export const BoundZero = g.closed.ordered(
   "BoundZero",
   grammar.references.choiceBound.payload[2].roster.handles,
 );
@@ -433,7 +424,7 @@ export const BoundZero = closed.ordered(
  * kind, `FollowSetOf` keyed by it (the content grammar's own key, `content.ts`). Nothing orders by
  * a model, so the roster states no order.
  */
-export const ContentModel = closed.unordered(
+export const ContentModel = g.closed.unordered(
   "ContentModel",
   nonEmpty("ContentModel", grammar.content.models.handles),
 );
@@ -442,7 +433,7 @@ export const ContentModel = closed.unordered(
  * The `SharedModel` roster: each content model in which a kind names several positions (C4), named
  * by its parent kind.
  */
-export const SharedModel = closed.ordered(
+export const SharedModel = g.closed.ordered(
   "SharedModel",
   nonEmpty("SharedModel", grammar.content.sharedModels.handles),
 );
@@ -456,7 +447,7 @@ export const SharedModel = closed.ordered(
  * `AdmissionIn(ContentModelOf.admission(parent), child)`. A family that admits no child
  * holds the empty map, which `AdmissionIn` holds no row of.
  */
-export const AdmissionMap = closed.ordered(
+export const AdmissionMap = g.closed.ordered(
   "AdmissionMap",
   nonEmpty("AdmissionMap", grammar.content.admissionMaps.handles),
 );
@@ -466,12 +457,12 @@ export const AdmissionMap = closed.ordered(
  * read by N5b and N7 as `ContentModelOf.at("model", parentKind)`, and the family's admission map,
  * read by N5 as `ContentModelOf.at("admission", parentKind)` ({@link AdmissionIn}).
  */
-export const ContentModelOf = closed.relation(
+export const ContentModelOf = g.closed.relation(
   "ContentModelOf",
   {
-    admission: closedId(AdmissionMap),
-    model: closedId(ContentModel),
-    parent: closedId(NodeKind),
+    admission: g.closedId(AdmissionMap),
+    model: g.closedId(ContentModel),
+    parent: g.closedId(NodeKind),
   },
   ["parent"],
   grammar.content.contentModelOf.rows.map(({ admission, model, parent }) => ({
@@ -486,9 +477,9 @@ export const ContentModelOf = closed.relation(
  * 0 included, so the model of a family with no model, or an empty one, has 1. `FollowSetOf`'s
  * slots are its counts (README, "Closed relations").
  */
-export const ModelPositions = closed.relation(
+export const ModelPositions = g.closed.relation(
   "ModelPositions",
-  { model: closedId(ContentModel), positions: natural },
+  { model: g.closedId(ContentModel), positions: natural },
   ["model"],
   grammar.content.modelPositions.rows.map(({ model, positions }) => ({
     model,
@@ -499,16 +490,16 @@ export const ModelPositions = closed.relation(
 /**
  * A content position of an automaton, a slot of its model's `ModelPositions` count.
  */
-const familyPosition = slot(closedId(Position), fin(ModelPositions, "positions"));
+const familyPosition = g.slot(g.closedId(Position), g.fin(ModelPositions, "positions"));
 
 /**
  * `AdmissionIn`: (map, child) → position, each admission map's children at their positions in
  * their parent's content model, 0 for character data and for a kind several positions name: the
  * function `Admission` states per family (`compose.ts`), stated per map ({@link AdmissionMap}).
  */
-export const AdmissionIn = closed.relation(
+export const AdmissionIn = g.closed.relation(
   "AdmissionIn",
-  { child: closedId(NodeKind), map: closedId(AdmissionMap), position: closedId(Position) },
+  { child: g.closedId(NodeKind), map: g.closedId(AdmissionMap), position: g.closedId(Position) },
   ["map", "child"],
   grammar.content.admissionIn.rows.map(({ child, map, position }) => ({
     child,
@@ -530,7 +521,7 @@ const endingStates = indexed(grammar.content.last);
  * (`content.ts`): `FollowSetOf` names one per state, and `FollowMember` holds each set's positions
  * once, however many states of however many models share it.
  */
-export const FollowSet = closed.ordered(
+export const FollowSet = g.closed.ordered(
   "FollowSet",
   nonEmpty("FollowSet", grammar.content.followSets.handles),
 );
@@ -543,13 +534,13 @@ export const FollowSet = closed.ordered(
  * automaton's transitions from `was` reach, and N7 `FollowSetOf.at("ends", model, lastState)`,
  * which holds exactly where the content grammar's `Last` holds `(model, lastState)`.
  */
-export const FollowSetOf = closed.relation(
+export const FollowSetOf = g.closed.relation(
   "FollowSetOf",
   {
-    ends: pg.boolean,
+    ends: g.bool,
     from: familyPosition,
-    model: closedId(ContentModel),
-    set: closedId(FollowSet),
+    model: g.closedId(ContentModel),
+    set: g.closedId(FollowSet),
   },
   ["model", "from"],
   grammar.content.followSetOf.rows.map(({ from, model, set }) => ({
@@ -564,9 +555,9 @@ export const FollowSetOf = closed.relation(
  * `FollowMember`: the set of (set, to) where a follow set holds position `to`. The empty set, a
  * state nothing follows, has no row.
  */
-export const FollowMember = closed.relation(
+export const FollowMember = g.closed.relation(
   "FollowMember",
-  { set: closedId(FollowSet), to: closedId(Position) },
+  { set: g.closedId(FollowSet), to: g.closedId(Position) },
   ["set", "to"],
   grammar.content.followMember.rows.map(({ set, to }) => ({ set, to })),
 );
@@ -575,9 +566,9 @@ export const FollowMember = closed.relation(
  * `SharedModelOf`: parent → model, the shared model of each family a kind names at several
  * positions. A family no kind names so has no row (`SharedModelOf.has`).
  */
-export const SharedModelOf = closed.relation(
+export const SharedModelOf = g.closed.relation(
   "SharedModelOf",
-  { model: closedId(SharedModel), parent: closedId(NodeKind) },
+  { model: g.closedId(SharedModel), parent: g.closedId(NodeKind) },
   ["parent"],
   grammar.content.sharedModelOf.rows.map(({ model, parent }) => ({ model, parent })),
 );
@@ -588,7 +579,7 @@ export const SharedModelOf = closed.relation(
  * sets, so N5 reads a shared kind's positions as `SymbolMember.row(SymbolSetOf.at("set", model,
  * kind))`.
  */
-export const SymbolSet = closed.ordered(
+export const SymbolSet = g.closed.ordered(
   "SymbolSet",
   nonEmpty("SymbolSet", grammar.content.symbolSets.handles),
 );
@@ -599,9 +590,9 @@ export const SymbolSet = closed.ordered(
  * reads its model through `SharedModelOf`; a kind of no row is named at one position or
  * none, which a law reads through `SymbolSetOf.has`.
  */
-export const SymbolSetOf = closed.relation(
+export const SymbolSetOf = g.closed.relation(
   "SymbolSetOf",
-  { kind: closedId(NodeKind), model: closedId(SharedModel), set: closedId(SymbolSet) },
+  { kind: g.closedId(NodeKind), model: g.closedId(SharedModel), set: g.closedId(SymbolSet) },
   ["model", "kind"],
   grammar.content.symbolSetOf.rows.map(({ kind, model, set }) => ({
     kind,
@@ -613,9 +604,9 @@ export const SymbolSetOf = closed.relation(
 /**
  * `SymbolMember`: the set of (set, position) where a symbol set holds the position.
  */
-export const SymbolMember = closed.relation(
+export const SymbolMember = g.closed.relation(
   "SymbolMember",
-  { position: closedId(Position), set: closedId(SymbolSet) },
+  { position: g.closedId(Position), set: g.closedId(SymbolSet) },
   ["set", "position"],
   grammar.content.symbolMember.rows,
 );
@@ -650,12 +641,12 @@ const barringSlot = (barring: { readonly name: string; readonly parent: string }
  * family: a family with two would state two rows at one key, which grizzle refuses when it declares
  * the relation. The greatest count is {@link CountedMax}'s.
  */
-export const CountedOf = closed.relation(
+export const CountedOf = g.closed.relation(
   "CountedOf",
   {
     min: natural,
-    parent: closedId(NodeKind),
-    position: closedId(Position),
+    parent: g.closedId(NodeKind),
+    position: g.closedId(Position),
   },
   ["parent"],
   grammar.content.counted.rows.map(({ min, parent, position }) => ({
@@ -671,9 +662,9 @@ export const CountedOf = closed.relation(
  * `maxOccurs="unbounded"` has no row, and N7 Counted holds it to no greatest through
  * `CountedMax.has`.
  */
-export const CountedMax = closed.relation(
+export const CountedMax = g.closed.relation(
   "CountedMax",
-  { max: natural, parent: closedId(NodeKind) },
+  { max: natural, parent: g.closedId(NodeKind) },
   ["parent"],
   grammar.content.countedMax.rows.map(({ max, parent }) => ({ max: BigInt(max), parent })),
 );
@@ -687,9 +678,9 @@ export const CountedMax = closed.relation(
  * {@link FollowSetOf} is: a model is an automaton, whose positions name no kind, so families of
  * other kinds share a LOM category's model, and a cap keyed by model would cap them too.
  */
-export const Capped = closed.relation(
+export const Capped = g.closed.relation(
   "Capped",
-  { parent: closedId(NodeKind), position: closedId(Position) },
+  { parent: g.closedId(NodeKind), position: g.closedId(Position) },
   ["parent", "position"],
   grammar.content.capped.rows.map(({ parent, position }) => ({ parent, position })),
 );
@@ -707,12 +698,12 @@ export const Capped = closed.relation(
  * rows of `colgroup` are `ColGroupDType` alone), so a `colgroup` with an `xsi:type` is governed by
  * its own kind and reads its own slot layout.
  */
-export const BarredOf = closed.relation(
+export const BarredOf = g.closed.relation(
   "BarredOf",
   {
-    parent: closedId(NodeKind),
-    position: closedId(Position),
-    slot: closedId(AttributeSlot),
+    parent: g.closedId(NodeKind),
+    position: g.closedId(Position),
+    slot: g.closedId(AttributeSlot),
   },
   ["parent"],
   grammar.barredBy.rows.map(({ name, parent, position }) => ({
@@ -727,9 +718,9 @@ export const BarredOf = closed.relation(
  * model admit the foreign kind, so the child stands only under an `xsi:type` its document's schema
  * set resolves (spec reading `wildcard-global-declarations`).
  */
-export const StrictlyHeld = closed.relation(
+export const StrictlyHeld = g.closed.relation(
   "StrictlyHeld",
-  { child: closedId(NodeKind), parent: closedId(NodeKind) },
+  { child: g.closedId(NodeKind), parent: g.closedId(NodeKind) },
   ["parent", "child"],
   grammar.content.strictlyHeld.rows.map(({ child, parent }) => ({ child, parent })),
 );
@@ -747,9 +738,9 @@ const kindFlags = (set: ComposedGrammar["ancestry"]["banned"]) =>
  * `Enters`: the set of (kind, flag) where an element of the kind enters the flag for its
  * descendants: `ancestry = parentAncestry ∪ Enters.row(kind)`.
  */
-export const Enters = closed.relation(
+export const Enters = g.closed.relation(
   "Enters",
-  { flag: closedId(Flag), kind: closedId(NodeKind) },
+  { flag: g.closedId(Flag), kind: g.closedId(NodeKind) },
   ["kind", "flag"],
   kindFlags(grammar.ancestry.enters),
 );
@@ -757,9 +748,9 @@ export const Enters = closed.relation(
 /**
  * `Banned`: the set of (kind, flag) where an element of the kind may not stand under the flag.
  */
-export const Banned = closed.relation(
+export const Banned = g.closed.relation(
   "Banned",
-  { flag: closedId(Flag), kind: closedId(NodeKind) },
+  { flag: g.closedId(Flag), kind: g.closedId(NodeKind) },
   ["kind", "flag"],
   kindFlags(grammar.ancestry.banned),
 );
@@ -767,9 +758,9 @@ export const Banned = closed.relation(
 /**
  * `Needs`: the set of (kind, flag) where an element of the kind must stand under the flag.
  */
-export const Needs = closed.relation(
+export const Needs = g.closed.relation(
   "Needs",
-  { flag: closedId(Flag), kind: closedId(NodeKind) },
+  { flag: g.closedId(Flag), kind: g.closedId(NodeKind) },
   ["kind", "flag"],
   kindFlags(grammar.ancestry.needs),
 );
@@ -778,9 +769,9 @@ export const Needs = closed.relation(
  * `XsiType`: the set of (kind, type) where an element of the kind may name the type in
  * `xsi:type`, validly derived from its declared type, the declared type among them.
  */
-export const XsiType = closed.relation(
+export const XsiType = g.closed.relation(
   "XsiType",
-  { kind: closedId(NodeKind), type: closedId(TypeName) },
+  { kind: g.closedId(NodeKind), type: g.closedId(TypeName) },
   ["kind", "type"],
   grammar.xsi.xsiType.rows.map(({ kind, type }) => ({ kind, type })),
 );
@@ -790,9 +781,9 @@ export const XsiType = closed.relation(
  * an element of the kind stands with no named governing type and has no `XsiType` row: no named
  * type derives from an anonymous one.
  */
-export const AnonymousType = closed.relation(
+export const AnonymousType = g.closed.relation(
   "AnonymousType",
-  { kind: closedId(NodeKind) },
+  { kind: g.closedId(NodeKind) },
   ["kind"],
   grammar.xsi.anonymousType.rows.map(({ kind }) => ({ kind })),
 );
@@ -835,12 +826,12 @@ const governingRows = [
  * own governor where the pair is absent ({@link KindGovernor}): an `xsi:type` naming a
  * type its kind's declared type does not derive, which `XsiType derived` refuses.
  */
-export const GoverningOf = closed.relation(
+export const GoverningOf = g.closed.relation(
   "GoverningOf",
   {
-    governor: closedId(Governor),
-    governs: closedId(TypeName),
-    kind: closedId(NodeKind),
+    governor: g.closedId(Governor),
+    governs: g.closedId(TypeName),
+    kind: g.closedId(NodeKind),
   },
   ["kind", "governs"],
   governingRows,
@@ -851,9 +842,9 @@ export const GoverningOf = closed.relation(
  * governs reads its attributes and text by: a node that is no element, an element of an anonymous
  * declared type, and a foreign element its `xsi:type` gives no type.
  */
-export const KindGovernor = closed.relation(
+export const KindGovernor = g.closed.relation(
   "KindGovernor",
-  { governor: closedId(Governor), kind: closedId(NodeKind) },
+  { governor: g.closedId(Governor), kind: g.closedId(NodeKind) },
   ["kind"],
   grammar.kinds.nodeKind.handles.map((kind) => ({ governor: kind, kind })),
 );
@@ -926,7 +917,7 @@ const attributeModels = (() => {
  * them, which is the order they were made in. Nothing orders by a model, so the roster states no
  * order.
  */
-export const AttributeModel = closed.unordered(
+export const AttributeModel = g.closed.unordered(
   "AttributeModel",
   nonEmpty(
     "AttributeModel",
@@ -942,9 +933,9 @@ export const AttributeModel = closed.unordered(
  * `AttributeModelOf`: governor → model, total, the attribute grammar an element under the governor
  * reads, read by AL1 to AL3 as `AttributeModelOf.at("model", governor)`.
  */
-export const AttributeModelOf = closed.relation(
+export const AttributeModelOf = g.closed.relation(
   "AttributeModelOf",
-  { governor: closedId(Governor), model: closedId(AttributeModel) },
+  { governor: g.closedId(Governor), model: g.closedId(AttributeModel) },
   ["governor"],
   attributeModels.families.map(({ governor, model }) => ({ governor, model })),
 );
@@ -953,9 +944,9 @@ export const AttributeModelOf = closed.relation(
  * `AttributeSlots`: model → slots, the number of attributes each model admits, whose slots 0 to
  * n − 1 key {@link Required}'s and {@link CountedSlot}'s blocks (README, "Closed relations").
  */
-export const AttributeSlots = closed.relation(
+export const AttributeSlots = g.closed.relation(
   "AttributeSlots",
-  { model: closedId(AttributeModel), slots: natural },
+  { model: g.closedId(AttributeModel), slots: natural },
   ["model"],
   attributeModels.models.map(({ handle, rows }) => ({
     model: handle,
@@ -966,7 +957,7 @@ export const AttributeSlots = closed.relation(
 /**
  * A slot of an attribute model, a slot of its `AttributeSlots` count.
  */
-const modelSlot = slot(closedId(AttributeSlot), fin(AttributeSlots, "slots"));
+const modelSlot = g.slot(g.closedId(AttributeSlot), g.fin(AttributeSlots, "slots"));
 
 /**
  * `AttributeGrammar`: (model, name) → (slot, domain, use), each attribute a model admits: its slot
@@ -975,14 +966,14 @@ const modelSlot = slot(closedId(AttributeSlot), fin(AttributeSlots, "slots"));
  * value domain), so the relation is keyed by name: an unadmitted name reads no row, and
  * `AttributeGrammar.row(model)` is the set of the model's names.
  */
-export const AttributeGrammar = closed.relation(
+export const AttributeGrammar = g.closed.relation(
   "AttributeGrammar",
   {
-    domain: closedId(ValueDomain),
-    model: closedId(AttributeModel),
-    name: closedId(AttributeName),
-    slot: closedId(AttributeSlot),
-    use: closedId(Use),
+    domain: g.closedId(ValueDomain),
+    model: g.closedId(AttributeModel),
+    name: g.closedId(AttributeName),
+    slot: g.closedId(AttributeSlot),
+    use: g.closedId(Use),
   },
   ["model", "name"],
   attributeModels.models.flatMap(({ handle, rows }) =>
@@ -1001,9 +992,9 @@ export const AttributeGrammar = closed.relation(
  * the attribute at the slot, `AttributeGrammar`'s rows of use `required` (C7), read as
  * `Required.row(model)` by AL3.
  */
-export const Required = closed.relation(
+export const Required = g.closed.relation(
   "Required",
-  { model: closedId(AttributeModel), slot: modelSlot },
+  { model: g.closedId(AttributeModel), slot: modelSlot },
   ["model", "slot"],
   AttributeGrammar.rows
     .filter(({ use }) => use === "required")
@@ -1074,9 +1065,9 @@ const countedModels = (() => {
  * `CountedSlot`: the set of (model, slot) where the attribute at the slot counts toward its model's
  * `AttributeCountOf`, read as `CountedSlot.row(model)` by AL5.
  */
-export const CountedSlot = closed.relation(
+export const CountedSlot = g.closed.relation(
   "CountedSlot",
-  { model: closedId(AttributeModel), slot: modelSlot },
+  { model: g.closedId(AttributeModel), slot: modelSlot },
   ["model", "slot"],
   countedModels.flatMap(({ model, slots }) => slots.map((at) => ({ model, slot: at }))),
 );
@@ -1087,9 +1078,9 @@ export const CountedSlot = closed.relation(
  * `ssml-voice-prosody-attributes`), a model of no count having no row, which AL5 reads through
  * `AttributeCountOf.has`.
  */
-export const AttributeCountOf = closed.relation(
+export const AttributeCountOf = g.closed.relation(
   "AttributeCountOf",
-  { max: pg.bigint, min: pg.bigint, model: closedId(AttributeModel) },
+  { max: g.int8, min: g.int8, model: g.closedId(AttributeModel) },
   ["model"],
   countedModels.map(({ max, min, model }) => ({ max, min, model })),
 );
@@ -1106,13 +1097,13 @@ export const AttributeCountOf = closed.relation(
  * names it, C47), has the empty language's pattern, which grizzle admits as a `Text.matches`
  * pattern that holds of no text.
  */
-export const ValueDomainOf = closed.relation(
+export const ValueDomainOf = g.closed.relation(
   "ValueDomainOf",
   {
-    domain: closedId(ValueDomain),
-    pattern: str.pattern,
-    primitive: closedId(DomainPrimitive),
-    whiteSpace: closedId(WhiteSpace),
+    domain: g.closedId(ValueDomain),
+    pattern: g.str.pattern,
+    primitive: g.closedId(DomainPrimitive),
+    whiteSpace: g.closedId(WhiteSpace),
   },
   ["domain"],
   grammar.attributes.valueDomain.rows.map(({ domain, pattern, primitive, whiteSpace }) => ({
@@ -1131,9 +1122,9 @@ export const ValueDomainOf = closed.relation(
  * generated `value` reads both (`#pantry/qti/attributes.ts`), so a union's value is its holding
  * member's normalization (XML Schema Part 2, §2.5.1.3), never one class for every member.
  */
-export const LeadingMembers = closed.relation(
+export const LeadingMembers = g.closed.relation(
   "LeadingMembers",
-  { domain: closedId(ValueDomain), pattern: str.pattern, whiteSpace: closedId(WhiteSpace) },
+  { domain: g.closedId(ValueDomain), pattern: g.str.pattern, whiteSpace: g.closedId(WhiteSpace) },
   ["domain"],
   grammar.attributes.leadingMembers.rows.map(({ domain, pattern, whiteSpace }) => ({
     domain,
@@ -1148,9 +1139,9 @@ export const LeadingMembers = closed.relation(
  * it, since whether a literal clears it turns on IEEE rounding; the bound law reads it on the
  * database's parse of the form (`#pantry/qti/attributes.ts`), for each domain `DoubleBound.has`.
  */
-export const DoubleBound = closed.relation(
+export const DoubleBound = g.closed.relation(
   "DoubleBound",
-  { domain: closedId(ValueDomain), facet: closedId(BoundFacet), value: pg["double precision"] },
+  { domain: g.closedId(ValueDomain), facet: g.closedId(BoundFacet), value: g.float8 },
   ["domain"],
   grammar.attributes.doubleBound.rows.map(({ domain, facet, value }) => ({ domain, facet, value })),
 );
@@ -1160,9 +1151,9 @@ export const DoubleBound = closed.relation(
  * selects the attributes whose domain is an `xs:ID` or carries `xs:IDREF` tokens. A domain of no
  * identity has no row, which a law reads through `ValueIdentity.has`.
  */
-export const ValueIdentity = closed.relation(
+export const ValueIdentity = g.closed.relation(
   "ValueIdentity",
-  { domain: closedId(ValueDomain), identity: closedId(Identity) },
+  { domain: g.closedId(ValueDomain), identity: g.closedId(Identity) },
   ["domain"],
   grammar.attributes.identity.rows.map(({ domain, identity }) => ({
     domain,
@@ -1200,9 +1191,9 @@ const textDomainAt: ReadonlyMap<string, string> = new Map([
  * governor with no simple content has no row, and no law reads its text in a domain
  * (`TextDomain.has`).
  */
-export const TextDomain = closed.relation(
+export const TextDomain = g.closed.relation(
   "TextDomain",
-  { domain: closedId(ValueDomain), governor: closedId(Governor) },
+  { domain: g.closedId(ValueDomain), governor: g.closedId(Governor) },
   ["governor"],
   Governor.handles.flatMap((governor) =>
     Option.toArray(Option.fromNullishOr(textDomainAt.get(governor))).map((domain) => ({
@@ -1234,9 +1225,9 @@ export const universalDomains: readonly (typeof ValueDomain.handles)[number][] =
  * its handle and keeps its language leaves the relation, and every law and fold that reads it, as
  * they are.
  */
-export const CheckedText = closed.relation(
+export const CheckedText = g.closed.relation(
   "CheckedText",
-  { governor: closedId(Governor) },
+  { governor: g.closedId(Governor) },
   ["governor"],
   TextDomain.rows
     .filter(({ domain }) => !universalDomains.includes(domain))
@@ -1259,9 +1250,9 @@ const kindNamespaceBytes = Arr.reduce(
  * `KindNamespace`: kind → namespace, the namespace name an element of the kind is written in, for
  * every element kind a vocabulary declares; the foreign kinds keep theirs in `OpenElementName`.
  */
-export const KindNamespace = closed.relation(
+export const KindNamespace = g.closed.relation(
   "KindNamespace",
-  { kind: closedId(NodeKind), namespace: str.bytes(kindNamespaceBytes, anyText) },
+  { kind: g.closedId(NodeKind), namespace: g.str.bytes(kindNamespaceBytes, anyText) },
   ["kind"],
   grammar.kinds.elementName.rows.map(({ kind, namespace }) => ({ kind, namespace })),
 );
@@ -1276,9 +1267,9 @@ export const KindNamespace = closed.relation(
  * A foreign element's name is open text, and a closed relation is keyed by closed ids only, so the
  * relation is keyed by what the law has, the parent, not by the name.
  */
-export const KindByNameUnder = closed.relation(
+export const KindByNameUnder = g.closed.relation(
   "KindByNameUnder",
-  { names: str.pattern, parent: closedId(NodeKind) },
+  { names: g.str.pattern, parent: g.closedId(NodeKind) },
   ["parent"],
   grammar.kindByNameUnder.rows.map(({ names, parent }) => ({ names, parent })),
 );
@@ -1294,9 +1285,9 @@ export const KindByNameUnder = closed.relation(
  * ¬Text.matches(Text.concat(Text.concat(namespace, "}"), local), HeldRootsUnder.at("names",
  * parentKind))`.
  */
-export const HeldRootsUnder = closed.relation(
+export const HeldRootsUnder = g.closed.relation(
   "HeldRootsUnder",
-  { names: str.pattern, parent: closedId(NodeKind) },
+  { names: g.str.pattern, parent: g.closedId(NodeKind) },
   ["parent"],
   grammar.heldRootsUnder.rows.map(({ names, parent }) => ({ names, parent })),
 );
@@ -1310,9 +1301,9 @@ export const HeldRootsUnder = closed.relation(
  * `Text.matches(parentNamespace, TypeAvailable.at("namespaces", type)) ∨
  * ¬Text.matches(parentNamespace, vocabularyNamespacePattern)`.
  */
-export const TypeAvailable = closed.relation(
+export const TypeAvailable = g.closed.relation(
   "TypeAvailable",
-  { namespaces: str.pattern, type: closedId(TypeName) },
+  { namespaces: g.str.pattern, type: g.closedId(TypeName) },
   ["type"],
   grammar.typeAvailable.rows.map(({ namespaces, type }) => ({ namespaces, type })),
 );
@@ -1333,12 +1324,12 @@ export const vocabularyNamespaceNames: readonly string[] = [
  * InterchangePackage (d) (spec reading `file-references`). A law reads it as
  * `ReferenceAttribute.at("form", kind, name)`, absent for an attribute of no census row.
  */
-export const ReferenceAttribute = closed.relation(
+export const ReferenceAttribute = g.closed.relation(
   "ReferenceAttribute",
   {
-    form: closedId(ReferenceForm),
-    kind: closedId(NodeKind),
-    name: closedId(AttributeName),
+    form: g.closedId(ReferenceForm),
+    kind: g.closedId(NodeKind),
+    name: g.closedId(AttributeName),
   },
   ["kind", "name"],
   grammar.references.referenceAttribute.rows.map(({ form, kind, name }) => ({
@@ -1352,9 +1343,9 @@ export const ReferenceAttribute = closed.relation(
  * `OperatorArity`: kind → min, the fewest operands an expression kind admits. The most is
  * {@link OperatorMax}'s.
  */
-export const OperatorArity = closed.relation(
+export const OperatorArity = g.closed.relation(
   "OperatorArity",
-  { kind: closedId(NodeKind), min: natural },
+  { kind: g.closedId(NodeKind), min: natural },
   ["kind"],
   grammar.operatorArity.rows,
 );
@@ -1364,9 +1355,9 @@ export const OperatorArity = closed.relation(
  * bounds them. A kind of no upper bound has no row, and Arity holds it to no greatest through
  * `OperatorMax.has`.
  */
-export const OperatorMax = closed.relation(
+export const OperatorMax = g.closed.relation(
   "OperatorMax",
-  { kind: closedId(NodeKind), max: natural },
+  { kind: g.closedId(NodeKind), max: natural },
   ["kind"],
   grammar.operatorMax.rows,
 );
@@ -1375,13 +1366,13 @@ export const OperatorMax = closed.relation(
  * The `CnType` roster: the `type` values of a MathML `cn` whose content takes a form
  * ({@link cnForms}); every other `type` is text and is no handle.
  */
-export const CnType = closed.ordered("CnType", cnTypes);
+export const CnType = g.closed.ordered("CnType", cnTypes);
 
 /**
  * The `CnPartForm` roster: the forms a part of a `cn`'s content takes ({@link cnForms}), in the
  * order a type first states them.
  */
-export const CnPartForm = closed.ordered("CnPartForm", cnPartForms);
+export const CnPartForm = g.closed.ordered("CnPartForm", cnPartForms);
 
 /**
  * The `CnPart` roster: a part's place among the parts of a `cn`'s content, the numerals 0 to the
@@ -1390,7 +1381,7 @@ export const CnPartForm = closed.ordered("CnPartForm", cnPartForms);
  * passes `CnParts`' for no type, so the database refuses it. It is appended, so `"0"` and `"1"`
  * keep their codes.
  */
-export const CnPart = closed.ordered(
+export const CnPart = g.closed.ordered(
   "CnPart",
   Array.from(
     {
@@ -1414,15 +1405,15 @@ const cnBases = Arr.range(2, 36);
  * The `CnBase` roster: the radixes of a `cn`'s digits, each spelled as its numeral
  * ({@link cnBases}).
  */
-export const CnBase = closed.ordered("CnBase", pipe(cnBases, Arr.map(String)));
+export const CnBase = g.closed.ordered("CnBase", pipe(cnBases, Arr.map(String)));
 
 /**
  * `MathArity`: Content MathML operator kind → min, the fewest arguments its `m:apply` takes
  * (`mathArities` of `#pantry/grammar/expression.ts`). The most is {@link MathMax}'s.
  */
-export const MathArity = closed.relation(
+export const MathArity = g.closed.relation(
   "MathArity",
-  { kind: closedId(NodeKind), min: natural },
+  { kind: g.closedId(NodeKind), min: natural },
   ["kind"],
   grammar.mathOperators.arity.rows.map(({ kind, min }) => ({ kind, min: BigInt(min) })),
 );
@@ -1432,9 +1423,9 @@ export const MathArity = closed.relation(
  * class bounds them. An n-ary operator has no row, and the arity law holds it to no greatest
  * through `MathMax.has`.
  */
-export const MathMax = closed.relation(
+export const MathMax = g.closed.relation(
   "MathMax",
-  { kind: closedId(NodeKind), max: natural },
+  { kind: g.closedId(NodeKind), max: natural },
   ["kind"],
   grammar.mathOperators.max.rows.map(({ kind, max }) => ({ kind, max: BigInt(max) })),
 );
@@ -1443,9 +1434,9 @@ export const MathMax = closed.relation(
  * `MathHeadOperator`: the set of operator kinds the head-qualifier law judges
  * (`mathHeadOperators` of `#pantry/grammar/expression.ts`).
  */
-export const MathHeadOperator = closed.relation(
+export const MathHeadOperator = g.closed.relation(
   "MathHeadOperator",
-  { kind: closedId(NodeKind) },
+  { kind: g.closedId(NodeKind) },
   ["kind"],
   grammar.mathOperators.headOperator.rows,
 );
@@ -1454,9 +1445,9 @@ export const MathHeadOperator = closed.relation(
  * `HeadQualifier`: the set of (head, qualifier) where an operator's syntax table lists the
  * qualifier beside its arguments (`mathHeadQualifiers` of `#pantry/grammar/expression.ts`).
  */
-export const HeadQualifier = closed.relation(
+export const HeadQualifier = g.closed.relation(
   "HeadQualifier",
-  { head: closedId(NodeKind), qualifier: closedId(NodeKind) },
+  { head: g.closedId(NodeKind), qualifier: g.closedId(NodeKind) },
   ["head", "qualifier"],
   grammar.mathOperators.headQualifier.rows,
 );
@@ -1465,9 +1456,9 @@ export const HeadQualifier = closed.relation(
  * `CnParts`: type → parts, how many parts a `cn` of the type holds, the count of its {@link CnForm}
  * rows.
  */
-export const CnParts = closed.relation(
+export const CnParts = g.closed.relation(
   "CnParts",
-  { parts: natural, type: closedId(CnType) },
+  { parts: natural, type: g.closedId(CnType) },
   ["type"],
   [...cnForms].map(([type, forms]) => ({
     parts: BigInt(forms.length),
@@ -1479,12 +1470,12 @@ export const CnParts = closed.relation(
  * `CnForm`: (type, part) → form, the form of each part of a `cn` of the type, a part's number being
  * its place among the parts `m:sep` separates ({@link cnForms}).
  */
-export const CnForm = closed.relation(
+export const CnForm = g.closed.relation(
   "CnForm",
   {
-    form: closedId(CnPartForm),
-    part: slot(closedId(CnPart), fin(CnParts, "parts")),
-    type: closedId(CnType),
+    form: g.closedId(CnPartForm),
+    part: g.slot(g.closedId(CnPart), g.fin(CnParts, "parts")),
+    type: g.closedId(CnType),
   },
   ["type", "part"],
   [...cnForms].flatMap(([type, forms]) =>
@@ -1503,9 +1494,9 @@ export const CnForm = closed.relation(
  * searches, and grizzle requires a pattern anchored by `^` and `$`, so each row's payload is the
  * pattern wrapped as `^(?:…)$` and the database judges a part's whole text.
  */
-export const CnPattern = closed.relation(
+export const CnPattern = g.closed.relation(
   "CnPattern",
-  { base: closedId(CnBase), form: closedId(CnPartForm), pattern: str.pattern },
+  { base: g.closedId(CnBase), form: g.closedId(CnPartForm), pattern: g.str.pattern },
   ["form", "base"],
   CnPartForm.handles.flatMap((form) =>
     cnBases.flatMap((base) =>
@@ -1524,9 +1515,9 @@ export const CnPattern = closed.relation(
  * (`CnCount`, `#pantry/qti/overlay-queries/expression.ts`), and `MathCn`'s check proves a written
  * type by it.
  */
-export const CnTypeLexical = closed.relation(
+export const CnTypeLexical = g.closed.relation(
   "CnTypeLexical",
-  { code: closedId(CnType), lexical: anyText },
+  { code: g.closedId(CnType), lexical: anyText },
   ["code"],
   CnType.handles.map((code) => ({ code, lexical: code })),
 );
@@ -1536,9 +1527,9 @@ export const CnTypeLexical = closed.relation(
  * `base` attribute: its numeral with any leading zeros, in XML whitespace, `cn/@base` being a
  * positive integer (spec reading `mathml-validity`).
  */
-export const CnBaseSpelling = closed.relation(
+export const CnBaseSpelling = g.closed.relation(
   "CnBaseSpelling",
-  { base: closedId(CnBase), pattern: str.pattern },
+  { base: g.closedId(CnBase), pattern: g.str.pattern },
   ["base"],
   CnBase.handles.map((base) => ({
     base,
@@ -1550,12 +1541,12 @@ export const CnBaseSpelling = closed.relation(
  * `BindingFit`: the set of (baseType, cardinality, kind) where an interaction of the kind may bind
  * a typed response variable of the base type and cardinality.
  */
-export const BindingFit = closed.relation(
+export const BindingFit = g.closed.relation(
   "BindingFit",
   {
-    baseType: closedId(BaseType),
-    cardinality: closedId(Cardinality),
-    kind: closedId(NodeKind),
+    baseType: g.closedId(BaseType),
+    cardinality: g.closedId(Cardinality),
+    kind: g.closedId(NodeKind),
   },
   ["baseType", "cardinality", "kind"],
   grammar.bindingFit.rows.map(({ baseType, cardinality, kind }) => ({
@@ -1568,9 +1559,9 @@ export const BindingFit = closed.relation(
 /**
  * `RecordBindingFit`: the set of interaction kinds that may bind a record response variable.
  */
-export const RecordBindingFit = closed.relation(
+export const RecordBindingFit = g.closed.relation(
   "RecordBindingFit",
-  { kind: closedId(NodeKind) },
+  { kind: g.closedId(NodeKind) },
   ["kind"],
   grammar.recordBindingFit.rows.map(({ kind }) => ({
     kind,
@@ -1580,9 +1571,9 @@ export const RecordBindingFit = closed.relation(
 /**
  * `MappableBaseType`: the set of base types a `qti-mapping` may be of.
  */
-export const MappableBaseType = closed.relation(
+export const MappableBaseType = g.closed.relation(
   "MappableBaseType",
-  { baseType: closedId(BaseType) },
+  { baseType: g.closedId(BaseType) },
   ["baseType"],
   grammar.mappableBaseType.rows.map(({ baseType }) => ({ baseType })),
 );
@@ -1593,9 +1584,9 @@ export const MappableBaseType = closed.relation(
  * root, and the fragment's type has every kind an include stands for (spec reading
  * `include-as-information-model`).
  */
-export const RootOfType = closed.relation(
+export const RootOfType = g.closed.relation(
   "RootOfType",
-  { root: closedId(NodeKind), type: closedId(ResourceType) },
+  { root: g.closedId(NodeKind), type: g.closedId(ResourceType) },
   ["type", "root"],
   grammar.package.rootOfType.rows.map(({ root, type }) => ({
     root,
@@ -1608,7 +1599,7 @@ export const RootOfType = closed.relation(
  * grammar numbers them (`#pantry/grammar/include.ts`): 155 families hold 21 sets, so a law reads an
  * include's kinds as `IncludeMember.row(IncludeSetOf.at("set", parent))`.
  */
-export const IncludeSet = closed.ordered(
+export const IncludeSet = g.closed.ordered(
   "IncludeSet",
   nonEmpty("IncludeSet", grammar.include.includeSet.handles),
 );
@@ -1619,9 +1610,9 @@ export const IncludeSet = closed.ordered(
  * information model's Table 9.4.1 stands under; a law reads a family of none through
  * `IncludeSetOf.has`.
  */
-export const IncludeSetOf = closed.relation(
+export const IncludeSetOf = g.closed.relation(
   "IncludeSetOf",
-  { parent: closedId(NodeKind), set: closedId(IncludeSet) },
+  { parent: g.closedId(NodeKind), set: g.closedId(IncludeSet) },
   ["parent"],
   grammar.include.includeSetOf.rows.map(({ parent, set }) => ({ parent, set })),
 );
@@ -1629,9 +1620,9 @@ export const IncludeSetOf = closed.relation(
 /**
  * `IncludeMember`: the set of (set, kind) where an include set holds the kind.
  */
-export const IncludeMember = closed.relation(
+export const IncludeMember = g.closed.relation(
   "IncludeMember",
-  { kind: closedId(NodeKind), set: closedId(IncludeSet) },
+  { kind: g.closedId(NodeKind), set: g.closedId(IncludeSet) },
   ["set", "kind"],
   grammar.include.includeMember.rows.map(({ kind, set }) => ({
     kind,
@@ -1674,9 +1665,9 @@ const splitIncludeKinds = [
  * admits only the split kind places such a fragment nowhere, and is admitted, unplaced
  * (`UnplacedInclude`, `#pantry/qti/tests.ts`), since a valid package may write one.
  */
-export const SplitRoot = closed.relation(
+export const SplitRoot = g.closed.relation(
   "SplitRoot",
-  { root: closedId(NodeKind), split: closedId(NodeKind) },
+  { root: g.closedId(NodeKind), split: g.closedId(NodeKind) },
   ["root"],
   splitIncludeKinds,
 );
@@ -1692,9 +1683,9 @@ export const includeParentKinds: readonly (typeof NodeKind.handles)[number][] =
  * `Declares`: kind → declaration, each declaration kind as a `NodeKind` to itself as a
  * `DeclarationKind`; its key set is the declaration kinds.
  */
-export const Declares = closed.relation(
+export const Declares = g.closed.relation(
   "Declares",
-  { declaration: closedId(DeclarationKind), kind: closedId(NodeKind) },
+  { declaration: g.closedId(DeclarationKind), kind: g.closedId(NodeKind) },
   ["kind"],
   grammar.references.declares.rows.map(({ declaration, kind }) => ({
     declaration,
@@ -1711,13 +1702,13 @@ export const Declares = closed.relation(
  * declaration of that kind, and a name with no row under its document's root is no built-in there.
  * The base type each but the record stands as is {@link builtInBaseTypes}'.
  */
-export const BuiltInVariable = closed.relation(
+export const BuiltInVariable = g.closed.relation(
   "BuiltInVariable",
   {
-    cardinality: closedId(Cardinality),
-    declaration: closedId(DeclarationKind),
-    root: closedId(NodeKind),
-    variable: closedId(BuiltIn),
+    cardinality: g.closedId(Cardinality),
+    declaration: g.closedId(DeclarationKind),
+    root: g.closedId(NodeKind),
+    variable: g.closedId(BuiltIn),
   },
   ["root", "variable"],
   grammar.references.builtIn.rows.map(({ cardinality, declaration, root, variable }) => ({
@@ -1749,12 +1740,12 @@ export const builtInBaseTypes: readonly {
  * `VariableReference`: (kind, attribute) → spelling, every attribute by which an element of a kind
  * names a variable, and how its value spells the name.
  */
-export const VariableReference = closed.relation(
+export const VariableReference = g.closed.relation(
   "VariableReference",
   {
-    attribute: closedId(AttributeName),
-    kind: closedId(NodeKind),
-    spelling: closedId(ReferenceSpelling),
+    attribute: g.closedId(AttributeName),
+    kind: g.closedId(NodeKind),
+    spelling: g.closedId(ReferenceSpelling),
   },
   ["kind", "attribute"],
   grammar.references.variableReference.rows.map(({ attribute, kind, spelling }) => ({
@@ -1768,12 +1759,12 @@ export const VariableReference = closed.relation(
  * `ContentReference`: the set of (kind, attribute, declaration) where an element's attribute names
  * a declaration of that kind.
  */
-export const ContentReference = closed.relation(
+export const ContentReference = g.closed.relation(
   "ContentReference",
   {
-    attribute: closedId(AttributeName),
-    declaration: closedId(DeclarationKind),
-    kind: closedId(NodeKind),
+    attribute: g.closedId(AttributeName),
+    declaration: g.closedId(DeclarationKind),
+    kind: g.closedId(NodeKind),
   },
   ["kind", "attribute", "declaration"],
   grammar.references.contentReference.rows.map(({ attribute, declaration, kind }) => ({
@@ -1787,13 +1778,13 @@ export const ContentReference = closed.relation(
  * `ChoiceBound`: kind → (min, max, zero), the attributes of the least and the most count a kind's
  * element bounds, and what a most of 0 means there.
  */
-export const ChoiceBound = closed.relation(
+export const ChoiceBound = g.closed.relation(
   "ChoiceBound",
   {
-    kind: closedId(NodeKind),
-    max: closedId(AttributeName),
-    min: closedId(AttributeName),
-    zero: closedId(BoundZero),
+    kind: g.closedId(NodeKind),
+    max: g.closedId(AttributeName),
+    min: g.closedId(AttributeName),
+    zero: g.closedId(BoundZero),
   },
   ["kind"],
   grammar.references.choiceBound.rows.map(({ kind, max, min, zero }) => ({
@@ -1819,9 +1810,9 @@ export const lastWhereRules = grammar.lastWhere.map(({ kind, parents, ...rule })
  * `ChoiceCount`: kind → choice, the kind of the children whose number bounds both of the kind's
  * counts (spec reading `order-min-choices`).
  */
-export const ChoiceCount = closed.relation(
+export const ChoiceCount = g.closed.relation(
   "ChoiceCount",
-  { choice: closedId(NodeKind), kind: closedId(NodeKind) },
+  { choice: g.closedId(NodeKind), kind: g.closedId(NodeKind) },
   ["kind"],
   grammar.references.choiceCount.rows.map(({ choice, kind }) => ({
     choice,
@@ -1832,9 +1823,9 @@ export const ChoiceCount = closed.relation(
 /**
  * `SectionPart`: the set of kinds a section holds as its parts, among which its selection selects.
  */
-export const SectionPart = closed.relation(
+export const SectionPart = g.closed.relation(
   "SectionPart",
-  { kind: closedId(NodeKind) },
+  { kind: g.closedId(NodeKind) },
   ["kind"],
   grammar.references.sectionPart.rows.map(({ kind }) => ({
     kind,
@@ -1845,9 +1836,9 @@ export const SectionPart = closed.relation(
  * `BaseTypeLexical`: code → lexical, each base type's lexical form, which proves an overlay's
  * written code: `eq(BaseTypeLexical.at("lexical", baseType), lexical)`.
  */
-export const BaseTypeLexical = closed.relation(
+export const BaseTypeLexical = g.closed.relation(
   "BaseTypeLexical",
-  { code: closedId(BaseType), lexical: anyText },
+  { code: g.closedId(BaseType), lexical: anyText },
   ["code"],
   BaseType.handles.map((code) => ({ code, lexical: code })),
 );
@@ -1855,9 +1846,9 @@ export const BaseTypeLexical = closed.relation(
 /**
  * `CardinalityLexical`: code → lexical, each cardinality's lexical form, `record` among them.
  */
-export const CardinalityLexical = closed.relation(
+export const CardinalityLexical = g.closed.relation(
   "CardinalityLexical",
-  { code: closedId(Cardinality), lexical: anyText },
+  { code: g.closedId(Cardinality), lexical: anyText },
   ["code"],
   Cardinality.handles.map((code) => ({ code, lexical: code })),
 );
@@ -1865,9 +1856,9 @@ export const CardinalityLexical = closed.relation(
 /**
  * `ResourceTypeLexical`: code → lexical, each resource type's lexical form.
  */
-export const ResourceTypeLexical = closed.relation(
+export const ResourceTypeLexical = g.closed.relation(
   "ResourceTypeLexical",
-  { code: closedId(ResourceType), lexical: anyText },
+  { code: g.closedId(ResourceType), lexical: anyText },
   ["code"],
   ResourceType.handles.map((code) => ({ code, lexical: code })),
 );

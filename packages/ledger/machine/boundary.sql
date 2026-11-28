@@ -2,17 +2,16 @@
 -- QtiValue (`#ledger/scalars.ts`): grizzle's typed sum over pantry's BaseType roster, its tag the single's base type and
 -- its arm the single's fields, so no heading and no conversion is one base type's. A cell is read into the machine's
 -- single by single_of and written from one by cell_of, the two conversions every entry point shares (item response
--- processing, template processing, test outcome processing, admission and marks). A file's filename is a field of its
--- arm, as its digest and content type are: a file value is all three (QTI 3.0.1 §8.14).
+-- processing, template processing, test outcome processing, admission and marks). No cell is a file: the ledger records
+-- none, its only frontend posting none.
 
 -- A cell as the machine's single, its base the cell's tag: each arm through the leaf constructor that holds the single to
--- its base type (machine-leaves.sql's s_text, s_int, s_float, s_bool, s_pair, s_dpair, s_point and s_file).
+-- its base type (machine-leaves.sql's s_text, s_int, s_float, s_bool, s_pair, s_dpair and s_point).
 create function p3.single_of(v p3.qti_value) returns p3.single language sql immutable as $$
   select case (v).tag
     when ${QtiValue.code("boolean")} then s_bool(b => (v).${QtiValue.attribute("boolean", "value")})
     when ${QtiValue.code("directedPair")} then s_dpair(a => (v).${QtiValue.attribute("directedPair", "source")}, b => (v).${QtiValue.attribute("directedPair", "target")})
     when ${QtiValue.code("duration")} then s_float(base => 'duration', f => (v).${QtiValue.attribute("duration", "value")})
-    when ${QtiValue.code("file")} then s_file(content_type => (v).${QtiValue.attribute("file", "type")}, digest => (v).${QtiValue.attribute("file", "digest")}, filename => (v).${QtiValue.attribute("file", "name")})
     when ${QtiValue.code("float")} then s_float(base => 'float', f => (v).${QtiValue.attribute("float", "value")})
     when ${QtiValue.code("identifier")} then s_text(base => 'identifier', t => (v).${QtiValue.attribute("identifier", "value")})
     when ${QtiValue.code("integer")} then s_int(n => (v).${QtiValue.attribute("integer", "value")})
@@ -25,14 +24,13 @@ $$;
 
 -- A single as a cell, its tag the single's base and its arm the single's fields (machine-types.sql's p3.single: a
 -- text's t, an integer's n, a float's or a duration's f, a boolean's b, a pair's least t and greatest u, a directed
--- pair's source t and target u, a point's x n and y m, a file's digest d, content type u and filename w); a record's
+-- pair's source t and target u, and a point's x n and y m); a record's
 -- field single is its value, its field read apart.
 create function p3.cell_of(s p3.single) returns p3.qti_value language sql immutable as $$
   select case (s).base
     when 'boolean' then ${QtiValue.of("boolean", { value: "(s).b" })}
     when 'directedPair' then ${QtiValue.of("directedPair", { source: "(s).t", target: "(s).u" })}
     when 'duration' then ${QtiValue.of("duration", { value: "(s).f" })}
-    when 'file' then ${QtiValue.of("file", { digest: "(s).d", name: "(s).w", type: "(s).u" })}
     when 'float' then ${QtiValue.of("float", { value: "(s).f" })}
     when 'identifier' then ${QtiValue.of("identifier", { value: "(s).t" })}
     when 'integer' then ${QtiValue.of("integer", { value: "(s).n" })}

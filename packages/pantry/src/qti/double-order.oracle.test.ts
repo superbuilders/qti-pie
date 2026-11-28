@@ -8,13 +8,13 @@
  *   (`#pantry/qti/overlay-queries/declaration.ts`), as `Qti` states them, evaluated over each row
  *   of the case by grizzle's own host evaluator as PostgreSQL evaluates them (`rowEvaluator`,
  *   `#pantry/test/row-evaluation.ts`): a `Text.matches` guard as a regular expression under `u`,
- *   `Text.parseDouble` as the double the decimal text names, and `float8`'s order, in which NaN
+ *   `Text.parseFloat8` as the double the decimal text names, and `float8`'s order, in which NaN
  *   equals NaN and is above every other value. A check the host does not evaluate fails the case,
  *   so no predicate is ever judged in part. The rows are the case's bounds as the schema reads
  *   them, at one element's place: a slider's collapsed (`InteractionAttribute.value`), which the
  *   check parses; and a scale attribute's double, which its view (`MasteryValue`, `NormalMinimum`,
  *   `NormalMaximum` of `#pantry/qti/names.ts`) parses from its collapsed value by
- *   `Text.parseDouble` where it is in grizzle's `doubleText`, read here by the reference's own map,
+ *   `Text.parseFloat8` where it is in grizzle's `doubleText`, read here by the reference's own map,
  *   so the check orders doubles. Every bound drawn is within the bytes the regex engine reads
  *   (`matchedTextBytes`), so its domain admits every row.
  * - **The law oracle** (`documentBreaches` of `#pantry/test/oracle.ts`) names `Slider bounds` or
@@ -41,8 +41,8 @@
  * search must catch each.
  */
 import { regex } from "arkregex";
-import { check, lexicalForm, Logic, pg, schema, Text, Type } from "@bjornpagen/grizzle";
-import type { EvaluatedRow } from "@bjornpagen/grizzle/compile";
+import * as g from "@bjornpagen/grizzle";
+import type * as gCompile from "@bjornpagen/grizzle/compile";
 import { assert, describe, it } from "@effect/vitest";
 import { drawn, exhaust, explore } from "@bjornpagen/testing/explore";
 import { noCoverage, required } from "@bjornpagen/testing/features";
@@ -75,7 +75,7 @@ const evaluateQti = evaluatorOf(Qti);
  * Grizzle's former bounded form of `double precision`: the form the deleted checks guarded their
  * casts with, and the oracle's former `Mastery range` reading.
  */
-const formerForm = lexicalForm(pg["double precision"]);
+const formerForm = g.lexicalForm(g.float8);
 
 /**
  * The same, as the host tests it.
@@ -88,23 +88,23 @@ const formerRegex = regex.as(formerForm.source, "u");
  * the order that holds it.
  */
 const former = [
-  check("Former_slider_bounds", SliderBounds, (s) =>
-    s.or(
+  g.check("Former_slider_bounds", SliderBounds, (s) =>
+    s.or([
       s.eq(s.lower, "NaN"),
       s.eq(s.upper, "NaN"),
       s.le(
-        Logic.when(
-          Text.matches(s.lower, formerForm),
-          (lower) => Type.cast(lower, pg["double precision"]),
+        g.Logic.when(
+          g.Text.matches(s.lower, formerForm),
+          (lower) => g.Type.cast(lower, g.float8),
           Number.NEGATIVE_INFINITY,
         ),
-        Logic.when(
-          Text.matches(s.upper, formerForm),
-          (upper) => Type.cast(upper, pg["double precision"]),
+        g.Logic.when(
+          g.Text.matches(s.upper, formerForm),
+          (upper) => g.Type.cast(upper, g.float8),
           Number.POSITIVE_INFINITY,
         ),
       ),
-    ),
+    ]),
   ),
 ] as const;
 
@@ -112,7 +112,7 @@ const former = [
  * `Qti`'s rows as the host evaluates them over a level above it that restates the deleted
  * `Slider_bounds` under a name of its own beside the installed one.
  */
-const evaluatePlants = evaluatorOf(schema.extend([Qti], "DoubleOrderPlants", [], [...former]));
+const evaluatePlants = evaluatorOf(g.schema.extend([Qti], "DoubleOrderPlants", [], [...former]));
 
 /**
  * XML Schema 1.0's `xs:double` lexical space (Part 2 §3.2.5.1), the reference's.
@@ -591,9 +591,9 @@ const itemOf = (attributes: ReadonlyMap<string, string>): string => {
  * scale attributes as the doubles the scale views read from them, where both name one.
  */
 interface OrderRows {
-  readonly ceiling: Option.Option<EvaluatedRow<typeof MasteryCeiling>>;
-  readonly floor: Option.Option<EvaluatedRow<typeof MasteryFloor>>;
-  readonly slider: Option.Option<EvaluatedRow<typeof SliderBounds>>;
+  readonly ceiling: Option.Option<gCompile.EvaluatedRow<typeof MasteryCeiling>>;
+  readonly floor: Option.Option<gCompile.EvaluatedRow<typeof MasteryFloor>>;
+  readonly slider: Option.Option<gCompile.EvaluatedRow<typeof SliderBounds>>;
 }
 
 /**

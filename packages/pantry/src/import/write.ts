@@ -31,8 +31,7 @@
  * context it is judged in ({@link nodeIdsOf}, `DocumentView` of `#pantry/import/fold.ts`), so the
  * tree and every overlay builder read one view and name each node by one position.
  */
-import { Bits } from "@bjornpagen/grizzle";
-import type { Addition, InsertAllRowsOf } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { Option, Struct } from "effect";
 import {
   attributeRows,
@@ -118,7 +117,7 @@ export interface DocumentPlace {
  * `manifest-document` and `document-type-total`), else the type of the resource that names it.
  */
 export interface ListedDocument {
-  readonly documentType: Addition<typeof Document>["documentType"];
+  readonly documentType: g.Addition<typeof Document>["documentType"];
   readonly path: string;
   readonly tree: XdmDocument<Composed>;
 }
@@ -199,7 +198,7 @@ export const nodeIdsOf = (
  * written field but the tree's root fields `package` and `path`, which only the root names (C13);
  * grizzle draws `parent`, `start` and every count.
  */
-export type NodeFields = Omit<Addition<typeof Node>, "package" | "path">;
+export type NodeFields = Omit<g.Addition<typeof Node>, "package" | "path">;
 
 /**
  * A node below the document node as its parent's family nests it, with its children nested.
@@ -210,12 +209,12 @@ export type NodeMember = NodeFields & { readonly children: readonly NodeMember[]
  * A document's tree as the one `Node` insert writes it: the document node, which names the root
  * fields, its document's `package` and `path`, with every node below it nested.
  */
-export type NodeRoot = NodeMember & Pick<Addition<typeof Node>, "package" | "path">;
+export type NodeRoot = NodeMember & Pick<g.Addition<typeof Node>, "package" | "path">;
 
 /**
  * The insert row of a relation `insertAll` takes over `Qti`, its sequences nested.
  */
-type InsertRow<Name extends keyof InsertAllRowsOf<typeof Qti>> = InsertAllRowsOf<
+type InsertRow<Name extends keyof g.InsertAllRowsOf<typeof Qti>> = g.InsertAllRowsOf<
   typeof Qti
 >[Name][number];
 
@@ -241,13 +240,13 @@ export type DocumentLayerRows = {
  * grizzle's here.
  */
 export type PackageInputs = {
-  readonly [Name in keyof InsertAllRowsOf<typeof Qti>]: ReadonlyMap<string, InsertRow<Name>>;
+  readonly [Name in keyof g.InsertAllRowsOf<typeof Qti>]: ReadonlyMap<string, InsertRow<Name>>;
 };
 
 /**
  * A `Position` handle, a node's content-automaton state.
  */
-type PositionHandle = Addition<typeof Node>["state"];
+type PositionHandle = g.Addition<typeof Node>["state"];
 
 /**
  * A key of the installed closed relations' row maps: its fields' values, space separated.
@@ -479,7 +478,7 @@ const memberOf = (
   return {
     children,
     member: {
-      ancestry: Bits.of(Flag, [...folded.ancestry]),
+      ancestry: g.Bit.of(Flag, [...folded.ancestry]),
       chars,
       children,
       first: ends.first,
@@ -527,7 +526,7 @@ export const rootInsertOf = (view: DocumentView, ids: Place): NodeRoot => {
   const chars = charactersAt(rows);
   const rootChildren: NodeMember[] = [];
   const root: NodeRoot = {
-    ancestry: Bits.of(Flag, [...context.ancestry]),
+    ancestry: g.Bit.of(Flag, [...context.ancestry]),
     chars: "",
     children: rootChildren,
     first: "",
@@ -580,7 +579,7 @@ const admittedOf = (element: NodeRow<Composed>, name: string): Option.Option<Adm
  * @returns The slot.
  */
 const slotOf = (admitted: Option.Option<AdmittedAttribute>) =>
-  Bits.of(AttributeSlot, Option.toArray(admitted.pipe(Option.map(({ position }) => position))));
+  g.Bit.of(AttributeSlot, Option.toArray(admitted.pipe(Option.map(({ position }) => position))));
 
 /**
  * Write a document's flat rows of the document layer: its `Document` row, its XML declaration's

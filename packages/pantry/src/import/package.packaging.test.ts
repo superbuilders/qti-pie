@@ -65,9 +65,7 @@ describe.skipIf(!hasLease)("import/package.packaging.test.ts, on the lease", () 
         const dir = yield* materializeProcessing(danglingIncludeName);
         const refused = yield* Effect.flip(importDir(dir, nameOf(dir)));
         const named: readonly string[] =
-          refused instanceof ImportRefused
-            ? refused.rules
-            : ["_tag" in refused ? refused._tag : refused.kind];
+          refused instanceof ImportRefused ? refused.rules : [refused._tag];
 
         assert.include(
           named,

@@ -12,7 +12,7 @@
  * including a fragment, each holding the catalog or not, the fragment's reference, and the first
  * item's own, judged by the readings.
  */
-import type { PreviewRows } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
@@ -241,7 +241,7 @@ const at = (row: HeldRow, field: string): bigint | string => {
  * @param rows - The import's rows as the database holds them.
  * @returns Whether some token resolves nowhere.
  */
-const unresolvedReference = (rows: PreviewRows<typeof Qti>): boolean => {
+const unresolvedReference = (rows: g.PreviewRows<typeof Qti>): boolean => {
   const view: ReadonlyMap<string, readonly HeldRow[]> = new Map(Object.entries(rows));
   const rowsOf = (relation: string): readonly HeldRow[] => view.get(relation) ?? [];
   const unassembled = new Set(

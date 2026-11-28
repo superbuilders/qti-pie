@@ -21,7 +21,7 @@
  * `src/grammar/purity.test.ts` holds it to that, so it imports nothing of grizzle's but types.
  */
 import { regex as arkregex } from "arkregex";
-import type { AnySchema, LawSide } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import { Array as Arr, Option, Order, pipe, Predicate, Schema } from "effect";
 
 /**
@@ -222,7 +222,7 @@ const numericNamed = (text: string): Numeric | undefined => {
 
 /**
  * The double a decimal text names, `INF`, `+INF`, `-INF` and `NaN` by name: grizzle's
- * `Text.parseDouble` over its operand, and PostgreSQL's `float8in` over a text a guard has held
+ * `Text.parseFloat8` over its operand, and PostgreSQL's `float8in` over a text a guard has held
  * to a double's form, each XML Schema 1.1's doubleLexicalMap, which `Number` computes exactly for a
  * decimal of at most 20 significant digits.
  *
@@ -687,7 +687,7 @@ export interface Closed {
  * @param members - The schema's members by name, its `relations`.
  * @returns The closed relations.
  */
-export const closedOf = (members: AnySchema["relations"]): Closed => {
+export const closedOf = (members: g.AnySchema["relations"]): Closed => {
   const read = new Map<string, Option.Option<ClosedFacts>>();
 
   return {
@@ -1096,7 +1096,7 @@ const collapse = (args: readonly Datum[]): Datum | undefined =>
  * (`subset`, `disjoint`, `union`, `difference`, `cardinality`, and `singleton`, the set holding a
  * closed id's one handle), its text terms (`matches`, `startsWith`, `endsWith`, `concat`,
  * `translate`, `lowerAscii`, `collapse`), `add` of two naturals, and the parses of a text a guard
- * has held to their language, `parseDouble` into a float ({@link doubleNamed}) and `parseDecimal`
+ * has held to their language, `parseFloat8` into a float ({@link doubleNamed}) and `parseNumeric`
  * into an exact numeric ({@link numericNamed}), each as grizzle states it in SQL. Any other
  * function is unread: a selection or a check that holds one is not judged.
  */
@@ -1131,8 +1131,8 @@ const computers: ReadonlyMap<string, (args: readonly Datum[]) => Datum | undefin
     ([left, right]) =>
       Predicate.isBigInt(left) && Predicate.isBigInt(right) ? left + right : undefined,
   ],
-  ["parseDouble", (args) => ofTexts(args, 1, ([text = ""]) => doubleNamed(text))],
-  ["parseDecimal", ([text]) => (Predicate.isString(text) ? numericNamed(text) : undefined)],
+  ["parseFloat8", (args) => ofTexts(args, 1, ([text = ""]) => doubleNamed(text))],
+  ["parseNumeric", ([text]) => (Predicate.isString(text) ? numericNamed(text) : undefined)],
 ]);
 
 /**
@@ -1435,12 +1435,12 @@ export const fieldsOf = (side: StoredSide): readonly string[] => side.terms.map(
  * @param side - The side.
  * @returns The law side, its selection's conjuncts left out, as an outcome names it.
  */
-export const lawSideOf = (side: StoredSide): LawSide => ({
+export const lawSideOf = (side: StoredSide): g.LawSide => ({
   relation: sourceOf(side).name,
   selection: { conjuncts: [] },
   terms: pipe(
     side.terms,
-    Arr.map((term): LawSide["terms"][number] =>
+    Arr.map((term): g.LawSide["terms"][number] =>
       Predicate.isString(term)
         ? { field: term, kind: "field" }
         : { field: term.field, kind: "pred" },

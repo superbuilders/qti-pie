@@ -6,17 +6,8 @@
  */
 import net from "node:net";
 import { fileURLToPath } from "node:url";
-import {
-  login,
-  natural,
-  relation,
-  role as worldRole,
-  schema,
-  wholeEntriesOf,
-} from "@bjornpagen/grizzle";
-import type { MigrationConnectionConfig } from "@bjornpagen/grizzle";
-import type { DbConnection } from "@bjornpagen/grizzle/runtime";
-import { roleNameOf } from "@bjornpagen/grizzle/runtime";
+import * as g from "@bjornpagen/grizzle";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
@@ -58,20 +49,20 @@ const work = fileURLToPath(new URL("../../work/", import.meta.url));
 /**
  * A scratch installation, as small as grizzle builds one: one relation, read by one role.
  */
-const ProbeRoot = schema("ConnectionProbe", [relation("Probe", { id: natural }, ["id"])], []);
+const ProbeRoot = g.schema("ConnectionProbe", [g.relation("Probe", { id: g.natural }, ["id"])], []);
 
 /**
  * The scratch installation's login, whose connection the cases build.
  */
-const rootLogin = login(ProbeRoot, "app", [
-  worldRole(ProbeRoot, "reader", wholeEntriesOf(ProbeRoot)),
+const rootLogin = g.login(ProbeRoot, "app", [
+  g.role(ProbeRoot, "reader", g.wholeEntriesOf(ProbeRoot)),
 ]);
 
 /**
  * The scratch login's installed role on the default database, which names the password file its
  * connection reads.
  */
-const loginRole = roleNameOf(rootLogin, { rolePrefix: "qti_pie" });
+const loginRole = gRuntime.roleNameOf(rootLogin, { rolePrefix: "qti_pie" });
 
 /**
  * The scratch login's connection, built from the settings a case provides.
@@ -98,7 +89,7 @@ const commandSides = ["migration", "login", "primed login"] as const;
  * the services any of them reads.
  */
 type SideBuild = Effect.Effect<
-  DbConnection,
+  gRuntime.DbConnection,
   Effect.Error<typeof migrationConnection | typeof primedRootConnection | typeof rootConnection>,
   Effect.Services<typeof migrationConnection | typeof primedRootConnection | typeof rootConnection>
 >;
@@ -235,7 +226,7 @@ const ports = [
  * The longest database whose name, as its role prefix, leaves the scratch login's role within 63
  * bytes.
  */
-const longestInstalled = "a".repeat(63 - "__".length - roleNameOf(rootLogin, {}).length);
+const longestInstalled = "a".repeat(63 - "__".length - gRuntime.roleNameOf(rootLogin, {}).length);
 
 /**
  * `QTI_PIE_PG_DATABASE`: unset or empty is refused, and a name is kept exactly when it is a
@@ -348,7 +339,7 @@ const passwordFileWritten = Effect.fnUntraced(function* passwordFileWritten(
   database: string,
 ) {
   const fs = yield* FileSystem.FileSystem;
-  const role = roleNameOf(rootLogin, { rolePrefix: database });
+  const role = gRuntime.roleNameOf(rootLogin, { rolePrefix: database });
 
   yield* fs.writeFileString(`${secrets}/${role}.password`, `  ${secretsPassword}  \n`);
 });
@@ -478,7 +469,7 @@ type CommandReached = "command" | "exited" | "local" | "not run" | "silent";
  * @param password - The connection's password.
  * @returns The password's text.
  */
-const passwordText = (password: DbConnection["password"]) =>
+const passwordText = (password: gRuntime.DbConnection["password"]) =>
   (Redacted.isRedacted(password) ? Effect.succeed(password) : password).pipe(
     Effect.map(Redacted.value),
   );
@@ -528,7 +519,7 @@ const lingeringCases = [
  * @param connection.password - Its password.
  * @returns The password's text.
  */
-const firstAttempt = ({ password }: DbConnection) =>
+const firstAttempt = ({ password }: gRuntime.DbConnection) =>
   passwordText(password).pipe(Effect.map((text) => ({ password: text })));
 
 /**
@@ -620,7 +611,10 @@ interface Expected {
  * @param connection - The connection.
  * @param expected - Where it must be.
  */
-const assertAt = (connection: Omit<DbConnection, "password">, expected: Expected): void => {
+const assertAt = (
+  connection: Omit<gRuntime.DbConnection, "password">,
+  expected: Expected,
+): void => {
   assert.strictEqual(connection.driver, pg);
   assert.strictEqual(connection.database, expected.database);
   assert.strictEqual(connection.rolePrefix, expected.database);
@@ -685,7 +679,7 @@ const assertMissingCa = (built: Result.Result<unknown, unknown>, scratch: Scratc
 const loginReached = Effect.fnUntraced(function* loginReached(
   settings: Settings,
   scratch: Scratch,
-  built: Result.Result<DbConnection, unknown>,
+  built: Result.Result<gRuntime.DbConnection, unknown>,
   provider: Layer.Layer<never>,
 ) {
   const database = Option.getOrThrow(settings.database.value);
@@ -729,7 +723,7 @@ const loginReached = Effect.fnUntraced(function* loginReached(
 const migrationReached = Effect.fnUntraced(function* migrationReached(
   settings: Settings,
   scratch: Scratch,
-  built: Result.Result<MigrationConnectionConfig, unknown>,
+  built: Result.Result<g.MigrationConnectionConfig, unknown>,
   provider: Layer.Layer<never>,
 ) {
   if (settings.ca === "a missing file") {

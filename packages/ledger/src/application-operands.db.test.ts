@@ -24,9 +24,9 @@
  *   document, are one grader.
  */
 import { randomBytes } from "node:crypto";
-import { Sha256 } from "@bjornpagen/grizzle";
-import { factsDecoder } from "@bjornpagen/grizzle/compile";
-import { Db } from "@bjornpagen/grizzle/runtime";
+import * as g from "@bjornpagen/grizzle";
+import * as gCompile from "@bjornpagen/grizzle/compile";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { array, int, map } from "@bjornpagen/testing/gen";
@@ -37,6 +37,7 @@ import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import { Array as Arr, Duration, Effect, FileSystem, Option, Result } from "effect";
 import { lease, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 import { grader, ResultLevel, rubricUse } from "#ledger/test/result-level.ts";
+import { toSittingKey } from "#ledger/keys.ts";
 
 /**
  * How long one case may run before it is stopped and reported, the file's one guard on time: a
@@ -138,7 +139,7 @@ type Situation = (typeof situations)[number];
 /**
  * Grizzle's decoder of a write's facts, the one admission of the host rows a case writes.
  */
-const decoder = Result.getOrThrow(factsDecoder(ResultLevel));
+const decoder = Result.getOrThrow(gCompile.factsDecoder(ResultLevel));
 
 const rowsOf = <K extends Parameters<typeof decoder.decode>[0]>(
   relation: K,
@@ -148,7 +149,7 @@ const rowsOf = <K extends Parameters<typeof decoder.decode>[0]>(
 /**
  * The seed every case's item session draws under, which nothing the table reads depends on.
  */
-const SEED = Sha256.ofBytes(new TextEncoder().encode("app-operands"));
+const SEED = g.Sha256.ofBytes(new TextEncoder().encode("app-operands"));
 
 /**
  * The control a case's item stage is delivered under: one attempt, its feedback once closed, no
@@ -179,12 +180,12 @@ const published = Effect.gen(function* publish() {
 
   const read = yield* readPackage(dir, PACKAGE);
   const rows = yield* importRowsOf(read);
-  const db = yield* Db.open(suite.roles.result_runner, {});
+  const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
   const outcome = yield* db.workload.publish.once({
     facts: { insert: rows.insert },
     params: { package: rows.package },
   });
-  assert.include(["accepted", "unchanged"], outcome.kind, `${PACKAGE}: published`);
+  assert.include(["accepted", "unchanged"], outcome._tag, `${PACKAGE}: published`);
 }).pipe(Effect.scoped, Effect.orDie);
 
 /**
@@ -200,9 +201,9 @@ const holdCase = (c: Case, child: string, note: (situation: Situation) => void) 
   Effect.gen(function* hold() {
     const name = nameOf(c);
     const { suite } = yield* SuiteLogin;
-    const db = yield* Db.open(suite.roles.result_runner, {});
+    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
     const key = { child, n: 0n, package: PACKAGE, path: ITEM };
-    const stage = 1n;
+    const stage = toSittingKey(1n);
     yield* db.workload.begin.once({
       facts: {
         insert: { StageControl: rowsOf("StageControl", [{ child, stage, ...directControl }]) },
@@ -212,15 +213,16 @@ const holdCase = (c: Case, child: string, note: (situation: Situation) => void) 
     yield* db.workload.facts.once({
       facts: {
         insert: {
-          Attempt: rowsOf("Attempt", [key]),
           ProcessedAttempt: rowsOf("ProcessedAttempt", []),
           ResponseSnapshot: rowsOf("ResponseSnapshot", [{ ...key, kind: "attempt" }]),
-          SnapshotMultipleIdentifier: rowsOf("SnapshotMultipleIdentifier", []),
-          SnapshotSingleBoolean: rowsOf("SnapshotSingleBoolean", []),
-          SnapshotSingleFloat: rowsOf("SnapshotSingleFloat", []),
-          SnapshotSingleString: rowsOf(
-            "SnapshotSingleString",
-            RESPONSES.map((response) => ({ ...key, value: c.texts[response], variable: response })),
+          SnapshotMultiple: rowsOf("SnapshotMultiple", []),
+          SnapshotSingle: rowsOf(
+            "SnapshotSingle",
+            RESPONSES.map((response) => ({
+              ...key,
+              value: { tag: "string", value: c.texts[response] },
+              variable: response,
+            })),
           ),
         },
       },

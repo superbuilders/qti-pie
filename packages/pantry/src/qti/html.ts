@@ -46,7 +46,7 @@
  * @see {@link https://html.spec.whatwg.org/multipage/media.html#the-track-element | HTML, the track element}
  * @see {@link https://html.spec.whatwg.org/multipage/tables.html#attr-tdth-headers | HTML, the headers attribute}
  */
-import { check, contained, on, select } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { Attribute, carries } from "#pantry/qti/attributes.ts";
 import { Node } from "#pantry/qti/node.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
@@ -62,8 +62,8 @@ const mediaKinds = ["audio", "video"] as const;
  * info §5.135.3: "This attribute is required when 'source' is used in 'picture'"): a `source` whose
  * parent is a `picture` carries `srcset`.
  */
-const pictureSourceSrcset = check("Picture_source_srcset", Node, (n) =>
-  n.or(n.ne(n.kind, "source"), n.ne(n.parentKind, "picture"), carries(n, "srcset")),
+const pictureSourceSrcset = g.check("Picture_source_srcset", Node, (n) =>
+  n.or([n.ne(n.kind, "source"), n.ne(n.parentKind, "picture"), carries(n, "srcset")]),
 );
 
 /**
@@ -71,30 +71,30 @@ const pictureSourceSrcset = check("Picture_source_srcset", Node, (n) =>
  * §5.135.1: "This characteristic must be present", read in a media element as HTML states it): a
  * `source` whose parent is an `audio` or a `video` carries `src`.
  */
-const mediaSourceSrc = check("Media_source_src", Node, (n) =>
-  n.or(n.ne(n.kind, "source"), n.not(n.in(n.parentKind, mediaKinds)), carries(n, "src")),
+const mediaSourceSrc = g.check("Media_source_src", Node, (n) =>
+  n.or([n.ne(n.kind, "source"), n.not(n.in(n.parentKind, mediaKinds)), carries(n, "src")]),
 );
 
 /**
  * Reading `track-srclang`'s missing value default (law "Track srclang", rule `track-srclang`): a
  * `track` that writes no `kind` is in the subtitles state, so it carries `srclang`.
  */
-const defaultTrackSrclang = check("Track_srclang", Node, (n) =>
-  n.or(n.ne(n.kind, "track"), carries(n, "kind"), carries(n, "srclang")),
+const defaultTrackSrclang = g.check("Track_srclang", Node, (n) =>
+  n.or([n.ne(n.kind, "track"), carries(n, "kind"), carries(n, "srclang")]),
 );
 
 /**
  * A `track`'s `kind` written as `subtitles`, the one lexical form of the subtitles state.
  */
-const subtitleKinds = select(Attribute, (a) =>
-  a.and(a.eq(a.kind, "track"), a.eq(a.name, "kind"), a.eq(a.lexical, "subtitles")),
+const subtitleKinds = g.select(Attribute, (a) =>
+  a.and([a.eq(a.kind, "track"), a.eq(a.name, "kind"), a.eq(a.lexical, "subtitles")]),
 );
 
 /**
  * A `track`'s `srclang`, one per element.
  */
-const trackSrclangs = select(Attribute, (a) =>
-  a.and(a.eq(a.kind, "track"), a.eq(a.name, "srclang")),
+const trackSrclangs = g.select(Attribute, (a) =>
+  a.and([a.eq(a.kind, "track"), a.eq(a.name, "srclang")]),
 );
 
 /**
@@ -102,9 +102,9 @@ const trackSrclangs = select(Attribute, (a) =>
  * §5.163.3: "This attribute must be present if the tag's kind attribute is in the subtitles
  * state"): a `track` whose `kind` is `subtitles` carries `srclang`.
  */
-export const subtitleTrackSrclang = contained(
-  on(subtitleKinds, "package", "path", "start"),
-  on(trackSrclangs, "package", "path", "start"),
+export const subtitleTrackSrclang = g.contained(
+  g.on(subtitleKinds, "package", "path", "start"),
+  g.on(trackSrclangs, "package", "path", "start"),
 );
 
 /**

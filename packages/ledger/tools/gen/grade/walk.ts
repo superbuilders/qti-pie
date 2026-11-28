@@ -162,7 +162,7 @@ export const WALK_INPUTS: readonly WalkInput[] = [
     columns: [same("field"), same("value")],
     empty: [
       ["field", '"range.lo"'],
-      ["value", "0n"],
+      ["value", "toQtiInteger(0n)"],
     ],
     heading: "DocWalkInteger",
     reader: "walkIntegersOf",

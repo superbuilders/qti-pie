@@ -40,7 +40,7 @@
  * @see {@link https://www.imsglobal.org/spec/qti/v3p0/info#Data_Card | QTI 3.0 information model, §5.26 Card}
  * @see {@link https://www.imsglobal.org/spec/qti/v3p0/info#Data_CardEntry | QTI 3.0 information model, §5.27 CardEntry}
  */
-import { key, on, select } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { booleanTrue } from "#pantry/grammar/domains.ts";
 import { Attribute, namedOn } from "#pantry/qti/attributes.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
@@ -54,10 +54,10 @@ import { declared } from "#pantry/qti/law-entries.ts";
  */
 export const catalogLawsByName = {
   "Card default entry": declared("Card default entry", [
-    key(
-      on(
-        select(Attribute, (a) =>
-          a.and(namedOn(a, "default", ["qti-card-entry"]), a.in(a.value, booleanTrue)),
+    g.key(
+      g.on(
+        g.select(Attribute, (a) =>
+          a.and([namedOn(a, "default", ["qti-card-entry"]), a.in(a.value, booleanTrue)]),
         ),
         "package",
         "path",
@@ -66,9 +66,9 @@ export const catalogLawsByName = {
     ),
   ]),
   "Card support": declared("Card support", [
-    key(
-      on(
-        select(Attribute, (a) => namedOn(a, "support", ["qti-card"])),
+    g.key(
+      g.on(
+        g.select(Attribute, (a) => namedOn(a, "support", ["qti-card"])),
         "package",
         "path",
         "parent",

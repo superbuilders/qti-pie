@@ -12,7 +12,7 @@
  *   (earned, maximum) and its category, from the declared function `credit` (`#grading.ts`,
  *   out/grading-sql/p3/credit.sql), so the category and the fraction are one fact.
  */
-import { derived, Fn, query, v } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import type { assertionViewsOf } from "#ledger/assertion-views.ts";
 import { credit } from "#ledger/grading.ts";
 import type { ledgerOf } from "#ledger/ledger.ts";
@@ -42,14 +42,22 @@ export const creditRelationsOf = (
    * responseProcessing or the values that the outcome variable itself can take", Table 4.5.7), so
    * this rule reads them and rewrites none.
    */
-  const AttemptCredit = derived(
+  const AttemptCredit = g.derived(
     "AttemptCredit",
-    query(ledger)
+    g
+      .query(ledger)
       .rule((r) => {
-        const { child, package: pkg, path, n, at, value: score } = v(outcomeInForceNumber, "score");
-        const { value: maximum } = v(outcomeInForceNumber, "maximum");
-        const credited = Fn.rows(credit, { maximum, score });
-        const { earned, maximum: of, kind } = v(credited, "credit");
+        const {
+          child,
+          package: pkg,
+          path,
+          n,
+          at,
+          value: score,
+        } = g.v(outcomeInForceNumber, "score");
+        const { value: maximum } = g.v(outcomeInForceNumber, "maximum");
+        const credited = g.Fn.rows(credit, { maximum, score });
+        const { earned, maximum: of, kind } = g.v(credited, "credit");
 
         return r
           .match(outcomeInForceNumber, {
@@ -86,10 +94,17 @@ export const creditRelationsOf = (
           .find({ at, child, earned, kind, maximum: of, n, package: pkg, path });
       })
       .rule((r) => {
-        const { child, package: pkg, path, n, at, value: score } = v(outcomeInForceNumber, "score");
-        const { maximum } = v(MaximumNormal, "normal");
-        const credited = Fn.rows(credit, { maximum, score });
-        const { earned, maximum: of, kind } = v(credited, "credit");
+        const {
+          child,
+          package: pkg,
+          path,
+          n,
+          at,
+          value: score,
+        } = g.v(outcomeInForceNumber, "score");
+        const { maximum } = g.v(MaximumNormal, "normal");
+        const credited = g.Fn.rows(credit, { maximum, score });
+        const { earned, maximum: of, kind } = g.v(credited, "credit");
 
         return r
           .match(outcomeInForceNumber, {

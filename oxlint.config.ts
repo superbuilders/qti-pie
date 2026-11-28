@@ -827,6 +827,9 @@ export default defineConfig({
     // Off, as before ultracite 8: its 10,360 findings span crust, pantry and plate, which other lanes edit.
     "anti-slop/require-readable-spacing": "off",
     "default-case": "off",
+    // grizzle's public API is reached through one namespace per entry (`import * as g from
+    // "@bjornpagen/grizzle"`), the toolchain's rule, whose `oxlint --fix` rewrites an import and its uses.
+    "devtools/grizzle-star-imports": "error",
     "devtools/no-variadic-callback": "error",
     // A limit's evidence is its JSDoc's tags (the indefensible-numbers skill), and `@formatConstant` marks a declaration
     // whose numbers are a format's own (a code table, a type's range, an operator's arity), which are no limits.

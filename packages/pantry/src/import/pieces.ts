@@ -17,19 +17,19 @@
  * piece from its form, and this module goes.
  */
 import { regex } from "arkregex";
-import type { Addition } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import type { Qti } from "#pantry/qti/schema.ts";
 
 /**
  * XML whitespace `S`, possibly none, as the schema's one `Space` type holds every lead, trail and
  * token affix (`#pantry/qti/token-list.ts`).
  */
-export type Space = Addition<(typeof Qti)["relations"]["Idref"]>["before"];
+export type Space = g.Addition<(typeof Qti)["relations"]["Idref"]>["before"];
 
 /**
  * An href's `params` piece, as `ResourceHref` and `Reference` type it: empty, or from a `?` or `#`.
  */
-type Params = Addition<(typeof Qti)["relations"]["Reference"]>["params"];
+type Params = g.Addition<(typeof Qti)["relations"]["Reference"]>["params"];
 
 /**
  * The XML whitespace characters (XML 1.0, production 3, `S`).
@@ -187,7 +187,7 @@ export const hrefPiecesOf = (href: string): HrefPieces => {
 /**
  * The pieces of a `srcset`'s image candidate as `SrcsetCandidate` types them.
  */
-type CandidateRow = Addition<(typeof Qti)["relations"]["SrcsetCandidate"]>;
+type CandidateRow = g.Addition<(typeof Qti)["relations"]["SrcsetCandidate"]>;
 
 /**
  * One image candidate of a `srcset` as written (HTML, "srcset attributes"): `lead`, the whitespace
@@ -272,7 +272,7 @@ const pieceOf = <T extends string>(
  */
 export interface SrcsetSplit {
   readonly candidates: readonly SrcsetCandidatePieces[];
-  readonly trail: Addition<(typeof Qti)["relations"]["Srcset"]>["trail"];
+  readonly trail: g.Addition<(typeof Qti)["relations"]["Srcset"]>["trail"];
 }
 
 /**

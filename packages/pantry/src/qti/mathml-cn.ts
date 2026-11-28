@@ -49,22 +49,7 @@
  *
  * @see {@link https://www.w3.org/TR/MathML3/chapter4.html#contm.cn | MathML 3 §4.2.1, Numbers}
  */
-import {
-  check,
-  closedId,
-  contained,
-  counted,
-  Crypto,
-  drawn,
-  fin,
-  generated,
-  law,
-  on,
-  relation,
-  select,
-  sha256,
-  Text,
-} from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import {
   CnBase,
   CnBaseSpelling,
@@ -92,29 +77,29 @@ import { entryOf } from "#pantry/vocab/laws.ts";
  *   their SHA-256s (`typeLexicalDigest`, `baseLexicalDigest`), and by `E1_derived`;
  * - **drawn:** `parts`, the count of its {@link CnPartText} rows.
  */
-export const MathCn = law(
+export const MathCn = g.law(
   entryOf("E1 derived"),
-  relation.generated(
+  g.relation.generated(
     "MathCn",
     {
-      base: closedId(CnBase),
+      base: g.closedId(CnBase),
       baseLexical: anyText,
       package: PackageName,
-      parts: drawn(natural),
+      parts: g.drawn(natural),
       path: EntryPath,
       start: natural,
-      type: closedId(CnType),
+      type: g.closedId(CnType),
       typeLexical: anyText,
     },
     ["package", "path", "start"],
     (c) => ({
-      baseLexicalDigest: law(
+      baseLexicalDigest: g.law(
         entryOf("E1 derived"),
-        generated(sha256, Crypto.sha256(c.baseLexical)),
+        g.generated(g.sha256, g.Crypto.sha256(c.baseLexical)),
       ),
-      typeLexicalDigest: law(
+      typeLexicalDigest: g.law(
         entryOf("E1 derived"),
-        generated(sha256, Crypto.sha256(c.typeLexical)),
+        g.generated(g.sha256, g.Crypto.sha256(c.typeLexical)),
       ),
     }),
   ),
@@ -125,19 +110,19 @@ export const MathCn = law(
  * separates: the `type` and `base` of its `cn`, the part's collapsed `text` and the `form` of its
  * place. A part beyond its type's places sits at the place no type lists, so it is refused.
  */
-export const CnPartText = law(
+export const CnPartText = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "CnPartText",
     {
-      base: closedId(CnBase),
-      form: closedId(CnPartForm),
+      base: g.closedId(CnBase),
+      form: g.closedId(CnPartForm),
       package: PackageName,
-      part: closedId(CnPart),
+      part: g.closedId(CnPart),
       path: EntryPath,
       start: natural,
       text: anyText,
-      type: closedId(CnType),
+      type: g.closedId(CnType),
     },
     ["package", "path", "start", "part"],
   ),
@@ -151,7 +136,7 @@ export const cnRelations = [CnPartText, MathCn] as const;
 /**
  * The `m:cn` nodes, each of which may hold a {@link MathCn} row.
  */
-const cnNodes = select(Node, (n) => n.eq(n.kind, "m:cn"));
+const cnNodes = g.select(Node, (n) => n.eq(n.kind, "m:cn"));
 
 /**
  * The `type` or the `base` attributes of an `m:cn`.
@@ -160,22 +145,22 @@ const cnNodes = select(Node, (n) => n.eq(n.kind, "m:cn"));
  * @returns The selection.
  */
 const cnAttributes = (name: "base" | "type") =>
-  select(Attribute, (a) => a.and(a.eq(a.kind, "m:cn"), a.eq(a.name, name)));
+  g.select(Attribute, (a) => a.and([a.eq(a.kind, "m:cn"), a.eq(a.name, name)]));
 
 /**
  * The {@link MathCn} rows of a `cn` that writes a `type`.
  */
-const typedCns = select(MathCn, (c) => c.ne(c.typeLexical, ""));
+const typedCns = g.select(MathCn, (c) => c.ne(c.typeLexical, ""));
 
 /**
  * The {@link MathCn} rows of a `cn` that writes a `base`.
  */
-const basedCns = select(MathCn, (c) => c.ne(c.baseLexical, ""));
+const basedCns = g.select(MathCn, (c) => c.ne(c.baseLexical, ""));
 
 /**
  * The family of a `cn`'s parts, counted by `MathCn.parts`.
  */
-const partFamily = counted(on(CnPartText, "package", "path", "start"), fin(MathCn, "parts"));
+const partFamily = g.counted(g.on(CnPartText, "package", "path", "start"), g.fin(MathCn, "parts"));
 
 /**
  * The containments that judge a judged `cn`'s part count: its `(type, parts)` in {@link CnParts},
@@ -186,8 +171,11 @@ const partFamily = counted(on(CnPartText, "package", "path", "start"), fin(MathC
  * hold (`#pantry/qti/overlay-queries/expression.ts`).
  */
 export const cnCountLaws = {
-  judgedForm: contained(on(CnPartText, "type", "part", "form"), on(CnForm, "type", "part", "form")),
-  judgedParts: contained(on(MathCn, "type", "parts"), on(CnParts, "type", "parts")),
+  judgedForm: g.contained(
+    g.on(CnPartText, "type", "part", "form"),
+    g.on(CnForm, "type", "part", "form"),
+  ),
+  judgedParts: g.contained(g.on(MathCn, "type", "parts"), g.on(CnParts, "type", "parts")),
 } as const;
 
 /**
@@ -206,36 +194,36 @@ export const cnCountLaws = {
  * (`#pantry/qti/overlay-queries/expression.ts`).
  */
 export const cnLaws = [
-  contained(on(MathCn, "package", "path", "start"), on(cnNodes, "package", "path", "start")),
-  contained(
-    on(typedCns, "package", "path", "start", "typeLexicalDigest"),
-    on(cnAttributes("type"), "package", "path", "start", "lexicalDigest"),
+  g.contained(g.on(MathCn, "package", "path", "start"), g.on(cnNodes, "package", "path", "start")),
+  g.contained(
+    g.on(typedCns, "package", "path", "start", "typeLexicalDigest"),
+    g.on(cnAttributes("type"), "package", "path", "start", "lexicalDigest"),
   ),
-  contained(
-    on(basedCns, "package", "path", "start", "baseLexicalDigest"),
-    on(cnAttributes("base"), "package", "path", "start", "lexicalDigest"),
+  g.contained(
+    g.on(basedCns, "package", "path", "start", "baseLexicalDigest"),
+    g.on(cnAttributes("base"), "package", "path", "start", "lexicalDigest"),
   ),
   cnCountLaws.judgedParts,
-  check("E1_derived", MathCn, (c) =>
-    c.and(
-      c.or(
-        c.and(c.eq(c.typeLexical, ""), c.eq(c.type, "real")),
-        c.eq(Text.collapse(c.typeLexical), CnTypeLexical.at("lexical", c.type)),
-      ),
-      c.or(
-        c.and(c.eq(c.baseLexical, ""), c.eq(c.base, "10")),
-        Text.matches(c.baseLexical, CnBaseSpelling.at("pattern", c.base)),
-      ),
-    ),
+  g.check("E1_derived", MathCn, (c) =>
+    c.and([
+      c.or([
+        c.and([c.eq(c.typeLexical, ""), c.eq(c.type, "real")]),
+        c.eq(g.Text.collapse(c.typeLexical), CnTypeLexical.at("lexical", c.type)),
+      ]),
+      c.or([
+        c.and([c.eq(c.baseLexical, ""), c.eq(c.base, "10")]),
+        g.Text.matches(c.baseLexical, CnBaseSpelling.at("pattern", c.base)),
+      ]),
+    ]),
   ),
 
   partFamily,
-  contained(
-    on(CnPartText, "package", "path", "start", "type", "base"),
-    on(MathCn, "package", "path", "start", "type", "base"),
+  g.contained(
+    g.on(CnPartText, "package", "path", "start", "type", "base"),
+    g.on(MathCn, "package", "path", "start", "type", "base"),
   ),
   cnCountLaws.judgedForm,
-  check("MathML_cn_form", CnPartText, (p) =>
-    Text.matches(p.text, CnPattern.at("pattern", p.form, p.base)),
+  g.check("MathML_cn_form", CnPartText, (p) =>
+    g.Text.matches(p.text, CnPattern.at("pattern", p.form, p.base)),
   ),
 ] as const;

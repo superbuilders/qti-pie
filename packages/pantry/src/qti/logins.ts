@@ -18,7 +18,7 @@
  * it applies the served `insertWrite` member to each package's rows (`importRowsOf` of
  * `#pantry/import/program.ts`; the W5 amendment's C19).
  */
-import { ChangeSet, insertableNamesOf, login, paged, param, workload } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { pipe, Record as Rec, Struct } from "effect";
 import { documentScan, entriesOf } from "#pantry/export/scan.ts";
 import { writtenFactsOf } from "#pantry/import/write.ts";
@@ -38,7 +38,7 @@ import { Qti } from "#pantry/qti/schema.ts";
  */
 const packageInserts = writtenFactsOf(
   pipe(
-    Struct.pick(Qti.relations, insertableNamesOf(Qti)),
+    Struct.pick(Qti.relations, g.insertableNamesOf(Qti)),
     Rec.map(() => new Map<string, never>()),
   ),
 );
@@ -64,8 +64,8 @@ const packageInserts = writtenFactsOf(
  * its own in the same transaction applies the union of this and its own ChangeSet
  * (`ChangeSet.union(insertWrite, its own)`), through a role that writes {@link authorWrites}.
  */
-export const insertWrite = ChangeSet.empty(Qti).insertAllComputed(packageInserts, {
-  package: param("package", PackageName),
+export const insertWrite = g.ChangeSet.empty(Qti).insertAllComputed(packageInserts, {
+  package: g.param("package", PackageName),
 });
 
 /**
@@ -84,7 +84,7 @@ export const authorWrites = { insert: Author.insert, write: Author.write } as co
  * `Qti`, so a workload of any author role holds them.
  */
 export const authorReads = {
-  documentScan: paged(documentScan),
+  documentScan: g.paged(documentScan),
   entriesOf,
   packageOf: Qti.relations.Package,
 } as const;
@@ -106,15 +106,14 @@ export const authorReads = {
  *   (`OutsideRole`, an update or a delete among them) and a stratum no order of its statements
  *   keeps every key at (`UnorderableStratum`).
  *
- * Its name is the one every earlier installation used, so a migration from scratch needs no
- * `--rename @…`. Where it is installed, its PostgreSQL role is the one grizzle's `roleNameOf` gives
- * it. A login over `Qti` is a login of any installation whose levels include `Qti`, so an
- * application that stacks a level over `Qti` (`#pantry/qti/media.ts`) lists it as it is.
+ * Where it is installed, its PostgreSQL role is the one grizzle's `roleNameOf` gives it. A login
+ * over `Qti` is a login of any installation whose levels include `Qti`, so an application that
+ * stacks a level over `Qti` (`#pantry/qti/media.ts`) lists it as it is.
  *
  * @see https://github.com/bjornpagen/grizzle/blob/eb56d58bb3191b6645f1334dc55f63c7a73c2dc4/packages/engine/src/program/names.ts#L61-L76
  */
-export const AuthorApp = login(Qti, "author_app", [Author], {
-  workload: [workload(Author, authorReads), workload(Author, { insertWrite })],
+export const AuthorApp = g.login(Qti, "author_app", [Author], {
+  workload: [g.workload(Author, authorReads), g.workload(Author, { insertWrite })],
 });
 
 /**

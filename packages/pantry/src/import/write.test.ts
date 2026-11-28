@@ -13,7 +13,7 @@
  * - Nothing is minted: a package placed twice is the same rows.
  */
 import { regex } from "arkregex";
-import type { Addition, Fact, InsertAllRowsOf } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it, layer } from "@effect/vitest";
 import { drawn, exhaust, explore } from "@bjornpagen/testing/explore";
@@ -99,7 +99,7 @@ const generatedPath = "item.xml";
 /**
  * A relation's insert row as `insertAll` takes it over `Qti`, its sequences nested.
  */
-type Inserted<Name extends keyof InsertAllRowsOf<typeof Qti>> = InsertAllRowsOf<
+type Inserted<Name extends keyof g.InsertAllRowsOf<typeof Qti>> = g.InsertAllRowsOf<
   typeof Qti
 >[Name][number];
 
@@ -890,7 +890,7 @@ describe("the written types", () => {
       keyof Inserted<"Media">,
       true
     >;
-    type Unwritten<R> = Exclude<keyof Fact<R>, keyof Addition<R>>;
+    type Unwritten<R> = Exclude<keyof g.Fact<R>, keyof g.Addition<R>>;
     type Absent<T> = [T] extends [never] ? true : false;
     const noLeak = {
       attribute: true,

@@ -6,19 +6,7 @@
  * ({@link IdValue}) and the values a fragment's SSML attributes hold ({@link SsmlValue}), are
  * projections no table stores, so the laws over them are rules over a query.
  */
-import {
-  check,
-  contained,
-  derived,
-  key,
-  mirrors,
-  on,
-  query,
-  select,
-  Text,
-  Type,
-  v,
-} from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { referenceIdentities } from "#pantry/grammar/domains.ts";
 import { QtiBase } from "#pantry/qti/base.ts";
 import {
@@ -43,11 +31,11 @@ import { declared } from "#pantry/qti/law-entries.ts";
 /**
  * Each SSML scope beside its element's kind and parent, by the element's place.
  */
-const SsmlScopeNode = derived(
+const SsmlScopeNode = g.derived(
   "SsmlScopeNode",
-  query(QtiBase).rule((r) => {
-    const { fragment, package: pkg, path, start } = v(SsmlScope, "scope");
-    const { kind, parent } = v(Node, "node");
+  g.query(QtiBase).rule((r) => {
+    const { fragment, package: pkg, path, start } = g.v(SsmlScope, "scope");
+    const { kind, parent } = g.v(Node, "node");
 
     return r
       .match(SsmlScope, { fragment, package: pkg, path, start })
@@ -59,11 +47,11 @@ const SsmlScopeNode = derived(
 /**
  * Each catalog scope beside its element's kind and parent, by the element's place.
  */
-const CatalogScopeNode = derived(
+const CatalogScopeNode = g.derived(
   "CatalogScopeNode",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, scope, start } = v(CatalogScope, "scope");
-    const { kind, parent } = v(Node, "node");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, scope, start } = g.v(CatalogScope, "scope");
+    const { kind, parent } = g.v(Node, "node");
 
     return r
       .match(CatalogScope, { package: pkg, path, scope, start })
@@ -76,11 +64,11 @@ const CatalogScopeNode = derived(
  * Each identity-typed text's parse beside its element's governing type and string value, by the
  * element's place.
  */
-const IdentityTextNode = derived(
+const IdentityTextNode = g.derived(
   "IdentityTextNode",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, tokenText, tokens } = v(IdentityText, "text");
-    const { governor, stringValue } = v(Node, "node");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start, tokenText, tokens } = g.v(IdentityText, "text");
+    const { governor, stringValue } = g.v(Node, "node");
 
     return r
       .match(IdentityText, { package: pkg, path, start, tokenText, tokens })
@@ -96,10 +84,10 @@ const IdentityTextNode = derived(
  * IDREF among by its digest (R2). An element the grammar does not admit where it stands keeps its
  * `DocumentId` but binds nothing.
  */
-const IdBinding = derived(
+const IdBinding = g.derived(
   "IdBinding",
-  query(QtiViews).rule((r) => {
-    const { idDigest, owner, package: pkg, path } = v(IdValue, "id");
+  g.query(QtiViews).rule((r) => {
+    const { idDigest, owner, package: pkg, path } = g.v(IdValue, "id");
 
     return r
       .match(IdValue, { admitted: true, idDigest, owner, package: pkg, path })
@@ -116,10 +104,10 @@ const IdBinding = derived(
  * fragment placed twice in one item holds its IDs twice, as its merged document does (information
  * model §2.12), and a section document a test references twice holds its IDs once (§7.5.3).
  */
-export const AssembledId = derived(
+export const AssembledId = g.derived(
   "AssembledId",
-  query(QtiBase).rule((r) => {
-    const { assembly, idDigest, instance, owner, package: pkg, path } = v(PlacedId, "placed");
+  g.query(QtiBase).rule((r) => {
+    const { assembly, idDigest, instance, owner, package: pkg, path } = g.v(PlacedId, "placed");
 
     return r
       .match(PlacedId, { assembly, idDigest, instance, owner, package: pkg, path })
@@ -135,9 +123,15 @@ export const AssembledId = derived(
  * IDs twice, as the merged document does. The bound element's document is its instance's, so it is
  * no field.
  */
-const anchoredIdRows = query(QtiBase).rule((r) => {
-  const { anchor, anchorDocument, assembly, instance, package: pkg } = v(instanceAnchors, "anchor");
-  const { idDigest, owner } = v(PlacedId, "placed");
+const anchoredIdRows = g.query(QtiBase).rule((r) => {
+  const {
+    anchor,
+    anchorDocument,
+    assembly,
+    instance,
+    package: pkg,
+  } = g.v(instanceAnchors, "anchor");
+  const { idDigest, owner } = g.v(PlacedId, "placed");
 
   return r
     .match(instanceAnchors, { anchor, anchorDocument, assembly, instance, package: pkg })
@@ -151,10 +145,10 @@ const anchoredIdRows = query(QtiBase).rule((r) => {
  * instance, so neither is a field. Its key on `(package, assembly, anchor, idDigest)` is cvc-id
  * clause 2 within a copy.
  */
-const AnchoredId = derived(
+const AnchoredId = g.derived(
   "AnchoredId",
-  query(QtiBase).rule((r) => {
-    const { anchor, assembly, idDigest, instance, owner, package: pkg } = v(anchoredIdRows, "id");
+  g.query(QtiBase).rule((r) => {
+    const { anchor, assembly, idDigest, instance, owner, package: pkg } = g.v(anchoredIdRows, "id");
 
     return r
       .match(anchoredIdRows, { anchor, assembly, idDigest, instance, owner, package: pkg })
@@ -170,10 +164,10 @@ const AnchoredId = derived(
  * {@link AnchoredId}'s key holds a copy to one binding per ID, so its key on `(package, assembly,
  * idDigest)` is cvc-id clause 2 across the merged document.
  */
-const CopiedId = derived(
+const CopiedId = g.derived(
   "CopiedId",
-  query(QtiBase).rule((r) => {
-    const { anchorDocument, assembly, idDigest, package: pkg } = v(anchoredIdRows, "id");
+  g.query(QtiBase).rule((r) => {
+    const { anchorDocument, assembly, idDigest, package: pkg } = g.v(anchoredIdRows, "id");
 
     return r
       .match(anchoredIdRows, { anchorDocument, assembly, idDigest, package: pkg })
@@ -186,8 +180,8 @@ const CopiedId = derived(
  * an include whose href resolves outside the package, stored as written and never fetched (spec
  * reading `include-target`).
  */
-const externalAssemblies = query(QtiBase).rule((r) => {
-  const { assembly, document, package: pkg } = v(Instance, "instance");
+const externalAssemblies = g.query(QtiBase).rule((r) => {
+  const { assembly, document, package: pkg } = g.v(Instance, "instance");
 
   return r
     .match(Instance, { assembly, document, package: pkg })
@@ -205,10 +199,10 @@ const externalAssemblies = query(QtiBase).rule((r) => {
  * `UnplacedInclude`'s `external`, so no player delivers its item (QTI 3.0 Conformance §3, "ignore
  * or remove the unsupported data").
  */
-const JudgedPlacedIdref = derived(
+const JudgedPlacedIdref = g.derived(
   "JudgedPlacedIdref",
-  query(QtiBase).rule((r) => {
-    const { assembly, idDigest, package: pkg } = v(PlacedIdref, "idref");
+  g.query(QtiBase).rule((r) => {
+    const { assembly, idDigest, package: pkg } = g.v(PlacedIdref, "idref");
 
     return r
       .match(PlacedIdref, { assembly, idDigest, package: pkg })
@@ -232,12 +226,12 @@ const shareSrcs = attributeValues("src", ["m:share"]);
  * has text before its `#`, or none after it, names a file (spec reading `file-references`), which
  * no law here reads.
  */
-const shareSources = query(QtiBase).rule((r) => {
-  const { package: pkg, path, start, value, valueDigest } = v(shareSrcs, "src");
+const shareSources = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, start, value, valueDigest } = g.v(shareSrcs, "src");
 
   return r
     .match(shareSrcs, { package: pkg, path, start, value, valueDigest })
-    .where(r.and(r.eq(Text.startsWith(value, "#"), true), r.ne(value, "#")))
+    .where(r.and([r.eq(g.Text.startsWith(value, "#"), true), r.ne(value, "#")]))
     .find({ package: pkg, path, start, value, valueDigest });
 });
 
@@ -245,17 +239,17 @@ const shareSources = query(QtiBase).rule((r) => {
  * {@link shareSources} as a relation of the schema, which "E1 derived" holds both ways to the
  * {@link ShareFragment} rows: each such `src` has its row, and each row is one.
  */
-const ShareSource = derived("ShareSource", shareSources);
+const ShareSource = g.derived("ShareSource", shareSources);
 
 /**
  * Each {@link ShareFragment} beside its `src`'s value ({@link shareSources}), by the share's place:
  * what "E1 derived" holds its `id` to, the value after its `#`.
  */
-const ShareFragmentValue = derived(
+const ShareFragmentValue = g.derived(
   "ShareFragmentValue",
-  query(QtiBase).rule((r) => {
-    const { id, package: pkg, path, start } = v(ShareFragment, "share");
-    const { value, valueDigest } = v(shareSources, "src");
+  g.query(QtiBase).rule((r) => {
+    const { id, package: pkg, path, start } = g.v(ShareFragment, "share");
+    const { value, valueDigest } = g.v(shareSources, "src");
 
     return r
       .match(ShareFragment, { id, package: pkg, path, start })
@@ -271,11 +265,11 @@ const ShareFragmentValue = derived(
  * to one, and keys them by the trim's value's digest, so a name a trim names is defined once; a
  * mark name no trim names may repeat.
  */
-const TrimmedMark = derived(
+const TrimmedMark = g.derived(
   "TrimmedMark",
-  query(QtiViews).rule((r) => {
-    const { package: pkg, path, start: fragment, valueDigest } = v(SsmlValue, "trim");
-    const { start } = v(SsmlValue, "mark");
+  g.query(QtiViews).rule((r) => {
+    const { package: pkg, path, start: fragment, valueDigest } = g.v(SsmlValue, "trim");
+    const { start } = g.v(SsmlValue, "mark");
 
     return r
       .match(SsmlValue, { kind: "ssml:speak", package: pkg, path, start: fragment, valueDigest })
@@ -287,32 +281,32 @@ const TrimmedMark = derived(
 /**
  * The names a `lookup` refers to a `lexicon` by, each in its element's fragment.
  */
-const lookupRefs = select(SsmlValue, (l) => l.eq(l.kind, "ssml:lookup"));
+const lookupRefs = g.select(SsmlValue, (l) => l.eq(l.kind, "ssml:lookup"));
 
 /**
  * The names each fragment's `lexicon`s define.
  */
-const lexiconIds = select(SsmlValue, (d) => d.eq(d.kind, "ssml:lexicon"));
+const lexiconIds = g.select(SsmlValue, (d) => d.eq(d.kind, "ssml:lexicon"));
 
 /**
  * A `speak`'s `startmark` and `endmark`, each of which names a `mark` of its own fragment.
  */
-const speakTrims = select(SsmlValue, (t) => t.eq(t.kind, "ssml:speak"));
+const speakTrims = g.select(SsmlValue, (t) => t.eq(t.kind, "ssml:speak"));
 
 /**
  * The SSML scopes whose fragment is read from the parent: every element but a `speak` and a
  * document's root.
  */
-const inheritedScopes = select(SsmlScopeNode, (s) =>
-  s.and(s.ne(s.kind, "ssml:speak"), s.ne(s.parent, documentStart)),
+const inheritedScopes = g.select(SsmlScopeNode, (s) =>
+  s.and([s.ne(s.kind, "ssml:speak"), s.ne(s.parent, documentStart)]),
 );
 
 /**
  * The catalog scopes read from the parent: every element but a `qti-catalog-info` and a document's
  * root.
  */
-const inheritedCatalogScopes = select(CatalogScopeNode, (s) =>
-  s.and(s.ne(s.kind, "qti-catalog-info"), s.ne(s.parent, documentStart)),
+const inheritedCatalogScopes = g.select(CatalogScopeNode, (s) =>
+  s.and([s.ne(s.kind, "qti-catalog-info"), s.ne(s.parent, documentStart)]),
 );
 
 /**
@@ -340,28 +334,28 @@ const inheritedCatalogScopes = select(CatalogScopeNode, (s) =>
  */
 export const identityOverlayLawsByName = {
   "DocumentId key": declared("DocumentId key", [
-    key(on(IdBinding, "package", "path", "idDigest")),
-    key(on(AnchoredId, "package", "assembly", "anchor", "idDigest")),
-    key(on(CopiedId, "package", "assembly", "idDigest")),
+    g.key(g.on(IdBinding, "package", "path", "idDigest")),
+    g.key(g.on(AnchoredId, "package", "assembly", "anchor", "idDigest")),
+    g.key(g.on(CopiedId, "package", "assembly", "idDigest")),
   ]),
   "E1 derived": declared("E1 derived", [
-    contained(
-      on(PlacedId, "package", "path", "start", "idDigest", "owner"),
-      on(IdValue, "package", "path", "start", "idDigest", "owner"),
+    g.contained(
+      g.on(PlacedId, "package", "path", "start", "idDigest", "owner"),
+      g.on(IdValue, "package", "path", "start", "idDigest", "owner"),
     ),
-    mirrors(
-      on(ShareSource, "package", "path", "start"),
-      on(ShareFragment, "package", "path", "start"),
+    g.mirrors(
+      g.on(ShareSource, "package", "path", "start"),
+      g.on(ShareFragment, "package", "path", "start"),
     ),
-    check("E1_derived", ShareFragmentValue, (f) =>
-      f.eq(f.value, Text.concat(Type.literal(anyText, "#"), f.id)),
+    g.check("E1_derived", ShareFragmentValue, (f) =>
+      f.eq(f.value, g.Text.concat(g.Type.literal(anyText, "#"), f.id)),
     ),
-    contained(
-      on(ShareTarget, "package", "path", "idDigest", "targetStart"),
-      on(IdBinding, "package", "path", "idDigest", "owner"),
+    g.contained(
+      g.on(ShareTarget, "package", "path", "idDigest", "targetStart"),
+      g.on(IdBinding, "package", "path", "idDigest", "owner"),
     ),
-    contained(
-      on(
+    g.contained(
+      g.on(
         PlacedShareTarget,
         "package",
         "assembly",
@@ -370,69 +364,69 @@ export const identityOverlayLawsByName = {
         "targetStart",
         "targetInstance",
       ),
-      on(AssembledId, "package", "assembly", "idDigest", "path", "owner", "instance"),
+      g.on(AssembledId, "package", "assembly", "idDigest", "path", "owner", "instance"),
     ),
-    check("E1_derived", IdentityTextNode, (t) => {
+    g.check("E1_derived", IdentityTextNode, (t) => {
       const identity = textIdentityOf(t.governor);
 
-      return t.or(
-        t.and(t.eq(identity, "ID"), t.eq(t.tokens, 0n)),
-        t.and(t.in(identity, referenceIdentities), t.eq(t.stringValue, t.tokenText)),
-      );
+      return t.or([
+        t.and([t.eq(identity, "ID"), t.eq(t.tokens, 0n)]),
+        t.and([t.in(identity, referenceIdentities), t.eq(t.stringValue, t.tokenText)]),
+      ]);
     }),
-    check("E1_derived", CatalogScopeNode, (s) =>
-      s.or(
-        s.and(s.eq(s.kind, "qti-catalog-info"), s.eq(s.scope, s.start)),
-        s.and(
+    g.check("E1_derived", CatalogScopeNode, (s) =>
+      s.or([
+        s.and([s.eq(s.kind, "qti-catalog-info"), s.eq(s.scope, s.start)]),
+        s.and([
           s.ne(s.kind, "qti-catalog-info"),
           s.eq(s.parent, documentStart),
           s.eq(s.scope, documentStart),
-        ),
-        s.and(s.ne(s.kind, "qti-catalog-info"), s.ne(s.parent, documentStart)),
-      ),
+        ]),
+        s.and([s.ne(s.kind, "qti-catalog-info"), s.ne(s.parent, documentStart)]),
+      ]),
     ),
-    contained(
-      on(inheritedCatalogScopes, "package", "path", "parent", "scope"),
-      on(CatalogScope, "package", "path", "start", "scope"),
+    g.contained(
+      g.on(inheritedCatalogScopes, "package", "path", "parent", "scope"),
+      g.on(CatalogScope, "package", "path", "start", "scope"),
     ),
-    check("E1_derived", SsmlScopeNode, (s) =>
-      s.or(
-        s.and(s.eq(s.kind, "ssml:speak"), s.eq(s.fragment, s.start)),
-        s.and(
+    g.check("E1_derived", SsmlScopeNode, (s) =>
+      s.or([
+        s.and([s.eq(s.kind, "ssml:speak"), s.eq(s.fragment, s.start)]),
+        s.and([
           s.ne(s.kind, "ssml:speak"),
           s.eq(s.parent, documentStart),
           s.eq(s.fragment, documentStart),
-        ),
-        s.and(s.ne(s.kind, "ssml:speak"), s.ne(s.parent, documentStart)),
-      ),
+        ]),
+        s.and([s.ne(s.kind, "ssml:speak"), s.ne(s.parent, documentStart)]),
+      ]),
     ),
-    contained(
-      on(inheritedScopes, "package", "path", "parent", "fragment"),
-      on(SsmlScope, "package", "path", "start", "fragment"),
+    g.contained(
+      g.on(inheritedScopes, "package", "path", "parent", "fragment"),
+      g.on(SsmlScope, "package", "path", "start", "fragment"),
     ),
   ]),
   "Idref target": declared("Idref target", [
-    contained(
-      on(unassembledTargets, "package", "path", "idDigest"),
-      on(IdBinding, "package", "path", "idDigest"),
+    g.contained(
+      g.on(unassembledTargets, "package", "path", "idDigest"),
+      g.on(IdBinding, "package", "path", "idDigest"),
     ),
-    contained(
-      on(JudgedPlacedIdref, "package", "assembly", "idDigest"),
-      on(AssembledId, "package", "assembly", "idDigest"),
+    g.contained(
+      g.on(JudgedPlacedIdref, "package", "assembly", "idDigest"),
+      g.on(AssembledId, "package", "assembly", "idDigest"),
     ),
   ]),
   "SSML lexicon reference": declared("SSML lexicon reference", [
-    contained(
-      on(lookupRefs, "package", "path", "fragment", "valueDigest"),
-      on(lexiconIds, "package", "path", "fragment", "valueDigest"),
+    g.contained(
+      g.on(lookupRefs, "package", "path", "fragment", "valueDigest"),
+      g.on(lexiconIds, "package", "path", "fragment", "valueDigest"),
     ),
   ]),
   "SSML trim mark": declared("SSML trim mark", [
-    contained(
-      on(speakTrims, "package", "path", "start", "valueDigest"),
-      on(TrimmedMark, "package", "path", "fragment", "valueDigest"),
+    g.contained(
+      g.on(speakTrims, "package", "path", "start", "valueDigest"),
+      g.on(TrimmedMark, "package", "path", "fragment", "valueDigest"),
     ),
-    key(on(TrimmedMark, "package", "path", "fragment", "valueDigest")),
+    g.key(g.on(TrimmedMark, "package", "path", "fragment", "valueDigest")),
   ]),
 } as const;
 

@@ -1,6 +1,5 @@
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
-import { Db, DbLayer, LiveSource, served } from "@bjornpagen/grizzle/runtime";
-import type { PoolBounds } from "@bjornpagen/grizzle/runtime";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Effect, FileSystem, Layer, Schema } from "effect";
 import { loginConnection, primedLoginConnection } from "#pantry/db/connection.ts";
 import { AuthorLogin, ServedLoadError, ServedText, servedPath } from "#pantry/db/served.ts";
@@ -39,7 +38,7 @@ const pgPoolMaxDefault = 10;
  * @see https://github.com/bjornpagen/grizzle/blob/fd4d93011825d9a9e00f99791bea52c131371212/packages/grizzle/src/adapter/types/layer.ts#L104-L107
  * @see https://github.com/bjornpagen/grizzle/blob/fd4d93011825d9a9e00f99791bea52c131371212/README.md#connecting
  */
-const authorAppPool: PoolBounds = { max: pgPoolMaxDefault };
+const authorAppPool: gRuntime.PoolBounds = { max: pgPoolMaxDefault };
 
 /**
  * The author application's pool on the server its `QTI_PIE_PG_*` settings name: the login's
@@ -71,13 +70,15 @@ export const AuthorAppLayer = Layer.unwrap(
       Effect.flatMap(Schema.decodeUnknownEffect(ServedText)),
       Effect.mapError((reason) => new ServedLoadError({ path: servedPath, reason })),
     );
-    const login = served<AuthorAppLogin>(file, "author_app");
+    const login = gRuntime.served<AuthorAppLogin>(file, "author_app");
     const connection = yield* connectionOf(login);
     const decoderOf = yield* loginConnection;
-    const live = LiveSource.layer({ ...decoderOf(login.decoder), login });
+    const live = gRuntime.LiveSource.layer({ ...decoderOf(login.decoder), login });
 
     return Layer.merge(
-      DbLayer.make({ ...connection, login, pool: authorAppPool }).pipe(Layer.provide(live)),
+      gRuntime.DbLayer.make({ ...connection, login, pool: authorAppPool }).pipe(
+        Layer.provide(live),
+      ),
       Layer.succeed(AuthorLogin, login),
     );
   }),
@@ -112,5 +113,5 @@ export const ImportLive = Layer.merge(AuthorAppLayer, NodeFileSystem.layer);
  * host refuses the role.
  */
 export const authorDb = Effect.gen(function* authorDb() {
-  return yield* Db.open((yield* AuthorLogin).roles.author, {});
+  return yield* gRuntime.Db.open((yield* AuthorLogin).roles.author, {});
 });

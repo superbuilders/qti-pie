@@ -31,11 +31,9 @@
  *
  * @module
  */
-import { Sha256 } from "@bjornpagen/grizzle";
 import type { ItemRecord, RecordValue, Responses, ResponseValue, Value } from "@qti-pie/plate";
 import type { AnswerMark, Credit, PartMark } from "@qti-pie/plate/ui/props";
 import { Effect, Match, Option, Schema } from "effect";
-import { QtiInteger } from "#ledger/scalars.ts";
 import type { QtiSingle } from "#ledger/scalars.ts";
 
 /**
@@ -71,7 +69,7 @@ const cellOf = (variable: string, single: Single): Effect.Effect<QtiSingle> => {
       return Effect.succeed({ tag: "boolean", value: single.value });
     }
     case "integer": {
-      return Effect.succeed({ tag: "integer", value: QtiInteger(single.value) });
+      return Effect.succeed({ tag: "integer", value: single.value });
     }
     case "float": {
       return Effect.succeed({ tag: "float", value: single.value });
@@ -82,7 +80,7 @@ const cellOf = (variable: string, single: Single): Effect.Effect<QtiSingle> => {
     case "point": {
       const [x, y] = single.value;
 
-      return Effect.succeed({ tag: "point", x: QtiInteger(x), y: QtiInteger(y) });
+      return Effect.succeed({ tag: "point", x, y });
     }
     case "pair": {
       const [first, second] = single.value;
@@ -116,18 +114,16 @@ const cellOf = (variable: string, single: Single): Effect.Effect<QtiSingle> => {
 /**
  * Convert one of a variable's cells to the single plate holds.
  *
- * @param variable The variable the cell is a value of, which names a file's defect.
  * @param cell The cell.
- * @returns Its single; a file dies as {@link UnpostedFile}.
+ * @returns Its single.
  */
-const singleOf = (variable: string, cell: QtiSingle): Effect.Effect<Single> =>
+const singleOf = (cell: QtiSingle): Effect.Effect<Single> =>
   Match.value(cell).pipe(
     Match.discriminatorsExhaustive("tag")({
       boolean: ({ value }) => Effect.succeed<Single>({ baseType: "boolean", value }),
       directedPair: ({ source, target }) =>
         Effect.succeed<Single>({ baseType: "directedPair", value: [source, target] }),
       duration: ({ value }) => Effect.succeed<Single>({ baseType: "duration", value }),
-      file: () => Effect.die(UnpostedFile.make({ variable })),
       float: ({ value }) => Effect.succeed<Single>({ baseType: "float", value }),
       identifier: ({ value }) => Effect.succeed<Single>({ baseType: "identifier", value }),
       integer: ({ value }) => Effect.succeed<Single>({ baseType: "integer", value }),
@@ -170,7 +166,6 @@ const identityOf = (cell: QtiSingle): string =>
         boolean: ({ tag, value }) => [tag, value],
         directedPair: ({ source, tag, target }) => [tag, source, target],
         duration: ({ tag, value }) => [tag, doubleImage(value)],
-        file: ({ digest, name, tag, type }) => [tag, Sha256.toHex(digest), name, type],
         float: ({ tag, value }) => [tag, doubleImage(value)],
         identifier: ({ tag, value }) => [tag, value],
         integer: ({ tag, value }) => [tag, String(value)],
@@ -406,9 +401,7 @@ interface ReadRow<R> {
 const readRows = <R extends { readonly value: QtiSingle; readonly variable: string }>(
   rows: readonly R[],
 ): Effect.Effect<readonly ReadRow<R>[]> =>
-  Effect.all(
-    rows.map((row) => Effect.map(singleOf(row.variable, row.value), (single) => ({ row, single }))),
-  );
+  Effect.all(rows.map((row) => Effect.map(singleOf(row.value), (single) => ({ row, single }))));
 
 /**
  * Give the singles of one variable's rows.
@@ -740,7 +733,7 @@ export const begunOfRows = Effect.fnUntraced(function* begunOfRows(
 const marksOf = Effect.fnUntraced(function* marksOf(rows: readonly MarkRow[]) {
   const parts = yield* Effect.all(
     rows.map((row) =>
-      Effect.map(singleOf(row.variable, row.value), (value): readonly [string, PartMark] => [
+      Effect.map(singleOf(row.value), (value): readonly [string, PartMark] => [
         row.variable,
         { copies: row.copies, mark: row.mark, place: Number(row.place), value },
       ]),

@@ -8,7 +8,7 @@
  * family in one ChangeSet step (the W5 amendment's A). A module joins the composition when it
  * lands; `schema.test.ts` lists the modules composed and checks each law array is here once.
  */
-import { schema } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { grammarRelations, grammarRosters } from "#pantry/grammar/install.ts";
 import { attributeLaws, attributeRelations } from "#pantry/qti/attributes.ts";
 import { chardataLaws, chardataRelations } from "#pantry/qti/chardata.ts";
@@ -90,4 +90,4 @@ export const qtiRelations = [
  * names the installation: its PostgreSQL schema, which holds every table, and its migrations
  * folder, `migrations/qti/`.
  */
-export const QtiBase = schema("Qti", qtiRelations, moduleLaws.flat());
+export const QtiBase = g.schema("Qti", qtiRelations, moduleLaws.flat());

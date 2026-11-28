@@ -15,8 +15,7 @@
  *
  * @module
  */
-import { DbLayer, LiveSource, served } from "@bjornpagen/grizzle/runtime";
-import type { DbConnection } from "@bjornpagen/grizzle/runtime";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { clusterDatabase } from "@qti-pie/pantry/db/connection.ts";
 import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
@@ -48,8 +47,8 @@ export type ResultFile =
  * which its file compiled for a moved clock connects with too (`#ledger/test/result-clock.ts`).
  */
 type Logins = Readonly<{
-  connection: DbConnection;
-  suite: ReturnType<typeof served<typeof ResultSuite>>;
+  connection: gRuntime.DbConnection;
+  suite: ReturnType<typeof gRuntime.served<typeof ResultSuite>>;
 }>;
 
 /**
@@ -78,7 +77,7 @@ export const suiteLayerOf = (file: ResultFile) =>
       const fs = yield* FileSystem.FileSystem;
       const text = yield* fs.readFileString(`${resultMigrations}/qti/served/result_suite.json`);
       const document = yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))(text);
-      const suite = served<typeof ResultSuite>(document, "result_suite");
+      const suite = gRuntime.served<typeof ResultSuite>(document, "result_suite");
       const { loginConnectionOf } = yield* fileConnections(file).pipe(
         Effect.provide(
           ConfigProvider.layer(
@@ -90,8 +89,8 @@ export const suiteLayerOf = (file: ResultFile) =>
 
       return Layer.mergeAll(
         Layer.succeed(SuiteLogin, { connection, suite }),
-        DbLayer.make({ ...connection, login: suite, pool: onePool }).pipe(
-          Layer.provide(LiveSource.layer({ ...connection, login: suite })),
+        gRuntime.DbLayer.make({ ...connection, login: suite, pool: onePool }).pipe(
+          Layer.provide(gRuntime.LiveSource.layer({ ...connection, login: suite })),
         ),
       );
     }),

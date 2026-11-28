@@ -17,20 +17,7 @@
  * copies (`copiesOf` of `#pantry/test/key-copies.ts`) skip it (`readsDerived`), since a query
  * stores no text.
  */
-import {
-  check,
-  contained,
-  derived,
-  key,
-  on,
-  query,
-  relation,
-  schema,
-  select,
-  str,
-  v,
-} from "@bjornpagen/grizzle";
-import type { Law } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { assert, describe, it } from "@effect/vitest";
 import { Formatter, Option, Result, Schema } from "effect";
 import { Qti } from "#pantry/qti/schema.ts";
@@ -49,33 +36,33 @@ import { lawNameOf } from "#pantry/import/refusal.ts";
  * key, the query level's each over the query, the stored level's the control.
  */
 const twoLevel = (() => {
-  const Path = str.regex("^[a-z]{1,8}$");
-  const Resource = relation("Resource", { id: Path }, ["id"]);
-  const ResourceHref = relation("ResourceHref", { path: Path, resource: Path }, ["resource"]);
-  const ResourceTyped = relation("ResourceTyped", { resource: Path, type: Path }, ["resource"]);
-  const Catalog = relation("Catalog", { path: Path, resource: Path, type: Path }, ["resource"]);
+  const Path = g.str.regex("^[a-z]{1,8}$");
+  const Resource = g.relation("Resource", { id: Path }, ["id"]);
+  const ResourceHref = g.relation("ResourceHref", { path: Path, resource: Path }, ["resource"]);
+  const ResourceTyped = g.relation("ResourceTyped", { resource: Path, type: Path }, ["resource"]);
+  const Catalog = g.relation("Catalog", { path: Path, resource: Path, type: Path }, ["resource"]);
   const stored = {
-    check: check("Catalog_typed", Catalog, (c) => c.ne(c.type, "x")),
-    into: contained(on(ResourceHref, "resource"), on(Resource, "id")),
-    key: key(on(Catalog, "path")),
-    selected: contained(
-      on(
-        select(ResourceTyped, (t) => t.eq(t.type, "item")),
+    check: g.check("Catalog_typed", Catalog, (c) => c.ne(c.type, "x")),
+    into: g.contained(g.on(ResourceHref, "resource"), g.on(Resource, "id")),
+    key: g.key(g.on(Catalog, "path")),
+    selected: g.contained(
+      g.on(
+        g.select(ResourceTyped, (t) => t.eq(t.type, "item")),
         "resource",
       ),
-      on(Resource, "id"),
+      g.on(Resource, "id"),
     ),
   };
-  const Content = schema(
+  const Content = g.schema(
     "Content",
     [Catalog, Resource, ResourceHref, ResourceTyped],
     [stored.check, stored.into, stored.key, stored.selected],
   );
-  const TypedHref = derived(
+  const TypedHref = g.derived(
     "TypedHref",
-    query(Content).rule((r) => {
-      const { path, resource } = v(ResourceHref, "href");
-      const { type } = v(ResourceTyped, "typed");
+    g.query(Content).rule((r) => {
+      const { path, resource } = g.v(ResourceHref, "href");
+      const { type } = g.v(ResourceTyped, "typed");
 
       return r
         .match(ResourceHref, { path, resource })
@@ -84,23 +71,23 @@ const twoLevel = (() => {
     }),
   );
   const queried = {
-    check: check("Typed_href", TypedHref, (t) => t.ne(t.type, "x")),
-    into: contained(
-      on(Catalog, "resource", "path", "type"),
-      on(TypedHref, "resource", "path", "type"),
+    check: g.check("Typed_href", TypedHref, (t) => t.ne(t.type, "x")),
+    into: g.contained(
+      g.on(Catalog, "resource", "path", "type"),
+      g.on(TypedHref, "resource", "path", "type"),
     ),
-    key: key(on(TypedHref, "path")),
-    selected: contained(
-      on(
-        select(TypedHref, (t) => t.eq(t.type, "item")),
+    key: g.key(g.on(TypedHref, "path")),
+    selected: g.contained(
+      g.on(
+        g.select(TypedHref, (t) => t.eq(t.type, "item")),
         "resource",
       ),
-      on(Resource, "id"),
+      g.on(Resource, "id"),
     ),
   };
 
   return {
-    level: schema.extend(
+    level: g.schema.extend(
       [Content],
       "Packaged",
       [TypedHref],
@@ -118,7 +105,7 @@ const twoLevel = (() => {
  * @param law - The law, as grizzle's `lawsOf` lists it.
  * @returns Whether the host judges it.
  */
-const judged = (law: Law): boolean =>
+const judged = (law: g.Law): boolean =>
   law.kind === "contained"
     ? heldRelations.has(law.from.relation) && heldRelations.has(law.to.relation)
     : law.kind === "key" && heldRelations.has(law.side.relation);

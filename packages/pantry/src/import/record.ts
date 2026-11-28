@@ -7,7 +7,7 @@
  * bytes go to the content-addressed store under the digest its row states (`MediaStore` of
  * `#pantry/package/media.ts`), each as a {@link MediaFile}.
  */
-import type { Addition } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import { keyTextOf } from "#pantry/import/key-text.ts";
 import type { PackagePath } from "#pantry/import/read.ts";
 import type { Entry, Media, Package } from "#pantry/qti/package.ts";
@@ -19,7 +19,7 @@ import type { Entry, Media, Package } from "#pantry/qti/package.ts";
  */
 export interface MediaFile {
   readonly bytes: Uint8Array;
-  readonly digest: Addition<typeof Media>["digest"];
+  readonly digest: g.Addition<typeof Media>["digest"];
   readonly path: PackagePath;
 }
 
@@ -29,10 +29,10 @@ export interface MediaFile {
  * files whose bytes the store takes before the rows are written.
  */
 export interface PackageRecord {
-  readonly entries: ReadonlyMap<string, Addition<typeof Entry>>;
-  readonly media: ReadonlyMap<string, Addition<typeof Media>>;
+  readonly entries: ReadonlyMap<string, g.Addition<typeof Entry>>;
+  readonly media: ReadonlyMap<string, g.Addition<typeof Media>>;
   readonly mediaFiles: readonly MediaFile[];
-  readonly package: Addition<typeof Package>;
+  readonly package: g.Addition<typeof Package>;
 }
 
 /**
@@ -48,9 +48,9 @@ export interface PackageRecord {
 export const packageRecordOf = (input: {
   readonly documents: readonly PackagePath[];
   readonly media: readonly MediaFile[];
-  readonly name: Addition<typeof Package>["package"];
+  readonly name: g.Addition<typeof Package>["package"];
 }): PackageRecord => ({
-  entries: new Map<string, Addition<typeof Entry>>([
+  entries: new Map<string, g.Addition<typeof Entry>>([
     ...input.documents.map(
       (path) =>
         [keyTextOf(input.name, path), { kind: "document", package: input.name, path }] as const,

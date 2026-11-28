@@ -10,7 +10,7 @@
  * value that is no JSON object of objects of strings has no rows, and "Data SSML" refuses its
  * attribute for having none.
  */
-import type { Addition } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import { Option } from "effect";
 import type { DocumentView } from "#pantry/import/fold.ts";
 import { keyTextOf } from "#pantry/import/key-text.ts";
@@ -23,9 +23,9 @@ import { dataSsmlOf } from "#pantry/vocab/data-ssml.ts";
  * to the row as its writer writes it.
  */
 export interface DataSsmlRows {
-  readonly DataSsml: ReadonlyMap<string, Addition<typeof DataSsml>>;
-  readonly DataSsmlMember: ReadonlyMap<string, Addition<typeof DataSsmlMember>>;
-  readonly DataSsmlProperty: ReadonlyMap<string, Addition<typeof DataSsmlProperty>>;
+  readonly DataSsml: ReadonlyMap<string, g.Addition<typeof DataSsml>>;
+  readonly DataSsmlMember: ReadonlyMap<string, g.Addition<typeof DataSsmlMember>>;
+  readonly DataSsmlProperty: ReadonlyMap<string, g.Addition<typeof DataSsmlProperty>>;
 }
 
 /**
@@ -41,9 +41,9 @@ export interface DataSsmlRows {
  */
 export const rowsOf = (view: DocumentView, ids: Place): DataSsmlRows => {
   const place = { package: ids.package, path: ids.path };
-  const elements = new Map<string, Addition<typeof DataSsml>>();
-  const members = new Map<string, Addition<typeof DataSsmlMember>>();
-  const properties = new Map<string, Addition<typeof DataSsmlProperty>>();
+  const elements = new Map<string, g.Addition<typeof DataSsml>>();
+  const members = new Map<string, g.Addition<typeof DataSsmlMember>>();
+  const properties = new Map<string, g.Addition<typeof DataSsmlProperty>>();
 
   for (const { lexical, name, start } of view.rows.attributes) {
     if (name !== "data-ssml") {

@@ -30,18 +30,7 @@
  * session's before an attempt and a save's: no attempt has them, so {@link AttemptStatus} does not
  * hold them.
  */
-import {
-  check,
-  closed,
-  contained,
-  derived,
-  key,
-  on,
-  pg,
-  query,
-  Type,
-  v,
-} from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import type { assertionViewsOf } from "#ledger/assertion-views.ts";
 import type { LedgerLevel } from "#ledger/delivery.ts";
 import { named } from "#ledger/laws.ts";
@@ -51,7 +40,7 @@ import { named } from "#ledger/laws.ts";
  * each token as the enumeration spells it: the three an attempt takes, `initial` and
  * `pendingSubmission` being an item session's before its first attempt and a save's.
  */
-export const AttemptStatus = closed.unordered("AttemptStatus", [
+export const AttemptStatus = g.closed.unordered("AttemptStatus", [
   "pendingResponseProcessing",
   "pendingExternalScoring",
   "final",
@@ -76,9 +65,9 @@ export const AttemptStatus = closed.unordered("AttemptStatus", [
 export const pendingApplicationsOf = (ledger: LedgerLevel) => {
   const { ApplicationDemand, ItemSession, OperatorEvaluation, ProcessedAttempt } = ledger.relations;
 
-  return query(ledger).rule((r) => {
-    const { child, package: pkg, path, n, at, operator } = v(ApplicationDemand, "pendingDemand");
-    const { stage } = v(ItemSession, "pendingSession");
+  return g.query(ledger).rule((r) => {
+    const { child, package: pkg, path, n, at, operator } = g.v(ApplicationDemand, "pendingDemand");
+    const { stage } = g.v(ItemSession, "pendingSession");
 
     return r
       .match(ApplicationDemand, { at, child, n, operator, package: pkg, path })
@@ -134,16 +123,16 @@ export const resultRelationsOf = (
   } = ledger.relations;
   const { pendingExternalScorings } = assertions;
 
-  const PendingApplication = derived("PendingApplication", pendingApplicationsOf(ledger));
+  const PendingApplication = g.derived("PendingApplication", pendingApplicationsOf(ledger));
 
   /**
    * Each attempt whose response processing has not run, which the ledger's `ProcessedAttempt`
    * records (with the `completionStatus` it left) in the statement that runs it, with its item
    * session's stage.
    */
-  const unprocessedAttempts = query(ledger).rule((r) => {
-    const { child, package: pkg, path, n, at } = v(ResponseSnapshot, "unprocessed");
-    const { stage } = v(ItemSession, "unprocessedSession");
+  const unprocessedAttempts = g.query(ledger).rule((r) => {
+    const { child, package: pkg, path, n, at } = g.v(ResponseSnapshot, "unprocessed");
+    const { stage } = g.v(ItemSession, "unprocessedSession");
 
     return r
       .match(ResponseSnapshot, { at, child, kind: "attempt", n, package: pkg, path })
@@ -163,11 +152,11 @@ export const resultRelationsOf = (
    * it is derived whole for now (measured 2026-11-24: every attempt of the database for a three-row
    * review), until grizzle keys a fold at the union of its reads' key sets (the ask in DECIDE6).
    */
-  const LatestAttempt = derived(
+  const LatestAttempt = g.derived(
     "LatestAttempt",
-    query(ledger).rule((r) => {
-      const { child, package: pkg, path, n, at } = v(ResponseSnapshot, "latest");
-      const { stage } = v(ItemSession, "latestSession");
+    g.query(ledger).rule((r) => {
+      const { child, package: pkg, path, n, at } = g.v(ResponseSnapshot, "latest");
+      const { stage } = g.v(ItemSession, "latestSession");
 
       return r
         .match(ResponseSnapshot, { at, child, kind: "attempt", n, package: pkg, path })
@@ -180,9 +169,9 @@ export const resultRelationsOf = (
    * Each processed attempt with an external-scored outcome no assertion has scored, with its item
    * session's stage.
    */
-  const unscoredAttempts = query(ledger).rule((r) => {
-    const { child, package: pkg, path, n, at } = v(ProcessedAttempt, "unscored");
-    const { stage } = v(ItemSession, "unscoredSession");
+  const unscoredAttempts = g.query(ledger).rule((r) => {
+    const { child, package: pkg, path, n, at } = g.v(ProcessedAttempt, "unscored");
+    const { stage } = g.v(ItemSession, "unscoredSession");
 
     return r
       .match(ProcessedAttempt, { at, child, n, package: pkg, path })
@@ -198,11 +187,12 @@ export const resultRelationsOf = (
    * person's value (`AwaitingHumanEvaluation`); then `pendingExternalScoring` while an
    * external-scored outcome has no assertion; else `final`.
    */
-  const ItemSessionStatus = derived(
+  const ItemSessionStatus = g.derived(
     "ItemSessionStatus",
-    query(ledger)
+    g
+      .query(ledger)
       .rule((r) => {
-        const { child, package: pkg, path, n, at, stage } = v(unprocessedAttempts, "unprocessed");
+        const { child, package: pkg, path, n, at, stage } = g.v(unprocessedAttempts, "unprocessed");
 
         return r.match(unprocessedAttempts, { at, child, n, package: pkg, path, stage }).find({
           at,
@@ -215,7 +205,7 @@ export const resultRelationsOf = (
         });
       })
       .rule((r) => {
-        const { child, package: pkg, path, n, at, stage } = v(unscoredAttempts, "unscored");
+        const { child, package: pkg, path, n, at, stage } = g.v(unscoredAttempts, "unscored");
 
         return r.match(unscoredAttempts, { at, child, n, package: pkg, path, stage }).find({
           at,
@@ -228,8 +218,8 @@ export const resultRelationsOf = (
         });
       })
       .rule((r) => {
-        const { child, package: pkg, path, n, at } = v(ProcessedAttempt, "final");
-        const { stage } = v(ItemSession, "finalSession");
+        const { child, package: pkg, path, n, at } = g.v(ProcessedAttempt, "final");
+        const { stage } = g.v(ItemSession, "finalSession");
 
         return r
           .match(ProcessedAttempt, { at, child, n, package: pkg, path })
@@ -254,10 +244,10 @@ export const resultRelationsOf = (
    * (`#ledger/sitting-queries.ts` unendedSittingsOf reads this relation) and which the key makes
    * unrepresentable for any writer.
    */
-  const UnendedSitting = derived(
+  const UnendedSitting = g.derived(
     "UnendedSitting",
-    query(ledger).rule((r) => {
-      const { child, stage, package: pkg, path } = v(TestSession, "unendedSitting");
+    g.query(ledger).rule((r) => {
+      const { child, stage, package: pkg, path } = g.v(TestSession, "unendedSitting");
 
       return r
         .match(TestSession, { child, package: pkg, path, stage })
@@ -266,10 +256,10 @@ export const resultRelationsOf = (
     }),
   );
 
-  const SettledSitting = derived(
+  const SettledSitting = g.derived(
     "SettledSitting",
-    query(ledger).rule((r) => {
-      const { child, stage } = v(TestEnd, "end");
+    g.query(ledger).rule((r) => {
+      const { child, stage } = g.v(TestEnd, "end");
 
       return r
         .match(TestEnd, { child, stage })
@@ -284,14 +274,15 @@ export const resultRelationsOf = (
   /**
    * Each sitting that holds an attempt not final, unprocessed or unscored, by the sitting.
    */
-  const unsettledSittings = query(ledger)
+  const unsettledSittings = g
+    .query(ledger)
     .rule((r) => {
-      const { child, stage } = v(unprocessedAttempts, "unsettledUnprocessed");
+      const { child, stage } = g.v(unprocessedAttempts, "unsettledUnprocessed");
 
       return r.match(unprocessedAttempts, { child, stage }).find({ child, stage });
     })
     .rule((r) => {
-      const { child, stage } = v(unscoredAttempts, "unsettledUnscored");
+      const { child, stage } = g.v(unscoredAttempts, "unsettledUnscored");
 
       return r.match(unscoredAttempts, { child, stage }).find({ child, stage });
     });
@@ -301,15 +292,15 @@ export const resultRelationsOf = (
    * settled"). With SittingFinal ⊆ TestEnd, it states SittingFinal ⊆ {@link SettledSitting} one
    * negation deep, as grizzle states a law.
    */
-  const UnsettledFinal = derived(
+  const UnsettledFinal = g.derived(
     "UnsettledFinal",
-    query(ledger).rule((r) => {
-      const { child, stage } = v(SittingFinal, "unsettledFinal");
+    g.query(ledger).rule((r) => {
+      const { child, stage } = g.v(SittingFinal, "unsettledFinal");
 
       return r
         .match(SittingFinal, { child, stage })
         .match(unsettledSittings, { child, stage })
-        .find({ child, settled: Type.literal(pg.boolean, false), stage });
+        .find({ child, settled: g.Type.literal(g.bool, false), stage });
     }),
   );
 
@@ -323,10 +314,10 @@ export const resultRelationsOf = (
    * every relation it reads leads with the learner and its negation is correlated at the sitting,
    * so grizzle stores it (README, "Derived tables").
    */
-  const AwaitingEvaluation = derived(
+  const AwaitingEvaluation = g.derived(
     "AwaitingEvaluation",
-    query(ledger).rule((r) => {
-      const { child, stage } = v(TestEnd, "awaitingEnd");
+    g.query(ledger).rule((r) => {
+      const { child, stage } = g.v(TestEnd, "awaitingEnd");
 
       return r
         .match(TestEnd, { child, stage })
@@ -340,7 +331,7 @@ export const resultRelationsOf = (
    * It derives every attempt's status, so no screen reads it: a screen reads {@link
    * AwaitingEvaluation}.
    */
-  const UnsettledSitting = derived("UnsettledSitting", unsettledSittings);
+  const UnsettledSitting = g.derived("UnsettledSitting", unsettledSittings);
 
   /**
    * Each sitting's outcome processing run in force: its latest (`TestOutcomeRun`, whose instant is
@@ -350,10 +341,10 @@ export const resultRelationsOf = (
    * outcome it leaves, and the latest run's rows are the sitting's outcomes; a sitting with no run
    * has none yet.
    */
-  const TestRunInForce = derived(
+  const TestRunInForce = g.derived(
     "TestRunInForce",
-    query(ledger).rule((r) => {
-      const { child, stage, at } = v(TestOutcomeRun, "run");
+    g.query(ledger).rule((r) => {
+      const { child, stage, at } = g.v(TestOutcomeRun, "run");
 
       return r.match(TestOutcomeRun, { at, child, stage }).find({ at: r.max(at), child, stage });
     }),
@@ -375,13 +366,16 @@ export const resultRelationsOf = (
   const laws = [
     named(
       "Final settled",
-      check("Final_settled", UnsettledFinal, (u) => u.eq(u.settled, true)),
+      g.check("Final_settled", UnsettledFinal, (u) => u.eq(u.settled, true)),
     ),
     named(
       "Unfinal ended",
-      contained(on(AwaitingEvaluation, "child", "stage"), on(UnsettledSitting, "child", "stage")),
+      g.contained(
+        g.on(AwaitingEvaluation, "child", "stage"),
+        g.on(UnsettledSitting, "child", "stage"),
+      ),
     ),
-    named("Unended sitting key", key(on(UnendedSitting, "child", "package", "path"))),
+    named("Unended sitting key", g.key(g.on(UnendedSitting, "child", "package", "path"))),
   ] as const;
 
   return { laws, relations } as const;

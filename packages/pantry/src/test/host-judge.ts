@@ -27,10 +27,8 @@
  * of the preview's rows by their drawing: a counted member whose owner the write does not insert
  * is the preview's refusal.
  */
-import { Bits } from "@bjornpagen/grizzle";
-import { codecText, insertPreview } from "@bjornpagen/grizzle/compile";
-import type { Law, LawSide, Pred, PreviewRows, RelationOf, StatedLaw } from "@bjornpagen/grizzle";
-import type { EvaluatedRow, RowSource } from "@bjornpagen/grizzle/compile";
+import * as g from "@bjornpagen/grizzle";
+import * as gCompile from "@bjornpagen/grizzle/compile";
 import { assert } from "@effect/vitest";
 import {
   Array as Arr,
@@ -57,7 +55,7 @@ type QtiStatement = (typeof Qti.statements)[number];
 /**
  * A side's term as a statement holds it: a field's name, or `pred` of one.
  */
-type AnyTerm = Pred<string> | string;
+type AnyTerm = g.Pred<string> | string;
 
 /**
  * A row as the judge reads it: each field's value, by name. Every row of the preview, and every
@@ -71,7 +69,7 @@ export type HeldRow = Readonly<Record<string, unknown>>;
  * write, which loading this module never does.
  */
 const previewFor = Fn.memoize((schema: typeof Qti) => {
-  const made = insertPreview(schema);
+  const made = gCompile.insertPreview(schema);
   if (Result.isFailure(made)) {
     throw made.failure;
   }
@@ -96,7 +94,7 @@ export const previewOf = (inputs: PackageInputs) => previewFor(Qti)(packageFacts
  * @param inputs - The program's inputs.
  * @returns The rows, by relation; the case fails where the write refuses them before any SQL.
  */
-export const previewRowsOf = (inputs: PackageInputs): PreviewRows<typeof Qti> => {
+export const previewRowsOf = (inputs: PackageInputs): g.PreviewRows<typeof Qti> => {
   const previewed = previewOf(inputs);
 
   return Result.isSuccess(previewed)
@@ -117,7 +115,9 @@ export const evaluatorFor = Fn.memoize(evaluatorOf<typeof Qti>);
  * and each closed relation's fields. Read on first use.
  */
 const fieldTextsOf = Fn.memoize(
-  (schema: typeof Qti): ReadonlyMap<string, ReadonlyMap<string, ReturnType<typeof codecText>>> =>
+  (
+    schema: typeof Qti,
+  ): ReadonlyMap<string, ReadonlyMap<string, ReturnType<typeof gCompile.codecText>>> =>
     new Map(
       Object.values(schema.relations).flatMap((relation) =>
         relation.kind === "relation" || relation.kind === "closedRelation"
@@ -126,7 +126,10 @@ const fieldTextsOf = Fn.memoize(
                 relation.name,
                 new Map(
                   // oxlint-disable-next-line typescript/no-unsafe-argument -- Each field descriptor of a relation of the schema, read by its name, which codecText reads whatever its kind.
-                  Object.entries(relation.fields).map(([name, field]) => [name, codecText(field)]),
+                  Object.entries(relation.fields).map(([name, field]) => [
+                    name,
+                    gCompile.codecText(field),
+                  ]),
                 ),
               ] as const,
             ]
@@ -168,7 +171,7 @@ export const textOfField = (relation: string, field: string, value: unknown): st
  * evaluator finds its selection's predicate true of, the statement's own `select(R, φ)` its source.
  */
 type Selection =
-  | { readonly kind: "selected"; readonly source: RowSource<typeof Qti> }
+  | { readonly kind: "selected"; readonly source: gCompile.RowSource<typeof Qti> }
   | { readonly kind: "whole" };
 
 /**
@@ -176,10 +179,10 @@ type Selection =
  * outcome names them, its selection's conjuncts left out.
  */
 interface JudgedSide {
-  readonly law: LawSide;
+  readonly law: g.LawSide;
   readonly relation: string;
   readonly selection: Selection;
-  readonly source: RelationOf<typeof Qti>;
+  readonly source: g.RelationOf<typeof Qti>;
 }
 
 /**
@@ -197,17 +200,17 @@ type JudgedLaw =
   | {
       readonly from: JudgedSide;
       readonly kind: "contained";
-      readonly law: Law;
+      readonly law: g.Law;
       readonly to: JudgedSide;
     }
   | {
       readonly kind: "check";
-      readonly law: Law;
+      readonly law: g.Law;
       readonly name: CheckName;
       readonly relation: string;
-      readonly source: RowSource<typeof Qti>;
+      readonly source: gCompile.RowSource<typeof Qti>;
     }
-  | { readonly kind: "key"; readonly law: Law; readonly side: JudgedSide };
+  | { readonly kind: "key"; readonly law: g.Law; readonly side: JudgedSide };
 
 /**
  * Write a side's term as a law's: a field, or `pred` of one.
@@ -215,7 +218,7 @@ type JudgedLaw =
  * @param term - The term, as the statement holds it.
  * @returns The law's term.
  */
-const lawTermOf = (term: AnyTerm): LawSide["terms"][number] =>
+const lawTermOf = (term: AnyTerm): g.LawSide["terms"][number] =>
   Predicate.isString(term) ? { field: term, kind: "field" } : { field: term.field, kind: "pred" };
 
 /**
@@ -238,7 +241,7 @@ export const heldRelations: ReadonlySet<string> = new Set(
  * @returns The side, none where it reads a derived relation.
  */
 const sideOf = (side: {
-  readonly source: RowSource<typeof Qti>;
+  readonly source: gCompile.RowSource<typeof Qti>;
   readonly terms: readonly AnyTerm[];
 }): Option.Option<JudgedSide> => {
   const { source } = side;
@@ -267,7 +270,7 @@ const sideOf = (side: {
  * @param read - The side as {@link judgedOf} read it from its statement.
  * @returns Whether they are one side.
  */
-const readsSide = (stated: LawSide, read: LawSide): boolean =>
+const readsSide = (stated: g.LawSide, read: g.LawSide): boolean =>
   stated.relation === read.relation &&
   stated.terms.length === read.terms.length &&
   Arr.zip(stated.terms, read.terms).every(
@@ -284,7 +287,7 @@ const readsSide = (stated: LawSide, read: LawSide): boolean =>
  * @param read - The law as {@link judgedOf} read it.
  * @returns Whether they are one law.
  */
-const readsLaw = (stated: Law, read: StatedLaw): boolean => {
+const readsLaw = (stated: g.Law, read: g.StatedLaw): boolean => {
   if (stated.kind === "check" && read.kind === "check") {
     return stated.name === read.name && stated.relation === read.relation;
   }
@@ -311,7 +314,7 @@ const readsLaw = (stated: Law, read: StatedLaw): boolean => {
  * @throws {Error} When none or several of the statement's laws are the law read, which `lawsOf`
  *   rules out: a defect of this reader, never of a document.
  */
-const statedLawOf = (read: StatedLaw, laws: readonly Law[]): Law => {
+const statedLawOf = (read: g.StatedLaw, laws: readonly g.Law[]): g.Law => {
   const held = laws.filter((stated) => readsLaw(stated, read));
   if (!Arr.isReadonlyArrayNonEmpty(held) || held.length > 1) {
     throw new Error(
@@ -334,7 +337,7 @@ const statedLawOf = (read: StatedLaw, laws: readonly Law[]): Law => {
 const containedOf = (
   left: Parameters<typeof sideOf>[0],
   right: Parameters<typeof sideOf>[0],
-  laws: readonly Law[],
+  laws: readonly g.Law[],
 ): Option.Option<Extract<JudgedLaw, { readonly kind: "contained" }>> =>
   Option.zipWith(sideOf(left), sideOf(right), (from, to) => ({
     from,
@@ -353,7 +356,7 @@ const containedOf = (
  *   family, a tree or a fold, whose laws the preview's rows hold by their drawing, and none for a
  *   statement over a derived relation.
  */
-const judgedOf = (statement: QtiStatement, laws: readonly Law[]): readonly JudgedLaw[] => {
+const judgedOf = (statement: QtiStatement, laws: readonly g.Law[]): readonly JudgedLaw[] => {
   switch (statement.kind) {
     case "check": {
       const { name, relation } = statement;
@@ -408,7 +411,7 @@ const judgedOf = (statement: QtiStatement, laws: readonly Law[]): readonly Judge
  * @param selection - The selection.
  * @returns Its key.
  */
-const selectionKeyOf = (selection: Selection): RowSource<typeof Qti> | string => {
+const selectionKeyOf = (selection: Selection): gCompile.RowSource<typeof Qti> | string => {
   switch (selection.kind) {
     case "selected": {
       return selection.source;
@@ -431,7 +434,7 @@ const selectionKeyOf = (selection: Selection): RowSource<typeof Qti> | string =>
  * @returns The side of a side's content, the first one met.
  */
 const internedSides = (): ((side: JudgedSide) => JudgedSide) => {
-  const bySelection = new Map<RowSource<typeof Qti> | string, Map<string, JudgedSide>>();
+  const bySelection = new Map<gCompile.RowSource<typeof Qti> | string, Map<string, JudgedSide>>();
 
   return (side) => {
     const selected = selectionKeyOf(side.selection);
@@ -527,7 +530,7 @@ interface Judged {
  * @param row - The row, the preview's or a closed relation's fact.
  * @returns The row as the judge reads it.
  */
-const judgedOfRow = (relation: RelationOf<typeof Qti>, row: HeldRow): Judged => {
+const judgedOfRow = (relation: g.RelationOf<typeof Qti>, row: HeldRow): Judged => {
   const evaluate = evaluatorFor(Qti);
   const admitted = evaluate.admit(relation, row);
   if (Result.isFailure(admitted)) {
@@ -623,7 +626,7 @@ const noCell: Cell = { kind: "none" };
  * @param row - The row.
  * @returns The cell.
  */
-const cellOf = (relation: string, term: LawSide["terms"][number], row: Judged): Cell => {
+const cellOf = (relation: string, term: g.LawSide["terms"][number], row: Judged): Cell => {
   const why = row.unknown.get(term.field);
   if (why !== undefined) {
     return { kind: "unknown", why: `${relation}.${term.field}: ${why}` };
@@ -659,7 +662,7 @@ type Column = (row: Judged) => Cell;
  * @param term - The term.
  * @returns The column.
  */
-const columnOf = (relation: string, term: LawSide["terms"][number]): Column => {
+const columnOf = (relation: string, term: g.LawSide["terms"][number]): Column => {
   const cells = new Map<Judged, Cell>();
 
   return (row) => {
@@ -712,7 +715,7 @@ const tupleOf = (columns: readonly Column[], row: Judged): Tuple => {
  * generated fields.
  */
 export interface Broken {
-  readonly law: Law;
+  readonly law: g.Law;
   readonly rows: readonly HeldRow[];
 }
 
@@ -720,7 +723,7 @@ export interface Broken {
  * A law the host could not judge: the law, and each reason, as `Relation: why`.
  */
 export interface Skipped {
-  readonly law: Law;
+  readonly law: g.Law;
   readonly unjudged: readonly string[];
 }
 
@@ -730,7 +733,7 @@ export interface Skipped {
  */
 export interface Judgment {
   readonly broken: readonly Broken[];
-  readonly judged: readonly Law[];
+  readonly judged: readonly g.Law[];
   readonly skipped: readonly Skipped[];
 }
 
@@ -764,7 +767,7 @@ interface Held {
  * @param term - The term.
  * @returns The column.
  */
-const heldColumnOf = (held: Held, relation: string, term: LawSide["terms"][number]): Column => {
+const heldColumnOf = (held: Held, relation: string, term: g.LawSide["terms"][number]): Column => {
   const key = `${term.kind} ${relation}.${term.field}`;
   const known = held.columns.get(key);
   if (known !== undefined) {
@@ -906,7 +909,7 @@ const judgedBy = (held: Held, law: JudgedLaw): LawRead => {
  */
 const closedRowsOf = Fn.memoize(
   (
-    relation: Extract<RelationOf<typeof Qti>, { readonly kind: "closedRelation" }>,
+    relation: Extract<g.RelationOf<typeof Qti>, { readonly kind: "closedRelation" }>,
   ): readonly Judged[] => relation.rows.map((row) => judgedOfRow(relation, row)),
 );
 
@@ -920,7 +923,7 @@ const closedRowsOf = Fn.memoize(
  * @returns The rows, by relation.
  */
 const heldRowsOf = Fn.memoize(
-  (rows: PreviewRows<typeof Qti>): ReadonlyMap<string, readonly Judged[]> => {
+  (rows: g.PreviewRows<typeof Qti>): ReadonlyMap<string, readonly Judged[]> => {
     const previewed: ReadonlyMap<string, readonly HeldRow[]> = new Map(Object.entries(rows));
 
     return new Map(
@@ -969,7 +972,7 @@ export interface RowReading {
  * @returns Each stored relation's readings, by relation.
  */
 export const readingsOf = (
-  rows: PreviewRows<typeof Qti>,
+  rows: g.PreviewRows<typeof Qti>,
 ): ReadonlyMap<string, readonly RowReading[]> =>
   new Map(
     [...heldRowsOf(rows)].map(([relation, held]) => [
@@ -989,10 +992,10 @@ export const readingsOf = (
  * @param laws - The laws ({@link judgedLaws}).
  * @returns The judgment.
  */
-export const judge = (rows: PreviewRows<typeof Qti>, laws: readonly JudgedLaw[]): Judgment => {
+export const judge = (rows: g.PreviewRows<typeof Qti>, laws: readonly JudgedLaw[]): Judgment => {
   const held: Held = { columns: new Map(), projections: new Map(), rows: heldRowsOf(rows) };
   const broken: Broken[] = [];
-  const judged: Law[] = [];
+  const judged: g.Law[] = [];
   const skipped: Skipped[] = [];
   for (const law of laws) {
     const { breaking, unjudged } = judgedBy(held, law);
@@ -1017,7 +1020,7 @@ export const judge = (rows: PreviewRows<typeof Qti>, laws: readonly JudgedLaw[])
 export interface Containment {
   readonly from: string;
   readonly fromFields: readonly string[];
-  readonly law: Law;
+  readonly law: g.Law;
   /**
    * Whether its source side selects a row of its relation.
    *
@@ -1064,7 +1067,7 @@ const selectionTest =
 export const containmentsIn = (
   statement: QtiStatement,
   from: string,
-  laws: readonly Law[],
+  laws: readonly g.Law[],
 ): readonly Containment[] =>
   statement.kind === "contained"
     ? Option.toArray(containedOf(statement.left, statement.right, laws)).flatMap(
@@ -1155,11 +1158,11 @@ export const withGenerated = (
  * A test that holds a row of `Node` to a check builds it from this one, with the fields it varies
  * in place, so grizzle's evaluator reads a whole row inside its domains.
  */
-export const choiceNode: EvaluatedRow<typeof Qti.relations.Node> = {
-  ancestry: Bits.of(Flag, ["choice", "int"]),
+export const choiceNode: gCompile.EvaluatedRow<typeof Qti.relations.Node> = {
+  ancestry: g.Bit.of(Flag, ["choice", "int"]),
   at: 3n,
   attributes: 1n,
-  attrs: Bits.of(AttributeSlot, ["59"]),
+  attrs: g.Bit.of(AttributeSlot, ["59"]),
   barredChildren: 0n,
   chars: "",
   charsAfter: "",
@@ -1181,7 +1184,7 @@ export const choiceNode: EvaluatedRow<typeof Qti.relations.Node> = {
   openAttributes: 0n,
   package: "p",
   parent: 32n,
-  parentAncestry: Bits.of(Flag, ["int"]),
+  parentAncestry: g.Bit.of(Flag, ["int"]),
   parentGovernor: "qti-choice-interaction",
   parentKind: "qti-choice-interaction",
   parentNearest: 0n,
@@ -1202,7 +1205,7 @@ export const choiceNode: EvaluatedRow<typeof Qti.relations.Node> = {
  * selection builds it from this one, with the fields it varies in place, so grizzle's evaluator
  * reads a whole row inside its domains.
  */
-export const manifestAttribute: EvaluatedRow<typeof Qti.relations.Attribute> = {
+export const manifestAttribute: gCompile.EvaluatedRow<typeof Qti.relations.Attribute> = {
   governor: "cp:manifest",
   idrefText: "",
   idrefs: 0n,
@@ -1213,6 +1216,6 @@ export const manifestAttribute: EvaluatedRow<typeof Qti.relations.Attribute> = {
   parent: 0n,
   path: "imsmanifest.xml",
   prefix: "",
-  slot: Bits.of(AttributeSlot, ["4"]),
+  slot: g.Bit.of(AttributeSlot, ["4"]),
   start: 3n,
 };
