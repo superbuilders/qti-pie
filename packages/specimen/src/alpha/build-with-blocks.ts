@@ -83,6 +83,7 @@ import {
   releaseInto,
   screenOf,
   settledFor,
+  settledForPress,
 } from "#specimen/alpha/delivered.ts";
 import type {
   Drop,
@@ -1125,17 +1126,23 @@ const openOn = (
     }
 
     const press = (target: Target) =>
-      pressInto(
-        frame,
-        attempt,
-        `pressed the mouse on ${nameOf(target.meant)}`,
-        target,
-        (aim) =>
-          attempt("pressed", async () => {
-            await page.mouse.move(aim.x, aim.y);
-            await page.mouse.down();
-          }),
-        (aim) => attempt("probed after the press", () => page.mouse.move(probedAt(aim).x, aim.y)),
+      Effect.flatMap(
+        settledForPress(frame, attempt, `pressed the mouse on ${nameOf(target.meant)}`),
+        (placed) =>
+          pressInto(
+            frame,
+            attempt,
+            `pressed the mouse on ${nameOf(target.meant)}`,
+            placed,
+            target,
+            (aim) =>
+              attempt("pressed", async () => {
+                await page.mouse.move(aim.x, aim.y);
+                await page.mouse.down();
+              }),
+            (aim) =>
+              attempt("probed after the press", () => page.mouse.move(probedAt(aim).x, aim.y)),
+          ),
       );
     const lift = (pressed: Pressed) =>
       liftInto(
@@ -1200,25 +1207,30 @@ const openOn = (
         ),
       );
     const fingerDown = (target: Target) =>
-      pressInto(
-        frame,
-        attempt,
-        `put a finger down on ${nameOf(target.meant)}`,
-        target,
-        (aim) =>
-          attempt("sent touchStart", () =>
-            touchscreen.send("Input.dispatchTouchEvent", {
-              touchPoints: [aim],
-              type: "touchStart",
-            }),
-          ).pipe(Effect.asVoid),
-        (aim) =>
-          attempt("probed after touchStart", () =>
-            touchscreen.send("Input.dispatchTouchEvent", {
-              touchPoints: [probedAt(aim)],
-              type: "touchMove",
-            }),
-          ).pipe(Effect.asVoid),
+      Effect.flatMap(
+        settledForPress(frame, attempt, `put a finger down on ${nameOf(target.meant)}`),
+        (placed) =>
+          pressInto(
+            frame,
+            attempt,
+            `put a finger down on ${nameOf(target.meant)}`,
+            placed,
+            target,
+            (aim) =>
+              attempt("sent touchStart", () =>
+                touchscreen.send("Input.dispatchTouchEvent", {
+                  touchPoints: [aim],
+                  type: "touchStart",
+                }),
+              ).pipe(Effect.asVoid),
+            (aim) =>
+              attempt("probed after touchStart", () =>
+                touchscreen.send("Input.dispatchTouchEvent", {
+                  touchPoints: [probedAt(aim)],
+                  type: "touchMove",
+                }),
+              ).pipe(Effect.asVoid),
+          ),
       );
     const fingerAlong = (target: Target, to: Point, drop: Drop) =>
       Effect.gen(function* alongTheScreen() {

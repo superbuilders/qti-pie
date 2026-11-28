@@ -76,6 +76,7 @@ import {
   probedAt,
   releaseInto,
   releasedAt,
+  settledForPress,
 } from "#specimen/alpha/delivered.ts";
 import type {
   Drop,
@@ -998,17 +999,22 @@ interface Hand {
  */
 const mouseHand = (page: Page): Hand => ({
   down: (target) =>
-    pressInto(
-      page.mainFrame(),
-      attempt,
-      `pressed the mouse on ${nameOf(target.meant)}`,
-      target,
-      (aim) =>
-        attempt("pressed the mouse", async () => {
-          await page.mouse.move(aim.x, aim.y);
-          await page.mouse.down();
-        }),
-      (aim) => attempt("probed after the press", () => page.mouse.move(probedAt(aim).x, aim.y)),
+    Effect.flatMap(
+      settledForPress(page.mainFrame(), attempt, `pressed the mouse on ${nameOf(target.meant)}`),
+      (placed) =>
+        pressInto(
+          page.mainFrame(),
+          attempt,
+          `pressed the mouse on ${nameOf(target.meant)}`,
+          placed,
+          target,
+          (aim) =>
+            attempt("pressed the mouse", async () => {
+              await page.mouse.move(aim.x, aim.y);
+              await page.mouse.down();
+            }),
+          (aim) => attempt("probed after the press", () => page.mouse.move(probedAt(aim).x, aim.y)),
+        ),
     ),
   drop: (drop) =>
     releaseInto(
@@ -1059,22 +1065,34 @@ const fingerHand = (page: Page): Effect.Effect<Hand, CounterTrayFailure, Scope.S
     ),
     (session): Hand => ({
       down: (target) =>
-        pressInto(
-          page.mainFrame(),
-          attempt,
-          `put a finger down on ${nameOf(target.meant)}`,
-          target,
-          (aim) =>
-            attempt("put a finger down", () =>
-              session.send("Input.dispatchTouchEvent", { touchPoints: [aim], type: "touchStart" }),
-            ).pipe(Effect.asVoid),
-          (aim) =>
-            attempt("probed after the finger went down", () =>
-              session.send("Input.dispatchTouchEvent", {
-                touchPoints: [probedAt(aim)],
-                type: "touchMove",
-              }),
-            ).pipe(Effect.asVoid),
+        Effect.flatMap(
+          settledForPress(
+            page.mainFrame(),
+            attempt,
+            `put a finger down on ${nameOf(target.meant)}`,
+          ),
+          (placed) =>
+            pressInto(
+              page.mainFrame(),
+              attempt,
+              `put a finger down on ${nameOf(target.meant)}`,
+              placed,
+              target,
+              (aim) =>
+                attempt("put a finger down", () =>
+                  session.send("Input.dispatchTouchEvent", {
+                    touchPoints: [aim],
+                    type: "touchStart",
+                  }),
+                ).pipe(Effect.asVoid),
+              (aim) =>
+                attempt("probed after the finger went down", () =>
+                  session.send("Input.dispatchTouchEvent", {
+                    touchPoints: [probedAt(aim)],
+                    type: "touchMove",
+                  }),
+                ).pipe(Effect.asVoid),
+            ),
         ),
       drop: (drop) =>
         releaseInto(
@@ -1719,6 +1737,11 @@ const cdpMouse = (
         page.mainFrame(),
         attempt,
         `pressed the mouse on ${nameOf(target.meant)}`,
+        yield* settledForPress(
+          page.mainFrame(),
+          attempt,
+          `pressed the mouse on ${nameOf(target.meant)}`,
+        ),
         target,
         (point) => Effect.andThen(mouse("mouseMoved", point, 0), mouse("mousePressed", point, 1)),
       );
@@ -2061,6 +2084,11 @@ const startIn = (
             page.mainFrame(),
             attempt,
             `pressed the mouse on ${nameOf(target.meant)}`,
+            yield* settledForPress(
+              page.mainFrame(),
+              attempt,
+              `pressed the mouse on ${nameOf(target.meant)}`,
+            ),
             target,
             (aim) =>
               attempt("pressed the mouse", async () => {
@@ -2118,13 +2146,22 @@ const startIn = (
               target: Target,
             ) =>
               Effect.map(
-                pressInto(
-                  page.mainFrame(),
-                  attempt,
-                  `put finger ${String(id)} down on ${nameOf(target.meant)}`,
-                  target,
-                  (aim) => touch("touchStart", [...lying, { id, x: aim.x, y: aim.y }]),
-                  (aim) => touch("touchMove", [...lying, { id, ...probedAt(aim) }]),
+                Effect.flatMap(
+                  settledForPress(
+                    page.mainFrame(),
+                    attempt,
+                    `put finger ${String(id)} down on ${nameOf(target.meant)}`,
+                  ),
+                  (placed) =>
+                    pressInto(
+                      page.mainFrame(),
+                      attempt,
+                      `put finger ${String(id)} down on ${nameOf(target.meant)}`,
+                      placed,
+                      target,
+                      (aim) => touch("touchStart", [...lying, { id, x: aim.x, y: aim.y }]),
+                      (aim) => touch("touchMove", [...lying, { id, ...probedAt(aim) }]),
+                    ),
                 ),
                 ({ aim }) => ({ id, x: aim.x, y: aim.y }),
               );

@@ -60,6 +60,7 @@ import {
   probedAt,
   settledFor,
   settledRead,
+  settledForPress,
 } from "#specimen/alpha/delivered.ts";
 import type { KeyNotDelivered, TapNotDelivered, Target } from "#specimen/alpha/delivered.ts";
 
@@ -1027,6 +1028,7 @@ const swiped = (
         frame,
         attempt,
         `put a finger down on ${nameOf(from.meant)}`,
+        yield* settledForPress(frame, attempt, `put a finger down on ${nameOf(from.meant)}`),
         from,
         (point) =>
           attempt("put a finger down", () =>
@@ -1151,6 +1153,7 @@ export const shadePage: Effect.Effect<ShadePage, ShadePartsFailure, Scope.Scope>
             frame,
             attempt,
             step,
+            yield* settledForPress(frame, attempt, step),
             target,
             (aim) => attempt(step, () => page.mouse.click(aim.x, aim.y)),
             (aim) => attempt(`probe after ${step}`, () => page.mouse.move(probedAt(aim).x, aim.y)),

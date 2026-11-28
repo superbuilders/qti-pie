@@ -82,7 +82,7 @@
  * @see https://dom.spec.whatwg.org/#dom-event-composedpath
  */
 import { randomUUID } from "node:crypto";
-import { Data, Effect } from "effect";
+import { Brand, Data, Effect } from "effect";
 import type { Frame } from "playwright-core";
 
 /**
@@ -300,6 +300,18 @@ interface Placed {
 }
 
 /**
+ * Where a PCI's document stands once its layout has settled, as {@link settledFor} alone gives it:
+ * the one value a press is aimed from ({@link pressInto}, {@link pressHeldInto}), so a press aimed
+ * from a place read without a settle does not compile. Minted here alone.
+ */
+export type Settled = Brand.Branded<Placed, "Settled">;
+
+/**
+ * The mint of {@link Settled}, which only {@link settledFor} calls.
+ */
+const settledPlace = Brand.nominal<Settled>();
+
+/**
  * What an input under way is meant for, as a PCI's document keeps it: the very element its hit
  * test found, or the parts an input beside them must miss.
  */
@@ -326,7 +338,20 @@ const releaseSlot: Slot = "release";
 /**
  * The trusted events the harness counts in a PCI's document.
  */
-type Counted = "focusin" | "keydown" | "keyup" | "pointerdown" | "pointermove" | "pointerup";
+type Counted =
+  | "focusin"
+  | "keydown"
+  | "keyup"
+  | "pointercancel"
+  | "pointerdown"
+  | "pointermove"
+  | "pointerup";
+
+/**
+ * The trusted pointer events a wait in a PCI's document can end on: a move, a release, or the
+ * browser's cancel of a pointer it took a gesture for.
+ */
+type Ending = "pointercancel" | "pointermove" | "pointerup";
 
 /**
  * Where, in a document's own coordinates, it heard a pointer event, and whether over what the
@@ -346,6 +371,10 @@ interface HeardAt {
  */
 interface Heard {
   readonly counts: Readonly<Record<Counted, number>>;
+  /**
+   * Where the document heard the last trusted `pointermove`, in its own coordinates.
+   */
+  readonly moved: Point;
   readonly onMeant: boolean;
   readonly release: HeardAt;
   readonly size: Size;
@@ -381,10 +410,7 @@ interface Kept {
    * `pointerup`s or both, than a count: at once where it has, else as each such event is heard, by
    * the listeners the harness installed first.
    */
-  readonly heardPast: (
-    kinds: readonly ("pointermove" | "pointerup")[],
-    count: number,
-  ) => Promise<void>;
+  readonly heardPast: (kinds: readonly Ending[], count: number) => Promise<void>;
   readonly viewport: () => Size;
 }
 
@@ -396,6 +422,7 @@ declare global {
      */
     harnessHeard?: {
       counts: Record<Counted, number>;
+      moved: { x: number; y: number };
       onMeant: boolean;
       release: { onMeant: boolean; x: number; y: number };
       x: number;
@@ -516,6 +543,7 @@ export const listening = (): void => {
   };
   const viewport = (): Size => ({ height: Number(heightOf()), width: Number(widthOf()) });
   const waiting = new Set<() => void>();
+
   const kept: Kept = Object.freeze({
     decoded: async (pictures: readonly HTMLImageElement[]) => {
       const unloaded = pictures.filter((image) => !ends(image)).map(nameOfPicture);
@@ -537,7 +565,7 @@ export const listening = (): void => {
       await nextFrame();
       await nextFrame();
     },
-    heardPast: async (kinds: readonly ("pointermove" | "pointerup")[], count: number) => {
+    heardPast: async (kinds: readonly Ending[], count: number) => {
       const past = (): boolean => {
         let total = 0;
 
@@ -576,7 +604,16 @@ export const listening = (): void => {
     viewport,
   });
   const heard: NonNullable<Window["harnessHeard"]> = {
-    counts: { focusin: 0, keydown: 0, keyup: 0, pointerdown: 0, pointermove: 0, pointerup: 0 },
+    counts: {
+      focusin: 0,
+      keydown: 0,
+      keyup: 0,
+      pointercancel: 0,
+      pointerdown: 0,
+      pointermove: 0,
+      pointerup: 0,
+    },
+    moved: { x: Number.NaN, y: Number.NaN },
     onMeant: false,
     release: { onMeant: false, x: Number.NaN, y: Number.NaN },
     x: Number.NaN,
@@ -654,6 +691,22 @@ export const listening = (): void => {
       }
 
       heard.counts.pointermove += 1;
+      heard.moved = { x: event.clientX, y: event.clientY };
+
+      for (const heardOne of waiting) {
+        heardOne();
+      }
+    },
+    { capture: true },
+  );
+  window.addEventListener(
+    "pointercancel",
+    (event) => {
+      if (!event.isTrusted) {
+        return;
+      }
+
+      heard.counts.pointercancel += 1;
 
       for (const heardOne of waiting) {
         heardOne();
@@ -735,9 +788,17 @@ const heardSoFar = async (): Promise<Heard | null> => {
 
   await kept.frames();
 
-  const { counts, onMeant, release, x, y } = window.harnessHeard;
+  const { counts, moved, onMeant, release, x, y } = window.harnessHeard;
 
-  return { counts: { ...counts }, onMeant, release: { ...release }, size: kept.viewport(), x, y };
+  return {
+    counts: { ...counts },
+    moved: { ...moved },
+    onMeant,
+    release: { ...release },
+    size: kept.viewport(),
+    x,
+    y,
+  };
 };
 
 /**
@@ -753,9 +814,17 @@ const heardNow = (): Heard | null => {
     return null;
   }
 
-  const { counts, onMeant, release, x, y } = window.harnessHeard;
+  const { counts, moved, onMeant, release, x, y } = window.harnessHeard;
 
-  return { counts: { ...counts }, onMeant, release: { ...release }, size: kept.viewport(), x, y };
+  return {
+    counts: { ...counts },
+    moved: { ...moved },
+    onMeant,
+    release: { ...release },
+    size: kept.viewport(),
+    x,
+    y,
+  };
 };
 
 /**
@@ -770,7 +839,7 @@ const heardNow = (): Heard | null => {
  */
 const receiptHeard = async (receipt: {
   readonly count: number;
-  readonly kinds: readonly ("pointermove" | "pointerup")[];
+  readonly kinds: readonly Ending[];
 }): Promise<boolean> => {
   const kept = window.harnessKept;
 
@@ -1434,17 +1503,17 @@ export const settledFor = <F, L>(
   attempt: Attempt<F>,
   step: string,
   lost: (why: string) => L,
-): Effect.Effect<Placed, F | L> =>
+): Effect.Effect<Settled, F | L> =>
   Effect.gen(function* settled() {
     const placed = yield* standing(frame, attempt, step, lost);
 
     if (frame.parentFrame() === null) {
-      return placed;
+      return settledPlace(placed);
     }
 
     yield* layoutSettled(frame, attempt, step, lost);
 
-    return yield* standing(frame, attempt, step, lost);
+    return settledPlace(yield* standing(frame, attempt, step, lost));
   });
 
 /**
@@ -1472,6 +1541,36 @@ export const settledRead = <F, L, R>(
     settledFor(frame, attempt, step, lost),
     attempt(step, () => frame.evaluate(reader)),
   );
+
+/**
+ * What a state read gives: a PCI's state as its document holds it, booleans, text and counts, and
+ * never a length, a box or a point of its layout, which only {@link settledRead} reads. The type
+ * holds a reader to serializable values; that they are state, not geometry, is the reader's
+ * contract with {@link stateRead}, whose name every caller states.
+ */
+export type State = boolean | number | object | string | null;
+
+/**
+ * Read what a PCI's document holds, by a reader run in it, at once and with no settle: its state
+ * alone (an element's press, whether it takes input, how many of something it holds), never a box,
+ * a size or a position, which only {@link settledRead} reads. It reads the document as it stands
+ * when the question reaches it, ordered after nothing the document's own scripts have still to do
+ * (an animation frame, a timer, a promise); a caller that must see the work an input left pending
+ * reads it after a settle ({@link settledFor}), whose mark follows two of the document's frames and
+ * a timer of its own.
+ *
+ * @param frame The document's frame.
+ * @param attempt The harness's run of a promise.
+ * @param step The read, for a failure.
+ * @param reader The reader, a function of no arguments that Playwright serializes.
+ * @returns What the reader gave.
+ */
+export const stateRead = <F, R extends State>(
+  frame: Frame,
+  attempt: Attempt<F>,
+  step: string,
+  reader: () => R,
+): Effect.Effect<R, F> => attempt(step, () => frame.evaluate(reader));
 
 /**
  * Give where a point of a PCI's document is in the page, for a move of a gesture already pressed:
@@ -1558,6 +1657,22 @@ const unlistened =
   "the PCI's document has none of the harness's listeners: its page did not install `listening` before the document's own scripts";
 
 /**
+ * Settle a PCI's frame for a press ({@link settledFor}), a settle that fails as the press not
+ * delivered: the value every press is aimed from.
+ *
+ * @param frame The PCI's document's frame.
+ * @param attempt The harness's own run of a promise of Chrome's, which fails as the harness does.
+ * @param step The press, for a failure.
+ * @returns Where the document stands, settled.
+ */
+export const settledForPress = <F>(
+  frame: Frame,
+  attempt: Attempt<F>,
+  step: string,
+): Effect.Effect<Settled, F | TapNotDelivered> =>
+  settledFor(frame, attempt, step, (why) => new TapNotDelivered({ step, why }));
+
+/**
  * A press sent into a PCI's document whose receipt is still to be heard: where it was aimed and
  * what it was meant for, what the document had heard before it, and the size its frame draws.
  */
@@ -1569,15 +1684,17 @@ interface Sent {
 }
 
 /**
- * Aim a press into a PCI's document at what it is meant for and send it: the frame a child of the
- * page, drawn where the page's hit test finds it, its layout settled to what it asked for
- * ({@link settledFor}); the meant element's box read with the document's own hit test there, which
- * must find that element, and the point inside the content the frame draws; the page's own hit test
- * at the aim finding the frame, the settle's own frames having come; then the press.
+ * Aim a press into a PCI's document at what it is meant for and send it: from where the frame
+ * stands once its layout has settled to what it asked for, the {@link Settled} value its caller has
+ * just taken ({@link settledForPress}); the meant element's box read with the document's own hit
+ * test there, which must find that element, and the point inside the content the frame draws; the
+ * page's own hit test at the aim finding the frame, the settle's own frames having come; then the
+ * press.
  *
  * @param frame The PCI's document's frame.
  * @param attempt The harness's own run of a promise of Chrome's, which fails as the harness does.
  * @param step The press, for a failure.
+ * @param placed Where the document stands, settled.
  * @param target What the press is meant for, and where.
  * @param press The press at a point of the page.
  * @returns Where the press was aimed, on the page and in the document, and what it was sent after.
@@ -1586,12 +1703,12 @@ const pressSent = <F>(
   frame: Frame,
   attempt: Attempt<F>,
   step: string,
+  placed: Settled,
   target: Target,
   press: (aim: Point) => Effect.Effect<void, F>,
 ): Effect.Effect<Pressed & Sent, F | TapNotDelivered> =>
   Effect.gen(function* aimed() {
     const lost = (why: string) => new TapNotDelivered({ step, why });
-    const placed = yield* settledFor(frame, attempt, step, lost);
     const { meant } = target;
     const found = yield* attempt(`hit-test the PCI's document for ${step}`, () =>
       frame.evaluate(meantAt, { slot: pressSlot, target }),
@@ -1649,7 +1766,7 @@ const receivedAfter = <F, E>(
   attempt: Attempt<F>,
   sent: Sent,
   next: Effect.Effect<void, E>,
-  kinds: readonly ("pointermove" | "pointerup")[],
+  kinds: readonly Ending[],
   receipt: string,
 ): Effect.Effect<void, E | F | TapNotDelivered> =>
   Effect.gen(function* received() {
@@ -1694,6 +1811,7 @@ const receivedAfter = <F, E>(
  *   where it stands at the top of its tab.
  * @param attempt The harness's own run of a promise of Chrome's, which fails as the harness does.
  * @param step The press, for a failure.
+ * @param placed Where the document stands, settled ({@link settledForPress}), just taken.
  * @param target What the press is meant for, and where: an element ({@link meantFor}) and a point
  *   inside its box ({@link Anchor}), or the page beside the PCI's parts ({@link besideParts}) at a
  *   point of the document's own.
@@ -1708,12 +1826,13 @@ export const pressInto = <F>(
   frame: Frame,
   attempt: Attempt<F>,
   step: string,
+  placed: Settled,
   target: Target,
   press: (aim: Point) => Effect.Effect<void, F>,
   probe: (aim: Point) => Effect.Effect<void, F>,
 ): Effect.Effect<Pressed, F | TapNotDelivered> =>
   Effect.gen(function* delivered() {
-    const sent = yield* pressSent(frame, attempt, step, target, press);
+    const sent = yield* pressSent(frame, attempt, step, placed, target, press);
 
     yield* receivedAfter(
       frame,
@@ -1757,6 +1876,7 @@ export interface Held<F> extends Pressed {
  * @param frame The PCI's document's frame.
  * @param attempt The harness's own run of a promise of Chrome's, which fails as the harness does.
  * @param step The press, for a failure.
+ * @param placed Where the document stands, settled ({@link settledForPress}), just taken.
  * @param target What the press is meant for, and where.
  * @param press The press at a point of the page.
  * @returns Where the press landed, and its receipt to hear with the gesture's next input.
@@ -1765,10 +1885,11 @@ export const pressHeldInto = <F>(
   frame: Frame,
   attempt: Attempt<F>,
   step: string,
+  placed: Settled,
   target: Target,
   press: (aim: Point) => Effect.Effect<void, F>,
 ): Effect.Effect<Held<F>, F | TapNotDelivered> =>
-  Effect.map(pressSent(frame, attempt, step, target, press), (sent) => ({
+  Effect.map(pressSent(frame, attempt, step, placed, target, press), (sent) => ({
     aim: sent.aim,
     at: sent.at,
     heardWith: <E>(next: Following<E>) =>
@@ -1781,6 +1902,96 @@ export const pressHeldInto = <F>(
         `the gesture's ${next.kind} after the press`,
       ),
   }));
+
+/**
+ * The trusted events a stroke's end is heard as: its release, or the browser's cancel of its
+ * pointer.
+ */
+const strokeEnds: readonly Ending[] = ["pointercancel", "pointerup"];
+
+/**
+ * What a stroke the harness sent into a PCI's document came to, as the document heard it: how many
+ * of its pointers the browser cancelled, taking the gesture for its own, none where the stroke
+ * ended in its own release.
+ */
+export interface Stroked {
+  readonly cancelled: number;
+}
+
+/**
+ * Send a stroke of a pointer already pressed into a PCI's document, its moves and its release
+ * sent one after another without waiting on each, and succeed once the document reports the
+ * stroke's end: one trusted `pointerup` or `pointercancel` more than before, an event of the
+ * document's own, never a count of frames. The browser coalesces the moves that come within one of
+ * its frames into one event, so the document is never asked for one `pointermove` a move; where
+ * the stroke ended in its release it is asked for its last move heard where the stroke's last move
+ * went, the position a coalesced move carries, so a stroke the browser cut short fails by name.
+ *
+ * @param frame The PCI's document's frame.
+ * @param attempt The harness's own run of a promise of Chrome's, which fails as the harness does.
+ * @param step The stroke, for a failure.
+ * @param to Where the stroke's last move goes, in the document's own coordinates.
+ * @param stroke The moves and the release, sent in order.
+ * @returns How many of the stroke's pointers the browser cancelled.
+ */
+export const strokeInto = <F>(
+  frame: Frame,
+  attempt: Attempt<F>,
+  step: string,
+  to: Point,
+  stroke: Effect.Effect<void, F>,
+): Effect.Effect<Stroked, F | TapNotDelivered> =>
+  Effect.gen(function* stroked() {
+    const lost = (why: string) => new TapNotDelivered({ step, why });
+    const before = yield* attempt(`read what the PCI heard before ${step}`, () =>
+      frame.evaluate(heardNow),
+    );
+
+    if (before === null) {
+      return yield* Effect.fail(lost(unlistened));
+    }
+
+    yield* stroke;
+
+    const gone = <A>(read: Effect.Effect<A, F>): Effect.Effect<A, F | TapNotDelivered> =>
+      Effect.catchCause(read, (cause): Effect.Effect<never, F | TapNotDelivered> =>
+        frame.isDetached()
+          ? Effect.fail(
+              lost(
+                "the PCI's frame went with its page during the stroke: the browser took the gesture for its own",
+              ),
+            )
+          : Effect.failCause(cause),
+      );
+    const ended = yield* gone(
+      attempt(`wait for the PCI to hear the end of ${step}`, () =>
+        frame.evaluate(receiptHeard, {
+          count: before.counts.pointerup + before.counts.pointercancel,
+          kinds: strokeEnds,
+        }),
+      ),
+    );
+    const after = yield* gone(
+      attempt(`read what the PCI heard after ${step}`, () => frame.evaluate(heardNow)),
+    );
+
+    if (!ended || after === null) {
+      return yield* Effect.fail(lost(unlistened));
+    }
+
+    const cancelled = after.counts.pointercancel - before.counts.pointercancel;
+
+    yield* cancelled === 0 &&
+    (Math.abs(after.moved.x - to.x) >= 1 || Math.abs(after.moved.y - to.y) >= 1)
+      ? Effect.fail(
+          lost(
+            `the PCI's document heard the stroke's last move at ${String(after.moved.x)},${String(after.moved.y)}, not at ${String(to.x)},${String(to.y)}, where it went`,
+          ),
+        )
+      : Effect.void;
+
+    return { cancelled };
+  });
 
 /**
  * Tell why a release meant at a point of a PCI's document was not delivered there: the document

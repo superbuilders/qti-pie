@@ -83,6 +83,7 @@
  *
  * @module
  */
+import { isDeepStrictEqual } from "node:util";
 import { assert, layer } from "@effect/vitest";
 import { word } from "@bjornpagen/testing/dictionary";
 import { exhaust } from "@bjornpagen/testing/explore";
@@ -1332,32 +1333,85 @@ const responseOfRings = (ringed: ReadonlySet<number>) =>
   ringed.size === 0 ? responseOf() : responseOf(ringed.size);
 
 /**
- * A case of MO11's box: an item, the object a finger starts on, by place, and how far it swipes
- * sideways, four pictures' sides to the right or to the left.
+ * A case of MO11's box: an item, every object of which a finger swipes from in turn, and how far
+ * it swipes sideways, four pictures' sides to the right or to the left.
  */
-interface Swipe {
+interface Swipes {
   readonly by: number;
   readonly golden: Golden;
-  readonly place: number;
 }
 
 /**
- * Draw a case of MO11's box: one of the seven items, any of its objects, and either way.
+ * Draw a case of MO11's box: one of the seven items, and either way.
  */
-const swipes: Gen<Swipe> = (source) => {
-  const golden = source.draw(element(goldens));
-
-  return {
-    by: (source.draw(boolean) ? -4 : 4) * form.side,
-    golden,
-    place: source.draw(int(0, golden.count - 1)),
-  };
-};
+const swipes: Gen<Swipes> = (source) => ({
+  by: (source.draw(boolean) ? -4 : 4) * form.side,
+  golden: source.draw(element(goldens)),
+});
 
 /**
- * How many cases {@link swipes} draws: each of the seven items' 62 objects, either way.
+ * How many cases {@link swipes} draws: each of the seven items, either way.
  */
-const SWIPES = 2 * (11 + 9 + 8 + 8 + 7 + 10 + 9);
+const SWIPED = 2 * 7;
+
+/**
+ * How many swipes MO11's cases make between them: from each of the seven items' 62 objects,
+ * either way.
+ */
+const SWIPES = 124;
+
+/**
+ * What of a frame a swipe could leave behind: what its document holds (`held`: each object's
+ * press, whether it takes a tap and its rings, the focus and the selection), and every change the
+ * frame relayed but the empty response, which the frame may relay after any input (MO11). It reads
+ * at once, so every caller reads it after a settled read of the frame (`drawn`), whose settle comes
+ * after two of the frame's own frames and a timer of its own, and after every change it relayed
+ * before its mark.
+ *
+ * @param page The page.
+ * @returns The state, as values to compare.
+ */
+const frameStateOf = Effect.fnUntraced(function* frameStateOf(page: RingPage) {
+  const held = yield* Effect.orDie(page.held);
+  const messages = yield* Effect.orDie(page.messages);
+
+  return {
+    changes: messages.flatMap((message) =>
+      message.kind === "changed" && !isDeepStrictEqual(message.value, responseOf())
+        ? [message.value]
+        : [],
+    ),
+    held,
+  };
+});
+
+/**
+ * What of a frame a swipe could leave behind, as {@link frameStateOf} reads it.
+ */
+type FrameState = Effect.Success<ReturnType<typeof frameStateOf>>;
+
+/**
+ * Hold a frame, after a swipe and the settled read that follows it, to the state it started in
+ * ({@link frameStateOf}), before the next swipe is made on it or the frame completes. A swipe that
+ * rings nothing changes nothing, so a frame the PCI kept right is back at once; a frame left
+ * changed fails here, by name, at the swipe that left it.
+ *
+ * @param page The page.
+ * @param first The state the frame started in.
+ * @param after The swipe it comes after, for a failure.
+ * @returns Once the frame is back.
+ */
+const backToFirst = Effect.fnUntraced(function* backToFirst(
+  page: RingPage,
+  first: FrameState,
+  after: string,
+) {
+  assert.deepStrictEqual(
+    yield* frameStateOf(page),
+    first,
+    `after ${after}, the frame comes back to the state it started in`,
+  );
+});
 
 /**
  * How long one case of a box may run before it is stopped and reported: a hang guard, never a
@@ -1873,38 +1927,50 @@ layer(RingLayer)("the mark-objects PCI", (it) => {
       }),
   );
   it.effect(
-    `MO11: a swipe from any object of every item, either way, rings nothing and takes the page nowhere: the set and every object take every touch: ${String(SWIPES)} swipes`,
+    `MO11: a swipe from any object of every item, either way, rings nothing and takes the page nowhere: the set and every object take every touch: ${String(SWIPES)} swipes, in ${String(SWIPED)} frames`,
     (ctx) =>
       Effect.gen(function* swiping() {
         const page = yield* Ring;
 
-        yield* boxHolds(swipes, SWIPES);
+        yield* boxHolds(swipes, SWIPED);
 
-        return yield* searched(
+        const made = { swipes: 0 };
+        const verdict = yield* searched(
           ctx,
           exhaust(
             {
-              box: "each object of the seven items, by place, swiped four pictures' sides to the right and to the left",
+              box: "each of the seven items, every object of it by place swiped in turn four pictures' sides to the right, or to the left, on one frame",
               caseHang,
               coverage: noCoverage,
               generator: swipes,
-              literal: ({ by, golden, place }) =>
-                `${golden.id} object ${String(place)} swiped by ${String(by)}`,
+              literal: ({ by, golden }) => `${golden.id}, every object swiped by ${String(by)}`,
               oracle: {
                 kind: "specification",
                 name: "MO11 as the suite transcribes the form: the set and every object take every touch that starts on them (computed touch-action none), so a sideways swipe from an object rings nothing, relays no response but the empty one, has none of the frame's pointers cancelled by the browser, and leaves the host page's address and history as they were",
               },
               suite: "alpha/mark-objects-swipes",
             },
-            ({ by, golden, place }) =>
-              Effect.gen(function* swiped() {
+            ({ by, golden }) =>
+              Effect.gen(function* swipedAll() {
                 const item = yield* Effect.orDie(markItem(golden.id));
-                const named = `in ${golden.id}, a swipe from object ${String(place)} by ${String(by)}`;
 
                 yield* started(page, item, {});
 
                 const before = yield* Effect.orDie(page.drawn);
+                const first = yield* frameStateOf(page);
 
+                assert.strictEqual(
+                  before.objects.length,
+                  golden.count,
+                  `${golden.id}: a swipe from each of its objects`,
+                );
+                assert.strictEqual(
+                  yield* Effect.orDie(page.touchPoints),
+                  0,
+                  `${golden.id}: the page starts the frame with touch off, every touch session before it closed`,
+                );
+
+                let swiped = 0;
                 assert.strictEqual(
                   before.setTouchAction,
                   "none",
@@ -1918,32 +1984,67 @@ layer(RingLayer)("the mark-objects PCI", (it) => {
                   );
                 }
 
-                const where = yield* Effect.orDie(page.swipe(place, by));
+                yield* Effect.scoped(
+                  Effect.gen(function* touching() {
+                    const session = yield* Effect.orDie(page.touchSession);
 
-                assert.strictEqual(where.cancelled, 0, `${named}: the browser takes no part of it`);
-                assert.deepStrictEqual(
-                  where.after,
-                  where.before,
-                  `${named}: the page stays where it was`,
+                    for (const place of before.objects.keys()) {
+                      const named = `in ${golden.id}, a swipe from object ${String(place)} by ${String(by)}`;
+                      const where = yield* Effect.orDie(page.swipe(session, place, by));
+
+                      assert.strictEqual(
+                        where.cancelled,
+                        0,
+                        `${named}: the browser takes no part of it`,
+                      );
+                      assert.deepStrictEqual(
+                        where.after,
+                        where.before,
+                        `${named}: the page stays where it was`,
+                      );
+                      holdsRings(
+                        { ...golden, id: `${named}:` },
+                        yield* Effect.orDie(page.drawn),
+                        new Set(),
+                      );
+                      for (const change of (yield* Effect.orDie(page.messages)).filter(
+                        (message) => message.kind === "changed",
+                      )) {
+                        assert.deepStrictEqual(
+                          change.value,
+                          responseOf(),
+                          `${named} changes no response: the frame relays the PCI's response after any input it sees when it differs from the last it relayed, the first time included, so a swipe may relay the empty response, never another`,
+                        );
+                      }
+                      yield* backToFirst(page, first, named);
+                      swiped += 1;
+                    }
+                  }),
                 );
-                holdsRings(golden, yield* Effect.orDie(page.drawn), new Set());
-                for (const change of (yield* Effect.orDie(page.messages)).filter(
-                  (message) => message.kind === "changed",
-                )) {
-                  assert.deepStrictEqual(
-                    change.value,
-                    responseOf(),
-                    `${named} changes no response: the frame relays the PCI's response after any input it sees when it differs from the last it relayed, the first time included, so a swipe may relay the empty response, never another`,
-                  );
-                }
+
+                assert.strictEqual(
+                  swiped,
+                  golden.count,
+                  `in ${golden.id}, one swipe by ${String(by)} from each of its ${String(golden.count)} objects`,
+                );
+                made.swipes += swiped;
+
+                const { changed, response } = yield* finished(page);
+                const all = `in ${golden.id}, ${String(golden.count)} swipes by ${String(by)}`;
+
+                assert.deepStrictEqual(response, responseOf(), `${all}: nothing is ringed`);
                 assert.deepStrictEqual(
-                  (yield* finished(page)).response,
+                  changed ?? responseOf(),
                   responseOf(),
-                  `${named}: nothing is ringed`,
+                  `${all}: the last change relayed is none or the empty response`,
                 );
               }),
           ),
         );
+
+        assert.strictEqual(made.swipes, SWIPES, "the cases made 124 swipes between them");
+
+        return verdict;
       }),
   );
 
