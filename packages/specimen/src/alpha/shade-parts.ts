@@ -179,7 +179,7 @@ export const shadeItem = Effect.fn("shadeItem")(function* shadeItem(name: string
   const markup = pci?.querySelector("qti-interaction-markup");
   const modules = pci?.querySelector("qti-interaction-modules");
 
-  if (pci === null || pci === undefined || markup === null || markup === undefined) {
+  if (pci === null || markup === null || markup === undefined) {
     return yield* new ShadePartsFailure({
       cause: "no qti-portable-custom-interaction with a qti-interaction-markup",
       step: `read ${itemPath}`,
@@ -658,8 +658,8 @@ const readDrawn = (): Drawn => {
     const bounds = new Float64Array(count + 1);
     let k = 0;
 
-    bounds[0] = -Infinity;
-    bounds[1] = Infinity;
+    bounds[0] = Number.NEGATIVE_INFINITY;
+    bounds[1] = Number.POSITIVE_INFINITY;
 
     for (let q = 1; q < count; q += 1) {
       const at = (cells[q] ?? 0) + q * q;
@@ -685,13 +685,13 @@ const readDrawn = (): Drawn => {
         bounds[k] = crossing;
       }
 
-      bounds[k + 1] = Infinity;
+      bounds[k + 1] = Number.POSITIVE_INFINITY;
     }
 
     k = 0;
 
     for (let q = 0; q < count; q += 1) {
-      while ((bounds[k + 1] ?? Infinity) < q) {
+      while ((bounds[k + 1] ?? Number.POSITIVE_INFINITY) < q) {
         k += 1;
       }
 

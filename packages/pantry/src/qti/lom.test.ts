@@ -520,7 +520,7 @@ describe("the LOM level", () => {
         assert.isDefined(heading, "a key over a term view");
         assert.sameMembers(
           [...statement.side.terms],
-          [...(heading ?? [])],
+          [...heading],
           "a key only over a term view's whole heading, which a set of rows holds always and which orders the view's stored index for the readers that bind a term's texts",
         );
         continue;
