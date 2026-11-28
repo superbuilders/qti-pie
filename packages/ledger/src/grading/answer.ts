@@ -40,7 +40,6 @@ export interface AnswerRows extends Pick<
   readonly duration: readonly { readonly micros: bigint }[];
   readonly item: string;
   readonly path: string;
-  readonly validated: readonly { readonly validated: boolean }[];
 }
 
 /**
@@ -123,6 +122,7 @@ export const memberSessionOf = Effect.fnUntraced(function* memberSessionOf<E, R>
       seed,
       take,
     },
+    test,
   } as const;
 });
 
@@ -139,12 +139,12 @@ export const answerInputOf = Effect.fnUntraced(function* answerInputOf<E, R>(
   posted: Posted,
   programs: Programs<E, R>,
 ) {
-  const { context, current, item, session } = yield* memberSessionOf(rows, programs);
+  const { context, current, item, session, test } = yield* memberSessionOf(rows, programs);
 
   return {
+    answered: { kind: "member", ref: rows.item, test },
     context,
     evaluations: new Map(),
-    item,
     readAt: { microseconds: rows.readAt },
     responses:
       posted.kind === "posted"
@@ -154,7 +154,6 @@ export const answerInputOf = Effect.fnUntraced(function* answerInputOf<E, R>(
           }
         : posted,
     session,
-    validate: rows.validated.length > 0,
   } satisfies AnswerInput;
 });
 

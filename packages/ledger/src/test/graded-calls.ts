@@ -203,6 +203,7 @@ export const gradedCallsOf = (read: QtiPackage) =>
           path,
           score,
         })),
+        rows.declines.map(({ at, operator, path }) => ({ at, operator, path })),
         programs,
       );
 

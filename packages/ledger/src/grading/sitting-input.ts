@@ -22,6 +22,7 @@ import type {
   ClosingMember,
   CompiledItem,
   CompiledTest,
+  Evaluation,
   ItemSession,
   Prior,
   SittingInput,
@@ -65,7 +66,6 @@ export interface SubmitRows {
   readonly stage: SittingKeyValue;
   readonly started: bigint;
   readonly test: string;
-  readonly validated: readonly { readonly item: string }[];
 }
 
 /**
@@ -82,6 +82,7 @@ export interface PendingRows extends ValueRows {
     readonly operator: bigint;
     readonly score: number;
   }[];
+  readonly declines: readonly { readonly operator: bigint }[];
   readonly feedbacks: readonly {
     readonly evaluated: bigint;
     readonly feedback: string;
@@ -221,17 +222,25 @@ export const latestReplies = (pending: PendingRows) => {
 /**
  * A pending attempt's recorded answers in, by its operators' places: each operator's latest reply
  * ({@link latestReplies}) as its operator, by the definition its document stores, records a reply
- * (`@qti-pie/processing` recordedReply) under the maximum the grade stored of its application. A
- * reply the operator declines (a score not finite or outside [0, maximum]) is no input, so its
- * application stays pending; the laws refuse such a reply at its write (`ReplyScore`, "Reply within
- * maximum"), so a recorded one never declines.
+ * (`@qti-pie/processing` recordedReply) under the maximum the grade stored of its application; and
+ * each place a decline was recorded of and no reply, `declined`: every draw of it declined, so no
+ * reply is left to wait for. A place with neither stays absent, its demand open. A reply the
+ * operator itself declines (a score not finite or outside [0, maximum]) is no input; the laws
+ * refuse such a reply at its write (`ReplyScore`, "Reply within maximum"), so a recorded one never
+ * does.
  *
  * @param pending - The attempt's rows.
  * @returns Its answers in, by place.
  */
-const answersOf = (pending: PendingRows): ReadonlyMap<number, Value> => {
-  const answers = new Map<number, Value>();
+const answersOf = (pending: PendingRows): ReadonlyMap<number, Evaluation> => {
+  const answers = new Map<number, Evaluation>();
+  for (const { operator } of pending.declines) {
+    answers.set(Number(operator), { kind: "declined" });
+  }
+
   for (const { feedback, operator, score } of latestReplies(pending)) {
+    answers.delete(Number(operator));
+
     const maximum = pending.maximums.find((each) => each.operator === operator);
     if (maximum !== undefined) {
       const answer = recordedReply(maximum.definition, {
@@ -241,7 +250,7 @@ const answersOf = (pending: PendingRows): ReadonlyMap<number, Value> => {
       });
       switch (answer.kind) {
         case "reply": {
-          answers.set(Number(operator), answer.value);
+          answers.set(Number(operator), { kind: "answered", value: answer.value });
           break;
         }
         case "decline": {
@@ -385,7 +394,6 @@ export const outcomesOf = (
  * @param take - Its session's take.
  * @param seed - Its session's seed.
  * @param pending - Its rows.
- * @param validate - Its item ref's validate-responses in force.
  * @returns The member.
  */
 export const pendingMemberOf = Effect.fnUntraced(function* pendingMemberOf(
@@ -394,7 +402,6 @@ export const pendingMemberOf = Effect.fnUntraced(function* pendingMemberOf(
   take: ItemSession["take"],
   seed: ItemSession["seed"],
   pending: PendingRows,
-  validate: boolean,
 ) {
   const read = yield* Option.match(pending.read, {
     onNone: () => Effect.die(new UnreadAttempt({ path: pending.path })),
@@ -438,7 +445,6 @@ export const pendingMemberOf = Effect.fnUntraced(function* pendingMemberOf(
       seed,
       take,
     },
-    validate,
   } satisfies ClosingMember;
 });
 
@@ -456,7 +462,6 @@ export const sittingInputOf = Effect.fnUntraced(function* sittingInputOf<E, R>(
   programs: Programs<E, R>,
   endedBy: SittingInput["endedBy"],
 ) {
-  const validated = new Set(rows.validated.map(({ item }) => item));
   const { items, test } = yield* sittingProgramsFor(rows, programs);
   const context = yield* contextOf(test, rows.contexts);
   const closing = new Set(rows.closing.map(({ path }) => path));
@@ -518,7 +523,6 @@ export const sittingInputOf = Effect.fnUntraced(function* sittingInputOf<E, R>(
         ref,
         responses,
         session,
-        validate: validated.has(member.item),
       });
     } else if (Option.isSome(latest) && Option.isSome(latest.value.processed)) {
       carried.push({
@@ -541,9 +545,7 @@ export const sittingInputOf = Effect.fnUntraced(function* sittingInputOf<E, R>(
         onNone: () => Effect.die(new UnreadAttempt({ path: member.path })),
         onSome: Effect.succeed,
       });
-      pendingMembers.push(
-        yield* pendingMemberOf(item, ref, take, seed, pending, validated.has(member.item)),
-      );
+      pendingMembers.push(yield* pendingMemberOf(item, ref, take, seed, pending));
     }
   }
 

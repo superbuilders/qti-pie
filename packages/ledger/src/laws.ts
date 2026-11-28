@@ -309,6 +309,10 @@ export const ledgerLaws = {
     source:
       "src/ledger.ts CompileVerdict: 'the compile's verdict on each published item and test, by its document'",
   },
+  "One verdict an unscored attempt": {
+    source:
+      "src/ledger.ts AttemptUnscored: an attempt processing's grade found unscored (every recorded place it reached declined), one an attempt",
+  },
   "Ordered gapless": {
     source: `${info}#Enumerated_CardinalityEnum (§8.17, CardinalityEnum: 'ordered' - '[A,B,C] is equivalent to a similar one with value [C,B,A] whereas these two values would be considered distinct for containers with cardinality ordered'): 'an ordered's values at their places from 0, gapless' (src/ledger.ts)`,
   },
@@ -482,6 +486,10 @@ export const ledgerLaws = {
   "Unfinal ended": {
     source:
       "src/results.ts UnfinalEnded: 'Each ended sitting that has no SittingFinal row: each must hold an attempt not final'",
+  },
+  "Unscored a processed attempt": {
+    source:
+      "src/ledger.ts AttemptUnscored: an unscored attempt is a processed one, its grade's verdict",
   },
   "Value digest": {
     source:

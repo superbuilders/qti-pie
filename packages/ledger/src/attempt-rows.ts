@@ -19,10 +19,15 @@
  *   its score is pending or where its scores say none.
  * - **`marks`**: its grade's marks on its responses' parts (`AttemptMark`). The latest attempt is the
  *   one derivation every reader of it shares, the Delivery level's `LatestAttempt`.
+ * - **Its evaluation** (`evaluations`, a read of its own beside `sitting`): `unscored`
+ *   (`AttemptUnscored`, a row where its grade found it unscored), the applications it `demands` and
+ *   the `replies` and `declines` recorded of them, which {@link evaluationOf} reads as an
+ *   {@link AwaitingEvaluation}, as a delivery shows it.
  *
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
+import { Effect, Option, Schema } from "effect";
 import type { SittingTerms } from "#ledger/saved-rows.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 import type { SittingKey } from "#ledger/keys.ts";
@@ -112,9 +117,13 @@ const keyOf = (key: AttemptKey) => ({
  */
 export const attemptRowsOf = (delivery: DeliveryLevel) => {
   const {
+    ApplicationDemand,
     AttemptCredit,
     AttemptMark,
+    AttemptUnscored,
     LatestAttempt,
+    OperatorDecline,
+    OperatorEvaluation,
     ProcessedAttempt,
     SnapshotMultiple,
     SnapshotOrdered,
@@ -185,18 +194,68 @@ export const attemptRowsOf = (delivery: DeliveryLevel) => {
         .find({ copies, mark, place, value, variable });
     });
 
+  const unscoredOf = (attempt: AttemptKey) =>
+    g
+      .query(delivery)
+      .rule((r) =>
+        r.match(AttemptUnscored, keyOf(attempt)).find({ unscored: g.Type.literal(g.bool, true) }),
+      );
+
+  const demandsOf = (attempt: AttemptKey) =>
+    g.query(delivery).rule((r) => {
+      const { operator } = g.v(ApplicationDemand, "demand");
+
+      return r.match(ApplicationDemand, { ...keyOf(attempt), operator }).find({ operator });
+    });
+
+  const repliesOf = (attempt: AttemptKey) =>
+    g.query(delivery).rule((r) => {
+      const { operator } = g.v(OperatorEvaluation, "reply");
+
+      return r.match(OperatorEvaluation, { ...keyOf(attempt), operator }).find({ operator });
+    });
+
+  const declinesOf = (attempt: AttemptKey) =>
+    g.query(delivery).rule((r) => {
+      const { operator, reason } = g.v(OperatorDecline, "decline");
+
+      return r
+        .match(OperatorDecline, { ...keyOf(attempt), operator, reason })
+        .find({ operator, reason });
+    });
+
   const attempt = {
     credit: creditOf,
+    declines: declinesOf,
+    demands: demandsOf,
     marks: marksOf,
     multiple: multiplesOf,
     ordered: orderedsOf,
     processed: processedOf,
     record: recordsOf,
+    replies: repliesOf,
     single: singlesOf,
+    unscored: unscoredOf,
   } as const;
 
   return {
     attempt,
+    evaluations: (sitting: SittingTerms) =>
+      g
+        .query(delivery)
+        .rule((r) => {
+          const { at, child, package: pkg, path, stage } = g.v(LatestAttempt, "evaluated");
+
+          return r
+            .match(LatestAttempt, { at, child, package: pkg, path, stage })
+            .where(r.eq(child, sitting.child), r.eq(stage, sitting.stage))
+            .find({ at, child, package: pkg, path, stage });
+        })
+        .attach("processed", attempt.processed, "option")
+        .attach("unscored", attempt.unscored, "array")
+        .attach("demands", attempt.demands, "array")
+        .attach("replies", attempt.replies, "array")
+        .attach("declines", attempt.declines, "array"),
     session: (session: SessionTerms) =>
       g
         .query(delivery)
@@ -239,4 +298,82 @@ export const attemptRowsOf = (delivery: DeliveryLevel) => {
         .attach("credit", attempt.credit, "array")
         .attach("marks", attempt.marks, "array"),
   } as const;
+};
+
+/**
+ * A draw of an essay's evaluation: an application of a recorded operator (`rubric-score`) the
+ * attempt's grade demanded, by its attempt's item document and instant and its place, pantry's
+ * `start`.
+ */
+export interface Draw {
+  readonly at: bigint;
+  readonly operator: bigint;
+  readonly path: string;
+}
+
+/**
+ * A draw every request of which declined, with why.
+ */
+export interface DrawDecline extends Draw {
+  readonly reason: string;
+}
+
+/**
+ * Where an attempt's evaluation stands: `pending` while a draw has neither a reply nor a decline
+ * (never with none left: the completion that records a draw's last answer grades the attempt in the
+ * same write); `scored`, its grade done; `unscored`, every draw it reached declined, no points and
+ * never a default 0 (`AttemptUnscored`, processing's verdict).
+ */
+export type AwaitingEvaluation =
+  | { readonly _tag: "pending"; readonly remaining: readonly [Draw, ...Draw[]] }
+  | { readonly _tag: "scored" }
+  | { readonly _tag: "unscored"; readonly declines: readonly DrawDecline[] };
+
+/**
+ * An attempt's rows as they stand with an evaluation, a defect where its rows break the ledger's
+ * laws: an unprocessed attempt with no draw open.
+ */
+export class EvaluationDefect extends Schema.TaggedError<EvaluationDefect>()("EvaluationDefect", {
+  path: Schema.String,
+}) {}
+
+/**
+ * Where an attempt's evaluation stands, from its rows (`unscored`, `processed`, `demands`,
+ * `replies`, `declines`).
+ *
+ * @param row - The attempt's rows.
+ * @returns Its evaluation; an unprocessed attempt with no open draw dies, a defect.
+ */
+export const evaluationOf = (row: {
+  readonly at: bigint;
+  readonly declines: readonly { readonly operator: bigint; readonly reason: string }[];
+  readonly demands: readonly { readonly operator: bigint }[];
+  readonly path: string;
+  readonly processed: Option.Option<unknown>;
+  readonly replies: readonly { readonly operator: bigint }[];
+  readonly unscored: readonly unknown[];
+}): Effect.Effect<AwaitingEvaluation> => {
+  const draw = (operator: bigint): Draw => ({ at: row.at, operator, path: row.path });
+  if (row.unscored.length > 0) {
+    return Effect.succeed({
+      _tag: "unscored",
+      declines: row.declines.map(({ operator, reason }) => ({ ...draw(operator), reason })),
+    });
+  }
+
+  if (Option.isSome(row.processed)) {
+    return Effect.succeed({ _tag: "scored" });
+  }
+
+  const resolved = new Set([
+    ...row.replies.map(({ operator }) => operator),
+    ...row.declines.map(({ operator }) => operator),
+  ]);
+  const [first, ...rest] = row.demands
+    .filter(({ operator }) => !resolved.has(operator))
+    .map(({ operator }) => draw(operator));
+
+  return first === undefined
+    ? Effect.die(new EvaluationDefect({ path: row.path }))
+    : Effect.succeed({ _tag: "pending", remaining: [first, ...rest] });
 };

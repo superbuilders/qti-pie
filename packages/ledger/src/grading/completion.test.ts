@@ -23,6 +23,7 @@ const attemptOf = (recorded: readonly Reply[]): PendingRows => ({
   at: 10n,
   atEnd: false,
   count: [],
+  declines: [],
   defaulted: [],
   evaluations: recorded.map(({ operator, score }, place) => ({
     evaluated: BigInt(place + 1),
@@ -73,7 +74,7 @@ const readOf = ({ feedback, operator, score }: Reply) => ({ feedback, operator, 
 
 describe("a completion's replies", () => {
   it("are the recorded ones and the call's alike, every split of three replies between them", () => {
-    const whole = latestReplies(withReplies(attemptOf(replies), []));
+    const whole = latestReplies(withReplies(attemptOf(replies), [], []));
     assert.deepStrictEqual(
       whole,
       replies.map(readOf),
@@ -93,7 +94,7 @@ describe("a completion's replies", () => {
       const recorded = replies.filter((_, place) => held[place] === true);
       const passed = replies.filter((_, place) => held[place] !== true);
       assert.deepStrictEqual(
-        latestReplies(withReplies(attemptOf(recorded), [...passed, ...strangers])),
+        latestReplies(withReplies(attemptOf(recorded), [...passed, ...strangers], [])),
         whole,
         `split ${String(split)}: ${String(recorded.length)} recorded, ${String(passed.length)} passed`,
       );

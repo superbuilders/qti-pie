@@ -58,7 +58,6 @@ export interface CompletionRows extends Pick<
     readonly inputDigest: Uint8Array;
     readonly readAt: bigint;
   }>;
-  readonly validated: readonly { readonly item: string }[];
 }
 
 /**
@@ -74,6 +73,17 @@ export interface Reply {
 }
 
 /**
+ * A decline the call records: its attempt by its item document and instant, and its operator's
+ * place. A place declined and never replied is a declined place to its grade: every draw of it
+ * declined, so no reply is left to wait for.
+ */
+export interface Decline {
+  readonly at: bigint;
+  readonly operator: bigint;
+  readonly path: string;
+}
+
+/**
  * The evaluation write's parameters beside the call's own rows: each attempt's result the
  * completion graded, and, where the sitting's grade is done, its run and the test's outcomes.
  */
@@ -86,6 +96,7 @@ export interface CompletionParams extends Pick<
   | "outcomeOrdereds"
   | "outcomeSingles"
   | "processed"
+  | "unscored"
 > {
   readonly run: readonly { readonly stage: SittingKeyValue }[];
   readonly runFields: CellRows["fields"];
@@ -110,16 +121,23 @@ class CompletionFailed extends Schema.TaggedError<CompletionFailed>()("Completio
 }) {}
 
 /**
- * A pending attempt's rows with the call's replies to it laid over the recorded ones: a reply the
- * call makes to an operator replaces every recorded reply of it and its feedback, and is later than
- * every one recorded, as its write records it.
+ * A pending attempt's rows with the call's replies and declines to it laid over the recorded ones:
+ * a reply the call makes to an operator replaces every recorded reply of it and its feedback, and
+ * is later than every one recorded, as its write records it; a decline joins the recorded ones.
  *
  * @param pending - The attempt's rows.
  * @param replies - The call's replies.
- * @returns The rows, every reply in.
+ * @param declines - The call's declines.
+ * @returns The rows, every reply and decline in.
  */
-export const withReplies = (pending: PendingRows, replies: readonly Reply[]): PendingRows => {
-  const own = replies.filter(({ at, path }) => path === pending.path && at === pending.at);
+export const withReplies = (
+  pending: PendingRows,
+  replies: readonly Reply[],
+  declines: readonly Decline[],
+): PendingRows => {
+  const ownOf = <T extends { readonly at: bigint; readonly path: string }>(rows: readonly T[]) =>
+    rows.filter(({ at, path }) => path === pending.path && at === pending.at);
+  const own = ownOf(replies);
   const replied = new Set(own.map(({ operator }) => operator));
   let later = 1n;
   for (const { evaluated } of pending.evaluations) {
@@ -130,6 +148,7 @@ export const withReplies = (pending: PendingRows, replies: readonly Reply[]): Pe
 
   return {
     ...pending,
+    declines: [...pending.declines, ...ownOf(declines).map(({ operator }) => ({ operator }))],
     evaluations: [
       ...pending.evaluations.filter(({ operator }) => !replied.has(operator)),
       ...own.map(({ operator, score }) => ({ evaluated: later, operator, score })),
@@ -199,6 +218,7 @@ const completionParamsOf = Effect.fnUntraced(function* completionParamsOf(
     runMultiples: outcomes.multiples,
     runOrdereds: outcomes.ordereds,
     runSingles: outcomes.singles,
+    unscored: graded.unscored,
   } satisfies CompletionParams;
 });
 
@@ -207,18 +227,19 @@ const completionParamsOf = Effect.fnUntraced(function* completionParamsOf(
  *
  * @param rows - The completion read's row.
  * @param replies - The call's replies to the sitting's attempts.
+ * @param declines - The call's declines of them.
  * @param programs - The compiled programs.
  * @returns The parameters.
  */
 export const completionOf = Effect.fnUntraced(function* completionOf<E, R>(
   rows: CompletionRows,
   replies: readonly Reply[],
+  declines: readonly Decline[],
   programs: Programs<E, R>,
 ) {
   const { items, test } = yield* sittingProgramsFor(rows, programs);
   const context = yield* contextOf(test, rows.contexts);
-  const validated = new Set(rows.validated.map(({ item }) => item));
-  const pending = rows.pending.map((each) => withReplies(each, replies));
+  const pending = rows.pending.map((each) => withReplies(each, replies, declines));
   const memberOf = (path: string) =>
     Option.fromNullishOr(rows.members.find((member) => member.path === path));
   const sessionOf = (identifier: string) => {
@@ -240,15 +261,12 @@ export const completionOf = Effect.fnUntraced(function* completionOf<E, R>(
         Effect.flatMap(sessionOf(member.item), ({ item, seed, take }) => {
           const ref: MemberRef = { identifier: member.item, occurrence: 1n };
 
-          return Effect.map(
-            pendingMemberOf(item, ref, take, seed, each, validated.has(member.item)),
-            (built) => ({
-              built,
-              each,
-              item,
-              ref,
-            }),
-          );
+          return Effect.map(pendingMemberOf(item, ref, take, seed, each), (built) => ({
+            built,
+            each,
+            item,
+            ref,
+          }));
         }),
     });
 
@@ -257,19 +275,18 @@ export const completionOf = Effect.fnUntraced(function* completionOf<E, R>(
       Effect.gen(function* answers() {
         const graded: GradedAttempt[] = [];
         for (const each of pending) {
-          const { built, item, ref } = yield* rebuilt(each);
+          const { built, ref } = yield* rebuilt(each);
           const read = yield* Option.match(each.read, {
             onNone: () => Effect.die(new CompletionDrift({ path: each.path })),
             onSome: Effect.succeed,
           });
           const grade = gradeAnswer({
+            answered: { kind: "member", ref: ref.identifier, test },
             context,
             evaluations: built.evaluations,
-            item,
             readAt: { microseconds: read.readAt },
             responses: built.responses,
             session: built.session,
-            validate: validated.has(ref.identifier),
           });
           if ("failure" in grade) {
             return yield* Effect.die(new CompletionFailed({ reason: grade.failure.kind }));
@@ -401,6 +418,7 @@ export const completionOf = Effect.fnUntraced(function* completionOf<E, R>(
  * @param call - The application's completion read of the sitting, its one row, and its write over
  *   the completion's parameters (the call's own rows bound beside them).
  * @param replies - The call's replies to the sitting's attempts.
+ * @param declines - The call's declines of them.
  * @param programs - The compiled programs.
  * @returns The write's outcome.
  */
@@ -410,5 +428,6 @@ export const completeSitting = <Outcome, E extends CallFailure, RR, WR, PR>(
     readonly write: (params: CompletionParams) => Effect.Effect<Outcome, E, WR>;
   },
   replies: readonly Reply[],
+  declines: readonly Decline[],
   programs: Programs<E, PR>,
-) => gradedWrite(call, (rows) => completionOf(rows, replies, programs));
+) => gradedWrite(call, (rows) => completionOf(rows, replies, declines, programs));

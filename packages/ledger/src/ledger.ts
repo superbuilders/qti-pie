@@ -49,6 +49,10 @@ export const refusalCodes = [
   "unknown-operator",
   "template-location",
   "unknown-template",
+  "duplicate-identifier",
+  "response-binding",
+  "set-type",
+  "value-cardinality",
 ] as const satisfies readonly RefusalCode[];
 
 /**
@@ -762,6 +766,18 @@ export const ledgerOf = (qti: RegistryLevel) => {
     ),
   );
   /**
+   * A processed attempt its grade found unscored (`@qti-pie/processing`'s `unscored` result): every
+   * recorded operator place it reached declined, every draw of it, so no reply is left to wait for.
+   * No points, never a default 0: its outcomes are NULL but its completion status, and it holds no
+   * credit. Written once, by the grade that processed the attempt, from processing's verdict alone;
+   * the declines it follows are the attempt's `OperatorDecline` rows. A delivery shows it as
+   * unscored.
+   */
+  const AttemptUnscored = named(
+    "One verdict an unscored attempt",
+    g.relation("AttemptUnscored", snapshotFields, snapshotKey),
+  );
+  /**
    * A processed attempt's marks (D5), as its grade computed them against the correct response in
    * force: each value of each response at its place (an ordered's from 0, else 0), its mark, and
    * how many copies of it the mark covers, by the value's identity, so a multiple's distinct values
@@ -1143,6 +1159,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
       ProcessedAttempt,
       DefaultSubmission,
       AttemptCredit,
+      AttemptUnscored,
       AttemptMark,
       SubmittedSave,
       GradedOn,
@@ -1244,6 +1261,13 @@ export const ledgerOf = (qti: RegistryLevel) => {
         "Credit of a processed attempt",
         g.contained(
           g.on(AttemptCredit, "child", "stage", "package", "path", "at"),
+          g.on(ProcessedAttempt, "child", "stage", "package", "path", "at"),
+        ),
+      ),
+      named(
+        "Unscored a processed attempt",
+        g.contained(
+          g.on(AttemptUnscored, "child", "stage", "package", "path", "at"),
           g.on(ProcessedAttempt, "child", "stage", "package", "path", "at"),
         ),
       ),

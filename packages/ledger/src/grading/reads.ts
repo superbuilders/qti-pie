@@ -34,11 +34,6 @@ import { LearnerId, SittingKey } from "#ledger/keys.ts";
 import { closeReadsOf } from "#ledger/sitting-queries.ts";
 
 /**
- * A text field as a parent row carries it to the reads attached to it.
- */
-type TestTerm = g.Term<string, unknown, g.InputOrigin, "text", unknown, g.Facts, unknown>;
-
-/**
  * The reads a grade attaches under a sitting's row, keyed by the sitting, and an application's own
  * sitting read attaches to open a member as the grade takes it (`#ledger/grading/open.ts`
  * openSittingItem: `membersOf` and `contextsOf`).
@@ -48,7 +43,7 @@ type TestTerm = g.Term<string, unknown, g.InputOrigin, "text", unknown, g.Facts,
  *   attempt count and presented time, and the context values.
  */
 export const sittingReadsOf = (delivery: DeliveryLevel) => {
-  const { CountedAttempt, ItemDuration, SessionContext, TestMember, TestSession, ValidatedMember } =
+  const { CountedAttempt, ItemDuration, SessionContext, TestMember, TestSession } =
     delivery.relations;
   const { closing } = closeReadsOf(delivery);
 
@@ -124,15 +119,6 @@ export const sittingReadsOf = (delivery: DeliveryLevel) => {
         .find({ identifier, value });
     });
 
-  const validatedOf = (sitting: SittingTerms & Readonly<{ package: TestTerm; test: TestTerm }>) =>
-    g.query(delivery).rule((r) => {
-      const { item } = g.v(ValidatedMember, "validatedMember");
-
-      return r
-        .match(ValidatedMember, { item, package: sitting.package, path: sitting.test })
-        .find({ item });
-    });
-
   return {
     closingOf,
     contextsOf,
@@ -140,7 +126,6 @@ export const sittingReadsOf = (delivery: DeliveryLevel) => {
     durationsOf,
     membersOf,
     sittingAt,
-    validatedOf,
   } as const;
 };
 
@@ -155,8 +140,9 @@ export const sittingReadsOf = (delivery: DeliveryLevel) => {
  * (`save`, with the save's values) or its default submission (`defaulted`), its own values (an
  * answer's responses as graded), the attempts `numAttempts` counted before it (`count`) and the
  * replies recorded of its applications (`evaluations`), each with its instant, the feedback
- * recorded with each (`feedbacks`), and each application's maximum its grade stored with its
- * operator's `definition`, as its document stores it (`maximums`).
+ * recorded with each (`feedbacks`), the operators a decline was recorded of (`declines`), and each
+ * application's maximum its grade stored with its operator's `definition`, as its document stores
+ * it (`maximums`).
  *
  * @param delivery - The Delivery level.
  * @returns The attachment, an `"array"` one.
@@ -171,6 +157,7 @@ const pendingRowsOf = (delivery: DeliveryLevel) => {
     EndPending,
     GradedOn,
     GradedRead,
+    OperatorDecline,
     OperatorEvaluation,
     OperatorFeedback,
     ProcessedAttempt,
@@ -380,6 +367,25 @@ const pendingRowsOf = (delivery: DeliveryLevel) => {
         "array",
       )
       .attach(
+        "declines",
+        (pending) =>
+          g.query(delivery).rule((r) => {
+            const { operator } = g.v(OperatorDecline, "pendingDecline");
+
+            return r
+              .match(OperatorDecline, {
+                at: pending.at,
+                child: pending.child,
+                operator,
+                package: pending.package,
+                path: pending.path,
+                stage: pending.stage,
+              })
+              .find({ operator });
+          }),
+        "array",
+      )
+      .attach(
         "feedbacks",
         (pending) =>
           g.query(delivery).rule((r) => {
@@ -441,8 +447,7 @@ export const submitInputsOf = (delivery: DeliveryLevel) => {
   const { TestSession, TestVisit } = delivery.relations;
   const saved = savedRowsOf(delivery);
   const attempts = attemptRowsOf(delivery);
-  const { closingOf, contextsOf, countsOf, durationsOf, membersOf, validatedOf } =
-    sittingReadsOf(delivery);
+  const { closingOf, contextsOf, countsOf, durationsOf, membersOf } = sittingReadsOf(delivery);
 
   return g
     .query(delivery)
@@ -472,8 +477,7 @@ export const submitInputsOf = (delivery: DeliveryLevel) => {
     .attach("counts", countsOf, "array")
     .attach("durations", durationsOf, "array")
     .attach("contexts", contextsOf, "array")
-    .attach("pending", pendingRowsOf(delivery), "array")
-    .attach("validated", validatedOf, "array");
+    .attach("pending", pendingRowsOf(delivery), "array");
 };
 
 /**
@@ -482,16 +486,15 @@ export const submitInputsOf = (delivery: DeliveryLevel) => {
  * session that takes no other attempt reads no row and its answer writes nothing). Its row: the
  * sitting's key, its test and decision seed, the session's item document, its item ref and its
  * place, and the read's instant. Attached to it: the test's members, whose programs the test's
- * compiles from, `validated` (a row where its ref's `validate-responses` in force is true,
- * `ValidatedMember`), the session's `attempts` (its latest attempt, at most one row), its `count`
+ * compiles from (whose item refs state each member's `validate-responses`), the session's
+ * `attempts` (its latest attempt, at most one row), its `count`
  * and its `duration`, and the sitting's `contexts`.
  *
  * @param delivery - The Delivery level.
  * @returns The read, over the call's sitting, `child` and `stage`, its `item` and its `readAt`.
  */
 export const answerInputsOf = (delivery: DeliveryLevel) => {
-  const { CountedAttempt, ItemDuration, Named, TestMember, TestSession, ValidatedMember } =
-    delivery.relations;
+  const { CountedAttempt, ItemDuration, Named, TestMember, TestSession } = delivery.relations;
   const attempts = attemptRowsOf(delivery);
   const { responseTarget } = sittingProgramsOf(delivery);
   const { contextsOf, membersOf, sittingAt } = sittingReadsOf(delivery);
@@ -528,21 +531,6 @@ export const answerInputsOf = (delivery: DeliveryLevel) => {
         });
     })
     .attach("members", membersOf, "array")
-    .attach(
-      "validated",
-      (member) =>
-        g.query(delivery).rule((r) =>
-          r
-            .match(ValidatedMember, {
-              item: member.item,
-              package: member.package,
-              path: member.test,
-              start: member.start,
-            })
-            .find({ validated: g.Type.literal(g.bool, true) }),
-        ),
-      "array",
-    )
     .attach("attempts", attempts.session, "array")
     .attach(
       "count",
@@ -590,9 +578,8 @@ export const answerInputsOf = (delivery: DeliveryLevel) => {
  * test's members, the context values, the attempts a rebuild regrades (`pending`, with what each's
  * grade read), and, where the sitting has ended, its end's read (`ended`: `EndRead`), each item
  * session's presented time its end's grade read (`endDurations`), each item session's latest
- * attempt processed before the end with its values and the attempts counted up to it (`carried`),
- * and the members whose
- * `validate-responses` in force is true (`validated`, by item ref).
+ * attempt processed before the end with its values and the attempts counted up to it
+ * (`carried`).
  *
  * @param delivery - The Delivery level.
  * @returns The read, over the call's sitting, `child` and `stage`.
@@ -608,7 +595,7 @@ export const evaluationInputsOf = (delivery: DeliveryLevel) => {
     TestVisit,
   } = delivery.relations;
   const { attempt } = attemptRowsOf(delivery);
-  const { contextsOf, membersOf, validatedOf } = sittingReadsOf(delivery);
+  const { contextsOf, membersOf } = sittingReadsOf(delivery);
 
   return g
     .query(delivery)
@@ -692,6 +679,5 @@ export const evaluationInputsOf = (delivery: DeliveryLevel) => {
             "array",
           ),
       "array",
-    )
-    .attach("validated", validatedOf, "array");
+    );
 };

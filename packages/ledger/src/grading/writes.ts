@@ -45,6 +45,7 @@ export const gradeWrites = {
     "ApplicationMaximum",
     "AttemptCredit",
     "AttemptMark",
+    "AttemptUnscored",
     "EndDuration",
     "EndPending",
     "EndRead",
@@ -127,6 +128,7 @@ const gradesOf = (delivery: DeliveryLevel) => {
     ordereds: { path: pathField, place: f.SnapshotOrdered.fields.place, value: cell, variable },
     singles: { path: pathField, value: cell, variable },
   } as const;
+  const unscoredHeading = { path: pathField } as const;
   const creditHeading = {
     earned: f.AttemptCredit.fields.earned,
     kind: f.AttemptCredit.fields.kind,
@@ -190,6 +192,19 @@ const gradesOf = (delivery: DeliveryLevel) => {
             .match(attempt, { at, child, package: pkg, path, stage })
             .match(processed, { completionStatus, path })
             .find({ at, child, completionStatus, package: pkg, path, stage });
+        }),
+      )
+      .insert(
+        f.AttemptUnscored,
+        g.query(delivery).rule((r) => {
+          const attempt = target.bind({ sittings: r.relation("sittings", sittingHeading) });
+          const unscored = r.relation("unscored", unscoredHeading);
+          const { at, child, stage, package: pkg, path: item } = g.v(attempt, "unscoredAttempt");
+
+          return r
+            .match(attempt, { at, child, package: pkg, path: item, stage })
+            .match(unscored, { path: item })
+            .find({ at, child, package: pkg, path: item, stage });
         }),
       )
       .insert(

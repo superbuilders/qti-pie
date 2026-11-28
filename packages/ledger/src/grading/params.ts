@@ -61,6 +61,7 @@ export interface GradeParams {
   readonly outcomeOrdereds: readonly AtPath<CellRows["ordereds"][number]>[];
   readonly outcomeSingles: readonly AtPath<CellRows["singles"][number]>[];
   readonly processed: readonly AtPath<{ readonly completionStatus: Status }>[];
+  readonly unscored: readonly AtPath<object>[];
   readonly reads: readonly AtPath<{
     readonly duration: bigint;
     readonly inputDigest: g.Sha256;
@@ -133,7 +134,7 @@ export const gradeParamsOf = Effect.fnUntraced(function* gradeParamsOf(
   attempts: readonly GradedAttempt[],
 ) {
   const done = attempts.flatMap(({ identifier, path, result }) =>
-    result.kind === "done" ? [{ identifier, path, result }] : [],
+    result.kind === "done" || result.kind === "unscored" ? [{ identifier, path, result }] : [],
   );
   const processed = yield* Effect.all(
     done.map(({ identifier, path, result }) =>
@@ -176,7 +177,7 @@ export const gradeParamsOf = Effect.fnUntraced(function* gradeParamsOf(
 
   return {
     credits: done.flatMap(({ path, result }) =>
-      result.credit === undefined ? [] : [{ ...result.credit, path }],
+      result.kind === "done" && result.credit !== undefined ? [{ ...result.credit, path }] : [],
     ),
     demands: attempts.flatMap(({ path, result }) =>
       result.kind === "pending"
@@ -209,5 +210,6 @@ export const gradeParamsOf = Effect.fnUntraced(function* gradeParamsOf(
       path,
       readAt,
     })),
+    unscored: done.flatMap(({ path, result }) => (result.kind === "unscored" ? [{ path }] : [])),
   } satisfies GradeParams;
 });

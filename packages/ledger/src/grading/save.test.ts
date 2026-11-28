@@ -99,7 +99,6 @@ const rows: AnswerRows = {
   seed: "seed",
   stage: toSittingKey(1n),
   test: "test.xml",
-  validated: [],
 };
 
 /**
