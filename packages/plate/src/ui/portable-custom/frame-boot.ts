@@ -1378,9 +1378,22 @@ export const bootFrame = (own: string): void => {
       : undefined;
   };
 
+  /**
+   * The window's `error` listener, in capture so that no PCI's listener at the window can stop it
+   * first, taking only the window's own `error`, a script's uncaught error: a picture's, a medium's
+   * or a script element's failure to load fires an `error` that does not bubble but that a
+   * capturing listener at the window hears on its way to the element, and that is the PCI's
+   * content, never the frame's failure.
+   *
+   * @see https://html.spec.whatwg.org/multipage/webappapis.html#report-an-exception
+   */
   window.addEventListener(
     "error",
     (event: Event) => {
+      if (event.target !== event.currentTarget) {
+        return;
+      }
+
       const running = runningLoad();
       const thrown = thrownOf(event);
 
