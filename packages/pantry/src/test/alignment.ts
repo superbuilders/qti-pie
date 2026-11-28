@@ -1450,9 +1450,6 @@ const childrenOf = (particle: Particle): Children => {
             wildcards: held.flatMap(({ wildcards }) => wildcards),
           };
     }
-    default: {
-      return particle satisfies never;
-    }
   }
 };
 
@@ -1502,9 +1499,6 @@ const admits = (constraint: NamespaceConstraint, namespace: string, target: stri
     }
     case "##other": {
       return namespace !== "" && namespace !== target;
-    }
-    default: {
-      return constraint satisfies never;
     }
   }
 };

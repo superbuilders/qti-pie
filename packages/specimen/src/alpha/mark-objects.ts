@@ -176,7 +176,7 @@ export const markItem = Effect.fn("markItem")(function* markItem(id: string) {
   const markup = pci?.querySelector("qti-interaction-markup");
   const modules = pci?.querySelector("qti-interaction-modules");
 
-  if (pci === null || pci === undefined || markup === null || markup === undefined) {
+  if (pci === null || markup === null || markup === undefined) {
     return yield* new MarkObjectsFailure({
       cause: "no qti-portable-custom-interaction with a qti-interaction-markup",
       step: `read ${itemPath}`,
