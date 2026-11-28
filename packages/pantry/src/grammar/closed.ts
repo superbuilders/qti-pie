@@ -39,12 +39,13 @@ export interface Roster<
    */
   readonly handles: Handles;
   /**
-   * Find a handle's code.
+   * Find a handle's code: a map probe, on the path of every lookup of every relation keyed by the
+   * roster, so it answers with no allocation.
    *
    * @param handle - The handle.
-   * @returns Its code, or none for a string the roster does not hold.
+   * @returns Its code, or `undefined` for a value the roster does not hold.
    */
-  readonly codeOf: (handle: Primitive) => Option.Option<number>;
+  readonly codeOf: (handle: Primitive) => number | undefined;
   /**
    * Narrow a string to a handle of the roster.
    *
@@ -345,7 +346,7 @@ export const roster = <const Handles extends readonly string[]>(
   const codes = new Map<Primitive, number>(handles.map((handle, code) => [handle, code]));
 
   return {
-    codeOf: (handle: Primitive) => Option.fromNullishOr(codes.get(handle)),
+    codeOf: (handle: Primitive) => codes.get(handle),
     handles,
     has: (value: string): value is Handles[number] => codes.has(value),
     name,
@@ -442,26 +443,26 @@ type KeyOf<Key extends readonly AnyKeyField[]> = {
  * field the most significant, each digit's base its field's code space (its roster's size). Two
  * keys have one number exactly when they are one key, and the number is exact while the product of
  * the bases stays within `Number.MAX_SAFE_INTEGER`, which {@link lookupOf} holds every index to.
+ * Every lookup of every relation numbers its key, so the numbering allocates nothing.
  *
  * @param key - The key's fields.
  * @param row - The row, or a lookup's key.
- * @returns The key's number, or none for a key that leaves a field out or holds a value outside
- *   its field's code space, which no row is at.
+ * @returns The key's number, or `undefined` for a key that leaves a field out or holds a value
+ *   outside its field's code space, which no row is at.
  */
-const keyNumberOf = (key: readonly AnyKeyField[], row: AnyRow): Option.Option<number> => {
+const keyNumberOf = (key: readonly AnyKeyField[], row: AnyRow): number | undefined => {
   let number = 0;
   for (const field of key) {
-    const code = Option.flatMap(Option.fromNullishOr(row[field.name]), (value) =>
-      field.roster.codeOf(String(value)),
-    );
-    if (Option.isNone(code)) {
-      return Option.none();
+    const value = row[field.name];
+    const code = value === undefined ? undefined : field.roster.codeOf(String(value));
+    if (code === undefined) {
+      return undefined;
     }
 
-    number = number * field.roster.handles.length + code.value;
+    number = number * field.roster.handles.length + code;
   }
 
-  return Option.some(number);
+  return number;
 };
 
 /**
@@ -478,14 +479,15 @@ const keyNumberOf = (key: readonly AnyKeyField[], row: AnyRow): Option.Option<nu
  *
  * @param key - The relation's key fields.
  * @param entries - Its rows, each with whatever the host reads beside it.
- * @returns The entry at a key.
+ * @returns The entry at a key, `undefined` where no row is: one probe that allocates nothing,
+ *   which `lookup` wraps once.
  * @throws {Error} When the key's code space has more keys than a number holds exactly, so two keys
  *   could share a number: a key of more or wider fields than any relation of the composition has.
  */
 const lookupOf = <Key extends readonly AnyKeyField[], Entry extends { readonly row: AnyRow }>(
   key: Key,
   entries: readonly Entry[],
-): ((at: KeyOf<Key>) => Option.Option<Entry>) => {
+): ((at: KeyOf<Key>) => Entry | undefined) => {
   const space = key.reduce((size, field) => size * field.roster.handles.length, 1);
   if (space > Number.MAX_SAFE_INTEGER) {
     throw new Error(
@@ -495,13 +497,17 @@ const lookupOf = <Key extends readonly AnyKeyField[], Entry extends { readonly r
 
   const byKey = new Map<number, Entry>();
   for (const entry of entries) {
-    for (const at of Option.toArray(keyNumberOf(key, entry.row))) {
+    const at = keyNumberOf(key, entry.row);
+    if (at !== undefined) {
       byKey.set(at, entry);
     }
   }
 
-  return (at) =>
-    Option.flatMap(keyNumberOf(key, at), (number) => Option.fromNullishOr(byKey.get(number)));
+  return (at) => {
+    const number = keyNumberOf(key, at);
+
+    return number === undefined ? undefined : byKey.get(number);
+  };
 };
 
 /**
@@ -546,7 +552,7 @@ export const indexed = <Key extends readonly AnyKeyField[], Payload extends read
     relation.rows.map((row) => ({ row })),
   );
 
-  return { ...relation, lookup: (key) => Option.map(at(key), ({ row }) => row) };
+  return { ...relation, lookup: (key) => Option.fromUndefinedOr(at(key)?.row) };
 };
 
 /**
@@ -594,7 +600,7 @@ export const indexedSourced = <
 
   return {
     ...relation,
-    lookup: (key) => Option.map(at(key), ({ row }) => row),
-    sourceOf: (key) => Option.map(at(key), ({ source }) => source),
+    lookup: (key) => Option.fromUndefinedOr(at(key)?.row),
+    sourceOf: (key) => Option.fromUndefinedOr(at(key)?.source),
   };
 };

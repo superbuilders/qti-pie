@@ -129,13 +129,19 @@ export const requirePackageName = (
   isPackageName(name) ? Effect.succeed(name) : Effect.fail(new BadPackageName({ name }));
 
 /**
+ * The installed grammar as shred reads it, derived once: its maps and compiled patterns are the
+ * grammar's facts, the same for every document of every package.
+ */
+const documentGrammar = shredGrammarOf(grammar);
+
+/**
  * Read and shred one document of the package.
  *
- * @param file - Its entry.
+ * @param bytes - Its entry's bytes.
  * @returns Its tree; the reader's or the codec's refusal.
  */
-const shredFile = (file: PackageFile) =>
-  Effect.flatMap(readXml(file.bytes), (xml) => shred(xml, shredGrammarOf(grammar)));
+const shredFile = (bytes: Uint8Array) =>
+  Effect.flatMap(readXml(bytes), (xml) => shred(xml, documentGrammar));
 
 /**
  * Choose the type a path's document is read as, of the types its resources name it under (spec
@@ -162,26 +168,25 @@ const documentTypeOf = <T extends string>(
   );
 
 /**
- * Read the package at `dir` and list its documents, one per path: the manifest, and each other
+ * List a package's documents, one per path, from its entries: the manifest, and each other
  * document its resources name that an entry holds, in the manifest's order, each shredded once.
  *
- * @param dir - The package directory or `.zip` file.
+ * @param entries - The package's entries, each read once.
+ * @param dir - The package directory or `.zip` file they were read from, which a refusal names.
  * @param name - The package's name, which the manifest's rows are read under.
- * @returns The entries, the manifest and the other documents; the reader's, the container's or the
- *   codec's refusal.
+ * @returns The manifest and the other documents; the reader's or the codec's refusal.
  */
-const listDocuments = Effect.fn("import.listDocuments")(function* listDocuments(
+const listDocuments = Effect.fnUntraced(function* listDocuments(
+  entries: readonly PackageFile[],
   dir: string,
   name: QtiPackage["name"],
 ) {
-  const entries = yield* readEntries(dir);
   const manifestEntry = entries.find(({ kind }) => kind === "manifest");
   if (manifestEntry === undefined) {
     return yield* new PackageReadError({ dir, path: manifestPath, rule: "manifest-root" });
   }
 
-  const manifestXml = yield* readXml(manifestEntry.bytes);
-  const manifestTree = yield* shred(manifestXml, shredGrammarOf(grammar));
+  const manifestTree = yield* shredFile(manifestEntry.bytes);
   const byPath = new Map(entries.map((entry) => [entry.path, entry] as const));
   const manifestView = ownViewOf(manifestTree);
   const named = namedDocuments(
@@ -190,33 +195,32 @@ const listDocuments = Effect.fn("import.listDocuments")(function* listDocuments(
   /**
    * A path is one document, of one type (reading `resource-href`): the manifest's, `manifest`, read
    * before any resource names a path (reading `manifest-document`), else the type its root bears
-   * out among those resources name it under (reading `path-document-type`). Another type's href,
-   * the manifest's path's included, then names no document of its type, which "Document entry"
-   * refuses, and the document is read once and judged where its sites place it.
+   * out among those resources name it under (reading `path-document-type`), each path's types in
+   * the manifest's order, grouped once. Another type's href, the manifest's path's included, then
+   * names no document of its type, which "Document entry" refuses, and the document is read once
+   * and judged where its sites place it.
    */
-  const pairs = [...named.values()];
   const manifest: ListedDocument = {
     documentType: "manifest",
     path: manifestEntry.path,
     tree: manifestTree,
   };
-  const documents = new Map<string, ListedDocument>();
-  for (const [at, { path, type }] of pairs.entries()) {
+  const documents: ListedDocument[] = [];
+  for (const [path, [first, ...more]] of Map.groupBy(named.values(), (pair) => pair.path)) {
     const entry = byPath.get(path);
-    if (!(entry !== undefined && path !== manifest.path && !documents.has(path))) {
+    if (first === undefined || entry === undefined || path === manifest.path) {
       continue;
     }
 
-    const tree = yield* shredFile(entry);
-    const others = pairs.slice(at + 1).flatMap((pair) => (pair.path === path ? [pair.type] : []));
-    documents.set(path, {
-      documentType: documentTypeOf([type, ...others], tree.root.kind),
+    const tree = yield* shredFile(entry.bytes);
+    documents.push({
+      documentType: documentTypeOf([first.type, ...more.map(({ type }) => type)], tree.root.kind),
       path,
       tree,
     });
   }
 
-  return { documents: [...documents.values()], entries, manifest };
+  return { documents, manifest };
 });
 
 /**
@@ -269,6 +273,42 @@ const referencedOf = (
   );
 
 /**
+ * A package's entries as the import writes them, with no file system: the manifest and each
+ * document its resources name shredded once, every reference resolved, and every entry kept as a
+ * `File` ({@link QtiPackage}). {@link readPackage} reads the entries and calls it; a count of the
+ * reader's work reads entries it holds in memory through it (`#pantry/test/counted.ts`).
+ *
+ * @param name - The package's name, the key it is stored under (`PackageName`).
+ * @param entries - The package's entries, each read once.
+ * @param dir - The package directory or `.zip` file they were read from, which a refusal names.
+ * @returns The package; the reader's or the codec's refusal, or a `PackageReadError` with rule
+ *   `manifest-root` where no entry is the manifest.
+ */
+export const packageOf = Effect.fn("import.packageOf")(function* packageOf(
+  name: QtiPackage["name"],
+  entries: readonly PackageFile[],
+  dir: string,
+) {
+  const { documents, manifest } = yield* listDocuments(entries, dir, name);
+  const referenced = referencedOf(name, [manifest, ...documents]);
+  const files = new Map(
+    entries.map(
+      ({ bytes, path }) => [packagePath(path), new File([blobPartOf(bytes)], path)] as const,
+    ),
+  );
+
+  yield* Effect.annotateCurrentSpan({
+    documents: documents.length + 1,
+    entries: files.size,
+    referenced: referenced.size,
+  });
+
+  const read: QtiPackage = { documents, files, manifest, name, referenced };
+
+  return read;
+});
+
+/**
  * Read the package at `dir` under the name its caller gives it, as the import writes it: every
  * entry read once, the manifest and each document its resources name shredded once, and every
  * reference resolved ({@link QtiPackage}). `importPackage` (`#pantry/import/package.ts`) writes the
@@ -291,21 +331,8 @@ export const readPackage = Effect.fn("import.readPackage")(function* readPackage
   FileSystem.FileSystem
 > {
   const named = yield* requirePackageName(name);
-  const { documents, entries, manifest } = yield* listDocuments(dir, named).pipe(
+
+  return yield* Effect.flatMap(readEntries(dir), (entries) => packageOf(named, entries, dir)).pipe(
     Effect.catchIf(isReadRefusal, (refusal) => Effect.fail(ruleOfError(refusal))),
   );
-  const referenced = referencedOf(named, [manifest, ...documents]);
-  const files = new Map(
-    entries.map(
-      ({ bytes, path }) => [packagePath(path), new File([blobPartOf(bytes)], path)] as const,
-    ),
-  );
-
-  yield* Effect.annotateCurrentSpan({
-    documents: documents.length + 1,
-    entries: files.size,
-    referenced: referenced.size,
-  });
-
-  return { documents, files, manifest, name: named, referenced };
 });

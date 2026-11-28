@@ -2113,15 +2113,24 @@ describe("The value domains' names", () => {
   });
 });
 
+/**
+ * An `AttributeName` handle's code, which every admitted name has.
+ *
+ * @param name - The handle.
+ * @returns Its code.
+ */
+const codeOf = (name: string): number => {
+  const code = rosters.names.codeOf(name);
+  assert.isDefined(code, `${name} is an AttributeName handle`);
+
+  return code;
+};
+
 describe("The attribute grammar's structure", () => {
   it("numbers each kind's admitted names 0 to n − 1 in AttributeName code order, a bijection", () => {
     const byKind = Map.groupBy(leafGrammar.admission.rows, ({ kind }) => kind);
     for (const [key, rows] of byKind) {
-      const ordered = rows.toSorted(
-        (left, right) =>
-          Option.getOrThrow(rosters.names.codeOf(left.name)) -
-          Option.getOrThrow(rosters.names.codeOf(right.name)),
-      );
+      const ordered = rows.toSorted((left, right) => codeOf(left.name) - codeOf(right.name));
 
       assert.deepStrictEqual(
         ordered.map(({ position }) => Number(position)),

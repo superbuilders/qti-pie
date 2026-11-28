@@ -2,10 +2,9 @@
  * Test support: growth checks, which tell a computation that grows linearly with its input from
  * one that grows quadratically, by how much more it does on {@link growthFactor} times the input.
  * {@link growthRatio} measures the thread CPU time it takes, which sees every step, a builtin's
- * inside itself among them, such as the regex engine's or bigint arithmetic's. Plate counts the
- * blocks of JavaScript instead where a computation's growth lives in JavaScript
- * (`blockGrowth`, `#plate/test/growth.ts`), a number that is the same on every run and under any
- * load.
+ * inside itself among them, such as the regex engine's or bigint arithmetic's. Where a
+ * computation's work lives in JavaScript, its blocks are counted instead (`blocksOf`,
+ * `#crust/test/blocks.ts`), a number that is the same on every run and under any load.
  *
  * @module
  */

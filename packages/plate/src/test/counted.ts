@@ -1,15 +1,17 @@
 /**
  * The subjects of plate's block-count growth checks, by name: a computation, and the input of a
  * given size it runs on. `blockGrowth` (`#plate/test/growth.ts`) names a subject and a size, and
- * the counting process (`#plate/test/blocks.ts`) builds the subject's inputs and counts its runs,
- * importing this module only once its count has begun, so V8 compiles every function a subject
- * runs with block counters. A subject is either the real computation a growth check measures, or
- * a control's deliberately quadratic one, which shows that the check fails quadratic work. The
- * process builds each input itself, from its size, so no input crosses between processes.
+ * the counting process (`#plate/test/blocks.ts`, crust's `countBlocks`) builds the subject's inputs
+ * and counts its runs; Node turns block coverage on before any module loads, so V8 compiles every
+ * function a subject runs with block counters. A subject is either the real computation a growth
+ * check measures, or a control's deliberately quadratic one, which shows that the check fails
+ * quadratic work. The process builds each input itself, from its size, so no input crosses between
+ * processes.
  *
  * @module
  */
-import { Effect, Schema } from "effect";
+import { Effect } from "effect";
+import type { Subjects } from "@qti-pie/crust/test/blocks.ts";
 import type { SourceDocument, SourceElement } from "#plate/document/source.ts";
 import type { UnsupportedFeature } from "#plate/model/item.ts";
 import { readPnp } from "#plate/pnp/read.ts";
@@ -158,9 +160,10 @@ export const repeatedProfile = (count: number): Uint8Array =>
   );
 
 /**
- * The subjects' names, the literals {@link CountingSchema} reads.
+ * The subjects' names, the literals the counting process reads its arguments against
+ * (`#plate/test/blocks.ts`).
  */
-const subjectNames = [
+export const subjectNames = [
   "binds",
   "pnpRepeats",
   "quadraticBinding",
@@ -201,14 +204,4 @@ export const subjects = {
     };
   },
   records: (count: number) => building(templated(count)),
-} as const satisfies { readonly [Name in SubjectName]: (count: number) => () => void };
-
-/**
- * The counting process's arguments, as `blockGrowth` writes them: a subject's name, then the
- * sizes of its smaller input and of its larger.
- */
-export const CountingSchema = Schema.Tuple([
-  Schema.Literals(subjectNames),
-  Schema.FiniteFromString,
-  Schema.FiniteFromString,
-]);
+} as const satisfies Subjects<SubjectName>;

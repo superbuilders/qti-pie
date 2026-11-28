@@ -10,12 +10,11 @@ import type { ZipEntry, ZipRefusal } from "#pantry/package/zip.ts";
 const MANIFEST = "imsmanifest.xml";
 
 /**
- * How many entries `listPackage` inspects, and `readEntries` reads, at once: one for each CPU the
- * machine reports, never a number of its own. A package is read from a local disk, and its entries
- * are the package's, so the width keeps a package of many entries from opening a file for each of
- * them at once.
+ * How many entries `readEntries` reads at once: one for each CPU the machine reports, never a
+ * number of its own. A package is read from a local disk, and its entries are the package's, so the
+ * width keeps a package of many entries from opening a file for each of them at once.
  */
-const INSPECT_CONCURRENCY = availableParallelism();
+const READ_CONCURRENCY = availableParallelism();
 
 /**
  * The directory or an entry path cannot be read as part of a package, under the named rule.
@@ -108,10 +107,14 @@ const readZipPackage = Effect.fn("package.readZipPackage")(function* readZipPack
 });
 
 /**
- * List the regular files under a package directory, sorted by UTF-16 code unit.
+ * List the regular files under a package directory, sorted by UTF-16 code unit: one listing of
+ * each directory, which names each entry's type, and no `stat` of any entry.
  *
- * Node's recursive `readdir` descends through a symbolic link to a directory, so a path listed here
- * can lead outside the package; {@link readDirectoryEntry} refuses such a path when it is read.
+ * A symbolic link is no entry, and the listing never follows one, to a directory or a file: the
+ * entries are the regular files reached through directories alone, as a zip's entries are, so
+ * every entry lies inside the package directory by the listing that found it, and nothing outside
+ * it is listed or read. A type the listing cannot name (`Unknown`, where the file system gives
+ * none) is read from the entry's own `lstat`.
  *
  * @param dir - The package directory.
  * @returns The paths relative to `dir`, `/`-separated, or a {@link PackageReadError} with rule
@@ -125,12 +128,21 @@ const listDirectory = Effect.fn("package.listDirectory")(function* listDirectory
   FileSystem.FileSystem
 > {
   const fs = yield* FileSystem.FileSystem;
-  const names = yield* fs.readDirectory(dir, { recursive: true });
-  const files = yield* Effect.filter(
-    names,
-    (name) => Effect.map(fs.lstat(`${dir}/${name}`), (info) => info.type === "File"),
-    { concurrency: INSPECT_CONCURRENCY },
-  );
+  const files: string[] = [];
+  const directories = [""];
+  for (let under = directories.pop(); under !== undefined; under = directories.pop()) {
+    for (const { name, type } of yield* fs.readDirectoryEntries(
+      under === "" ? dir : `${dir}/${under}`,
+    )) {
+      const path = under === "" ? name : `${under}/${name}`;
+      const listed = type === "Unknown" ? (yield* fs.lstat(`${dir}/${path}`)).type : type;
+      if (listed === "File") {
+        files.push(path);
+      } else if (listed === "Directory") {
+        directories.push(path);
+      }
+    }
+  }
 
   if (!files.includes(MANIFEST)) {
     return yield* new PackageReadError({ dir, path: MANIFEST, rule: "manifest-root" });
@@ -244,15 +256,18 @@ export const readEntry = Effect.fn("package.readEntry")(function* readEntry(
 /**
  * Read a package directory or a package zip once: every entry with its bytes.
  *
- * The entries are {@link listPackage}'s, in its order, and each one's bytes are what
- * {@link readEntry} gives for it, so a directory and a zip of the same files read the same. A zip
- * is parsed once, with its budgets checked before any entry is inflated.
+ * The entries are {@link listPackage}'s, in its order, and each one's bytes are read once. A
+ * directory's listing follows no symbolic link, so each of its entries is a regular file inside
+ * the package by the listing that found it and is read as it is, with no `lstat` or `realpath` of
+ * its own; a zip has no links, and the two read the same files the same. A listed name that is no
+ * entry path (`unsafeEntryPath`: a drive prefix or a backslash, which a file name may hold) is
+ * refused, as a zip's is. A zip is parsed once, with
+ * its budgets checked before any entry is inflated.
  *
  * @param dir - The package directory, or a `.zip` file.
  * @returns Its entries as {@link PackageFile} values, sorted by path, or a {@link PackageReadError}:
  *   `manifest-root` when `dir` has no `imsmanifest.xml` at its root, `entry-path` when a listed
- *   path leads outside the package directory through a link. Any other {@link ZipRefusal} flows
- *   out as itself.
+ *   name is no entry path. Any other {@link ZipRefusal} flows out as itself.
  */
 export const readEntries = Effect.fn("package.readEntries")(function* readEntries(
   dir: string,
@@ -269,14 +284,21 @@ export const readEntries = Effect.fn("package.readEntries")(function* readEntrie
     }));
   }
 
+  const fs = yield* FileSystem.FileSystem;
+  const paths = yield* listDirectory(dir);
+  const unsafe = paths.find((path) => Option.isSome(unsafeEntryPath(path)));
+  if (unsafe !== undefined) {
+    return yield* new PackageReadError({ dir, path: unsafe, rule: "entry-path" });
+  }
+
   return yield* Effect.forEach(
-    yield* listDirectory(dir),
+    paths,
     (path) =>
-      Effect.map(readDirectoryEntry(dir, path), (bytes): PackageFile => ({
+      Effect.map(fs.readFile(`${dir}/${path}`), (bytes): PackageFile => ({
         bytes,
         kind: kindOf(path),
         path,
       })),
-    { concurrency: INSPECT_CONCURRENCY },
+    { concurrency: READ_CONCURRENCY },
   );
 });

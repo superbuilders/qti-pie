@@ -7,7 +7,7 @@ import type { Gen } from "@bjornpagen/testing/gen";
 import { notesOnly } from "@bjornpagen/testing/sense";
 import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Array as Arr, Duration, Effect, Formatter, Option, Result } from "effect";
+import { Array as Arr, Duration, Effect, Formatter, Function, Option, Result } from "effect";
 import {
   closed,
   dependentField,
@@ -687,11 +687,11 @@ describe("rosters and value fields", () => {
                 );
                 assert.deepStrictEqual(
                   handles.map((handle) => result.codeOf(handle)),
-                  handles.map((_, at) => Option.some(at)),
+                  handles.map((_, at) => at),
                 );
                 assert.deepStrictEqual(
                   absent.map((value) => result.codeOf(value)),
-                  absent.map(() => Option.none()),
+                  absent.map(Function.constUndefined),
                 );
                 assert.deepStrictEqual(
                   [...handles, ...absent].map((value) => result.has(value)),
@@ -734,7 +734,7 @@ describe("rosters and value fields", () => {
               assert.deepStrictEqual(space.handles, codes);
               assert.deepStrictEqual(
                 [...codes, ...absent].map((value) => space.codeOf(value)),
-                [...codes.map((_, code) => Option.some(code)), ...absent.map(() => Option.none())],
+                [...codes.map((_, code) => code), ...absent.map(Function.constUndefined)],
               );
               assert.deepStrictEqual(
                 [...codes, ...absent].map((value) => space.has(value)),

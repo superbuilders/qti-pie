@@ -454,19 +454,25 @@ const unmodeledAttribute = (
  */
 const namespacesOf = (
   element: Element,
-): Result.Result<readonly XdmNamespace[], UnmodeledVocabulary> =>
-  Result.all(
-    element.attributes
-      .filter((attribute) => attribute.namespace === XMLNS_NAMESPACE)
-      .map((attribute) =>
-        attribute.references.length === 0
-          ? Result.succeed({
-              prefix: attribute.qname === "xmlns" ? "" : attribute.local,
-              uri: attribute.value,
-            })
-          : Result.fail(unmodeledAttribute(attribute, element, "namespace-entity")),
-      ),
-  );
+): Result.Result<readonly XdmNamespace[], UnmodeledVocabulary> => {
+  const namespaces: XdmNamespace[] = [];
+  for (const attribute of element.attributes) {
+    if (attribute.namespace !== XMLNS_NAMESPACE) {
+      continue;
+    }
+
+    if (attribute.references.length > 0) {
+      return Result.fail(unmodeledAttribute(attribute, element, "namespace-entity"));
+    }
+
+    namespaces.push({
+      prefix: attribute.qname === "xmlns" ? "" : attribute.local,
+      uri: attribute.value,
+    });
+  }
+
+  return Result.succeed(namespaces);
+};
 
 /**
  * The namespace bindings in scope at an element: each prefix's namespace name, the empty prefix
@@ -730,12 +736,17 @@ const childReadingOf = <V extends XdmVocabulary>(
  *
  * @param attribute - The attribute's namespace name and local name.
  * @returns The local name in no namespace, the {@link prefixOf} prefix and the local name
- *   in a namespace that has one; none in any other namespace.
+ *   in a namespace that has one; `undefined` in any other namespace.
  */
-const spellingOf = ({ local, namespace }: Attribute): Option.Option<string> =>
-  namespace === ""
-    ? Option.some(local)
-    : Option.map(Option.fromNullishOr(prefixOf.get(namespace)), (prefix) => `${prefix}:${local}`);
+const spellingOf = ({ local, namespace }: Attribute): string | undefined => {
+  if (namespace === "") {
+    return local;
+  }
+
+  const prefix = prefixOf.get(namespace);
+
+  return prefix === undefined ? undefined : `${prefix}:${local}`;
+};
 
 /**
  * Read one attribute of an element: under its closed handle where the element admits it, else
@@ -766,18 +777,14 @@ const attributeOf = <V extends XdmVocabulary>(
     name,
     references: attribute.references,
   });
-  const closed = spellingOf(attribute).pipe(
-    Option.flatMap(grammar.closedName),
-    Option.filter((handle) => grammar.admitted(kind, governs, handle)),
-  );
-  if (Option.isSome(closed)) {
-    const qualified = grammar.qualified(kind, governs, {
-      _tag: "attribute",
-      name: closed.value,
-    });
+  const spelling = spellingOf(attribute);
+  const closed =
+    spelling === undefined ? undefined : Option.getOrUndefined(grammar.closedName(spelling));
+  if (closed !== undefined && grammar.admitted(kind, governs, closed)) {
+    const qualified = grammar.qualified(kind, governs, { _tag: "attribute", name: closed });
 
     return resolvesIn(qualified, attribute.value, attribute.references.length, scope)
-      ? Result.succeed(read({ _tag: "closed", handle: closed.value, prefix: attribute.prefix }))
+      ? Result.succeed(read({ _tag: "closed", handle: closed, prefix: attribute.prefix }))
       : Result.fail(unmodeledAttribute(attribute, reading.element, "prefix-unbound"));
   }
 
@@ -830,22 +837,24 @@ const attributesOf = <V extends XdmVocabulary>(
   scope: Scope,
   grammar: ShredGrammar<V>,
 ): Result.Result<readonly XdmAttribute<V>[], UnmodeledVocabulary> => {
-  const written = reading.element.attributes.filter(
-    (attribute) => attribute.namespace !== XMLNS_NAMESPACE,
-  );
-  const read = written.map((attribute) => ({
-    attribute,
-    outcome: attributeOf(attribute, reading, governs, scope, grammar),
-  }));
-  const [refused] = read
-    .flatMap(({ attribute, outcome }) =>
-      Result.isFailure(outcome) ? [{ attribute, refusal: outcome.failure }] : [],
-    )
-    .toSorted(refusalOrder);
+  const read: XdmAttribute<V>[] = [];
+  const refused: { readonly attribute: Attribute; readonly refusal: UnmodeledVocabulary }[] = [];
+  for (const attribute of reading.element.attributes) {
+    if (attribute.namespace === XMLNS_NAMESPACE) {
+      continue;
+    }
 
-  return refused === undefined
-    ? Result.all(read.map(({ outcome }) => outcome))
-    : Result.fail(refused.refusal);
+    const outcome = attributeOf(attribute, reading, governs, scope, grammar);
+    if (Result.isFailure(outcome)) {
+      refused.push({ attribute, refusal: outcome.failure });
+    } else {
+      read.push(outcome.success);
+    }
+  }
+
+  const [first] = refused.length === 0 ? [] : refused.toSorted(refusalOrder);
+
+  return first === undefined ? Result.succeed(read) : Result.fail(first.refusal);
 };
 
 /**
@@ -958,29 +967,53 @@ const contentOf = <V extends XdmVocabulary>(
     readonly scope: Scope;
   },
   UnmodeledVocabulary
-> =>
-  Result.gen(function* elementContent() {
-    const namespaces = yield* namespacesOf(reading.element);
-    const scope = scopeOf(outer, namespaces);
-    const governs = yield* governsOf(reading, scope, grammar);
-    const attributes = yield* attributesOf(reading, governs, scope, grammar);
-    const { children } = reading.element;
-    const text = children.flatMap((child) => (child.kind === "text" ? [child.value] : [])).join("");
-    const references = children.filter((child) => child.kind === "entityRef").length;
-    const qualified = grammar.qualified(reading.kind, governs, { _tag: "text" });
-    if (!resolvesIn(qualified, text, references, scope)) {
-      return yield* Result.fail(
-        new UnmodeledVocabulary({
-          kind: "element",
-          name: reading.element.qname,
-          parent: parent.pipe(Option.map(({ qname }) => qname)),
-          reason: "prefix-unbound",
-        }),
-      );
-    }
+> => {
+  const namespaces = namespacesOf(reading.element);
+  if (Result.isFailure(namespaces)) {
+    return Result.fail(namespaces.failure);
+  }
 
-    return { attributes, governs, namespaces, prefix: reading.element.prefix, scope };
+  const scope = scopeOf(outer, namespaces.success);
+  const governs = governsOf(reading, scope, grammar);
+  if (Result.isFailure(governs)) {
+    return Result.fail(governs.failure);
+  }
+
+  const attributes = attributesOf(reading, governs.success, scope, grammar);
+  if (Result.isFailure(attributes)) {
+    return Result.fail(attributes.failure);
+  }
+
+  let text = "";
+  let references = 0;
+  for (const child of reading.element.children) {
+    if (child.kind === "text") {
+      text += child.value;
+    } else if (child.kind === "entityRef") {
+      references += 1;
+    }
+  }
+
+  const qualified = grammar.qualified(reading.kind, governs.success, { _tag: "text" });
+  if (!resolvesIn(qualified, text, references, scope)) {
+    return Result.fail(
+      new UnmodeledVocabulary({
+        kind: "element",
+        name: reading.element.qname,
+        parent: parent.pipe(Option.map(({ qname }) => qname)),
+        reason: "prefix-unbound",
+      }),
+    );
+  }
+
+  return Result.succeed({
+    attributes: attributes.success,
+    governs: governs.success,
+    namespaces: namespaces.success,
+    prefix: reading.element.prefix,
+    scope,
   });
+};
 
 /**
  * Read an element without its children: of its kind, or foreign under its exact name.
@@ -996,38 +1029,42 @@ const open = <V extends XdmVocabulary>(
   parent: Option.Option<Element>,
   outer: Scope,
   grammar: ShredGrammar<V>,
-): Result.Result<Opened<V>, UnmodeledVocabulary> =>
-  Result.map(contentOf(reading, parent, outer, grammar), (content) => {
-    const children: XdmChild<V>[] = [];
-    const { local, namespace } = reading.element;
-    const { attributes, governs, namespaces, prefix, scope } = content;
+): Result.Result<Opened<V>, UnmodeledVocabulary> => {
+  const content = contentOf(reading, parent, outer, grammar);
+  if (Result.isFailure(content)) {
+    return Result.fail(content.failure);
+  }
 
-    return {
-      children,
-      element:
-        reading._tag === "kind"
-          ? {
-              _tag: "element",
-              attributes,
-              children,
-              governs,
-              kind: reading.kind,
-              namespaces,
-              prefix,
-            }
-          : {
-              _tag: reading.kind,
-              attributes,
-              children,
-              governs,
-              name: { local, namespace },
-              namespaces,
-              prefix,
-            },
-      reading,
-      scope,
-    };
+  const children: XdmChild<V>[] = [];
+  const { local, namespace } = reading.element;
+  const { attributes, governs, namespaces, prefix, scope } = content.success;
+
+  return Result.succeed({
+    children,
+    element:
+      reading._tag === "kind"
+        ? {
+            _tag: "element",
+            attributes,
+            children,
+            governs,
+            kind: reading.kind,
+            namespaces,
+            prefix,
+          }
+        : {
+            _tag: reading.kind,
+            attributes,
+            children,
+            governs,
+            name: { local, namespace },
+            namespaces,
+            prefix,
+          },
+    reading,
+    scope,
   });
+};
 
 /**
  * A child of an element waiting to be read, and the element it is read into, whose reading is the
@@ -1069,18 +1106,19 @@ const openInto = <V extends XdmVocabulary>(
   element: Element,
   into: Opened<V>,
   grammar: ShredGrammar<V>,
-): Result.Result<Opened<V>, UnmodeledVocabulary> =>
-  Result.gen(function* openChild() {
-    const opened = yield* open(
-      yield* childReadingOf(element, into.reading, grammar),
-      Option.some(into.reading.element),
-      into.scope,
-      grammar,
-    );
-    into.children.push(opened.element);
+): Result.Result<Opened<V>, UnmodeledVocabulary> => {
+  const reading = childReadingOf(element, into.reading, grammar);
+  if (Result.isFailure(reading)) {
+    return Result.fail(reading.failure);
+  }
 
-    return opened;
-  });
+  const opened = open(reading.success, Option.some(into.reading.element), into.scope, grammar);
+  if (Result.isSuccess(opened)) {
+    into.children.push(opened.success.element);
+  }
+
+  return opened;
+};
 
 /**
  * Read the root element and everything below it.
@@ -1098,42 +1136,50 @@ const openInto = <V extends XdmVocabulary>(
 const rootOf = <V extends XdmVocabulary>(
   root: Element,
   grammar: ShredGrammar<V>,
-): Result.Result<XdmClosedElement<V>, UnmodeledVocabulary> =>
-  Result.gen(function* readRoot() {
-    const reading = yield* rootReadingOf(root, grammar);
-    const children: XdmChild<V>[] = [];
-    const { attributes, governs, namespaces, prefix, scope } = yield* contentOf(
-      reading,
-      Option.none(),
-      builtinScope,
-      grammar,
-    );
-    const element: XdmClosedElement<V> = {
-      _tag: "element",
-      attributes,
-      children,
-      governs,
-      kind: reading.kind,
-      namespaces,
-      prefix,
-    };
-    const top: Opened<V> = { children, element, reading, scope };
-    const stack: Pending<V>[] = [];
-    pushChildren(stack, top, joinRuns(root.children));
-    for (let next = stack.pop(); next !== undefined; next = stack.pop()) {
-      const { into, node } = next;
-      if (node.kind === "element") {
-        const opened = yield* openInto(node, into, grammar);
-        pushChildren(stack, opened, joinRuns(node.children));
-      } else {
-        into.children.push(
-          characterOf(node, grammar.replacesText(into.reading.kind, into.element.governs)),
-        );
-      }
-    }
+): Result.Result<XdmClosedElement<V>, UnmodeledVocabulary> => {
+  const read = rootReadingOf(root, grammar);
+  if (Result.isFailure(read)) {
+    return Result.fail(read.failure);
+  }
 
-    return element;
-  });
+  const reading = read.success;
+  const content = contentOf(reading, Option.none(), builtinScope, grammar);
+  if (Result.isFailure(content)) {
+    return Result.fail(content.failure);
+  }
+
+  const children: XdmChild<V>[] = [];
+  const { attributes, governs, namespaces, prefix, scope } = content.success;
+  const element: XdmClosedElement<V> = {
+    _tag: "element",
+    attributes,
+    children,
+    governs,
+    kind: reading.kind,
+    namespaces,
+    prefix,
+  };
+  const top: Opened<V> = { children, element, reading, scope };
+  const stack: Pending<V>[] = [];
+  pushChildren(stack, top, joinRuns(root.children));
+  for (let next = stack.pop(); next !== undefined; next = stack.pop()) {
+    const { into, node } = next;
+    if (node.kind === "element") {
+      const opened = openInto(node, into, grammar);
+      if (Result.isFailure(opened)) {
+        return Result.fail(opened.failure);
+      }
+
+      pushChildren(stack, opened.success, joinRuns(node.children));
+    } else {
+      into.children.push(
+        characterOf(node, grammar.replacesText(into.reading.kind, into.element.governs)),
+      );
+    }
+  }
+
+  return Result.succeed(element);
+};
 
 /**
  * Read a `standalone` pseudo-attribute.

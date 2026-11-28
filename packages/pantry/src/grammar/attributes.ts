@@ -1789,7 +1789,7 @@ const positioned = <R extends Admitted>(
 ): Result.Result<readonly { readonly position: number; readonly row: R }[], OutsideCodeSpace> => {
   const coded: { readonly at: number; readonly code: number; readonly row: R }[] = [];
   for (const [at, row] of rows.entries()) {
-    const code = Option.getOrUndefined(names.codeOf(row.name));
+    const code = names.codeOf(row.name);
     if (code === undefined) {
       return Result.fail(new OutsideCodeSpace({ field: "name", relation, value: row.name }));
     }
