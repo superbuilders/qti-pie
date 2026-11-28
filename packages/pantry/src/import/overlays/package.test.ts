@@ -1,4 +1,3 @@
-/* oxlint-disable unicorn/text-encoding-identifier-case -- The generated documents carry the charset label crust's reader reports, `UTF-8`. */
 /**
  * The manifest's overlay rows and each document's reference rows against a second reading of the
  * same tree: a direct walk of the XDM document, numbering its nodes in document order as the tree's

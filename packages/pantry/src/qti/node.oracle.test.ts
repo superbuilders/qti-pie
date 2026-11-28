@@ -9,7 +9,7 @@ import nodePath from "node:path";
 import { regex } from "arkregex";
 import { ChangeSet, login, role } from "@bjornpagen/grizzle";
 import type { Addition, RelationOf } from "@bjornpagen/grizzle";
-import type { RowSource } from "@bjornpagen/grizzle/compile";
+import type { RowEvaluation, RowSource } from "@bjornpagen/grizzle/compile";
 import { nativeSession, openProject } from "@bjornpagen/devtools/native-api";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it, layer } from "@effect/vitest";
@@ -986,13 +986,17 @@ interface Sources {
 const sources: Sources = { capped: cappedKey, node: Qti.relations.Node };
 
 /**
- * The checks of `Node` these tests judge, by law, each as the schema declares its name.
+ * The checks of `Node` these tests judge, by law, each read off a row's evaluation by the name the
+ * schema declares.
+ *
+ * @param evaluation - A row's evaluation as a row of `Node`.
+ * @returns Each law's verdict.
  */
-const nodeChecks = {
-  "N5 Follow": "N5_Follow",
-  "N5 admitted": "N5_admitted",
-  "N7 Last": "N7_Last",
-} as const;
+const nodeChecks = ({ checks }: RowEvaluation<typeof Qti, RelationOf<typeof Qti>>) => ({
+  "N5 Follow": checks.N5_Follow,
+  "N5 admitted": checks.N5_admitted,
+  "N7 Last": checks.N7_Last,
+});
 
 /**
  * Read a check of `Node` as grizzle's evaluator judges it: a row holds it where its predicate is
@@ -1003,14 +1007,13 @@ const nodeChecks = {
  *   leaves the check unevaluated.
  */
 const nodeCheck =
-  (law: keyof typeof nodeChecks) =>
+  (law: keyof ReturnType<typeof nodeChecks>) =>
   (row: HeldRow): boolean => {
     const evaluation = evaluate(
       sources.node,
       insideDomains(evaluate.admit(sources.node, row), law),
     );
-    // oxlint-disable-next-line typescript/no-unsafe-enum-assignment -- The check's declared name, read off its law, keys its verdict.
-    const verdict = evaluation.checks[nodeChecks[law]];
+    const verdict = nodeChecks(evaluation)[law];
 
     return Result.isSuccess(verdict)
       ? verdict.success === "holds"
