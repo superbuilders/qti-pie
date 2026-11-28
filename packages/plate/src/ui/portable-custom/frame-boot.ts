@@ -214,6 +214,21 @@ interface Echoed {
 }
 
 /**
+ * What the frame's looks since a post's settle found: the viewport and the root's block size the
+ * last look found; the side of the post the first look found the viewport on, -1 below, 1 above,
+ * 0 at it, and how far from it; and how far past the post, from that side, the first passage past
+ * it took the viewport, 0 before it, and the distance the first look found once that passage has
+ * stopped rising, so no look rises again.
+ */
+interface Looked {
+  readonly at: number;
+  readonly block: number;
+  readonly peak: number;
+  readonly reach: number;
+  readonly side: number;
+}
+
+/**
  * Where the frame stands in fitting a line to its echoes since the last post that was no echo's: it
  * has posted for the first, and samples it; it has posted the fixed point of the line through two,
  * and samples the second; it has posted the fixed point of the line through that and the estimate's
@@ -251,8 +266,8 @@ type Fit =
  * (`measured`), where the frame last judged it; the frame element's height before the last post
  * as the island's acknowledgment gave it, none before it comes, whether the island has said the
  * last post settled (`PageSettled`), and whether the element's height it settled at is another,
- * whether an observation came since the last look after it settled, and the viewport where that
- * look stood,
+ * the viewport and the root's block size the last look since it settled found, and the side of the
+ * post the first look found the viewport on,
  * and the island's device pixel ratio, as its last acknowledgment gave it;
  * the frame's resolution and the island's ratio at the last observation, which a line holds for;
  * and whether a change was seen while a post was on its way, and whether one was seen with the
@@ -269,7 +284,7 @@ interface Followed {
   fit: Fit | undefined;
   from: number | undefined;
   inline: number | undefined;
-  lookedAt: number | undefined;
+  looked: Looked | undefined;
   looking: boolean;
   moved: boolean;
   posted: number | undefined;
@@ -280,7 +295,6 @@ interface Followed {
   signalled: boolean;
   slope: number | undefined;
   spent: boolean;
-  stirred: boolean;
   stood: number;
   unseen: boolean;
 }
@@ -1320,7 +1334,7 @@ export const bootFrame = (): void => {
     fit: undefined,
     from: undefined,
     inline: undefined,
-    lookedAt: undefined,
+    looked: undefined,
     looking: false,
     moved: false,
     posted: undefined,
@@ -1331,7 +1345,6 @@ export const bootFrame = (): void => {
     signalled: false,
     slope: undefined,
     spent: false,
-    stirred: false,
     stood: measured(),
     unseen: false,
   };
@@ -1387,7 +1400,7 @@ export const bootFrame = (): void => {
     height.early = false;
     height.endured = false;
     height.from = undefined;
-    height.lookedAt = undefined;
+    height.looked = undefined;
     height.moved = false;
     height.settled = false;
     post({ kind: "height", nonce, pixels: clamped });
@@ -1883,7 +1896,6 @@ export const bootFrame = (): void => {
    */
   const waited = (): void => {
     height.unseen = true;
-    height.stirred = true;
     height.crossed ||= stands();
   };
 
@@ -2072,16 +2084,70 @@ export const bootFrame = (): void => {
   };
 
   /**
+   * Give how far past the post the first passage has taken the viewport, after a look: as far as
+   * this look found it where it went farther; once the passage stops rising, the distance the
+   * first look found, so no later look rises past the post again; 0 before any passage.
+   *
+   * @param looked The looks before.
+   * @param farther Whether this look went farther past the post (`fartherPast`).
+   * @param off How far from the post this look found the viewport.
+   * @returns The peak.
+   * @constraint A rise allowed at every passage past the post let a host rocking the frame ever
+   *   wider past it hold the echo quadratically long in its distance (RED i10l's `pastgrow`); the
+   *   first passage alone rises, so the wait is `3n + 1` looks for `n` steps of distance.
+   */
+  const risen = (looked: Looked, farther: boolean, off: number): number => {
+    if (farther) {
+      return off;
+    }
+
+    return looked.peak > 0 ? looked.reach : 0;
+  };
+
+  /**
+   * Tell whether a look finds the viewport nearer the post than the look before did.
+   *
+   * @param looked The looks before.
+   * @param at The viewport now, as measured.
+   * @param posted The post.
+   * @returns Whether it does.
+   */
+  const nearer = (looked: Looked, at: number, posted: number): boolean =>
+    Math.abs(at - posted) < Math.abs(looked.at - posted);
+
+  /**
+   * Tell whether a look finds the viewport past the post, from the side the first look found it
+   * on, in the first passage past it, farther than the look before did, and less far than the
+   * first look found it.
+   *
+   * @param looked The looks before.
+   * @param at The viewport now, as measured.
+   * @param posted The post.
+   * @returns Whether it does.
+   */
+  const fartherPast = (looked: Looked, at: number, posted: number): boolean => {
+    const off = Math.abs(at - posted);
+
+    return (
+      looked.side !== 0 &&
+      Math.sign(at - posted) === -looked.side &&
+      off > looked.peak &&
+      off < looked.reach
+    );
+  };
+
+  /**
    * Take the last post's echo once the island has said it settled (`settledAt`): in a task after
-   * each of the frame's renderings, measure the viewport, and once a look finds it where the look
-   * before did with no observation of the root's box between, the frame is at rest too, and the
-   * box last observed is the echo, judged at that viewport (`observed`, or, where none came after
-   * the post, `verified`). Each observation meanwhile, and each transition that can move a box,
-   * holds the echo a rendering more. Where the post moved the element and the viewport still
-   * stands where it stood, its move has not reached the frame, or the pipeline swallowed it: the
-   * echo is taken, so nothing waits, but judged at the first observation with the viewport moved,
-   * and a change before that is one at a fixed viewport; a probe is judged at once, and probes
-   * again if its move was swallowed (`probedAt`).
+   * each of the frame's renderings, measure the viewport, and once a look finds it and the root's
+   * box last observed where the look before did, the frame is at rest too, or finds the viewport
+   * moved since that look but no nearer the post, and not past it from the side the first look
+   * found it on, the host's own motion, and the box last observed is the echo, judged at that
+   * viewport (`observed`, or, where none came after the post, `verified`). Each observation
+   * meanwhile, and each transition that can move a box, holds the echo a rendering more. Where the
+   * post moved the element and the viewport still stands where it stood, its move has not reached
+   * the frame, or the pipeline swallowed it: the echo is taken, so nothing waits, but judged at the
+   * first observation with the viewport moved, and a change before that is one at a fixed viewport;
+   * a probe is judged at once, and probes again if its move was swallowed (`probedAt`).
    *
    * @constraint Two looks at rest are the least that tell the frame's own layout at rest from one
    *   still catching up: the island settles once its element is at rest, and the frame's viewport
@@ -2091,6 +2157,29 @@ export const bootFrame = (): void => {
    *   script-animated host, P1, `car-i7/accept/diag-red.mjs`). An echo judged where the viewport
    *   had not yet moved made each echo of `V + c` a chain at the viewport's later move, 88 px more
    *   each time (`frame-boot.test.ts`, the settled word after the frame looked).
+   * @constraint Every echo is taken, whatever moves the frame: the wait lasts only while each look
+   *   finds the viewport nearer the post, or finds it where the look before did with the box
+   *   observed since. The viewport is measured on a finite grid (`measured`'s search, in steps of
+   *   the layout unit), so each look that comes nearer comes nearer by a step at least, and a
+   *   host's motion holds the echo for at most as many looks as there are steps between the
+   *   viewport and the post, plus one, with no clock: `64·d + 1` looks from `d` px away on Blink's
+   *   and WebKit's 1/64 px grid, `60·d + 1` on Gecko's 1/60 px. Taken only where
+   *   two looks in a row found the viewport the same, with no observation between, a host that set
+   *   the frame element to the post and 1 px more in alternate frames, beside content sized from the
+   *   viewport, held each echo back for as long as it moved the element, and the frame stood short
+   *   of its content (RED i10's `rafjitter` and `rafoff3`); taken at a viewport and box found again
+   *   among the looks, a host's motion paired the box of one look with the viewport of another, and
+   *   content no height fits climbed to 3933 px in 9 s under a host moving the frame 0 to 2 px every
+   *   250 ms (RED i10l's `ticker`).
+   * @constraint A viewport carried past the post by a tween that overshoots it is waited for until
+   *   it comes back or rests: taken at the overshoot's far side, the box observed there was one the
+   *   post's own viewport did not have, and RED's staircase stood at 616 for 814 with nothing to
+   *   wake it (RED i10l's `backtween`).
+   * @constraint A viewport that stands still while the box changes is the content's own change,
+   *   which the frame follows as changes once they stop, not an echo: taken at a box found again
+   *   there, two full-height panels whose 20 px toggled every frame for 2 s had their echo judged
+   *   mid-toggle, and each such judgment chained once more, to 2700 px where they stop at 668
+   *   (COLD's RT3, Chrome 158).
    */
   const look = (): void => {
     const { atPosted, block, fit, inline, posted, settled, unseen } = height;
@@ -2115,10 +2204,30 @@ export const bootFrame = (): void => {
     }
 
     const at = measured();
+    const { looked } = height;
 
-    if (height.stirred || height.lookedAt !== at) {
-      height.stirred = false;
-      height.lookedAt = at;
+    if (looked === undefined) {
+      height.looked = {
+        at,
+        block,
+        peak: 0,
+        reach: Math.abs(at - posted),
+        side: Math.sign(at - posted),
+      };
+      soon(look);
+
+      return;
+    }
+
+    const farther = fartherPast(looked, at, posted);
+
+    if (looked.at === at ? looked.block !== block : nearer(looked, at, posted) || farther) {
+      height.looked = {
+        ...looked,
+        at,
+        block,
+        peak: risen(looked, farther, Math.abs(at - posted)),
+      };
       soon(look);
 
       return;
@@ -2179,8 +2288,6 @@ export const bootFrame = (): void => {
 
     height.moved = height.from !== undefined && Math.abs(message.height - height.from) > layoutUnit;
     height.settled = true;
-    height.stirred = false;
-    height.lookedAt = undefined;
     soon(look);
   };
 

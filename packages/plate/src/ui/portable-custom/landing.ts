@@ -19,9 +19,10 @@ import type { PageLanded, PageSettled } from "#plate/ui/portable-custom/protocol
  * Apply a height the frame posted and acknowledge it twice: measure the frame element's height,
  * write the height the island gives it, and tell the frame the element's height before and after,
  * laid out, with the page's device pixel ratio (`landed`); then read the element's laid-out height
- * in each animation frame of the page, and once two consecutive frames read it the same, tell the
- * frame the post has settled at it (`settled`), whatever moved the element meanwhile: a CSS
- * transition, a host's script tweening its height frame by frame, a clamp, or nothing.
+ * in each animation frame of the page, and once a frame finds its used height no nearer the height
+ * written than the frame before did, tell the frame the post has settled at it (`settled`),
+ * whatever moved the element meanwhile: a CSS transition, a host's script tweening its height frame
+ * by frame, a clamp, or nothing.
  *
  * @param frame The frame element.
  * @param pixels The height the frame posted.
@@ -41,10 +42,36 @@ import type { PageLanded, PageSettled } from "#plate/ui/portable-custom/protocol
  *   a frame: at an ease-in's first frames. The frame then takes its viewport where it stands as the
  *   echo, and the motion's later steps are the host's own resizes, which cost a post only where
  *   the content left the line its slope keeps, and every post is held to the content plus the
- *   viewport as measured (`postPixels` in `#plate/ui/portable-custom/frame-boot.ts`), so an early
- *   settle costs posts the content's own changes would, never a run.
- * @constraint A host that moves the element every frame for ever never settles, and the frame
- *   waits: the element's height is then the host's, which no post of the frame's would hold.
+ *   viewport as measured (`postPixels` in `#plate/ui/portable-custom/frame-boot.ts`). How many posts
+ *   an early settle costs beside content no height fits is the frame's host-move rules' to bound,
+ *   not this word's.
+ * @constraint Every post settles, whatever moves the element: the wait lasts only while each
+ *   frame brings the element's used height nearer the height written, or, in its first passage
+ *   past the height written from the side it started on, takes it farther past than the frame
+ *   before and less far than it started, as a tween that overshoots the post does before it comes
+ *   back; once a frame of that passage goes no farther, every frame must come nearer. Used heights lie on the
+ *   engine's layout grid, a finite one (1/64 px in Blink and WebKit, 1/60 px in Gecko, divided by
+ *   a CSS zoom `z` on the element or an ancestor), so each frame that comes nearer comes nearer by
+ *   a grid step at least, and each frame farther past it goes farther by a step at least, within
+ *   the first reading's distance of `n` steps: at most `n` frames come nearer before the
+ *   passage, `n` go farther in it, and `n` come nearer after it, and the wait ends within
+ *   `3n + 1` frames, with no clock (`n = 64·z·d` from `d` px away in Blink, under a zoom `z`). A tween toward the post, a CSS transition's or a host's script's, comes nearer at
+ *   each frame until it rests, and settles where two equal readings settled it; a host that holds
+ *   the element, or moves it anywhere but toward the post, ends the wait at once. Settled only
+ *   where two consecutive frames read the same, a host that set the element to the post and 1 px
+ *   more in alternate frames never settled a post, and the frame stood short of its content and
+ *   deaf to its changes for good (RED i10's `rafjitter`: 416 for 616 px; `rafoff3`, which stops
+ *   after 3 s, stayed there); settled only where a reading came again, a host that drifts the
+ *   element 0.025 px a frame, or jitters it ever wider, did the same (RED i10l's `drift`: 430 for
+ *   616; `growjitter`: 408 for 616). Settled at the first frame no nearer, a tween that overshoots
+ *   the post by a tenth, as an ease-out-back does, settled at the far side of its overshoot, and the
+ *   frame judged content there that the tween's return left: RED's staircase stood at 616 for 814
+ *   (RED i10l's `backtween`). Waited for on every frame that moved it past the post, an element
+ *   drifting up through the post at 0.5 px or 1/64 px a frame never settled (COLD i10l, 20,000
+ *   frames simulated); its farthest point past the post is held below the distance it started at.
+ *   Allowed a new farthest point at any later passage, a host rocking the element past the post
+ *   wider each time waited quadratically long, minutes for 50vh over 300 px (RED i10l's
+ *   `pastgrow`, F1 about 8.5 minutes); only the first passage may rise.
  */
 export const landHeight = (
   frame: HTMLIFrameElement,
@@ -101,19 +128,47 @@ export const landHeight = (
   frame.height = String(written);
 
   /**
-   * Read the element's height in the next animation frame, and tell the frame the post settled
-   * there once it reads as it did in the frame before.
+   * Where the element's used height stands from the height written, in its own CSS pixels, above
+   * it positive: the used height exactly as laid out, never rounded, so a motion of a layout unit
+   * reads as one.
    *
-   * @param before The height read in the frame before.
+   * @returns The offset.
    */
-  const settling = (before: number): void => {
-    requestAnimationFrame(() => {
-      const now = heightOf();
+  const gapOf = (): number =>
+    Number(getComputedStyle(frame).height.slice(0, -"px".length)) - written;
 
-      if (now === before) {
-        tell({ height: now, kind: "settled", pixels });
+  /**
+   * Read the element's height in the next animation frame, and tell the frame the post settled
+   * there once the element came no nearer the height written than it stood in the frame before,
+   * unless, in its first passage past the height written from the side it started on, it moved
+   * farther past than the frame before and less far than it started: a tween that overshoots the
+   * post, whose return is waited for.
+   *
+   * @param before Where it stood from the height written in the frame before.
+   * @param start The side of the height written it started on, -1 below, 1 above, 0 at it, and
+   *   how far from it.
+   * @param start.side The side.
+   * @param start.reach How far.
+   * @param peak How far past the height written its first passage has taken it, 0 before it, and
+   *   the distance it started at once that passage has stopped rising, so no frame rises again.
+   */
+  const settling = (
+    before: number,
+    start: { readonly reach: number; readonly side: number },
+    peak: number,
+  ): void => {
+    requestAnimationFrame(() => {
+      const gap = gapOf();
+      const off = Math.abs(gap);
+      const farther =
+        start.side !== 0 && Math.sign(gap) === -start.side && off > peak && off < start.reach;
+
+      if (off < Math.abs(before) || farther) {
+        const stopped = peak > 0 ? start.reach : 0;
+
+        settling(gap, start, farther ? off : stopped);
       } else {
-        settling(now);
+        tell({ height: heightOf(), kind: "settled", pixels });
       }
     });
   };
@@ -122,6 +177,8 @@ export const landHeight = (
 
   tell({ from, height: applied, kind: "landed", pixels, ratio: devicePixelRatio });
   requestAnimationFrame(() => {
-    settling(heightOf());
+    const gap = gapOf();
+
+    settling(gap, { reach: Math.abs(gap), side: Math.sign(gap) }, 0);
   });
 };

@@ -4509,6 +4509,109 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
+  it("takes each post's echo under a host that moves the frame to the post and 1 px more in alternate frames for ever, once a look finds the viewport moved and no nearer the post: RED i10's rafjitter", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const blank = { body: declarationsOf(""), root: declarationsOf("") };
+    const style = styleOf(pinnedOf(page.html), blank, blank);
+    const jittered = (content: Content, moved: (look: number) => number): string => {
+      const layout = observedLayout((height) => laidOut(style, content, height), {}, unzoomed);
+      const booting = booted(
+        layout.root,
+        layout.observer,
+        horizontalOnly,
+        layout.viewport,
+        () => 1,
+      );
+      let from: number = iframe.firstHeight;
+
+      booting.receive(loadOfA, booting.island);
+      layout.layOut(iframe.firstHeight);
+
+      for (const _ of Array.from({ length: 8 })) {
+        const posted = heightsOf(booting.island).at(-1) ?? from;
+
+        if (posted === from) {
+          break;
+        }
+
+        booting.landed(posted, from, posted, 1);
+
+        for (const look of Array.from({ length: 12 }, (_each, at) => at)) {
+          layout.layOut(posted + moved(look));
+          booting.resized();
+          booting.step();
+        }
+
+        from = posted;
+      }
+
+      return `${heightsOf(booting.island).join(", ")}; frame ${String(layout.viewport())} for ${String(Math.ceil(layout.layOut(layout.viewport()).block))}`;
+    };
+
+    assert.deepStrictEqual(
+      [
+        jittered({ block: 300, screens: 0.5 }, (look) => look % 2),
+        jittered({ block: 72, screens: 1 }, (look) => look % 2),
+        jittered({ block: 300, screens: 0.5 }, (look) => look),
+        jittered({ block: 300, screens: 0.5 }, (look) => (look % 2) * 2 - 1),
+        jittered({ block: 300, screens: 0.5 }, (look) => Math.min(0, 10 * look - 40)),
+        jittered({ block: 300, screens: 0.5 }, (look) => [-30, -10, 10, 20, 10, 0][look] ?? 0),
+        jittered({ block: 300, screens: 0.5 }, (look) => look - 3),
+        jittered({ block: 300, screens: 0.5 }, (look) => (look === 0 ? -5 : (look % 2) * look)),
+        jittered({ block: 300, screens: 0.5 }, (look) => (look === 0 ? -5 : 1 + (look % 2))),
+      ],
+      [
+        "466, 550, 632, 632; frame 633 for 633",
+        "388, 477; frame 478 for 566",
+        "466, 550, 632, 632; frame 643 for 638",
+        "466, 550, 632, 632; frame 633 for 633",
+        "466, 549, 632; frame 632 for 632",
+        "466, 549, 632; frame 632 for 632",
+        "466, 551, 632, 632; frame 640 for 636",
+        "466, 551, 632, 632; frame 643 for 638",
+        "466, 550, 632, 632; frame 634 for 633",
+      ],
+      "the host sets the frame to the post, then 1 px more, in each of its frames, and the frame looks once each of them: no two looks in a row find the viewport the same, and an echo taken only then never came, the frame standing at its first post while the host moved it (RED i10's rafjitter: 391 for 512 px, 416 for 616); a look that finds the viewport moved and no nearer the post takes the echo there, the box observed with it, so 50vh over 300 px reaches its fixed point, 632, by an echo at the post and 1 px more, and a heading over 100vh its stop, 477; a host that drifts the frame 1 px further from the post at each look, whose viewport no look finds again, has the echo taken at the second look the same, and 50vh over 300 px reaches 632 (RED i10l's drift and growjitter), as does a host that moves it 1 px either side of the post in turn, its viewport no nearer the post at the second look, and past it no farther than it started; a host that tweens the frame to the post in 10 px steps, a step a look, has the echo taken at its rest at the post, each look nearer the post than the one before; and a host whose tween overshoots the post by 20 px and comes back has the echo taken at its return, the overshoot's far side waited through (RED i10l's backtween: taken there, the staircase stood at 616 for 814); and a host that drifts the frame up through the post 1 px a look for ever has the echo taken once the viewport is as far past the post as it started below it, and 50vh over 300 px reaches 632 (COLD i10l's drift through the post, which a wait on every look past the post never ended); one that rocks it back to the post and past it wider each time has it taken at the second passage, which may not rise (RED i10l's pastgrow), and one that swings it 1 and 2 px past the post for ever has it taken at the first look that goes no farther past than a look before",
+    );
+  });
+
+  it("starts each post's looks afresh, so a box the last post's echo was taken at is no echo of the next before two looks find it: a post the host holds, its content changed back and on again between the looks", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    let grown = 0;
+    const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => ({
+      block: 300 + grown,
+      screens: 0.5,
+    }));
+
+    followed(booting, layout, iframe.firstHeight, iframe.firstHeight);
+
+    const stop = heightsOf(booting.island).at(-1) ?? 0;
+    const first = heightsOf(booting.island).length;
+
+    grown = 20;
+    booting.mutated();
+    layout.layOut(stop);
+    booting.later();
+
+    const held = heightsOf(booting.island).at(-1) ?? 0;
+
+    booting.landed(held, stop, stop, 1);
+    grown = 0;
+    booting.mutated();
+    layout.layOut(stop);
+    booting.step();
+    grown = 20;
+    booting.mutated();
+    layout.layOut(stop);
+    booting.later();
+
+    assert.deepStrictEqual(
+      heightsOf(booting.island).slice(first),
+      [672],
+      "50vh over 300 px stops at 632; 20 px more post 672, which the host holds at 632, and the content changes back to 300 px and on to 320 again between the frame's first two looks after the settle: the looks start afresh at the post, so the box the last post's echo was taken at is found once and the echo is taken at two looks of the content as it ends, 672 already standing. Compared with the last post's looks, the first look took that box as the echo at once, and the content's change after it posted 672 again",
+    );
+  });
+
   it("takes no change seen where the frame stood, its post acknowledged but its viewport not yet moved, as that post's echo", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
     let content: Content = { block: 72, screens: 1 };
@@ -5384,12 +5487,22 @@ const ran = (script: string, hash: string, styled: boolean): Run => {
 
 /**
  * Run every timer the frame has set, in order, and those they set, which a `Map`'s iteration
- * reaches as they are added, each as HTML calls it, with its `this` the window.
+ * reaches as they are added, each as HTML calls it, with its `this` the window; a frame that sets
+ * a timer from each of its timers for ever, a wait that never ends, fails the run by name once it
+ * has run ten thousand, so no test that drives one hangs.
  *
  * @param run The run.
  */
 const ranOut = (run: Run): void => {
+  let timersRun = 0;
+
   for (const [id, timer] of run.timers) {
+    timersRun += 1;
+    assert.isAtMost(
+      timersRun,
+      10_000,
+      "the frame's timers ran on past ten thousand: a wait that never ends",
+    );
     run.timers.delete(id);
     timer.call(run.global);
   }
@@ -6275,8 +6388,98 @@ const noInteraction = async (run: Run): Promise<void> => {
 };
 
 /**
+ * Drive a run through a host that moves the frame to its post and 1 px more in alternate frames,
+ * beside content that is not sized from the viewport: the frame's first post, the island's word
+ * that it settled, then three looks, the viewport at the post, 1 px more and the post again.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const jitteredLife = async (run: Run): Promise<void> => {
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = 150;
+
+  for (const observer of run.observers) {
+    observer([{ borderBoxSize: [{ blockSize: 300, inlineSize: 600 }] }]);
+  }
+
+  dispatch(
+    run.on,
+    "message",
+    fromIsland(run, { from: 150, height: 300, kind: "landed", nonce, pixels: 300, ratio: 1 }),
+  );
+  ranOut(run);
+  dispatch(
+    run.on,
+    "message",
+    fromIsland(run, { height: 300, kind: "settled", nonce, pixels: 300 }),
+  );
+
+  for (const height of [296, 301, 300, 301]) {
+    const [timer] = run.timers;
+
+    run.viewport.height = height;
+
+    if (timer !== undefined) {
+      run.timers.delete(timer[0]);
+      timer[1].call(run.global);
+    }
+  }
+
+  ranOut(run);
+  await setImmediate();
+};
+
+/**
+ * Drive a run whose content toggles 20 px at each of the frame's looks while its viewport stands
+ * still, then holds: the frame's first post, the island's word that it settled, four looks with
+ * the content at 300, 320, 300 and 320 px, then the rest.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const toggledLife = async (run: Run): Promise<void> => {
+  const observe = (blockSize: number): void => {
+    for (const observer of run.observers) {
+      observer([{ borderBoxSize: [{ blockSize, inlineSize: 600 }] }]);
+    }
+  };
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = 150;
+  observe(300);
+  dispatch(
+    run.on,
+    "message",
+    fromIsland(run, { from: 150, height: 300, kind: "landed", nonce, pixels: 300, ratio: 1 }),
+  );
+  run.viewport.height = 300;
+  ranOut(run);
+  dispatch(
+    run.on,
+    "message",
+    fromIsland(run, { height: 300, kind: "settled", nonce, pixels: 300 }),
+  );
+
+  for (const blockSize of [300, 320, 300, 320]) {
+    const [timer] = run.timers;
+
+    observe(blockSize);
+
+    if (timer !== undefined) {
+      run.timers.delete(timer[0]);
+      timer[1].call(run.global);
+    }
+  }
+
+  ranOut(run);
+  await setImmediate();
+};
+
+/**
  * Every run the coverage test drives: a frame with no nonce, which does nothing, each life above,
- * and a page whose policy refuses the boot's inline pins, each in a context of its own.
+ * a page whose policy refuses the boot's inline pins, content that toggles at each of the frame's
+ * looks, and a host that moves the frame back and forth every frame, each in a context of its own.
  */
 const lives: readonly {
   readonly drive: (run: Run) => Promise<void>;
@@ -6294,6 +6497,18 @@ const lives: readonly {
   { drive: thrownEarly, hash: `#${nonce}`, name: "errors before the PCI runs", styled: true },
   { drive: noInteraction, hash: `#${nonce}`, name: "no interaction", styled: true },
   { drive: async () => {}, hash: `#${nonce}`, name: "a policy refusing the pins", styled: false },
+  {
+    drive: toggledLife,
+    hash: `#${nonce}`,
+    name: "content toggled at each look",
+    styled: true,
+  },
+  {
+    drive: jitteredLife,
+    hash: `#${nonce}`,
+    name: "a host moving the frame back and forth",
+    styled: true,
+  },
 ];
 
 /**
@@ -6461,6 +6676,8 @@ describe("the frame's boot, run", () => {
       "errors before the PCI runs: booted, failed (thrown while loading), failed (A script in the frame threw.), failed (An anonymous define() ran outside every module script this frame loaded, in a later task or in a script the PCI added itself, so it names no module and was refused. Define a module while its own script runs, and list each script that defines one anonymously among the PCI's modules.), failed (A promise in the frame was rejected.)",
       'no interaction: booted, registered, failed (No registered factory serves the type identifier "urn:qti-pie:test:none", or its getInstance returned no interaction.)',
       "a policy refusing the pins: failed (The frame page's content-security policy refused the boot's own stylesheet, the pins of the root's geometry, so no height the frame posts could be trusted: its style-src must allow 'unsafe-inline', with no nonce or hash in style-src (which would make it ignored), as PCIs' own inline styles need.)",
+      "content toggled at each look: booted, height 300, height 320",
+      "a host moving the frame back and forth: booted, height 300",
     ]);
   });
 

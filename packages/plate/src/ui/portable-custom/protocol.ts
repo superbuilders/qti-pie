@@ -122,7 +122,9 @@ export interface PageClose extends Omit<PageComplete, "nonce"> {
 
 /**
  * The island's word that a height the frame posted has taken effect: the frame element's laid-out
- * height read the same in two consecutive animation frames of the island's page, whatever moved
+ * height in the first animation frame of the island's page that found it no nearer the height
+ * written than the frame before, at rest or moved anywhere but toward the post, which every post
+ * comes to (`landHeight`'s constraint in `#plate/ui/portable-custom/landing.ts`), whatever moved
  * it meanwhile, a CSS transition, a script's tween of the host's or a clamp, and that height, in
  * the island's CSS pixels. The frame takes its viewport where it stands then as the post's echo,
  * moved or not (`settledAt` in `#plate/ui/portable-custom/frame-boot.ts`).

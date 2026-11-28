@@ -205,6 +205,55 @@ const landingsIn = (page: Hosted): readonly string[] =>
       : [],
   );
 
+/**
+ * What the island told the frame of a post of 400 px under a host that moves the element to the
+ * height written plus an offset of the frame's count, through eight animation frames.
+ *
+ * @param moved The offset, by the frame's count since the post, from 1.
+ * @returns The acknowledgments.
+ */
+const settledUnder = (moved: (frame: number) => number): readonly string[] => {
+  let frames = 0;
+  const page = hosted((written) => {
+    frames += 1;
+
+    return written + moved(frames);
+  }, plainly);
+
+  page.from({ kind: "height", nonce: page.nonce, pixels: 400 });
+
+  for (const _ of Array.from({ length: 8 })) {
+    page.frame();
+  }
+
+  return landingsIn(page);
+};
+
+/**
+ * What the island told the frame of a post of 400 px under a host that drifts the element up from
+ * below the height written, through it, for ever.
+ *
+ * @param start How far below the height written the host starts the element.
+ * @param perFrame How far it moves it up each frame.
+ * @returns The acknowledgments.
+ */
+const drifted = (start: number, perFrame: number): readonly string[] => {
+  let frames = 0;
+  const page = hosted((written) => {
+    frames += 1;
+
+    return written - start + frames * perFrame;
+  }, plainly);
+
+  page.from({ kind: "height", nonce: page.nonce, pixels: 400 });
+
+  for (const _ of Array.from({ length: 64 })) {
+    page.frame();
+  }
+
+  return landingsIn(page);
+};
+
 describe("plate's island, as it answers its frame", () => {
   beforeEach(() => {
     vi.stubGlobal("devicePixelRatio", pageRatio);
@@ -276,6 +325,147 @@ describe("plate's island, as it answers its frame", () => {
       landingsIn(page),
       ["landed 150", "settled 400"],
       "the element moves 50 px a frame from 150 to 400, and settles at the frame after the one it arrived in; acknowledged at the apply alone, each step read as the host's own resize ran the frame to 6,592,961 px in 9 s",
+    );
+  });
+
+  it("settles a height a host moves back and forth every frame for ever, once a frame reads a height an earlier one read: RED i10's rafjitter", () => {
+    let flips = 0;
+    const page = hosted((written) => {
+      flips += 1;
+
+      return written + (flips % 2);
+    }, plainly);
+
+    page.from({ kind: "height", nonce: page.nonce, pixels: 400 });
+
+    for (const _ of Array.from({ length: 8 })) {
+      page.frame();
+    }
+
+    assert.deepStrictEqual(
+      landingsIn(page),
+      ["landed 150", "settled 401"],
+      "the element reads 401, 400 and 401 again; the host sets the element to the post, then 1 px more, in alternate frames, so no two consecutive frames read the same: nothing settled, and the frame stood short of its content for good (416 for 616 px)",
+    );
+  });
+
+  it("settles a height a host moves ever further from the post, whose reading never comes again, once a frame finds it no nearer the post: RED i10l's drift and growjitter", () => {
+    assert.deepStrictEqual(
+      {
+        drift: settledUnder((frame) => frame * 0.025),
+        growjitter: settledUnder((frame) => ((frame % 2) * 2 - 1) * (frame / 64)),
+      },
+      { drift: ["landed 150", "settled 400.05"], growjitter: ["landed 150", "settled 399.96875"] },
+      "the host moves the element 0.025 px further each frame, or 1/64 px more either side of the post each frame, so no reading comes again and none rests: settled only at a reading found again, nothing settled and the frame stood at its first post (RED i10l: 430 for 616 px); a frame that finds the element no nearer the post than the frame before settles it there",
+    );
+  });
+
+  it("settles a tween toward the post at its end by the element's used height, not its border box, which passes the post's number before the element reaches it", () => {
+    const page = hosted(
+      (written, now) => (now < written - 10 ? written - 10 : Math.min(written, now + 1)),
+      { border: 2, pulsing: false },
+    );
+
+    page.from({ kind: "height", nonce: page.nonce, pixels: 400 });
+
+    for (const _ of Array.from({ length: 16 })) {
+      page.frame();
+    }
+
+    assert.deepStrictEqual(
+      landingsIn(page),
+      ["landed 154", "settled 404"],
+      "the host's tween takes the element to 390 px and then 1 px a frame to the 400 written, its two 2 px borders around it: the used height comes nearer 400 at each frame until it rests there, 404 with the borders; measured by the border box, which reads 400 with the element at 396, the wait ended there, mid-tween",
+    );
+  });
+
+  it("waits through a tween that overshoots the post until it comes back, and reads each frame's used height to the layout unit, unrounded: RED i10l's backtween and M8", () => {
+    const steps = [300, 380, 420, 430, 420, 405, 400];
+    let frames = 0;
+    const overshot = hosted(() => {
+      frames += 1;
+
+      return steps[Math.min(frames, steps.length) - 1] ?? 400;
+    }, plainly);
+
+    overshot.from({ kind: "height", nonce: overshot.nonce, pixels: 400 });
+
+    for (const _ of Array.from({ length: 10 })) {
+      overshot.frame();
+    }
+
+    const crept = hosted(
+      (written, now) => (now < written - 5 ? written - 5 : Math.min(written, now + 0.25)),
+      plainly,
+    );
+
+    crept.from({ kind: "height", nonce: crept.nonce, pixels: 400 });
+
+    for (const _ of Array.from({ length: 30 })) {
+      crept.frame();
+    }
+
+    assert.deepStrictEqual(
+      { crept: landingsIn(crept), overshot: landingsIn(overshot) },
+      {
+        crept: ["landed 150", "settled 400"],
+        overshot: ["landed 150", "settled 400"],
+      },
+      "a tween from 150 that passes the 400 written, to 430, and comes back settles at its rest at 400: settled at the first frame no nearer, it settled at 430, on the overshoot's far side, and the frame judged content there that the return left (RED i10l's backtween: 616 for 814); a tween that comes nearer by 0.25 px a frame settles at its end: its heights read in whole pixels, it read no nearer for three frames in four, and settled mid-tween",
+    );
+  });
+
+  it("settles an element that drifts up through the post for ever, once it has gone as far past the post as it started below it: COLD i10l's drift through the post", () => {
+    let frames = 0;
+    const swung = hosted((written) => {
+      frames += 1;
+
+      return frames === 1 ? written - 5 : written + 1 + (frames % 2);
+    }, plainly);
+
+    swung.from({ kind: "height", nonce: swung.nonce, pixels: 400 });
+
+    for (const _ of Array.from({ length: 16 })) {
+      swung.frame();
+    }
+
+    assert.deepStrictEqual(
+      landingsIn(swung),
+      ["landed 150", "settled 402"],
+      "a host takes the element 5 px below the 400 written, then past it, and swings it between 401 and 402 for ever: 401 and 402 each take it farther past than before, and 401 again comes nearer, but 402 again goes no farther than it has been, and the word comes there, at 402; waited for on every frame past the post within the distance it started at, it never settled",
+    );
+    assert.deepStrictEqual(
+      [drifted(5, 0.5), drifted(0.25, 1 / 64)],
+      [
+        ["landed 150", "settled 404.5"],
+        ["landed 150", "settled 400.234375"],
+      ],
+      "a host drifts the element up from below the 400 written, 0.5 px a frame from 4.5 px below, or 1/64 px a frame from 0.234 px below, through it and on for ever: it comes nearer up to the post, then each frame takes it farther past, and the word comes once it is as far past as it started below, 404.5 and 400.234; waited for on every frame that moved it past the post, it never settled (COLD i10l, 20,000 frames)",
+    );
+  });
+
+  it("lets only the first passage past the post rise, so a host that rocks the element past it ever wider settles linearly in its distance: RED i10l's pastgrow", () => {
+    let frames = 0;
+    const page = hosted((written) => {
+      frames += 1;
+
+      if (frames === 1) {
+        return written - 5;
+      }
+
+      return frames % 2 === 0 ? written : written + frames / 64;
+    }, plainly);
+
+    page.from({ kind: "height", nonce: page.nonce, pixels: 400 });
+
+    for (const _ of Array.from({ length: 12 })) {
+      page.frame();
+    }
+
+    assert.deepStrictEqual(
+      landingsIn(page),
+      ["landed 150", "settled 400.078125"],
+      "the host takes the element 5 px below the 400 written, then to 400 and past it by k/64 px in each odd frame k: the first passage rises, to 3/64 px past, the next frame at 400 comes nearer, and the passage after that may not rise, so the word comes there, at 5/64 px past. With a rise allowed at every passage, the wait grew with the square of the distance, about 8.5 minutes for 50vh over 300 px (RED i10l's pastgrow)",
     );
   });
 
