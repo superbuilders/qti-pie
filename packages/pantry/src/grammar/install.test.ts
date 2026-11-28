@@ -1,7 +1,7 @@
 import { regex } from "arkregex";
 import { assert, describe, it } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
-import { noCoverage } from "@bjornpagen/testing/features";
+import { noCoverage, requiredInSpace } from "@bjornpagen/testing/features";
 import { int } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Duration, Effect, Formatter, Option, Predicate, Schema } from "effect";
@@ -193,7 +193,8 @@ const governed: ReadonlyMap<string, { readonly governs: string; readonly kind: s
  * generator's rows: each the second implementation of its declaration. The content grammar is keyed
  * by automaton where it is generated, so each of its relations is its generator's rows one to one,
  * and nothing regroups families into models here; each family's admission map's rows are held to
- * rule 0 by the admission test below.
+ * rule 0 by the admission test below. The rows search reads it by relation name
+ * ({@link restatedRows}), over every relation `install.ts` declares.
  */
 const comparisons: readonly Comparison[] = [
   { expected: () => grammar.content.strictlyHeld.rows, name: "StrictlyHeld" },
@@ -365,6 +366,18 @@ const comparisons: readonly Comparison[] = [
 ];
 
 /**
+ * The rows each restated relation's generator states, by the relation's name ({@link comparisons}).
+ */
+const restatedRows: ReadonlyMap<string, () => readonly object[]> = new Map(
+  comparisons.map(({ expected, name }) => [name, expected] as const),
+);
+
+/**
+ * The names of every closed relation `install.ts` declares.
+ */
+const installedNames: ReadonlySet<string> = new Set(installed.map(({ name }) => name));
+
+/**
  * Whether a generator states at most one row per parent's family.
  *
  * @param rows - The generator's rows.
@@ -465,42 +478,58 @@ const slotsOf = (
 
 describe("the installed relations", () => {
   it.effect(
-    "hold exactly their generators' rows, as keyed sets, every relation stated over the generator's rows",
+    "hold exactly their generators' rows, as keyed sets: every closed relation install.ts declares, each the suite restates over its generator's rows, and no restatement of a relation it does not declare",
     (ctx) =>
-      searched(
-        ctx,
-        exhaust(
-          {
-            box: "every relation stated one to one or restated over a generator's rows, every row",
-            caseHang,
-            concurrency: searchWidth,
-            coverage: noCoverage,
-            generator: int(0, comparisons.length - 1),
-            literal: Formatter.format,
-            oracle: { kind: "second-implementation", name: "composed()'s closed.ts relations" },
-            suite: "grammar/install/rows",
-          },
-          (index) =>
-            Effect.sync(() => {
-              const { expected, name } = Arr.getUnsafe(comparisons, index);
-              const relation = relationNamed(name);
-              const fields = Object.keys(relation.fields);
-              const stated = rowsOf(expected()).map((row) =>
-                Object.fromEntries(
-                  fields.flatMap((field) => {
-                    const value = row[field];
+      Effect.andThen(
+        Effect.sync(() => {
+          assert.deepStrictEqual(
+            [...restatedRows.keys()].filter((name) => !installedNames.has(name)),
+            [],
+            "every restated relation is one install.ts declares",
+          );
+        }),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "every closed relation install.ts declares, each held to its generator's rows where the suite restates them, every row",
+              caseHang,
+              concurrency: searchWidth,
+              coverage: requiredInSpace<"restated">(["restated"]),
+              generator: int(0, installed.length - 1),
+              literal: Formatter.format,
+              oracle: { kind: "second-implementation", name: "composed()'s closed.ts relations" },
+              suite: "grammar/install/rows",
+            },
+            (index, c) =>
+              Effect.sync(() => {
+                const relation = Arr.getUnsafe(installed, index);
+                const { name } = relation;
+                const expected = restatedRows.get(name);
+                if (expected === undefined) {
+                  return;
+                }
 
-                    return value === undefined ? [] : [[field, value] as const];
-                  }),
-                ),
-              );
+                c.note("restated");
 
-              assert.deepStrictEqual(
-                keyedSet(name, relation.key, relation.rows),
-                keyedSet(`${name}'s generator`, relation.key, stated),
-                name,
-              );
-            }),
+                const fields = Object.keys(relation.fields);
+                const stated = rowsOf(expected()).map((row) =>
+                  Object.fromEntries(
+                    fields.flatMap((field) => {
+                      const value = row[field];
+
+                      return value === undefined ? [] : [[field, value] as const];
+                    }),
+                  ),
+                );
+
+                assert.deepStrictEqual(
+                  keyedSet(name, relation.key, relation.rows),
+                  keyedSet(`${name}'s generator`, relation.key, stated),
+                  name,
+                );
+              }),
+          ),
         ),
       ),
   );

@@ -1,18 +1,21 @@
 /**
- * The planted value-domain cases (REP-B's and N2's G1-2 finding): three packages of the
- * every-relation package, each with one attribute written inside its lexical space but outside its
- * value domain's bound, which the law oracle and the database both refuse under `Double bound`
- * (attribute-lexical), the bound judged on the double the database parses from the attribute's
- * form:
+ * The planted value-domain cases (REP-B's and N2's G1-2 finding) as a dictionary, the one door they
+ * are read through: three packages of the every-relation package, each with one attribute written
+ * inside its lexical space but at the first value outside a bound its domain states, which the law
+ * oracle and the database both refuse under `Double bound` (attribute-lexical), the bound judged on
+ * the double the database parses from the attribute's form:
  *
  * - A test part's `qti-time-limits` with `min-time="-1"`, under `NonNegativeDoubleDType`'s
  *   `minInclusive="0.0"`;
  * - A slider's `step="-1"`, under the same bound;
  * - An outcome's `normal-maximum="0"`, under reading `normal-maximum-positive`'s `minExclusive="0"`.
  *
- * They are judged every run (`src/test/genetic.oracle.test.ts`), and the two sides agree on each:
- * none waits on a fix.
+ * They are a vocabulary of the specification's double bounds, each broken at its edge, never cases
+ * a test chose, so a search draws from them with `word`. They are judged every run
+ * (`src/test/genetic.oracle.test.ts`), each by the genetic differential, and the two sides agree on
+ * each: none waits on a fix.
  */
+import { dictionary } from "@bjornpagen/testing/dictionary";
 import { Option } from "effect";
 import { everyRelationPackage } from "#pantry/test/gen/every-relation.ts";
 import type { PackageEntries } from "#pantry/test/gen/every-relation.ts";
@@ -52,7 +55,7 @@ const editedBase = (path: string, passage: string, replacement: string): Package
 /**
  * The three planted cases.
  */
-export const plantedCases: readonly Planted[] = [
+export const plantedCases = dictionary<Planted>([
   {
     entries: editedBase(
       "test.xml",
@@ -76,4 +79,4 @@ export const plantedCases: readonly Planted[] = [
     name: 'an outcome\'s normal-maximum="0"',
     waits: Option.none(),
   },
-];
+]);
