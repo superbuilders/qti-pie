@@ -10,10 +10,16 @@
  * the target (`pnpm generate`) and refuses a committed file that differs from it
  * (`pnpm generate:check`).
  *
- * The level loads `src/grading.ts`, a generated file, so `generate` imports the level when it
- * runs, after that file's generator (`reads`), never statically.
+ * The level loads `src/grading.ts`, a generated file, and this generator imports it statically: a
+ * run loads it as it stands when it starts, before its generator writes it. The sidecars read none
+ * of its relations (each is the level's own, `Snapshot…`), so they are the same however it stands,
+ * as long as it loads.
  */
+import { QtiLom } from "@qti-pie/pantry/qti/lom.ts";
 import type { LedgerLevel } from "#ledger/delivery.ts";
+import { ledgerOf } from "#ledger/ledger.ts";
+import { registryOf } from "#ledger/registry/levels.ts";
+import { customOperators } from "#ledger/registry/operators.ts";
 import type { Generator } from "#tools/gen/generator.ts";
 
 /**
@@ -243,19 +249,13 @@ ${cardinalities.map(({ attachment, reads }) => `      .attach("${attachment}", $
 /**
  * The Ledger level's snapshot sidecars ({@link sidecarsOf}), the level built over any roster's
  * registry, since a sidecar's fields are the same under every roster: what this generator and the
- * attempt rows' (`#tools/gen/attempt-rows.ts`) print their reads from.
+ * attempt rows' (`#tools/gen/attempt-rows.ts`) print their reads from, built from this module's
+ * imports.
  *
  * @returns The sidecars.
  */
-export const levelSidecars = async (): Promise<readonly Sidecar[]> => {
-  const [{ QtiLom }, { ledgerOf }, { registryOf }, { customOperators }] = await Promise.all([
-    import("@qti-pie/pantry/qti/lom.ts"),
-    import("#ledger/ledger.ts"),
-    import("#ledger/registry/levels.ts"),
-    import("#ledger/registry/operators.ts"),
-  ]);
-
-  return sidecarsOf(
+export const levelSidecars = (): readonly Sidecar[] =>
+  sidecarsOf(
     ledgerOf(
       registryOf(QtiLom, {
         bindings: [],
@@ -266,7 +266,6 @@ export const levelSidecars = async (): Promise<readonly Sidecar[]> => {
       }).Registry,
     ),
   );
-};
 
 /**
  * The files {@link levelSidecars} reads: the Ledger level's sources and what it loads.
@@ -290,7 +289,7 @@ export const sidecarReads = [
  * printed and passed through the formatter's one pass, whose output is its own fixed point.
  */
 export const generator: Generator = {
-  generate: async (tools) => await tools.format(savedRowsText(await levelSidecars())),
+  generate: async (tools) => await tools.format(savedRowsText(levelSidecars())),
   reads: sidecarReads,
   target: "src/saved-rows.ts",
 };

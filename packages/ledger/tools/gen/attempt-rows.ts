@@ -70,7 +70,7 @@ const markReadOf = ({ columns, name }: (typeof markedValues)[number]): string =>
 /**
  * `src/attempt-rows.ts` as this generator prints it, before the formatter.
  */
-const attemptRowsText = (sidecars: Awaited<ReturnType<typeof levelSidecars>>): string => {
+const attemptRowsText = (sidecars: ReturnType<typeof levelSidecars>): string => {
   const names = [
     ...sidecars.map(({ name }) => (name.startsWith("SnapshotSingle") ? inForceOf(name) : name)),
     "Attempt",
@@ -268,7 +268,7 @@ ${cardinalities.map(({ attachment }) => `        .attach("${attachment}", attemp
  * whose output is its own fixed point.
  */
 export const generator: Generator = {
-  generate: async (tools) => await tools.format(attemptRowsText(await levelSidecars())),
+  generate: async (tools) => await tools.format(attemptRowsText(levelSidecars())),
   reads: sidecarReads,
   target: "src/attempt-rows.ts",
 };
