@@ -99,7 +99,8 @@ import type {
 import { boxHolds } from "#specimen/test/box.ts";
 
 /**
- * How long one case may run before vitest stops it: a hang guard, never a budget.
+ * Each box's case hang guard, the testing library's work guard: a case opens a page of its own and
+ * drives it, seconds alone and a minute or more on a loaded machine.
  */
 const caseHang = 300_000;
 
@@ -706,7 +707,7 @@ const variationName = (variation: Variation): string =>
         onSome: (text) => `${nameOf(variation.of)} written "${text}"`,
       });
 
-layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true, timeout: caseHang })(
+layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
   "the base-ten blocks' PCI on its synthetic items",
   (it) => {
     it.effect("the fixture folder holds exactly the specification's items", () =>

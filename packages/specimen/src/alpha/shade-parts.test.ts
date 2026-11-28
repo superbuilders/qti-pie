@@ -63,7 +63,7 @@ import {
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { regex } from "arkregex";
-import { Array as Arr, Context, Duration, Effect, Equal, Formatter, Layer, Option } from "effect";
+import { Array as Arr, Context, Effect, Equal, Formatter, Layer, Option } from "effect";
 import { shadeItem, shadePage } from "#specimen/alpha/shade-parts.ts";
 import type {
   BoundCount,
@@ -74,11 +74,6 @@ import type {
   Start,
 } from "#specimen/alpha/shade-parts.ts";
 import { boxHolds } from "#specimen/test/box.ts";
-
-/**
- * How long a rule may take before vitest fails it bare: a hang guard, never a budget.
- */
-const ruleHang = 600_000;
 
 /**
  * The parts' colours, as the browser computes them: a clear part's white, a shaded
@@ -1070,7 +1065,7 @@ const readableOf = (
   return figure === "set" && properties["rows"] === undefined && !shown && pictureReadable(markup);
 };
 
-layer(ShadeLayer, { timeout: Duration.millis(ruleHang) })("the shade-parts PCI", (it) => {
+layer(ShadeLayer)("the shade-parts PCI", (it) => {
   for (const golden of goldens) {
     it.effect(
       `SP0, SP1: ${golden.name} shows nothing before its module runs, then its figure and nothing else`,
@@ -1092,7 +1087,6 @@ layer(ShadeLayer, { timeout: Duration.millis(ruleHang) })("the shade-parts PCI",
           holdsScreen(golden, drawn);
           holdsShading(golden, drawn, new Set());
         }),
-      ruleHang,
     );
 
     it.effect(
@@ -1166,7 +1160,6 @@ layer(ShadeLayer, { timeout: Duration.millis(ruleHang) })("the shade-parts PCI",
             }
           }
         }),
-      ruleHang,
     );
   }
 
@@ -1211,44 +1204,40 @@ layer(ShadeLayer, { timeout: Duration.millis(ruleHang) })("the shade-parts PCI",
           ),
         );
       }),
-    ruleHang,
   );
 
-  it.effect(
-    "SP8: a PCI under review takes no tap and has no tab stop",
-    () =>
-      Effect.gen(function* review() {
-        const page = yield* Shade;
-        const golden = goldens.find((each) => each.name === "rectangle-vertical-4");
-        const item = yield* Effect.orDie(shadeItem("rectangle-vertical-4"));
+  it.effect("SP8: a PCI under review takes no tap and has no tab stop", () =>
+    Effect.gen(function* review() {
+      const page = yield* Shade;
+      const golden = goldens.find((each) => each.name === "rectangle-vertical-4");
+      const item = yield* Effect.orDie(shadeItem("rectangle-vertical-4"));
 
-        yield* started(page, item, { boundTo: responseOf(2), status: "review" });
-        yield* Effect.orDie(page.tap([0, 1, 2, 3]));
+      yield* started(page, item, { boundTo: responseOf(2), status: "review" });
+      yield* Effect.orDie(page.tap([0, 1, 2, 3]));
 
-        const drawn = yield* Effect.orDie(page.drawn);
+      const drawn = yield* Effect.orDie(page.drawn);
 
-        if (golden !== undefined) {
-          holdsShading(golden, drawn, new Set([0, 1]));
-        }
+      if (golden !== undefined) {
+        holdsShading(golden, drawn, new Set([0, 1]));
+      }
 
-        for (const part of drawn.parts) {
-          assert.strictEqual(part.disabled, "true", "a part under review is disabled");
-          assert.strictEqual(part.tabIndex, "-1", "a part under review is no tab stop");
-        }
+      for (const part of drawn.parts) {
+        assert.strictEqual(part.disabled, "true", "a part under review is disabled");
+        assert.strictEqual(part.tabIndex, "-1", "a part under review is no tab stop");
+      }
 
-        const { changes, response } = yield* finished(page);
+      const { changes, response } = yield* finished(page);
 
-        for (const change of changes) {
-          assert.deepStrictEqual(
-            change,
-            responseOf(2),
-            "under review the frame relays only the response it was bound to",
-          );
-        }
+      for (const change of changes) {
+        assert.deepStrictEqual(
+          change,
+          responseOf(2),
+          "under review the frame relays only the response it was bound to",
+        );
+      }
 
-        assert.deepStrictEqual(response, responseOf(2), "the response stays the bound count");
-      }),
-    ruleHang,
+      assert.deepStrictEqual(response, responseOf(2), "the response stays the bound count");
+    }),
   );
   it.effect(
     `SP9: a swipe from a part, either way, shades nothing and takes the page nowhere, on every item of the suite: the whole, each model and every part take every touch, ${String(SWIPED)}`,
@@ -1325,6 +1314,5 @@ layer(ShadeLayer, { timeout: Duration.millis(ruleHang) })("the shade-parts PCI",
           ),
         );
       }),
-    ruleHang,
   );
 });

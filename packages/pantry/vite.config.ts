@@ -15,14 +15,6 @@ const databaseFiles = globSync("src/**/*.test.ts", { cwd: import.meta.dirname })
   )
   .toSorted();
 
-/**
- * No test or hook of pantry is bounded by the wall clock, Vitest's none: a verdict never rests on
- * how long the machine took to let the work run. A search's case is held by its `caseHang`, the
- * testing library's work guard; a test that runs no search is the gate's to see hung, by its unit's
- * lack of progress.
- */
-const unbounded = 0;
-
 export default defineConfig({
   test: {
     /**
@@ -30,26 +22,33 @@ export default defineConfig({
      * given one.
      */
     globalSetup: ["@bjornpagen/testing/vitest/global-setup", "./src/test/global-setup.ts"],
+    /**
+     * The free suites and the database suites. No test or hook of either is bounded by the wall
+     * clock: each project's testTimeout and hookTimeout are 0, Vitest's none, so a verdict never
+     * rests on how long the machine took to let the work run. A search's case is held by its
+     * `caseHang`, the testing library's work guard; a test that runs no search is the gate's to see
+     * hung, by its unit's lack of progress.
+     */
     projects: [
       {
         extends: true,
         test: {
           exclude: ["**/node_modules/**", ...databaseFiles],
-          hookTimeout: unbounded,
+          hookTimeout: 0,
           include: ["src/**/*.test.ts"],
           name: "free",
           sequence: { groupOrder: 1 },
-          testTimeout: unbounded,
+          testTimeout: 0,
         },
       },
       {
         extends: true,
         test: {
-          hookTimeout: unbounded,
+          hookTimeout: 0,
           include: databaseFiles,
           name: "database",
           sequence: { groupOrder: 2 },
-          testTimeout: unbounded,
+          testTimeout: 0,
         },
       },
     ],

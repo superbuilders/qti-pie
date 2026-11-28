@@ -59,5 +59,5 @@ describe("the laws each module names where it states them", () => {
         );
       }
     }
-  }, 300_000);
+  });
 });
