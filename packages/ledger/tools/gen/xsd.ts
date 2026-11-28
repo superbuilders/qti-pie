@@ -9,6 +9,7 @@ import { xsdSql } from "#tools/gen/xsd/sql.ts";
  */
 export const generator: Generator = {
   generate: () => Promise.resolve(xsdSql(xsdClasses())),
+  kind: "process",
   reads: [],
   target: "machine/xsd.sql",
 };

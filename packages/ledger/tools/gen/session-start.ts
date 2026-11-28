@@ -661,6 +661,7 @@ const fixedPoint = async (format: GeneratorTools["format"], text: string): Promi
  */
 export const generator: Generator = {
   generate: ({ format }) => fixedPoint(format, sortKeys(source())),
+  kind: "process",
   reads: [],
   target: "src/session-start.ts",
 };
