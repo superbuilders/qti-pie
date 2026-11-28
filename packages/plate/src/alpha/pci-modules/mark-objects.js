@@ -53,6 +53,11 @@
  * which are the delivery engine's and which the PCI passes over. A property it reads that is
  * absent, malformed or written for another layout is refused when the PCI is made.
  *
+ * They are the properties its entry in `#plate/alpha/pci-modules.ts` records
+ * (`markObjects.properties`), which this script cannot import, so its reader holds the same names,
+ * and its suite holds the module to the record: a property outside it is refused naming it and
+ * every name the module reads.
+ *
  * **Why a script.** This file is the module file with types (`#plate/alpha/pci-modules.ts` says
  * why): it imports no value and exports nothing, its one statement is the AMD `define` the frame's
  * loader runs, and every helper is inside the factory, which reaches nothing but the frame's
@@ -275,6 +280,17 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
    */
   const attributeOf = (name        )         =>
     ["data", ...name.split(/(?=[A-Z])/u)].join("-").toLowerCase();
+
+  /**
+   * List attributes as a sentence writes them: `a`, `a and b`, `a, b and c`.
+   *
+   * @param names The attributes.
+   * @returns The list.
+   */
+  const listOf = (names                   )         =>
+    names.length < 2
+      ? names.join("")
+      : `${names.slice(0, -1).join(", ")} and ${names.slice(-1).join("")}`;
 
   /**
    * Refuse the configuration: throw {@link MarkObjectsRefusedError}, its message the PCI's name,
@@ -745,7 +761,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
 
     if (stray !== undefined) {
       refuse(
-        `its property ${attributeOf(stray)} is none of the PCI's: it reads data-objects, data-layout and data-per-row alone; remove it.`,
+        `its property ${attributeOf(stray)} is none of the PCI's: it reads ${listOf([...contract].map(attributeOf))} alone; remove it.`,
       );
     }
 
