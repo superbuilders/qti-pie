@@ -1043,7 +1043,7 @@ const referenceCases = [
     literal: `a based resource of ${n + 2} bytes`,
     refused: n + 2 > entryPathBytes,
   })),
-];
+] as const;
 
 /**
  * A package whose one item writes `body` in its body and `after` after it, each place a held value
@@ -1132,7 +1132,7 @@ const catalogToken = {
     `<qti-catalog-info><qti-catalog id="${segmentOf(entryBytes + 1)}"><qti-card support="spoken"><qti-html-content>Hi</qti-html-content></qti-card></qti-catalog></qti-catalog-info>`,
   ),
   literal: `a data-catalog-idref token of ${String(entryBytes + 1)} bytes`,
-};
+} as const;
 
 /**
  * The box: the package with every place short; then each place alone, in each script, at each of

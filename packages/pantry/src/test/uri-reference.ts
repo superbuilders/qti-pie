@@ -396,25 +396,10 @@ const relativeRef = sequence([
 const uriReference = either([uri, relativeRef]);
 
 /**
- * The texts already judged, since a package declares few namespace names many times.
- */
-const judged = new Map<string, boolean>();
-
-/**
  * Decide whether a text is an RFC 3986 `URI-reference`, the whole text one derivation of it.
  *
  * @param text - The text, a namespace declaration's normalized value.
  * @returns Whether some derivation of `URI-reference` spans it; the empty text is one, a
  *   `relative-ref` of an empty path.
  */
-export const isUriReference = (text: string): boolean => {
-  const held = judged.get(text);
-  if (held !== undefined) {
-    return held;
-  }
-
-  const spans = uriReference(text, 0).has(text.length);
-  judged.set(text, spans);
-
-  return spans;
-};
+export const isUriReference = (text: string): boolean => uriReference(text, 0).has(text.length);

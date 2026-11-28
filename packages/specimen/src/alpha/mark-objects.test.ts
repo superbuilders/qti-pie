@@ -125,7 +125,12 @@ const ringColour = "rgb(29, 111, 209)";
  * An object's look beyond its elements: no pseudo-element content, no background picture, and an
  * overflow that lets its ring stand outside its box.
  */
-const plainLook = { after: "none", background: "none", before: "none", overflow: "visible" };
+const plainLook = {
+  after: "none",
+  background: "none",
+  before: "none",
+  overflow: "visible",
+} as const;
 
 /**
  * The form's geometry: the fixtures' pictures, 60 CSS pixels square; an object's cell, 1.25 times
@@ -141,7 +146,7 @@ const form = {
   ringStroke: 0.1,
   side: 60,
   turn: Math.PI * (3 - Math.sqrt(5)),
-};
+} as const;
 
 /**
  * How far a measured length may stand from its reference, in CSS pixels: the browser's layout

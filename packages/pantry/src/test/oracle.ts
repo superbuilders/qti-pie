@@ -61,7 +61,17 @@
  * the CSM laws, and the typed values a domain derives beyond its regex (G5).
  */
 import { regex as arkregex } from "arkregex";
-import { Array as Arr, Effect, Equal, Option, Order, pipe, Record as Rec, Result } from "effect";
+import {
+  Array as Arr,
+  Effect,
+  Equal,
+  Function as Fn,
+  Option,
+  Order,
+  pipe,
+  Record as Rec,
+  Result,
+} from "effect";
 import { readXml } from "@qti-pie/crust/read.ts";
 import { xsdPattern } from "@qti-pie/crust/regex.ts";
 import type { XmlDocument } from "@qti-pie/crust/tree.ts";
@@ -2411,10 +2421,14 @@ const declaredTypes: ReadonlyMap<
 );
 
 /**
- * Each union member's pattern, compiled once, by the member: what decides the member a union's
- * value is validated against.
+ * A union member's pattern, compiled once per member, by its identity: what decides the member a
+ * union's value is validated against, none for a member whose definition does not compile.
  */
-const memberPatterns = new Map<Domain, Option.Option<RegExp>>();
+const memberPatternOf = Fn.memoize((member: Domain): Option.Option<RegExp> =>
+  Option.map(Result.getSuccess(compile(member, "xsd")), ({ pattern: text }) =>
+    arkregex.as(text, patternFlags),
+  ),
+);
 
 /**
  * Decide whether a union member's lexical space holds a form, the form read under the member's own
@@ -2424,17 +2438,8 @@ const memberPatterns = new Map<Domain, Option.Option<RegExp>>();
  * @param form - The form as written.
  * @returns Whether it holds it; false for a member whose definition does not compile.
  */
-const memberHolds = (member: Domain, form: string): boolean => {
-  const known = memberPatterns.get(member);
-  const pattern =
-    known ??
-    Option.map(Result.getSuccess(compile(member, "xsd")), ({ pattern: text }) =>
-      arkregex.as(text, patternFlags),
-    );
-  memberPatterns.set(member, pattern);
-
-  return Option.exists(pattern, (regex) => regex.test(form));
-};
+const memberHolds = (member: Domain, form: string): boolean =>
+  Option.exists(memberPatternOf(member), (regex) => regex.test(form));
 
 /**
  * Read the whitespace class a value of a definition is normalized under: an atomic type's own, a
@@ -3421,12 +3426,20 @@ const wholeBreaches = (
   );
 
   /**
+   * The namespace names the document's declarations bind that are no RFC 3986 URI reference, each
+   * judged once however many declarations bind it.
+   */
+  const unnamed = new Set(
+    [...new Set(rows.namespaces.map(({ uri }) => uri))].filter((uri) => !isUriReference(uri)),
+  );
+
+  /**
    * Reading `namespace-uri`: a namespace declaration's normalized value is an RFC 3986 URI
    * reference (Namespaces in XML 1.0 §3, §2.1), judged by the oracle's own reading of Appendix A's
    * grammar.
    */
   const namespaceNames = rows.namespaces
-    .filter(({ uri }) => !isUriReference(uri))
+    .filter(({ uri }) => unnamed.has(uri))
     .map(({ prefix, start, uri }) =>
       breach("Namespace name", { node: pathOf(view, start), prefix, uri }),
     );

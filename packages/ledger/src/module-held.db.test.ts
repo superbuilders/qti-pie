@@ -679,7 +679,7 @@ const framed = await Effect.runPromise(
 const host = {
   mediaUrlOf: (digest: { readonly toHex: () => string }) => `media/${digest.toHex()}`,
   pciFrame: { digest: framed.digest, loader: "/pci/frame.html" },
-};
+} as const;
 
 /**
  * The address a file's text is served at: its SHA-256's.
