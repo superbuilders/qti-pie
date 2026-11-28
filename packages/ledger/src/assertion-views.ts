@@ -61,8 +61,7 @@
  * which is how the "gradable" verdict leaves its item unserved for credit, so no attempt of it ever
  * waits for a score nobody can give.
  */
-import { contained, derived, Logic, Num, on, query, Type, v } from "@bjornpagen/grizzle";
-import type { Rule } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import type { LedgerLevel } from "#ledger/delivery.ts";
 import { named } from "#ledger/laws.ts";
 import { ExternalScoring } from "#ledger/ledger.ts";
@@ -78,7 +77,7 @@ import { QtiFloat, QtiValue } from "#ledger/scalars.ts";
  */
 const scoredAs =
   (ledger: LedgerLevel, mode: (typeof ExternalScoring.handles)[number]) =>
-  (r: Rule<LedgerLevel>) => {
+  (r: g.Rule<LedgerLevel>) => {
     const { Attribute, DeclarationName } = ledger.relations;
     const {
       package: pkg,
@@ -86,7 +85,7 @@ const scoredAs =
       start,
       identifier,
       cardinality,
-    } = v(DeclarationName, "declaration");
+    } = g.v(DeclarationName, "declaration");
 
     return r
       .match(DeclarationName, {
@@ -119,7 +118,7 @@ const scoredAs =
  * @returns The query.
  */
 export const externallyScoredOf = (ledger: LedgerLevel) =>
-  query(ledger).rule(scoredAs(ledger, "externalMachine")).rule(scoredAs(ledger, "human"));
+  g.query(ledger).rule(scoredAs(ledger, "externalMachine")).rule(scoredAs(ledger, "human"));
 
 /**
  * Each rubric group of an attempt that waits for a person's value, with its item session's stage
@@ -145,9 +144,9 @@ export const externallyScoredOf = (ledger: LedgerLevel) =>
 export const awaitingHumanEvaluationsOf = (ledger: LedgerLevel) => {
   const { HumanDemand, HumanOperatorValue, ItemSession, ProcessedAttempt } = ledger.relations;
 
-  return query(ledger).rule((r) => {
-    const { child, package: pkg, path, n, at, rubric } = v(HumanDemand, "awaitingDemand");
-    const { stage } = v(ItemSession, "awaitingSession");
+  return g.query(ledger).rule((r) => {
+    const { child, package: pkg, path, n, at, rubric } = g.v(HumanDemand, "awaitingDemand");
+    const { stage } = g.v(ItemSession, "awaitingSession");
 
     return r
       .match(HumanDemand, { at, child, n, package: pkg, path, rubric })
@@ -203,10 +202,10 @@ export const valuesInForceOf = (ledger: LedgerLevel) => {
     path: ItemSession.fields.path,
   } as const;
 
-  const inForceAssertions = query(ledger).rule((r) => {
+  const inForceAssertions = g.query(ledger).rule((r) => {
     const sessions = r.relation("sessions", sessionHeading);
-    const { child, n, package: pkg, path } = v(sessions, "assertedSession");
-    const { asserted, at, variable } = v(OutcomeAssertion, "assertion");
+    const { child, n, package: pkg, path } = g.v(sessions, "assertedSession");
+    const { asserted, at, variable } = g.v(OutcomeAssertion, "assertion");
 
     return r
       .match(sessions, { child, n, package: pkg, path })
@@ -214,7 +213,8 @@ export const valuesInForceOf = (ledger: LedgerLevel) => {
       .find({ asserted: r.max(asserted), at, child, n, package: pkg, path, variable });
   });
 
-  const singleInForce = query(ledger)
+  const singleInForce = g
+    .query(ledger)
     .rule((r) => {
       const sessions = r.relation("sessions", sessionHeading);
       const {
@@ -226,7 +226,7 @@ export const valuesInForceOf = (ledger: LedgerLevel) => {
         path,
         value,
         variable,
-      } = v(SnapshotSingle, "processed");
+      } = g.v(SnapshotSingle, "processed");
 
       return r
         .match(sessions, { child, n, package: pkg, path })
@@ -239,8 +239,8 @@ export const valuesInForceOf = (ledger: LedgerLevel) => {
       const inForce = inForceAssertions.bind({
         sessions: r.relation("sessions", sessionHeading),
       });
-      const { child, package: pkg, path, n, at, variable, asserted } = v(inForce, "inForce");
-      const { baseType, value } = v(AssertedSingle, "asserted");
+      const { child, package: pkg, path, n, at, variable, asserted } = g.v(inForce, "inForce");
+      const { baseType, value } = g.v(AssertedSingle, "asserted");
 
       return r
         .match(inForce, { asserted, at, child, n, package: pkg, path, variable })
@@ -273,26 +273,26 @@ export const assertionViewsOf = (ledger: LedgerLevel) => {
 
   const externallyScored = externallyScoredOf(ledger);
 
-  const ExternallyScored = derived("ExternallyScored", externallyScored);
+  const ExternallyScored = g.derived("ExternallyScored", externallyScored);
 
   /**
    * The values in force ({@link valuesInForceOf}) over every item session, which the relations of
    * this level and the readers of the derived relations below read.
    */
   const inForce = valuesInForceOf(ledger);
-  const everySession = query(ledger).rule((r) => {
-    const { child, n, package: pkg, path } = v(ItemSession, "everySession");
+  const everySession = g.query(ledger).rule((r) => {
+    const { child, n, package: pkg, path } = g.v(ItemSession, "everySession");
 
     return r
       .match(ItemSession, { child, n, package: pkg, path })
       .find({ child, n, package: pkg, path });
   });
 
-  const InForceAssertion = derived(
+  const InForceAssertion = g.derived(
     "InForceAssertion",
-    query(ledger).rule((r) => {
+    g.query(ledger).rule((r) => {
       const every = inForce.Assertion.bind({ sessions: everySession });
-      const { asserted, at, child, n, package: pkg, path, variable } = v(every, "inForce");
+      const { asserted, at, child, n, package: pkg, path, variable } = g.v(every, "inForce");
 
       return r
         .match(every, { asserted, at, child, n, package: pkg, path, variable })
@@ -305,9 +305,9 @@ export const assertionViewsOf = (ledger: LedgerLevel) => {
    * `PendingExternalScoring` names it: the plain query, for the relations of this level that read
    * it.
    */
-  const pendingExternalScorings = query(ledger).rule((r) => {
-    const { child, package: pkg, path, n, at } = v(ResponseSnapshot, "attempt");
-    const { identifier: variable, mode } = v(externallyScored, "scored");
+  const pendingExternalScorings = g.query(ledger).rule((r) => {
+    const { child, package: pkg, path, n, at } = g.v(ResponseSnapshot, "attempt");
+    const { identifier: variable, mode } = g.v(externallyScored, "scored");
 
     return r
       .match(ResponseSnapshot, { at, child, kind: "attempt", n, package: pkg, path })
@@ -316,13 +316,13 @@ export const assertionViewsOf = (ledger: LedgerLevel) => {
       .find({ at, child, mode, n, package: pkg, path, variable });
   });
 
-  const PendingExternalScoring = derived("PendingExternalScoring", pendingExternalScorings);
+  const PendingExternalScoring = g.derived("PendingExternalScoring", pendingExternalScorings);
 
-  const OutcomeInForceSingle = derived(
+  const OutcomeInForceSingle = g.derived(
     "OutcomeInForceSingle",
-    query(ledger).rule((r) => {
+    g.query(ledger).rule((r) => {
       const every = inForce.Single.bind({ sessions: everySession });
-      const { at, baseType, child, n, package: pkg, path, value, variable } = v(every, "inForce");
+      const { at, baseType, child, n, package: pkg, path, value, variable } = g.v(every, "inForce");
 
       return r
         .match(every, { at, baseType, child, n, package: pkg, path, value, variable })
@@ -342,12 +342,21 @@ export const assertionViewsOf = (ledger: LedgerLevel) => {
    * declares them with, since no normative rule of QTI 3.0.1 types either (PANTRY-CONFORM's J1
    * ruling).
    */
-  const outcomeInForceNumber = query(ledger)
+  const outcomeInForceNumber = g
+    .query(ledger)
     .rule((r) => {
       const floatInForce = inForce.Single.bind({ sessions: everySession });
-      const { child, package: pkg, path, n, at, variable, value: cell } = v(floatInForce, "float");
+      const {
+        child,
+        package: pkg,
+        path,
+        n,
+        at,
+        variable,
+        value: cell,
+      } = g.v(floatInForce, "float");
       const float = QtiValue.arm(cell, "float");
-      const { value } = v(float, "number");
+      const { value } = g.v(float, "number");
 
       return r
         .match(floatInForce, { at, child, n, package: pkg, path, value: cell, variable })
@@ -364,30 +373,30 @@ export const assertionViewsOf = (ledger: LedgerLevel) => {
         at,
         variable,
         value: cell,
-      } = v(integerInForce, "integer");
+      } = g.v(integerInForce, "integer");
       const integral = QtiValue.arm(cell, "integer");
-      const { value: integer } = v(integral, "number");
+      const { value: integer } = g.v(integral, "number");
 
       return r
         .match(integerInForce, { at, child, n, package: pkg, path, value: cell, variable })
         .match(integral, { value: integer })
-        .where(Num.within(integer, -exactDoubleIntegers, exactDoubleIntegers))
+        .where(g.Num.within(integer, -exactDoubleIntegers, exactDoubleIntegers))
         .find({
           at,
           child,
           n,
           package: pkg,
           path,
-          value: Logic.when(
-            Num.within(integer, -exactDoubleIntegers, exactDoubleIntegers),
-            (exact) => Type.cast(exact, QtiFloat),
+          value: g.Logic.when(
+            g.Num.within(integer, -exactDoubleIntegers, exactDoubleIntegers),
+            (exact) => g.Type.cast(exact, QtiFloat),
             Number.NaN,
           ),
           variable,
         });
     });
 
-  const AwaitingHumanEvaluation = derived(
+  const AwaitingHumanEvaluation = g.derived(
     "AwaitingHumanEvaluation",
     awaitingHumanEvaluationsOf(ledger),
   );
@@ -403,9 +412,9 @@ export const assertionViewsOf = (ledger: LedgerLevel) => {
   const laws = [
     named(
       "Assertion scoring",
-      contained(
-        on(OutcomeAssertion, "package", "path", "variable", "by"),
-        on(ExternallyScored, "package", "path", "identifier", "mode"),
+      g.contained(
+        g.on(OutcomeAssertion, "package", "path", "variable", "by"),
+        g.on(ExternallyScored, "package", "path", "identifier", "mode"),
       ),
     ),
   ] as const;

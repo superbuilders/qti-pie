@@ -19,8 +19,7 @@
  * law alone refuses it ("Inclusion cycle").
  */
 import { Option } from "effect";
-import { Bits } from "@bjornpagen/grizzle";
-import type { Addition } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import type { Kind } from "#pantry/grammar/compose.ts";
 import { Flag, grammar } from "#pantry/grammar/install.ts";
 import { isSite as isReadSite } from "#pantry/import/context.ts";
@@ -69,8 +68,8 @@ export interface TestIds {
    * Whether the package holds an entry at a path.
    */
   readonly entryAt: (path: string) => boolean;
-  readonly package: Addition<typeof Site>["package"];
-  readonly path: Addition<typeof Site>["path"];
+  readonly package: g.Addition<typeof Site>["package"];
+  readonly path: g.Addition<typeof Site>["path"];
   /**
    * The document a site's href names, with its root's kind and context, none where the path names
    * no listed document.
@@ -86,20 +85,20 @@ export interface TestIds {
  * merge unions every document's sets (`unionOf` of `#pantry/import/overlays/index.ts`).
  */
 export interface TestRows {
-  readonly AssembledDocument: ReadonlyMap<string, Addition<typeof AssembledDocument>>;
-  readonly Inclusion: ReadonlyMap<string, Addition<typeof Inclusion>>;
-  readonly Named: ReadonlyMap<string, Addition<typeof Named>>;
-  readonly Site: ReadonlyMap<string, Addition<typeof Site>>;
-  readonly SitePath: ReadonlyMap<string, Addition<typeof SitePath>>;
-  readonly SiteTarget: ReadonlyMap<string, Addition<typeof SiteTarget>>;
-  readonly StimulusRef: ReadonlyMap<string, Addition<typeof StimulusRef>>;
+  readonly AssembledDocument: ReadonlyMap<string, g.Addition<typeof AssembledDocument>>;
+  readonly Inclusion: ReadonlyMap<string, g.Addition<typeof Inclusion>>;
+  readonly Named: ReadonlyMap<string, g.Addition<typeof Named>>;
+  readonly Site: ReadonlyMap<string, g.Addition<typeof Site>>;
+  readonly SitePath: ReadonlyMap<string, g.Addition<typeof SitePath>>;
+  readonly SiteTarget: ReadonlyMap<string, g.Addition<typeof SiteTarget>>;
+  readonly StimulusRef: ReadonlyMap<string, g.Addition<typeof StimulusRef>>;
 }
 
 /**
  * The fields that name an element of a package, the key every relation of this module keyed by
  * its element holds: its package, its document's path and its start.
  */
-type ElementPlace = Pick<Addition<typeof Site>, "package" | "path" | "start">;
+type ElementPlace = Pick<g.Addition<typeof Site>, "package" | "path" | "start">;
 
 /**
  * The text of the key of a row keyed by its element.
@@ -143,7 +142,7 @@ const among = (kinds: readonly string[], kind: string): boolean => kinds.include
  * @returns Whether it places it.
  */
 const placesAt = (
-  site: Pick<Addition<typeof Site>, "kind" | "parentKind">,
+  site: Pick<g.Addition<typeof Site>, "kind" | "parentKind">,
   root: string,
 ): boolean =>
   site.kind === sectionRefKind
@@ -166,7 +165,7 @@ const placesAt = (
  * @returns Whether it splices it.
  */
 const splicesAt = (
-  site: Pick<Addition<typeof Site>, "kind" | "parentKind">,
+  site: Pick<g.Addition<typeof Site>, "kind" | "parentKind">,
   root: string,
 ): boolean =>
   site.kind === includeKind && among(splicingParents, site.parentKind) && placesAt(site, root);
@@ -317,7 +316,7 @@ type TokenOf = (node: NodeRow<Composed>) => Option.Option<string>;
  * @param token - Each node's identifier.
  * @returns The rows, by element.
  */
-const namedOf = (view: View, token: TokenOf): ReadonlyMap<string, Addition<typeof Named>> =>
+const namedOf = (view: View, token: TokenOf): ReadonlyMap<string, g.Addition<typeof Named>> =>
   byElement(
     view.rows.nodes
       .filter(({ kind }) => among(namedKinds, kind))
@@ -417,14 +416,14 @@ export const itemRefPathsOf = (document: DocumentView, ids: TestIds): readonly R
 const sitesOf = (
   view: View,
   hrefs: ReadonlyMap<bigint, ResolvedHref>,
-): ReadonlyMap<string, Addition<typeof Site>> =>
+): ReadonlyMap<string, g.Addition<typeof Site>> =>
   byElement(
     view.rows.nodes.flatMap((node) =>
       isSite(view, node)
         ? [
             {
               ...tupleOf(view, node),
-              ancestry: Bits.of(Flag, [...foldAt(view.folds, node.start).ancestry]),
+              ancestry: g.Bits.of(Flag, [...foldAt(view.folds, node.start).ancestry]),
               children: BigInt(childrenOf(view, node.start).length),
               external: hrefs.get(node.start)?.external ?? false,
               governor: governorOf(node.kind, node.governs),
@@ -453,9 +452,9 @@ const sitesOf = (
  */
 const sitePathsOf = (
   view: View,
-  sites: ReadonlyMap<string, Addition<typeof Site>>,
+  sites: ReadonlyMap<string, g.Addition<typeof Site>>,
   hrefs: ReadonlyMap<bigint, ResolvedHref>,
-): ReadonlyMap<string, Addition<typeof SitePath>> =>
+): ReadonlyMap<string, g.Addition<typeof SitePath>> =>
   byElement(
     [...sites.values()].flatMap((site) =>
       Option.match(
@@ -489,9 +488,9 @@ const sitePathsOf = (
  */
 const siteTargetsOf = (
   view: View,
-  sites: ReadonlyMap<string, Addition<typeof Site>>,
-  paths: ReadonlyMap<string, Addition<typeof SitePath>>,
-): ReadonlyMap<string, Addition<typeof SiteTarget>> =>
+  sites: ReadonlyMap<string, g.Addition<typeof Site>>,
+  paths: ReadonlyMap<string, g.Addition<typeof SitePath>>,
+): ReadonlyMap<string, g.Addition<typeof SiteTarget>> =>
   byElement(
     [...sites.values()].flatMap((site) =>
       Option.match(
@@ -533,8 +532,8 @@ const siteTargetsOf = (
  * @returns The rows, by element.
  */
 const inclusionsOf = (
-  targets: ReadonlyMap<string, Addition<typeof SiteTarget>>,
-): ReadonlyMap<string, Addition<typeof Inclusion>> =>
+  targets: ReadonlyMap<string, g.Addition<typeof SiteTarget>>,
+): ReadonlyMap<string, g.Addition<typeof Inclusion>> =>
   byElement(
     [...targets.values()].flatMap((site) =>
       site.kind === includeKind
@@ -565,7 +564,7 @@ const inclusionsOf = (
 const stimulusRefsOf = (
   view: View,
   token: TokenOf,
-): ReadonlyMap<string, Addition<typeof StimulusRef>> =>
+): ReadonlyMap<string, g.Addition<typeof StimulusRef>> =>
   byElement(
     view.rows.nodes
       .filter(({ kind }) => kind === stimulusRefKind)
@@ -622,14 +621,14 @@ export const rowsOf = (document: DocumentView, ids: TestIds): TestRows => {
  * A member instance as its tree writes it: every field its caller writes but its root fields, with
  * its own children nested.
  */
-export type InstanceMember = Omit<Addition<typeof Instance>, "assembly" | "package"> & {
+export type InstanceMember = Omit<g.Addition<typeof Instance>, "assembly" | "package"> & {
   readonly children: readonly InstanceMember[];
 };
 
 /**
  * An assembly's root instance as its tree writes it: its root fields, and its children nested.
  */
-export type InstanceRoot = Addition<typeof Instance> & {
+export type InstanceRoot = g.Addition<typeof Instance> & {
   readonly children: readonly InstanceMember[];
 };
 
@@ -656,7 +655,7 @@ export interface AssemblyInput {
  * every row it writes.
  */
 interface AssemblyDocument extends AssemblyInput {
-  readonly document: Addition<typeof AssembledDocument>;
+  readonly document: g.Addition<typeof AssembledDocument>;
 }
 
 /**

@@ -5,7 +5,7 @@
  * whose B-tree entry a text could outgrow (`UnrepresentableKey`). A key the ledger or the QTI
  * database binds a bound by (the identifier's, the base value's) is held where it is declared.
  */
-import { keyFits, keyTextBytes, natural, pg, str } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { Chars } from "#pantry/grammar/install.ts";
 import { assert, describe, it } from "@effect/vitest";
 import {
@@ -23,7 +23,7 @@ import {
 /**
  * A closed id's column, a code of its roster, as a key holds it.
  */
-const code = pg.smallint;
+const code = g.pg.smallint;
 
 describe("qti/key-bounds", () => {
   it("fits each key text's bound beside the other texts of the key it binds, by grizzle's entry accounting", () => {
@@ -33,28 +33,28 @@ describe("qti/key-bounds", () => {
     // three paths.
     assert.isAtMost(
       entryPathBytes,
-      keyTextBytes([PackageName, code, EntryPath, natural, EntryPath, natural]),
+      g.keyTextBytes([PackageName, code, EntryPath, g.natural, EntryPath, g.natural]),
     );
     // NumberedReading's key (package, assembly, path, start, attribute, scopeInstance, scope,
     // number), its number a stretch of its reference's identifier.
     assert.isAtMost(
       identifierBytes,
-      keyTextBytes([PackageName, EntryPath, EntryPath, natural, code, natural, natural]),
+      g.keyTextBytes([PackageName, EntryPath, EntryPath, g.natural, code, g.natural, g.natural]),
     );
     // Literal's reference target (package, path, start, text, baseType).
-    assert.isAtMost(literalTextBytes, keyTextBytes([PackageName, EntryPath, natural, code]));
+    assert.isAtMost(literalTextBytes, g.keyTextBytes([PackageName, EntryPath, g.natural, code]));
     // TaxonEntry's whole heading (package, source, id, entry): three LOM texts at once, each at the
     // bound, which `keyFits` judges as the compile does a stored view's key, and no byte more.
-    assert.isTrue(keyFits([PackageName, LomText, LomText, LomText]));
+    assert.isTrue(g.keyFits([PackageName, LomText, LomText, LomText]));
     assert.isFalse(
-      keyFits([
+      g.keyFits([
         PackageName,
-        ...Array.from({ length: 3 }, () => str.bytes(lomTextBytes + 1, Chars)),
+        ...Array.from({ length: 3 }, () => g.str.bytes(lomTextBytes + 1, Chars)),
       ]),
     );
     // DescribedLang's and ListedLang's whole headings (general, package, path, value).
-    assert.isAtMost(langTextBytes, keyTextBytes([natural, PackageName, EntryPath]));
+    assert.isAtMost(langTextBytes, g.keyTextBytes([g.natural, PackageName, EntryPath]));
     // PatternText's whole heading (package, path, pattern, start).
-    assert.isAtMost(patternTextBytes, keyTextBytes([PackageName, EntryPath, natural]));
+    assert.isAtMost(patternTextBytes, g.keyTextBytes([PackageName, EntryPath, g.natural]));
   });
 });

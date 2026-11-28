@@ -4,7 +4,7 @@
  * variables the laws read are `BuiltInVariable`'s own rows, under each root
  * (`#pantry/test/built-in-roots.oracle.test.ts`).
  */
-import type { Law } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option, Result } from "effect";
@@ -391,7 +391,7 @@ const hostLaws = judgedLaws(Qti);
  * @param laws - The broken or skipped laws.
  * @returns Their names among reading 104's two.
  */
-const choiceNameLawsOf = (laws: readonly { readonly law: Law }[]): readonly string[] =>
+const choiceNameLawsOf = (laws: readonly { readonly law: g.Law }[]): readonly string[] =>
   [...lawNamesOf(laws)].filter((law) => choiceNameLaws.has(law));
 
 /**

@@ -10,8 +10,7 @@
  * schema or the oracle, never of the package.
  */
 import { randomUUID } from "node:crypto";
-import { Db } from "@bjornpagen/grizzle/runtime";
-import type { CallError } from "@bjornpagen/grizzle/runtime";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { Effect, Layer, Ref, Result } from "effect";
@@ -36,7 +35,7 @@ const fixtures = inject("fixtures");
  * The call error a serializable transaction's refusal ends a call with, SQLSTATE 40001 read by
  * grizzle: `transient`, with the server's report as its message and its reason.
  */
-const serializationFailure: CallError = {
+const serializationFailure: gRuntime.CallError = {
   kind: "transient",
   message: "could not serialize access due to concurrent update",
   reason: "SerializationFailure",
@@ -46,7 +45,7 @@ const serializationFailure: CallError = {
 /**
  * The call error of a write whose COMMIT got no answer: it may have committed.
  */
-const commitUnknown: CallError = {
+const commitUnknown: gRuntime.CallError = {
   kind: "commitUnknown",
   message: "the COMMIT was sent and no answer came",
   retry: "never",
@@ -98,7 +97,7 @@ describe.skipIf(!hasLease)("import/package.test.ts, on the lease", () => {
       Effect.gen(function* acceptsSimple() {
         const first = yield* importDir(fixtures.simple);
         const again = yield* importDir(fixtures.simple);
-        const db = yield* Db.open((yield* AuthorLogin).roles.author, {});
+        const db = yield* gRuntime.Db.open((yield* AuthorLogin).roles.author, {});
 
         assert.strictEqual(again.outcome, "unchanged");
         assert.strictEqual(again.package, first.package);
@@ -169,7 +168,7 @@ describe.skipIf(!hasLease)("import/package.test.ts, on the lease", () => {
           const attempts = yield* Ref.make(0);
           const failed = yield* Effect.flip(
             importDir(fixtures.simple, name).pipe(
-              Effect.provideService(WrapApply, <A>(_apply: Effect.Effect<A, CallError>) =>
+              Effect.provideService(WrapApply, <A>(_apply: Effect.Effect<A, gRuntime.CallError>) =>
                 Effect.andThen(
                   Ref.update(attempts, (n) => n + 1),
                   Effect.fail(serializationFailure),
@@ -204,7 +203,7 @@ describe.skipIf(!hasLease)("import/package.test.ts, on the lease", () => {
 
           const failed = yield* Effect.flip(
             importDir(fixtures.simple, name).pipe(
-              Effect.provideService(WrapApply, <A>(apply: Effect.Effect<A, CallError>) =>
+              Effect.provideService(WrapApply, <A>(apply: Effect.Effect<A, gRuntime.CallError>) =>
                 Effect.andThen(
                   Ref.update(attempts, (n) => n + 1),
                   Effect.andThen(apply, Effect.fail(commitUnknown)),

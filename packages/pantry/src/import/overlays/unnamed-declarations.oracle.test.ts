@@ -19,7 +19,7 @@
  * identifier each of {@link identifiers}, its mapping each of {@link mappings}, alone or beside an
  * outcome declaration that writes the same identifier: 7 × 5 × 2 = 70 packages, exhausted.
  */
-import { keyTextBytes } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
@@ -72,7 +72,7 @@ const identifiers: readonly { readonly attribute: string; readonly naming: Namin
  * key holds, bounded only by PostgreSQL's regex limit (`matchedTextBytes`, a quarter of a
  * gigabyte), which no drawn key approaches, so the import admits it.
  */
-const longKey = "q".repeat(keyTextBytes([]) + 1);
+const longKey = "q".repeat(g.keyTextBytes([]) + 1);
 
 /**
  * The mappings the declaration holds, each with its cardinality and base type and what the law

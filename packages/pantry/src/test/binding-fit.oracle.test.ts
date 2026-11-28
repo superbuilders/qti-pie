@@ -41,7 +41,7 @@ import { exhaust } from "@bjornpagen/testing/explore";
 import { noCoverage } from "@bjornpagen/testing/features";
 import { int } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
-import type { Addition } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import { Duration, Effect, Option } from "effect";
 import { Qti } from "#pantry/qti/schema.ts";
 import { BindingFit, grammar, RecordBindingFit } from "#pantry/grammar/install.ts";
@@ -83,7 +83,7 @@ const base = everyRelationPackage({ choices: 2, hotspots: 1, hottexts: 1 });
 /**
  * A binding row the importer writes, an item's own or one in place.
  */
-type BindingRow = Addition<typeof BoundVariable> | Addition<typeof PlacedBinding>;
+type BindingRow = g.Addition<typeof BoundVariable> | g.Addition<typeof PlacedBinding>;
 
 /**
  * A response declaration a binding's name resolves to, as the queries read it: its place in the

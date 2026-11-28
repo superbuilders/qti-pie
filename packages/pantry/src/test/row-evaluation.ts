@@ -4,15 +4,8 @@
  * judges a refused write's rows by. A test compiles a schema's evaluator once, where its module
  * loads, and holds a row it builds to a check of it.
  */
-import { rowEvaluator } from "@bjornpagen/grizzle/compile";
-import type { AnySchema } from "@bjornpagen/grizzle";
-import type {
-  CheckVerdict,
-  DomainRefused,
-  RowEvaluator,
-  Unevaluated,
-  ValueRefused,
-} from "@bjornpagen/grizzle/compile";
+import * as gCompile from "@bjornpagen/grizzle/compile";
+import type * as g from "@bjornpagen/grizzle";
 import { assert } from "@effect/vitest";
 import { Option, Result } from "effect";
 
@@ -23,8 +16,8 @@ import { Option, Result } from "effect";
  * @returns Its evaluator.
  * @throws {CompileError} When the schema does not compile, which fails the module that builds it.
  */
-export const evaluatorOf = <S extends AnySchema>(schema: S): RowEvaluator<S> => {
-  const made = rowEvaluator(schema);
+export const evaluatorOf = <S extends g.AnySchema>(schema: S): gCompile.RowEvaluator<S> => {
+  const made = gCompile.rowEvaluator(schema);
   if (Result.isFailure(made)) {
     throw made.failure;
   }
@@ -41,7 +34,7 @@ export const evaluatorOf = <S extends AnySchema>(schema: S): RowEvaluator<S> => 
  *   builds inside its domains.
  */
 export const insideDomains = <A, R>(
-  evaluation: Result.Result<A, ValueRefused<R> | DomainRefused<R>>,
+  evaluation: Result.Result<A, gCompile.ValueRefused<R> | gCompile.DomainRefused<R>>,
   what: string,
 ): A =>
   Result.isSuccess(evaluation)
@@ -55,7 +48,10 @@ export const insideDomains = <A, R>(
  * @param what - The check and the row, for a failure's words.
  * @returns Whether the row breaks the check; the case fails where the host does not evaluate it.
  */
-const isBroken = (verdict: Result.Result<CheckVerdict, Unevaluated>, what: string): boolean =>
+const isBroken = (
+  verdict: Result.Result<gCompile.CheckVerdict, gCompile.Unevaluated>,
+  what: string,
+): boolean =>
   Result.isSuccess(verdict)
     ? verdict.success === "breaks"
     : assert.fail(`the host evaluates ${what}: ${verdict.failure.why}`);
@@ -70,8 +66,8 @@ const isBroken = (verdict: Result.Result<CheckVerdict, Unevaluated>, what: strin
  *   reads; the case fails where the host does not evaluate the check.
  */
 export const brokenIn = <A, R>(
-  evaluation: Result.Result<A, ValueRefused<R> | DomainRefused<R>>,
-  verdict: (evaluated: A) => Result.Result<CheckVerdict, Unevaluated>,
+  evaluation: Result.Result<A, gCompile.ValueRefused<R> | gCompile.DomainRefused<R>>,
+  verdict: (evaluated: A) => Result.Result<gCompile.CheckVerdict, gCompile.Unevaluated>,
   what: string,
 ): Option.Option<boolean> =>
   Result.isSuccess(evaluation)

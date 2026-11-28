@@ -8,8 +8,7 @@
  *
  * @module
  */
-import { query, v } from "@bjornpagen/grizzle";
-import type { InputOrigin, Term } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { documentScanOf } from "@qti-pie/pantry/export/scan.ts";
 import { QtiMedia } from "@qti-pie/pantry/qti/media.ts";
 
@@ -20,7 +19,7 @@ const { ObjectIdentifier, ReferencePath, ServedFile, WithheldFile } = QtiMedia.r
  * from a parent's head. It is concrete, never a type parameter, as pantry's `documentScanOf` takes
  * it, so a match on it fixes its field in the evidence the attachments read.
  */
-type TextInput = Term<string, unknown, InputOrigin, "text">;
+type TextInput = g.Term<string, unknown, g.InputOrigin, "text">;
 
 /**
  * A document's key as parent variables: its package's name and its path.
@@ -40,8 +39,8 @@ export interface DocumentInput {
  * @returns The files, by path, an `"array"` attachment.
  */
 export const filesOf = (document: DocumentInput) =>
-  query(QtiMedia).rule((r) => {
-    const { digest, target } = v(ServedFile, "served");
+  g.query(QtiMedia).rule((r) => {
+    const { digest, target } = g.v(ServedFile, "served");
 
     return r
       .match(ServedFile, { digest, package: document.package, path: document.path, target })
@@ -58,8 +57,8 @@ export const filesOf = (document: DocumentInput) =>
  * @returns The files, by path, an `"array"` attachment.
  */
 export const withheldOf = (document: DocumentInput) =>
-  query(QtiMedia).rule((r) => {
-    const { target } = v(WithheldFile, "withheld");
+  g.query(QtiMedia).rule((r) => {
+    const { target } = g.v(WithheldFile, "withheld");
 
     return r
       .match(WithheldFile, { package: document.package, path: document.path, target })
@@ -84,9 +83,10 @@ export const withheldOf = (document: DocumentInput) =>
  *   it".
  */
 export const stimuliOf = (item: DocumentInput) =>
-  query(QtiMedia)
+  g
+    .query(QtiMedia)
     .rule((r) => {
-      const { package: pkg, target } = v(ReferencePath, "stimulus");
+      const { package: pkg, target } = g.v(ReferencePath, "stimulus");
 
       return r
         .match(ReferencePath, {
@@ -114,9 +114,10 @@ export const stimuliOf = (item: DocumentInput) =>
  * @returns The item's read, an `"array"` attachment of at most one row.
  */
 export const itemRowsOf = (item: DocumentInput) =>
-  query(QtiMedia)
+  g
+    .query(QtiMedia)
     .rule((r) => {
-      const { package: pkg, path, value: identifier } = v(ObjectIdentifier, "identifier");
+      const { package: pkg, path, value: identifier } = g.v(ObjectIdentifier, "identifier");
 
       return r
         .match(ObjectIdentifier, { package: pkg, path, value: identifier })

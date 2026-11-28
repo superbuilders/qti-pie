@@ -9,8 +9,7 @@
  *
  * @module
  */
-import { law } from "@bjornpagen/grizzle";
-import type { Statement } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { entryOf } from "#pantry/vocab/laws.ts";
 import type { lawTable } from "#pantry/vocab/laws.ts";
 
@@ -21,7 +20,7 @@ import type { lawTable } from "#pantry/vocab/laws.ts";
  * @param statements - The statements that state it, each one a law states (no `mutable` or `race`).
  * @returns The statements, each with the law's entry.
  */
-export const declared = <S extends Extract<Parameters<typeof law>[1], Statement>>(
+export const declared = <S extends Extract<Parameters<typeof g.law>[1], g.Statement>>(
   name: keyof typeof lawTable,
   statements: readonly S[],
-): readonly S[] => statements.map((statement) => law(entryOf(name), statement));
+): readonly S[] => statements.map((statement) => g.law(entryOf(name), statement));

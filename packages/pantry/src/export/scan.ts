@@ -21,8 +21,7 @@
  * (`#pantry/model/unshred.ts`). The arms stay apart, never a union, because an attachment over a
  * union is never paged.
  */
-import { query, v } from "@bjornpagen/grizzle";
-import type { InputOrigin, NaturalDomain, Term } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import {
   Attribute,
   AttributeEntity,
@@ -55,13 +54,13 @@ import { Qti } from "#pantry/qti/schema.ts";
  * per parent. Over a type parameter that proof stays an unresolved conditional (the vendored
  * engine's `types/evidence/evidence.ts`, `DeliveryClaim`), and every `"option"` arm is refused.
  */
-type TextInput = Term<string, unknown, InputOrigin, "text">;
+type TextInput = g.Term<string, unknown, g.InputOrigin, "text">;
 
 /**
  * A parent variable of a `natural` field: a node's `start`, as `attach` mints it from a parent's
  * head, concrete for the reason {@link TextInput} is.
  */
-type PositionInput = Term<NaturalDomain, unknown, InputOrigin, "bigint", bigint>;
+type PositionInput = g.Term<g.NaturalDomain, unknown, g.InputOrigin, "bigint", bigint>;
 
 /**
  * A document's key as parent variables: its package's name and its path.
@@ -85,8 +84,8 @@ interface NodeInput extends DocumentInput {
  * @returns The comment's text.
  */
 const commentOf = (node: NodeInput) =>
-  query(Qti).rule((r) => {
-    const { value } = v(Comment, "comment");
+  g.query(Qti).rule((r) => {
+    const { value } = g.v(Comment, "comment");
 
     return r
       .match(Comment, { package: node.package, path: node.path, start: node.start, value })
@@ -100,8 +99,8 @@ const commentOf = (node: NodeInput) =>
  * @returns The instruction's target and data.
  */
 const piOf = (node: NodeInput) =>
-  query(Qti).rule((r) => {
-    const { data, target } = v(Pi, "pi");
+  g.query(Qti).rule((r) => {
+    const { data, target } = g.v(Pi, "pi");
 
     return r
       .match(Pi, { data, package: node.package, path: node.path, start: node.start, target })
@@ -115,8 +114,8 @@ const piOf = (node: NodeInput) =>
  * @returns The doctype's text.
  */
 const doctypeOf = (node: NodeInput) =>
-  query(Qti).rule((r) => {
-    const { value } = v(Doctype, "doctype");
+  g.query(Qti).rule((r) => {
+    const { value } = g.v(Doctype, "doctype");
 
     return r
       .match(Doctype, { package: node.package, path: node.path, start: node.start, value })
@@ -130,8 +129,8 @@ const doctypeOf = (node: NodeInput) =>
  * @returns The type.
  */
 const elementTypeOf = (node: NodeInput) =>
-  query(Qti).rule((r) => {
-    const { type } = v(ElementType, "elementType");
+  g.query(Qti).rule((r) => {
+    const { type } = g.v(ElementType, "elementType");
 
     return r
       .match(ElementType, { package: node.package, path: node.path, start: node.start, type })
@@ -146,8 +145,8 @@ const elementTypeOf = (node: NodeInput) =>
  * @returns The open type.
  */
 const openElementTypeOf = (node: NodeInput) =>
-  query(Qti).rule((r) => {
-    const { type } = v(OpenElementType, "openElementType");
+  g.query(Qti).rule((r) => {
+    const { type } = g.v(OpenElementType, "openElementType");
 
     return r
       .match(OpenElementType, { package: node.package, path: node.path, start: node.start, type })
@@ -161,8 +160,8 @@ const openElementTypeOf = (node: NodeInput) =>
  * @returns The name's local part and namespace.
  */
 const openElementNameOf = (node: NodeInput) =>
-  query(Qti).rule((r) => {
-    const { local, namespace } = v(OpenElementName, "openElementName");
+  g.query(Qti).rule((r) => {
+    const { local, namespace } = g.v(OpenElementName, "openElementName");
 
     return r
       .match(OpenElementName, {
@@ -182,8 +181,8 @@ const openElementNameOf = (node: NodeInput) =>
  * @returns The encoding name.
  */
 const encodingOf = (document: DocumentInput) =>
-  query(Qti).rule((r) => {
-    const { encoding } = v(EncodingDecl, "encodingDecl");
+  g.query(Qti).rule((r) => {
+    const { encoding } = g.v(EncodingDecl, "encodingDecl");
 
     return r
       .match(EncodingDecl, { encoding, package: document.package, path: document.path })
@@ -197,8 +196,8 @@ const encodingOf = (document: DocumentInput) =>
  * @returns The standalone value.
  */
 const standaloneOf = (document: DocumentInput) =>
-  query(Qti).rule((r) => {
-    const { standalone } = v(SdDecl, "sdDecl");
+  g.query(Qti).rule((r) => {
+    const { standalone } = g.v(SdDecl, "sdDecl");
 
     return r
       .match(SdDecl, { package: document.package, path: document.path, standalone })
@@ -214,9 +213,10 @@ const standaloneOf = (document: DocumentInput) =>
  * @returns The declaration's version, with `encoding` and `standalone` attached.
  */
 const declarationOf = (document: DocumentInput) =>
-  query(Qti)
+  g
+    .query(Qti)
     .rule((r) => {
-      const { version } = v(XmlDecl, "xmlDecl");
+      const { version } = g.v(XmlDecl, "xmlDecl");
 
       return r
         .match(XmlDecl, { package: document.package, path: document.path, version })
@@ -235,9 +235,10 @@ const declarationOf = (document: DocumentInput) =>
  * @returns The document's charsets, with `declaration` attached.
  */
 const documentRowOf = (node: NodeInput) =>
-  query(Qti)
+  g
+    .query(Qti)
     .rule((r) => {
-      const { charset, exportCharset } = v(Document, "documentRow");
+      const { charset, exportCharset } = g.v(Document, "documentRow");
 
       return r
         .match(Document, { charset, exportCharset, package: node.package, path: node.path })
@@ -256,9 +257,10 @@ const documentRowOf = (node: NodeInput) =>
  * @returns The attributes in key order, with `entities` attached.
  */
 const attributesOf = (node: NodeInput) =>
-  query(Qti)
+  g
+    .query(Qti)
     .rule((r) => {
-      const { lexical, name, prefix } = v(Attribute, "attribute");
+      const { lexical, name, prefix } = g.v(Attribute, "attribute");
 
       return r
         .match(Attribute, {
@@ -281,9 +283,10 @@ const attributesOf = (node: NodeInput) =>
     .attach(
       "entities",
       (attribute) =>
-        query(Qti)
+        g
+          .query(Qti)
           .rule((r) => {
-            const { entity, offset } = v(AttributeEntity, "attributeEntity");
+            const { entity, offset } = g.v(AttributeEntity, "attributeEntity");
 
             return r
               .match(AttributeEntity, {
@@ -312,7 +315,8 @@ const attributesOf = (node: NodeInput) =>
  * @returns The open attributes, with `entities` attached.
  */
 const openAttributesOf = (node: NodeInput) =>
-  query(Qti)
+  g
+    .query(Qti)
     .rule((r) => {
       const {
         at,
@@ -321,7 +325,7 @@ const openAttributesOf = (node: NodeInput) =>
         local,
         prefix,
         uri,
-      } = v(OpenAttribute, "openAttribute");
+      } = g.v(OpenAttribute, "openAttribute");
 
       return r
         .match(OpenAttribute, {
@@ -350,9 +354,10 @@ const openAttributesOf = (node: NodeInput) =>
     .attach(
       "entities",
       (attribute) =>
-        query(Qti)
+        g
+          .query(Qti)
           .rule((r) => {
-            const { entity, offset } = v(OpenAttributeEntity, "openAttributeEntity");
+            const { entity, offset } = g.v(OpenAttributeEntity, "openAttributeEntity");
 
             return r
               .match(OpenAttributeEntity, {
@@ -379,8 +384,8 @@ const openAttributesOf = (node: NodeInput) =>
  * @returns The declarations' prefixes and URIs.
  */
 const namespacesOf = (node: NodeInput) =>
-  query(Qti).rule((r) => {
-    const { prefix, uri } = v(Namespace, "namespace");
+  g.query(Qti).rule((r) => {
+    const { prefix, uri } = g.v(Namespace, "namespace");
 
     return r
       .match(Namespace, {
@@ -403,9 +408,10 @@ const namespacesOf = (node: NodeInput) =>
  * path = $2 ORDER BY start` reads off T1's index (the engine's `logical/order.ts`,
  * `completeOrder`: a key's class fixed by a parameter needs no column of its own).
  */
-export const documentScan = query(Qti)
+export const documentScan = g
+  .query(Qti)
   .rule((r) => {
-    const { at, chars, end, kind, package: owner, parent, path, prefix, start } = v(Node, "node");
+    const { at, chars, end, kind, package: owner, parent, path, prefix, start } = g.v(Node, "node");
 
     return r
       .match(Node, { at, chars, end, kind, package: owner, parent, path, prefix, start })
@@ -440,9 +446,10 @@ export const documentScan = query(Qti)
  * @returns The ordered scan, which an attachment delivers as an `"array"`.
  */
 export const documentScanOf = (document: DocumentInput) =>
-  query(Qti)
+  g
+    .query(Qti)
     .rule((r) => {
-      const { at, chars, end, kind, parent, prefix, start } = v(Node, "node");
+      const { at, chars, end, kind, parent, prefix, start } = g.v(Node, "node");
 
       return r
         .match(Node, {
@@ -492,9 +499,10 @@ export const documentScanOf = (document: DocumentInput) =>
  * `package` is in the head, fixed by its parameter, so the attachment correlates to it, as
  * {@link documentScan}'s `package` is.
  */
-export const entriesOf = query(Qti)
+export const entriesOf = g
+  .query(Qti)
   .rule((r) => {
-    const { kind, package: owner, path } = v(Entry, "entry");
+    const { kind, package: owner, path } = g.v(Entry, "entry");
 
     return r
       .match(Entry, { kind, package: owner, path })
@@ -504,8 +512,8 @@ export const entriesOf = query(Qti)
   .attach(
     "media",
     (entry) =>
-      query(Qti).rule((r) => {
-        const { digest } = v(Media, "entryMedia");
+      g.query(Qti).rule((r) => {
+        const { digest } = g.v(Media, "entryMedia");
 
         return r
           .match(Media, { digest, package: entry.package, path: entry.path })

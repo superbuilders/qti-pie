@@ -5,23 +5,8 @@
  * over generated documents, and its membership checks test the handle of the node's own `Position`
  * field, as the host judge reads them. PostgreSQL judges the laws themselves.
  */
-import {
-  bits,
-  Bits,
-  ChangeSet,
-  counted,
-  fin,
-  fold as foldOf,
-  login,
-  Monoid,
-  natural,
-  on,
-  relation,
-  role,
-  schema,
-} from "@bjornpagen/grizzle";
-import type { Addition, RelationOf } from "@bjornpagen/grizzle";
-import type { RowSource } from "@bjornpagen/grizzle/compile";
+import * as g from "@bjornpagen/grizzle";
+import type * as gCompile from "@bjornpagen/grizzle/compile";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it, layer } from "@effect/vitest";
 import { drawn as drawnCase, exhaust, explore } from "@bjornpagen/testing/explore";
@@ -66,10 +51,10 @@ const { grammar } = install;
  * The key fields of a stand-in member: its element's `(package, path, start)` and its own `name`.
  */
 const standInKey = {
-  name: natural,
+  name: g.natural,
   package: PackageName,
   path: EntryPath,
-  start: natural,
+  start: g.natural,
 } as const;
 
 /**
@@ -77,16 +62,16 @@ const standInKey = {
  * named by a family and a fold as the composed schema names them: a counted family under `Node`,
  * its or fold ending at `attrs`.
  */
-const StandInAttribute = relation(
+const StandInAttribute = g.relation(
   "StandInAttribute",
-  { ...standInKey, slot: bits(install.AttributeSlot) },
+  { ...standInKey, slot: g.bits(install.AttributeSlot) },
   ["package", "path", "start", "name"],
 );
 
 /**
  * A stand-in for the open attribute family, so `Node`'s `openAttributes` is named by a family.
  */
-const StandInOpenAttribute = relation("StandInOpenAttribute", standInKey, [
+const StandInOpenAttribute = g.relation("StandInOpenAttribute", standInKey, [
   "package",
   "path",
   "start",
@@ -96,9 +81,9 @@ const StandInOpenAttribute = relation("StandInOpenAttribute", standInKey, [
 /**
  * The stand-in attribute family.
  */
-const standInAttributes = counted(
-  on(StandInAttribute, "package", "path", "start"),
-  fin(Node, "attributes"),
+const standInAttributes = g.counted(
+  g.on(StandInAttribute, "package", "path", "start"),
+  g.fin(Node, "attributes"),
 );
 
 /**
@@ -108,7 +93,7 @@ const standInAttributes = counted(
  * @returns The schema; building it throws grizzle's `CompileError` for a statement it refuses.
  */
 const scratchSchema = () =>
-  schema(
+  g.schema(
     "NodeScratch",
     [
       install.AdmissionIn,
@@ -150,13 +135,16 @@ const scratchSchema = () =>
     [
       ...nodeLaws,
       standInAttributes,
-      foldOf(
+      g.fold(
         standInAttributes,
-        Monoid.or,
-        on(StandInAttribute, "package", "path", "start", "slot"),
-        on(Node, "package", "path", "start", "attrs"),
+        g.Monoid.or,
+        g.on(StandInAttribute, "package", "path", "start", "slot"),
+        g.on(Node, "package", "path", "start", "attrs"),
       ),
-      counted(on(StandInOpenAttribute, "package", "path", "start"), fin(Node, "openAttributes")),
+      g.counted(
+        g.on(StandInOpenAttribute, "package", "path", "start"),
+        g.fin(Node, "openAttributes"),
+      ),
     ],
   );
 
@@ -198,7 +186,7 @@ const checkedLaws: readonly LawName[] = [
  * to type a row.
  */
 const written = {
-  ancestry: Bits.of(install.Flag, []),
+  ancestry: g.Bits.of(install.Flag, []),
   chars: "",
   first: "",
   governor: "qti-assessment-item",
@@ -218,7 +206,7 @@ describe("Node's declarations", () => {
     // is built. The plan's refusals (two sequences, an axis's naming, a leaving copy) are the
     // compiler's: the scratch `grizzle generate` in the slice report drafts the same schema.
     const built = scratchSchema();
-    const author = role(
+    const author = g.role(
       built,
       "author",
       { Node, StandInAttribute },
@@ -228,7 +216,7 @@ describe("Node's declarations", () => {
     );
 
     assert.strictEqual(built.name, "NodeScratch");
-    assert.strictEqual(login(built, "scratch_app", [author]).name, "scratch_app");
+    assert.strictEqual(g.login(built, "scratch_app", [author]).name, "scratch_app");
   });
 
   it("names every check by an oracle law, each mapped to a rule, and states each law once on each relation", () => {
@@ -269,29 +257,29 @@ describe("Node's declarations", () => {
       path: true,
       prefix: true,
       state: true,
-    } as const satisfies Record<keyof Addition<typeof Node>, true>;
+    } as const satisfies Record<keyof g.Addition<typeof Node>, true>;
     const leaf = { ...written, children: [] } as const;
     const root = { package: "M", path: "item.xml" } as const;
-    const accepted = ChangeSet.empty(Scratch).insert(Node, [
+    const accepted = g.ChangeSet.empty(Scratch).insert(Node, [
       { ...leaf, ...root, children: [leaf], kind: "document", state: "0" },
     ]);
     const refused = () => [
       // @ts-expect-error -- The root names the root fields: its package and path.
-      ChangeSet.empty(Scratch).insert(Node, [{ ...leaf }]),
+      g.ChangeSet.empty(Scratch).insert(Node, [{ ...leaf }]),
       // @ts-expect-error -- A member takes its root's package and path; it names neither.
-      ChangeSet.empty(Scratch).insert(Node, [
+      g.ChangeSet.empty(Scratch).insert(Node, [
         { ...leaf, ...root, children: [{ ...leaf, ...root }] },
       ]),
       // @ts-expect-error -- A slot is drawn by grizzle from the nesting.
-      ChangeSet.empty(Scratch).insert(Node, [{ ...leaf, ...root, at: 0n }]),
+      g.ChangeSet.empty(Scratch).insert(Node, [{ ...leaf, ...root, at: 0n }]),
       // @ts-expect-error -- A position is drawn by grizzle from the nesting.
-      ChangeSet.empty(Scratch).insert(Node, [{ ...leaf, ...root, start: 0n }]),
+      g.ChangeSet.empty(Scratch).insert(Node, [{ ...leaf, ...root, start: 0n }]),
       // @ts-expect-error -- The predecessor's state is filled by grizzle along its axis.
-      ChangeSet.empty(Scratch).insert(Node, [{ ...leaf, ...root, was: "0" }]),
+      g.ChangeSet.empty(Scratch).insert(Node, [{ ...leaf, ...root, was: "0" }]),
       // @ts-expect-error -- The parent is the nesting's, never the caller's.
-      ChangeSet.empty(Scratch).insert(Node, [{ ...leaf, ...root, parent: 0n }]),
+      g.ChangeSet.empty(Scratch).insert(Node, [{ ...leaf, ...root, parent: 0n }]),
       // @ts-expect-error -- No field copies a node's characters; the fold steps `chars`.
-      ChangeSet.empty(Scratch).insert(Node, [{ ...leaf, ...root, stringPiece: "x" }]),
+      g.ChangeSet.empty(Scratch).insert(Node, [{ ...leaf, ...root, stringPiece: "x" }]),
     ];
 
     assert.lengthOf(Object.keys(fields), 13);
@@ -915,8 +903,8 @@ const cappedKey = (() => {
  * cappedKey}).
  */
 interface Sources {
-  readonly capped: RowSource<typeof Qti>;
-  readonly node: RelationOf<typeof Qti>;
+  readonly capped: gCompile.RowSource<typeof Qti>;
+  readonly node: g.RelationOf<typeof Qti>;
 }
 
 /**

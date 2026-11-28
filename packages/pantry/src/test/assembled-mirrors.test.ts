@@ -15,7 +15,7 @@
  * PostgreSQL alone does, the importer's every-relation package accepted and the unplaced cycles
  * refused.
  */
-import type { Law, LawSide } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { Effect, Formatter } from "effect";
@@ -35,7 +35,7 @@ import { nameOf } from "#pantry/test/package-name.ts";
  * @param fields - The fields.
  * @returns Whether it does.
  */
-const readsFields = (side: LawSide, relation: string, fields: readonly string[]): boolean =>
+const readsFields = (side: g.LawSide, relation: string, fields: readonly string[]): boolean =>
   side.relation === relation &&
   side.terms.length === fields.length &&
   side.terms.every((term, at) => term.kind === "field" && term.field === fields[at]);
@@ -49,7 +49,7 @@ const readsFields = (side: LawSide, relation: string, fields: readonly string[])
  */
 const containedAs =
   (from: readonly [string, readonly string[]], to: readonly [string, readonly string[]]) =>
-  (law: Law): boolean =>
+  (law: g.Law): boolean =>
     law.kind === "contained" && readsFields(law.from, ...from) && readsFields(law.to, ...to);
 
 /**
@@ -61,7 +61,7 @@ const documentKey = ["package", "path"] as const;
  * The laws the test must judge, each with its label: both halves of `Document`'s mirror with the
  * document nodes, a mirror between a relation and a constant selection of another.
  */
-const required: readonly (readonly [string, (law: Law) => boolean])[] = [
+const required: readonly (readonly [string, (law: g.Law) => boolean])[] = [
   [
     "Document(package, path) in Node(package, path)",
     containedAs(["Document", documentKey], ["Node", documentKey]),

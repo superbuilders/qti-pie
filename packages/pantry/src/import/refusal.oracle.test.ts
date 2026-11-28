@@ -1,38 +1,5 @@
-import {
-  accumulated,
-  Bits,
-  bits,
-  check,
-  closed,
-  closedId,
-  contained,
-  counted,
-  drawn,
-  fin,
-  fold,
-  generated,
-  key,
-  law as declaring,
-  lexical,
-  Logic,
-  Monoid,
-  mirrors,
-  natural,
-  on,
-  ordered,
-  pg,
-  pred,
-  relation,
-  sameLaw,
-  schema,
-  select,
-  str,
-  Text,
-  tree,
-  Type,
-} from "@bjornpagen/grizzle";
-import { lawsByStatement } from "@bjornpagen/grizzle/compile";
-import type { Law, LawSide, RegexText, StatedLaw } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
+import * as gCompile from "@bjornpagen/grizzle/compile";
 import { assert, describe, it } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
@@ -74,121 +41,133 @@ import { searchWidth } from "#pantry/test/settings.ts";
  * `Binding.node`).
  */
 const scratch = (() => {
-  const Kind = closed.ordered("Kind", ["document", "e", "text"]);
-  const Pos = closed.ordered("Pos", ["0", "1", "2"]);
-  const Slot = closed.ordered("Slot", ["0", "1"]);
-  const Name = closed.ordered("Name", ["x", "data-*"]);
-  const Follow = closed.relation(
+  const Kind = g.closed.ordered("Kind", ["document", "e", "text"]);
+  const Pos = g.closed.ordered("Pos", ["0", "1", "2"]);
+  const Slot = g.closed.ordered("Slot", ["0", "1"]);
+  const Name = g.closed.ordered("Name", ["x", "data-*"]);
+  const Follow = g.closed.relation(
     "Follow",
-    { from: closedId(Pos), parent: closedId(Kind), to: closedId(Pos) },
+    { from: g.closedId(Pos), parent: g.closedId(Kind), to: g.closedId(Pos) },
     ["parent", "from", "to"],
     [{ from: "0", parent: "document", to: "1" }],
   );
-  const Path = str.regex("^[a-z]{1,8}$");
-  const Node = relation(
+  const Path = g.str.regex("^[a-z]{1,8}$");
+  const Node = g.relation(
     "Node",
     {
-      at: drawn(natural),
-      attributes: drawn(natural),
-      attrs: accumulated(bits(Slot), Bits.of(Slot, [])),
-      children: drawn(natural),
-      countedChildren: accumulated(natural, 0n),
-      elementChildren: accumulated(natural, 0n),
-      elements: accumulated(natural, 0n),
-      elementsWas: accumulated(natural, 0n),
-      end: drawn(natural),
-      kind: closedId(Kind),
-      lastState: accumulated(closedId(Pos), "0"),
-      nearest: natural,
-      parent: drawn(natural),
-      parentKind: accumulated(closedId(Kind), "document"),
-      parentNearest: accumulated(natural, 0n),
+      at: g.drawn(g.natural),
+      attributes: g.drawn(g.natural),
+      attrs: g.accumulated(g.bits(Slot), g.Bits.of(Slot, [])),
+      children: g.drawn(g.natural),
+      countedChildren: g.accumulated(g.natural, 0n),
+      elementChildren: g.accumulated(g.natural, 0n),
+      elements: g.accumulated(g.natural, 0n),
+      elementsWas: g.accumulated(g.natural, 0n),
+      end: g.drawn(g.natural),
+      kind: g.closedId(Kind),
+      lastState: g.accumulated(g.closedId(Pos), "0"),
+      nearest: g.natural,
+      parent: g.drawn(g.natural),
+      parentKind: g.accumulated(g.closedId(Kind), "document"),
+      parentNearest: g.accumulated(g.natural, 0n),
       path: Path,
-      start: drawn(natural),
-      state: closedId(Pos),
-      was: accumulated(closedId(Pos), "0"),
+      start: g.drawn(g.natural),
+      state: g.closedId(Pos),
+      was: g.accumulated(g.closedId(Pos), "0"),
     },
     ["path", "start"],
   );
-  const Attribute = relation(
+  const Attribute = g.relation(
     "Attribute",
     {
-      at: drawn(natural),
-      attrsAfter: accumulated(bits(Slot), Bits.of(Slot, [])),
-      attrsWas: accumulated(bits(Slot), Bits.of(Slot, [])),
-      kind: accumulated(closedId(Kind), "document"),
-      name: closedId(Name),
+      at: g.drawn(g.natural),
+      attrsAfter: g.accumulated(g.bits(Slot), g.Bits.of(Slot, [])),
+      attrsWas: g.accumulated(g.bits(Slot), g.Bits.of(Slot, [])),
+      kind: g.accumulated(g.closedId(Kind), "document"),
+      name: g.closedId(Name),
       path: Path,
-      slot: bits(Slot),
-      start: natural,
+      slot: g.bits(Slot),
+      start: g.natural,
     },
     ["path", "start", "at"],
   );
-  const Binding = relation("Binding", { choices: drawn(natural), path: Path, start: natural }, [
-    "path",
-    "start",
-  ]);
-  const Choice = relation(
-    "Choice",
-    { identifier: str.regex("^[a-z]{1,8}$"), interaction: natural, path: Path, start: natural },
+  const Binding = g.relation(
+    "Binding",
+    { choices: g.drawn(g.natural), path: Path, start: g.natural },
     ["path", "start"],
   );
-  const members = select(Node, (n) => n.gt(n.start, 0n));
-  const nodeTree = tree(on(Node, "parent", "at"), fin(Node, "children"), { root: ["path"] });
-  const attributeFamily = ordered(on(Attribute, "path", "start", "at"), fin(Node, "attributes"));
-  const choiceFamily = counted(on(Choice, "path", "interaction"), fin(Binding, "choices"));
-  const parentCopy = contained(
-    on(members, "path", "parent", "parentKind", "parentNearest"),
-    on(Node, "path", "start", "kind", "nearest"),
+  const Choice = g.relation(
+    "Choice",
+    {
+      identifier: g.str.regex("^[a-z]{1,8}$"),
+      interaction: g.natural,
+      path: Path,
+      start: g.natural,
+    },
+    ["path", "start"],
   );
-  const followStep = contained(
-    on(members, "parentKind", "was", "state"),
-    on(Follow, "parent", "from", "to"),
+  const members = g.select(Node, (n) => n.gt(n.start, 0n));
+  const nodeTree = g.tree(g.on(Node, "parent", "at"), g.fin(Node, "children"), { root: ["path"] });
+  const attributeFamily = g.ordered(
+    g.on(Attribute, "path", "start", "at"),
+    g.fin(Node, "attributes"),
   );
-  const predecessorCopy = contained(
-    on(members, "path", "parent", pred("at"), "was"),
-    on(members, "path", "parent", "at", "state"),
+  const choiceFamily = g.counted(g.on(Choice, "path", "interaction"), g.fin(Binding, "choices"));
+  const parentCopy = g.contained(
+    g.on(members, "path", "parent", "parentKind", "parentNearest"),
+    g.on(Node, "path", "start", "kind", "nearest"),
   );
-  const lastSlot = contained(
-    on(Node, "path", "start", pred("children"), "lastState"),
-    on(members, "path", "parent", "at", "state"),
+  const followStep = g.contained(
+    g.on(members, "parentKind", "was", "state"),
+    g.on(Follow, "parent", "from", "to"),
   );
-  const elementCount = fold(
+  const predecessorCopy = g.contained(
+    g.on(members, "path", "parent", g.pred("at"), "was"),
+    g.on(members, "path", "parent", "at", "state"),
+  );
+  const lastSlot = g.contained(
+    g.on(Node, "path", "start", g.pred("children"), "lastState"),
+    g.on(members, "path", "parent", "at", "state"),
+  );
+  const elementCount = g.fold(
     nodeTree,
-    Monoid.count,
-    on(members, "path", "parent", "elementsWas", "elements"),
-    on(Node, "path", "start", "elementChildren"),
+    g.Monoid.count,
+    g.on(members, "path", "parent", "elementsWas", "elements"),
+    g.on(Node, "path", "start", "elementChildren"),
   );
-  const countedCount = fold(
+  const countedCount = g.fold(
     nodeTree,
-    Monoid.count,
-    on(
-      select(Node, (n) => n.and([n.gt(n.start, 0n), n.eq(n.state, "2")])),
+    g.Monoid.count,
+    g.on(
+      g.select(Node, (n) => n.and([n.gt(n.start, 0n), n.eq(n.state, "2")])),
       "path",
       "parent",
     ),
-    on(Node, "path", "start", "countedChildren"),
+    g.on(Node, "path", "start", "countedChildren"),
   );
-  const attributeOwner = contained(
-    on(Attribute, "path", "start", "kind"),
-    on(Node, "path", "start", "kind"),
+  const attributeOwner = g.contained(
+    g.on(Attribute, "path", "start", "kind"),
+    g.on(Node, "path", "start", "kind"),
   );
-  const attrsFold = fold(
+  const attrsFold = g.fold(
     attributeFamily,
-    Monoid.or,
-    on(
-      select(Attribute, (a) => Logic.not(Logic.in(a.name, ["data-*"]))),
+    g.Monoid.or,
+    g.on(
+      g.select(Attribute, (a) => g.Logic.not(g.Logic.in(a.name, ["data-*"]))),
       "path",
       "start",
       "slot",
       "attrsWas",
       "attrsAfter",
     ),
-    on(Node, "path", "start", "attrs"),
+    g.on(Node, "path", "start", "attrs"),
   );
-  const choiceOwner = contained(on(Choice, "path", "interaction"), on(Binding, "path", "start"));
+  const choiceOwner = g.contained(
+    g.on(Choice, "path", "interaction"),
+    g.on(Binding, "path", "start"),
+  );
   const relations = [Attribute, Binding, Choice, Follow, Kind, Name, Node, Pos, Slot] as const;
-  const built = schema("Scratch", relations, [
+  const built = g.schema("Scratch", relations, [
     nodeTree,
     parentCopy,
     followStep,
@@ -196,17 +175,17 @@ const scratch = (() => {
     lastSlot,
     elementCount,
     countedCount,
-    check("N1_sentinel", Node, (n) => n.or([n.gt(n.start, 0n), n.eq(n.state, "0")])),
+    g.check("N1_sentinel", Node, (n) => n.or([n.gt(n.start, 0n), n.eq(n.state, "0")])),
     attributeFamily,
     attributeOwner,
     attrsFold,
     choiceFamily,
     choiceOwner,
-    mirrors(on(Choice, "path", "start"), on(Node, "path", "start")),
-    key(on(Choice, "path", "interaction", "identifier")),
+    g.mirrors(g.on(Choice, "path", "start"), g.on(Node, "path", "start")),
+    g.key(g.on(Choice, "path", "interaction", "identifier")),
   ]);
-  const lawsOfStatement = lawsByStatement(built);
-  const lawOf = (statement: (typeof built.statements)[number]): Law =>
+  const lawsOfStatement = gCompile.lawsByStatement(built);
+  const lawOf = (statement: (typeof built.statements)[number]): g.Law =>
     pipe(
       Arr.head(lawsOfStatement(statement)),
       Option.getOrThrowWith(() => new Error("a scratch statement grizzle states no law of")),
@@ -238,7 +217,7 @@ const scratch = (() => {
  * @param expected - The side, as {@link sideOf} builds it.
  * @returns Whether it reads it.
  */
-const readsAs = (side: LawSide, expected: LawSide): boolean =>
+const readsAs = (side: g.LawSide, expected: g.LawSide): boolean =>
   side.relation === expected.relation &&
   side.terms.length === expected.terms.length &&
   side.terms.every((term, at) => {
@@ -254,10 +233,10 @@ const readsAs = (side: LawSide, expected: LawSide): boolean =>
  * @param terms - Its terms: a field's name, or `pred:field`.
  * @returns The side.
  */
-const sideOf = (name: string, ...terms: readonly [string, ...string[]]): LawSide => {
+const sideOf = (name: string, ...terms: readonly [string, ...string[]]): g.LawSide => {
   const read = pipe(
     terms,
-    Arr.map((t): LawSide["terms"][number] =>
+    Arr.map((t): g.LawSide["terms"][number] =>
       t.startsWith("pred:") ? { field: t.slice(5), kind: "pred" } : { field: t, kind: "field" },
     ),
   );
@@ -274,8 +253,8 @@ const sideOf = (name: string, ...terms: readonly [string, ...string[]]): LawSide
  */
 const statedNamed = (
   name: keyof typeof lawTable,
-  where: (law: Law) => boolean = () => true,
-): readonly Law[] =>
+  where: (law: g.Law) => boolean = () => true,
+): readonly g.Law[] =>
   statedLaws().flatMap(([law, owner]) => (owner === name && where(law) ? [law] : []));
 
 /**
@@ -284,7 +263,7 @@ const statedNamed = (
  * @param law - The law.
  * @returns Whether it is.
  */
-const isFold = (law: Law): boolean => law.kind === "fold";
+const isFold = (law: g.Law): boolean => law.kind === "fold";
 
 /**
  * Whether a law is the family over the slots `owner.count`.
@@ -295,7 +274,7 @@ const isFold = (law: Law): boolean => law.kind === "fold";
  */
 const familyOver =
   (owner: string, count: string) =>
-  (law: Law): boolean =>
+  (law: g.Law): boolean =>
     law.kind === "family" && law.slots.owner === owner && law.slots.count === count;
 
 /**
@@ -307,7 +286,7 @@ const familyOver =
  */
 const foldOver =
   (owner: string, count: string) =>
-  (law: Law): boolean =>
+  (law: g.Law): boolean =>
     law.kind === "fold" && law.family.owner === owner && law.family.count === count;
 
 /**
@@ -318,7 +297,7 @@ const foldOver =
  */
 const containedInto =
   (target: string) =>
-  (law: Law): boolean =>
+  (law: g.Law): boolean =>
     law.kind === "contained" && law.to.relation === target;
 
 /**
@@ -330,7 +309,7 @@ const containedInto =
  */
 const containedFrom =
   (source: string, ...fields: readonly string[]) =>
-  (law: Law): boolean =>
+  (law: g.Law): boolean =>
     law.kind === "contained" &&
     law.from.relation === source &&
     beginsWith(
@@ -455,7 +434,7 @@ const tierOf = (rule: Rule): number => {
  * @param laws - The laws.
  * @returns Their rules, one per law the table owns, repeats and order kept.
  */
-const lawRules = (laws: readonly Law[]): readonly (typeof precedence)[number][] =>
+const lawRules = (laws: readonly g.Law[]): readonly (typeof precedence)[number][] =>
   laws.flatMap((law) => Option.toArray(Option.map(lawNameOf(law), (name) => lawTable[name].rule)));
 
 /**
@@ -474,7 +453,7 @@ const listed = (named: readonly string[]): string => named.join(" ");
  *
  * @param laws - The laws, in any order, with any repeats.
  */
-const assertRules = (laws: Arr.NonEmptyReadonlyArray<Law>): void => {
+const assertRules = (laws: Arr.NonEmptyReadonlyArray<g.Law>): void => {
   const rules = rulesOf(laws);
   const expected = Arr.dedupe(lawRules(laws)).toSorted(
     (a, b) => precedence.indexOf(a) - precedence.indexOf(b),
@@ -545,7 +524,7 @@ const nonEmpty = <A>(what: string, laws: readonly A[]): Arr.NonEmptyReadonlyArra
 const plannedAxis = (
   label: AxisLabel,
   rule: Rule,
-  ...groups: readonly (readonly Law[])[]
+  ...groups: readonly (readonly g.Law[])[]
 ): Axis & { readonly label: AxisLabel; readonly rule: Rule } => ({
   label,
   laws: nonEmpty(label, groups.flat()),
@@ -631,14 +610,14 @@ const crossTier = nonEmpty("the cross-tier laws", [
     kind: "check",
     name: "MathML_arity",
     relation: "Node",
-  } satisfies Law,
+  } satisfies g.Law,
   ...statedNamed("AL1 owner", containedFrom("Attribute", "package", "path", "start", "kind")),
   {
     entry: { kind: "declared", ...entryOf("N5 Follow") },
     kind: "check",
     name: "N5_Follow",
     relation: "Node",
-  } satisfies Law,
+  } satisfies g.Law,
   ...statedNamed("N7 last slot"),
   ...statedNamed("N2 tree"),
   ...statedNamed("E1 derived", foldOver("Node", "children")),
@@ -674,7 +653,7 @@ describe("the law table", () => {
  * @param laws - The laws.
  * @returns Their texts, sorted.
  */
-const asSet = (laws: readonly Law[]): readonly string[] =>
+const asSet = (laws: readonly g.Law[]): readonly string[] =>
   laws.map((law) => Formatter.format(law)).toSorted();
 
 describe("the merged axes and the laws no row states", () => {
@@ -741,7 +720,7 @@ describe("the merged axes and the laws no row states", () => {
  */
 interface Carried {
   readonly axis: string;
-  readonly laws: Arr.NonEmptyReadonlyArray<Law>;
+  readonly laws: Arr.NonEmptyReadonlyArray<g.Law>;
 }
 
 /**
@@ -1307,7 +1286,7 @@ describe("the refusals made before the database", () => {
  * @param field - The field.
  * @returns Its law.
  */
-const clubLaw = (field: string): Extract<StatedLaw, { readonly kind: "pattern" }> => ({
+const clubLaw = (field: string): Extract<g.StatedLaw, { readonly kind: "pattern" }> => ({
   field,
   kind: "pattern",
   patterns: [{ flags: "u", source: "^[a-z]*$" }],
@@ -1324,7 +1303,7 @@ const clubLaw = (field: string): Extract<StatedLaw, { readonly kind: "pattern" }
 const statedPatternLaw = (
   owner: string,
   field: string,
-): Extract<Law, { readonly kind: "pattern" }> =>
+): Extract<g.Law, { readonly kind: "pattern" }> =>
   pipe(
     Arr.findFirst(
       statedLaws().flatMap(([law]) => (law.kind === "pattern" ? [law] : [])),
@@ -1342,16 +1321,16 @@ const statedPatternLaw = (
  * @param alias - The type of `alias`, of `^[a-z]*$`.
  * @returns Each pattern law, its entry left out, with its name.
  */
-const clubNamesOf = (alias: RegexText<string>) => {
-  const code = declaring(entryOf("Key text bound"), str.regex("^[a-z]*$"));
-  const Club = relation.generated(
+const clubNamesOf = (alias: g.RegexText<string>) => {
+  const code = g.law(entryOf("Key text bound"), g.str.regex("^[a-z]*$"));
+  const Club = g.relation.generated(
     "Club",
-    { alias, code, id: natural, name: str.regex("^.*$", "su") },
+    { alias, code, id: g.natural, name: g.str.regex("^.*$", "su") },
     ["id"],
-    (r) => ({ joined: generated(code, Text.concat(r.code, r.alias)) }),
+    (r) => ({ joined: g.generated(code, g.Text.concat(r.code, r.alias)) }),
   );
 
-  return schemaLawsOf(schema("Club", [Club], [])).flatMap((stated) =>
+  return schemaLawsOf(g.schema("Club", [Club], [])).flatMap((stated) =>
     stated.kind === "pattern" ? [[Struct.omit(stated, ["entry"]), lawNameOf(stated)] as const] : [],
   );
 };
@@ -1364,15 +1343,12 @@ describe("the pattern laws, one per field", () => {
     // entry at every field it types. Live: two types of one pattern, each declaring its own entry,
     // and a generated field of one of them. Wild: a type that declares none, whose law carries the
     // entry grizzle derives, which names no row.
-    assert.deepStrictEqual(
-      clubNamesOf(declaring(entryOf("XML production"), str.regex("^[a-z]*$"))),
-      [
-        [clubLaw("alias"), Option.some<LawName>("XML production")],
-        [clubLaw("code"), Option.some<LawName>("Key text bound")],
-        [clubLaw("joined"), Option.some<LawName>("Key text bound")],
-      ],
-    );
-    assert.deepStrictEqual(clubNamesOf(str.regex("^[a-z]*$")), [
+    assert.deepStrictEqual(clubNamesOf(g.law(entryOf("XML production"), g.str.regex("^[a-z]*$"))), [
+      [clubLaw("alias"), Option.some<LawName>("XML production")],
+      [clubLaw("code"), Option.some<LawName>("Key text bound")],
+      [clubLaw("joined"), Option.some<LawName>("Key text bound")],
+    ]);
+    assert.deepStrictEqual(clubNamesOf(g.str.regex("^[a-z]*$")), [
       [clubLaw("alias"), Option.none<LawName>()],
       [clubLaw("code"), Option.some<LawName>("Key text bound")],
       [clubLaw("joined"), Option.some<LawName>("Key text bound")],
@@ -1389,7 +1365,7 @@ describe("the pattern laws, one per field", () => {
     const namespace = statedPatternLaw("OpenElementName", "namespace");
 
     assert.deepStrictEqual(chars.patterns, namespace.patterns, "the two fields spell one pattern");
-    assert.isFalse(sameLaw(chars, namespace));
+    assert.isFalse(g.sameLaw(chars, namespace));
     assert.deepStrictEqual(
       [lawNameOf(chars), lawNameOf(namespace)],
       [Option.some("XML production"), Option.some("Key text bound")],
@@ -1435,7 +1411,7 @@ describe("the census of the composed Qti schema", () => {
     // its own rule, each containment of a site's kind stated once per kind, so a dangling site is
     // refused under one rule.
     const stated = schemaLawsOf(Qti);
-    const kinds: readonly (readonly [LawSide, LawSide, readonly Rule[]])[] = [
+    const kinds: readonly (readonly [g.LawSide, g.LawSide, readonly Rule[]])[] = [
       [
         sideOf("PlacedIncludePath", "package", "path", "start"),
         sideOf("SiteTarget", "package", "path", "start"),
@@ -1471,14 +1447,14 @@ describe("the census of the composed Qti schema", () => {
     // Oracle: grizzle's laws (`lawsOf`) of a schema of one generated field that declares no entry
     // (`law(entry, generated(...))`): its law is listed, with the entry grizzle derives, and named
     // none, never another law's name.
-    const Planted = relation.generated(
+    const Planted = g.relation.generated(
       "Planted",
-      { form: lexical(pg.bigint), start: natural },
+      { form: g.lexical(g.pg.bigint), start: g.natural },
       ["start"],
-      (r) => ({ value: generated(pg.bigint, Type.cast(r.form, pg.bigint)) }),
+      (r) => ({ value: g.generated(g.pg.bigint, g.Type.cast(r.form, g.pg.bigint)) }),
     );
-    const raised = schemaLawsOf(schema("Planted", [Planted], [])).filter(
-      (law): law is Extract<Law, { readonly kind: "generated" }> => law.kind === "generated",
+    const raised = schemaLawsOf(g.schema("Planted", [Planted], [])).filter(
+      (law): law is Extract<g.Law, { readonly kind: "generated" }> => law.kind === "generated",
     );
 
     assert.deepStrictEqual(

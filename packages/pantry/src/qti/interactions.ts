@@ -103,30 +103,7 @@
  *
  * @see {@link https://www.imsglobal.org/spec/qti/v3p0/info#Main2p4 | QTI 3.0 information model, §2.4 Interactions}
  */
-import {
-  Bits,
-  check,
-  closedId,
-  contained,
-  counted,
-  Crypto,
-  drawn,
-  fin,
-  generated,
-  key,
-  law,
-  lexicalForm,
-  Logic,
-  mirrors,
-  on,
-  pg,
-  relation,
-  select,
-  sha256,
-  Text,
-  Type,
-} from "@bjornpagen/grizzle";
-import type { RowScalars } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { pipe, Record as Rec } from "effect";
 import { booleanTrue } from "#pantry/grammar/domains.ts";
 import {
@@ -284,27 +261,30 @@ export const templateVariableKind = "qti-template-variable" satisfies Kind;
  * where it reads it ("Aria value range", `#pantry/qti/overlay-queries/interaction.ts`), so no
  * identifier O3 reads is held to a decimal's bound.
  */
-export const InteractionAttribute = law(
+export const InteractionAttribute = g.law(
   entryOf("E1 derived"),
-  relation.generated(
+  g.relation.generated(
     "InteractionAttribute",
     {
-      kind: closedId(NodeKind),
+      kind: g.closedId(NodeKind),
       lexical: matchedText,
-      name: closedId(AttributeName),
+      name: g.closedId(AttributeName),
       package: PackageName,
       path: EntryPath,
-      rootKind: closedId(NodeKind),
+      rootKind: g.closedId(NodeKind),
       start: natural,
     },
     ["package", "path", "start", "name"],
     (v) => {
-      const value = Text.collapse(v.lexical);
+      const value = g.Text.collapse(v.lexical);
 
       return {
-        lexicalDigest: law(entryOf("E1 derived"), generated(sha256, Crypto.sha256(v.lexical))),
-        value: law(entryOf("E1 derived"), generated(matchedText, value)),
-        valueDigest: law(entryOf("E1 derived"), generated(sha256, Crypto.sha256(value))),
+        lexicalDigest: g.law(
+          entryOf("E1 derived"),
+          g.generated(g.sha256, g.Crypto.sha256(v.lexical)),
+        ),
+        value: g.law(entryOf("E1 derived"), g.generated(matchedText, value)),
+        valueDigest: g.law(entryOf("E1 derived"), g.generated(g.sha256, g.Crypto.sha256(value))),
       };
     },
   ),
@@ -318,13 +298,13 @@ export const InteractionAttribute = law(
  * writes a `response-identifier`, so its choices' family always has its owner and a missing
  * response identifier is AL3's alone.
  */
-export const Interaction = law(
+export const Interaction = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "Interaction",
     {
-      choices: drawn(natural),
-      moduleForms: drawn(natural),
+      choices: g.drawn(natural),
+      moduleForms: g.drawn(natural),
       package: PackageName,
       path: EntryPath,
       start: natural,
@@ -350,13 +330,13 @@ export const Interaction = law(
  * The variable it binds is the item's response declaration of its name, which "Binding declared"
  * reads through a query (`#pantry/qti/overlay-queries/reference.ts`).
  */
-export const BoundVariable = law(
+export const BoundVariable = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "BoundVariable",
     {
-      adaptive: pg.boolean,
-      attribute: closedId(AttributeName),
+      adaptive: g.pg.boolean,
+      attribute: g.closedId(AttributeName),
       identifier: QtiIdentifier,
       package: PackageName,
       path: EntryPath,
@@ -378,12 +358,12 @@ export const BoundVariable = law(
  * `#pantry/import/names.ts`, which lists every such relation), until it is a query over
  * `Attribute`.
  */
-export const BindingName = law(
+export const BindingName = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "BindingName",
     {
-      attribute: closedId(AttributeName),
+      attribute: g.closedId(AttributeName),
       identifier: QtiIdentifier,
       package: PackageName,
       path: EntryPath,
@@ -407,14 +387,14 @@ export const BindingName = law(
  * `adaptive`, whether the item is adaptive. The variable it binds is the assembly's item's response
  * declaration of its name, read as an own binding's is.
  */
-export const PlacedBinding = law(
+export const PlacedBinding = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "PlacedBinding",
     {
-      adaptive: pg.boolean,
+      adaptive: g.pg.boolean,
       assembly: EntryPath,
-      attribute: closedId(AttributeName),
+      attribute: g.closedId(AttributeName),
       identifier: QtiIdentifier,
       instance: natural,
       package: PackageName,
@@ -435,15 +415,15 @@ export const PlacedBinding = law(
  * placed twice in one item holds its choices twice. Its kind is its choice's node's, so "Choice
  * identifier key" keys an assembly's choices of one kind by the table itself.
  */
-export const PlacedChoice = law(
+export const PlacedChoice = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "PlacedChoice",
     {
       assembly: EntryPath,
       identifier: QtiIdentifier,
       instance: natural,
-      kind: closedId(NodeKind),
+      kind: g.closedId(NodeKind),
       package: PackageName,
       path: EntryPath,
       start: natural,
@@ -456,9 +436,9 @@ export const PlacedChoice = law(
  * One hottext of an instance of an assembly, keyed by the instance and the hottext's `start`: a
  * {@link Hottext} of the instance's document, under the assembly, as {@link PlacedChoice} is.
  */
-export const PlacedHottext = law(
+export const PlacedHottext = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "PlacedHottext",
     {
       assembly: EntryPath,
@@ -475,14 +455,17 @@ export const PlacedHottext = law(
 /**
  * Each document's binding attributes, counted by `Document.bindings`.
  */
-const bindingNameFamily = counted(on(BindingName, "package", "path"), fin(Document, "bindings"));
+const bindingNameFamily = g.counted(
+  g.on(BindingName, "package", "path"),
+  g.fin(Document, "bindings"),
+);
 
 /**
  * Each item instance's bindings, counted by `Instance.bindings`, its document's count.
  */
-const placedBindingFamily = counted(
-  on(PlacedBinding, "package", "assembly", "instance"),
-  fin(Instance, "bindings"),
+const placedBindingFamily = g.counted(
+  g.on(PlacedBinding, "package", "assembly", "instance"),
+  g.fin(Instance, "bindings"),
 );
 
 /**
@@ -492,13 +475,13 @@ const placedBindingFamily = counted(
  * {@link ChoiceInteraction}'s, the node's nearest, which the laws read through `Node`
  * (`#pantry/qti/overlay-queries/interaction.ts`). It owns no sequence (C15).
  */
-export const Choice = law(
+export const Choice = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "Choice",
     {
       identifier: QtiIdentifier,
-      kind: closedId(NodeKind),
+      kind: g.closedId(NodeKind),
       package: PackageName,
       path: EntryPath,
       start: natural,
@@ -519,9 +502,9 @@ export const Choice = law(
  * document's context (`Document.contextPath` and `contextNearest`), the interaction its fragment's
  * include stands in (spec reading 117).
  */
-export const ChoiceInteraction = law(
+export const ChoiceInteraction = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "ChoiceInteraction",
     {
       interaction: natural,
@@ -538,9 +521,9 @@ export const ChoiceInteraction = law(
  * Each interaction's choices, counted by `Interaction.choices` (C15): a flat row whose group,
  * `interaction`, names its owner.
  */
-const choiceFamily = counted(
-  on(ChoiceInteraction, "package", "interactionPath", "interaction"),
-  fin(Interaction, "choices"),
+const choiceFamily = g.counted(
+  g.on(ChoiceInteraction, "package", "interactionPath", "interaction"),
+  g.fin(Interaction, "choices"),
 );
 
 /**
@@ -554,11 +537,11 @@ const choiceFamily = counted(
  * Its rows are copies of the tree, both ways: an attribute form of each `module` attribute of a
  * portable custom interaction, an element form of each `qti-interaction-modules` child of one.
  */
-export const PciModuleForm = law(
+export const PciModuleForm = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "PciModuleForm",
-    { element: pg.boolean, package: PackageName, path: EntryPath, start: natural },
+    { element: g.pg.boolean, package: PackageName, path: EntryPath, start: natural },
     ["package", "path", "start", "element"],
   ),
 );
@@ -567,15 +550,15 @@ export const PciModuleForm = law(
  * Each interaction's module forms, counted by `Interaction.moduleForms`: a flat row whose group,
  * its place, names its owner.
  */
-const pciModuleFamily = counted(
-  on(PciModuleForm, "package", "path", "start"),
-  fin(Interaction, "moduleForms"),
+const pciModuleFamily = g.counted(
+  g.on(PciModuleForm, "package", "path", "start"),
+  g.fin(Interaction, "moduleForms"),
 );
 
 /**
  * The `module` attribute of a portable custom interaction: the attribute form of its module.
  */
-const moduleAttributes = select(Attribute, (a) =>
+const moduleAttributes = g.select(Attribute, (a) =>
   a.and([a.eq(a.kind, pciKind), a.eq(a.name, "module")]),
 );
 
@@ -583,24 +566,24 @@ const moduleAttributes = select(Attribute, (a) =>
  * The `qti-interaction-modules` children of a portable custom interaction, by their parent: the
  * element form of its module.
  */
-const moduleElements = select(Node, (n) =>
+const moduleElements = g.select(Node, (n) =>
   n.and([n.eq(n.kind, modulesKind), n.eq(n.parentKind, pciKind)]),
 );
 
 /**
  * The hottexts, each of which has its {@link Hottext} where its identifier names something.
  */
-const hottextNodes = select(Node, (n) => n.eq(n.kind, hottextKind));
+const hottextNodes = g.select(Node, (n) => n.eq(n.kind, hottextKind));
 
 /**
  * The attribute forms among the {@link PciModuleForm} rows.
  */
-const attributeForms = select(PciModuleForm, (f) => f.eq(f.element, false));
+const attributeForms = g.select(PciModuleForm, (f) => f.eq(f.element, false));
 
 /**
  * The element forms among the {@link PciModuleForm} rows.
  */
-const elementForms = select(PciModuleForm, (f) => f.eq(f.element, true));
+const elementForms = g.select(PciModuleForm, (f) => f.eq(f.element, true));
 
 /**
  * A hottext, keyed by its place: its identifier collapsed. Its nearest interaction, that
@@ -608,9 +591,9 @@ const elementForms = select(PciModuleForm, (f) => f.eq(f.element, true));
  * `nearestKind`, `nearestPath`), which the laws read through `Node`
  * (`#pantry/qti/overlay-queries/interaction.ts`).
  */
-export const Hottext = law(
+export const Hottext = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "Hottext",
     {
       identifier: QtiIdentifier,
@@ -625,27 +608,30 @@ export const Hottext = law(
 /**
  * Each document's choices, counted by `Document.choices`.
  */
-const documentChoiceFamily = counted(on(Choice, "package", "path"), fin(Document, "choices"));
+const documentChoiceFamily = g.counted(g.on(Choice, "package", "path"), g.fin(Document, "choices"));
 
 /**
  * Each document's hottexts, counted by `Document.hottexts`.
  */
-const documentHottextFamily = counted(on(Hottext, "package", "path"), fin(Document, "hottexts"));
+const documentHottextFamily = g.counted(
+  g.on(Hottext, "package", "path"),
+  g.fin(Document, "hottexts"),
+);
 
 /**
  * Each instance's choices, counted by `Instance.choices`, its document's count.
  */
-const placedChoiceFamily = counted(
-  on(PlacedChoice, "package", "assembly", "instance"),
-  fin(Instance, "choices"),
+const placedChoiceFamily = g.counted(
+  g.on(PlacedChoice, "package", "assembly", "instance"),
+  g.fin(Instance, "choices"),
 );
 
 /**
  * Each instance's hottexts, counted by `Instance.hottexts`, its document's count.
  */
-const placedHottextFamily = counted(
-  on(PlacedHottext, "package", "assembly", "instance"),
-  fin(Instance, "hottexts"),
+const placedHottextFamily = g.counted(
+  g.on(PlacedHottext, "package", "assembly", "instance"),
+  g.fin(Instance, "hottexts"),
 );
 
 /**
@@ -659,15 +645,15 @@ const placedHottextFamily = counted(
  * A count with a value is a row of its own, its {@link LeastCount} or {@link MostCount}, and one
  * with none has no row (a missing value is a row of its own relation, never a sentinel).
  */
-export const CountBound = law(
+export const CountBound = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "CountBound",
     {
-      maxName: closedId(AttributeName),
-      maxWritten: pg.boolean,
-      minName: closedId(AttributeName),
-      minWritten: pg.boolean,
+      maxName: g.closedId(AttributeName),
+      maxWritten: g.pg.boolean,
+      minName: g.closedId(AttributeName),
+      minWritten: g.pg.boolean,
       package: PackageName,
       path: EntryPath,
       start: natural,
@@ -690,13 +676,13 @@ export const CountBound = law(
  * `countAttribute`). A count is an `xs:nonNegativeInteger` held to the signed 64-bit range (reading
  * 46), so its value is in `lexicalForm(pg.bigint)`, which `E1_derived` requires.
  */
-export const LeastCount = law(
+export const LeastCount = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "LeastCount",
     {
       least: anyText,
-      leastValue: pg.bigint,
+      leastValue: g.pg.bigint,
       package: PackageName,
       path: EntryPath,
       start: natural,
@@ -709,13 +695,13 @@ export const LeastCount = law(
  * A bound's most count, where it has a value, keyed by its place, as {@link LeastCount} is the
  * least's: `most` and `mostValue`.
  */
-export const MostCount = law(
+export const MostCount = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "MostCount",
     {
       most: anyText,
-      mostValue: pg.bigint,
+      mostValue: g.pg.bigint,
       package: PackageName,
       path: EntryPath,
       start: natural,
@@ -729,9 +715,9 @@ export const MostCount = law(
  * `adaptive` is true. Every adaptive item has its row, and so does every document a
  * {@link BoundVariable} names.
  */
-export const ItemMode = law(
+export const ItemMode = g.law(
   entryOf("E1 derived"),
-  relation("ItemMode", { adaptive: pg.boolean, package: PackageName, path: EntryPath }, [
+  g.relation("ItemMode", { adaptive: g.pg.boolean, package: PackageName, path: EntryPath }, [
     "package",
     "path",
   ]),
@@ -748,10 +734,10 @@ export const ItemMode = law(
  * its law refuses.
  */
 const referenceFields = {
-  assemblyKind: closedId(NodeKind),
-  attribute: closedId(AttributeName),
+  assemblyKind: g.closedId(NodeKind),
+  attribute: g.closedId(AttributeName),
   identifier: QtiIdentifier,
-  kind: closedId(NodeKind),
+  kind: g.closedId(NodeKind),
   package: PackageName,
   path: EntryPath,
   start: natural,
@@ -761,9 +747,9 @@ const referenceFields = {
  * A feedback element's outcome, keyed by its element's place and `outcome-identifier` (reading
  * 77).
  */
-export const FeedbackRef = law(
+export const FeedbackRef = g.law(
   entryOf("E1 derived"),
-  relation("FeedbackRef", referenceFields, ["package", "path", "start", "attribute"]),
+  g.relation("FeedbackRef", referenceFields, ["package", "path", "start", "attribute"]),
 );
 
 /**
@@ -773,9 +759,9 @@ export const FeedbackRef = law(
  * identifier and of single or multiple cardinality (reading R15-l, "Template variable type"); a
  * portable custom interaction's `qti-template-variable` states no type.
  */
-export const TemplateRef = law(
+export const TemplateRef = g.law(
   entryOf("E1 derived"),
-  relation("TemplateRef", referenceFields, ["package", "path", "start", "attribute"]),
+  g.relation("TemplateRef", referenceFields, ["package", "path", "start", "attribute"]),
 );
 
 /**
@@ -784,9 +770,9 @@ export const TemplateRef = law(
  * or `index` names where that value is a name, not an integer, keyed by its element's place and the
  * attribute.
  */
-export const PrintedVariableRef = law(
+export const PrintedVariableRef = g.law(
   entryOf("E1 derived"),
-  relation("PrintedVariableRef", referenceFields, ["package", "path", "start", "attribute"]),
+  g.relation("PrintedVariableRef", referenceFields, ["package", "path", "start", "attribute"]),
 );
 
 /**
@@ -794,9 +780,9 @@ export const PrintedVariableRef = law(
  * `identifier`
  * (reading 92: "the context variables are the declared ones and the built-in QTI_CONTEXT").
  */
-export const ContextRef = law(
+export const ContextRef = g.law(
   entryOf("E1 derived"),
-  relation("ContextRef", referenceFields, ["package", "path", "start", "attribute"]),
+  g.relation("ContextRef", referenceFields, ["package", "path", "start", "attribute"]),
 );
 
 /**
@@ -805,9 +791,9 @@ export const ContextRef = law(
  * fragment declares nothing, but once per item that includes it (spec reading 117).
  */
 const fragmentNameFields = {
-  attribute: closedId(AttributeName),
+  attribute: g.closedId(AttributeName),
   identifier: QtiIdentifier,
-  kind: closedId(NodeKind),
+  kind: g.closedId(NodeKind),
   package: PackageName,
   path: EntryPath,
   start: natural,
@@ -817,9 +803,9 @@ const fragmentNameFields = {
  * An included fragment's feedback outcome reference, a feedback element's `outcome-identifier`,
  * keyed by its element's place and attribute (spec reading 117).
  */
-export const FragmentFeedbackName = law(
+export const FragmentFeedbackName = g.law(
   entryOf("E1 derived"),
-  relation("FragmentFeedbackName", fragmentNameFields, ["package", "path", "start", "attribute"]),
+  g.relation("FragmentFeedbackName", fragmentNameFields, ["package", "path", "start", "attribute"]),
 );
 
 /**
@@ -827,27 +813,27 @@ export const FragmentFeedbackName = law(
  * `base` or `index` where it names a variable, keyed by its element's place and attribute (spec
  * reading 117).
  */
-export const FragmentPrintedName = law(
+export const FragmentPrintedName = g.law(
   entryOf("E1 derived"),
-  relation("FragmentPrintedName", fragmentNameFields, ["package", "path", "start", "attribute"]),
+  g.relation("FragmentPrintedName", fragmentNameFields, ["package", "path", "start", "attribute"]),
 );
 
 /**
  * An included fragment's template variable reference, a template element's or a choice's
  * `template-identifier`, keyed by its element's place and attribute (spec reading 117).
  */
-export const FragmentTemplateName = law(
+export const FragmentTemplateName = g.law(
   entryOf("E1 derived"),
-  relation("FragmentTemplateName", fragmentNameFields, ["package", "path", "start", "attribute"]),
+  g.relation("FragmentTemplateName", fragmentNameFields, ["package", "path", "start", "attribute"]),
 );
 
 /**
  * An included fragment's context variable reference, a `qti-context-variable`'s `identifier`,
  * keyed by its element's place and attribute (spec reading 117).
  */
-export const FragmentContextName = law(
+export const FragmentContextName = g.law(
   entryOf("E1 derived"),
-  relation("FragmentContextName", fragmentNameFields, ["package", "path", "start", "attribute"]),
+  g.relation("FragmentContextName", fragmentNameFields, ["package", "path", "start", "attribute"]),
 );
 
 /**
@@ -856,17 +842,17 @@ export const FragmentContextName = law(
  * {@link FragmentPrintedName}, {@link FragmentTemplateName} and {@link FragmentContextName} rows:
  * every document that is no item's has its row, its counts 0 where it makes none.
  */
-export const ReferringDocument = law(
+export const ReferringDocument = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "ReferringDocument",
     {
-      contexts: drawn(natural),
-      feedbacks: drawn(natural),
+      contexts: g.drawn(natural),
+      feedbacks: g.drawn(natural),
       package: PackageName,
       path: EntryPath,
-      prints: drawn(natural),
-      templates: drawn(natural),
+      prints: g.drawn(natural),
+      templates: g.drawn(natural),
     },
     ["package", "path"],
   ),
@@ -875,35 +861,35 @@ export const ReferringDocument = law(
 /**
  * Each fragment's feedback references, counted by `ReferringDocument.feedbacks`.
  */
-const fragmentFeedbackNameFamily = counted(
-  on(FragmentFeedbackName, "package", "path"),
-  fin(ReferringDocument, "feedbacks"),
+const fragmentFeedbackNameFamily = g.counted(
+  g.on(FragmentFeedbackName, "package", "path"),
+  g.fin(ReferringDocument, "feedbacks"),
 );
 
 /**
  * Each fragment's printed variable references, counted by `ReferringDocument.prints`.
  */
-const fragmentPrintedNameFamily = counted(
-  on(FragmentPrintedName, "package", "path"),
-  fin(ReferringDocument, "prints"),
+const fragmentPrintedNameFamily = g.counted(
+  g.on(FragmentPrintedName, "package", "path"),
+  g.fin(ReferringDocument, "prints"),
 );
 
 /**
  * Each fragment's template variable references, counted by
  * `ReferringDocument.templates`.
  */
-const fragmentTemplateNameFamily = counted(
-  on(FragmentTemplateName, "package", "path"),
-  fin(ReferringDocument, "templates"),
+const fragmentTemplateNameFamily = g.counted(
+  g.on(FragmentTemplateName, "package", "path"),
+  g.fin(ReferringDocument, "templates"),
 );
 
 /**
  * Each fragment's context variable references, counted by
  * `ReferringDocument.contexts`.
  */
-const fragmentContextNameFamily = counted(
-  on(FragmentContextName, "package", "path"),
-  fin(ReferringDocument, "contexts"),
+const fragmentContextNameFamily = g.counted(
+  g.on(FragmentContextName, "package", "path"),
+  g.fin(ReferringDocument, "contexts"),
 );
 
 /**
@@ -914,20 +900,20 @@ const fragmentContextNameFamily = counted(
  * of {@link FragmentFeedbackRef}, {@link FragmentPrintedRef}, {@link FragmentTemplateRef} and
  * {@link FragmentContextRef} rows, which the families draw.
  */
-export const FragmentScope = law(
+export const FragmentScope = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "FragmentScope",
     {
       assembly: EntryPath,
-      assemblyKind: closedId(NodeKind),
-      contexts: drawn(natural),
+      assemblyKind: g.closedId(NodeKind),
+      contexts: g.drawn(natural),
       document: EntryPath,
-      feedbacks: drawn(natural),
+      feedbacks: g.drawn(natural),
       instance: natural,
       package: PackageName,
-      prints: drawn(natural),
-      templates: drawn(natural),
+      prints: g.drawn(natural),
+      templates: g.drawn(natural),
     },
     ["package", "assembly", "instance"],
   ),
@@ -943,11 +929,11 @@ export const FragmentScope = law(
  */
 const fragmentReferenceFields = {
   assembly: EntryPath,
-  assemblyKind: closedId(NodeKind),
-  attribute: closedId(AttributeName),
+  assemblyKind: g.closedId(NodeKind),
+  attribute: g.closedId(AttributeName),
   identifier: QtiIdentifier,
   instance: natural,
-  kind: closedId(NodeKind),
+  kind: g.closedId(NodeKind),
   package: PackageName,
   path: EntryPath,
   start: natural,
@@ -959,9 +945,9 @@ const fragmentReferenceFields = {
  * {@link FragmentPrintedRef}, so each law that resolves one is a statement of its own, which a
  * refusal names by its relations and terms ("Feedback reference", "Printed variable reference").
  */
-export const FragmentFeedbackRef = law(
+export const FragmentFeedbackRef = g.law(
   entryOf("E1 derived"),
-  relation("FragmentFeedbackRef", fragmentReferenceFields, [
+  g.relation("FragmentFeedbackRef", fragmentReferenceFields, [
     "package",
     "assembly",
     "instance",
@@ -974,9 +960,9 @@ export const FragmentFeedbackRef = law(
  * A fragment's printed variable reference resolved under one placement, keyed as
  * {@link FragmentFeedbackRef} is.
  */
-export const FragmentPrintedRef = law(
+export const FragmentPrintedRef = g.law(
   entryOf("E1 derived"),
-  relation("FragmentPrintedRef", fragmentReferenceFields, [
+  g.relation("FragmentPrintedRef", fragmentReferenceFields, [
     "package",
     "assembly",
     "instance",
@@ -989,9 +975,9 @@ export const FragmentPrintedRef = law(
  * A fragment's template variable reference resolved under one placement,
  * keyed as {@link FragmentFeedbackRef} is ("Template reference").
  */
-export const FragmentTemplateRef = law(
+export const FragmentTemplateRef = g.law(
   entryOf("E1 derived"),
-  relation("FragmentTemplateRef", fragmentReferenceFields, [
+  g.relation("FragmentTemplateRef", fragmentReferenceFields, [
     "package",
     "assembly",
     "instance",
@@ -1004,9 +990,9 @@ export const FragmentTemplateRef = law(
  * A fragment's context variable reference resolved under one placement,
  * keyed as {@link FragmentFeedbackRef} is ("Context variable reference").
  */
-export const FragmentContextRef = law(
+export const FragmentContextRef = g.law(
   entryOf("E1 derived"),
-  relation("FragmentContextRef", fragmentReferenceFields, [
+  g.relation("FragmentContextRef", fragmentReferenceFields, [
     "package",
     "assembly",
     "instance",
@@ -1019,33 +1005,33 @@ export const FragmentContextRef = law(
  * Each placement's resolved feedback references, counted by `FragmentScope.feedbacks`, which equals
  * its document's count, so each placement resolves every one.
  */
-const fragmentFeedbackFamily = counted(
-  on(FragmentFeedbackRef, "package", "assembly", "instance"),
-  fin(FragmentScope, "feedbacks"),
+const fragmentFeedbackFamily = g.counted(
+  g.on(FragmentFeedbackRef, "package", "assembly", "instance"),
+  g.fin(FragmentScope, "feedbacks"),
 );
 
 /**
  * Each placement's resolved printed variable references, counted by `FragmentScope.prints`.
  */
-const fragmentPrintedFamily = counted(
-  on(FragmentPrintedRef, "package", "assembly", "instance"),
-  fin(FragmentScope, "prints"),
+const fragmentPrintedFamily = g.counted(
+  g.on(FragmentPrintedRef, "package", "assembly", "instance"),
+  g.fin(FragmentScope, "prints"),
 );
 
 /**
  * Each placement's resolved template variable references, counted by `FragmentScope.templates`.
  */
-const fragmentTemplateFamily = counted(
-  on(FragmentTemplateRef, "package", "assembly", "instance"),
-  fin(FragmentScope, "templates"),
+const fragmentTemplateFamily = g.counted(
+  g.on(FragmentTemplateRef, "package", "assembly", "instance"),
+  g.fin(FragmentScope, "templates"),
 );
 
 /**
  * Each placement's resolved context variable references, counted by `FragmentScope.contexts`.
  */
-const fragmentContextFamily = counted(
-  on(FragmentContextRef, "package", "assembly", "instance"),
-  fin(FragmentScope, "contexts"),
+const fragmentContextFamily = g.counted(
+  g.on(FragmentContextRef, "package", "assembly", "instance"),
+  g.fin(FragmentScope, "contexts"),
 );
 
 /**
@@ -1086,7 +1072,7 @@ export const interactionRelations = [
 /**
  * An `InteractionAttribute` row as a row check or a selection reads it.
  */
-type AttributeRow = RowScalars<typeof InteractionAttribute>;
+type AttributeRow = g.RowScalars<typeof InteractionAttribute>;
 
 /**
  * The names of an item's built-in variables, `BuiltInVariable`'s rows under the item root:
@@ -1106,7 +1092,7 @@ export const itemBuiltInNames: readonly string[] = [
  * Namespaces in XML 1.0 §6.3), whose index serves the copy's reverse probe and keeps
  * `Attribute.lexical` out of every index.
  */
-const o3Attributes = select(Attribute, (a) =>
+const o3Attributes = g.select(Attribute, (a) =>
   a.or([
     a.in(a.name, ariaNames),
     ...[...readAttributes].map(([name, kinds]) => namedOn(a, name, kinds)),
@@ -1121,7 +1107,7 @@ const o3Attributes = select(Attribute, (a) =>
  * @returns The selection of `InteractionAttribute`.
  */
 const readOf = (names: readonly Name[], kinds: readonly Kind[]) =>
-  select(InteractionAttribute, (v) => v.and([v.in(v.name, names), v.in(v.kind, kinds)]));
+  g.select(InteractionAttribute, (v) => v.and([v.in(v.name, names), v.in(v.kind, kinds)]));
 
 /**
  * State that a read attribute is an interaction's binding that names a variable
@@ -1134,18 +1120,18 @@ const namedBinding = (v: AttributeRow) =>
   v.and([
     v.in(v.name, bindingAttributes),
     v.in(v.kind, interactionKinds),
-    Text.matches(v.value, namePattern),
+    g.Text.matches(v.value, namePattern),
   ]);
 
 /**
  * The bindings that name a variable, in every document: {@link BindingName}'s source.
  */
-const namedBindings = select(InteractionAttribute, namedBinding);
+const namedBindings = g.select(InteractionAttribute, namedBinding);
 
 /**
  * The bindings that name a variable in item documents: {@link BoundVariable}'s source.
  */
-const itemBindings = select(InteractionAttribute, (v) =>
+const itemBindings = g.select(InteractionAttribute, (v) =>
   v.and([namedBinding(v), v.eq(v.rootKind, itemKind)]),
 );
 
@@ -1158,12 +1144,12 @@ const itemBindings = select(InteractionAttribute, (v) =>
  * @returns The selection of `InteractionAttribute`.
  */
 const referenceReadOf = (names: readonly Name[], kinds: readonly Kind[]) =>
-  select(InteractionAttribute, (v) =>
+  g.select(InteractionAttribute, (v) =>
     v.and([
       v.in(v.name, names),
       v.in(v.kind, kinds),
       v.in(v.rootKind, referringRoots),
-      Text.matches(v.value, namePattern),
+      g.Text.matches(v.value, namePattern),
     ]),
   );
 
@@ -1173,7 +1159,7 @@ const referenceReadOf = (names: readonly Name[], kinds: readonly Kind[]) =>
  * {@link InteractionAttribute}'s `matchedText`, whose form's leading zeros bound no length, so the
  * cast is guarded by the form and the form is required beside it.
  */
-const bigintForm = lexicalForm(pg.bigint);
+const bigintForm = g.lexicalForm(g.pg.bigint);
 
 /**
  * The sign a count's form may carry beside {@link bigintForm}: none, a `+`, or a `-` before a zero
@@ -1184,7 +1170,7 @@ const bigintForm = lexicalForm(pg.bigint);
  * its own map (`countValueOf` in `#pantry/import/overlays/interactions.ts`), and the law oracle by
  * its own (`integerOf` in `#pantry/test/oracle-view.ts`).
  */
-const countSign = Text.pattern("^(?:[^-]|-0+$)");
+const countSign = g.Text.pattern("^(?:[^-]|-0+$)");
 
 /**
  * Select the read count attributes of some names, on the kinds whose counts `ChoiceBound` pairs,
@@ -1195,12 +1181,12 @@ const countSign = Text.pattern("^(?:[^-]|-0+$)");
  * @returns The selection of `InteractionAttribute`.
  */
 export const integerReadOf = (names: readonly Name[]) =>
-  select(InteractionAttribute, (v) =>
+  g.select(InteractionAttribute, (v) =>
     v.and([
       v.in(v.name, names),
       v.in(v.kind, boundKinds),
-      Text.matches(v.value, countSign),
-      Text.matches(v.value, bigintForm),
+      g.Text.matches(v.value, countSign),
+      g.Text.matches(v.value, bigintForm),
     ]),
   );
 
@@ -1217,10 +1203,10 @@ const responseIdentifiers = readOf(["response-identifier"], interactionKinds);
  * enters `fb` (`Enters`, read as a set, since grizzle's set algebra takes no set literal), and an
  * interaction enters no `fb`, so its `ancestry` holds `fb` exactly where an ancestor is feedback.
  */
-const outsideFeedback = select(Node, (n) =>
+const outsideFeedback = g.select(Node, (n) =>
   n.and([
     n.in(n.kind, interactionKinds),
-    n.eq(Bits.disjoint(n.ancestry, Enters.row(feedbackKind)), true),
+    n.eq(g.Bits.disjoint(n.ancestry, Enters.row(feedbackKind)), true),
   ]),
 );
 
@@ -1228,13 +1214,13 @@ const outsideFeedback = select(Node, (n) =>
  * The read `adaptive` of each item whose value is true, found by its value's SHA-256: one of
  * {@link booleanTrue}'s.
  */
-const adaptiveTrue = select(InteractionAttribute, (v) =>
+const adaptiveTrue = g.select(InteractionAttribute, (v) =>
   v.and([
     v.eq(v.name, adaptiveName),
     v.eq(v.kind, itemKind),
     v.or(
       booleanTrue.map((form) =>
-        v.eq(v.valueDigest, Crypto.sha256(Type.literal(matchedText, form))),
+        v.eq(v.valueDigest, g.Crypto.sha256(g.Type.literal(matchedText, form))),
       ),
     ),
   ]),
@@ -1249,7 +1235,7 @@ const adaptiveTrue = select(InteractionAttribute, (v) =>
  */
 const printedReference = (v: AttributeRow) =>
   v.and([
-    Text.matches(v.value, namePattern),
+    g.Text.matches(v.value, namePattern),
     v.or([
       v.and([v.in(v.name, references.printed.attributes), v.in(v.kind, references.printed.kinds)]),
       v.and([
@@ -1266,7 +1252,7 @@ const printedReference = (v: AttributeRow) =>
 const referenceSources = {
   context: referenceReadOf(references.context.attributes, references.context.kinds),
   feedback: referenceReadOf(references.feedback.attributes, references.feedback.kinds),
-  printed: select(InteractionAttribute, (v) =>
+  printed: g.select(InteractionAttribute, (v) =>
     v.and([v.in(v.rootKind, referringRoots), printedReference(v)]),
   ),
   template: referenceReadOf(references.template.attributes, references.template.kinds),
@@ -1284,12 +1270,12 @@ const fragmentReferenceOf = (reference: {
   readonly attributes: readonly Name[];
   readonly kinds: readonly Kind[];
 }) =>
-  select(InteractionAttribute, (v) =>
+  g.select(InteractionAttribute, (v) =>
     v.and([
       v.not(v.in(v.rootKind, referringRoots)),
       v.in(v.name, reference.attributes),
       v.in(v.kind, reference.kinds),
-      Text.matches(v.value, namePattern),
+      g.Text.matches(v.value, namePattern),
     ]),
   );
 
@@ -1300,7 +1286,7 @@ const fragmentReferenceOf = (reference: {
 const fragmentSources = {
   context: fragmentReferenceOf(references.context),
   feedback: fragmentReferenceOf(references.feedback),
-  printed: select(InteractionAttribute, (v) =>
+  printed: g.select(InteractionAttribute, (v) =>
     v.and([v.not(v.in(v.rootKind, referringRoots)), printedReference(v)]),
   ),
   template: fragmentReferenceOf(references.template),
@@ -1313,7 +1299,7 @@ const fragmentSources = {
  * references, one per placement (spec readings 117 and 145). A bank heads its own assembly, which
  * resolves nothing.
  */
-const fragmentPlacements = select(Instance, (i) =>
+const fragmentPlacements = g.select(Instance, (i) =>
   i.and([i.in(i.assemblyKind, referringRoots), i.not(i.in(i.rootKind, referringRoots))]),
 );
 
@@ -1359,7 +1345,10 @@ export type ContentReferenceOf = (typeof contentReferences)[keyof typeof content
  * A content reference's row as a row check reads it: the fields every content reference relation
  * holds, of any of them.
  */
-type ReferenceRow = RowScalars<{ readonly heading: typeof referenceFields; readonly name: string }>;
+type ReferenceRow = g.RowScalars<{
+  readonly heading: typeof referenceFields;
+  readonly name: string;
+}>;
 
 /**
  * The roots that hold built-in variables, each with the names of its built-ins, as the installed
@@ -1437,12 +1426,12 @@ const namesAllowedBuiltIn = (r: ReferenceRow) =>
  * @returns The law's statements.
  */
 const contentReferenceLaws = ({ check: rule, names, own, placed }: ContentReferenceOf) => [
-  check(rule, own, namesAllowedBuiltIn),
-  contained(
-    on(placed, "package", "path", "start", "attribute", "kind", "identifier"),
-    on(names, "package", "path", "start", "attribute", "kind", "identifier"),
+  g.check(rule, own, namesAllowedBuiltIn),
+  g.contained(
+    g.on(placed, "package", "path", "start", "attribute", "kind", "identifier"),
+    g.on(names, "package", "path", "start", "attribute", "kind", "identifier"),
   ),
-  check(rule, placed, namesAllowedBuiltIn),
+  g.check(rule, placed, namesAllowedBuiltIn),
 ];
 
 /**
@@ -1459,7 +1448,7 @@ export const feedbackCardinalities = ["single", "multiple"] as const;
  * no interaction of its document encloses it, its document's context's: so a row that names its
  * nearest in another document names its document's context.
  */
-const onContext = on(Document, "package", "path", "contextPath", "contextNearest");
+const onContext = g.on(Document, "package", "path", "contextPath", "contextNearest");
 
 /**
  * Every statement over the O3 overlays, each `check` named by its oracle law. A law that reads an
@@ -1546,217 +1535,231 @@ export const interactionLawsByName = {
     Rec.map((reference, name) => declared(name, contentReferenceLaws(reference))),
   ),
   "Adaptive feedback": declared("Adaptive feedback", [
-    contained(
-      on(
-        select(BoundVariable, (r) =>
+    g.contained(
+      g.on(
+        g.select(BoundVariable, (r) =>
           r.and([r.eq(r.attribute, "response-identifier"), r.eq(r.adaptive, false)]),
         ),
         "package",
         "path",
         "start",
       ),
-      on(outsideFeedback, "package", "path", "start"),
+      g.on(outsideFeedback, "package", "path", "start"),
     ),
-    contained(
-      on(
-        select(PlacedBinding, (r) =>
+    g.contained(
+      g.on(
+        g.select(PlacedBinding, (r) =>
           r.and([r.eq(r.attribute, "response-identifier"), r.eq(r.adaptive, false)]),
         ),
         "package",
         "path",
         "start",
       ),
-      on(outsideFeedback, "package", "path", "start"),
+      g.on(outsideFeedback, "package", "path", "start"),
     ),
   ]),
   "Binding unique": declared("Binding unique", [
-    key(on(BoundVariable, "package", "path", "identifier")),
-    key(on(PlacedBinding, "package", "assembly", "identifier")),
+    g.key(g.on(BoundVariable, "package", "path", "identifier")),
+    g.key(g.on(PlacedBinding, "package", "assembly", "identifier")),
   ]),
   "Choice identifier key": declared("Choice identifier key", [
-    key(on(Choice, "package", "path", "kind", "identifier")),
-    key(on(Hottext, "package", "path", "identifier")),
-    key(on(PlacedChoice, "package", "assembly", "kind", "identifier")),
-    key(on(PlacedHottext, "package", "assembly", "identifier")),
+    g.key(g.on(Choice, "package", "path", "kind", "identifier")),
+    g.key(g.on(Hottext, "package", "path", "identifier")),
+    g.key(g.on(PlacedChoice, "package", "assembly", "kind", "identifier")),
+    g.key(g.on(PlacedHottext, "package", "assembly", "identifier")),
   ]),
   "E1 derived": declared("E1 derived", [
-    contained(
-      on(Choice, "package", "path", "start", "kind"),
-      on(Node, "package", "path", "start", "kind"),
+    g.contained(
+      g.on(Choice, "package", "path", "start", "kind"),
+      g.on(Node, "package", "path", "start", "kind"),
     ),
-    contained(
-      on(PlacedChoice, "package", "path", "start", "kind"),
-      on(Node, "package", "path", "start", "kind"),
+    g.contained(
+      g.on(PlacedChoice, "package", "path", "start", "kind"),
+      g.on(Node, "package", "path", "start", "kind"),
     ),
-    contained(
-      on(o3Attributes, "package", "path", "start", "name", "kind", "lexicalDigest"),
-      on(InteractionAttribute, "package", "path", "start", "name", "kind", "lexicalDigest"),
+    g.contained(
+      g.on(o3Attributes, "package", "path", "start", "name", "kind", "lexicalDigest"),
+      g.on(InteractionAttribute, "package", "path", "start", "name", "kind", "lexicalDigest"),
     ),
-    contained(
-      on(InteractionAttribute, "package", "path", "start", "name"),
-      on(o3Attributes, "package", "path", "start", "name"),
+    g.contained(
+      g.on(InteractionAttribute, "package", "path", "start", "name"),
+      g.on(o3Attributes, "package", "path", "start", "name"),
     ),
-    contained(
-      on(InteractionAttribute, "package", "path", "rootKind"),
-      on(Document, "package", "path", "rootKind"),
+    g.contained(
+      g.on(InteractionAttribute, "package", "path", "rootKind"),
+      g.on(Document, "package", "path", "rootKind"),
     ),
-    contained(on(Interaction, "package", "path", "start"), on(Node, "package", "path", "start")),
-    key(on(moduleElements, "package", "path", "parent")),
-    contained(
-      on(moduleAttributes, "package", "path", "start"),
-      on(attributeForms, "package", "path", "start"),
+    g.contained(
+      g.on(Interaction, "package", "path", "start"),
+      g.on(Node, "package", "path", "start"),
     ),
-    contained(
-      on(attributeForms, "package", "path", "start"),
-      on(moduleAttributes, "package", "path", "start"),
+    g.key(g.on(moduleElements, "package", "path", "parent")),
+    g.contained(
+      g.on(moduleAttributes, "package", "path", "start"),
+      g.on(attributeForms, "package", "path", "start"),
     ),
-    contained(
-      on(moduleElements, "package", "path", "parent"),
-      on(elementForms, "package", "path", "start"),
+    g.contained(
+      g.on(attributeForms, "package", "path", "start"),
+      g.on(moduleAttributes, "package", "path", "start"),
     ),
-    contained(
-      on(elementForms, "package", "path", "start"),
-      on(moduleElements, "package", "path", "parent"),
+    g.contained(
+      g.on(moduleElements, "package", "path", "parent"),
+      g.on(elementForms, "package", "path", "start"),
+    ),
+    g.contained(
+      g.on(elementForms, "package", "path", "start"),
+      g.on(moduleElements, "package", "path", "parent"),
     ),
     pciModuleFamily,
-    contained(
-      on(responseIdentifiers, "package", "path", "start"),
-      on(Interaction, "package", "path", "start"),
+    g.contained(
+      g.on(responseIdentifiers, "package", "path", "start"),
+      g.on(Interaction, "package", "path", "start"),
     ),
-    contained(
-      on(itemBindings, "package", "path", "start", "name", "value"),
-      on(BoundVariable, "package", "path", "start", "attribute", "identifier"),
+    g.contained(
+      g.on(itemBindings, "package", "path", "start", "name", "value"),
+      g.on(BoundVariable, "package", "path", "start", "attribute", "identifier"),
     ),
-    contained(
-      on(BoundVariable, "package", "path", "start"),
-      on(responseIdentifiers, "package", "path", "start"),
+    g.contained(
+      g.on(BoundVariable, "package", "path", "start"),
+      g.on(responseIdentifiers, "package", "path", "start"),
     ),
-    contained(
-      on(BoundVariable, "package", "path", "adaptive"),
-      on(ItemMode, "package", "path", "adaptive"),
+    g.contained(
+      g.on(BoundVariable, "package", "path", "adaptive"),
+      g.on(ItemMode, "package", "path", "adaptive"),
     ),
-    contained(
-      on(namedBindings, "package", "path", "start", "name", "value"),
-      on(BindingName, "package", "path", "start", "attribute", "identifier"),
+    g.contained(
+      g.on(namedBindings, "package", "path", "start", "name", "value"),
+      g.on(BindingName, "package", "path", "start", "attribute", "identifier"),
     ),
-    contained(
-      on(BindingName, "package", "path", "start"),
-      on(responseIdentifiers, "package", "path", "start"),
+    g.contained(
+      g.on(BindingName, "package", "path", "start"),
+      g.on(responseIdentifiers, "package", "path", "start"),
     ),
     bindingNameFamily,
     placedBindingFamily,
-    contained(
-      on(PlacedBinding, "package", "assembly", "instance", "path"),
-      on(itemInstances, "package", "assembly", "start", "document"),
+    g.contained(
+      g.on(PlacedBinding, "package", "assembly", "instance", "path"),
+      g.on(itemInstances, "package", "assembly", "start", "document"),
     ),
-    contained(
-      on(PlacedBinding, "package", "path", "start", "attribute", "identifier"),
-      on(BindingName, "package", "path", "start", "attribute", "identifier"),
+    g.contained(
+      g.on(PlacedBinding, "package", "path", "start", "attribute", "identifier"),
+      g.on(BindingName, "package", "path", "start", "attribute", "identifier"),
     ),
-    contained(
-      on(PlacedBinding, "package", "assembly", "adaptive"),
-      on(ItemMode, "package", "path", "adaptive"),
+    g.contained(
+      g.on(PlacedBinding, "package", "assembly", "adaptive"),
+      g.on(ItemMode, "package", "path", "adaptive"),
     ),
-    key(on(adaptiveTrue, "package", "path")),
-    contained(
-      on(
-        select(ItemMode, (m) => m.eq(m.adaptive, true)),
+    g.key(g.on(adaptiveTrue, "package", "path")),
+    g.contained(
+      g.on(
+        g.select(ItemMode, (m) => m.eq(m.adaptive, true)),
         "package",
         "path",
       ),
-      on(adaptiveTrue, "package", "path"),
+      g.on(adaptiveTrue, "package", "path"),
     ),
-    contained(
-      on(adaptiveTrue, "package", "path"),
-      on(
-        select(ItemMode, (m) => m.eq(m.adaptive, true)),
+    g.contained(
+      g.on(adaptiveTrue, "package", "path"),
+      g.on(
+        g.select(ItemMode, (m) => m.eq(m.adaptive, true)),
         "package",
         "path",
       ),
     ),
-    contained(
-      on(readOf(["identifier"], choiceKinds), "package", "path", "start", "value"),
-      on(Choice, "package", "path", "start", "identifier"),
+    g.contained(
+      g.on(readOf(["identifier"], choiceKinds), "package", "path", "start", "value"),
+      g.on(Choice, "package", "path", "start", "identifier"),
     ),
-    contained(
-      on(Hottext, "package", "path", "start"),
-      on(hottextNodes, "package", "path", "start"),
+    g.contained(
+      g.on(Hottext, "package", "path", "start"),
+      g.on(hottextNodes, "package", "path", "start"),
     ),
-    contained(
-      on(readOf(["identifier"], [hottextKind]), "package", "path", "start", "value"),
-      on(Hottext, "package", "path", "start", "identifier"),
+    g.contained(
+      g.on(readOf(["identifier"], [hottextKind]), "package", "path", "start", "value"),
+      g.on(Hottext, "package", "path", "start", "identifier"),
     ),
     documentChoiceFamily,
     documentHottextFamily,
     placedChoiceFamily,
     placedHottextFamily,
-    contained(
-      on(PlacedChoice, "package", "assembly", "instance", "path"),
-      on(Instance, "package", "assembly", "start", "document"),
+    g.contained(
+      g.on(PlacedChoice, "package", "assembly", "instance", "path"),
+      g.on(Instance, "package", "assembly", "start", "document"),
     ),
-    contained(
-      on(PlacedChoice, "package", "path", "start", "identifier"),
-      on(Choice, "package", "path", "start", "identifier"),
+    g.contained(
+      g.on(PlacedChoice, "package", "path", "start", "identifier"),
+      g.on(Choice, "package", "path", "start", "identifier"),
     ),
-    contained(
-      on(PlacedHottext, "package", "assembly", "instance", "path"),
-      on(Instance, "package", "assembly", "start", "document"),
+    g.contained(
+      g.on(PlacedHottext, "package", "assembly", "instance", "path"),
+      g.on(Instance, "package", "assembly", "start", "document"),
     ),
-    contained(
-      on(PlacedHottext, "package", "path", "start", "identifier"),
-      on(Hottext, "package", "path", "start", "identifier"),
+    g.contained(
+      g.on(PlacedHottext, "package", "path", "start", "identifier"),
+      g.on(Hottext, "package", "path", "start", "identifier"),
     ),
-    contained(on(CountBound, "package", "path", "start"), on(Node, "package", "path", "start")),
-    mirrors(
-      on(readOf(minNames, boundKinds), "package", "path", "start", "name"),
-      on(
-        select(CountBound, (b) => b.eq(b.minWritten, true)),
+    g.contained(
+      g.on(CountBound, "package", "path", "start"),
+      g.on(Node, "package", "path", "start"),
+    ),
+    g.mirrors(
+      g.on(readOf(minNames, boundKinds), "package", "path", "start", "name"),
+      g.on(
+        g.select(CountBound, (b) => b.eq(b.minWritten, true)),
         "package",
         "path",
         "start",
         "minName",
       ),
     ),
-    mirrors(
-      on(readOf(maxNames, boundKinds), "package", "path", "start", "name"),
-      on(
-        select(CountBound, (b) => b.eq(b.maxWritten, true)),
+    g.mirrors(
+      g.on(readOf(maxNames, boundKinds), "package", "path", "start", "name"),
+      g.on(
+        g.select(CountBound, (b) => b.eq(b.maxWritten, true)),
         "package",
         "path",
         "start",
         "maxName",
       ),
     ),
-    contained(
-      on(LeastCount, "package", "path", "start"),
-      on(CountBound, "package", "path", "start"),
+    g.contained(
+      g.on(LeastCount, "package", "path", "start"),
+      g.on(CountBound, "package", "path", "start"),
     ),
-    check("E1_derived", LeastCount, (l) =>
+    g.check("E1_derived", LeastCount, (l) =>
       l.and([
-        Text.matches(l.least, countSign),
-        Text.matches(l.least, bigintForm),
+        g.Text.matches(l.least, countSign),
+        g.Text.matches(l.least, bigintForm),
         l.eq(
           l.leastValue,
-          Logic.when(Text.matches(l.least, bigintForm), (least) => Type.cast(least, pg.bigint), 0n),
+          g.Logic.when(
+            g.Text.matches(l.least, bigintForm),
+            (least) => g.Type.cast(least, g.pg.bigint),
+            0n,
+          ),
         ),
       ]),
     ),
-    contained(
-      on(MostCount, "package", "path", "start"),
-      on(CountBound, "package", "path", "start"),
+    g.contained(
+      g.on(MostCount, "package", "path", "start"),
+      g.on(CountBound, "package", "path", "start"),
     ),
-    check("E1_derived", MostCount, (m) =>
+    g.check("E1_derived", MostCount, (m) =>
       m.and([
-        Text.matches(m.most, countSign),
-        Text.matches(m.most, bigintForm),
+        g.Text.matches(m.most, countSign),
+        g.Text.matches(m.most, bigintForm),
         m.eq(
           m.mostValue,
-          Logic.when(Text.matches(m.most, bigintForm), (most) => Type.cast(most, pg.bigint), 0n),
+          g.Logic.when(
+            g.Text.matches(m.most, bigintForm),
+            (most) => g.Type.cast(most, g.pg.bigint),
+            0n,
+          ),
         ),
       ]),
     ),
-    contained(
-      on(
+    g.contained(
+      g.on(
         referenceSources.feedback,
         "package",
         "path",
@@ -1766,7 +1769,7 @@ export const interactionLawsByName = {
         "rootKind",
         "value",
       ),
-      on(
+      g.on(
         FeedbackRef,
         "package",
         "path",
@@ -1777,8 +1780,8 @@ export const interactionLawsByName = {
         "identifier",
       ),
     ),
-    contained(
-      on(
+    g.contained(
+      g.on(
         referenceSources.template,
         "package",
         "path",
@@ -1788,7 +1791,7 @@ export const interactionLawsByName = {
         "rootKind",
         "value",
       ),
-      on(
+      g.on(
         TemplateRef,
         "package",
         "path",
@@ -1799,9 +1802,18 @@ export const interactionLawsByName = {
         "identifier",
       ),
     ),
-    contained(
-      on(referenceSources.printed, "package", "path", "start", "name", "kind", "rootKind", "value"),
-      on(
+    g.contained(
+      g.on(
+        referenceSources.printed,
+        "package",
+        "path",
+        "start",
+        "name",
+        "kind",
+        "rootKind",
+        "value",
+      ),
+      g.on(
         PrintedVariableRef,
         "package",
         "path",
@@ -1812,71 +1824,89 @@ export const interactionLawsByName = {
         "identifier",
       ),
     ),
-    contained(
-      on(referenceSources.context, "package", "path", "start", "name", "kind", "rootKind", "value"),
-      on(ContextRef, "package", "path", "start", "attribute", "kind", "assemblyKind", "identifier"),
+    g.contained(
+      g.on(
+        referenceSources.context,
+        "package",
+        "path",
+        "start",
+        "name",
+        "kind",
+        "rootKind",
+        "value",
+      ),
+      g.on(
+        ContextRef,
+        "package",
+        "path",
+        "start",
+        "attribute",
+        "kind",
+        "assemblyKind",
+        "identifier",
+      ),
     ),
-    contained(
-      on(fragmentSources.feedback, "package", "path", "start", "name", "kind", "value"),
-      on(FragmentFeedbackName, "package", "path", "start", "attribute", "kind", "identifier"),
+    g.contained(
+      g.on(fragmentSources.feedback, "package", "path", "start", "name", "kind", "value"),
+      g.on(FragmentFeedbackName, "package", "path", "start", "attribute", "kind", "identifier"),
     ),
-    contained(
-      on(fragmentSources.printed, "package", "path", "start", "name", "kind", "value"),
-      on(FragmentPrintedName, "package", "path", "start", "attribute", "kind", "identifier"),
+    g.contained(
+      g.on(fragmentSources.printed, "package", "path", "start", "name", "kind", "value"),
+      g.on(FragmentPrintedName, "package", "path", "start", "attribute", "kind", "identifier"),
     ),
-    contained(
-      on(fragmentSources.template, "package", "path", "start", "name", "kind", "value"),
-      on(FragmentTemplateName, "package", "path", "start", "attribute", "kind", "identifier"),
+    g.contained(
+      g.on(fragmentSources.template, "package", "path", "start", "name", "kind", "value"),
+      g.on(FragmentTemplateName, "package", "path", "start", "attribute", "kind", "identifier"),
     ),
-    contained(
-      on(fragmentSources.context, "package", "path", "start", "name", "kind", "value"),
-      on(FragmentContextName, "package", "path", "start", "attribute", "kind", "identifier"),
+    g.contained(
+      g.on(fragmentSources.context, "package", "path", "start", "name", "kind", "value"),
+      g.on(FragmentContextName, "package", "path", "start", "attribute", "kind", "identifier"),
     ),
     fragmentFeedbackNameFamily,
     fragmentPrintedNameFamily,
     fragmentTemplateNameFamily,
     fragmentContextNameFamily,
-    contained(
-      on(fragmentPlacements, "package", "assembly", "start", "document", "assemblyKind"),
-      on(FragmentScope, "package", "assembly", "instance", "document", "assemblyKind"),
+    g.contained(
+      g.on(fragmentPlacements, "package", "assembly", "start", "document", "assemblyKind"),
+      g.on(FragmentScope, "package", "assembly", "instance", "document", "assemblyKind"),
     ),
-    contained(
-      on(FragmentScope, "package", "assembly", "instance", "document", "assemblyKind"),
-      on(Instance, "package", "assembly", "start", "document", "assemblyKind"),
+    g.contained(
+      g.on(FragmentScope, "package", "assembly", "instance", "document", "assemblyKind"),
+      g.on(Instance, "package", "assembly", "start", "document", "assemblyKind"),
     ),
-    contained(
-      on(FragmentScope, "package", "document", "feedbacks", "prints", "templates", "contexts"),
-      on(ReferringDocument, "package", "path", "feedbacks", "prints", "templates", "contexts"),
+    g.contained(
+      g.on(FragmentScope, "package", "document", "feedbacks", "prints", "templates", "contexts"),
+      g.on(ReferringDocument, "package", "path", "feedbacks", "prints", "templates", "contexts"),
     ),
     fragmentFeedbackFamily,
     fragmentPrintedFamily,
     fragmentTemplateFamily,
     fragmentContextFamily,
-    contained(
-      on(FragmentFeedbackRef, "package", "assembly", "instance", "path", "assemblyKind"),
-      on(FragmentScope, "package", "assembly", "instance", "document", "assemblyKind"),
+    g.contained(
+      g.on(FragmentFeedbackRef, "package", "assembly", "instance", "path", "assemblyKind"),
+      g.on(FragmentScope, "package", "assembly", "instance", "document", "assemblyKind"),
     ),
-    contained(
-      on(FragmentPrintedRef, "package", "assembly", "instance", "path", "assemblyKind"),
-      on(FragmentScope, "package", "assembly", "instance", "document", "assemblyKind"),
+    g.contained(
+      g.on(FragmentPrintedRef, "package", "assembly", "instance", "path", "assemblyKind"),
+      g.on(FragmentScope, "package", "assembly", "instance", "document", "assemblyKind"),
     ),
-    contained(
-      on(FragmentTemplateRef, "package", "assembly", "instance", "path", "assemblyKind"),
-      on(FragmentScope, "package", "assembly", "instance", "document", "assemblyKind"),
+    g.contained(
+      g.on(FragmentTemplateRef, "package", "assembly", "instance", "path", "assemblyKind"),
+      g.on(FragmentScope, "package", "assembly", "instance", "document", "assemblyKind"),
     ),
-    contained(
-      on(FragmentContextRef, "package", "assembly", "instance", "path", "assemblyKind"),
-      on(FragmentScope, "package", "assembly", "instance", "document", "assemblyKind"),
+    g.contained(
+      g.on(FragmentContextRef, "package", "assembly", "instance", "path", "assemblyKind"),
+      g.on(FragmentScope, "package", "assembly", "instance", "document", "assemblyKind"),
     ),
   ]),
   "N8 nearest": declared("N8 nearest", [
-    contained(
-      on(Choice, "package", "path", "start"),
-      on(ChoiceInteraction, "package", "path", "start"),
+    g.contained(
+      g.on(Choice, "package", "path", "start"),
+      g.on(ChoiceInteraction, "package", "path", "start"),
     ),
-    contained(
-      on(
-        select(ChoiceInteraction, (c) => c.ne(c.interactionPath, c.path)),
+    g.contained(
+      g.on(
+        g.select(ChoiceInteraction, (c) => c.ne(c.interactionPath, c.path)),
         "package",
         "path",
         "interactionPath",

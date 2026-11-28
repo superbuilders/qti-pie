@@ -26,8 +26,8 @@
  * order that holds it; and the oracle's former decimal form, which read `+`, `.`, `-.` and the
  * empty text as zero. The search must catch each.
  */
-import { check, Decimal, lexicalForm, Logic, pg, schema, Text, Type } from "@bjornpagen/grizzle";
-import type { EvaluatedRow } from "@bjornpagen/grizzle/compile";
+import * as g from "@bjornpagen/grizzle";
+import type * as gCompile from "@bjornpagen/grizzle/compile";
 import { assert, describe, it } from "@effect/vitest";
 import { drawn, explore } from "@bjornpagen/testing/explore";
 import { required } from "@bjornpagen/testing/features";
@@ -56,7 +56,7 @@ const evaluateQti = evaluatorOf(Qti);
 /**
  * Grizzle's former widest numeric with a lexical form, the one the deleted check cast through.
  */
-const formerDecimal = pg.numeric(511, 255);
+const formerDecimal = g.pg.numeric(511, 255);
 
 /**
  * The deleted check, restated over a level above `Qti`, under a name of its own: each value cast
@@ -66,22 +66,22 @@ const formerDecimal = pg.numeric(511, 255);
  * numeric of no typmod, `pg.numeric`, which holds both infinities and every value the bounded cast
  * gives, as it is: the order the deleted check compared in.
  */
-const formerLevel = schema.extend(
+const formerLevel = g.schema.extend(
   [Qti],
   "FormerAriaValueRange",
   [],
   [
-    check("Former_aria_value_range", AriaBounds, (r) =>
+    g.check("Former_aria_value_range", AriaBounds, (r) =>
       r.le(
-        Logic.when(
-          Text.matches(r.min, lexicalForm(formerDecimal)),
-          (min) => Type.cast(Type.cast(min, formerDecimal), pg.numeric),
-          Decimal.negativeInfinity,
+        g.Logic.when(
+          g.Text.matches(r.min, g.lexicalForm(formerDecimal)),
+          (min) => g.Type.cast(g.Type.cast(min, formerDecimal), g.pg.numeric),
+          g.Decimal.negativeInfinity,
         ),
-        Logic.when(
-          Text.matches(r.max, lexicalForm(formerDecimal)),
-          (max) => Type.cast(Type.cast(max, formerDecimal), pg.numeric),
-          Decimal.infinity,
+        g.Logic.when(
+          g.Text.matches(r.max, g.lexicalForm(formerDecimal)),
+          (max) => g.Type.cast(g.Type.cast(max, formerDecimal), g.pg.numeric),
+          g.Decimal.infinity,
         ),
       ),
     ),
@@ -100,7 +100,9 @@ const evaluateFormer = evaluatorOf(formerLevel);
  * @param pair - The values, `aria-valuemin`'s first.
  * @returns The row.
  */
-const boundsRow = ([min, max]: readonly [string, string]): EvaluatedRow<typeof AriaBounds> => ({
+const boundsRow = ([min, max]: readonly [string, string]): gCompile.EvaluatedRow<
+  typeof AriaBounds
+> => ({
   max,
   min,
   package: "item",

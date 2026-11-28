@@ -33,8 +33,7 @@ import {
 import type { Path, PlatformError } from "effect";
 import type { Element } from "@qti-pie/crust/tree.ts";
 import { XML_NAMESPACE } from "@qti-pie/crust/tree.ts";
-import { sameLaw } from "@bjornpagen/grizzle";
-import type { Law, StatedLaw } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { admissionOf } from "#pantry/grammar/attributes.ts";
 import type { ComposedGrammar } from "#pantry/grammar/compose.ts";
 import { readProgram } from "#pantry/import/program.ts";
@@ -110,7 +109,7 @@ export type Disagreement = (
     }
   | { readonly kind: "codec-oracle-only"; readonly oracleRule: string }
   | {
-      readonly broken: Law;
+      readonly broken: g.Law;
       readonly kind: "import-only-law";
       readonly law: string;
       readonly rule: string;
@@ -302,7 +301,7 @@ export type Signature = (
   | { readonly importRule: string; readonly kind: "codec-import-only" }
   | { readonly importRule: string; readonly kind: "codec-rule"; readonly oracleRule: string }
   | { readonly kind: "codec-oracle-only"; readonly oracleRule: string }
-  | { readonly kind: "import-only-law"; readonly law: Law | StatedLaw }
+  | { readonly kind: "import-only-law"; readonly law: g.Law | g.StatedLaw }
   | { readonly kind: "noise-moved"; readonly noise: Noise; readonly side: "import" | "oracle" }
   | { readonly kind: "oracle-only-law"; readonly law: LawName }
 ) & { readonly limit?: Limit };
@@ -393,7 +392,7 @@ const classEntry = {
  * @param law - The law, as a disagreement carries it or as `known.ts` records it.
  * @returns The law under the one entry.
  */
-export const classLawOf = (law: Law | StatedLaw): Law =>
+export const classLawOf = (law: g.Law | g.StatedLaw): g.Law =>
   law.kind === "above" ? law : { ...law, entry: classEntry };
 
 /**
@@ -411,7 +410,7 @@ export const sameSignature: Equivalence.Equivalence<Signature> = (left, right) =
     ? left.kind === "import-only-law" &&
       right.kind === "import-only-law" &&
       left.limit === right.limit &&
-      (left.law === right.law || sameLaw(classLawOf(left.law), classLawOf(right.law)))
+      (left.law === right.law || g.sameLaw(classLawOf(left.law), classLawOf(right.law)))
     : Equivalence.Record(Equivalence.strictEqual<unknown>())(left, right);
 
 /**
@@ -952,7 +951,7 @@ const loneRefusal = (breaches: readonly Breach[], host: HostVerdict): readonly D
     kind: "check",
     name,
     relation: "Node",
-  } satisfies Law;
+  } satisfies g.Law;
   const laws = [planted, ...host.brokenLaws] as const;
   const refused = refusalOf(
     {

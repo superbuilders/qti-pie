@@ -15,7 +15,7 @@
  * is no row's either: the host reads it as the database's `IdValue` does ({@link idValuesOf}),
  * where the placements copy it.
  */
-import type { Addition } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import { Option } from "effect";
 import { collapse, referenceIdentities } from "#pantry/grammar/domains.ts";
 import {
@@ -61,12 +61,12 @@ export type IdentityIds = Pick<DocumentPlace, "assembled" | "package" | "path">;
  * One IDREF token of an element's text as its element's family nests it: without the element's
  * `package`, `path` and `start` the nesting supplies, nor the `at` the family draws.
  */
-export type TextIdrefInsert = Omit<Addition<typeof TextIdref>, "package" | "path" | "start">;
+export type TextIdrefInsert = Omit<g.Addition<typeof TextIdref>, "package" | "path" | "start">;
 
 /**
  * An element whose text is of an identity type, with its IDREF tokens nested at its count field.
  */
-type IdentityTextRow = Addition<typeof IdentityText> & {
+type IdentityTextRow = g.Addition<typeof IdentityText> & {
   readonly tokens: readonly TextIdrefInsert[];
 };
 
@@ -76,13 +76,13 @@ type IdentityTextRow = Addition<typeof IdentityText> & {
  * `package` and `path` first.
  */
 export interface IdentityRows {
-  readonly CatalogScope: ReadonlyMap<string, Addition<typeof CatalogScope>>;
-  readonly DocumentId: ReadonlyMap<string, Addition<typeof DocumentId>>;
+  readonly CatalogScope: ReadonlyMap<string, g.Addition<typeof CatalogScope>>;
+  readonly DocumentId: ReadonlyMap<string, g.Addition<typeof DocumentId>>;
   readonly IdentityText: ReadonlyMap<string, IdentityTextRow>;
-  readonly IdrefTarget: ReadonlyMap<string, Addition<typeof IdrefTarget>>;
-  readonly LabelUse: ReadonlyMap<string, Addition<typeof LabelUse>>;
-  readonly ShareFragment: ReadonlyMap<string, Addition<typeof ShareFragment>>;
-  readonly SsmlScope: ReadonlyMap<string, Addition<typeof SsmlScope>>;
+  readonly IdrefTarget: ReadonlyMap<string, g.Addition<typeof IdrefTarget>>;
+  readonly LabelUse: ReadonlyMap<string, g.Addition<typeof LabelUse>>;
+  readonly ShareFragment: ReadonlyMap<string, g.Addition<typeof ShareFragment>>;
+  readonly SsmlScope: ReadonlyMap<string, g.Addition<typeof SsmlScope>>;
 }
 
 /**
@@ -90,8 +90,8 @@ export interface IdentityRows {
  * 117), one keyed set per relation.
  */
 export interface PlacedIdRows {
-  readonly PlacedId: ReadonlyMap<string, Addition<typeof PlacedId>>;
-  readonly PlacedIdref: ReadonlyMap<string, Addition<typeof PlacedIdref>>;
+  readonly PlacedId: ReadonlyMap<string, g.Addition<typeof PlacedId>>;
+  readonly PlacedIdref: ReadonlyMap<string, g.Addition<typeof PlacedIdref>>;
 }
 
 /**
@@ -235,7 +235,7 @@ interface Tree {
    */
   readonly nodeAt: (start: bigint) => NodeRow<Composed>;
   readonly place: Place;
-  readonly rootKind: Addition<typeof LabelUse>["rootKind"];
+  readonly rootKind: g.Addition<typeof LabelUse>["rootKind"];
   readonly rows: FlatRows<Composed>;
   readonly stringValueOf: (start: bigint) => string;
 }
@@ -274,7 +274,7 @@ const documentIdOf = (
   tree: Tree,
   element: NodeRow<Composed>,
   owner: bigint,
-): Addition<typeof DocumentId> => ({
+): g.Addition<typeof DocumentId> => ({
   ...tree.place,
   admitted: admitted(tree, element),
   owner,
@@ -290,8 +290,8 @@ const documentIdOf = (
  */
 const attributeRowsOf = (tree: Tree): Pick<IdentityRows, "DocumentId" | "LabelUse"> => {
   const { place, rootKind } = tree;
-  const documentIds = new Map<string, Addition<typeof DocumentId>>();
-  const labels = new Map<string, Addition<typeof LabelUse>>();
+  const documentIds = new Map<string, g.Addition<typeof DocumentId>>();
+  const labels = new Map<string, g.Addition<typeof LabelUse>>();
 
   for (const attribute of tree.rows.attributes) {
     const element = tree.nodeAt(attribute.start);
@@ -325,9 +325,9 @@ const attributeRowsOf = (tree: Tree): Pick<IdentityRows, "DocumentId" | "LabelUs
 const shareFragmentsOf = (
   tree: Tree,
   assembled: boolean,
-): Map<string, Addition<typeof ShareFragment>> => {
+): Map<string, g.Addition<typeof ShareFragment>> => {
   const { place } = tree;
-  const fragments = new Map<string, Addition<typeof ShareFragment>>();
+  const fragments = new Map<string, g.Addition<typeof ShareFragment>>();
 
   for (const { lexical, name, start } of tree.rows.attributes.filter((row) => row.name === "src")) {
     const element = tree.nodeAt(start);
@@ -359,7 +359,7 @@ const shareFragmentsOf = (
  */
 const textRowsOf = (tree: Tree): Pick<IdentityRows, "DocumentId" | "IdentityText"> => {
   const { place } = tree;
-  const documentIds = new Map<string, Addition<typeof DocumentId>>();
+  const documentIds = new Map<string, g.Addition<typeof DocumentId>>();
   const identityTexts = new Map<string, IdentityTextRow>();
 
   for (const node of tree.rows.nodes) {
@@ -441,7 +441,7 @@ const writesSsmlRead = (tree: Tree, element: NodeRow<Composed>): boolean =>
  */
 const ssmlRowsOf = (tree: Tree): Pick<IdentityRows, "SsmlScope"> => {
   const { place } = tree;
-  const scopes = new Map<string, Addition<typeof SsmlScope>>();
+  const scopes = new Map<string, g.Addition<typeof SsmlScope>>();
 
   for (const element of tree.rows.nodes.filter((node) => writesSsmlRead(tree, node))) {
     const { scope: fragment, walk } = scopeWalkOf(tree, element, "ssml:speak");
@@ -468,7 +468,7 @@ const ssmlRowsOf = (tree: Tree): Pick<IdentityRows, "SsmlScope"> => {
  */
 const langRowsOf = (tree: Tree): Pick<IdentityRows, "CatalogScope"> => {
   const { place } = tree;
-  const scopes = new Map<string, Addition<typeof CatalogScope>>();
+  const scopes = new Map<string, g.Addition<typeof CatalogScope>>();
 
   for (const { name, start } of tree.rows.attributes) {
     if (name !== "xml:lang") {
@@ -575,7 +575,7 @@ export const rowsOf = (view: DocumentView, ids: IdentityIds): IdentityRows => {
  * One ID of a document beside its value, as the database's `IdValue` holds it
  * (`#pantry/qti/names.ts`): its {@link DocumentId} row, and `id`, the ID's value.
  */
-export type IdValueRow = Addition<typeof DocumentId> & { readonly id: string };
+export type IdValueRow = g.Addition<typeof DocumentId> & { readonly id: string };
 
 /**
  * Read a document's text IDs with their values, `IdValue`'s rule for a text: each beside its
@@ -587,7 +587,7 @@ export type IdValueRow = Addition<typeof DocumentId> & { readonly id: string };
  */
 const textIdValuesOf = (
   rows: FlatRows<Composed>,
-  texts: readonly Addition<typeof DocumentId>[],
+  texts: readonly g.Addition<typeof DocumentId>[],
 ): readonly IdValueRow[] => {
   if (texts.length === 0) {
     return [];
@@ -616,7 +616,7 @@ const textIdValuesOf = (
  */
 export const idValuesOf = (
   view: DocumentView,
-  ids: Iterable<Addition<typeof DocumentId>>,
+  ids: Iterable<g.Addition<typeof DocumentId>>,
 ): readonly IdValueRow[] => {
   const held = [...ids];
   const [first] = held;
@@ -751,11 +751,11 @@ const placementKey = (placement: Placement): string =>
 export const placedIdRowsOf = (input: {
   readonly ids: Iterable<IdValueRow>;
   readonly instances: Iterable<InstanceRoot>;
-  readonly targets: Iterable<Addition<typeof IdrefTarget>>;
+  readonly targets: Iterable<g.Addition<typeof IdrefTarget>>;
 }): PlacedIdRows => {
   const placements = [...input.instances].flatMap(placementsOf);
-  const placed = new Map<string, Addition<typeof PlacedId>>();
-  const placedTargets = new Map<string, Addition<typeof PlacedIdref>>();
+  const placed = new Map<string, g.Addition<typeof PlacedId>>();
+  const placedTargets = new Map<string, g.Addition<typeof PlacedIdref>>();
   for (const [placement, { id, owner, path, start }] of joined(
     placements,
     input.ids,

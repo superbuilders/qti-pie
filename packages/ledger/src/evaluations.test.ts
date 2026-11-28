@@ -1,6 +1,5 @@
-import type { CheckVerdict, Unevaluated } from "@bjornpagen/grizzle/compile";
-import { Sha256 } from "@bjornpagen/grizzle";
-import { rowEvaluator } from "@bjornpagen/grizzle/compile";
+import * as gCompile from "@bjornpagen/grizzle/compile";
+import * as g from "@bjornpagen/grizzle";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { element, int, map, oneOf } from "@bjornpagen/testing/gen";
@@ -49,14 +48,14 @@ const Ledger = ledgerOf(
 /**
  * Grizzle's evaluator of the ledger's rows, the one evaluator it judges a refused write's rows by.
  */
-const evaluator = Result.getOrThrow(rowEvaluator(Ledger));
+const evaluator = Result.getOrThrow(gCompile.rowEvaluator(Ledger));
 
 const { HumanOperatorValue, OperatorEvaluation } = Ledger.relations;
 
 /**
  * A request's SHA-256: the empty body's, 32 raw bytes, the form the ledger stores.
  */
-const emptyDigest = Sha256.ofBytes(new Uint8Array(0));
+const emptyDigest = g.Sha256.ofBytes(new Uint8Array(0));
 
 /**
  * The attempt and application every row below names: a child's attempt of an item, and its
@@ -79,7 +78,10 @@ const application = {
  * @param what - The check and the row, for a failure's words.
  * @returns Whether the row holds the check; the case fails where the host does not evaluate it.
  */
-const holds = (verdict: Result.Result<CheckVerdict, Unevaluated>, what: string): boolean =>
+const holds = (
+  verdict: Result.Result<gCompile.CheckVerdict, gCompile.Unevaluated>,
+  what: string,
+): boolean =>
   Result.isSuccess(verdict)
     ? verdict.success === "holds"
     : assert.fail(`${what}: the host evaluates it`);

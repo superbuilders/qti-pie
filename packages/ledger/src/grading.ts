@@ -5,18 +5,7 @@
  * @qti-pie/ledger generate`); edit the SQL and generate again, and `generate:check` refuses any
  * other edit.
  */
-import {
-  closed,
-  closedId,
-  fn,
-  natural,
-  pg,
-  row,
-  rows,
-  sha256,
-  str,
-  uuid,
-} from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { admissionCodes } from "@qti-pie/plate/admission-codes";
 import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
 import { CreditKind } from "#ledger/credit.ts";
@@ -27,106 +16,106 @@ import { QtiInteger, qtiIntegerKey, QtiValue } from "#ledger/scalars.ts";
  * A number's exact value, a float's rational one among them: a signature's numeric, which no typmod
  * bounds.
  */
-const exactNumber = pg.numeric;
+const exactNumber = g.pg.numeric;
 
 /**
  * QTI 3.0.1's base types and cardinalities.
  */
-const BaseType = str.regex(
+const BaseType = g.str.regex(
   "^(boolean|directedPair|duration|file|float|identifier|integer|pair|point|string|uri)$",
 );
 
-const Cardinality = str.regex("^(multiple|ordered|record|single)$");
+const Cardinality = g.str.regex("^(multiple|ordered|record|single)$");
 
 /**
  * How a run goes on: it runs, it exits, or a template constraint restarts it.
  */
-const Flow = str.regex("^(exit|restart|run)$");
+const Flow = g.str.regex("^(exit|restart|run)$");
 
 /**
  * The processing language's element kinds: QTI 3.0.1's rules and expressions.
  */
-const ProcessingKind = str.regex(
+const ProcessingKind = g.str.regex(
   "^(qti-and|qti-any-n|qti-base-value|qti-container-size|qti-contains|qti-correct|qti-custom-operator|qti-default|qti-delete|qti-divide|qti-duration-gte|qti-duration-lt|qti-equal|qti-equal-rounded|qti-exit-response|qti-exit-template|qti-exit-test|qti-field-value|qti-gcd|qti-gt|qti-gte|qti-index|qti-inside|qti-integer-divide|qti-integer-modulus|qti-integer-to-float|qti-is-null|qti-lcm|qti-lookup-outcome-value|qti-lt|qti-lte|qti-map-response|qti-map-response-point|qti-match|qti-math-constant|qti-math-operator|qti-max|qti-member|qti-min|qti-multiple|qti-not|qti-null|qti-number-correct|qti-number-incorrect|qti-number-presented|qti-number-responded|qti-number-selected|qti-or|qti-ordered|qti-outcome-condition|qti-outcome-else|qti-outcome-else-if|qti-outcome-if|qti-outcome-maximum|qti-outcome-minimum|qti-outcome-processing|qti-outcome-processing-fragment|qti-pattern-match|qti-power|qti-product|qti-random|qti-random-float|qti-random-integer|qti-repeat|qti-response-condition|qti-response-else|qti-response-else-if|qti-response-if|qti-response-processing|qti-response-processing-fragment|qti-round|qti-round-to|qti-set-correct-response|qti-set-default-value|qti-set-outcome-value|qti-set-template-value|qti-stats-operator|qti-string-match|qti-substring|qti-subtract|qti-sum|qti-template-condition|qti-template-constraint|qti-template-else|qti-template-else-if|qti-template-if|qti-template-processing|qti-test-variables|qti-truncate|qti-variable)$",
 );
 
-const AreaKind = str.regex("^(circle|ellipse|everywhere|nowhere|poly|rect)$");
+const AreaKind = g.str.regex("^(circle|ellipse|everywhere|nowhere|poly|rect)$");
 
-const LookupKind = str.regex("^(interpolation|match)$");
+const LookupKind = g.str.regex("^(interpolation|match)$");
 
-const ToleranceMode = str.regex("^(absolute|exact|relative)$");
+const ToleranceMode = g.str.regex("^(absolute|exact|relative)$");
 
-const RoundingMode = str.regex("^(decimalPlaces|significantFigures)$");
+const RoundingMode = g.str.regex("^(decimalPlaces|significantFigures)$");
 
-const MathOperator = str.regex(
+const MathOperator = g.str.regex(
   "^(abs|acos|acot|acsc|asec|asin|atan|atan2|ceil|cos|cosh|cot|coth|csc|csch|exp|floor|ln|log|sec|sech|signum|sin|sinh|tan|tanh|toDegrees|toRadians)$",
 );
 
-const StatOperator = str.regex("^(mean|popSD|popVariance|sampleSD|sampleVariance)$");
+const StatOperator = g.str.regex("^(mean|popSD|popVariance|sampleSD|sampleVariance)$");
 
-const MathConstant = str.regex("^(e|pi)$");
+const MathConstant = g.str.regex("^(e|pi)$");
 
 /**
  * Which of an attempt's values a boundary row holds: its value now, its correct response or its
  * default in force.
  */
-const Holds = str.regex("^(correct|default|value)$");
+const Holds = g.str.regex("^(correct|default|value)$");
 
 /**
  * Which bound of a tolerance band a comparison reads.
  */
-const BoundSide = str.regex("^(lower|upper)$");
+const BoundSide = g.str.regex("^(lower|upper)$");
 
 /**
  * The registered custom operators' classes, the Registry level's roster (src/registry/operators.ts'
  * customOperators).
  */
-const CustomOperatorClass = str.regex(
+const CustomOperatorClass = g.str.regex(
   "^(markup-text|math-canonical|normalize-space|numeral-normal|phrase-distance|quantity|read-number|rubric-score|tex-normal|tokenize|translate|unit-near|when-present)$",
 );
 
 /**
  * The roles a class reads the registry's tables in (tools/gen/grading/machine.ts).
  */
-const TableRole = str.regex(
+const TableRole = g.str.regex(
   "^(competitors|contrast-words|glue-words|ie-plurals|letter-units|never-plural|operation-words|plurals|stop-words|typo-targets|unit-spellings|unit-words|verbs)$",
 );
 
 /**
  * Math-canonical's token kinds (tools/gen/grading/machine.ts).
  */
-const MathTokenKind = str.regex("^(fn|joiner|name|num|op|rel|sqrt)$");
+const MathTokenKind = g.str.regex("^(fn|joiner|name|num|op|rel|sqrt)$");
 
 /**
  * Math-canonical's node kinds (tools/gen/grading/machine.ts).
  */
-const MathNodeKind = str.regex(
+const MathNodeKind = g.str.regex(
   "^(abs|div|fact|fn|frac|mixed|name|neg|num|pct|pow|prod|rel|root|sum|tuple)$",
 );
 
 /**
  * Math-canonical's parse modes (tools/gen/grading/machine.ts).
  */
-const MathParseMode = str.regex("^(factor|group|sum)$");
+const MathParseMode = g.str.regex("^(factor|group|sum)$");
 
 /**
  * The kind of declaration an item variable a test reads through its item ref has, a built-in under
  * its own kind's (QTI 3.0.1's four variable declarations: ContextDeclaration, ResponseDeclaration,
  * OutcomeDeclaration and TemplateDeclaration, Tables 5.34, 5.115, 4.5 and 5.151).
  */
-const VariableKind = str.regex("^(context|outcome|response|template)$");
+const VariableKind = g.str.regex("^(context|outcome|response|template)$");
 
 /**
  * Which declared bound of an outcome a test's outcome-minimum or outcome-maximum reads (Table
  * 4.5.7, 4.5.8).
  */
-const BoundKind = str.regex("^(maximum|minimum)$");
+const BoundKind = g.str.regex("^(maximum|minimum)$");
 
 /**
  * Which category filter of a test-level expression a category belongs to (Tables 7.39.2 and
  * 7.39.3).
  */
-const CategoryFilter = str.regex("^(exclude|include)$");
+const CategoryFilter = g.str.regex("^(exclude|include)$");
 
 /**
  * Which one-word parameter of an element a walk's name row is (document.sql's walk_from): a
@@ -134,14 +123,14 @@ const CategoryFilter = str.regex("^(exclude|include)$");
  * field-value's field-identifier, and a test expression's section-identifier and
  * weight-identifier.
  */
-const WalkNameField = str.regex("^(base|constant|field|math|section|stat|weight)$");
+const WalkNameField = g.str.regex("^(base|constant|field|math|section|stat|weight)$");
 
 /**
  * Which number-or-variable parameter a walk's integer, float or ref row is: an any-n's max and min,
  * an equal's tolerance's first and second, a random float's max and min, an index's n or a repeat's
  * number-repeats, a random integer's max, min and step, and a rounding's figures.
  */
-const WalkNumberField = str.regex(
+const WalkNumberField = g.str.regex(
   "^(any_n\\.max|any_n\\.min|equal\\.t0|equal\\.t1|frange\\.hi|frange\\.lo|int\\.value|range\\.hi|range\\.lo|range\\.step|round\\.figures)$",
 );
 
@@ -149,7 +138,7 @@ const WalkNumberField = str.regex(
  * Which parameter a walk's ref row names a variable for: a number-or-variable parameter, or a
  * pattern-match's pattern where it is {VAR}, a declared variable's identifier in braces.
  */
-const WalkRefField = str.regex(
+const WalkRefField = g.str.regex(
   "^(any_n\\.max|any_n\\.min|equal\\.t0|equal\\.t1|frange\\.hi|frange\\.lo|int\\.value|pattern|range\\.hi|range\\.lo|range\\.step|round\\.figures)$",
 );
 
@@ -157,7 +146,7 @@ const WalkRefField = str.regex(
  * A review's mark on a part of a response (AttemptMark, marks.sql): right, wrong, or a correct
  * value missed.
  */
-const AnswerMark = str.regex("^(missed|right|wrong)$");
+const AnswerMark = g.str.regex("^(missed|right|wrong)$");
 
 /**
  * The elements of an item's declarations the machine reads (QTI 3.0.1's four variable declarations
@@ -175,7 +164,7 @@ export const declarationParts = [
   "qti-value",
 ] as const;
 
-const DeclarationPart = str.regex(
+const DeclarationPart = g.str.regex(
   "^(qti-response-declaration|qti-outcome-declaration|qti-template-declaration|qti-context-declaration|qti-default-value|qti-correct-response|qti-value)$",
 );
 
@@ -189,7 +178,7 @@ export const gradedAttributes = [
   "identifier",
 ] as const;
 
-const GradedAttribute = str.regex("^(base-type|cardinality|field-identifier|identifier)$");
+const GradedAttribute = g.str.regex("^(base-type|cardinality|field-identifier|identifier)$");
 
 /**
  * The processing language's element kinds, as ProcessingKind holds them: what a statement passes of
@@ -294,7 +283,7 @@ export const processingKinds = [
  * admission_one writes as its handle's place in that list, from 0, and grizzle numbers the same way
  * and never renumbers.
  */
-export const AdmissionCode = closed.ordered("AdmissionCode", admissionCodes);
+export const AdmissionCode = g.closed.ordered("AdmissionCode", admissionCodes);
 
 /**
  * The attributes of the item body's elements admission reads, by name: what a statement passes of
@@ -330,7 +319,7 @@ export const admittedAttributes = [
   "format",
 ] as const;
 
-const AdmittedAttribute = str.regex(
+const AdmittedAttribute = g.str.regex(
   "^(response-identifier|identifier|max-choices|min-choices|max-associations|min-associations|match-max|match-min|match-group|required|template-identifier|outcome-identifier|show-hide|hotspot-label|aria-label|width|height|center-point|lower-bound|upper-bound|step|max-plays|min-plays|max-strings|min-strings|pattern-mask|format)$",
 );
 
@@ -338,17 +327,17 @@ const AdmittedAttribute = str.regex(
  * A reason's attributes by form: words (an identifier, an axis, a group's members), counts and
  * numbers.
  */
-const AdmissionWordName = str.regex("^(subject|other|group|axis)$");
+const AdmissionWordName = g.str.regex("^(subject|other|group|axis)$");
 
-const AdmissionCountName = str.regex("^(n|at|extent)$");
+const AdmissionCountName = g.str.regex("^(n|at|extent)$");
 
-const AdmissionNumberName = str.regex("^(width|height|bound|step)$");
+const AdmissionNumberName = g.str.regex("^(width|height|bound|step)$");
 
-export const Single = rows({
-  b: pg.boolean,
+export const Single = g.rows({
+  b: g.pg.boolean,
   base: BaseType,
-  d: sha256,
-  f: pg["double precision"],
+  d: g.sha256,
+  f: g.pg["double precision"],
   field: anyText,
   m: QtiInteger,
   n: QtiInteger,
@@ -357,212 +346,212 @@ export const Single = rows({
   w: anyText,
 });
 
-export const Val = rows({
+export const Val = g.rows({
   card: Cardinality,
   vals: Single,
 });
 
-export const Var = rows({
+export const Var = g.rows({
   base: BaseType,
   card: Cardinality,
   identifier: anyText,
   vals: Single,
 });
 
-export const Node = rows({
-  end: pg.integer,
+export const Node = g.rows({
+  end: g.pg.integer,
   kind: ProcessingKind,
-  parent: pg.integer,
-  start: pg.integer,
+  parent: g.pg.integer,
+  start: g.pg.integer,
 });
 
-export const Child = rows({
-  i: pg.integer,
+export const Child = g.rows({
+  i: g.pg.integer,
 });
 
-export const IntRef = rows({
+export const IntRef = g.rows({
   lit: QtiInteger,
   ref: anyText,
 });
 
-export const FloatRef = rows({
-  lit: pg["double precision"],
+export const FloatRef = g.rows({
+  lit: g.pg["double precision"],
   ref: anyText,
 });
 
-export const PIdent = rows({
+export const PIdent = g.rows({
   identifier: anyText,
-  start: pg.integer,
+  start: g.pg.integer,
 });
 
-export const PLiteral = rows({
-  start: pg.integer,
-  value: row(Single),
+export const PLiteral = g.rows({
+  start: g.pg.integer,
+  value: g.row(Single),
 });
 
-export const PEqual = rows({
-  lower_in: pg.boolean,
+export const PEqual = g.rows({
+  lower_in: g.pg.boolean,
   mode: ToleranceMode,
-  start: pg.integer,
-  t0: row(FloatRef),
-  t1: row(FloatRef),
-  upper_in: pg.boolean,
+  start: g.pg.integer,
+  t0: g.row(FloatRef),
+  t1: g.row(FloatRef),
+  upper_in: g.pg.boolean,
 });
 
-export const PRound = rows({
-  figures: row(IntRef),
+export const PRound = g.rows({
+  figures: g.row(IntRef),
   mode: RoundingMode,
-  start: pg.integer,
+  start: g.pg.integer,
 });
 
-export const PText = rows({
-  case_sensitive: pg.boolean,
-  start: pg.integer,
-  substring: pg.boolean,
+export const PText = g.rows({
+  case_sensitive: g.pg.boolean,
+  start: g.pg.integer,
+  substring: g.pg.boolean,
 });
 
-export const PPattern = rows({
+export const PPattern = g.rows({
   program: anyText,
   ref: anyText,
-  start: pg.integer,
+  start: g.pg.integer,
 });
 
-export const PInt = rows({
-  start: pg.integer,
-  value: row(IntRef),
+export const PInt = g.rows({
+  start: g.pg.integer,
+  value: g.row(IntRef),
 });
 
-export const PRange = rows({
-  hi: row(IntRef),
-  lo: row(IntRef),
-  start: pg.integer,
-  step: row(IntRef),
+export const PRange = g.rows({
+  hi: g.row(IntRef),
+  lo: g.row(IntRef),
+  start: g.pg.integer,
+  step: g.row(IntRef),
 });
 
-export const PFrange = rows({
-  hi: row(FloatRef),
-  lo: row(FloatRef),
-  start: pg.integer,
+export const PFrange = g.rows({
+  hi: g.row(FloatRef),
+  lo: g.row(FloatRef),
+  start: g.pg.integer,
 });
 
-export const PAnyN = rows({
-  max: row(IntRef),
-  min: row(IntRef),
-  start: pg.integer,
+export const PAnyN = g.rows({
+  max: g.row(IntRef),
+  min: g.row(IntRef),
+  start: g.pg.integer,
 });
 
-export const PMath = rows({
+export const PMath = g.rows({
   op: MathOperator,
-  start: pg.integer,
+  start: g.pg.integer,
 });
 
-export const PConstant = rows({
+export const PConstant = g.rows({
   c: MathConstant,
-  start: pg.integer,
+  start: g.pg.integer,
 });
 
-export const PStat = rows({
+export const PStat = g.rows({
   op: StatOperator,
-  start: pg.integer,
+  start: g.pg.integer,
 });
 
-export const PField = rows({
+export const PField = g.rows({
   field: anyText,
-  start: pg.integer,
+  start: g.pg.integer,
 });
 
-export const Coord = rows({
-  c: pg["double precision"],
-  place: pg.integer,
+export const Coord = g.rows({
+  c: g.pg["double precision"],
+  place: g.pg.integer,
 });
 
-export const Area = rows({
+export const Area = g.rows({
   coords: Coord,
   kind: AreaKind,
 });
 
-export const PArea = rows({
-  area: row(Area),
-  start: pg.integer,
+export const PArea = g.rows({
+  area: g.row(Area),
+  start: g.pg.integer,
 });
 
-export const PSection = rows({
+export const PSection = g.rows({
   section: anyText,
-  start: pg.integer,
+  start: g.pg.integer,
 });
 
-export const PFilter = rows({
+export const PFilter = g.rows({
   filter: CategoryFilter,
-  start: pg.integer,
+  start: g.pg.integer,
 });
 
-export const PCategory = rows({
+export const PCategory = g.rows({
   category: anyText,
   filter: CategoryFilter,
-  start: pg.integer,
+  start: g.pg.integer,
 });
 
-export const PWeight = rows({
-  start: pg.integer,
+export const PWeight = g.rows({
+  start: g.pg.integer,
   weight: anyText,
 });
 
-export const PBase = rows({
+export const PBase = g.rows({
   base: BaseType,
-  start: pg.integer,
+  start: g.pg.integer,
 });
 
-export const Segment = rows({
-  place: pg.integer,
+export const Segment = g.rows({
+  place: g.pg.integer,
   t: anyText,
 });
 
-export const Pair = rows({
+export const Pair = g.rows({
   key: anyText,
-  place: pg.integer,
+  place: g.pg.integer,
   value: anyText,
 });
 
-export const TableEntry = rows({
+export const TableEntry = g.rows({
   identifier: anyText,
   key: anyText,
-  place: natural,
+  place: g.natural,
 });
 
-export const TableValue = rows({
+export const TableValue = g.rows({
   identifier: anyText,
   key: anyText,
   value: anyText,
 });
 
-export const TableBinding = rows({
+export const TableBinding = g.rows({
   class: CustomOperatorClass,
   identifier: anyText,
-  place: natural,
+  place: g.natural,
   role: TableRole,
 });
 
-export const Argument = rows({
-  braced: pg.boolean,
+export const Argument = g.rows({
+  braced: g.pg.boolean,
   content: anyText,
-  ends_at: pg.integer,
+  ends_at: g.pg.integer,
 });
 
-export const MathToken = rows({
+export const MathToken = g.rows({
   kind: MathTokenKind,
   raw: anyText,
   v: anyText,
 });
 
-export const MathTokenList = rows({
+export const MathTokenList = g.rows({
   tokens: MathToken,
 });
 
-export const MathNode = rows({
-  ends_at: pg.integer,
+export const MathNode = g.rows({
+  ends_at: g.pg.integer,
   kind: MathNodeKind,
-  neg: pg.boolean,
-  num: pg["double precision"],
+  neg: g.pg.boolean,
+  num: g.pg["double precision"],
   operands: Segment,
   p: exactNumber,
   q: exactNumber,
@@ -570,53 +559,53 @@ export const MathNode = rows({
   whole: exactNumber,
 });
 
-export const Quantity = rows({
+export const Quantity = g.rows({
   rest: anyText,
   unit: anyText,
-  value: pg["double precision"],
+  value: g.pg["double precision"],
 });
 
-export const Near = rows({
-  distance: pg.integer,
+export const Near = g.rows({
+  distance: g.pg.integer,
   unit: anyText,
 });
 
-export const PCustom = rows({
+export const PCustom = g.rows({
   class: CustomOperatorClass,
-  start: pg.integer,
+  start: g.pg.integer,
 });
 
-export const Reply = rows({
+export const Reply = g.rows({
   field: anyText,
-  start: pg.integer,
-  value: row(Single),
+  start: g.pg.integer,
+  value: g.row(Single),
 });
 
-export const Application = rows({
-  start: pg.integer,
+export const Application = g.rows({
+  start: g.pg.integer,
 });
 
-export const HumanValue = rows({
+export const HumanValue = g.rows({
   feedback: anyText,
   rubric: anyText,
-  score: pg["double precision"],
+  score: g.pg["double precision"],
 });
 
-export const ReachedApplication = rows({
-  declined: pg.boolean,
-  maximum: pg["double precision"],
+export const ReachedApplication = g.rows({
+  declined: g.pg.boolean,
+  maximum: g.pg["double precision"],
   rubric: anyText,
-  start: pg.integer,
+  start: g.pg.integer,
 });
 
-export const WalkNode = rows({
+export const WalkNode = g.rows({
   any_ns: PAnyN,
   areas: PArea,
   bases: PBase,
   categories: PCategory,
   constants: PConstant,
   customs: PCustom,
-  end: pg.integer,
+  end: g.pg.integer,
   equals: PEqual,
   fields: PField,
   filters: PFilter,
@@ -627,102 +616,102 @@ export const WalkNode = rows({
   kind: ProcessingKind,
   literals: PLiteral,
   maths: PMath,
-  parent: pg.integer,
+  parent: g.pg.integer,
   patterns: PPattern,
   ranges: PRange,
   rounds: PRound,
   sections: PSection,
-  start: pg.integer,
+  start: g.pg.integer,
   stats: PStat,
   texts: PText,
   weights: PWeight,
 });
 
-export const Walk = rows({
+export const Walk = g.rows({
   nodes: WalkNode,
 });
 
-export const Slot = rows({
+export const Slot = g.rows({
   correct: Child,
   defaults: Child,
   vars: Child,
 });
 
-export const Slots = rows({
+export const Slots = g.rows({
   nodes: Slot,
 });
 
-export const Mapping = rows({
-  dflt: pg["double precision"],
+export const Mapping = g.rows({
+  dflt: g.pg["double precision"],
   identifier: anyText,
-  lower: pg["double precision"],
-  upper: pg["double precision"],
+  lower: g.pg["double precision"],
+  upper: g.pg["double precision"],
 });
 
-export const MapEntry = rows({
-  case_sensitive: pg.boolean,
+export const MapEntry = g.rows({
+  case_sensitive: g.pg.boolean,
   identifier: anyText,
-  key: row(Single),
-  place: pg.integer,
-  value: pg["double precision"],
+  key: g.row(Single),
+  place: g.pg.integer,
+  value: g.pg["double precision"],
 });
 
-export const AreaEntry = rows({
-  area: row(Area),
+export const AreaEntry = g.rows({
+  area: g.row(Area),
   identifier: anyText,
-  place: pg.integer,
-  value: pg["double precision"],
+  place: g.pg.integer,
+  value: g.pg["double precision"],
 });
 
-export const LookupTable = rows({
+export const LookupTable = g.rows({
   dflt: Single,
   identifier: anyText,
   kind: LookupKind,
 });
 
-export const MatchEntry = rows({
+export const MatchEntry = g.rows({
   identifier: anyText,
-  place: pg.integer,
+  place: g.pg.integer,
   source: QtiInteger,
   target: Single,
 });
 
-export const InterpEntry = rows({
-  boundary: pg.boolean,
+export const InterpEntry = g.rows({
+  boundary: g.pg.boolean,
   identifier: anyText,
-  place: pg.integer,
-  source: pg["double precision"],
+  place: g.pg.integer,
+  source: g.pg["double precision"],
   target: Single,
 });
 
-export const Member = rows({
-  place: pg.integer,
+export const Member = g.rows({
+  place: g.pg.integer,
   ref: anyText,
 });
 
-export const RefSection = rows({
+export const RefSection = g.rows({
   ref: anyText,
   section: anyText,
 });
 
-export const RefCategory = rows({
+export const RefCategory = g.rows({
   category: anyText,
   ref: anyText,
 });
 
-export const RefWeight = rows({
+export const RefWeight = g.rows({
   identifier: anyText,
   ref: anyText,
-  value: pg["double precision"],
+  value: g.pg["double precision"],
 });
 
-export const RefMapping = rows({
+export const RefMapping = g.rows({
   ref: anyText,
   source: anyText,
   target: anyText,
 });
 
-export const MemberVar = rows({
+export const MemberVar = g.rows({
   base: BaseType,
   card: Cardinality,
   identifier: anyText,
@@ -731,14 +720,14 @@ export const MemberVar = rows({
   vals: Single,
 });
 
-export const MemberBound = rows({
+export const MemberBound = g.rows({
   bound: BoundKind,
   identifier: anyText,
   ref: anyText,
-  value: pg["double precision"],
+  value: g.pg["double precision"],
 });
 
-export const Inputs = rows({
+export const Inputs = g.rows({
   area_entries: AreaEntry,
   area_mappings: Mapping,
   bindings: TableBinding,
@@ -763,45 +752,45 @@ export const Inputs = rows({
   table_values: TableValue,
 });
 
-export const RunState = rows({
+export const RunState = g.rows({
   correct: Var,
   declared: Var,
   declared_correct: Var,
   declared_defaults: Var,
   defaults: Var,
   demanded: Application,
-  drawn: pg.integer,
+  drawn: g.pg.integer,
   flow: Flow,
   label: anyText,
   reached: ReachedApplication,
   seed: anyText,
-  spent: pg.boolean,
+  spent: g.pg.boolean,
   vars: Var,
 });
 
-export const Evaluation = rows({
+export const Evaluation = g.rows({
   card: Cardinality,
   demanded: Application,
-  drawn: pg.integer,
+  drawn: g.pg.integer,
   reached: ReachedApplication,
   vals: Single,
 });
 
-export const Drawing = rows({
-  drawn: pg.integer,
+export const Drawing = g.rows({
+  drawn: g.pg.integer,
   result: QtiInteger,
 });
 
-export const Numbers = rows({
-  integers: pg.boolean,
+export const Numbers = g.rows({
+  integers: g.pg.boolean,
   vals: Single,
 });
 
-export const BagRow = rows({
-  b: pg.boolean,
+export const BagRow = g.rows({
+  b: g.pg.boolean,
   base: BaseType,
-  d: sha256,
-  f: pg["double precision"],
+  d: g.sha256,
+  f: g.pg["double precision"],
   m: QtiInteger,
   n: QtiInteger,
   t: anyText,
@@ -809,281 +798,281 @@ export const BagRow = rows({
   w: anyText,
 });
 
-export const Dyadic = rows({
-  exponent: pg.integer,
-  significand: pg.bigint,
+export const Dyadic = g.rows({
+  exponent: g.pg.integer,
+  significand: g.pg.bigint,
 });
 
-export const Edge = rows({
-  x1: pg["double precision"],
-  x2: pg["double precision"],
-  y1: pg["double precision"],
-  y2: pg["double precision"],
+export const Edge = g.rows({
+  x1: g.pg["double precision"],
+  x2: g.pg["double precision"],
+  y1: g.pg["double precision"],
+  y2: g.pg["double precision"],
 });
 
-export const InVar = rows({
+export const InVar = g.rows({
   card: Cardinality,
   holds: Holds,
   identifier: anyText,
 });
 
-export const InBase = rows({
+export const InBase = g.rows({
   base: BaseType,
   identifier: anyText,
 });
 
-export const InPlaced = rows({
+export const InPlaced = g.rows({
   holds: Holds,
   identifier: anyText,
-  place: pg.integer,
+  place: g.pg.integer,
   value: QtiValue,
 });
 
-export const InFielded = rows({
+export const InFielded = g.rows({
   field: anyText,
   holds: Holds,
   identifier: anyText,
   value: QtiValue,
 });
 
-export const InValues = rows({
+export const InValues = g.rows({
   bases: InBase,
   fields: InFielded,
   placed: InPlaced,
   vars: InVar,
 });
 
-export const CreditValue = rows({
-  earned: pg["double precision"],
-  kind: closedId(CreditKind),
-  maximum: pg["double precision"],
+export const CreditValue = g.rows({
+  earned: g.pg["double precision"],
+  kind: g.closedId(CreditKind),
+  maximum: g.pg["double precision"],
 });
 
-export const ProgramNode = rows({
-  end: natural,
+export const ProgramNode = g.rows({
+  end: g.natural,
   kind: ProcessingKind,
   package: anyText,
-  parent: natural,
+  parent: g.natural,
   path: anyText,
-  start: natural,
+  start: g.natural,
 });
 
-export const DeclarationNode = rows({
-  end: natural,
+export const DeclarationNode = g.rows({
+  end: g.natural,
   kind: DeclarationPart,
   package: anyText,
-  parent: natural,
+  parent: g.natural,
   path: anyText,
-  start: natural,
+  start: g.natural,
 });
 
-export const DocumentAttribute = rows({
+export const DocumentAttribute = g.rows({
   name: GradedAttribute,
   package: anyText,
   path: anyText,
-  start: natural,
+  start: g.natural,
   value: anyText,
 });
 
-export const DocumentText = rows({
+export const DocumentText = g.rows({
   package: anyText,
   path: anyText,
-  start: natural,
+  start: g.natural,
   text: anyText,
 });
 
-export const DocWalkArea = rows({
+export const DocWalkArea = g.rows({
   kind: AreaKind,
   package: anyText,
   path: anyText,
-  start: natural,
+  start: g.natural,
 });
 
-export const DocWalkCategory = rows({
+export const DocWalkCategory = g.rows({
   category: anyText,
   filter: CategoryFilter,
   package: anyText,
   path: anyText,
-  place: natural,
-  start: natural,
+  place: g.natural,
+  start: g.natural,
 });
 
-export const DocWalkCoord = rows({
-  c: pg["double precision"],
+export const DocWalkCoord = g.rows({
+  c: g.pg["double precision"],
   package: anyText,
   path: anyText,
-  place: pg.integer,
-  start: natural,
+  place: g.pg.integer,
+  start: g.natural,
 });
 
-export const DocWalkCustom = rows({
+export const DocWalkCustom = g.rows({
   class: CustomOperatorClass,
   package: anyText,
   path: anyText,
-  start: natural,
+  start: g.natural,
 });
 
-export const DocWalkEqual = rows({
-  lower_in: pg.boolean,
+export const DocWalkEqual = g.rows({
+  lower_in: g.pg.boolean,
   mode: ToleranceMode,
   package: anyText,
   path: anyText,
-  start: natural,
-  upper_in: pg.boolean,
+  start: g.natural,
+  upper_in: g.pg.boolean,
 });
 
-export const DocWalkFilter = rows({
+export const DocWalkFilter = g.rows({
   filter: CategoryFilter,
   package: anyText,
   path: anyText,
-  start: natural,
+  start: g.natural,
 });
 
-export const DocWalkFloat = rows({
+export const DocWalkFloat = g.rows({
   field: WalkNumberField,
   package: anyText,
   path: anyText,
-  start: natural,
-  value: pg["double precision"],
+  start: g.natural,
+  value: g.pg["double precision"],
 });
 
-export const DocWalkIdent = rows({
+export const DocWalkIdent = g.rows({
   identifier: anyText,
   package: anyText,
   path: anyText,
-  start: natural,
+  start: g.natural,
 });
 
-export const DocWalkInteger = rows({
+export const DocWalkInteger = g.rows({
   field: WalkNumberField,
   package: anyText,
   path: anyText,
-  start: natural,
+  start: g.natural,
   value: QtiInteger,
 });
 
-export const DocWalkLiteral = rows({
+export const DocWalkLiteral = g.rows({
   package: anyText,
   path: anyText,
-  start: natural,
+  start: g.natural,
   value: QtiValue,
 });
 
-export const DocWalkName = rows({
+export const DocWalkName = g.rows({
   field: WalkNameField,
   package: anyText,
   path: anyText,
-  start: natural,
+  start: g.natural,
   value: anyText,
 });
 
-export const DocWalkPattern = rows({
+export const DocWalkPattern = g.rows({
   package: anyText,
   path: anyText,
   program: anyText,
-  start: natural,
+  start: g.natural,
 });
 
-export const DocWalkRef = rows({
+export const DocWalkRef = g.rows({
   field: WalkRefField,
   package: anyText,
   path: anyText,
   ref: QtiIdentifier,
-  start: natural,
+  start: g.natural,
 });
 
-export const DocWalkRound = rows({
+export const DocWalkRound = g.rows({
   mode: RoundingMode,
   package: anyText,
   path: anyText,
-  start: natural,
+  start: g.natural,
 });
 
-export const DocWalkText = rows({
-  case_sensitive: pg.boolean,
+export const DocWalkText = g.rows({
+  case_sensitive: g.pg.boolean,
   package: anyText,
   path: anyText,
-  start: natural,
-  substring: pg.boolean,
+  start: g.natural,
+  substring: g.pg.boolean,
 });
 
-export const DocMapping = rows({
-  dflt: pg["double precision"],
+export const DocMapping = g.rows({
+  dflt: g.pg["double precision"],
   identifier: QtiIdentifier,
-  lower: pg["double precision"],
+  lower: g.pg["double precision"],
   package: anyText,
   path: anyText,
-  upper: pg["double precision"],
+  upper: g.pg["double precision"],
 });
 
-export const DocMapEntry = rows({
-  case_sensitive: pg.boolean,
+export const DocMapEntry = g.rows({
+  case_sensitive: g.pg.boolean,
   identifier: QtiIdentifier,
   package: anyText,
   path: anyText,
-  start: natural,
-  value: pg["double precision"],
+  start: g.natural,
+  value: g.pg["double precision"],
 });
 
-export const DocAreaEntry = rows({
+export const DocAreaEntry = g.rows({
   identifier: QtiIdentifier,
   kind: AreaKind,
   package: anyText,
   path: anyText,
-  start: natural,
-  value: pg["double precision"],
+  start: g.natural,
+  value: g.pg["double precision"],
 });
 
-export const DocAreaCoord = rows({
-  c: pg["double precision"],
+export const DocAreaCoord = g.rows({
+  c: g.pg["double precision"],
   package: anyText,
   path: anyText,
-  place: pg.integer,
-  start: natural,
+  place: g.pg.integer,
+  start: g.natural,
 });
 
-export const DocLookup = rows({
+export const DocLookup = g.rows({
   identifier: QtiIdentifier,
   kind: LookupKind,
   package: anyText,
   path: anyText,
-  start: natural,
+  start: g.natural,
 });
 
-export const DocMatchEntry = rows({
+export const DocMatchEntry = g.rows({
   identifier: QtiIdentifier,
   package: anyText,
   path: anyText,
   source: QtiInteger,
-  start: natural,
+  start: g.natural,
 });
 
-export const DocInterpolationEntry = rows({
-  boundary: pg.boolean,
+export const DocInterpolationEntry = g.rows({
+  boundary: g.pg.boolean,
   identifier: QtiIdentifier,
   package: anyText,
   path: anyText,
-  source: pg["double precision"],
-  start: natural,
+  source: g.pg["double precision"],
+  start: g.natural,
 });
 
-export const DocDeclaredValue = rows({
+export const DocDeclaredValue = g.rows({
   package: anyText,
   path: anyText,
-  start: natural,
+  start: g.natural,
   value: QtiValue,
 });
 
-export const DocVarKind = rows({
+export const DocVarKind = g.rows({
   identifier: QtiIdentifier,
   kind: VariableKind,
   package: anyText,
   path: anyText,
 });
 
-export const DocumentRun = rows({
+export const DocumentRun = g.rows({
   child: LearnerId,
-  defaulted: pg.boolean,
+  defaulted: g.pg.boolean,
   label: anyText,
   package: anyText,
   path: anyText,
@@ -1091,7 +1080,7 @@ export const DocumentRun = rows({
   stage: SittingKey,
 });
 
-export const DocGiven = rows({
+export const DocGiven = g.rows({
   child: LearnerId,
   holds: Holds,
   identifier: anyText,
@@ -1100,7 +1089,7 @@ export const DocGiven = rows({
   stage: SittingKey,
 });
 
-export const DocVar = rows({
+export const DocVar = g.rows({
   card: Cardinality,
   child: LearnerId,
   holds: Holds,
@@ -1111,7 +1100,7 @@ export const DocVar = rows({
   stage: SittingKey,
 });
 
-export const DocBase = rows({
+export const DocBase = g.rows({
   base: BaseType,
   child: LearnerId,
   identifier: QtiIdentifier,
@@ -1120,7 +1109,7 @@ export const DocBase = rows({
   stage: SittingKey,
 });
 
-export const DocSingle = rows({
+export const DocSingle = g.rows({
   child: LearnerId,
   holds: Holds,
   identifier: QtiIdentifier,
@@ -1130,9 +1119,9 @@ export const DocSingle = rows({
   value: QtiValue,
 });
 
-export const DocMultiple = rows({
+export const DocMultiple = g.rows({
   child: LearnerId,
-  count: natural,
+  count: g.natural,
   holds: Holds,
   identifier: QtiIdentifier,
   package: anyText,
@@ -1141,18 +1130,18 @@ export const DocMultiple = rows({
   value: QtiValue,
 });
 
-export const DocPlaced = rows({
+export const DocPlaced = g.rows({
   child: LearnerId,
   holds: Holds,
   identifier: QtiIdentifier,
   package: anyText,
   path: anyText,
-  place: natural,
+  place: g.natural,
   stage: SittingKey,
   value: QtiValue,
 });
 
-export const DocField = rows({
+export const DocField = g.rows({
   child: LearnerId,
   field: anyText,
   holds: Holds,
@@ -1163,33 +1152,33 @@ export const DocField = rows({
   value: QtiValue,
 });
 
-export const DocEnd = rows({
+export const DocEnd = g.rows({
   child: LearnerId,
-  drawn: pg.integer,
+  drawn: g.pg.integer,
   flow: Flow,
   package: anyText,
   path: anyText,
   stage: SittingKey,
 });
 
-export const DocDemand = rows({
+export const DocDemand = g.rows({
   child: LearnerId,
   package: anyText,
   path: anyText,
   stage: SittingKey,
-  start: natural,
+  start: g.natural,
 });
 
-export const DocDemandMaximum = rows({
+export const DocDemandMaximum = g.rows({
   child: LearnerId,
-  maximum: pg["double precision"],
+  maximum: g.pg["double precision"],
   package: anyText,
   path: anyText,
   stage: SittingKey,
-  start: natural,
+  start: g.natural,
 });
 
-export const DocHumanDemand = rows({
+export const DocHumanDemand = g.rows({
   child: LearnerId,
   package: anyText,
   path: anyText,
@@ -1197,16 +1186,16 @@ export const DocHumanDemand = rows({
   stage: SittingKey,
 });
 
-export const DocHumanDemandMaximum = rows({
+export const DocHumanDemandMaximum = g.rows({
   child: LearnerId,
-  maximum: pg["double precision"],
+  maximum: g.pg["double precision"],
   package: anyText,
   path: anyText,
   rubric: anyText,
   stage: SittingKey,
 });
 
-export const DocValues = rows({
+export const DocValues = g.rows({
   bases: DocBase,
   demand_maxima: DocDemandMaximum,
   demands: DocDemand,
@@ -1218,38 +1207,38 @@ export const DocValues = rows({
   vars: DocVar,
 });
 
-export const Copy = rows({
-  place: natural,
+export const Copy = g.rows({
+  place: g.natural,
 });
 
-export const DocReply = rows({
+export const DocReply = g.rows({
   child: LearnerId,
   field: anyText,
   package: anyText,
   path: anyText,
   stage: SittingKey,
-  start: natural,
+  start: g.natural,
   value: QtiValue,
 });
 
-export const DocEvaluation = rows({
+export const DocEvaluation = g.rows({
   child: LearnerId,
   package: anyText,
   path: anyText,
   stage: SittingKey,
-  start: natural,
+  start: g.natural,
 });
 
-export const DocHuman = rows({
+export const DocHuman = g.rows({
   child: LearnerId,
   package: anyText,
   path: anyText,
   rubric: anyText,
-  score: pg["double precision"],
+  score: g.pg["double precision"],
   stage: SittingKey,
 });
 
-export const DocHumanFeedback = rows({
+export const DocHumanFeedback = g.rows({
   child: LearnerId,
   feedback: anyText,
   package: anyText,
@@ -1258,54 +1247,54 @@ export const DocHumanFeedback = rows({
   stage: SittingKey,
 });
 
-export const NodeValue = rows({
-  start: natural,
-  value: row(Single),
+export const NodeValue = g.rows({
+  start: g.natural,
+  value: g.row(Single),
 });
 
-export const VarKind = rows({
+export const VarKind = g.rows({
   identifier: anyText,
   kind: VariableKind,
 });
 
-export const VarType = rows({
+export const VarType = g.rows({
   base: BaseType,
   card: Cardinality,
   identifier: anyText,
   kind: anyText,
 });
 
-export const TestMember = rows({
+export const TestMember = g.rows({
   item: anyText,
   package: anyText,
   path: anyText,
-  place: natural,
+  place: g.natural,
   ref: anyText,
 });
 
-export const TestRefSection = rows({
+export const TestRefSection = g.rows({
   package: anyText,
   path: anyText,
   ref: anyText,
   section: anyText,
 });
 
-export const TestRefCategory = rows({
+export const TestRefCategory = g.rows({
   category: anyText,
   package: anyText,
   path: anyText,
   ref: anyText,
 });
 
-export const TestRefWeight = rows({
+export const TestRefWeight = g.rows({
   identifier: anyText,
   package: anyText,
   path: anyText,
   ref: anyText,
-  value: pg["double precision"],
+  value: g.pg["double precision"],
 });
 
-export const TestRefMapping = rows({
+export const TestRefMapping = g.rows({
   package: anyText,
   path: anyText,
   ref: anyText,
@@ -1313,113 +1302,113 @@ export const TestRefMapping = rows({
   target: anyText,
 });
 
-export const TestMemberBound = rows({
+export const TestMemberBound = g.rows({
   bound: BoundKind,
   identifier: anyText,
   package: anyText,
   path: anyText,
   ref: anyText,
-  value: pg["double precision"],
+  value: g.pg["double precision"],
 });
 
-export const DocumentResponse = rows({
+export const DocumentResponse = g.rows({
   identifier: anyText,
   package: anyText,
   path: anyText,
 });
 
-export const ValueMark = rows({
+export const ValueMark = g.rows({
   child: LearnerId,
-  copies: pg.bigint,
+  copies: g.pg.bigint,
   identifier: QtiIdentifier,
   mark: AnswerMark,
   package: anyText,
   path: anyText,
-  place: natural,
+  place: g.natural,
   stage: SittingKey,
   value: QtiValue,
 });
 
-export const MarkValues = rows({
+export const MarkValues = g.rows({
   marks: ValueMark,
 });
 
-export const Marked = rows({
-  copies: pg.bigint,
+export const Marked = g.rows({
+  copies: g.pg.bigint,
   identifier: anyText,
   mark: AnswerMark,
-  place: natural,
-  value: row(Single),
+  place: g.natural,
+  value: g.row(Single),
 });
 
-export const BodyNode = rows({
-  end: natural,
+export const BodyNode = g.rows({
+  end: g.natural,
   kind: anyText,
   package: anyText,
-  parent: natural,
+  parent: g.natural,
   path: anyText,
-  start: natural,
+  start: g.natural,
 });
 
-export const BodyAttribute = rows({
+export const BodyAttribute = g.rows({
   name: AdmittedAttribute,
   package: anyText,
   path: anyText,
-  start: natural,
+  start: g.natural,
   value: anyText,
 });
 
-export const AdmissionRun = rows({
+export const AdmissionRun = g.rows({
   child: LearnerId,
   package: anyText,
   path: anyText,
   stage: SittingKey,
-  validate: pg.boolean,
+  validate: g.pg.boolean,
 });
 
-export const AdmissionReason = rows({
+export const AdmissionReason = g.rows({
   child: LearnerId,
-  code: closedId(AdmissionCode),
-  interaction: pg.bigint,
-  ord: pg.bigint,
+  code: g.closedId(AdmissionCode),
+  interaction: g.pg.bigint,
+  ord: g.pg.bigint,
   package: anyText,
   path: anyText,
   response: QtiIdentifier,
   stage: SittingKey,
 });
 
-export const AdmissionWord = rows({
+export const AdmissionWord = g.rows({
   child: LearnerId,
   name: AdmissionWordName,
-  ord: pg.bigint,
+  ord: g.pg.bigint,
   package: anyText,
   path: anyText,
-  place: natural,
+  place: g.natural,
   stage: SittingKey,
   value: anyText,
 });
 
-export const AdmissionCount = rows({
+export const AdmissionCount = g.rows({
   child: LearnerId,
   name: AdmissionCountName,
-  ord: pg.bigint,
+  ord: g.pg.bigint,
   package: anyText,
   path: anyText,
   stage: SittingKey,
   value: QtiInteger,
 });
 
-export const AdmissionNumber = rows({
+export const AdmissionNumber = g.rows({
   child: LearnerId,
   name: AdmissionNumberName,
-  ord: pg.bigint,
+  ord: g.pg.bigint,
   package: anyText,
   path: anyText,
   stage: SittingKey,
-  value: pg["double precision"],
+  value: g.pg["double precision"],
 });
 
-export const AdmissionHidden = rows({
+export const AdmissionHidden = g.rows({
   child: LearnerId,
   package: anyText,
   path: anyText,
@@ -1427,7 +1416,7 @@ export const AdmissionHidden = rows({
   stage: SittingKey,
 });
 
-export const Admission = rows({
+export const Admission = g.rows({
   counts: AdmissionCount,
   hidden: AdmissionHidden,
   numbers: AdmissionNumber,
@@ -1435,62 +1424,62 @@ export const Admission = rows({
   words: AdmissionWord,
 });
 
-export const AdmissionToken = rows({
-  place: pg.integer,
+export const AdmissionToken = g.rows({
+  place: g.pg.integer,
   token: anyText,
 });
 
-export const fdlibmBits = fn("fdlibmBits", {
-  args: { x: pg["double precision"] },
-  body: fn.body`
+export const fdlibmBits = g.fn("fdlibmBits", {
+  args: { x: g.pg["double precision"] },
+  body: g.fn.body`
   select int8(float8send(x))
 `,
   calls: [],
   language: "sql",
   nullInput: "strict",
-  returns: pg.bigint,
+  returns: g.pg.bigint,
   volatility: "immutable",
 });
 
-export const fdlibmHi = fn("fdlibmHi", {
-  args: { x: pg["double precision"] },
-  body: fn.body`
+export const fdlibmHi = g.fn("fdlibmHi", {
+  args: { x: g.pg["double precision"] },
+  body: g.fn.body`
   select (int8(float8send(x)) >> 32)::int
 `,
   calls: [],
   language: "sql",
   nullInput: "strict",
-  returns: pg.integer,
+  returns: g.pg.integer,
   volatility: "immutable",
 });
 
-export const fdlibmLo = fn("fdlibmLo", {
-  args: { x: pg["double precision"] },
-  body: fn.body`
+export const fdlibmLo = g.fn("fdlibmLo", {
+  args: { x: g.pg["double precision"] },
+  body: g.fn.body`
   select (int8(float8send(x)) & 4294967295)
 `,
   calls: [],
   language: "sql",
   nullInput: "strict",
-  returns: pg.bigint,
+  returns: g.pg.bigint,
   volatility: "immutable",
 });
 
-export const fdlibmPow2 = fn("fdlibmPow2", {
-  args: { k: pg.integer },
-  body: fn.body`
+export const fdlibmPow2 = g.fn("fdlibmPow2", {
+  args: { k: g.pg.integer },
+  body: g.fn.body`
   select (case when (k) >= -1022 then (('{2.2250738585072014e-308,4.1045368012983762e-289,7.571533991467358e-270,1.3967014978599092e-250,2.5764595078388533e-231,4.7527289157379e-212,8.767237396033612e-193,1.617269844780878e-173,2.983336292480083e-154,5.503284107318959e-135,1.0151767349262597e-115,1.8726705418768793e-96,3.454467422037778e-77,6.372367644529809e-58,1.1754943508222875e-38,2.168404344971009e-19,4,73786976294838210000,1.361129467683754e+39,2.5108406941546723e+58,4.631683569492648e+77,8.54394814368364e+96,1.5760802478557792e+116,2.9073548971824276e+135,5.363123171977039e+154,9.893216058924181e+173,1.824976247048878e+193,3.366486976990959e+212,6.210072369202836e+231,1.1455561567389984e+251,2.113178124542661e+270,3.89812560456e+289}'::float8[])[(((k) + 1022) >> 6) + 1] * ('{1,2,4,8,16,32,64,128,256,512,1024,2048,4096,8192,16384,32768,65536,131072,262144,524288,1048576,2097152,4194304,8388608,16777216,33554432,67108864,134217728,268435456,536870912,1073741824,2147483648,4294967296,8589934592,17179869184,34359738368,68719476736,137438953472,274877906944,549755813888,1099511627776,2199023255552,4398046511104,8796093022208,17592186044416,35184372088832,70368744177664,140737488355328,281474976710656,562949953421312,1125899906842624,2251799813685248,4503599627370496,9007199254740992,18014398509481984,36028797018963970,72057594037927940,144115188075855870,288230376151711740,576460752303423500,1152921504606847000,2305843009213694000,4611686018427388000,9223372036854776000}'::float8[])[(((k) + 1022) & 63) + 1]) else 2.2250738585072014e-308 * ('{0.5,0.25,0.125,0.0625,0.03125,0.015625,0.0078125,0.00390625,0.001953125,0.0009765625,0.00048828125,0.000244140625,0.0001220703125,0.00006103515625,0.000030517578125,0.0000152587890625,0.00000762939453125,0.000003814697265625,0.0000019073486328125,9.5367431640625e-7,4.76837158203125e-7,2.384185791015625e-7,1.1920928955078125e-7,5.960464477539063e-8,2.9802322387695312e-8,1.4901161193847656e-8,7.450580596923828e-9,3.725290298461914e-9,1.862645149230957e-9,9.313225746154785e-10,4.656612873077393e-10,2.3283064365386963e-10,1.1641532182693481e-10,5.820766091346741e-11,2.9103830456733704e-11,1.4551915228366852e-11,7.275957614183426e-12,3.637978807091713e-12,1.8189894035458565e-12,9.094947017729282e-13,4.547473508864641e-13,2.2737367544323206e-13,1.1368683772161603e-13,5.684341886080802e-14,2.842170943040401e-14,1.4210854715202004e-14,7.105427357601002e-15,3.552713678800501e-15,1.7763568394002505e-15,8.881784197001252e-16,4.440892098500626e-16,2.220446049250313e-16}'::float8[])[-1022 - (k)] end)
 `,
   calls: [],
   language: "sql",
   nullInput: "strict",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const fdlibmFromBits = fn("fdlibmFromBits", {
-  args: { b: pg.bigint },
-  body: fn.body`
+export const fdlibmFromBits = g.fn("fdlibmFromBits", {
+  args: { b: g.pg.bigint },
+  body: g.fn.body`
 declare m bigint := b & 9223372036854775807; r float8;
 begin
   if m < 4503599627370496 then r := m::float8 * 4.9406564584124654e-324;
@@ -1503,13 +1492,13 @@ end `,
   calls: [],
   language: "plpgsql",
   nullInput: "strict",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const fdlibmIpow = fn("fdlibmIpow", {
-  args: { b: pg.integer, e: pg.integer },
-  body: fn.body`
+export const fdlibmIpow = g.fn("fdlibmIpow", {
+  args: { b: g.pg.integer, e: g.pg.integer },
+  body: g.fn.body`
 declare r numeric := 1; f numeric := b; n int := e;
 begin
   while n > 0 loop
@@ -1526,9 +1515,9 @@ end `,
   volatility: "immutable",
 });
 
-export const fdlibmRoundScaled = fn("fdlibmRoundScaled", {
-  args: { k: pg.integer, n: exactNumber },
-  body: fn.body`
+export const fdlibmRoundScaled = g.fn("fdlibmRoundScaled", {
+  args: { k: g.pg.integer, n: exactNumber },
+  body: g.fn.body`
 begin
   if k >= 0 then return (n * fdlibm_ipow(b => 2, e => k))::text::float8; end if;
   return ((n * fdlibm_ipow(b => 5, e => -k))::text || 'e' || k)::float8;
@@ -1541,13 +1530,13 @@ end `,
   calls: [fdlibmIpow],
   language: "plpgsql",
   nullInput: "strict",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const fdlibmFmaWide = fn("fdlibmFmaWide", {
-  args: { a: pg["double precision"], b: pg["double precision"], c: pg["double precision"] },
-  body: fn.body`
+export const fdlibmFmaWide = g.fn("fdlibmFmaWide", {
+  args: { a: g.pg["double precision"], b: g.pg["double precision"], c: g.pg["double precision"] },
+  body: g.fn.body`
 declare ba bigint; bb bigint; bc bigint; ma numeric; mb numeric; mc numeric; ka int; kb int; kc int; k int; n numeric;
 begin
   if a = 'NaN' or b = 'NaN' or c = 'NaN' then return 'NaN'; end if;
@@ -1581,13 +1570,13 @@ end `,
   calls: [fdlibmBits, fdlibmIpow, fdlibmRoundScaled],
   language: "plpgsql",
   nullInput: "strict",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const fdlibmFma = fn("fdlibmFma", {
-  args: { a: pg["double precision"], b: pg["double precision"], c: pg["double precision"] },
-  body: fn.body`
+export const fdlibmFma = g.fn("fdlibmFma", {
+  args: { a: g.pg["double precision"], b: g.pg["double precision"], c: g.pg["double precision"] },
+  body: g.fn.body`
 declare f_a float8; f_b float8; f_c float8; f_p float8; f_ah float8; f_bh float8; f_e float8; f_s float8; f_tl float8; f_w float8; r float8;
 begin
   if abs(a) >= 1e-144 and abs(a) <= 1e144 and abs(b) >= 1e-144 and abs(b) <= 1e144 and abs(c) <= 1e288 then
@@ -1610,13 +1599,13 @@ end `,
   calls: [fdlibmFmaWide],
   language: "plpgsql",
   nullInput: "strict",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const fdlibmKernelSin = fn("fdlibmKernelSin", {
-  args: { iy: pg.integer, x: pg["double precision"], y: pg["double precision"] },
-  body: fn.body`
+export const fdlibmKernelSin = g.fn("fdlibmKernelSin", {
+  args: { iy: g.pg.integer, x: g.pg["double precision"], y: g.pg["double precision"] },
+  body: g.fn.body`
 declare f_a float8; f_b float8; f_c float8; f_p float8; f_ah float8; f_bh float8; f_e float8; f_s float8; f_tl float8; f_w float8; k_ix int; k_hx int; k_x float8; k_y float8; k_z float8; k_v float8; k_r float8; k_u float8; k_q float8; k_w float8; k_a float8; k_t float8; k_s float8;
  res float8;
 begin
@@ -1754,13 +1743,13 @@ end `,
   calls: [fdlibmFmaWide],
   language: "plpgsql",
   nullInput: "strict",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const fdlibmKernelCos = fn("fdlibmKernelCos", {
-  args: { x: pg["double precision"], y: pg["double precision"] },
-  body: fn.body`
+export const fdlibmKernelCos = g.fn("fdlibmKernelCos", {
+  args: { x: g.pg["double precision"], y: g.pg["double precision"] },
+  body: g.fn.body`
 declare f_a float8; f_b float8; f_c float8; f_p float8; f_ah float8; f_bh float8; f_e float8; f_s float8; f_tl float8; f_w float8; k_ix int; k_hx int; k_x float8; k_y float8; k_z float8; k_v float8; k_r float8; k_u float8; k_q float8; k_w float8; k_a float8; k_t float8; k_s float8;
  res float8;
 begin
@@ -1873,13 +1862,13 @@ end `,
   calls: [fdlibmFmaWide],
   language: "plpgsql",
   nullInput: "strict",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const fdlibmKernelTan = fn("fdlibmKernelTan", {
-  args: { iy: pg.integer, x: pg["double precision"], y: pg["double precision"] },
-  body: fn.body`
+export const fdlibmKernelTan = g.fn("fdlibmKernelTan", {
+  args: { iy: g.pg.integer, x: g.pg["double precision"], y: g.pg["double precision"] },
+  body: g.fn.body`
 declare f_a float8; f_b float8; f_c float8; f_p float8; f_ah float8; f_bh float8; f_e float8; f_s float8; f_tl float8; f_w float8; k_ix int; k_hx int; k_x float8; k_y float8; k_z float8; k_v float8; k_r float8; k_u float8; k_q float8; k_w float8; k_a float8; k_t float8; k_s float8;
  res float8;
 begin
@@ -2213,13 +2202,13 @@ end `,
   calls: [fdlibmFmaWide],
   language: "plpgsql",
   nullInput: "strict",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const fdlibmTrigLarge = fn("fdlibmTrigLarge", {
-  args: { op: pg.integer, x: pg["double precision"] },
-  body: fn.body`
+export const fdlibmTrigLarge = g.fn("fdlibmTrigLarge", {
+  args: { op: g.pg.integer, x: g.pg["double precision"] },
+  body: g.fn.body`
 declare
   hx int := (int8(float8send(x)) >> 32)::int; ix int := hx & 2147483647;
   e0 int; z float8; nx int := 3; jk int := 4; jp int := 4; jx int; jv int; jz int; q0 int; carry int; n int; ih int;
@@ -2356,13 +2345,13 @@ end `,
   calls: [fdlibmKernelSin, fdlibmKernelCos, fdlibmKernelTan],
   language: "plpgsql",
   nullInput: "strict",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const fdlibmSin = fn("fdlibmSin", {
-  args: { x: pg["double precision"] },
-  body: fn.body`
+export const fdlibmSin = g.fn("fdlibmSin", {
+  args: { x: g.pg["double precision"] },
+  body: g.fn.body`
 declare f_a float8; f_b float8; f_c float8; f_p float8; f_ah float8; f_bh float8; f_e float8; f_s float8; f_tl float8; f_w float8; k_ix int; k_hx int; k_x float8; k_y float8; k_z float8; k_v float8; k_r float8; k_u float8; k_q float8; k_w float8; k_a float8; k_t float8; k_s float8;
  hx int := (int8(float8send(x)) >> 32)::int; ix int := hx & 2147483647; z float8; w float8; t float8; r float8; fn float8; y0 float8; y1 float8; n int; j int; i int; u float8; res float8; kiy int;
 begin
@@ -3039,13 +3028,13 @@ end `,
   calls: [fdlibmFmaWide, fdlibmTrigLarge],
   language: "plpgsql",
   nullInput: "strict",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const fdlibmCos = fn("fdlibmCos", {
-  args: { x: pg["double precision"] },
-  body: fn.body`
+export const fdlibmCos = g.fn("fdlibmCos", {
+  args: { x: g.pg["double precision"] },
+  body: g.fn.body`
 declare f_a float8; f_b float8; f_c float8; f_p float8; f_ah float8; f_bh float8; f_e float8; f_s float8; f_tl float8; f_w float8; k_ix int; k_hx int; k_x float8; k_y float8; k_z float8; k_v float8; k_r float8; k_u float8; k_q float8; k_w float8; k_a float8; k_t float8; k_s float8;
  hx int := (int8(float8send(x)) >> 32)::int; ix int := hx & 2147483647; z float8; w float8; t float8; r float8; fn float8; y0 float8; y1 float8; n int; j int; i int; u float8; res float8; kiy int;
 begin
@@ -3722,13 +3711,13 @@ end `,
   calls: [fdlibmFmaWide, fdlibmTrigLarge],
   language: "plpgsql",
   nullInput: "strict",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const fdlibmTan = fn("fdlibmTan", {
-  args: { x: pg["double precision"] },
-  body: fn.body`
+export const fdlibmTan = g.fn("fdlibmTan", {
+  args: { x: g.pg["double precision"] },
+  body: g.fn.body`
 declare f_a float8; f_b float8; f_c float8; f_p float8; f_ah float8; f_bh float8; f_e float8; f_s float8; f_tl float8; f_w float8; k_ix int; k_hx int; k_x float8; k_y float8; k_z float8; k_v float8; k_r float8; k_u float8; k_q float8; k_w float8; k_a float8; k_t float8; k_s float8;
  hx int := (int8(float8send(x)) >> 32)::int; ix int := hx & 2147483647; z float8; w float8; t float8; r float8; fn float8; y0 float8; y1 float8; n int; j int; i int; u float8; res float8; kiy int;
 begin
@@ -4405,13 +4394,13 @@ end `,
   calls: [fdlibmFmaWide, fdlibmTrigLarge],
   language: "plpgsql",
   nullInput: "strict",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const fdlibmAsin = fn("fdlibmAsin", {
-  args: { x: pg["double precision"] },
-  body: fn.body`
+export const fdlibmAsin = g.fn("fdlibmAsin", {
+  args: { x: g.pg["double precision"] },
+  body: g.fn.body`
 declare f_a float8; f_b float8; f_c float8; f_p float8; f_ah float8; f_bh float8; f_e float8; f_s float8; f_tl float8; f_w float8; hx int := (int8(float8send(x)) >> 32)::int; ix int := hx & 2147483647; t float8; w float8; p float8; q float8; c float8; r float8; s float8; u float8;
 begin
   if ix >= 0x3FF00000 then
@@ -4789,13 +4778,13 @@ end `,
   calls: [fdlibmFmaWide],
   language: "plpgsql",
   nullInput: "strict",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const fdlibmAcos = fn("fdlibmAcos", {
-  args: { x: pg["double precision"] },
-  body: fn.body`
+export const fdlibmAcos = g.fn("fdlibmAcos", {
+  args: { x: g.pg["double precision"] },
+  body: g.fn.body`
 declare f_a float8; f_b float8; f_c float8; f_p float8; f_ah float8; f_bh float8; f_e float8; f_s float8; f_tl float8; f_w float8; hx int := (int8(float8send(x)) >> 32)::int; ix int := hx & 2147483647; z float8; p float8; q float8; r float8; w float8; s float8; c float8; df float8; u float8;
 begin
   if ix >= 0x3FF00000 then
@@ -5022,13 +5011,13 @@ end `,
   calls: [fdlibmFmaWide],
   language: "plpgsql",
   nullInput: "strict",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const fdlibmAtan = fn("fdlibmAtan", {
-  args: { x: pg["double precision"] },
-  body: fn.body`
+export const fdlibmAtan = g.fn("fdlibmAtan", {
+  args: { x: g.pg["double precision"] },
+  body: g.fn.body`
 declare f_a float8; f_b float8; f_c float8; f_p float8; f_ah float8; f_bh float8; f_e float8; f_s float8; f_tl float8; f_w float8; a_x float8; a_hx int; a_ix int; a_id int; a_w float8; a_s1 float8; a_s2 float8; a_z float8; a_u float8;
  res float8;
 begin
@@ -5259,13 +5248,13 @@ end `,
   calls: [fdlibmFmaWide],
   language: "plpgsql",
   nullInput: "strict",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const fdlibmAtan2 = fn("fdlibmAtan2", {
-  args: { x: pg["double precision"], y: pg["double precision"] },
-  body: fn.body`
+export const fdlibmAtan2 = g.fn("fdlibmAtan2", {
+  args: { x: g.pg["double precision"], y: g.pg["double precision"] },
+  body: g.fn.body`
 declare f_a float8; f_b float8; f_c float8; f_p float8; f_ah float8; f_bh float8; f_e float8; f_s float8; f_tl float8; f_w float8; a_x float8; a_hx int; a_ix int; a_id int; a_w float8; a_s1 float8; a_s2 float8; a_z float8; a_u float8;
  hx int := (int8(float8send(x)) >> 32)::int; ix int := hx & 2147483647; lx bigint := (int8(float8send(x)) & 4294967295); hy int := (int8(float8send(y)) >> 32)::int; iy int := hy & 2147483647; ly bigint := (int8(float8send(y)) & 4294967295); m int; k int; z float8;
 begin
@@ -5978,13 +5967,13 @@ end `,
   calls: [fdlibmFmaWide],
   language: "plpgsql",
   nullInput: "strict",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const fdlibmExp = fn("fdlibmExp", {
-  args: { x: pg["double precision"] },
-  body: fn.body`
+export const fdlibmExp = g.fn("fdlibmExp", {
+  args: { x: g.pg["double precision"] },
+  body: g.fn.body`
 declare f_a float8; f_b float8; f_c float8; f_p float8; f_ah float8; f_bh float8; f_e float8; f_s float8; f_tl float8; f_w float8; e_x float8; e_hx int; e_xsb int; e_hi float8; e_lo float8; e_k int; e_t float8; e_c float8; e_y float8; e_u float8;
  res float8;
 begin
@@ -6125,13 +6114,13 @@ end `,
   calls: [fdlibmFmaWide],
   language: "plpgsql",
   nullInput: "strict",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const fdlibmExpm1 = fn("fdlibmExpm1", {
-  args: { x: pg["double precision"] },
-  body: fn.body`
+export const fdlibmExpm1 = g.fn("fdlibmExpm1", {
+  args: { x: g.pg["double precision"] },
+  body: g.fn.body`
 declare f_a float8; f_b float8; f_c float8; f_p float8; f_ah float8; f_bh float8; f_e float8; f_s float8; f_tl float8; f_w float8; m_x float8; m_hx int; m_xsb boolean; m_k int; m_hi float8; m_lo float8; m_c float8; m_t float8; m_e float8; m_hxs float8; m_hfx float8; m_r1 float8; m_y float8; m_u float8;
  res float8;
 begin
@@ -6355,13 +6344,13 @@ end `,
   calls: [fdlibmFmaWide],
   language: "plpgsql",
   nullInput: "strict",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const fdlibmLog = fn("fdlibmLog", {
-  args: { x: pg["double precision"] },
-  body: fn.body`
+export const fdlibmLog = g.fn("fdlibmLog", {
+  args: { x: g.pg["double precision"] },
+  body: g.fn.body`
 declare f_a float8; f_b float8; f_c float8; f_p float8; f_ah float8; f_bh float8; f_e float8; f_s float8; f_tl float8; f_w float8; l_x float8; l_hx int; l_k int; l_i int; l_j int; l_f float8; l_s float8; l_z float8; l_w float8; l_r float8; l_t1 float8; l_t2 float8; l_hfsq float8; l_dk float8; l_u float8;
  res float8;
 begin
@@ -6586,13 +6575,13 @@ end `,
   calls: [fdlibmFmaWide],
   language: "plpgsql",
   nullInput: "strict",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const fdlibmLog10 = fn("fdlibmLog10", {
-  args: { x: pg["double precision"] },
-  body: fn.body`
+export const fdlibmLog10 = g.fn("fdlibmLog10", {
+  args: { x: g.pg["double precision"] },
+  body: g.fn.body`
 declare f_a float8; f_b float8; f_c float8; f_p float8; f_ah float8; f_bh float8; f_e float8; f_s float8; f_tl float8; f_w float8; l_x float8; l_hx int; l_k int; l_i int; l_j int; l_f float8; l_s float8; l_z float8; l_w float8; l_r float8; l_t1 float8; l_t2 float8; l_hfsq float8; l_dk float8; l_u float8;
  lg float8; hx int := (int8(float8send(x)) >> 32)::int; lx bigint := (int8(float8send(x)) & 4294967295); k int := 0; i int; y float8; u float8;
 begin
@@ -6858,13 +6847,13 @@ end `,
   calls: [fdlibmFmaWide],
   language: "plpgsql",
   nullInput: "strict",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const fdlibmSinh = fn("fdlibmSinh", {
-  args: { x: pg["double precision"] },
-  body: fn.body`
+export const fdlibmSinh = g.fn("fdlibmSinh", {
+  args: { x: g.pg["double precision"] },
+  body: g.fn.body`
 declare f_a float8; f_b float8; f_c float8; f_p float8; f_ah float8; f_bh float8; f_e float8; f_s float8; f_tl float8; f_w float8; m_x float8; m_hx int; m_xsb boolean; m_k int; m_hi float8; m_lo float8; m_c float8; m_t float8; m_e float8; m_hxs float8; m_hfx float8; m_r1 float8; m_y float8; m_u float8;
  e_x float8; e_hx int; e_xsb int; e_hi float8; e_lo float8; e_k int; e_t float8; e_c float8; e_y float8; e_u float8;
  h float8 := case when x < 0 then -0.5 else 0.5 end; ax float8 := abs(x); t float8; w float8;
@@ -7366,13 +7355,13 @@ end `,
   calls: [fdlibmFmaWide],
   language: "plpgsql",
   nullInput: "strict",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const fdlibmCosh = fn("fdlibmCosh", {
-  args: { x: pg["double precision"] },
-  body: fn.body`
+export const fdlibmCosh = g.fn("fdlibmCosh", {
+  args: { x: g.pg["double precision"] },
+  body: g.fn.body`
 declare f_a float8; f_b float8; f_c float8; f_p float8; f_ah float8; f_bh float8; f_e float8; f_s float8; f_tl float8; f_w float8; m_x float8; m_hx int; m_xsb boolean; m_k int; m_hi float8; m_lo float8; m_c float8; m_t float8; m_e float8; m_hxs float8; m_hfx float8; m_r1 float8; m_y float8; m_u float8;
  e_x float8; e_hx int; e_xsb int; e_hi float8; e_lo float8; e_k int; e_t float8; e_c float8; e_y float8; e_u float8;
  ix int := (int8(float8send(x)) >> 32)::int & 2147483647; t float8; w float8;
@@ -8009,13 +7998,13 @@ end `,
   calls: [fdlibmFmaWide],
   language: "plpgsql",
   nullInput: "strict",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const fdlibmTanh = fn("fdlibmTanh", {
-  args: { x: pg["double precision"] },
-  body: fn.body`
+export const fdlibmTanh = g.fn("fdlibmTanh", {
+  args: { x: g.pg["double precision"] },
+  body: g.fn.body`
 declare f_a float8; f_b float8; f_c float8; f_p float8; f_ah float8; f_bh float8; f_e float8; f_s float8; f_tl float8; f_w float8; m_x float8; m_hx int; m_xsb boolean; m_k int; m_hi float8; m_lo float8; m_c float8; m_t float8; m_e float8; m_hxs float8; m_hfx float8; m_r1 float8; m_y float8; m_u float8;
  jx int := (int8(float8send(x)) >> 32)::int; ix int := jx & 2147483647; t float8; z float8;
 begin
@@ -8468,13 +8457,13 @@ end `,
   calls: [fdlibmFmaWide],
   language: "plpgsql",
   nullInput: "strict",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const fdlibmPow = fn("fdlibmPow", {
-  args: { x: pg["double precision"], y: pg["double precision"] },
-  body: fn.body`
+export const fdlibmPow = g.fn("fdlibmPow", {
+  args: { x: g.pg["double precision"], y: g.pg["double precision"] },
+  body: g.fn.body`
 declare f_a float8; f_b float8; f_c float8; f_p float8; f_ah float8; f_bh float8; f_e float8; f_s float8; f_tl float8; f_w float8;
   ix bigint; iy bigint; topx int; topy int; sign_bias boolean := false; yint int; x2 float8; xs float8; kz int := 0;
   tmp bigint; i int; k int; z float8; kd float8; r float8; t1 float8; t2 float8; lo1 float8; lo2 float8;
@@ -8849,15 +8838,15 @@ end `,
   calls: [fdlibmFmaWide],
   language: "plpgsql",
   nullInput: "strict",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const sText = fn(
+export const sText = g.fn(
   "sText",
   {
     args: { base: BaseType, t: anyText },
-    body: fn.body`
+    body: g.fn.body`
 begin
   if base not in ('identifier', 'string', 'uri') or t is null or t = '' then raise exception 'no % single of text %', base, t; end if;
   return row(null, base, null, null, null, null, null, t, null, null)::${Single};
@@ -8865,17 +8854,17 @@ end `,
     calls: [],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(Single),
+    returns: g.row(Single),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const sInt = fn(
+export const sInt = g.fn(
   "sInt",
   {
     args: { n: exactNumber },
-    body: fn.body`
+    body: g.fn.body`
 begin
   if n is null or n <> trunc(n) then raise exception 'no integer single of %', n; end if;
   return row(null, 'integer', null, null, null, null, n, null, null, null)::${Single};
@@ -8883,17 +8872,17 @@ end `,
     calls: [],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(Single),
+    returns: g.row(Single),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const sFloat = fn(
+export const sFloat = g.fn(
   "sFloat",
   {
-    args: { base: BaseType, f: pg["double precision"] },
-    body: fn.body`
+    args: { base: BaseType, f: g.pg["double precision"] },
+    body: g.fn.body`
 begin
   if base not in ('float', 'duration') or f is null then raise exception 'no % single of %', base, f; end if;
   return row(null, base, null, f, null, null, null, null, null, null)::${Single};
@@ -8901,17 +8890,17 @@ end `,
     calls: [],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(Single),
+    returns: g.row(Single),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const sBool = fn(
+export const sBool = g.fn(
   "sBool",
   {
-    args: { b: pg.boolean },
-    body: fn.body`
+    args: { b: g.pg.boolean },
+    body: g.fn.body`
 begin
   if b is null then raise exception 'no boolean single of NULL'; end if;
   return row(b, 'boolean', null, null, null, null, null, null, null, null)::${Single};
@@ -8919,17 +8908,17 @@ end `,
     calls: [],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(Single),
+    returns: g.row(Single),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const sPair = fn(
+export const sPair = g.fn(
   "sPair",
   {
     args: { a: anyText, b: anyText },
-    body: fn.body`
+    body: g.fn.body`
 begin
   if a is null or b is null then raise exception 'no pair single of % %', a, b; end if;
   return row(null, 'pair', null, null, null, null, null, least(a, b), greatest(a, b), null)::${Single};
@@ -8937,17 +8926,17 @@ end `,
     calls: [],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(Single),
+    returns: g.row(Single),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const sDpair = fn(
+export const sDpair = g.fn(
   "sDpair",
   {
     args: { a: anyText, b: anyText },
-    body: fn.body`
+    body: g.fn.body`
 begin
   if a is null or b is null then raise exception 'no directedPair single of % %', a, b; end if;
   return row(null, 'directedPair', null, null, null, null, null, a, b, null)::${Single};
@@ -8955,17 +8944,17 @@ end `,
     calls: [],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(Single),
+    returns: g.row(Single),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const sFile = fn(
+export const sFile = g.fn(
   "sFile",
   {
-    args: { content_type: anyText, digest: sha256, filename: anyText },
-    body: fn.body`
+    args: { content_type: anyText, digest: g.sha256, filename: anyText },
+    body: g.fn.body`
 begin
   if digest is null or content_type is null or filename is null then raise exception 'no file single of % % %', digest, content_type, filename; end if;
   return row(null, 'file', digest, null, null, null, null, null, content_type, filename)::${Single};
@@ -8973,17 +8962,17 @@ end `,
     calls: [],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(Single),
+    returns: g.row(Single),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const sPoint = fn(
+export const sPoint = g.fn(
   "sPoint",
   {
     args: { x: exactNumber, y: exactNumber },
-    body: fn.body`
+    body: g.fn.body`
 begin
   if x is null or y is null or x <> trunc(x) or y <> trunc(y) then raise exception 'no point single of % %', x, y; end if;
   return row(null, 'point', null, null, null, y, x, null, null, null)::${Single};
@@ -8991,17 +8980,17 @@ end `,
     calls: [],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(Single),
+    returns: g.row(Single),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const sField = fn(
+export const sField = g.fn(
   "sField",
   {
-    args: { field: anyText, s: row(Single) },
-    body: fn.body`
+    args: { field: anyText, s: g.row(Single) },
+    body: g.fn.body`
 begin
   if field is null then raise exception 'no record field of NULL'; end if;
   s.field := field;
@@ -9010,17 +8999,17 @@ end `,
     calls: [],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(Single),
+    returns: g.row(Single),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const unfielded = fn(
+export const unfielded = g.fn(
   "unfielded",
   {
-    args: { s: row(Single) },
-    body: fn.body`
+    args: { s: g.row(Single) },
+    body: g.fn.body`
 begin
   s.field := null;
   return s;
@@ -9028,79 +9017,80 @@ end `,
     calls: [],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(Single),
+    returns: g.row(Single),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const vSingle = fn(
+export const vSingle = g.fn(
   "vSingle",
   {
-    args: { s: row(Single) },
-    body: fn.body` select row('single', array[s])::${Val} `,
+    args: { s: g.row(Single) },
+    body: g.fn.body` select row('single', array[s])::${Val} `,
     calls: [],
     language: "sql",
     nullInput: "called",
-    returns: row(Val),
+    returns: g.row(Val),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const vNull = fn(
+export const vNull = g.fn(
   "vNull",
   {
     args: {},
-    body: fn.body` select row('single', '{}')::${Val} `,
+    body: g.fn.body` select row('single', '{}')::${Val} `,
     calls: [],
     language: "sql",
     nullInput: "called",
-    returns: row(Val),
+    returns: g.row(Val),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const vBool = fn(
+export const vBool = g.fn(
   "vBool",
   {
-    args: { b: pg.boolean },
-    body: fn.body` select row('single', case when b is null then '{}'::${Single}[] else array[s_bool(b => b)] end)::${Val} `,
+    args: { b: g.pg.boolean },
+    body: g.fn
+      .body` select row('single', case when b is null then '{}'::${Single}[] else array[s_bool(b => b)] end)::${Val} `,
     calls: [sBool],
     language: "sql",
     nullInput: "called",
-    returns: row(Val),
+    returns: g.row(Val),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const isNull = fn("isNull", {
-  args: { v: row(Val) },
-  body: fn.body` select cardinality(v.vals) = 0 `,
+export const isNull = g.fn("isNull", {
+  args: { v: g.row(Val) },
+  body: g.fn.body` select cardinality(v.vals) = 0 `,
   calls: [],
   language: "sql",
   nullInput: "called",
-  returns: pg.boolean,
+  returns: g.pg.boolean,
   volatility: "immutable",
 });
 
-export const truth = fn("truth", {
-  args: { v: row(Val) },
-  body: fn.body`
+export const truth = g.fn("truth", {
+  args: { v: g.row(Val) },
+  body: g.fn.body`
   select case when v.card = 'single' and cardinality(v.vals) = 1 and (v.vals[1]).base = 'boolean' then (v.vals[1]).b end
 `,
   calls: [],
   language: "sql",
   nullInput: "called",
-  returns: pg.boolean,
+  returns: g.pg.boolean,
   volatility: "immutable",
 });
 
-export const dyadicOf = fn("dyadicOf", {
-  args: { f: pg["double precision"] },
-  body: fn.body`
+export const dyadicOf = g.fn("dyadicOf", {
+  args: { f: g.pg["double precision"] },
+  body: g.fn.body`
 declare b bytea := float8send(f); bits bigint := 0; k int; e int; m bigint;
 begin
   if f = 'Infinity' or f = '-Infinity' or f = 'NaN' then raise exception 'no dyadic rational is %', f; end if;
@@ -9113,13 +9103,13 @@ end `,
   calls: [],
   language: "plpgsql",
   nullInput: "called",
-  returns: row(Dyadic),
+  returns: g.row(Dyadic),
   volatility: "immutable",
 });
 
-export const exact = fn("exact", {
-  args: { f: pg["double precision"] },
-  body: fn.body`
+export const exact = g.fn("exact", {
+  args: { f: g.pg["double precision"] },
+  body: g.fn.body`
 declare d ${Dyadic};
 begin
   if f = 'Infinity' or f = '-Infinity' or f = 'NaN' then return f::numeric; end if;
@@ -9134,9 +9124,9 @@ end `,
   volatility: "immutable",
 });
 
-export const ieee = fn("ieee", {
+export const ieee = g.fn("ieee", {
   args: { x: exactNumber },
-  body: fn.body`
+  body: g.fn.body`
   select case
     when x = 'Infinity' or x = '-Infinity' or x = 'NaN' then x::float8
     when abs(x) >= 179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792 then sign(x) * 'Infinity'::float8
@@ -9148,13 +9138,13 @@ export const ieee = fn("ieee", {
   calls: [fdlibmIpow],
   language: "sql",
   nullInput: "called",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const number = fn("number", {
-  args: { s: row(Single) },
-  body: fn.body`
+export const number = g.fn("number", {
+  args: { s: g.row(Single) },
+  body: g.fn.body`
   select case s.base when 'integer' then s.n when 'float' then exact(f => s.f) when 'duration' then exact(f => s.f) end
 `,
   calls: [exact],
@@ -9164,34 +9154,34 @@ export const number = fn("number", {
   volatility: "immutable",
 });
 
-export const floatOf = fn("floatOf", {
-  args: { s: row(Single) },
-  body: fn.body`
+export const floatOf = g.fn("floatOf", {
+  args: { s: g.row(Single) },
+  body: g.fn.body`
   select case s.base when 'integer' then ieee(x => s.n) when 'float' then s.f when 'duration' then s.f end
 `,
   calls: [ieee],
   language: "sql",
   nullInput: "called",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const magnitude = fn("magnitude", {
+export const magnitude = g.fn("magnitude", {
   args: { x: exactNumber },
-  body: fn.body`
+  body: g.fn.body`
   select case when abs(x) >= 1 then length(split_part(abs(trunc(x))::text, '.', 1)) - 1
     else -(length(substring(split_part(abs(x)::text, '.', 2) from '^0*')) + 1) end
 `,
   calls: [],
   language: "sql",
   nullInput: "called",
-  returns: pg.integer,
+  returns: g.pg.integer,
   volatility: "immutable",
 });
 
-export const same = fn("same", {
-  args: { a: row(Single), b: row(Single) },
-  body: fn.body`
+export const same = g.fn("same", {
+  args: { a: g.row(Single), b: g.row(Single) },
+  body: g.fn.body`
   select a.base = b.base and case a.base
     when 'float' then a.f = b.f and a.f <> 'NaN'
     when 'duration' then a.f = b.f and a.f <> 'NaN'
@@ -9208,15 +9198,15 @@ export const same = fn("same", {
   calls: [],
   language: "sql",
   nullInput: "called",
-  returns: pg.boolean,
+  returns: g.pg.boolean,
   volatility: "immutable",
 });
 
-export const bag = fn(
+export const bag = g.fn(
   "bag",
   {
     args: { v: Single },
-    body: fn.body` select s.b, s.base, s.d, s.f, s.m, s.n, s.t, s.u, s.w from unnest(v) s `,
+    body: g.fn.body` select s.b, s.base, s.d, s.f, s.m, s.n, s.t, s.u, s.w from unnest(v) s `,
     calls: [],
     language: "sql",
     nullInput: "called",
@@ -9226,19 +9216,19 @@ export const bag = fn(
   { QtiInteger: qtiIntegerKey },
 );
 
-export const hasNan = fn("hasNan", {
+export const hasNan = g.fn("hasNan", {
   args: { v: Single },
-  body: fn.body` select exists (select 1 from unnest(v) s where s.f = 'NaN') `,
+  body: g.fn.body` select exists (select 1 from unnest(v) s where s.f = 'NaN') `,
   calls: [],
   language: "sql",
   nullInput: "called",
-  returns: pg.boolean,
+  returns: g.pg.boolean,
   volatility: "immutable",
 });
 
-export const matches = fn("matches", {
-  args: { a: row(Val), b: row(Val) },
-  body: fn.body`
+export const matches = g.fn("matches", {
+  args: { a: g.row(Val), b: g.row(Val) },
+  body: g.fn.body`
   select a.card = b.card and cardinality(a.vals) = cardinality(b.vals) and case a.card
     when 'record' then not exists (select 1 from generate_subscripts(a.vals, 1) i
       where not exists (select 1 from generate_subscripts(b.vals, 1) j where (b.vals[j]).field = (a.vals[i]).field and same(a => a.vals[i], b => b.vals[j])))
@@ -9251,13 +9241,13 @@ export const matches = fn("matches", {
   calls: [same, bag, hasNan],
   language: "sql",
   nullInput: "called",
-  returns: pg.boolean,
+  returns: g.pg.boolean,
   volatility: "immutable",
 });
 
-export const slotsOf = fn("slotsOf", {
+export const slotsOf = g.fn("slotsOf", {
   args: { correct: Var, defaults: Var, vars: Var, walk: WalkNode },
-  body: fn.body`
+  body: g.fn.body`
   with v as (select x.identifier, array_agg(row(x.ordinality::int)::${Child} order by x.ordinality) as at from unnest(vars) with ordinality x group by 1),
   c as (select x.identifier, array_agg(row(x.ordinality::int)::${Child} order by x.ordinality) as at from unnest(correct) with ordinality x group by 1),
   d as (select x.identifier, array_agg(row(x.ordinality::int)::${Child} order by x.ordinality) as at from unnest(defaults) with ordinality x group by 1)
@@ -9270,15 +9260,15 @@ export const slotsOf = fn("slotsOf", {
   calls: [],
   language: "sql",
   nullInput: "called",
-  returns: row(Slots),
+  returns: g.row(Slots),
   volatility: "immutable",
 });
 
-export const lookup = fn(
+export const lookup = g.fn(
   "lookup",
   {
     args: { id: anyText, vars: Var },
-    body: fn.body`
+    body: g.fn.body`
 declare v ${Var};
 begin
   foreach v in array vars loop
@@ -9289,33 +9279,33 @@ end `,
     calls: [],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(Var),
+    returns: g.row(Var),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const valueOf = fn(
+export const valueOf = g.fn(
   "valueOf",
   {
     args: { id: anyText, vars: Var },
-    body: fn.body`
+    body: g.fn.body`
   select row(l.card, l.vals)::${Val} from lookup(vars => vars, id => id) l
 `,
     calls: [lookup],
     language: "sql",
     nullInput: "called",
-    returns: row(Val),
+    returns: g.row(Val),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const setTo = fn(
+export const setTo = g.fn(
   "setTo",
   {
-    args: { v: row(Var), x: row(Val) },
-    body: fn.body`
+    args: { v: g.row(Var), x: g.row(Val) },
+    body: g.fn.body`
   select row(v.base, v.card, v.identifier, case when v.base = 'float'
     then array(select case s.base when 'integer' then s_float(base => 'float', f => ieee(x => s.n)) else s end from unnest(x.vals) s)
     else x.vals end)::${Var}
@@ -9323,15 +9313,15 @@ export const setTo = fn(
     calls: [sFloat, ieee],
     language: "sql",
     nullInput: "called",
-    returns: row(Var),
+    returns: g.row(Var),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const ident = fn("ident", {
-  args: { nd: row(WalkNode) },
-  body: fn.body` select (nd.idents[1]).identifier `,
+export const ident = g.fn("ident", {
+  args: { nd: g.row(WalkNode) },
+  body: g.fn.body` select (nd.idents[1]).identifier `,
   calls: [],
   language: "sql",
   nullInput: "called",
@@ -9339,11 +9329,11 @@ export const ident = fn("ident", {
   volatility: "immutable",
 });
 
-export const valueAt = fn(
+export const valueAt = g.fn(
   "valueAt",
   {
     args: { id: anyText, places: Child, vars: Var },
-    body: fn.body`
+    body: g.fn.body`
 begin
   if cardinality(places) = 0 then raise exception 'undeclared variable %', id; end if;
   return row((vars[(places[1]).i]).card, (vars[(places[1]).i]).vals)::${Val};
@@ -9351,15 +9341,15 @@ end `,
     calls: [],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(Val),
+    returns: g.row(Val),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const resolveInt = fn("resolveInt", {
-  args: { r: row(IntRef), vars: Var },
-  body: fn.body`
+export const resolveInt = g.fn("resolveInt", {
+  args: { r: g.row(IntRef), vars: Var },
+  body: g.fn.body`
   select case when r.ref is null then r.lit
     else (select x.n from lookup(vars => vars, id => r.ref) l, unnest(l.vals) x where x.base = 'integer' and l.card = 'single') end
 `,
@@ -9370,9 +9360,9 @@ export const resolveInt = fn("resolveInt", {
   volatility: "immutable",
 });
 
-export const resolveFloat = fn("resolveFloat", {
-  args: { r: row(FloatRef), vars: Var },
-  body: fn.body`
+export const resolveFloat = g.fn("resolveFloat", {
+  args: { r: g.row(FloatRef), vars: Var },
+  body: g.fn.body`
   select case when r.ref is null then r.lit
     else (select float_of(s => x) from unnest(vars) v, unnest(v.vals) x where v.identifier = r.ref and v.card = 'single'
           and x.base in ('integer', 'float')) end
@@ -9380,13 +9370,13 @@ export const resolveFloat = fn("resolveFloat", {
   calls: [floatOf],
   language: "sql",
   nullInput: "called",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const fAdd = fn("fAdd", {
-  args: { a: pg["double precision"], b: pg["double precision"] },
-  body: fn.body`
+export const fAdd = g.fn("fAdd", {
+  args: { a: g.pg["double precision"], b: g.pg["double precision"] },
+  body: g.fn.body`
   select case when abs(a) < 1e300 and abs(b) < 1e300 then a + b
     when a = 'NaN' or b = 'NaN' or (a = 'Infinity' and b = '-Infinity') or (a = '-Infinity' and b = 'Infinity') then 'NaN'
     when a in ('Infinity', '-Infinity') then a when b in ('Infinity', '-Infinity') then b
@@ -9395,23 +9385,23 @@ export const fAdd = fn("fAdd", {
   calls: [exact, ieee],
   language: "sql",
   nullInput: "called",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const fSub = fn("fSub", {
-  args: { a: pg["double precision"], b: pg["double precision"] },
-  body: fn.body` select f_add(a => a, b => -b) `,
+export const fSub = g.fn("fSub", {
+  args: { a: g.pg["double precision"], b: g.pg["double precision"] },
+  body: g.fn.body` select f_add(a => a, b => -b) `,
   calls: [fAdd],
   language: "sql",
   nullInput: "called",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const fMul = fn("fMul", {
-  args: { a: pg["double precision"], b: pg["double precision"] },
-  body: fn.body`
+export const fMul = g.fn("fMul", {
+  args: { a: g.pg["double precision"], b: g.pg["double precision"] },
+  body: g.fn.body`
 begin
   return a * b;
 exception when numeric_value_out_of_range then
@@ -9422,13 +9412,13 @@ end `,
   calls: [],
   language: "plpgsql",
   nullInput: "called",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const fDiv = fn("fDiv", {
-  args: { a: pg["double precision"], b: pg["double precision"] },
-  body: fn.body`
+export const fDiv = g.fn("fDiv", {
+  args: { a: g.pg["double precision"], b: g.pg["double precision"] },
+  body: g.fn.body`
 begin
   if b = 0 then
     if a = 0 or a = 'NaN' then return 'NaN'; end if;
@@ -9442,41 +9432,41 @@ end `,
   calls: [],
   language: "plpgsql",
   nullInput: "called",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const fMin = fn("fMin", {
-  args: { a: pg["double precision"], b: pg["double precision"] },
-  body: fn.body`
+export const fMin = g.fn("fMin", {
+  args: { a: g.pg["double precision"], b: g.pg["double precision"] },
+  body: g.fn.body`
   select case when a = 'NaN' or b = 'NaN' then 'NaN'::float8 when a = b then case when float8send(a) = float8send('-0'::float8) then a else b end
     when a < b then a else b end
 `,
   calls: [],
   language: "sql",
   nullInput: "called",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const fMax = fn("fMax", {
-  args: { a: pg["double precision"], b: pg["double precision"] },
-  body: fn.body`
+export const fMax = g.fn("fMax", {
+  args: { a: g.pg["double precision"], b: g.pg["double precision"] },
+  body: g.fn.body`
   select case when a = 'NaN' or b = 'NaN' then 'NaN'::float8 when a = b then case when float8send(a) = float8send('0'::float8) then a else b end
     when a > b then a else b end
 `,
   calls: [],
   language: "sql",
   nullInput: "called",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const bounded = fn(
+export const bounded = g.fn(
   "bounded",
   {
     args: { n: exactNumber },
-    body: fn.body`
+    body: g.fn.body`
 begin
   return v_single(s => s_int(n => n));
 exception when numeric_value_out_of_range then
@@ -9486,31 +9476,31 @@ end `,
     calls: [sInt, vSingle],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(Val),
+    returns: g.row(Val),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const numbered = fn(
+export const numbered = g.fn(
   "numbered",
   {
-    args: { v: row(Val) },
-    body: fn.body`
+    args: { v: g.row(Val) },
+    body: g.fn.body`
   select case when v.card = 'single' and cardinality(v.vals) = 1 and (v.vals[1]).base in ('integer', 'float') then v else v_null() end
 `,
     calls: [vNull],
     language: "sql",
     nullInput: "called",
-    returns: row(Val),
+    returns: g.row(Val),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const integerOf = fn("integerOf", {
-  args: { v: row(Val) },
-  body: fn.body`
+export const integerOf = g.fn("integerOf", {
+  args: { v: g.row(Val) },
+  body: g.fn.body`
   select case when v.card = 'single' and cardinality(v.vals) = 1 and (v.vals[1]).base = 'integer' then (v.vals[1]).n end
 `,
   calls: [],
@@ -9520,9 +9510,9 @@ export const integerOf = fn("integerOf", {
   volatility: "immutable",
 });
 
-export const rounded = fn("rounded", {
-  args: { figures: exactNumber, mode: RoundingMode, v: row(Val) },
-  body: fn.body`
+export const rounded = g.fn("rounded", {
+  args: { figures: exactNumber, mode: RoundingMode, v: g.row(Val) },
+  body: g.fn.body`
 declare s ${Single}; x numeric; fewest int := case mode when 'significantFigures' then 1 when 'decimalPlaces' then 0 end;
 begin
   if cardinality(v.vals) = 0 or figures is null then return null; end if;
@@ -9546,9 +9536,9 @@ end `,
   volatility: "immutable",
 });
 
-export const roundToPlaces = fn("roundToPlaces", {
-  args: { places: pg.integer, x: pg["double precision"] },
-  body: fn.body`
+export const roundToPlaces = g.fn("roundToPlaces", {
+  args: { places: g.pg.integer, x: g.pg["double precision"] },
+  body: g.fn.body`
   select rounded(v => v_single(s => s_float(base => 'float', f => x)), mode => 'decimalPlaces', figures => places)
 `,
   calls: [sFloat, vSingle, rounded],
@@ -9558,9 +9548,9 @@ export const roundToPlaces = fn("roundToPlaces", {
   volatility: "immutable",
 });
 
-export const word = fn("word", {
-  args: { label: anyText, n: pg.integer, seed: anyText },
-  body: fn.body`
+export const word = g.fn("word", {
+  args: { label: anyText, n: g.pg.integer, seed: anyText },
+  body: g.fn.body`
 declare key bytea := convert_to(seed, 'UTF8'); k bytea; ipad bytea := ''; opad bytea := ''; tag bytea; j int; o int := (n % 8) * 4;
 begin
   k := case when length(key) > 64 then sha256(key) else key end;
@@ -9575,15 +9565,15 @@ end `,
   calls: [],
   language: "plpgsql",
   nullInput: "called",
-  returns: pg.bigint,
+  returns: g.pg.bigint,
   volatility: "immutable",
 });
 
-export const drawBelow = fn(
+export const drawBelow = g.fn(
   "drawBelow",
   {
-    args: { count: exactNumber, drawn: pg.integer, label: anyText, seed: anyText },
-    body: fn.body`
+    args: { count: exactNumber, drawn: g.pg.integer, label: anyText, seed: anyText },
+    body: g.fn.body`
 declare largest numeric not null := count - 1; bits int := 0; whole numeric not null := 0; k int; result numeric not null := 0;
   span numeric := 1;
 begin
@@ -9604,15 +9594,15 @@ end `,
     calls: [fdlibmIpow, word],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(Drawing),
+    returns: g.row(Drawing),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const edges = fn("edges", {
+export const edges = g.fn("edges", {
   args: { coords: Coord },
-  body: fn.body`
+  body: g.fn.body`
   with v as (select (row_number() over (order by c.place))::int as k, c.c from unnest(coords) c),
   pt as (select (a.k + 1) / 2 as k, a.c as x, b.c as y from v a join v b on b.k = a.k + 1 where a.k % 2 = 1),
   n as (select count(*)::int as n from pt)
@@ -9625,9 +9615,9 @@ export const edges = fn("edges", {
   volatility: "immutable",
 });
 
-export const holds = fn("holds", {
-  args: { a: row(Area), x: pg["double precision"], y: pg["double precision"] },
-  body: fn.body`
+export const holds = g.fn("holds", {
+  args: { a: g.row(Area), x: g.pg["double precision"], y: g.pg["double precision"] },
+  body: g.fn.body`
 declare c numeric[]; px numeric; py numeric; cx numeric; cy numeric; rx numeric; ry numeric;
 begin
   if a.kind = 'everywhere' then return true; end if;
@@ -9658,25 +9648,25 @@ end `,
   calls: [exact, edges],
   language: "plpgsql",
   nullInput: "called",
-  returns: pg.boolean,
+  returns: g.pg.boolean,
   volatility: "immutable",
 });
 
-export const reciprocal = fn("reciprocal", {
-  args: { x: pg["double precision"] },
-  body: fn.body`
+export const reciprocal = g.fn("reciprocal", {
+  args: { x: g.pg["double precision"] },
+  body: g.fn.body`
   select case when x = 0 then 'NaN'::float8 else f_div(a => 1, b => x) end
 `,
   calls: [fDiv],
   language: "sql",
   nullInput: "called",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const jsMath = fn("jsMath", {
-  args: { op: MathOperator, x: pg["double precision"], y: pg["double precision"] },
-  body: fn.body`
+export const jsMath = g.fn("jsMath", {
+  args: { op: MathOperator, x: g.pg["double precision"], y: g.pg["double precision"] },
+  body: g.fn.body`
 begin
   if x = 'NaN' or y = 'NaN' then return 'NaN'; end if;
   case op
@@ -9729,25 +9719,25 @@ end `,
   ],
   language: "plpgsql",
   nullInput: "called",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const jsPow = fn("jsPow", {
-  args: { x: pg["double precision"], y: pg["double precision"] },
-  body: fn.body` select fdlibm_pow(x => x, y => y) `,
+export const jsPow = g.fn("jsPow", {
+  args: { x: g.pg["double precision"], y: g.pg["double precision"] },
+  body: g.fn.body` select fdlibm_pow(x => x, y => y) `,
   calls: [fdlibmPow],
   language: "sql",
   nullInput: "called",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const membersOf = fn(
+export const membersOf = g.fn(
   "membersOf",
   {
     args: { vs: Val },
-    body: fn.body`
+    body: g.fn.body`
   select true, array(select (vs[i]).vals[k] from generate_subscripts(vs, 1) i, generate_subscripts((vs[i]).vals, 1) k order by i, k)
     where not exists (select 1 from unnest(vs) v where cardinality(v.vals) = 0)
       and not exists (select 1 from unnest(vs) v, unnest(v.vals) s where s.base <> 'integer')
@@ -9766,11 +9756,11 @@ export const membersOf = fn(
   { QtiInteger: qtiIntegerKey },
 );
 
-export const distinctSingles = fn(
+export const distinctSingles = g.fn(
   "distinctSingles",
   {
     args: { v: Single },
-    body: fn.body`
+    body: g.fn.body`
   select unfielded(s => v[d.k])
   from (select k, row_number() over (partition by (v[k]).base, (v[k]).d, (v[k]).t, (v[k]).u, (v[k]).w,
           (v[k]).n, (v[k]).m, (v[k]).f, (v[k]).b order by k) as first
@@ -9787,21 +9777,21 @@ export const distinctSingles = fn(
   { QtiInteger: qtiIntegerKey },
 );
 
-export const pastDouble = fn("pastDouble", {
+export const pastDouble = g.fn("pastDouble", {
   args: { vs: Val },
-  body: fn.body`
+  body: g.fn.body`
   select exists (select 1 from unnest(vs) v, unnest(v.vals) x where x.base = 'integer' and ieee(x => x.n) in ('Infinity', '-Infinity'))
 `,
   calls: [ieee],
   language: "sql",
   nullInput: "called",
-  returns: pg.boolean,
+  returns: g.pg.boolean,
   volatility: "immutable",
 });
 
-export const exactSum = fn("exactSum", {
+export const exactSum = g.fn("exactSum", {
   args: { xs: Single },
-  body: fn.body`
+  body: g.fn.body`
   select case
     when exists (select 1 from unnest(xs) x where x.f = 'NaN')
       or (exists (select 1 from unnest(xs) x where x.f = 'Infinity') and exists (select 1 from unnest(xs) x where x.f = '-Infinity'))
@@ -9815,29 +9805,29 @@ export const exactSum = fn("exactSum", {
   calls: [exact, ieee],
   language: "sql",
   nullInput: "called",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const floatResult = fn(
+export const floatResult = g.fn(
   "floatResult",
   {
     args: { x: exactNumber },
-    body: fn.body`
+    body: g.fn.body`
   select case when ieee(x => x) in ('Infinity', '-Infinity', 'NaN') then v_null() else v_single(s => s_float(base => 'float', f => ieee(x => x))) end
 `,
     calls: [sFloat, vSingle, vNull, ieee],
     language: "sql",
     nullInput: "called",
-    returns: row(Val),
+    returns: g.row(Val),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const productOf = fn("productOf", {
+export const productOf = g.fn("productOf", {
   args: { z: Single },
-  body: fn.body`
+  body: g.fn.body`
 declare p numeric := 1; e ${Single};
 begin
   foreach e in array z loop p := p * e.n; perform bounded(n => p); end loop;
@@ -9850,9 +9840,9 @@ end `,
   volatility: "immutable",
 });
 
-export const gcdOf = fn("gcdOf", {
+export const gcdOf = g.fn("gcdOf", {
   args: { z: Single },
-  body: fn.body`
+  body: g.fn.body`
 declare g numeric := 0; e ${Single};
 begin
   foreach e in array z loop g := gcd(g, e.n); end loop;
@@ -9865,9 +9855,9 @@ end `,
   volatility: "immutable",
 });
 
-export const lcmOf = fn("lcmOf", {
+export const lcmOf = g.fn("lcmOf", {
   args: { z: Single },
-  body: fn.body`
+  body: g.fn.body`
 declare l numeric := 1; e ${Single};
 begin
   foreach e in array z loop l := lcm(l, e.n); perform bounded(n => l); end loop;
@@ -9880,11 +9870,11 @@ end `,
   volatility: "immutable",
 });
 
-export const mathValue = fn(
+export const mathValue = g.fn(
   "mathValue",
   {
     args: { op: MathOperator, ops: Val },
-    body: fn.body`
+    body: g.fn.body`
 declare xv ${Val} := numbered(v => ops[1]); yv ${Val} := case when cardinality(ops) > 1 then numbered(v => ops[2]) else v_null() end;
   xs ${Single}; r float8;
 begin
@@ -9908,17 +9898,17 @@ end `,
     calls: [sInt, sFloat, vSingle, vNull, isNull, exact, floatOf, numbered, jsMath],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(Val),
+    returns: g.row(Val),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const statValue = fn(
+export const statValue = g.fn(
   "statValue",
   {
     args: { members: Single, op: StatOperator },
-    body: fn.body`
+    body: g.fn.body`
 declare z float8[] := array(select float_of(s => members[k]) from generate_subscripts(members, 1) k order by k);
   scale float8 := 1; e float8; s float8 := 0; mean float8; sq float8 := 0; d float8; n int := cardinality(z); r float8;
 begin
@@ -9941,21 +9931,21 @@ end `,
     calls: [sFloat, vSingle, vNull, floatOf, fAdd, fSub, fMul, fDiv],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(Val),
+    returns: g.row(Val),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const boundOrder = fn("boundOrder", {
+export const boundOrder = g.fn("boundOrder", {
   args: {
     mode: ToleranceMode,
     side: BoundSide,
-    t: pg["double precision"],
-    xs: row(Single),
-    ys: row(Single),
+    t: g.pg["double precision"],
+    xs: g.row(Single),
+    ys: g.row(Single),
   },
-  body: fn.body`
+  body: g.fn.body`
 declare x numeric := number(s => xs); y numeric := number(s => ys); tt numeric; bound float8; fx float8 := float_of(s => xs);
 begin
   if x in ('Infinity', '-Infinity', 'NaN') or t in ('Infinity', '-Infinity', 'NaN') then
@@ -9978,21 +9968,21 @@ end `,
   calls: [exact, number, floatOf, fAdd, fSub, fMul, fDiv],
   language: "plpgsql",
   nullInput: "called",
-  returns: pg.integer,
+  returns: g.pg.integer,
   volatility: "immutable",
 });
 
-export const equalValue = fn(
+export const equalValue = g.fn(
   "equalValue",
   {
     args: {
-      eq: row(PEqual),
-      t0: pg["double precision"],
-      t1: pg["double precision"],
-      x: row(Val),
-      y: row(Val),
+      eq: g.row(PEqual),
+      t0: g.pg["double precision"],
+      t1: g.pg["double precision"],
+      x: g.row(Val),
+      y: g.row(Val),
     },
-    body: fn.body`
+    body: g.fn.body`
 declare xs ${Single}; ys ${Single};
 begin
   if eq.mode = 'exact' then
@@ -10008,15 +9998,15 @@ end `,
     calls: [vBool, isNull, number, boundOrder],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(Val),
+    returns: g.row(Val),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const fold = fn("fold", {
+export const fold = g.fn("fold", {
   args: { t: anyText },
-  body: fn.body`
+  body: g.fn.body`
 declare u text;
 begin
   u := (select string_agg(coalesce(m.full_upper, upper(c)), '' order by o)
@@ -10135,9 +10125,9 @@ end `,
   volatility: "immutable",
 });
 
-export const xsdEscapeSet = fn("xsdEscapeSet", {
+export const xsdEscapeSet = g.fn("xsdEscapeSet", {
   args: { letter: anyText },
-  body: fn.body`
+  body: g.fn.body`
   select case letter
     when 's' then '{[9,11),[13,14),[32,33)}'
     when 'i' then '{[58,59),[65,91),[95,96),[97,123),[192,215),[216,247),[248,306),[308,319),[321,329),[330,383),[384,452),[461,497),[500,502),[506,536),[592,681),[699,706),[902,903),[904,907),[908,909),[910,930),[931,975),[976,983),[986,987),[988,989),[990,991),[992,993),[994,1012),[1025,1037),[1038,1104),[1105,1117),[1118,1154),[1168,1221),[1223,1225),[1227,1229),[1232,1260),[1262,1270),[1272,1274),[1329,1367),[1369,1370),[1377,1415),[1488,1515),[1520,1523),[1569,1595),[1601,1611),[1649,1720),[1722,1727),[1728,1743),[1744,1748),[1749,1750),[1765,1767),[2309,2362),[2365,2366),[2392,2402),[2437,2445),[2447,2449),[2451,2473),[2474,2481),[2482,2483),[2486,2490),[2524,2526),[2527,2530),[2544,2546),[2565,2571),[2575,2577),[2579,2601),[2602,2609),[2610,2612),[2613,2615),[2616,2618),[2649,2653),[2654,2655),[2674,2677),[2693,2700),[2701,2702),[2703,2706),[2707,2729),[2730,2737),[2738,2740),[2741,2746),[2749,2750),[2784,2785),[2821,2829),[2831,2833),[2835,2857),[2858,2865),[2866,2868),[2870,2874),[2877,2878),[2908,2910),[2911,2914),[2949,2955),[2958,2961),[2962,2966),[2969,2971),[2972,2973),[2974,2976),[2979,2981),[2984,2987),[2990,2998),[2999,3002),[3077,3085),[3086,3089),[3090,3113),[3114,3124),[3125,3130),[3168,3170),[3205,3213),[3214,3217),[3218,3241),[3242,3252),[3253,3258),[3294,3295),[3296,3298),[3333,3341),[3342,3345),[3346,3369),[3370,3386),[3424,3426),[3585,3631),[3632,3633),[3634,3636),[3648,3654),[3713,3715),[3716,3717),[3719,3721),[3722,3723),[3725,3726),[3732,3736),[3737,3744),[3745,3748),[3749,3750),[3751,3752),[3754,3756),[3757,3759),[3760,3761),[3762,3764),[3773,3774),[3776,3781),[3904,3912),[3913,3946),[4256,4294),[4304,4343),[4352,4353),[4354,4356),[4357,4360),[4361,4362),[4363,4365),[4366,4371),[4412,4413),[4414,4415),[4416,4417),[4428,4429),[4430,4431),[4432,4433),[4436,4438),[4441,4442),[4447,4450),[4451,4452),[4453,4454),[4455,4456),[4457,4458),[4461,4463),[4466,4468),[4469,4470),[4510,4511),[4520,4521),[4523,4524),[4526,4528),[4535,4537),[4538,4539),[4540,4547),[4587,4588),[4592,4593),[4601,4602),[7680,7836),[7840,7930),[7936,7958),[7960,7966),[7968,8006),[8008,8014),[8016,8024),[8025,8026),[8027,8028),[8029,8030),[8031,8062),[8064,8117),[8118,8125),[8126,8127),[8130,8133),[8134,8141),[8144,8148),[8150,8156),[8160,8173),[8178,8181),[8182,8189),[8486,8487),[8490,8492),[8494,8495),[8576,8579),[12295,12296),[12321,12330),[12353,12437),[12449,12539),[12549,12589),[19968,40870),[44032,55204)}'
@@ -10154,9 +10144,9 @@ export const xsdEscapeSet = fn("xsdEscapeSet", {
   volatility: "immutable",
 });
 
-export const xsdPropertySet = fn("xsdPropertySet", {
+export const xsdPropertySet = g.fn("xsdPropertySet", {
   args: { name: anyText },
-  body: fn.body`
+  body: g.fn.body`
   select case name
     when 'C' then '{[9,11),[13,14),[127,160),[173,174),[888,890),[896,900),[907,908),[909,910),[930,931),[1328,1329),[1367,1369),[1419,1421),[1424,1425),[1480,1488),[1515,1519),[1525,1542),[1564,1565),[1757,1758),[1806,1808),[1867,1869),[1970,1984),[2043,2045),[2094,2096),[2111,2112),[2140,2142),[2143,2144),[2155,2160),[2192,2199),[2274,2275),[2436,2437),[2445,2447),[2449,2451),[2473,2474),[2481,2482),[2483,2486),[2490,2492),[2501,2503),[2505,2507),[2511,2519),[2520,2524),[2526,2527),[2532,2534),[2559,2561),[2564,2565),[2571,2575),[2577,2579),[2601,2602),[2609,2610),[2612,2613),[2615,2616),[2618,2620),[2621,2622),[2627,2631),[2633,2635),[2638,2641),[2642,2649),[2653,2654),[2655,2662),[2679,2689),[2692,2693),[2702,2703),[2706,2707),[2729,2730),[2737,2738),[2740,2741),[2746,2748),[2758,2759),[2762,2763),[2766,2768),[2769,2784),[2788,2790),[2802,2809),[2816,2817),[2820,2821),[2829,2831),[2833,2835),[2857,2858),[2865,2866),[2868,2869),[2874,2876),[2885,2887),[2889,2891),[2894,2901),[2904,2908),[2910,2911),[2916,2918),[2936,2946),[2948,2949),[2955,2958),[2961,2962),[2966,2969),[2971,2972),[2973,2974),[2976,2979),[2981,2984),[2987,2990),[3002,3006),[3011,3014),[3017,3018),[3022,3024),[3025,3031),[3032,3046),[3067,3072),[3085,3086),[3089,3090),[3113,3114),[3130,3132),[3141,3142),[3145,3146),[3150,3157),[3159,3160),[3163,3164),[3166,3168),[3172,3174),[3184,3191),[3213,3214),[3217,3218),[3241,3242),[3252,3253),[3258,3260),[3269,3270),[3273,3274),[3278,3285),[3287,3292),[3295,3296),[3300,3302),[3312,3313),[3316,3328),[3341,3342),[3345,3346),[3397,3398),[3401,3402),[3408,3412),[3428,3430),[3456,3457),[3460,3461),[3479,3482),[3506,3507),[3516,3517),[3518,3520),[3527,3530),[3531,3535),[3541,3542),[3543,3544),[3552,3558),[3568,3570),[3573,3585),[3643,3647),[3676,3713),[3715,3716),[3717,3718),[3723,3724),[3748,3749),[3750,3751),[3774,3776),[3781,3782),[3783,3784),[3791,3792),[3802,3804),[3808,3840),[3912,3913),[3949,3953),[3992,3993),[4029,4030),[4045,4046),[4059,4096),[4294,4295),[4296,4301),[4302,4304),[4681,4682),[4686,4688),[4695,4696),[4697,4698),[4702,4704),[4745,4746),[4750,4752),[4785,4786),[4790,4792),[4799,4800),[4801,4802),[4806,4808),[4823,4824),[4881,4882),[4886,4888),[4955,4957),[4989,4992),[5018,5024),[5110,5112),[5118,5120),[5789,5792),[5881,5888),[5910,5919),[5943,5952),[5972,5984),[5997,5998),[6001,6002),[6004,6016),[6110,6112),[6122,6128),[6138,6144),[6158,6159),[6170,6176),[6265,6272),[6315,6320),[6390,6400),[6431,6432),[6444,6448),[6460,6464),[6465,6468),[6510,6512),[6517,6528),[6572,6576),[6602,6608),[6619,6622),[6684,6686),[6751,6752),[6781,6783),[6794,6800),[6810,6816),[6830,6832),[6878,6880),[6892,6912),[6989,6990),[7156,7164),[7224,7227),[7242,7245),[7307,7312),[7355,7357),[7368,7376),[7419,7424),[7958,7960),[7966,7968),[8006,8008),[8014,8016),[8024,8025),[8026,8027),[8028,8029),[8030,8031),[8062,8064),[8117,8118),[8133,8134),[8148,8150),[8156,8157),[8176,8178),[8181,8182),[8191,8192),[8203,8208),[8234,8239),[8288,8304),[8306,8308),[8335,8336),[8349,8352),[8386,8400),[8433,8448),[8588,8592),[9258,9280),[9291,9312),[11124,11126),[11508,11513),[11558,11559),[11560,11565),[11566,11568),[11624,11631),[11633,11647),[11671,11680),[11687,11688),[11695,11696),[11703,11704),[11711,11712),[11719,11720),[11727,11728),[11735,11736),[11743,11744),[11870,11904),[11930,11931),[12020,12032),[12246,12272),[12352,12353),[12439,12441),[12544,12549),[12592,12593),[12687,12688),[12774,12783),[12831,12832),[42125,42128),[42183,42192),[42540,42560),[42744,42752),[42973,42993),[43053,43056),[43066,43072),[43128,43136),[43206,43214),[43226,43232),[43348,43359),[43389,43392),[43470,43471),[43482,43486),[43519,43520),[43575,43584),[43598,43600),[43610,43612),[43715,43739),[43767,43777),[43783,43785),[43791,43793),[43799,43808),[43815,43816),[43823,43824),[43884,43888),[44014,44016),[44026,44032),[55204,55216),[55239,55243),[55292,55296),[57344,63744),[64110,64112),[64218,64256),[64263,64275),[64280,64285),[64311,64312),[64317,64318),[64319,64320),[64322,64323),[64325,64326),[64976,65008),[65050,65056),[65107,65108),[65127,65128),[65132,65136),[65141,65142),[65277,65281),[65471,65474),[65480,65482),[65488,65490),[65496,65498),[65501,65504),[65511,65512),[65519,65532),[65548,65549),[65575,65576),[65595,65596),[65598,65599),[65614,65616),[65630,65664),[65787,65792),[65795,65799),[65844,65847),[65935,65936),[65949,65952),[65953,66000),[66046,66176),[66205,66208),[66257,66272),[66300,66304),[66340,66349),[66379,66384),[66427,66432),[66462,66463),[66500,66504),[66518,66560),[66718,66720),[66730,66736),[66772,66776),[66812,66816),[66856,66864),[66916,66927),[66939,66940),[66955,66956),[66963,66964),[66966,66967),[66978,66979),[66994,66995),[67002,67003),[67005,67008),[67060,67072),[67383,67392),[67414,67424),[67432,67456),[67462,67463),[67505,67506),[67515,67584),[67590,67592),[67593,67594),[67638,67639),[67641,67644),[67645,67647),[67670,67671),[67743,67751),[67760,67808),[67827,67828),[67830,67835),[67868,67871),[67898,67903),[67930,67968),[68024,68028),[68048,68050),[68100,68101),[68103,68108),[68116,68117),[68120,68121),[68150,68152),[68155,68159),[68169,68176),[68185,68192),[68256,68288),[68327,68331),[68343,68352),[68406,68409),[68438,68440),[68467,68472),[68498,68505),[68509,68521),[68528,68608),[68681,68736),[68787,68800),[68851,68858),[68904,68912),[68922,68928),[68966,68969),[68998,69006),[69008,69216),[69247,69248),[69290,69291),[69294,69296),[69298,69314),[69320,69328),[69337,69370),[69416,69424),[69466,69488),[69514,69552),[69580,69600),[69623,69632),[69710,69714),[69750,69759),[69821,69822),[69827,69840),[69865,69872),[69882,69888),[69941,69942),[69960,69968),[70007,70016),[70112,70113),[70133,70144),[70162,70163),[70210,70272),[70279,70280),[70281,70282),[70286,70287),[70302,70303),[70314,70320),[70379,70384),[70394,70400),[70404,70405),[70413,70415),[70417,70419),[70441,70442),[70449,70450),[70452,70453),[70458,70459),[70469,70471),[70473,70475),[70478,70480),[70481,70487),[70488,70493),[70500,70502),[70509,70512),[70517,70528),[70538,70539),[70540,70542),[70543,70544),[70582,70583),[70593,70594),[70595,70597),[70598,70599),[70603,70604),[70614,70615),[70617,70625),[70627,70656),[70748,70749),[70754,70784),[70856,70864),[70874,71040),[71094,71096),[71134,71168),[71237,71248),[71258,71264),[71277,71296),[71354,71360),[71370,71376),[71396,71424),[71451,71453),[71468,71472),[71495,71680),[71740,71840),[71923,71935),[71943,71945),[71946,71948),[71956,71957),[71959,71960),[71990,71991),[71993,71995),[72007,72016),[72026,72096),[72104,72106),[72152,72154),[72165,72192),[72264,72272),[72355,72368),[72441,72448),[72458,72544),[72552,72640),[72674,72688),[72698,72704),[72713,72714),[72759,72760),[72774,72784),[72813,72816),[72848,72850),[72872,72873),[72887,72960),[72967,72968),[72970,72971),[73015,73018),[73019,73020),[73022,73023),[73032,73040),[73050,73056),[73062,73063),[73065,73066),[73103,73104),[73106,73107),[73113,73120),[73130,73136),[73180,73184),[73194,73440),[73465,73472),[73489,73490),[73531,73534),[73563,73648),[73649,73664),[73714,73727),[74650,74752),[74863,74864),[74869,74880),[75076,77712),[77811,77824),[78896,78912),[78934,78944),[82939,82944),[83527,90368),[90426,92160),[92729,92736),[92767,92768),[92778,92782),[92863,92864),[92874,92880),[92910,92912),[92918,92928),[92998,93008),[93018,93019),[93026,93027),[93048,93053),[93072,93504),[93562,93760),[93851,93856),[93881,93883),[93908,93952),[94027,94031),[94088,94095),[94112,94176),[94181,94192),[94199,94208),[101590,101631),[101663,101760),[101875,110576),[110580,110581),[110588,110589),[110591,110592),[110883,110898),[110899,110928),[110931,110933),[110934,110948),[110952,110960),[111356,113664),[113771,113776),[113789,113792),[113801,113808),[113818,113820),[113824,117760),[118013,118016),[118452,118458),[118481,118496),[118513,118528),[118574,118576),[118599,118608),[118724,118784),[119030,119040),[119079,119081),[119155,119163),[119275,119296),[119366,119488),[119508,119520),[119540,119552),[119639,119648),[119673,119808),[119893,119894),[119965,119966),[119968,119970),[119971,119973),[119975,119977),[119981,119982),[119994,119995),[119996,119997),[120004,120005),[120070,120071),[120075,120077),[120085,120086),[120093,120094),[120122,120123),[120127,120128),[120133,120134),[120135,120138),[120145,120146),[120486,120488),[120780,120782),[121484,121499),[121504,121505),[121520,122624),[122655,122661),[122667,122880),[122887,122888),[122905,122907),[122914,122915),[122917,122918),[122923,122928),[122990,123023),[123024,123136),[123181,123184),[123198,123200),[123210,123214),[123216,123536),[123567,123584),[123642,123647),[123648,124112),[124154,124368),[124411,124415),[124416,124608),[124639,124640),[124662,124670),[124672,124896),[124903,124904),[124908,124909),[124911,124912),[124927,124928),[125125,125127),[125143,125184),[125260,125264),[125274,125278),[125280,126065),[126133,126209),[126270,126464),[126468,126469),[126496,126497),[126499,126500),[126501,126503),[126504,126505),[126515,126516),[126520,126521),[126522,126523),[126524,126530),[126531,126535),[126536,126537),[126538,126539),[126540,126541),[126544,126545),[126547,126548),[126549,126551),[126552,126553),[126554,126555),[126556,126557),[126558,126559),[126560,126561),[126563,126564),[126565,126567),[126571,126572),[126579,126580),[126584,126585),[126589,126590),[126591,126592),[126602,126603),[126620,126625),[126628,126629),[126634,126635),[126652,126704),[126706,126976),[127020,127024),[127124,127136),[127151,127153),[127168,127169),[127184,127185),[127222,127232),[127406,127462),[127491,127504),[127548,127552),[127561,127568),[127570,127584),[127590,127744),[128729,128732),[128749,128752),[128765,128768),[128986,128992),[129004,129008),[129009,129024),[129036,129040),[129096,129104),[129114,129120),[129160,129168),[129198,129200),[129212,129216),[129218,129232),[129241,129280),[129624,129632),[129646,129648),[129661,129664),[129675,129678),[129735,129736),[129737,129741),[129757,129759),[129771,129775),[129785,129792),[129939,129940),[130043,131072),[173792,173824),[178206,178208),[183982,183984),[191457,191472),[192094,194560),[195102,196608),[201547,201552),[210042,917760),[918000,1114112)}'
     when 'L' then '{[65,91),[97,123),[170,171),[181,182),[186,187),[192,215),[216,247),[248,706),[710,722),[736,741),[748,749),[750,751),[880,885),[886,888),[890,894),[895,896),[902,903),[904,907),[908,909),[910,930),[931,1014),[1015,1154),[1162,1328),[1329,1367),[1369,1370),[1376,1417),[1488,1515),[1519,1523),[1568,1611),[1646,1648),[1649,1748),[1749,1750),[1765,1767),[1774,1776),[1786,1789),[1791,1792),[1808,1809),[1810,1840),[1869,1958),[1969,1970),[1994,2027),[2036,2038),[2042,2043),[2048,2070),[2074,2075),[2084,2085),[2088,2089),[2112,2137),[2144,2155),[2160,2184),[2185,2192),[2208,2250),[2308,2362),[2365,2366),[2384,2385),[2392,2402),[2417,2433),[2437,2445),[2447,2449),[2451,2473),[2474,2481),[2482,2483),[2486,2490),[2493,2494),[2510,2511),[2524,2526),[2527,2530),[2544,2546),[2556,2557),[2565,2571),[2575,2577),[2579,2601),[2602,2609),[2610,2612),[2613,2615),[2616,2618),[2649,2653),[2654,2655),[2674,2677),[2693,2702),[2703,2706),[2707,2729),[2730,2737),[2738,2740),[2741,2746),[2749,2750),[2768,2769),[2784,2786),[2809,2810),[2821,2829),[2831,2833),[2835,2857),[2858,2865),[2866,2868),[2869,2874),[2877,2878),[2908,2910),[2911,2914),[2929,2930),[2947,2948),[2949,2955),[2958,2961),[2962,2966),[2969,2971),[2972,2973),[2974,2976),[2979,2981),[2984,2987),[2990,3002),[3024,3025),[3077,3085),[3086,3089),[3090,3113),[3114,3130),[3133,3134),[3160,3163),[3164,3166),[3168,3170),[3200,3201),[3205,3213),[3214,3217),[3218,3241),[3242,3252),[3253,3258),[3261,3262),[3292,3295),[3296,3298),[3313,3315),[3332,3341),[3342,3345),[3346,3387),[3389,3390),[3406,3407),[3412,3415),[3423,3426),[3450,3456),[3461,3479),[3482,3506),[3507,3516),[3517,3518),[3520,3527),[3585,3633),[3634,3636),[3648,3655),[3713,3715),[3716,3717),[3718,3723),[3724,3748),[3749,3750),[3751,3761),[3762,3764),[3773,3774),[3776,3781),[3782,3783),[3804,3808),[3840,3841),[3904,3912),[3913,3949),[3976,3981),[4096,4139),[4159,4160),[4176,4182),[4186,4190),[4193,4194),[4197,4199),[4206,4209),[4213,4226),[4238,4239),[4256,4294),[4295,4296),[4301,4302),[4304,4347),[4348,4681),[4682,4686),[4688,4695),[4696,4697),[4698,4702),[4704,4745),[4746,4750),[4752,4785),[4786,4790),[4792,4799),[4800,4801),[4802,4806),[4808,4823),[4824,4881),[4882,4886),[4888,4955),[4992,5008),[5024,5110),[5112,5118),[5121,5741),[5743,5760),[5761,5787),[5792,5867),[5873,5881),[5888,5906),[5919,5938),[5952,5970),[5984,5997),[5998,6001),[6016,6068),[6103,6104),[6108,6109),[6176,6265),[6272,6277),[6279,6313),[6314,6315),[6320,6390),[6400,6431),[6480,6510),[6512,6517),[6528,6572),[6576,6602),[6656,6679),[6688,6741),[6823,6824),[6917,6964),[6981,6989),[7043,7073),[7086,7088),[7098,7142),[7168,7204),[7245,7248),[7258,7294),[7296,7307),[7312,7355),[7357,7360),[7401,7405),[7406,7412),[7413,7415),[7418,7419),[7424,7616),[7680,7958),[7960,7966),[7968,8006),[8008,8014),[8016,8024),[8025,8026),[8027,8028),[8029,8030),[8031,8062),[8064,8117),[8118,8125),[8126,8127),[8130,8133),[8134,8141),[8144,8148),[8150,8156),[8160,8173),[8178,8181),[8182,8189),[8305,8306),[8319,8320),[8336,8349),[8450,8451),[8455,8456),[8458,8468),[8469,8470),[8473,8478),[8484,8485),[8486,8487),[8488,8489),[8490,8494),[8495,8506),[8508,8512),[8517,8522),[8526,8527),[8579,8581),[11264,11493),[11499,11503),[11506,11508),[11520,11558),[11559,11560),[11565,11566),[11568,11624),[11631,11632),[11648,11671),[11680,11687),[11688,11695),[11696,11703),[11704,11711),[11712,11719),[11720,11727),[11728,11735),[11736,11743),[11823,11824),[12293,12295),[12337,12342),[12347,12349),[12353,12439),[12445,12448),[12449,12539),[12540,12544),[12549,12592),[12593,12687),[12704,12736),[12784,12800),[13312,19904),[19968,42125),[42192,42238),[42240,42509),[42512,42528),[42538,42540),[42560,42607),[42623,42654),[42656,42726),[42775,42784),[42786,42889),[42891,42973),[42993,43010),[43011,43014),[43015,43019),[43020,43043),[43072,43124),[43138,43188),[43250,43256),[43259,43260),[43261,43263),[43274,43302),[43312,43335),[43360,43389),[43396,43443),[43471,43472),[43488,43493),[43494,43504),[43514,43519),[43520,43561),[43584,43587),[43588,43596),[43616,43639),[43642,43643),[43646,43696),[43697,43698),[43701,43703),[43705,43710),[43712,43713),[43714,43715),[43739,43742),[43744,43755),[43762,43765),[43777,43783),[43785,43791),[43793,43799),[43808,43815),[43816,43823),[43824,43867),[43868,43882),[43888,44003),[44032,55204),[55216,55239),[55243,55292),[63744,64110),[64112,64218),[64256,64263),[64275,64280),[64285,64286),[64287,64297),[64298,64311),[64312,64317),[64318,64319),[64320,64322),[64323,64325),[64326,64434),[64467,64830),[64848,64912),[64914,64968),[65008,65020),[65136,65141),[65142,65277),[65313,65339),[65345,65371),[65382,65471),[65474,65480),[65482,65488),[65490,65496),[65498,65501),[65536,65548),[65549,65575),[65576,65595),[65596,65598),[65599,65614),[65616,65630),[65664,65787),[66176,66205),[66208,66257),[66304,66336),[66349,66369),[66370,66378),[66384,66422),[66432,66462),[66464,66500),[66504,66512),[66560,66718),[66736,66772),[66776,66812),[66816,66856),[66864,66916),[66928,66939),[66940,66955),[66956,66963),[66964,66966),[66967,66978),[66979,66994),[66995,67002),[67003,67005),[67008,67060),[67072,67383),[67392,67414),[67424,67432),[67456,67462),[67463,67505),[67506,67515),[67584,67590),[67592,67593),[67594,67638),[67639,67641),[67644,67645),[67647,67670),[67680,67703),[67712,67743),[67808,67827),[67828,67830),[67840,67862),[67872,67898),[67904,67930),[67968,68024),[68030,68032),[68096,68097),[68112,68116),[68117,68120),[68121,68150),[68192,68221),[68224,68253),[68288,68296),[68297,68325),[68352,68406),[68416,68438),[68448,68467),[68480,68498),[68608,68681),[68736,68787),[68800,68851),[68864,68900),[68938,68966),[68975,68998),[69248,69290),[69296,69298),[69314,69320),[69376,69405),[69415,69416),[69424,69446),[69488,69506),[69552,69573),[69600,69623),[69635,69688),[69745,69747),[69749,69750),[69763,69808),[69840,69865),[69891,69927),[69956,69957),[69959,69960),[69968,70003),[70006,70007),[70019,70067),[70081,70085),[70106,70107),[70108,70109),[70144,70162),[70163,70188),[70207,70209),[70272,70279),[70280,70281),[70282,70286),[70287,70302),[70303,70313),[70320,70367),[70405,70413),[70415,70417),[70419,70441),[70442,70449),[70450,70452),[70453,70458),[70461,70462),[70480,70481),[70493,70498),[70528,70538),[70539,70540),[70542,70543),[70544,70582),[70583,70584),[70609,70610),[70611,70612),[70656,70709),[70727,70731),[70751,70754),[70784,70832),[70852,70854),[70855,70856),[71040,71087),[71128,71132),[71168,71216),[71236,71237),[71296,71339),[71352,71353),[71424,71451),[71488,71495),[71680,71724),[71840,71904),[71935,71943),[71945,71946),[71948,71956),[71957,71959),[71960,71984),[71999,72000),[72001,72002),[72096,72104),[72106,72145),[72161,72162),[72163,72164),[72192,72193),[72203,72243),[72250,72251),[72272,72273),[72284,72330),[72349,72350),[72368,72441),[72640,72673),[72704,72713),[72714,72751),[72768,72769),[72818,72848),[72960,72967),[72968,72970),[72971,73009),[73030,73031),[73056,73062),[73063,73065),[73066,73098),[73112,73113),[73136,73180),[73440,73459),[73474,73475),[73476,73489),[73490,73524),[73648,73649),[73728,74650),[74880,75076),[77712,77809),[77824,78896),[78913,78919),[78944,82939),[82944,83527),[90368,90398),[92160,92729),[92736,92767),[92784,92863),[92880,92910),[92928,92976),[92992,92996),[93027,93048),[93053,93072),[93504,93549),[93760,93824),[93856,93881),[93883,93908),[93952,94027),[94032,94033),[94099,94112),[94176,94178),[94179,94180),[94194,94196),[94208,101590),[101631,101663),[101760,101875),[110576,110580),[110581,110588),[110589,110591),[110592,110883),[110898,110899),[110928,110931),[110933,110934),[110948,110952),[110960,111356),[113664,113771),[113776,113789),[113792,113801),[113808,113818),[119808,119893),[119894,119965),[119966,119968),[119970,119971),[119973,119975),[119977,119981),[119982,119994),[119995,119996),[119997,120004),[120005,120070),[120071,120075),[120077,120085),[120086,120093),[120094,120122),[120123,120127),[120128,120133),[120134,120135),[120138,120145),[120146,120486),[120488,120513),[120514,120539),[120540,120571),[120572,120597),[120598,120629),[120630,120655),[120656,120687),[120688,120713),[120714,120745),[120746,120771),[120772,120780),[122624,122655),[122661,122667),[122928,122990),[123136,123181),[123191,123198),[123214,123215),[123536,123566),[123584,123628),[124112,124140),[124368,124398),[124400,124401),[124608,124639),[124640,124643),[124644,124646),[124647,124654),[124656,124661),[124670,124672),[124896,124903),[124904,124908),[124909,124911),[124912,124927),[124928,125125),[125184,125252),[125259,125260),[126464,126468),[126469,126496),[126497,126499),[126500,126501),[126503,126504),[126505,126515),[126516,126520),[126521,126522),[126523,126524),[126530,126531),[126535,126536),[126537,126538),[126539,126540),[126541,126544),[126545,126547),[126548,126549),[126551,126552),[126553,126554),[126555,126556),[126557,126558),[126559,126560),[126561,126563),[126564,126565),[126567,126571),[126572,126579),[126580,126584),[126585,126589),[126590,126591),[126592,126602),[126603,126620),[126625,126628),[126629,126634),[126635,126652),[131072,173792),[173824,178206),[178208,183982),[183984,191457),[191472,192094),[194560,195102),[196608,201547),[201552,210042)}'
@@ -10287,9 +10277,9 @@ export const xsdPropertySet = fn("xsdPropertySet", {
   volatility: "immutable",
 });
 
-export const xsdCompile = fn("xsdCompile", {
+export const xsdCompile = g.fn("xsdCompile", {
   args: { p: anyText },
-  body: fn.body`
+  body: g.fn.body`
 declare
   ch text[];                  -- the pattern's characters
   cp int[];                   -- their code points
@@ -10591,9 +10581,9 @@ end `,
   volatility: "immutable",
 });
 
-export const xsdWalk = fn("xsdWalk", {
-  args: { mode: anyText, program: anyText, start: pg.integer, v: anyText },
-  body: fn.body`
+export const xsdWalk = g.fn("xsdWalk", {
+  args: { mode: anyText, program: anyText, start: g.pg.integer, v: anyText },
+  body: g.fn.body`
 declare
   parts text[];
   code int[];
@@ -11079,33 +11069,33 @@ end `,
   volatility: "immutable",
 });
 
-export const xsdRun = fn("xsdRun", {
+export const xsdRun = g.fn("xsdRun", {
   args: { program: anyText, v: anyText },
-  body: fn.body`
+  body: g.fn.body`
   select xsd_walk(mode => 'whole', program => program, start => 0, v => v) = '1'
 `,
   calls: [xsdWalk],
   language: "sql",
   nullInput: "called",
-  returns: pg.boolean,
+  returns: g.pg.boolean,
   volatility: "immutable",
 });
 
-export const xsdMatchEnd = fn("xsdMatchEnd", {
-  args: { program: anyText, start: pg.integer, v: anyText },
-  body: fn.body`
+export const xsdMatchEnd = g.fn("xsdMatchEnd", {
+  args: { program: anyText, start: g.pg.integer, v: anyText },
+  body: g.fn.body`
   select xsd_walk(mode => 'end', program => program, start => start, v => v)::integer
 `,
   calls: [xsdWalk],
   language: "sql",
   nullInput: "called",
-  returns: pg.integer,
+  returns: g.pg.integer,
   volatility: "immutable",
 });
 
-export const xsdSeparators = fn("xsdSeparators", {
+export const xsdSeparators = g.fn("xsdSeparators", {
   args: { program: anyText, v: anyText },
-  body: fn.body`
+  body: g.fn.body`
   select xsd_walk(mode => 'scan', program => program, start => 0, v => v)
 `,
   calls: [xsdWalk],
@@ -11115,21 +11105,21 @@ export const xsdSeparators = fn("xsdSeparators", {
   volatility: "immutable",
 });
 
-export const xsdMatches = fn("xsdMatches", {
+export const xsdMatches = g.fn("xsdMatches", {
   args: { pattern: anyText, v: anyText },
-  body: fn.body`
+  body: g.fn.body`
   select xsd_run(program => xsd_compile(p => pattern), v => v)
 `,
   calls: [xsdCompile, xsdRun],
   language: "sql",
   nullInput: "called",
-  returns: pg.boolean,
+  returns: g.pg.boolean,
   volatility: "immutable",
 });
 
-export const normalizeSpace = fn("normalizeSpace", {
+export const normalizeSpace = g.fn("normalizeSpace", {
   args: { t: anyText },
-  body: fn.body`
+  body: g.fn.body`
   select nullif(regexp_replace(regexp_replace(t, '^[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]+|[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]+$', '', 'g'), '[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]+', ' ', 'g'), '')
 `,
   calls: [],
@@ -11139,9 +11129,9 @@ export const normalizeSpace = fn("normalizeSpace", {
   volatility: "immutable",
 });
 
-export const markupText = fn("markupText", {
+export const markupText = g.fn("markupText", {
   args: { t: anyText },
-  body: fn.body`
+  body: g.fn.body`
   select nullif(replace(replace(replace(replace(replace(regexp_replace(t, '<[^>]*>', '', 'g'), '&quot;', '"'), '&apos;', ''''),
     '&lt;', '<'), '&gt;', '>'), '&amp;', '&'), '')
 `,
@@ -11152,25 +11142,25 @@ export const markupText = fn("markupText", {
   volatility: "immutable",
 });
 
-export const whenPresent = fn(
+export const whenPresent = g.fn(
   "whenPresent",
   {
-    args: { probe: row(Val), value: row(Val) },
-    body: fn.body`
+    args: { probe: g.row(Val), value: g.row(Val) },
+    body: g.fn.body`
   select case when cardinality(probe.vals) = 0 then row(value.card, '{}'::${Single}[])::${Val} else value end
 `,
     calls: [],
     language: "sql",
     nullInput: "called",
-    returns: row(Val),
+    returns: g.row(Val),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const readNumber = fn("readNumber", {
+export const readNumber = g.fn("readNumber", {
   args: { t: anyText },
-  body: fn.body`
+  body: g.fn.body`
 declare s text := btrim(t, E' \\t\\n\\r'); m text[]; digits text; e numeric; lead numeric; neg boolean;
 begin
   m := regexp_match(s, '^([+-]?)([0-9]*)(?:[.]([0-9]*))?(?:[Ee]([+-]?[0-9]+))?$');
@@ -11191,13 +11181,13 @@ end `,
   calls: [ieee],
   language: "plpgsql",
   nullInput: "strict",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const shortestDigits = fn("shortestDigits", {
-  args: { f: pg["double precision"] },
-  body: fn.body`
+export const shortestDigits = g.fn("shortestDigits", {
+  args: { f: g.pg["double precision"] },
+  body: g.fn.body`
 declare x numeric := abs(exact(f => f)); e int; d int; scale int; lo numeric; hi numeric; lo_ok boolean; hi_ok boolean; step numeric;
   chosen numeric; ds text;
 begin
@@ -11226,13 +11216,13 @@ end `,
   calls: [exact, ieee, magnitude],
   language: "plpgsql",
   nullInput: "strict",
-  returns: row(Segment),
+  returns: g.row(Segment),
   volatility: "immutable",
 });
 
-export const numeralText = fn("numeralText", {
-  args: { f: pg["double precision"] },
-  body: fn.body`
+export const numeralText = g.fn("numeralText", {
+  args: { f: g.pg["double precision"] },
+  body: g.fn.body`
 declare sd ${Segment}; k int; n int; sign text := case when f < 0 then '-' else '' end;
 begin
   if f = 'NaN' then return 'NaN'; elsif f = 'Infinity' then return 'Infinity'; elsif f = '-Infinity' then return '-Infinity';
@@ -11251,9 +11241,9 @@ end `,
   volatility: "immutable",
 });
 
-export const withoutTrailingZeros = fn("withoutTrailingZeros", {
+export const withoutTrailingZeros = g.fn("withoutTrailingZeros", {
   args: { t: anyText },
-  body: fn.body`
+  body: g.fn.body`
   select coalesce(string_agg(case when r[1] ~ '^[0-9]+[.][0-9]*0$'
       then split_part(r[1], '.', 1) || coalesce(nullif('.' || rtrim(split_part(r[1], '.', 2), '0'), '.'), '')
       else r[1] end, '' order by o), '')
@@ -11266,9 +11256,9 @@ export const withoutTrailingZeros = fn("withoutTrailingZeros", {
   volatility: "immutable",
 });
 
-export const loneFractionsUnwrapped = fn("loneFractionsUnwrapped", {
+export const loneFractionsUnwrapped = g.fn("loneFractionsUnwrapped", {
   args: { input: anyText },
-  body: fn.body`
+  body: g.fn.body`
 declare s text := input; nxt text; part text := '([0-9]+(?:[.][0-9]+)?|[^\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000/])'; letter text := xsd_compile(p => '\\p{L}');
 begin
   if strpos(s, '/') = 0 or strpos(s, '(') = 0 then return s; end if;
@@ -11303,9 +11293,9 @@ end `,
   volatility: "immutable",
 });
 
-export const numeralNormal = fn("numeralNormal", {
+export const numeralNormal = g.fn("numeralNormal", {
   args: { input: anyText },
-  body: fn.body`
+  body: g.fn.body`
 declare t text := lone_fractions_unwrapped(input => without_trailing_zeros(t => input));
 begin
   if t ~ '[0-9]' and not xsd_run(program => xsd_compile(p => '[\\s\\S]*\\p{L}[\\s\\S]*'), v => t) and t !~ '[][]' then
@@ -11326,9 +11316,9 @@ end `,
   volatility: "immutable",
 });
 
-export const tokenized = fn("tokenized", {
+export const tokenized = g.fn("tokenized", {
   args: { separator: anyText, t: anyText },
-  body: fn.body`
+  body: g.fn.body`
 declare program text := xsd_compile(p => separator); spans integer[]; pieces text[] := '{}'; at integer := 0; k integer := 1;
 begin
   if xsd_run(program => program, v => '') then
@@ -11350,9 +11340,9 @@ end `,
   volatility: "immutable",
 });
 
-export const translated = fn("translated", {
+export const translated = g.fn("translated", {
   args: { from_points: anyText, t: anyText, to_points: anyText },
-  body: fn.body`
+  body: g.fn.body`
   select nullif(translate(t, coalesce(from_points, ''), coalesce(to_points, '')), '')
 `,
   calls: [],
@@ -11362,34 +11352,34 @@ export const translated = fn("translated", {
   volatility: "immutable",
 });
 
-export const texOneToken = fn("texOneToken", {
+export const texOneToken = g.fn("texOneToken", {
   args: { t: anyText },
-  body: fn.body`
+  body: g.fn.body`
   select t ~ '^[0-9]$' or t ~ '^[A-Za-z]$' or t ~ '^[\\u0391-\\u03a1\\u03a3-\\u03a9\\u03b1-\\u03c9\\u03d1\\u03d5\\u03d6\\u03f1\\u03f5]$'
     or t ~ '^\\\\(alpha|beta|gamma|delta|epsilon|varepsilon|zeta|eta|theta|vartheta|iota|kappa|lambda|mu|nu|xi|omicron|pi|varpi|rho|varrho|sigma|varsigma|tau|upsilon|phi|varphi|chi|psi|omega|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Upsilon|Phi|Psi|Omega)$'
 `,
   calls: [],
   language: "sql",
   nullInput: "strict",
-  returns: pg.boolean,
+  returns: g.pg.boolean,
   volatility: "immutable",
 });
 
-export const texOneName = fn("texOneName", {
+export const texOneName = g.fn("texOneName", {
   args: { t: anyText },
-  body: fn.body`
+  body: g.fn.body`
   select t ~ '^-?[0-9]+([.][0-9]+)?$' or tex_one_token(t => t)
 `,
   calls: [texOneToken],
   language: "sql",
   nullInput: "strict",
-  returns: pg.boolean,
+  returns: g.pg.boolean,
   volatility: "immutable",
 });
 
-export const texArgument = fn("texArgument", {
-  args: { i: pg.integer, s: anyText },
-  body: fn.body`
+export const texArgument = g.fn("texArgument", {
+  args: { i: g.pg.integer, s: anyText },
+  body: g.fn.body`
 declare n integer := char_length(s); j integer := i; k integer; depth integer := 0; c text; m text;
 begin
   while j <= n and substr(s, j, 1) ~ '^[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]$' loop j := j + 1; end loop;
@@ -11420,13 +11410,13 @@ end `,
   calls: [],
   language: "plpgsql",
   nullInput: "called",
-  returns: row(Argument),
+  returns: g.row(Argument),
   volatility: "immutable",
 });
 
-export const texBraced = fn("texBraced", {
+export const texBraced = g.fn("texBraced", {
   args: { s: anyText },
-  body: fn.body`
+  body: g.fn.body`
 declare pos integer; nth integer := 1; a ${Argument}; b ${Argument}; canonical text; idx text; j integer; k integer; closing integer;
 begin
   loop
@@ -11469,9 +11459,9 @@ end `,
   volatility: "immutable",
 });
 
-export const texScripts = fn("texScripts", {
+export const texScripts = g.fn("texScripts", {
   args: { s: anyText },
-  body: fn.body`
+  body: g.fn.body`
 declare pieces text[] := regexp_split_to_array(s, '[\\^_]\\{[^{}]*\\}'); ops text[]; toks text[]; built text;
 begin
   select array_agg(m[1] order by o), array_agg(m[2] order by o) into ops, toks
@@ -11491,9 +11481,9 @@ end `,
   volatility: "immutable",
 });
 
-export const texEmpty = fn("texEmpty", {
+export const texEmpty = g.fn("texEmpty", {
   args: { input: anyText },
-  body: fn.body`
+  body: g.fn.body`
 declare s text := regexp_replace(regexp_replace(replace(input, '\\frac{}{}', ''), '\\\\sqrt(?:\\[\\])?\\{\\}', '', 'g'), '[\\^_]\\{\\}', '', 'g');
   keep integer[] := '{}'; pos integer; nth integer; a ${Argument}; b ${Argument}; j integer; closing integer; built text; cs text[];
 begin
@@ -11537,9 +11527,9 @@ end `,
   volatility: "immutable",
 });
 
-export const texPart = fn("texPart", {
+export const texPart = g.fn("texPart", {
   args: { t: anyText },
-  body: fn.body`
+  body: g.fn.body`
   select case when tex_one_name(t => x) then x else '(' || x || ')' end
   from (select regexp_replace(t, '^[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]+|[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]+$', '', 'g') as x) y
 `,
@@ -11550,22 +11540,22 @@ export const texPart = fn("texPart", {
   volatility: "immutable",
 });
 
-export const termStartsAt = fn("termStartsAt", {
-  args: { at: pg.integer, s: anyText },
-  body: fn.body`
+export const termStartsAt = g.fn("termStartsAt", {
+  args: { at: g.pg.integer, s: anyText },
+  body: g.fn.body`
   select b = '' or b ~ '[([{+\\-±=<>≤≥≠,]$' or b ~ '\\\\(?:le|ge|ne)$'
   from (select regexp_replace(left(s, at - 1), '[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]+$', '') as b) x
 `,
   calls: [],
   language: "sql",
   nullInput: "strict",
-  returns: pg.boolean,
+  returns: g.pg.boolean,
   volatility: "immutable",
 });
 
-export const integerNumeralStart = fn("integerNumeralStart", {
-  args: { last: pg.integer, s: anyText },
-  body: fn.body`
+export const integerNumeralStart = g.fn("integerNumeralStart", {
+  args: { last: g.pg.integer, s: anyText },
+  body: g.fn.body`
 declare tail text := substring(left(s, last) from '[0-9,\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*$'); cs text[]; n integer; masked boolean[]; i integer;
   j integer; r integer; w text[]; wm boolean[]; after text := substr(s, last + 1, 5); stop integer; pos integer := 1;
   q integer; first_place integer;
@@ -11610,13 +11600,13 @@ end `,
   calls: [],
   language: "plpgsql",
   nullInput: "strict",
-  returns: pg.integer,
+  returns: g.pg.integer,
   volatility: "immutable",
 });
 
-export const texPlace = fn("texPlace", {
-  args: { ends_at: pg.integer, fraction: anyText, pos: pg.integer, s: anyText },
-  body: fn.body`
+export const texPlace = g.fn("texPlace", {
+  args: { ends_at: g.pg.integer, fraction: anyText, pos: g.pg.integer, s: anyText },
+  body: g.fn.body`
 declare head text := left(s, pos - 1); tail text := substr(s, ends_at); kept text := regexp_replace(head, '[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]+$', '');
   before text := right(kept, 1); after text := left(regexp_replace(tail, '^[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]+', ''), 1); numeral integer;
 begin
@@ -11638,9 +11628,9 @@ end `,
   volatility: "immutable",
 });
 
-export const texFractions = fn("texFractions", {
+export const texFractions = g.fn("texFractions", {
   args: { s: anyText },
-  body: fn.body`
+  body: g.fn.body`
 declare pos integer; nth integer := 1; a ${Argument}; b ${Argument};
 begin
   loop
@@ -11663,9 +11653,9 @@ end `,
   volatility: "immutable",
 });
 
-export const texRelations = fn("texRelations", {
+export const texRelations = g.fn("texRelations", {
   args: { s: anyText },
-  body: fn.body`
+  body: g.fn.body`
 declare pieces text[] := regexp_split_to_array(s, '[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*\\\\(?:ge|le|ne)(?![A-Za-z])[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*'); cmds text[];
 begin
   select array_agg(m[1] order by o) into cmds from regexp_matches(s, '[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*\\\\(ge|le|ne)(?![A-Za-z])[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*', 'g') with ordinality x(m, o);
@@ -11681,9 +11671,9 @@ end `,
   volatility: "immutable",
 });
 
-export const texVulgar = fn("texVulgar", {
+export const texVulgar = g.fn("texVulgar", {
   args: { input: anyText },
-  body: fn.body`
+  body: g.fn.body`
 declare s text := input; pos integer;
 begin
   loop
@@ -11700,9 +11690,9 @@ end `,
   volatility: "immutable",
 });
 
-export const texEdges = fn("texEdges", {
+export const texEdges = g.fn("texEdges", {
   args: { s: anyText },
-  body: fn.body`
+  body: g.fn.body`
 declare cs text[] := regexp_split_to_array(s, ''); n integer := cardinality(cs); paired boolean[]; stack integer[] := '{}'; sp integer := 0;
   lo integer := 1; hi integer; kept text; letter_or_number text := xsd_compile(p => '[\\p{L}\\p{M}\\p{N}]');
 begin
@@ -11735,9 +11725,9 @@ end `,
   volatility: "immutable",
 });
 
-export const texPass = fn("texPass", {
+export const texPass = g.fn("texPass", {
   args: { s: anyText },
-  body: fn.body`
+  body: g.fn.body`
 declare t text := s;
 begin
   t := replace(replace(replace(t, '\\\\', '\\'), '\\%', '%'), '\\$', '$');
@@ -11788,9 +11778,9 @@ end `,
   volatility: "immutable",
 });
 
-export const texNormal = fn("texNormal", {
+export const texNormal = g.fn("texNormal", {
   args: { input: anyText },
-  body: fn.body`
+  body: g.fn.body`
 declare t text := input; nxt text;
 begin
   loop
@@ -11807,9 +11797,9 @@ end `,
   volatility: "immutable",
 });
 
-export const greekLetter = fn("greekLetter", {
+export const greekLetter = g.fn("greekLetter", {
   args: { command: anyText },
-  body: fn.body`
+  body: g.fn.body`
   select v.letter from (values ('alpha', U&'\\03B1'), ('beta', U&'\\03B2'), ('gamma', U&'\\03B3'), ('delta', U&'\\03B4'), ('epsilon', U&'\\03B5'), ('varepsilon', U&'\\03B5'), ('zeta', U&'\\03B6'), ('eta', U&'\\03B7'), ('theta', U&'\\03B8'), ('vartheta', U&'\\03B8'), ('iota', U&'\\03B9'), ('kappa', U&'\\03BA'), ('lambda', U&'\\03BB'), ('mu', U&'\\03BC'), ('nu', U&'\\03BD'), ('xi', U&'\\03BE'), ('omicron', U&'\\03BF'), ('pi', U&'\\03C0'), ('varpi', U&'\\03C0'), ('rho', U&'\\03C1'), ('varrho', U&'\\03C1'), ('sigma', U&'\\03C3'), ('varsigma', U&'\\03C2'), ('tau', U&'\\03C4'), ('upsilon', U&'\\03C5'), ('phi', U&'\\03C6'), ('varphi', U&'\\03C6'), ('chi', U&'\\03C7'), ('psi', U&'\\03C8'), ('omega', U&'\\03C9'), ('Gamma', U&'\\0393'), ('Delta', U&'\\0394'), ('Theta', U&'\\0398'), ('Lambda', U&'\\039B'), ('Xi', U&'\\039E'), ('Pi', U&'\\03A0'), ('Sigma', U&'\\03A3'), ('Upsilon', U&'\\03A5'), ('Phi', U&'\\03A6'), ('Psi', U&'\\03A8'), ('Omega', U&'\\03A9')) v(command, letter) where v.command = greek_letter.command
 `,
   calls: [],
@@ -11819,9 +11809,9 @@ export const greekLetter = fn("greekLetter", {
   volatility: "immutable",
 });
 
-export const mathNumeral = fn("mathNumeral", {
-  args: { f: pg["double precision"] },
-  body: fn.body`
+export const mathNumeral = g.fn("mathNumeral", {
+  args: { f: g.pg["double precision"] },
+  body: g.fn.body`
   select case when f = 0 and float8send(f) <> float8send(0::float8) then '-0' else numeral_text(f => f) end
 `,
   calls: [numeralText],
@@ -11831,9 +11821,9 @@ export const mathNumeral = fn("mathNumeral", {
   volatility: "immutable",
 });
 
-export const numeralSpaces = fn("numeralSpaces", {
+export const numeralSpaces = g.fn("numeralSpaces", {
   args: { t: anyText },
-  body: fn.body`
+  body: g.fn.body`
   select case when t !~ '[0-9.][\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]+[0-9.]' then t else (
     select string_agg(case when x.piece !~ '^[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]' or x.before_char !~ '^[0-9.]$' or x.after_char !~ '^[0-9.]$'
         or (x.before_char = '.' and x.after_char = '.') then x.piece
@@ -11852,9 +11842,9 @@ export const numeralSpaces = fn("numeralSpaces", {
   volatility: "immutable",
 });
 
-export const mathPoints = fn("mathPoints", {
+export const mathPoints = g.fn("mathPoints", {
   args: { t: anyText },
-  body: fn.body`
+  body: g.fn.body`
   select case when strpos(t, '.') = 0 then t else (
     select string_agg(case when x.c = '.' and not (coalesce(a.cs[x.o + 1] ~ '^[0-9]$', false)
         and not (x.o > 1 and (strpos(')]}.', a.cs[x.o - 1]) > 0 or a.cs[x.o - 1] ~ '^[A-Za-z]$'
@@ -11868,9 +11858,9 @@ export const mathPoints = fn("mathPoints", {
   volatility: "immutable",
 });
 
-export const mathTokens = fn("mathTokens", {
+export const mathTokens = g.fn("mathTokens", {
   args: { t: anyText },
-  body: fn.body`
+  body: g.fn.body`
 declare lx text; kinds text[] := '{}'; vs text[] := '{}'; raws text[] := '{}'; after_script boolean := false; nm text; tail ${MathTokenList};
 begin
   for lx in select x.m[1] from regexp_matches(math_points(t => t),
@@ -11925,20 +11915,20 @@ end `,
   calls: [greekLetter, mathPoints],
   language: "plpgsql",
   nullInput: "strict",
-  returns: row(MathTokenList),
+  returns: g.row(MathTokenList),
   volatility: "immutable",
 });
 
-export const mathRational = fn("mathRational", {
+export const mathRational = g.fn("mathRational", {
   args: {
     denominator: exactNumber,
     kind: MathNodeKind,
-    negative: pg.boolean,
+    negative: g.pg.boolean,
     numerator: exactNumber,
-    reduce: pg.boolean,
+    reduce: g.pg.boolean,
     whole_part: exactNumber,
   },
-  body: fn.body`
+  body: g.fn.body`
   select case when kind = 'frac' and reduce then '(q ' || div(r.p, gcd(r.p, r.q))::text || ' ' || div(r.q, gcd(r.p, r.q))::text || ')'
     when kind = 'frac' then '(/ ' || numerator::text || ' ' || denominator::text || ')'
     else '(mixed ' || case when negative then '-' else '' end || whole_part::text || ' ' || case when reduce
@@ -11953,9 +11943,9 @@ export const mathRational = fn("mathRational", {
   volatility: "immutable",
 });
 
-export const mathSigned = fn("mathSigned", {
-  args: { e: row(MathNode), negative: pg.boolean, reduce: pg.boolean },
-  body: fn.body`
+export const mathSigned = g.fn("mathSigned", {
+  args: { e: g.row(MathNode), negative: g.pg.boolean, reduce: g.pg.boolean },
+  body: g.fn.body`
   select case when not negative then e
     when e.kind = 'num' then row(e.ends_at, 'num', null, -e.num, null, null, null, math_numeral(f => -e.num), -e.whole)::${MathNode}
     when e.kind = 'frac' then row(e.ends_at, 'frac', null, null, null, -e.p, e.q, math_rational(kind => 'frac', whole_part => null, numerator => -e.p, denominator => e.q, negative => false, reduce => reduce), null)::${MathNode}
@@ -11965,26 +11955,26 @@ export const mathSigned = fn("mathSigned", {
   calls: [mathNumeral, mathRational],
   language: "sql",
   nullInput: "called",
-  returns: row(MathNode),
+  returns: g.row(MathNode),
   volatility: "immutable",
 });
 
-export const mathFlat = fn("mathFlat", {
-  args: { ends_at: pg.integer, op_kind: MathNodeKind, ops: Segment },
-  body: fn.body`
+export const mathFlat = g.fn("mathFlat", {
+  args: { ends_at: g.pg.integer, op_kind: MathNodeKind, ops: Segment },
+  body: g.fn.body`
   select row(ends_at, op_kind, null, null, ops, null, null, '(' || case op_kind when 'sum' then '+' else '*' end || ' '
     || (select string_agg(x.t, ' ' order by x.t) from unnest(ops) x) || ')', null)::${MathNode}
 `,
   calls: [],
   language: "sql",
   nullInput: "called",
-  returns: row(MathNode),
+  returns: g.row(MathNode),
   volatility: "immutable",
 });
 
-export const mathScriptToken = fn("mathScriptToken", {
-  args: { j: pg.integer, tk: row(MathToken) },
-  body: fn.body`
+export const mathScriptToken = g.fn("mathScriptToken", {
+  args: { j: g.pg.integer, tk: g.row(MathToken) },
+  body: g.fn.body`
   select case when tk.kind = 'num' and tk.raw ~ '^[0-9]' then row(j + 1, 'num', null, read_number(t => left(tk.raw, 1)),
       null, null, null, math_numeral(f => read_number(t => left(tk.raw, 1))), left(tk.raw, 1)::numeric)::${MathNode}
     when tk.kind = 'name' then row(j + 1, 'name', null, null, null, null, null, tk.v, null)::${MathNode} end
@@ -11992,13 +11982,13 @@ export const mathScriptToken = fn("mathScriptToken", {
   calls: [readNumber, mathNumeral],
   language: "sql",
   nullInput: "called",
-  returns: row(MathNode),
+  returns: g.row(MathNode),
   volatility: "immutable",
 });
 
-export const mathClause = fn("mathClause", {
+export const mathClause = g.fn("mathClause", {
   args: { rels: Segment, sides: Segment },
-  body: fn.body`
+  body: g.fn.body`
 declare ss text[] := array(select x.t from unnest(sides) x order by x.place); rs text[] := array(select x.t from unnest(rels) x order by x.place);
 begin
   if cardinality(rs) = 0 then return ss[1]; end if;
@@ -12022,9 +12012,9 @@ end `,
   volatility: "immutable",
 });
 
-export const kept = fn("kept", {
-  args: { inp: row(Inputs), nd: row(WalkNode) },
-  body: fn.body`
+export const kept = g.fn("kept", {
+  args: { inp: g.row(Inputs), nd: g.row(WalkNode) },
+  body: g.fn.body`
   select m.place, m.ref from unnest(inp.members) m
   where (not exists (select 1 from unnest(nd.sections) p)
       or exists (select 1 from unnest(nd.sections) p, unnest(inp.ref_sections) h
@@ -12043,15 +12033,15 @@ export const kept = fn("kept", {
   volatility: "immutable",
 });
 
-export const mathExpr = fn("mathExpr", {
+export const mathExpr = g.fn("mathExpr", {
   args: {
-    abs_depth: pg.integer,
-    i: pg.integer,
+    abs_depth: g.pg.integer,
+    i: g.pg.integer,
     mode: MathParseMode,
-    reduce: pg.boolean,
+    reduce: g.pg.boolean,
     toks: MathToken,
   },
-  body: fn.body`
+  body: g.fn.body`
 declare j integer := i; tk ${MathToken}; opening text; closing text; items text[] := '{}'; first_item ${MathNode}; total ${MathNode}; total_first boolean;
   term ${MathNode}; term_first boolean; op text; neg_term boolean; neg_factor boolean; any_sign boolean; f ${MathNode}; g ${MathNode};
   pw ${MathNode}; has_pw boolean; powered boolean; sub text; term_ops text[]; total_ops text[]; nx ${MathToken}; nx2 ${MathToken};
@@ -12288,13 +12278,13 @@ end `,
   ],
   language: "plpgsql",
   nullInput: "called",
-  returns: row(MathNode),
+  returns: g.row(MathNode),
   volatility: "immutable",
 });
 
-export const mathText = fn("mathText", {
-  args: { reduce: pg.boolean, toks: MathToken },
-  body: fn.body`
+export const mathText = g.fn("mathText", {
+  args: { reduce: g.pg.boolean, toks: MathToken },
+  body: g.fn.body`
 declare n integer := cardinality(toks); j integer := 1; a ${MathNode}; sides text[]; rels text[]; ser text; sers text[] := '{}';
   is_rel boolean[] := '{}'; seps text[] := '{}'; sep text; joins text[]; printed text[] := '{}'; members integer[]; tk ${MathToken};
 begin
@@ -12346,9 +12336,9 @@ end `,
   volatility: "immutable",
 });
 
-export const dollarEdges = fn("dollarEdges", {
+export const dollarEdges = g.fn("dollarEdges", {
   args: { t: anyText },
-  body: fn.body`
+  body: g.fn.body`
   select regexp_replace(regexp_replace(t, '^([\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*[+-]?[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*)[$]', '\\1'), '[$]([\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*[+-]?[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*)$', '\\1')
 `,
   calls: [],
@@ -12358,9 +12348,9 @@ export const dollarEdges = fn("dollarEdges", {
   volatility: "immutable",
 });
 
-export const danglingSign = fn("danglingSign", {
+export const danglingSign = g.fn("danglingSign", {
   args: { t: anyText },
-  body: fn.body`
+  body: g.fn.body`
   select regexp_replace(t, '(?:[+-][\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*)+$', '')
 `,
   calls: [],
@@ -12370,9 +12360,9 @@ export const danglingSign = fn("danglingSign", {
   volatility: "immutable",
 });
 
-export const mathCanonical = fn("mathCanonical", {
-  args: { input: anyText, reduce: pg.boolean },
-  body: fn.body`
+export const mathCanonical = g.fn("mathCanonical", {
+  args: { input: anyText, reduce: g.pg.boolean },
+  body: g.fn.body`
   select math_text(toks => (x.l).tokens, reduce => reduce)
   from (select math_tokens(t => without_trailing_zeros(t => numeral_spaces(t => dangling_sign(t => dollar_edges(t => tex_normal(input => input)))))) as l) x
   where x.l is not null
@@ -12392,9 +12382,9 @@ export const mathCanonical = fn("mathCanonical", {
   volatility: "immutable",
 });
 
-export const editDistance = fn("editDistance", {
-  args: { a: anyText, b: anyText, bound: pg.integer },
-  body: fn.body`
+export const editDistance = g.fn("editDistance", {
+  args: { a: anyText, b: anyText, bound: g.pg.integer },
+  body: g.fn.body`
 declare la integer := char_length(a); lb integer := char_length(b); prev2 integer[] := '{}'; prev integer[];
   cur integer[]; best integer; v integer;
 begin
@@ -12417,13 +12407,13 @@ end `,
   calls: [],
   language: "plpgsql",
   nullInput: "strict",
-  returns: pg.integer,
+  returns: g.pg.integer,
   volatility: "immutable",
 });
 
-export const typoDistance = fn("typoDistance", {
+export const typoDistance = g.fn("typoDistance", {
   args: { target: anyText, typed: anyText },
-  body: fn.body`
+  body: g.fn.body`
   select case when char_length(typed) < 3 or left(typed, 1) <> left(target, 1) then null
     when d > allowance then null
     when char_length(target) = 4 and not (char_length(typed) = char_length(target)
@@ -12436,13 +12426,13 @@ export const typoDistance = fn("typoDistance", {
   calls: [editDistance],
   language: "sql",
   nullInput: "strict",
-  returns: pg.integer,
+  returns: g.pg.integer,
   volatility: "immutable",
 });
 
-export const pairValue = fn("pairValue", {
+export const pairValue = g.fn("pairValue", {
   args: { k: anyText, pairs: Pair },
-  body: fn.body`
+  body: g.fn.body`
   select p.value from unnest(pairs) p where p.key = k order by p.place limit 1
 `,
   calls: [],
@@ -12452,9 +12442,9 @@ export const pairValue = fn("pairValue", {
   volatility: "immutable",
 });
 
-export const unitOf = fn("unitOf", {
+export const unitOf = g.fn("unitOf", {
   args: { letters: Pair, spellings: Pair, written: anyText },
-  body: fn.body`
+  body: g.fn.body`
   select coalesce(pair_value(k => s, pairs => spellings), pair_value(k => regexp_replace(s, '[.]$', ''), pairs => spellings),
     case when char_length(written) = 1 then pair_value(k => s, pairs => letters) end)
   from (select regexp_replace(fold(t => written), '[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*\\^[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*', '^', 'g') as s) x
@@ -12466,9 +12456,9 @@ export const unitOf = fn("unitOf", {
   volatility: "immutable",
 });
 
-export const quantityOf = fn("quantityOf", {
+export const quantityOf = g.fn("quantityOf", {
   args: { letters: Pair, spellings: Pair, t: anyText },
-  body: fn.body`
+  body: g.fn.body`
 declare m text[] := regexp_match(t, '^([$]?)[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*([+-]?)[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*([$]?)[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*((?:(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:[.][0-9]+)?|[.][0-9]+)(?:[eE][-+]?[0-9]+)?)(.*)$');
   dollar boolean; rest text; u text;
 begin
@@ -12482,13 +12472,13 @@ end `,
   calls: [normalizeSpace, readNumber, unitOf],
   language: "plpgsql",
   nullInput: "called",
-  returns: row(Quantity),
+  returns: g.row(Quantity),
   volatility: "immutable",
 });
 
-export const glued = fn("glued", {
+export const glued = g.fn("glued", {
   args: { glue: Segment, joined: anyText, spellings: Pair },
-  body: fn.body`
+  body: g.fn.body`
   with piece as (select p.key as w, true as named from unnest(spellings) p union all select g.t, false from unnest(glue) g)
   select exists (select from piece a join piece b on b.w = substr(joined, char_length(a.w) + 1)
     where char_length(a.w) < char_length(joined) and left(joined, char_length(a.w)) = a.w and (a.named or b.named))
@@ -12496,11 +12486,11 @@ export const glued = fn("glued", {
   calls: [],
   language: "sql",
   nullInput: "called",
-  returns: pg.boolean,
+  returns: g.pg.boolean,
   volatility: "immutable",
 });
 
-export const unitNear = fn("unitNear", {
+export const unitNear = g.fn("unitNear", {
   args: {
     competitors: Segment,
     glue: Segment,
@@ -12509,7 +12499,7 @@ export const unitNear = fn("unitNear", {
     targets: Segment,
     words: Segment,
   },
-  body: fn.body`
+  body: g.fn.body`
 declare typed text := regexp_replace(fold(t => t), '[.]$', ''); best text; best_unit text; best_distance integer;
 begin
   if typed !~ '^[a-z]{3,}( [a-z]{3,})?$' then return null; end if;
@@ -12539,13 +12529,13 @@ end `,
   calls: [fold, editDistance, typoDistance, pairValue, glued],
   language: "plpgsql",
   nullInput: "called",
-  returns: row(Near),
+  returns: g.row(Near),
   volatility: "immutable",
 });
 
-export const nounSingular = fn("nounSingular", {
+export const nounSingular = g.fn("nounSingular", {
   args: { ie_plurals: Segment, never_plural: Segment, plurals: Pair, w: anyText },
-  body: fn.body`
+  body: g.fn.body`
   select coalesce(pair_value(k => w, pairs => plurals), case
     when w ~ 'ies$' and not exists (select from unnest(ie_plurals) x where x.t = w) then regexp_replace(w, 'ies$', 'y')
     when w ~ '(ch|sh|x|ss)es$' then regexp_replace(w, '(ch|sh|x|ss)es$', '\\1')
@@ -12559,9 +12549,9 @@ export const nounSingular = fn("nounSingular", {
   volatility: "immutable",
 });
 
-export const phraseWords = fn("phraseWords", {
+export const phraseWords = g.fn("phraseWords", {
   args: { t: anyText },
-  body: fn.body`
+  body: g.fn.body`
   with lexeme as (select x.m[1] as w, x.o from regexp_matches(t, '[0-9]+(?:[.][0-9]+)?-[A-Za-z]+|[A-Za-z]+|[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000-]+|.', 'g') with ordinality x(m, o))
   select (row_number() over (order by l.o))::integer, fold(t => l.w) from lexeme l
   where l.w ~ '^[0-9A-Za-z]' and not exists (select from lexeme e where e.w !~ '^([0-9]+([.][0-9]+)?-[A-Za-z]+|[A-Za-z]+|[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000-]+)$')
@@ -12573,7 +12563,7 @@ export const phraseWords = fn("phraseWords", {
   volatility: "immutable",
 });
 
-export const nounOwn = fn("nounOwn", {
+export const nounOwn = g.fn("nounOwn", {
   args: {
     ie_plurals: Segment,
     never_plural: Segment,
@@ -12583,17 +12573,17 @@ export const nounOwn = fn("nounOwn", {
     unit: anyText,
     w: anyText,
   },
-  body: fn.body`
+  body: g.fn.body`
   select noun_singular(w => w, plurals => plurals, ie_plurals => ie_plurals, never_plural => never_plural) = one or (unit is not null and pair_value(k => w, pairs => spellings) = unit)
 `,
   calls: [pairValue, nounSingular],
   language: "sql",
   nullInput: "called",
-  returns: pg.boolean,
+  returns: g.pg.boolean,
   volatility: "immutable",
 });
 
-export const nounTypo = fn("nounTypo", {
+export const nounTypo = g.fn("nounTypo", {
   args: {
     contrast: Segment,
     ie_plurals: Segment,
@@ -12608,7 +12598,7 @@ export const nounTypo = fn("nounTypo", {
     verbs: Segment,
     words: Segment,
   },
-  body: fn.body`
+  body: g.fn.body`
 declare d integer := typo_distance(typed => typed, target => target); one text; unit text; asked text[];
 begin
   if d is null then return null; end if;
@@ -12645,11 +12635,11 @@ end `,
   calls: [fold, editDistance, typoDistance, pairValue, nounSingular, nounOwn],
   language: "plpgsql",
   nullInput: "called",
-  returns: pg.integer,
+  returns: g.pg.integer,
   volatility: "immutable",
 });
 
-export const phraseDistance = fn("phraseDistance", {
+export const phraseDistance = g.fn("phraseDistance", {
   args: {
     contrast: Segment,
     ie_plurals: Segment,
@@ -12664,7 +12654,7 @@ export const phraseDistance = fn("phraseDistance", {
     verbs: Segment,
     words: Segment,
   },
-  body: fn.body`
+  body: g.fn.body`
 declare tw text[]; tn text[]; pw text[]; pn text[]; ph text; v integer; d integer; best integer; asked text[];
 begin
   tw := array(select w.t from phrase_words(t => t) w order by w.place);
@@ -12696,29 +12686,29 @@ end `,
   calls: [fold, nounSingular, phraseWords, nounTypo],
   language: "plpgsql",
   nullInput: "called",
-  returns: pg.integer,
+  returns: g.pg.integer,
   volatility: "immutable",
 });
 
-export const stringVal = fn(
+export const stringVal = g.fn(
   "stringVal",
   {
     args: { t: anyText },
-    body: fn.body`
+    body: g.fn.body`
   select row('single', case when t is null or t = '' then '{}'::${Single}[] else array[s_text(base => 'string', t => t)] end)::${Val}
 `,
     calls: [sText],
     language: "sql",
     nullInput: "called",
-    returns: row(Val),
+    returns: g.row(Val),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const boundPairs = fn("boundPairs", {
-  args: { inp: row(Inputs), operator_class: CustomOperatorClass, table_role: TableRole },
-  body: fn.body`
+export const boundPairs = g.fn("boundPairs", {
+  args: { inp: g.row(Inputs), operator_class: CustomOperatorClass, table_role: TableRole },
+  body: g.fn.body`
   select e.key, (row_number() over (order by b.place, e.place))::integer, v.value
   from unnest(inp.bindings) b join unnest(inp.table_entries) e on e.identifier = b.identifier
     join unnest(inp.table_values) v on v.identifier = e.identifier and v.key = e.key
@@ -12731,9 +12721,9 @@ export const boundPairs = fn("boundPairs", {
   volatility: "immutable",
 });
 
-export const boundWords = fn("boundWords", {
-  args: { inp: row(Inputs), operator_class: CustomOperatorClass, table_role: TableRole },
-  body: fn.body`
+export const boundWords = g.fn("boundWords", {
+  args: { inp: g.row(Inputs), operator_class: CustomOperatorClass, table_role: TableRole },
+  body: g.fn.body`
   select (row_number() over (order by b.place, e.place))::integer, e.key
   from unnest(inp.bindings) b join unnest(inp.table_entries) e on e.identifier = b.identifier
   where b.class = operator_class and b.role = table_role
@@ -12745,9 +12735,9 @@ export const boundWords = fn("boundWords", {
   volatility: "immutable",
 });
 
-export const literalParts = fn("literalParts", {
-  args: { v: row(Val) },
-  body: fn.body`
+export const literalParts = g.fn("literalParts", {
+  args: { v: g.row(Val) },
+  body: g.fn.body`
   select i::integer, (v.vals[i]).t from generate_subscripts(v.vals, 1) i
 `,
   calls: [],
@@ -12757,17 +12747,17 @@ export const literalParts = fn("literalParts", {
   volatility: "immutable",
 });
 
-export const customValue = fn(
+export const customValue = g.fn(
   "customValue",
   {
     args: {
-      drawn: pg.integer,
-      inp: row(Inputs),
+      drawn: g.pg.integer,
+      inp: g.row(Inputs),
       operator_class: CustomOperatorClass,
       ops: Val,
-      start: pg.integer,
+      start: g.pg.integer,
     },
-    body: fn.body`
+    body: g.fn.body`
 declare t text := case when cardinality((ops[1]).vals) = 0 then null else ((ops[1]).vals[1]).t end;
   q ${Quantity}; nr ${Near}; f float8; d integer; acc ${Single}[]; v ${Val}; demanded ${Application}[] := '{}';
   reached ${ReachedApplication}[] := '{}'; h ${HumanValue}; evaluated boolean;
@@ -12857,15 +12847,15 @@ end `,
     ],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(Evaluation),
+    returns: g.row(Evaluation),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const cased = fn("cased", {
-  args: { p: row(PText), t: anyText },
-  body: fn.body` select case when p.case_sensitive then t else fold(t => t) end `,
+export const cased = g.fn("cased", {
+  args: { p: g.row(PText), t: anyText },
+  body: g.fn.body` select case when p.case_sensitive then t else fold(t => t) end `,
   calls: [fold],
   language: "sql",
   nullInput: "called",
@@ -12873,9 +12863,9 @@ export const cased = fn("cased", {
   volatility: "immutable",
 });
 
-export const textHolds = fn("textHolds", {
-  args: { kind: ProcessingKind, one: anyText, other: anyText, p: row(PText) },
-  body: fn.body`
+export const textHolds = g.fn("textHolds", {
+  args: { kind: ProcessingKind, one: anyText, other: anyText, p: g.row(PText) },
+  body: g.fn.body`
   select case kind
     when 'qti-string-match' then case when p.substring then strpos(cased(p => p, t => one), cased(p => p, t => other)) > 0 else cased(p => p, t => one) = cased(p => p, t => other) end
     when 'qti-substring' then strpos(cased(p => p, t => other), cased(p => p, t => one)) > 0 end
@@ -12883,13 +12873,13 @@ export const textHolds = fn("textHolds", {
   calls: [cased],
   language: "sql",
   nullInput: "called",
-  returns: pg.boolean,
+  returns: g.pg.boolean,
   volatility: "immutable",
 });
 
-export const mapped = fn("mapped", {
-  args: { id: anyText, inp: row(Inputs), v: row(Val) },
-  body: fn.body`
+export const mapped = g.fn("mapped", {
+  args: { id: anyText, inp: g.row(Inputs), v: g.row(Val) },
+  body: g.fn.body`
 declare mp ${Mapping} := (select m from unnest(inp.mappings) m where m.identifier = id); es ${Single}[] := '{}'; x ${Single}; e float8;
   s float8;
 begin
@@ -12907,13 +12897,13 @@ end `,
   calls: [sFloat, same, fMin, fMax, distinctSingles, exactSum, fold],
   language: "plpgsql",
   nullInput: "called",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const pointArea = fn("pointArea", {
-  args: { entries: AreaEntry, id: anyText, x: row(Single) },
-  body: fn.body`
+export const pointArea = g.fn("pointArea", {
+  args: { entries: AreaEntry, id: anyText, x: g.row(Single) },
+  body: g.fn.body`
   select ae.* from unnest(entries) ae
   where ae.identifier = id and x.base = 'point' and holds(a => ae.area, x => ieee(x => x.n), y => ieee(x => x.m)) order by ae.place limit 1
 `,
@@ -12924,9 +12914,9 @@ export const pointArea = fn("pointArea", {
   volatility: "immutable",
 });
 
-export const mappedPoints = fn("mappedPoints", {
-  args: { id: anyText, inp: row(Inputs), v: row(Val) },
-  body: fn.body`
+export const mappedPoints = g.fn("mappedPoints", {
+  args: { id: anyText, inp: g.row(Inputs), v: g.row(Val) },
+  body: g.fn.body`
 declare mp ${Mapping} := (select m from unnest(inp.area_mappings) m where m.identifier = id); es ${Single}[] := '{}'; x ${Single};
   place int; seen int[] := '{}'; value float8; s float8;
 begin
@@ -12943,15 +12933,15 @@ end `,
   calls: [sFloat, fMin, fMax, distinctSingles, exactSum, pointArea],
   language: "plpgsql",
   nullInput: "called",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const lookedUp = fn(
+export const lookedUp = g.fn(
   "lookedUp",
   {
-    args: { id: anyText, inp: row(Inputs), x: row(Val) },
-    body: fn.body`
+    args: { id: anyText, inp: g.row(Inputs), x: g.row(Val) },
+    body: g.fn.body`
 declare tb ${LookupTable} := (select l from unnest(inp.lookups) l where l.identifier = id); s ${Single}; xv numeric;
   hit ${Single}[]; matched boolean := false;
 begin
@@ -12978,15 +12968,15 @@ end `,
     calls: [exact],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(Val),
+    returns: g.row(Val),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const attempts = fn("attempts", {
-  args: { inp: row(Inputs), r: anyText },
-  body: fn.body`
+export const attempts = g.fn("attempts", {
+  args: { inp: g.row(Inputs), r: anyText },
+  body: g.fn.body`
 declare started numeric;
 begin
   select (mv.vals[1]).n into started from unnest(inp.member_vars) mv
@@ -13001,11 +12991,11 @@ end `,
   volatility: "immutable",
 });
 
-export const declaredResponses = fn(
+export const declaredResponses = g.fn(
   "declaredResponses",
   {
-    args: { inp: row(Inputs), r: anyText },
-    body: fn.body`
+    args: { inp: g.row(Inputs), r: anyText },
+    body: g.fn.body`
   select mv.* from unnest(inp.member_vars) mv
   where mv.ref = r and mv.kind = 'response' and mv.identifier not in ('numAttempts', 'duration')
 `,
@@ -13018,9 +13008,9 @@ export const declaredResponses = fn(
   { QtiInteger: qtiIntegerKey },
 );
 
-export const responded = fn("responded", {
-  args: { inp: row(Inputs), r: anyText },
-  body: fn.body`
+export const responded = g.fn("responded", {
+  args: { inp: g.row(Inputs), r: anyText },
+  body: g.fn.body`
   select exists (
     select 1 from declared_responses(inp => inp, r => r) mv
     left join unnest(inp.member_defaults) d on d.ref = r and d.identifier = mv.identifier
@@ -13031,13 +13021,13 @@ export const responded = fn("responded", {
   calls: [matches, declaredResponses],
   language: "sql",
   nullInput: "called",
-  returns: pg.boolean,
+  returns: g.pg.boolean,
   volatility: "immutable",
 });
 
-export const judged = fn("judged", {
-  args: { inp: row(Inputs), r: anyText },
-  body: fn.body`
+export const judged = g.fn("judged", {
+  args: { inp: g.row(Inputs), r: anyText },
+  body: g.fn.body`
   select case
     when not exists (select 1 from declared_responses(inp => inp, r => r)) then null
     when exists (select 1 from declared_responses(inp => inp, r => r) mv where not exists (
@@ -13049,13 +13039,13 @@ export const judged = fn("judged", {
   calls: [matches, declaredResponses],
   language: "sql",
   nullInput: "called",
-  returns: pg.boolean,
+  returns: g.pg.boolean,
   volatility: "immutable",
 });
 
-export const counts = fn("counts", {
-  args: { inp: row(Inputs), kind: ProcessingKind, r: anyText },
-  body: fn.body`
+export const counts = g.fn("counts", {
+  args: { inp: g.row(Inputs), kind: ProcessingKind, r: anyText },
+  body: g.fn.body`
 begin
   case kind
   when 'qti-number-selected' then return true;
@@ -13068,31 +13058,31 @@ end `,
   calls: [attempts, responded, judged],
   language: "plpgsql",
   nullInput: "called",
-  returns: pg.boolean,
+  returns: g.pg.boolean,
   volatility: "immutable",
 });
 
-export const counted = fn(
+export const counted = g.fn(
   "counted",
   {
-    args: { inp: row(Inputs), kind: ProcessingKind, nd: row(WalkNode) },
-    body: fn.body`
+    args: { inp: g.row(Inputs), kind: ProcessingKind, nd: g.row(WalkNode) },
+    body: g.fn.body`
   select v_single(s => s_int(n => (select count(*) from kept(nd => nd, inp => inp) m where counts(kind => kind, inp => inp, r => m.ref))))
 `,
     calls: [sInt, vSingle, kept, counts],
     language: "sql",
     nullInput: "called",
-    returns: row(Val),
+    returns: g.row(Val),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const named = fn(
+export const named = g.fn(
   "named",
   {
-    args: { held: MemberVar, inp: row(Inputs), nm: anyText, r: anyText },
-    body: fn.body`
+    args: { held: MemberVar, inp: g.row(Inputs), nm: anyText, r: anyText },
+    body: g.fn.body`
 declare hits ${MemberVar}[];
 begin
   hits := array(select mv from unnest(inp.ref_mappings) mp, unnest(held) mv
@@ -13110,23 +13100,23 @@ end `,
   { QtiInteger: qtiIntegerKey },
 );
 
-export const weightOf = fn("weightOf", {
-  args: { inp: row(Inputs), r: anyText, w: anyText },
-  body: fn.body`
+export const weightOf = g.fn("weightOf", {
+  args: { inp: g.row(Inputs), r: anyText, w: anyText },
+  body: g.fn.body`
   select coalesce((select x.value from unnest(inp.ref_weights) x where x.ref = r and x.identifier = w), 1::float8)
 `,
   calls: [],
   language: "sql",
   nullInput: "called",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const outcomeBounds = fn(
+export const outcomeBounds = g.fn(
   "outcomeBounds",
   {
-    args: { inp: row(Inputs), kind: ProcessingKind, nd: row(WalkNode) },
-    body: fn.body`
+    args: { inp: g.row(Inputs), kind: ProcessingKind, nd: g.row(WalkNode) },
+    body: g.fn.body`
 declare m ${Member}; mv ${MemberVar}; x float8; acc ${Single}[] := '{}';
   nm text := ident(nd => nd);
   w text := (nd.weights[1]).weight;
@@ -13149,33 +13139,33 @@ end `,
     calls: [sFloat, ident, fMul, kept, named, weightOf],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(Val),
+    returns: g.row(Val),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const weighted = fn(
+export const weighted = g.fn(
   "weighted",
   {
-    args: { w: pg["double precision"], x: row(Single) },
-    body: fn.body`
+    args: { w: g.pg["double precision"], x: g.row(Single) },
+    body: g.fn.body`
   select s_float(base => 'float', f => f_mul(a => float_of(s => x), b => w))
 `,
     calls: [sFloat, floatOf, fMul],
     language: "sql",
     nullInput: "called",
-    returns: row(Single),
+    returns: g.row(Single),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const testVariables = fn(
+export const testVariables = g.fn(
   "testVariables",
   {
-    args: { inp: row(Inputs), nd: row(WalkNode) },
-    body: fn.body`
+    args: { inp: g.row(Inputs), nd: g.row(WalkNode) },
+    body: g.fn.body`
 declare m ${Member}; mv ${MemberVar}; acc ${Single}[] := '{}'; refs text[] := '{}';
   nm text := ident(nd => nd);
   w text := (nd.weights[1]).weight;
@@ -13204,17 +13194,17 @@ end `,
     calls: [sFloat, floatOf, ident, kept, named, weightOf, weighted],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(Val),
+    returns: g.row(Val),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const prefixed = fn(
+export const prefixed = g.fn(
   "prefixed",
   {
-    args: { held: MemberVar, id: anyText, inp: row(Inputs) },
-    body: fn.body`
+    args: { held: MemberVar, id: anyText, inp: g.row(Inputs) },
+    body: g.fn.body`
 declare hits ${MemberVar}[] := '{}'; d int; mv ${MemberVar}; rest text;
 begin
   for d in select p from generate_series(1, length(id)) p where substr(id, p, 1) = '.' loop
@@ -13230,17 +13220,17 @@ end `,
     calls: [named],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(MemberVar),
+    returns: g.row(MemberVar),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const readVariable = fn(
+export const readVariable = g.fn(
   "readVariable",
   {
-    args: { held: MemberVar, inps: Inputs, nd: row(WalkNode), places: Child, vars: Var },
-    body: fn.body`
+    args: { held: MemberVar, inps: Inputs, nd: g.row(WalkNode), places: Child, vars: Var },
+    body: g.fn.body`
 declare id text := ident(nd => nd); w text := (nd.weights[1]).weight; mv ${MemberVar};
 begin
   if cardinality((inps[1]).members) = 0 or cardinality(places) > 0 then return value_at(id => id, places => places, vars => vars); end if;
@@ -13251,20 +13241,20 @@ end `,
     calls: [ident, valueAt, weightOf, weighted, prefixed],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(Val),
+    returns: g.row(Val),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const evaluated = fn(
+export const evaluated = g.fn(
   "evaluated",
   {
     args: {
       correct: Var,
       defaults: Var,
-      drawn: pg.integer,
-      i: pg.integer,
+      drawn: g.pg.integer,
+      i: g.pg.integer,
       inps: Inputs,
       label: anyText,
       seed: anyText,
@@ -13272,7 +13262,7 @@ export const evaluated = fn(
       vars: Var,
       walk: WalkNode,
     },
-    body: fn.body`
+    body: g.fn.body`
 declare
   nd ${WalkNode} := walk[i];
   ks int[] := '{}'; kc ${Child};
@@ -13657,23 +13647,23 @@ end `,
     ],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(Evaluation),
+    returns: g.row(Evaluation),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const runRules = fn(
+export const runRules = g.fn(
   "runRules",
   {
     args: {
-      from_kid: pg.integer,
-      i: pg.integer,
-      inp: row(Inputs),
-      st: row(RunState),
+      from_kid: g.pg.integer,
+      i: g.pg.integer,
+      inp: g.row(Inputs),
+      st: g.row(RunState),
       walk: WalkNode,
     },
-    body: fn.body`
+    body: g.fn.body`
 declare
   vars ${Var}[] := st.vars; correct ${Var}[] := st.correct; defaults ${Var}[] := st.defaults; drawn int := st.drawn; flow text := st.flow;
   demanded ${Application}[] := st.demanded; reached ${ReachedApplication}[] := st.reached;
@@ -13732,49 +13722,49 @@ end `,
     calls: [truth, slotsOf, setTo, ident, lookedUp, evaluated],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(RunState),
+    returns: g.row(RunState),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const responseProcessing = fn(
+export const responseProcessing = g.fn(
   "responseProcessing",
   {
     args: {
       correct: Var,
       defaults: Var,
-      inp: row(Inputs),
+      inp: g.row(Inputs),
       label: anyText,
       seed: anyText,
       vars: Var,
       walk: WalkNode,
     },
-    body: fn.body`
+    body: g.fn.body`
   select run_rules(walk => walk, inp => inp, i => 1, from_kid => 1, st => row(correct, vars, correct, defaults, defaults, '{}', 0, 'run', label, '{}', seed, false, vars)::${RunState})
 `,
     calls: [runRules],
     language: "sql",
     nullInput: "called",
-    returns: row(RunState),
+    returns: g.row(RunState),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const templateProcessing = fn(
+export const templateProcessing = g.fn(
   "templateProcessing",
   {
     args: {
       correct: Var,
       defaults: Var,
-      inp: row(Inputs),
+      inp: g.row(Inputs),
       label: anyText,
       seed: anyText,
       vars: Var,
       walk: WalkNode,
     },
-    body: fn.body`
+    body: g.fn.body`
 declare state ${RunState}; restarts int := 0; drawn int := 0;
 begin
   loop
@@ -13787,17 +13777,17 @@ end `,
     calls: [runRules],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(RunState),
+    returns: g.row(RunState),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const initial = fn(
+export const initial = g.fn(
   "initial",
   {
     args: { declared: Var },
-    body: fn.body`
+    body: g.fn.body`
   select d.base, d.card, d.identifier, case
     when cardinality(d.vals) > 0 or d.card <> 'single' then d.vals
     when d.base = 'integer' then array[s_int(n => 0)]
@@ -13814,11 +13804,11 @@ export const initial = fn(
   { QtiInteger: qtiIntegerKey },
 );
 
-export const boundContexts = fn(
+export const boundContexts = g.fn(
   "boundContexts",
   {
     args: { bound: Var, contexts: Var },
-    body: fn.body`
+    body: g.fn.body`
 declare b ${Var};
 begin
   foreach b in array bound loop
@@ -13838,20 +13828,20 @@ end `,
   { QtiInteger: qtiIntegerKey },
 );
 
-export const outcomeProcessing = fn(
+export const outcomeProcessing = g.fn(
   "outcomeProcessing",
   {
     args: {
       bound: Var,
       builtins: Var,
       contexts: Var,
-      inp: row(Inputs),
+      inp: g.row(Inputs),
       label: anyText,
       outcomes: Var,
       seed: anyText,
       walk: WalkNode,
     },
-    body: fn.body`
+    body: g.fn.body`
   select run_rules(walk => walk, inp => inp, i => 1, from_kid => 1, st => row(
     '{}'::${Var}[], array(select v from unnest(array(select i from initial(declared => outcomes) i) || array(select c from bound_contexts(contexts => contexts, bound => bound) c) || builtins) v order by v.identifier),
     '{}'::${Var}[], array(select v from unnest(outcomes || contexts) v order by v.identifier), array(select v from unnest(outcomes || contexts) v order by v.identifier), '{}', 0, 'run', label, '{}',
@@ -13861,17 +13851,17 @@ export const outcomeProcessing = fn(
     calls: [runRules, initial, boundContexts],
     language: "sql",
     nullInput: "called",
-    returns: row(RunState),
+    returns: g.row(RunState),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const singleOf = fn(
+export const singleOf = g.fn(
   "singleOf",
   {
     args: { v: QtiValue },
-    body: fn.body`
+    body: g.fn.body`
   select case (v).tag
     when ${QtiValue.code("boolean")} then s_bool(b => (v).${QtiValue.attribute("boolean", "value")})
     when ${QtiValue.code("directedPair")} then s_dpair(a => (v).${QtiValue.attribute("directedPair", "source")}, b => (v).${QtiValue.attribute("directedPair", "target")})
@@ -13888,15 +13878,15 @@ export const singleOf = fn(
     calls: [sText, sInt, sFloat, sBool, sPair, sDpair, sPoint],
     language: "sql",
     nullInput: "called",
-    returns: row(Single),
+    returns: g.row(Single),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const cellOf = fn("cellOf", {
-  args: { s: row(Single) },
-  body: fn.body`
+export const cellOf = g.fn("cellOf", {
+  args: { s: g.row(Single) },
+  body: g.fn.body`
   select case (s).base
     when 'boolean' then ${QtiValue.of("boolean", { value: "(s).b" })}
     when 'directedPair' then ${QtiValue.of("directedPair", { source: "(s).t", target: "(s).u" })}
@@ -13917,11 +13907,11 @@ export const cellOf = fn("cellOf", {
   volatility: "immutable",
 });
 
-export const varsIn = fn(
+export const varsIn = g.fn(
   "varsIn",
   {
-    args: { h: Holds, i: row(InValues) },
-    body: fn.body`
+    args: { h: Holds, i: g.row(InValues) },
+    body: g.fn.body`
   select (select b.base from unnest(i.bases) b where b.identifier = d.identifier), d.card, d.identifier,
     case when d.card = 'record'
       then array(select s_field(s => single_of(v => f.value), field => f.field) from unnest(i.fields) f where f.holds = h and f.identifier = d.identifier order by f.field)
@@ -13937,9 +13927,9 @@ export const varsIn = fn(
   { QtiInteger: qtiIntegerKey },
 );
 
-export const credit = fn("credit", {
-  args: { maximum: pg["double precision"], score: pg["double precision"] },
-  body: fn.body`
+export const credit = g.fn("credit", {
+  args: { maximum: g.pg["double precision"], score: g.pg["double precision"] },
+  body: g.fn.body`
   select arm.earned, arm.kind, maximum
   from (values (0::float8, 0::smallint, score <= 0),
                (score, 1::smallint, score > 0 and score < maximum),
@@ -13953,9 +13943,9 @@ export const credit = fn("credit", {
   volatility: "immutable",
 });
 
-export const trimXml = fn("trimXml", {
+export const trimXml = g.fn("trimXml", {
   args: { t: anyText },
-  body: fn.body` select btrim(t, E' \\t\\n\\r') `,
+  body: g.fn.body` select btrim(t, E' \\t\\n\\r') `,
   calls: [],
   language: "sql",
   nullInput: "called",
@@ -13963,11 +13953,11 @@ export const trimXml = fn("trimXml", {
   volatility: "immutable",
 });
 
-export const parse = fn(
+export const parse = g.fn(
   "parse",
   {
     args: { base: anyText, lexical: anyText },
-    body: fn.body`
+    body: g.fn.body`
 declare parts text[];
 begin
   case base
@@ -13989,42 +13979,43 @@ end `,
     calls: [sText, sInt, sFloat, sBool, sPair, sDpair, sPoint],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(Single),
+    returns: g.row(Single),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const xmlSingle = fn(
+export const xmlSingle = g.fn(
   "xmlSingle",
   {
     args: { base: anyText, txt: anyText },
-    body: fn.body`
+    body: g.fn.body`
   select case when txt is not null
     then parse(base => base, lexical => case when base = 'string' then txt else regexp_replace(trim_xml(t => txt), '[ \\t\\n\\r]+', ' ', 'g') end) end
 `,
     calls: [trimXml, parse],
     language: "sql",
     nullInput: "called",
-    returns: row(Single),
+    returns: g.row(Single),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const xsBoolean = fn("xsBoolean", {
-  args: { dflt: pg.boolean, t: anyText },
-  body: fn.body` select case when t is null then dflt else trim_xml(t => t) in ('true', '1') end `,
+export const xsBoolean = g.fn("xsBoolean", {
+  args: { dflt: g.pg.boolean, t: anyText },
+  body: g.fn
+    .body` select case when t is null then dflt else trim_xml(t => t) in ('true', '1') end `,
   calls: [trimXml],
   language: "sql",
   nullInput: "called",
-  returns: pg.boolean,
+  returns: g.pg.boolean,
   volatility: "immutable",
 });
 
-export const coordsOf = fn("coordsOf", {
+export const coordsOf = g.fn("coordsOf", {
   args: { coords: anyText },
-  body: fn.body`
+  body: g.fn.body`
   select row(x, o::int)::${Coord} from unnest(case when trim_xml(t => coords) = '' then '{}'::float8[]
     else regexp_split_to_array(trim_xml(t => coords), '[ \\t\\n\\r]*,[ \\t\\n\\r]*')::float8[] end) with ordinality u(x, o)
 `,
@@ -14035,9 +14026,9 @@ export const coordsOf = fn("coordsOf", {
   volatility: "immutable",
 });
 
-export const areaKindOf = fn("areaKindOf", {
+export const areaKindOf = g.fn("areaKindOf", {
   args: { coords: anyText, kind: anyText },
-  body: fn.body`
+  body: g.fn.body`
 declare c float8[];
 begin
   if trim_xml(t => kind) = 'default' then return 'everywhere'; end if;
@@ -14056,7 +14047,7 @@ end `,
   volatility: "immutable",
 });
 
-export const walkFrom = fn(
+export const walkFrom = g.fn(
   "walkFrom",
   {
     args: {
@@ -14079,7 +14070,7 @@ export const walkFrom = fn(
       rounds: DocWalkRound,
       texts: DocWalkText,
     },
-    body: fn.body`
+    body: g.fn.body`
   with x as (select y.* from unnest(nodes) y where y.package = walk_from.package and y.path = walk_from.path),
   o as (select array_agg(x.start order by x.start) as starts from x),
   t as (
@@ -14194,17 +14185,17 @@ export const walkFrom = fn(
     calls: [singleOf],
     language: "sql",
     nullInput: "called",
-    returns: row(Walk),
+    returns: g.row(Walk),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const nodeValues = fn(
+export const nodeValues = g.fn(
   "nodeValues",
   {
     args: { declared_values: DocDeclaredValue, package: anyText, path: anyText },
-    body: fn.body`
+    body: g.fn.body`
   select z.start, single_of(v => z.value) from unnest(declared_values) z where (z.package, z.path) = (node_values.package, node_values.path)
 `,
     calls: [singleOf],
@@ -14216,9 +14207,9 @@ export const nodeValues = fn(
   { QtiInteger: qtiIntegerKey },
 );
 
-export const areaEntriesOf = fn("areaEntriesOf", {
+export const areaEntriesOf = g.fn("areaEntriesOf", {
   args: { area_coords: DocAreaCoord, area_entries: DocAreaEntry, package: anyText, path: anyText },
-  body: fn.body`
+  body: g.fn.body`
   select row(array(select row(c.c, c.place)::${Coord} from unnest(area_coords) c where (c.package, c.path, c.start) = (e.package, e.path, e.start)
       order by c.place), e.kind)::${Area},
     e.identifier, row_number() over (partition by e.identifier order by e.start)::int, e.value
@@ -14231,7 +14222,7 @@ export const areaEntriesOf = fn("areaEntriesOf", {
   volatility: "immutable",
 });
 
-export const inputsOf = fn(
+export const inputsOf = g.fn(
   "inputsOf",
   {
     args: {
@@ -14247,7 +14238,7 @@ export const inputsOf = fn(
       package: anyText,
       path: anyText,
     },
-    body: fn.body`
+    body: g.fn.body`
   with v as materialized (
     select x.* from node_values(package => inputs_of.package, path => inputs_of.path, declared_values => declared_values) x
   )
@@ -14280,13 +14271,13 @@ export const inputsOf = fn(
     calls: [nodeValues, areaEntriesOf],
     language: "sql",
     nullInput: "called",
-    returns: row(Inputs),
+    returns: g.row(Inputs),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const declared = fn(
+export const declared = g.fn(
   "declared",
   {
     args: {
@@ -14296,7 +14287,7 @@ export const declared = fn(
       kind: DeclarationPart,
       texts: DocumentText,
     },
-    body: fn.body`
+    body: g.fn.body`
   with a as (
     select y.start,
       max(y.value) filter (where y.name = 'identifier') as identifier,
@@ -14328,25 +14319,25 @@ export const declared = fn(
   { QtiInteger: qtiIntegerKey },
 );
 
-export const qtiContext = fn(
+export const qtiContext = g.fn(
   "qtiContext",
   {
     args: {},
-    body: fn.body` select row(null, 'record', 'QTI_CONTEXT', '{}')::${Var} `,
+    body: g.fn.body` select row(null, 'record', 'QTI_CONTEXT', '{}')::${Var} `,
     calls: [],
     language: "sql",
     nullInput: "called",
-    returns: row(Var),
+    returns: g.row(Var),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const builtinResponses = fn(
+export const builtinResponses = g.fn(
   "builtinResponses",
   {
     args: {},
-    body: fn.body`
+    body: g.fn.body`
   select * from (values ('integer'::text, 'single'::text, 'numAttempts'::text, '{}'::${Single}[]), ('float', 'single', 'duration', '{}')) b
 `,
     calls: [],
@@ -14358,11 +14349,11 @@ export const builtinResponses = fn(
   { QtiInteger: qtiIntegerKey },
 );
 
-export const builtinOutcomes = fn(
+export const builtinOutcomes = g.fn(
   "builtinOutcomes",
   {
     args: {},
-    body: fn.body`
+    body: g.fn.body`
   select 'identifier'::text, 'single'::text, 'completionStatus'::text, '{}'::${Single}[]
 `,
     calls: [],
@@ -14374,9 +14365,9 @@ export const builtinOutcomes = fn(
   { QtiInteger: qtiIntegerKey },
 );
 
-export const kindsOf = fn("kindsOf", {
+export const kindsOf = g.fn("kindsOf", {
   args: { kinds: DocVarKind, package: anyText, path: anyText },
-  body: fn.body`
+  body: g.fn.body`
   select k.identifier, k.kind from unnest(kinds) k where (k.package, k.path) = (kinds_of.package, kinds_of.path)
   union all select (qti_context()).identifier, 'context'
 `,
@@ -14387,11 +14378,11 @@ export const kindsOf = fn("kindsOf", {
   volatility: "immutable",
 });
 
-export const overridden = fn(
+export const overridden = g.fn(
   "overridden",
   {
     args: { declared: Var, given: Var },
-    body: fn.body`
+    body: g.fn.body`
   select (coalesce((select g from unnest(given) g where g.identifier = d.identifier), d)).* from unnest(declared) d
   union all select g.* from unnest(given) g where not exists (select 1 from unnest(declared) d where d.identifier = g.identifier)
 `,
@@ -14404,9 +14395,9 @@ export const overridden = fn(
   { QtiInteger: qtiIntegerKey },
 );
 
-export const varTypes = fn("varTypes", {
+export const varTypes = g.fn("varTypes", {
   args: { attributes: DocumentAttribute, declarations: DeclarationNode },
-  body: fn.body`
+  body: g.fn.body`
   with a as (
     select y.start, max(y.value) filter (where y.name = 'identifier') as identifier, max(y.value) filter (where y.name = 'base-type') as base_type,
       max(y.value) filter (where y.name = 'cardinality') as cardinality
@@ -14427,12 +14418,12 @@ export const varTypes = fn("varTypes", {
   volatility: "immutable",
 });
 
-export const valuesOf = fn("valuesOf", {
+export const valuesOf = g.fn("valuesOf", {
   args: {
     child: LearnerId,
     declaration_attributes: DocumentAttribute,
     declarations: DeclarationNode,
-    defaulted: pg.boolean,
+    defaulted: g.pg.boolean,
     fields: DocField,
     multiples: DocMultiple,
     ordereds: DocPlaced,
@@ -14442,7 +14433,7 @@ export const valuesOf = fn("valuesOf", {
     stage: SittingKey,
     vars: DocGiven,
   },
-  body: fn.body`
+  body: g.fn.body`
   with t as (select x.* from var_types(attributes => declaration_attributes, declarations => declarations) x),
   given as (
     select x.holds, x.identifier from unnest(vars) x where (x.child, x.package, x.path, x.stage) = (values_of.child, values_of.package, values_of.path, values_of.stage)
@@ -14466,13 +14457,13 @@ export const valuesOf = fn("valuesOf", {
   calls: [singleOf, builtinResponses, varTypes],
   language: "sql",
   nullInput: "called",
-  returns: row(InValues),
+  returns: g.row(InValues),
   volatility: "immutable",
 });
 
-export const heldIdentical = fn("heldIdentical", {
+export const heldIdentical = g.fn("heldIdentical", {
   args: { a: Single, b: Single, card: Cardinality },
-  body: fn.body`
+  body: g.fn.body`
   with x as (
     select case when card = 'ordered' then z.ordinality else 0 end as k, z.b, z.base, z.d,
       case when z.f = 'NaN' then '\\x7ff8000000000000'::bytea else float8send(z.f) end as f, z.field, z.m, z.n, z.t, z.u, z.w
@@ -14487,15 +14478,15 @@ export const heldIdentical = fn("heldIdentical", {
   calls: [],
   language: "sql",
   nullInput: "called",
-  returns: pg.boolean,
+  returns: g.pg.boolean,
   volatility: "immutable",
 });
 
-export const docValuesOf = fn(
+export const docValuesOf = g.fn(
   "docValuesOf",
   {
-    args: { delta: pg.boolean, kinds: VarKind, run: row(DocumentRun), st: row(RunState) },
-    body: fn.body`
+    args: { delta: g.pg.boolean, kinds: VarKind, run: g.row(DocumentRun), st: g.row(RunState) },
+    body: g.fn.body`
   with v as (
     select 'value'::text as holds, x.identifier, x.base, x.card, x.vals from unnest(st.vars) x
     where not delta or not held_identical(a => x.vals, card => x.card,
@@ -14523,56 +14514,56 @@ export const docValuesOf = fn(
     calls: [cellOf, heldIdentical],
     language: "sql",
     nullInput: "called",
-    returns: row(DocValues),
+    returns: g.row(DocValues),
     volatility: "immutable",
   },
   { SittingKey: sittingKeyKey },
 );
 
-export const docValuesJoined = fn(
+export const docValuesJoined = g.fn(
   "docValuesJoined",
   {
-    args: { a: row(DocValues), b: row(DocValues) },
-    body: fn.body`
+    args: { a: g.row(DocValues), b: g.row(DocValues) },
+    body: g.fn.body`
   select row(a.bases || b.bases, a.demand_maxima || b.demand_maxima, a.demands || b.demands, a.ends || b.ends, a.fields || b.fields,
     a.human_demand_maxima || b.human_demand_maxima, a.human_demands || b.human_demands, a.values || b.values, a.vars || b.vars)::${DocValues}
 `,
     calls: [],
     language: "sql",
     nullInput: "called",
-    returns: row(DocValues),
+    returns: g.row(DocValues),
     volatility: "immutable",
   },
   { SittingKey: sittingKeyKey },
 );
 
-export const noDocValues = fn(
+export const noDocValues = g.fn(
   "noDocValues",
   {
     args: {},
-    body: fn.body`
+    body: g.fn.body`
   select row('{}'::${DocBase}[], '{}'::${DocDemandMaximum}[], '{}'::${DocDemand}[], '{}'::${DocEnd}[], '{}'::${DocField}[],
     '{}'::${DocHumanDemandMaximum}[], '{}'::${DocHumanDemand}[], '{}'::${DocPlaced}[], '{}'::${DocVar}[])::${DocValues}
 `,
     calls: [],
     language: "sql",
     nullInput: "called",
-    returns: row(DocValues),
+    returns: g.row(DocValues),
     volatility: "immutable",
   },
   { SittingKey: sittingKeyKey },
 );
 
-export const defaultsOf = fn(
+export const defaultsOf = g.fn(
   "defaultsOf",
   {
     args: {
       attributes: DocumentAttribute,
       declarations: DeclarationNode,
-      given: row(InValues),
+      given: g.row(InValues),
       texts: DocumentText,
     },
-    body: fn.body`
+    body: g.fn.body`
   select x.* from overridden(
     declared => array(select y from declared(declarations => declarations, attributes => attributes, texts => texts, kind => 'qti-response-declaration', holder => 'qti-default-value') y)
       || array(select y from declared(declarations => declarations, attributes => attributes, texts => texts, kind => 'qti-outcome-declaration', holder => 'qti-default-value') y)
@@ -14589,16 +14580,16 @@ export const defaultsOf = fn(
   { QtiInteger: qtiIntegerKey },
 );
 
-export const startOf = fn(
+export const startOf = g.fn(
   "startOf",
   {
     args: {
       attributes: DocumentAttribute,
       declarations: DeclarationNode,
-      given: row(InValues),
+      given: g.row(InValues),
       texts: DocumentText,
     },
-    body: fn.body`
+    body: g.fn.body`
   select x.* from overridden(
     declared => array(select y from initial(declared => array(select d from overridden(
         declared => array(select e from declared(declarations => declarations, attributes => attributes, texts => texts, kind => 'qti-outcome-declaration', holder => 'qti-default-value') e),
@@ -14622,16 +14613,16 @@ export const startOf = fn(
   { QtiInteger: qtiIntegerKey },
 );
 
-export const correctOf = fn(
+export const correctOf = g.fn(
   "correctOf",
   {
     args: {
       attributes: DocumentAttribute,
       declarations: DeclarationNode,
-      given: row(InValues),
+      given: g.row(InValues),
       texts: DocumentText,
     },
-    body: fn.body`
+    body: g.fn.body`
   select x.* from overridden(
     declared => array(select y from declared(declarations => declarations, attributes => attributes, texts => texts, kind => 'qti-response-declaration', holder => 'qti-correct-response') y)
       || array(select y from builtin_responses() y),
@@ -14646,20 +14637,20 @@ export const correctOf = fn(
   { QtiInteger: qtiIntegerKey },
 );
 
-export const responseState = fn(
+export const responseState = g.fn(
   "responseState",
   {
     args: {
       attributes: DocumentAttribute,
       declarations: DeclarationNode,
-      given: row(InValues),
-      inp: row(Inputs),
+      given: g.row(InValues),
+      inp: g.row(Inputs),
       label: anyText,
       seed: anyText,
       texts: DocumentText,
       walk: WalkNode,
     },
-    body: fn.body`
+    body: g.fn.body`
 declare
   vars ${Var}[] := array(select x from start_of(declarations => declarations, attributes => attributes, texts => texts, given => given) x order by x.identifier);
   correct ${Var}[] := array(select x from correct_of(declarations => declarations, attributes => attributes, texts => texts, given => given) x order by x.identifier);
@@ -14673,26 +14664,26 @@ end `,
     calls: [responseProcessing, defaultsOf, startOf, correctOf],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(RunState),
+    returns: g.row(RunState),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const templateState = fn(
+export const templateState = g.fn(
   "templateState",
   {
     args: {
       attributes: DocumentAttribute,
       declarations: DeclarationNode,
-      given: row(InValues),
-      inp: row(Inputs),
+      given: g.row(InValues),
+      inp: g.row(Inputs),
       label: anyText,
       seed: anyText,
       texts: DocumentText,
       walk: WalkNode,
     },
-    body: fn.body`
+    body: g.fn.body`
 declare
   vars ${Var}[] := array(select v from unnest(array(select x from overridden(
     declared => array(select y from declared(declarations => declarations, attributes => attributes, texts => texts, kind => 'qti-template-declaration', holder => 'qti-default-value') y)
@@ -14709,17 +14700,17 @@ end `,
     calls: [templateProcessing, varsIn, declared, qtiContext, overridden, defaultsOf, correctOf],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(RunState),
+    returns: g.row(RunState),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const repliesOf = fn(
+export const repliesOf = g.fn(
   "repliesOf",
   {
-    args: { nodes: ProgramNode, replies: DocReply, run: row(DocumentRun) },
-    body: fn.body`
+    args: { nodes: ProgramNode, replies: DocReply, run: g.row(DocumentRun) },
+    body: g.fn.body`
   with o as (select array_agg(x.start order by x.start) as starts from unnest(nodes) x)
   select r.field, width_bucket(r.start, (select o.starts from o)), single_of(v => r.value) from unnest(replies) r
   where (r.child, r.package, r.path, r.stage) = ((run).child, (run).package, (run).path, (run).stage)
@@ -14733,9 +14724,9 @@ export const repliesOf = fn(
   { QtiInteger: qtiIntegerKey },
 );
 
-export const evaluatedOf = fn("evaluatedOf", {
-  args: { evaluations: DocEvaluation, nodes: ProgramNode, run: row(DocumentRun) },
-  body: fn.body`
+export const evaluatedOf = g.fn("evaluatedOf", {
+  args: { evaluations: DocEvaluation, nodes: ProgramNode, run: g.row(DocumentRun) },
+  body: g.fn.body`
   with o as (select array_agg(x.start order by x.start) as starts from unnest(nodes) x)
   select width_bucket(e.start, (select o.starts from o)) from unnest(evaluations) e
   where (e.child, e.package, e.path, e.stage) = ((run).child, (run).package, (run).path, (run).stage)
@@ -14747,9 +14738,9 @@ export const evaluatedOf = fn("evaluatedOf", {
   volatility: "immutable",
 });
 
-export const humansOf = fn("humansOf", {
-  args: { human_feedbacks: DocHumanFeedback, humans: DocHuman, run: row(DocumentRun) },
-  body: fn.body`
+export const humansOf = g.fn("humansOf", {
+  args: { human_feedbacks: DocHumanFeedback, humans: DocHuman, run: g.row(DocumentRun) },
+  body: g.fn.body`
   select f.feedback, h.rubric, h.score from unnest(humans) h
     left join unnest(human_feedbacks) f on (f.child, f.package, f.path, f.stage, f.rubric) = (h.child, h.package, h.path, h.stage, h.rubric)
   where (h.child, h.package, h.path, h.stage) = ((run).child, (run).package, (run).path, (run).stage)
@@ -14761,19 +14752,19 @@ export const humansOf = fn("humansOf", {
   volatility: "immutable",
 });
 
-export const withRegistry = fn(
+export const withRegistry = g.fn(
   "withRegistry",
   {
     args: {
       evaluated: Application,
       humans: HumanValue,
-      inp: row(Inputs),
+      inp: g.row(Inputs),
       replies: Reply,
       table_bindings: TableBinding,
       table_entries: TableEntry,
       table_values: TableValue,
     },
-    body: fn.body`
+    body: g.fn.body`
 begin
   inp.bindings := table_bindings; inp.table_entries := table_entries; inp.table_values := table_values; inp.evaluated := evaluated;
   inp.humans := humans; inp.replies := replies;
@@ -14782,17 +14773,17 @@ end `,
     calls: [],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(Inputs),
+    returns: g.row(Inputs),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey },
 );
 
-export const responseValuesOf = fn(
+export const responseValuesOf = g.fn(
   "responseValuesOf",
   {
-    args: { kinds: VarKind, nodes: ProgramNode, run: row(DocumentRun), st: row(RunState) },
-    body: fn.body`
+    args: { kinds: VarKind, nodes: ProgramNode, run: g.row(DocumentRun), st: g.row(RunState) },
+    body: g.fn.body`
 declare result ${DocValues} := no_doc_values(); starts bigint[];
 begin
   starts := array(select x.start from unnest(nodes) x order by x.start);
@@ -14814,13 +14805,13 @@ end `,
     calls: [docValuesOf, noDocValues],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(DocValues),
+    returns: g.row(DocValues),
     volatility: "immutable",
   },
   { SittingKey: sittingKeyKey },
 );
 
-export const responseProcessingOf = fn(
+export const responseProcessingOf = g.fn(
   "responseProcessingOf",
   {
     args: {
@@ -14867,7 +14858,7 @@ export const responseProcessingOf = fn(
       walk_rounds: DocWalkRound,
       walk_texts: DocWalkText,
     },
-    body: fn.body`
+    body: g.fn.body`
 declare r ${DocumentRun}; pn ${ProgramNode}[]; dn ${DeclarationNode}[]; da ${DocumentAttribute}[]; dt ${DocumentText}[];
   result ${DocValues} := no_doc_values(); st ${RunState};
 begin
@@ -14908,13 +14899,13 @@ end `,
     ],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(DocValues),
+    returns: g.row(DocValues),
     volatility: "immutable",
   },
   { SittingKey: sittingKeyKey },
 );
 
-export const templateProcessingOf = fn(
+export const templateProcessingOf = g.fn(
   "templateProcessingOf",
   {
     args: {
@@ -14958,7 +14949,7 @@ export const templateProcessingOf = fn(
       walk_rounds: DocWalkRound,
       walk_texts: DocWalkText,
     },
-    body: fn.body`
+    body: g.fn.body`
 declare r ${DocumentRun}; pn ${ProgramNode}[]; dn ${DeclarationNode}[]; da ${DocumentAttribute}[]; dt ${DocumentText}[];
   result ${DocValues} := no_doc_values(); st ${RunState};
 begin
@@ -14995,15 +14986,15 @@ end `,
     ],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(DocValues),
+    returns: g.row(DocValues),
     volatility: "immutable",
   },
   { SittingKey: sittingKeyKey },
 );
 
-export const copies = fn("copies", {
-  args: { count: natural },
-  body: fn.body`
+export const copies = g.fn("copies", {
+  args: { count: g.natural },
+  body: g.fn.body`
   select k from generate_series(0::bigint, count - 1) k
 `,
   calls: [],
@@ -15013,9 +15004,9 @@ export const copies = fn("copies", {
   volatility: "immutable",
 });
 
-export const keyedDigest = fn("keyedDigest", {
+export const keyedDigest = g.fn("keyedDigest", {
   args: { key: anyText, message: anyText },
-  body: fn.body`
+  body: g.fn.body`
 declare k bytea := convert_to(key, 'UTF8'); ipad bytea := ''; opad bytea := ''; j int;
 begin
   k := case when length(k) > 64 then sha256(k) else k end;
@@ -15029,37 +15020,37 @@ end `,
   calls: [],
   language: "plpgsql",
   nullInput: "called",
-  returns: sha256,
+  returns: g.sha256,
   volatility: "immutable",
 });
 
-export const processingSeed = fn("processingSeed", {
-  args: { decision: uuid, identifier: anyText, package: anyText },
-  body: fn.body`
+export const processingSeed = g.fn("processingSeed", {
+  args: { decision: g.uuid, identifier: anyText, package: anyText },
+  body: g.fn.body`
   select keyed_digest(key => decision::text, message => 'processing' || chr(31) || package || chr(31) || identifier)
 `,
   calls: [keyedDigest],
   language: "sql",
   nullInput: "called",
-  returns: sha256,
+  returns: g.sha256,
   volatility: "immutable",
 });
 
-export const orderingRank = fn("orderingRank", {
-  args: { decision: uuid, identifier: anyText, package: anyText },
-  body: fn.body`
+export const orderingRank = g.fn("orderingRank", {
+  args: { decision: g.uuid, identifier: anyText, package: anyText },
+  body: g.fn.body`
   select keyed_digest(key => decision::text, message => 'ordering' || chr(31) || package || chr(31) || identifier)
 `,
   calls: [keyedDigest],
   language: "sql",
   nullInput: "called",
-  returns: sha256,
+  returns: g.sha256,
   volatility: "immutable",
 });
 
-export const seedStreamKey = fn("seedStreamKey", {
-  args: { seed: sha256 },
-  body: fn.body`
+export const seedStreamKey = g.fn("seedStreamKey", {
+  args: { seed: g.sha256 },
+  body: g.fn.body`
   select encode(seed, 'hex')
 `,
   calls: [],
@@ -15069,9 +15060,9 @@ export const seedStreamKey = fn("seedStreamKey", {
   volatility: "immutable",
 });
 
-export const responseLabel = fn("responseLabel", {
-  args: { attempts: natural },
-  body: fn.body`
+export const responseLabel = g.fn("responseLabel", {
+  args: { attempts: g.natural },
+  body: g.fn.body`
   select 'served' || chr(31) || 'response' || chr(31) || attempts::text
 `,
   calls: [],
@@ -15081,9 +15072,9 @@ export const responseLabel = fn("responseLabel", {
   volatility: "immutable",
 });
 
-export const templateLabel = fn("templateLabel", {
+export const templateLabel = g.fn("templateLabel", {
   args: { identifier: anyText },
-  body: fn.body`
+  body: g.fn.body`
   select 'served' || chr(31) || 'template' || chr(31) || identifier
 `,
   calls: [],
@@ -15093,9 +15084,9 @@ export const templateLabel = fn("templateLabel", {
   volatility: "immutable",
 });
 
-export const sittingSeed = fn("sittingSeed", {
+export const sittingSeed = g.fn("sittingSeed", {
   args: { child: LearnerId, stage: SittingKey },
-  body: fn.body`
+  body: g.fn.body`
   select child || chr(9247) || stage::text
 `,
   calls: [],
@@ -15105,11 +15096,11 @@ export const sittingSeed = fn("sittingSeed", {
   volatility: "immutable",
 });
 
-export const memberState = fn(
+export const memberState = g.fn(
   "memberState",
   {
     args: { kinds: VarKind, ref: anyText, vars: Var },
-    body: fn.body`
+    body: g.fn.body`
   select x.base, x.card, x.identifier, (select k.kind from unnest(kinds) k where k.identifier = x.identifier), ref, x.vals
   from unnest(vars) x
 `,
@@ -15122,7 +15113,7 @@ export const memberState = fn(
   { QtiInteger: qtiIntegerKey },
 );
 
-export const testOutcomeProcessingOf = fn(
+export const testOutcomeProcessingOf = g.fn(
   "testOutcomeProcessingOf",
   {
     args: {
@@ -15168,7 +15159,7 @@ export const testOutcomeProcessingOf = fn(
       walk_rounds: DocWalkRound,
       walk_texts: DocWalkText,
     },
-    body: fn.body`
+    body: g.fn.body`
 declare r ${DocumentRun}; m ${TestMember}; pn ${ProgramNode}[]; dn ${DeclarationNode}[]; da ${DocumentAttribute}[]; dt ${DocumentText}[];
   given ${InValues}; mkinds ${VarKind}[]; tkinds ${VarKind}[]; mvars ${MemberVar}[]; mcorrect ${MemberVar}[]; mdefaults ${MemberVar}[];
   inp ${Inputs}; outcomes ${Var}[]; st ${RunState}; result ${DocValues} := no_doc_values();
@@ -15250,17 +15241,17 @@ end `,
     ],
     language: "plpgsql",
     nullInput: "called",
-    returns: row(DocValues),
+    returns: g.row(DocValues),
     volatility: "immutable",
   },
   { SittingKey: sittingKeyKey },
 );
 
-export const bagMarks = fn(
+export const bagMarks = g.fn(
   "bagMarks",
   {
     args: { card: Cardinality, correct: Single, given: Single, id: anyText },
-    body: fn.body`
+    body: g.fn.body`
   with g as (
     select k, given[k] as x, case when card = 'ordered' then k - 1 else 0 end::bigint as place from generate_subscripts(given, 1) k
   ), c as (
@@ -15292,11 +15283,11 @@ export const bagMarks = fn(
   { QtiInteger: qtiIntegerKey },
 );
 
-export const areaMarks = fn(
+export const areaMarks = g.fn(
   "areaMarks",
   {
     args: { correct: Single, entries: AreaEntry, given: Single, id: anyText },
-    body: fn.body`
+    body: g.fn.body`
   with g as (
     select x, count(*) as copies from unnest(given) x group by x
   ), ga as (
@@ -15327,7 +15318,7 @@ export const areaMarks = fn(
   { QtiInteger: qtiIntegerKey },
 );
 
-export const attemptMarksOf = fn(
+export const attemptMarksOf = g.fn(
   "attemptMarksOf",
   {
     args: {
@@ -15344,7 +15335,7 @@ export const attemptMarksOf = fn(
       singles: DocSingle,
       vars: DocGiven,
     },
-    body: fn.body`
+    body: g.fn.body`
   with parts as (
     select r.child, r.package, r.path, r.stage, t.ds, t.das, t.dts,
       array(select a from area_entries_of(area_coords => area_coords, area_entries => area_entries, package => r.package, path => r.path) a
@@ -15378,26 +15369,26 @@ export const attemptMarksOf = fn(
     calls: [cellOf, varsIn, areaEntriesOf, declared, overridden, valuesOf, bagMarks, areaMarks],
     language: "sql",
     nullInput: "called",
-    returns: row(MarkValues),
+    returns: g.row(MarkValues),
     volatility: "immutable",
   },
   { SittingKey: sittingKeyKey },
 );
 
-export const admissionDefect = fn("admissionDefect", {
+export const admissionDefect = g.fn("admissionDefect", {
   args: { what: anyText },
-  body: fn.body`
+  body: g.fn.body`
 begin raise exception 'admission: no branch for %', what; end `,
   calls: [],
   language: "plpgsql",
   nullInput: "called",
-  returns: pg.boolean,
+  returns: g.pg.boolean,
   volatility: "immutable",
 });
 
-export const admissionTokens = fn("admissionTokens", {
+export const admissionTokens = g.fn("admissionTokens", {
   args: { t: anyText },
-  body: fn.body`
+  body: g.fn.body`
   select o::integer, x from unnest(regexp_split_to_array(trim_xml(t => t), '[ \\t\\n\\r]+')) with ordinality u(x, o) where x <> ''
 `,
   calls: [trimXml],
@@ -15407,9 +15398,9 @@ export const admissionTokens = fn("admissionTokens", {
   volatility: "immutable",
 });
 
-export const admissionPixels = fn("admissionPixels", {
+export const admissionPixels = g.fn("admissionPixels", {
   args: { t: anyText },
-  body: fn.body`
+  body: g.fn.body`
   select case when v ~ '^[0-9]+$' then case when v::float8 > 0 then v::float8 end end from (select regexp_replace(t,
     '^[\\t\\n\\v\\f\\r \\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]+|[\\t\\n\\v\\f\\r \\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]+$',
     '', 'g') as v) x
@@ -15417,25 +15408,25 @@ export const admissionPixels = fn("admissionPixels", {
   calls: [],
   language: "sql",
   nullInput: "called",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const admissionRound = fn("admissionRound", {
-  args: { x: pg["double precision"] },
-  body: fn.body`
+export const admissionRound = g.fn("admissionRound", {
+  args: { x: g.pg["double precision"] },
+  body: g.fn.body`
   select floor(x) + case when x - floor(x) >= 0.5 then 1 else 0 end
 `,
   calls: [],
   language: "sql",
   nullInput: "called",
-  returns: pg["double precision"],
+  returns: g.pg["double precision"],
   volatility: "immutable",
 });
 
-export const floatText = fn("floatText", {
-  args: { f: pg["double precision"] },
-  body: fn.body`
+export const floatText = g.fn("floatText", {
+  args: { f: g.pg["double precision"] },
+  body: g.fn.body`
 declare x numeric; e int; k int; m numeric; lo numeric; hi numeric; s numeric; unit numeric; lo_ok boolean; hi_ok boolean;
   digits text; n int; t text;
 begin
@@ -15478,9 +15469,9 @@ end `,
   volatility: "immutable",
 });
 
-export const xhtmlReference = fn("xhtmlReference", {
+export const xhtmlReference = g.fn("xhtmlReference", {
   args: { r: anyText },
-  body: fn.body`
+  body: g.fn.body`
   select case
     when r !~ '^&#' then case r when '&amp;' then '&' when '&lt;' then '<' when '&gt;' then '>' when '&quot;' then '"'
       when '&apos;' then '''' when '&nbsp;' then chr(160) else r end
@@ -15497,9 +15488,9 @@ export const xhtmlReference = fn("xhtmlReference", {
   volatility: "immutable",
 });
 
-export const xhtmlRun = fn("xhtmlRun", {
-  args: { closes: pg.boolean, opens: pg.boolean, r: anyText },
-  body: fn.body`
+export const xhtmlRun = g.fn("xhtmlRun", {
+  args: { closes: g.pg.boolean, opens: g.pg.boolean, r: anyText },
+  body: g.fn.body`
   select case
     when i = '' then ''
     when i ~* '^(?:[\\t\\n\\v\\f\\r \\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]*</p[\\t\\n\\v\\f\\r \\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]*>[\\t\\n\\v\\f\\r \\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]*<p(?:[\\t\\n\\v\\f\\r \\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF][^>]*)?>)+[\\t\\n\\v\\f\\r \\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]*$' then repeat(E'\\n\\n', regexp_count(i, '</p', 1, 'i'))
@@ -15515,9 +15506,9 @@ export const xhtmlRun = fn("xhtmlRun", {
   volatility: "immutable",
 });
 
-export const xhtmlBlocks = fn("xhtmlBlocks", {
+export const xhtmlBlocks = g.fn("xhtmlBlocks", {
   args: { y: anyText },
-  body: fn.body`
+  body: g.fn.body`
   select coalesce(string_agg(case
       when t.m[1] is null then t.m[2]
       else xhtml_run(r => t.m[1], opens => t.o = 1, closes => t.o = t.n) end, '' order by t.o), '')
@@ -15531,9 +15522,9 @@ export const xhtmlBlocks = fn("xhtmlBlocks", {
   volatility: "immutable",
 });
 
-export const xhtmlText = fn("xhtmlText", {
+export const xhtmlText = g.fn("xhtmlText", {
   args: { x: anyText },
-  body: fn.body`
+  body: g.fn.body`
   select coalesce(string_agg(case when m[1] is null then m[2] else xhtml_reference(r => m[1]) end, '' order by o), '')
   from regexp_matches(
     regexp_replace(
@@ -15548,7 +15539,7 @@ export const xhtmlText = fn("xhtmlText", {
   volatility: "immutable",
 });
 
-export const admissionOne = fn(
+export const admissionOne = g.fn(
   "admissionOne",
   {
     args: {
@@ -15556,9 +15547,9 @@ export const admissionOne = fn(
       body: BodyNode,
       held: Var,
       responses: Var,
-      run: row(AdmissionRun),
+      run: g.row(AdmissionRun),
     },
-    body: fn.body`
+    body: g.fn.body`
   with n as materialized (select b.start, b."end", b.parent, b.kind from unnest(body) b),
   -- Each element with the attributes admission reads, parsed once where a check reads them; QTI's defaults are each
   -- check's own, stated where it reads the element.
@@ -16429,13 +16420,13 @@ export const admissionOne = fn(
     ],
     language: "sql",
     nullInput: "called",
-    returns: row(Admission),
+    returns: g.row(Admission),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey, SittingKey: sittingKeyKey },
 );
 
-export const admissionOf = fn(
+export const admissionOf = g.fn(
   "admissionOf",
   {
     args: {
@@ -16452,7 +16443,7 @@ export const admissionOf = fn(
       singles: DocSingle,
       vars: DocGiven,
     },
-    body: fn.body`
+    body: g.fn.body`
   with one as (
     select admission_one(run => r,
       body => array(select b from unnest(body) b where b.package = r.package and b.path = r.path),
@@ -16479,7 +16470,7 @@ export const admissionOf = fn(
     calls: [varsIn, kindsOf, valuesOf, startOf, admissionOne],
     language: "sql",
     nullInput: "called",
-    returns: row(Admission),
+    returns: g.row(Admission),
     volatility: "immutable",
   },
   { QtiInteger: qtiIntegerKey, SittingKey: sittingKeyKey },

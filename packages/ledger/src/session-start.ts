@@ -35,8 +35,7 @@
  *
  * @module
  */
-import type { DomainOf, Facts, NaturalDomain, Term } from "@bjornpagen/grizzle";
-import { query, v } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import type { deliveryOf } from "#ledger/delivery.ts";
 import type { SittingKey } from "#ledger/keys.ts";
 
@@ -48,23 +47,23 @@ type DeliveryLevel = ReturnType<typeof deliveryOf>;
 /**
  * A text field as a parent row carries it to the reads attached to it.
  */
-type TextTerm = Term<string, unknown, unknown, "text", unknown, Facts, unknown>;
+type TextTerm = g.Term<string, unknown, unknown, "text", unknown, g.Facts, unknown>;
 
 /**
  * An item session's place as a parent row carries it.
  */
-type NaturalTerm = Term<NaturalDomain, unknown, unknown, "bigint", unknown, Facts, unknown>;
+type NaturalTerm = g.Term<g.NaturalDomain, unknown, unknown, "bigint", unknown, g.Facts, unknown>;
 
 /**
  * A stage's key as a parent row carries it.
  */
-type SittingKeyTerm = Term<
-  DomainOf<typeof SittingKey>,
+type SittingKeyTerm = g.Term<
+  g.DomainOf<typeof SittingKey>,
   unknown,
   unknown,
   "bigint",
   unknown,
-  Facts,
+  g.Facts,
   unknown
 >;
 
@@ -133,8 +132,8 @@ const startReadsOf = (delivery: DeliveryLevel) => {
    * The start's singles.
    */
   const startSingles = (key: StartedKey) =>
-    query(delivery).rule((r) => {
-      const { value, variable } = v(StartSingle, "startValue");
+    g.query(delivery).rule((r) => {
+      const { value, variable } = g.v(StartSingle, "startValue");
 
       return r.match(StartSingle, { ...stagedOf(key), value, variable }).find({ value, variable });
     });
@@ -143,8 +142,8 @@ const startReadsOf = (delivery: DeliveryLevel) => {
    * The start's multiples' distinct values, each with its count.
    */
   const startMultiples = (key: StartedKey) =>
-    query(delivery).rule((r) => {
-      const { count, value, variable } = v(StartMultiple, "startValue");
+    g.query(delivery).rule((r) => {
+      const { count, value, variable } = g.v(StartMultiple, "startValue");
 
       return r
         .match(StartMultiple, { ...stagedOf(key), count, value, variable })
@@ -155,8 +154,8 @@ const startReadsOf = (delivery: DeliveryLevel) => {
    * The start's ordereds' values, each at its place.
    */
   const startOrdereds = (key: StartedKey) =>
-    query(delivery).rule((r) => {
-      const { place, value, variable } = v(StartOrdered, "startValue");
+    g.query(delivery).rule((r) => {
+      const { place, value, variable } = g.v(StartOrdered, "startValue");
 
       return r
         .match(StartOrdered, { ...stagedOf(key), place, value, variable })
@@ -167,8 +166,8 @@ const startReadsOf = (delivery: DeliveryLevel) => {
    * The start's records' fields, each by its field.
    */
   const startRecords = (key: StartedKey) =>
-    query(delivery).rule((r) => {
-      const { field, value, variable } = v(StartRecord, "startValue");
+    g.query(delivery).rule((r) => {
+      const { field, value, variable } = g.v(StartRecord, "startValue");
 
       return r
         .match(StartRecord, { ...stagedOf(key), field, value, variable })
@@ -179,8 +178,8 @@ const startReadsOf = (delivery: DeliveryLevel) => {
    * What the session's template processing set of its singles, each by the rule that set it.
    */
   const setSingles = (key: StartedKey) =>
-    query(delivery).rule((r) => {
-      const { kind, value, variable } = v(ItemSessionValueSingle, "setValue");
+    g.query(delivery).rule((r) => {
+      const { kind, value, variable } = g.v(ItemSessionValueSingle, "setValue");
 
       return r
         .match(ItemSessionValueSingle, { ...stagedOf(key), kind, value, variable })
@@ -192,8 +191,8 @@ const startReadsOf = (delivery: DeliveryLevel) => {
    * count, by the rule that set it.
    */
   const setMultiples = (key: StartedKey) =>
-    query(delivery).rule((r) => {
-      const { count, kind, value, variable } = v(ItemSessionValueMultiple, "setValue");
+    g.query(delivery).rule((r) => {
+      const { count, kind, value, variable } = g.v(ItemSessionValueMultiple, "setValue");
 
       return r
         .match(ItemSessionValueMultiple, { ...stagedOf(key), count, kind, value, variable })
@@ -205,8 +204,8 @@ const startReadsOf = (delivery: DeliveryLevel) => {
    * rule that set it.
    */
   const setOrdereds = (key: StartedKey) =>
-    query(delivery).rule((r) => {
-      const { kind, place, value, variable } = v(ItemSessionValueOrdered, "setValue");
+    g.query(delivery).rule((r) => {
+      const { kind, place, value, variable } = g.v(ItemSessionValueOrdered, "setValue");
 
       return r
         .match(ItemSessionValueOrdered, { ...stagedOf(key), kind, place, value, variable })
@@ -218,8 +217,8 @@ const startReadsOf = (delivery: DeliveryLevel) => {
    * its values, a NULL one's among them, which has no value row.
    */
   const setVariables = (key: StartedKey) =>
-    query(delivery).rule((r) => {
-      const { kind, variable } = v(ItemSessionValue, "setHeader");
+    g.query(delivery).rule((r) => {
+      const { kind, variable } = g.v(ItemSessionValue, "setHeader");
 
       return r
         .match(ItemSessionValue, { ...stagedOf(key), kind, variable })
@@ -230,7 +229,8 @@ const startReadsOf = (delivery: DeliveryLevel) => {
    * What the session's template processing set: its headers and its value rows, by shape.
    */
   const setOf = (session: StartedKey) =>
-    query(delivery)
+    g
+      .query(delivery)
       .rule((r) => r.match(ItemSession, keyOf(session)).find(keyOf(session)))
       .attach("variables", setVariables, "array")
       .attach("single", setSingles, "array")
@@ -261,7 +261,8 @@ export const sessionStartOf = (delivery: DeliveryLevel) => {
   const reads = startReadsOf(delivery);
 
   return (session: StartedKey) =>
-    query(delivery)
+    g
+      .query(delivery)
       .rule((r) => r.match(ItemSession, keyOf(session)).find(keyOf(session)))
       .attach("single", reads.single, "array")
       .attach("multiple", reads.multiple, "array")

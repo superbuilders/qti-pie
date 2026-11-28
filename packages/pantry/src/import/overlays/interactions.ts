@@ -13,7 +13,7 @@
  * database proves every one of them (`interactionLaws`), so a row this builder gets wrong is
  * refused, never accepted.
  */
-import type { Addition } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import { Array as Arr, Option } from "effect";
 import { booleanOf } from "#pantry/grammar/domains.ts";
 import { ChoiceBound, interactionKinds } from "#pantry/grammar/install.ts";
@@ -77,27 +77,27 @@ import { itemKind } from "#pantry/vocab/terms/tests.ts";
  * of `#pantry/import/key-text.ts`), so the rows of two documents never meet at one key.
  */
 export interface InteractionRows {
-  readonly BindingName: ReadonlyMap<string, Addition<typeof BindingName>>;
-  readonly BoundVariable: ReadonlyMap<string, Addition<typeof BoundVariable>>;
-  readonly Choice: ReadonlyMap<string, Addition<typeof Choice>>;
-  readonly ChoiceInteraction: ReadonlyMap<string, Addition<typeof ChoiceInteraction>>;
-  readonly ContextRef: ReadonlyMap<string, Addition<typeof ContextRef>>;
-  readonly CountBound: ReadonlyMap<string, Addition<typeof CountBound>>;
-  readonly FeedbackRef: ReadonlyMap<string, Addition<typeof FeedbackRef>>;
-  readonly Hottext: ReadonlyMap<string, Addition<typeof Hottext>>;
-  readonly Interaction: ReadonlyMap<string, Addition<typeof Interaction>>;
-  readonly InteractionAttribute: ReadonlyMap<string, Addition<typeof InteractionAttribute>>;
-  readonly ItemMode: ReadonlyMap<string, Addition<typeof ItemMode>>;
-  readonly LeastCount: ReadonlyMap<string, Addition<typeof LeastCount>>;
-  readonly MostCount: ReadonlyMap<string, Addition<typeof MostCount>>;
-  readonly PciModuleForm: ReadonlyMap<string, Addition<typeof PciModuleForm>>;
-  readonly PrintedVariableRef: ReadonlyMap<string, Addition<typeof PrintedVariableRef>>;
-  readonly ReferringDocument: ReadonlyMap<string, Addition<typeof ReferringDocument>>;
-  readonly FragmentContextName: ReadonlyMap<string, Addition<typeof FragmentContextName>>;
-  readonly FragmentFeedbackName: ReadonlyMap<string, Addition<typeof FragmentFeedbackName>>;
-  readonly FragmentPrintedName: ReadonlyMap<string, Addition<typeof FragmentPrintedName>>;
-  readonly FragmentTemplateName: ReadonlyMap<string, Addition<typeof FragmentTemplateName>>;
-  readonly TemplateRef: ReadonlyMap<string, Addition<typeof TemplateRef>>;
+  readonly BindingName: ReadonlyMap<string, g.Addition<typeof BindingName>>;
+  readonly BoundVariable: ReadonlyMap<string, g.Addition<typeof BoundVariable>>;
+  readonly Choice: ReadonlyMap<string, g.Addition<typeof Choice>>;
+  readonly ChoiceInteraction: ReadonlyMap<string, g.Addition<typeof ChoiceInteraction>>;
+  readonly ContextRef: ReadonlyMap<string, g.Addition<typeof ContextRef>>;
+  readonly CountBound: ReadonlyMap<string, g.Addition<typeof CountBound>>;
+  readonly FeedbackRef: ReadonlyMap<string, g.Addition<typeof FeedbackRef>>;
+  readonly Hottext: ReadonlyMap<string, g.Addition<typeof Hottext>>;
+  readonly Interaction: ReadonlyMap<string, g.Addition<typeof Interaction>>;
+  readonly InteractionAttribute: ReadonlyMap<string, g.Addition<typeof InteractionAttribute>>;
+  readonly ItemMode: ReadonlyMap<string, g.Addition<typeof ItemMode>>;
+  readonly LeastCount: ReadonlyMap<string, g.Addition<typeof LeastCount>>;
+  readonly MostCount: ReadonlyMap<string, g.Addition<typeof MostCount>>;
+  readonly PciModuleForm: ReadonlyMap<string, g.Addition<typeof PciModuleForm>>;
+  readonly PrintedVariableRef: ReadonlyMap<string, g.Addition<typeof PrintedVariableRef>>;
+  readonly ReferringDocument: ReadonlyMap<string, g.Addition<typeof ReferringDocument>>;
+  readonly FragmentContextName: ReadonlyMap<string, g.Addition<typeof FragmentContextName>>;
+  readonly FragmentFeedbackName: ReadonlyMap<string, g.Addition<typeof FragmentFeedbackName>>;
+  readonly FragmentPrintedName: ReadonlyMap<string, g.Addition<typeof FragmentPrintedName>>;
+  readonly FragmentTemplateName: ReadonlyMap<string, g.Addition<typeof FragmentTemplateName>>;
+  readonly TemplateRef: ReadonlyMap<string, g.Addition<typeof TemplateRef>>;
 }
 
 /**
@@ -334,7 +334,7 @@ const interactionAttributesOf = (context: Context) =>
                 path: context.place.path,
                 rootKind: context.rootKind,
                 start,
-              } satisfies Addition<typeof InteractionAttribute>,
+              } satisfies g.Addition<typeof InteractionAttribute>,
             ] as const,
           ]
         : [];
@@ -353,7 +353,7 @@ const interactionsOf = (context: Context) =>
     context.rows.nodes
       .filter(({ kind }) => interactions.has(kind))
       .map((node) => {
-        const row = placeOf(context, node) satisfies Addition<typeof Interaction>;
+        const row = placeOf(context, node) satisfies g.Addition<typeof Interaction>;
 
         return [placeKeyOf(row), row] as const;
       }),
@@ -367,7 +367,7 @@ const interactionsOf = (context: Context) =>
  * @returns The rows, keyed by place and form.
  */
 const pciModuleFormsOf = (context: Context) => {
-  const forms = new Map<string, Addition<typeof PciModuleForm>>();
+  const forms = new Map<string, g.Addition<typeof PciModuleForm>>();
   const { package: pkg, path } = context.place;
   for (const node of context.rows.nodes) {
     if (node.kind === pciKind && Option.isSome(attributeOf(context, node.start, "module"))) {
@@ -411,7 +411,7 @@ const choicesOf = (context: Context) =>
             ...placeOf(context, node),
             identifier,
             kind: node.kind,
-          } satisfies Addition<typeof Choice>;
+          } satisfies g.Addition<typeof Choice>;
 
           return [placeKeyOf(row), row] as const;
         }),
@@ -429,7 +429,7 @@ const choicesOf = (context: Context) =>
  */
 const choiceInteractionsOf = (
   context: Context,
-  choices: ReadonlyMap<string, Addition<typeof Choice>>,
+  choices: ReadonlyMap<string, g.Addition<typeof Choice>>,
 ) =>
   new Map(
     [...choices].flatMap(([key, { package: pkg, path, start }]) => {
@@ -445,7 +445,7 @@ const choiceInteractionsOf = (
                 package: pkg,
                 path,
                 start,
-              } satisfies Addition<typeof ChoiceInteraction>,
+              } satisfies g.Addition<typeof ChoiceInteraction>,
             ] as const,
           ]
         : [];
@@ -464,7 +464,9 @@ const hottextsOf = (context: Context) =>
       .filter(({ kind }) => kind === hottextKind)
       .flatMap((node) =>
         Option.toArray(valueAt(context, node, "identifier")).map((identifier) => {
-          const row = { ...placeOf(context, node), identifier } satisfies Addition<typeof Hottext>;
+          const row = { ...placeOf(context, node), identifier } satisfies g.Addition<
+            typeof Hottext
+          >;
 
           return [placeKeyOf(row), row] as const;
         }),
@@ -506,8 +508,8 @@ const countOf = (context: Context, node: NodeRow<Composed>, name: CountName) => 
  *   keyed by (package, path, start, attribute).
  */
 const bindingsOf = (context: Context) => {
-  const names = new Map<string, Addition<typeof BindingName>>();
-  const bound = new Map<string, Addition<typeof BoundVariable>>();
+  const names = new Map<string, g.Addition<typeof BindingName>>();
+  const bound = new Map<string, g.Addition<typeof BoundVariable>>();
   const { package: pkg, path } = context.place;
   for (const node of context.rows.nodes.filter(({ kind }) => interactions.has(kind))) {
     const { start } = node;
@@ -595,9 +597,9 @@ const boundsOf = (context: Context) => {
         node,
       })),
   );
-  const bounds = new Map<string, Addition<typeof CountBound>>();
-  const leasts = new Map<string, Addition<typeof LeastCount>>();
-  const mosts = new Map<string, Addition<typeof MostCount>>();
+  const bounds = new Map<string, g.Addition<typeof CountBound>>();
+  const leasts = new Map<string, g.Addition<typeof LeastCount>>();
+  const mosts = new Map<string, g.Addition<typeof MostCount>>();
   for (const { key, max, min, node } of bounded) {
     const least = countOf(context, node, min);
     const most = countOf(context, node, max);
@@ -645,7 +647,7 @@ const referencesOf = (
   context: Context,
   read: ReturnType<typeof interactionAttributesOf>,
   reference: (typeof references)[keyof typeof references],
-): ReadonlyMap<string, Addition<typeof FeedbackRef>> =>
+): ReadonlyMap<string, g.Addition<typeof FeedbackRef>> =>
   new Map(
     referringRoots.some((root) => root === context.rootKind)
       ? [...read.values()]
@@ -691,7 +693,7 @@ const fragmentNamesOf = (
   context: Context,
   read: ReturnType<typeof interactionAttributesOf>,
   classes: readonly (typeof references)[keyof typeof references][],
-): ReadonlyMap<string, Addition<typeof FragmentFeedbackName>> =>
+): ReadonlyMap<string, g.Addition<typeof FragmentFeedbackName>> =>
   new Map(
     referringRoots.every((root) => root !== context.rootKind)
       ? [...read.values()].flatMap((row) =>
@@ -811,11 +813,11 @@ export const rowsOf = (view: DocumentView, ids: Place): InteractionRows => {
  * A package's fragment placements and their resolved references, one keyed set per relation.
  */
 export interface FragmentRows {
-  readonly FragmentContextRef: ReadonlyMap<string, Addition<typeof FragmentContextRef>>;
-  readonly FragmentFeedbackRef: ReadonlyMap<string, Addition<typeof FragmentFeedbackRef>>;
-  readonly FragmentPrintedRef: ReadonlyMap<string, Addition<typeof FragmentPrintedRef>>;
-  readonly FragmentScope: ReadonlyMap<string, Addition<typeof FragmentScope>>;
-  readonly FragmentTemplateRef: ReadonlyMap<string, Addition<typeof FragmentTemplateRef>>;
+  readonly FragmentContextRef: ReadonlyMap<string, g.Addition<typeof FragmentContextRef>>;
+  readonly FragmentFeedbackRef: ReadonlyMap<string, g.Addition<typeof FragmentFeedbackRef>>;
+  readonly FragmentPrintedRef: ReadonlyMap<string, g.Addition<typeof FragmentPrintedRef>>;
+  readonly FragmentScope: ReadonlyMap<string, g.Addition<typeof FragmentScope>>;
+  readonly FragmentTemplateRef: ReadonlyMap<string, g.Addition<typeof FragmentTemplateRef>>;
 }
 
 /**
@@ -867,9 +869,9 @@ const instancesOf = (root: InstanceRoot): readonly Placement[] => {
  * @returns The placed rows, each keyed by (package, assembly, instance, start, attribute).
  */
 const placedOf = (
-  names: readonly Addition<typeof FragmentFeedbackName>[],
+  names: readonly g.Addition<typeof FragmentFeedbackName>[],
   placement: Placement,
-): readonly (readonly [string, Addition<typeof FragmentFeedbackRef>])[] =>
+): readonly (readonly [string, g.Addition<typeof FragmentFeedbackRef>])[] =>
   names.map(
     (name) =>
       [
@@ -937,16 +939,16 @@ const resolvesUnder = (placement: Placement): boolean =>
  * @returns The rows.
  */
 export const fragmentRowsOf = (input: {
-  readonly contexts: Iterable<Addition<typeof FragmentContextName>>;
-  readonly feedbacks: Iterable<Addition<typeof FragmentFeedbackName>>;
+  readonly contexts: Iterable<g.Addition<typeof FragmentContextName>>;
+  readonly feedbacks: Iterable<g.Addition<typeof FragmentFeedbackName>>;
   readonly instances: Iterable<InstanceRoot>;
-  readonly prints: Iterable<Addition<typeof FragmentPrintedName>>;
-  readonly templates: Iterable<Addition<typeof FragmentTemplateName>>;
+  readonly prints: Iterable<g.Addition<typeof FragmentPrintedName>>;
+  readonly templates: Iterable<g.Addition<typeof FragmentTemplateName>>;
 }): FragmentRows => {
   const placements = [...input.instances].flatMap((root) =>
     instancesOf(root).filter(resolvesUnder),
   );
-  const placedRowsOf = (names: Iterable<Addition<typeof FragmentFeedbackName>>) =>
+  const placedRowsOf = (names: Iterable<g.Addition<typeof FragmentFeedbackName>>) =>
     new Map(
       joinOn(placements, placedDocumentKeyOf, names, documentKeyOf).flatMap(([placement, named]) =>
         placedOf(named, placement),
@@ -982,9 +984,9 @@ export const fragmentRowsOf = (input: {
  * assembly, keyed by (package, assembly, instance, start).
  */
 export interface PlacedBindingRows {
-  readonly PlacedBinding: ReadonlyMap<string, Addition<typeof PlacedBinding>>;
-  readonly PlacedChoice: ReadonlyMap<string, Addition<typeof PlacedChoice>>;
-  readonly PlacedHottext: ReadonlyMap<string, Addition<typeof PlacedHottext>>;
+  readonly PlacedBinding: ReadonlyMap<string, g.Addition<typeof PlacedBinding>>;
+  readonly PlacedChoice: ReadonlyMap<string, g.Addition<typeof PlacedChoice>>;
+  readonly PlacedHottext: ReadonlyMap<string, g.Addition<typeof PlacedHottext>>;
 }
 
 /**
@@ -1007,11 +1009,11 @@ export interface PlacedBindingRows {
  * @returns The rows.
  */
 export const placedBindingRowsOf = (input: {
-  readonly adaptive: Iterable<Addition<typeof ItemMode>>;
-  readonly choices: Iterable<Addition<typeof Choice>>;
-  readonly hottexts: Iterable<Addition<typeof Hottext>>;
+  readonly adaptive: Iterable<g.Addition<typeof ItemMode>>;
+  readonly choices: Iterable<g.Addition<typeof Choice>>;
+  readonly hottexts: Iterable<g.Addition<typeof Hottext>>;
   readonly instances: Iterable<InstanceRoot>;
-  readonly names: Iterable<Addition<typeof BindingName>>;
+  readonly names: Iterable<g.Addition<typeof BindingName>>;
 }): PlacedBindingRows => {
   const modes = new Map([...input.adaptive].map((row) => [documentKeyOf(row), row.adaptive]));
   const placements = [...input.instances].flatMap((root) => instancesOf(root));

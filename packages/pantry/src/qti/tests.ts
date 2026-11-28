@@ -52,29 +52,7 @@
  * this module reads resolve under `#pantry/qti/package.ts`'s stated limit `Href form`, never a law
  * of QTI.
  */
-import {
-  accumulated,
-  bits,
-  Bits,
-  check,
-  closed,
-  closedId,
-  contained,
-  counted,
-  drawn,
-  fin,
-  fold,
-  key,
-  law,
-  Monoid,
-  on,
-  pg,
-  relation,
-  select,
-  Text,
-  tree,
-} from "@bjornpagen/grizzle";
-import type { RowScalars } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import type { Kind } from "#pantry/grammar/compose.ts";
 import {
   AttributeName,
@@ -123,16 +101,16 @@ import { entryOf } from "#pantry/vocab/laws.ts";
  * - **accumulated:** `sites`, the count of its sites that place their target ({@link sitesFold}), the
  *   children each of its instances holds.
  */
-export const AssembledDocument = law(
+export const AssembledDocument = g.law(
   entryOf("Test overlay"),
-  relation(
+  g.relation(
     "AssembledDocument",
     {
-      instances: drawn(natural),
+      instances: g.drawn(natural),
       package: PackageName,
       path: EntryPath,
-      sites: accumulated(natural, 0n),
-      targets: drawn(natural),
+      sites: g.accumulated(natural, 0n),
+      targets: g.drawn(natural),
     },
     ["package", "path"],
   ),
@@ -152,9 +130,9 @@ export const AssembledDocument = law(
  * The import writes its rows where its form names something (`namedBy` of
  * `#pantry/import/names.ts`, which lists every such relation), a gate no form AL1 admits closes.
  */
-export const Named = law(
+export const Named = g.law(
   entryOf("Test overlay"),
-  relation(
+  g.relation(
     "Named",
     { identifier: QtiIdentifier, package: PackageName, path: EntryPath, start: natural },
     ["package", "path", "start"],
@@ -176,22 +154,22 @@ export const Named = law(
  * and the document that path names is its {@link SiteTarget}, a row of its own, since a path may
  * name none (spec reading 115).
  */
-export const Site = law(
+export const Site = g.law(
   entryOf("Test overlay"),
-  relation(
+  g.relation(
     "Site",
     {
-      ancestry: bits(Flag),
+      ancestry: g.bits(Flag),
       children: natural,
-      external: pg.boolean,
-      governor: closedId(Governor),
-      kind: closedId(NodeKind),
+      external: g.pg.boolean,
+      governor: g.closedId(Governor),
+      kind: g.closedId(NodeKind),
       nearest: natural,
-      nearestKind: closedId(NodeKind),
+      nearestKind: g.closedId(NodeKind),
       nearestPath: EntryPath,
       package: PackageName,
       parent: natural,
-      parentKind: closedId(NodeKind),
+      parentKind: g.closedId(NodeKind),
       path: EntryPath,
       start: natural,
     },
@@ -214,13 +192,13 @@ export const Site = law(
  *   before any deferred key: an href naming an absent file is refused under "File exists" alone,
  *   whatever its site is, and the site's document laws read only paths an entry holds.
  */
-export const SitePath = law(
+export const SitePath = g.law(
   entryOf("Test overlay"),
-  relation(
+  g.relation(
     "SitePath",
     {
-      entry: pg.boolean,
-      kind: closedId(NodeKind),
+      entry: g.pg.boolean,
+      kind: g.closedId(NodeKind),
       package: PackageName,
       path: EntryPath,
       start: natural,
@@ -249,26 +227,26 @@ export const SitePath = law(
  * - **its include's:** `splices`, whether it splices its target in place, and `places`, whether it
  *   places its target at all, its {@link Inclusion}'s.
  */
-export const SiteTarget = law(
+export const SiteTarget = g.law(
   entryOf("Test overlay"),
-  relation(
+  g.relation(
     "SiteTarget",
     {
-      ancestry: bits(Flag),
-      kind: closedId(NodeKind),
+      ancestry: g.bits(Flag),
+      kind: g.closedId(NodeKind),
       nearest: natural,
-      nearestKind: closedId(NodeKind),
+      nearestKind: g.closedId(NodeKind),
       package: PackageName,
-      parentKind: closedId(NodeKind),
+      parentKind: g.closedId(NodeKind),
       path: EntryPath,
-      places: pg.boolean,
-      splices: pg.boolean,
+      places: g.pg.boolean,
+      splices: g.pg.boolean,
       start: natural,
       target: EntryPath,
       targetNearest: natural,
-      targetNearestKind: closedId(NodeKind),
+      targetNearestKind: g.closedId(NodeKind),
       targetNearestPath: EntryPath,
-      targetRoot: closedId(NodeKind),
+      targetRoot: g.closedId(NodeKind),
     },
     ["package", "path", "start"],
   ),
@@ -285,17 +263,17 @@ export const SiteTarget = law(
  * root" refuses it, unless its root is the name of a kind the composition splits by context whose
  * split kind it may stand for (spec reading 116), admitted and `UnplacedInclude`'s `root`.
  */
-export const Inclusion = law(
+export const Inclusion = g.law(
   entryOf("Test overlay"),
-  relation(
+  g.relation(
     "Inclusion",
     {
       package: PackageName,
-      parentKind: closedId(NodeKind),
+      parentKind: g.closedId(NodeKind),
       path: EntryPath,
-      places: pg.boolean,
-      root: closedId(NodeKind),
-      splices: pg.boolean,
+      places: g.pg.boolean,
+      root: g.closedId(NodeKind),
+      splices: g.pg.boolean,
       start: natural,
     },
     ["package", "path", "start"],
@@ -321,28 +299,28 @@ export const Inclusion = law(
  *   `#pantry/qti/overlay-queries/expression.ts` and `reference.ts`), since an item's own placement
  *   types the template it locates beside its own document.
  */
-export const Instance = law(
+export const Instance = g.law(
   entryOf("Inclusion cycle"),
-  relation(
+  g.relation(
     "Instance",
     {
       assembly: EntryPath,
-      assemblyKind: closedId(NodeKind),
-      at: drawn(natural),
-      bindings: drawn(natural),
-      children: drawn(natural),
-      choices: drawn(natural),
+      assemblyKind: g.closedId(NodeKind),
+      at: g.drawn(natural),
+      bindings: g.drawn(natural),
+      children: g.drawn(natural),
+      choices: g.drawn(natural),
       document: EntryPath,
-      end: drawn(natural),
-      hottexts: drawn(natural),
-      idrefTargets: drawn(natural),
-      ids: drawn(natural),
+      end: g.drawn(natural),
+      hottexts: g.drawn(natural),
+      idrefTargets: g.drawn(natural),
+      ids: g.drawn(natural),
       package: PackageName,
-      parent: drawn(natural),
-      rootKind: closedId(NodeKind),
+      parent: g.drawn(natural),
+      rootKind: g.closedId(NodeKind),
       site: natural,
       siteDocument: EntryPath,
-      start: drawn(natural),
+      start: g.drawn(natural),
     },
     ["package", "assembly", "start"],
   ),
@@ -352,9 +330,9 @@ export const Instance = law(
  * An item's stimulus ref that writes an identifier, keyed by its element (information model §7.6):
  * its collapsed `identifier`. One that writes none has no row: AL3 refuses it alone (reading 147).
  */
-export const StimulusRef = law(
+export const StimulusRef = g.law(
   entryOf("Test overlay"),
-  relation(
+  g.relation(
     "StimulusRef",
     { identifier: QtiIdentifier, package: PackageName, path: EntryPath, start: natural },
     ["package", "path", "start"],
@@ -375,9 +353,9 @@ export const StimulusRef = law(
  * external one or one the importer cannot resolve: "Item ref target" refuses it through its href's
  * containment here.
  */
-export const ItemRefHref = law(
+export const ItemRefHref = g.law(
   entryOf("Item ref target"),
-  relation(
+  g.relation(
     "ItemRefHref",
     { package: PackageName, path: EntryPath, start: natural, target: EntryPath },
     ["package", "path", "start"],
@@ -390,9 +368,9 @@ export const ItemRefHref = law(
  * target of the item type (`ItemRefTarget`, `#pantry/qti/queries.ts`), and none for an LTI link's,
  * so an item resource whose file the package lacks has none, which "Item ref target" refuses.
  */
-export const ItemRefDocument = law(
+export const ItemRefDocument = g.law(
   entryOf("Test overlay"),
-  relation(
+  g.relation(
     "ItemRefDocument",
     { package: PackageName, path: EntryPath, start: natural, target: EntryPath },
     ["package", "path", "start"],
@@ -416,13 +394,13 @@ export const ItemRefDocument = law(
  * period (a grizzle ask of 2026-11-20), so a name whose only readings are two numbered ones is the
  * importer's to tell apart, a recorded under-refusal (spec reading 88).
  */
-export const NumberedReading = law(
+export const NumberedReading = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "NumberedReading",
     {
       assembly: EntryPath,
-      attribute: closedId(AttributeName),
+      attribute: g.closedId(AttributeName),
       number: QtiIdentifier,
       package: PackageName,
       path: EntryPath,
@@ -447,13 +425,13 @@ export const NumberedReading = law(
  * it cannot find one itself, since no text operation it has takes what follows a name's prefix in
  * a query (the grizzle ask of 2026-11-20).
  */
-export const LinkReading = law(
+export const LinkReading = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "LinkReading",
     {
       assembly: EntryPath,
-      attribute: closedId(AttributeName),
+      attribute: g.closedId(AttributeName),
       package: PackageName,
       path: EntryPath,
       scope: natural,
@@ -477,7 +455,7 @@ export const LinkReading = law(
  * under another nearest interaction than the one the fragment's rows were judged under (reading
  * 117). `UnplacedInclude` (`#pantry/qti/overlay-queries/tests.ts`) names each such include.
  */
-export const UnplacedCause = closed.ordered("UnplacedCause", [
+export const UnplacedCause = g.closed.ordered("UnplacedCause", [
   "external",
   "fallback",
   "root",
@@ -491,16 +469,16 @@ export const UnplacedCause = closed.ordered("UnplacedCause", [
  * they are not permitted to return"; in nonlinear mode the candidate may attempt them in any
  * order).
  */
-export const NavigationMode = closed.unordered("NavigationMode", ["linear", "nonlinear"]);
+export const NavigationMode = g.closed.unordered("NavigationMode", ["linear", "nonlinear"]);
 
 /**
  * `NavigationModeLexical`: code → lexical, each {@link NavigationMode}'s lexical form (C17), which a
  * `navigation-mode`'s `value` spells as written (`whiteSpace` preserve), as `TestPart` reads it
  * (`#pantry/qti/overlay-queries/tests.ts`).
  */
-export const NavigationModeLexical = closed.relation(
+export const NavigationModeLexical = g.closed.relation(
   "NavigationModeLexical",
-  { code: closedId(NavigationMode), lexical: anyText },
+  { code: g.closedId(NavigationMode), lexical: anyText },
   ["code"],
   NavigationMode.handles.map((code) => ({ code, lexical: code })),
 );
@@ -512,15 +490,15 @@ export const NavigationModeLexical = closed.relation(
  * simultaneous mode the candidate's responses are all submitted together at the end of the
  * testPart").
  */
-export const SubmissionMode = closed.unordered("SubmissionMode", ["individual", "simultaneous"]);
+export const SubmissionMode = g.closed.unordered("SubmissionMode", ["individual", "simultaneous"]);
 
 /**
  * `SubmissionModeLexical`: code → lexical, each {@link SubmissionMode}'s lexical form (C17), which a
  * `submission-mode`'s `value` spells as written (`whiteSpace` preserve), as `TestPart` reads it.
  */
-export const SubmissionModeLexical = closed.relation(
+export const SubmissionModeLexical = g.closed.relation(
   "SubmissionModeLexical",
-  { code: closedId(SubmissionMode), lexical: anyText },
+  { code: g.closedId(SubmissionMode), lexical: anyText },
   ["code"],
   SubmissionMode.handles.map((code) => ({ code, lexical: code })),
 );
@@ -553,13 +531,16 @@ export const testRelations = [
  * names none places nothing, and "Include target" alone refuses it (reading 115), unless it is an
  * include that holds an `xi:fallback`.
  */
-const siteFamily = counted(on(SiteTarget, "package", "path"), fin(AssembledDocument, "targets"));
+const siteFamily = g.counted(
+  g.on(SiteTarget, "package", "path"),
+  g.fin(AssembledDocument, "targets"),
+);
 
 /**
  * The sites that place their target (`SiteTarget.places`): each include that may stand for its
  * target's root (`IncludeRoot`, reading 114), whatever its parent.
  */
-const placingSites = select(SiteTarget, (s) => s.eq(s.places, true));
+const placingSites = g.select(SiteTarget, (s) => s.eq(s.places, true));
 
 /**
  * Each document's sites that place their target, counted into `AssembledDocument.sites`: the
@@ -569,17 +550,20 @@ const placingSites = select(SiteTarget, (s) => s.eq(s.places, true));
  * split by context (reading 116), admitted and `UnplacedInclude`'s `root`. A family's member is a
  * whole relation, which no selection narrows, so the count is a fold over {@link siteFamily}.
  */
-const sitesFold = fold(
+const sitesFold = g.fold(
   siteFamily,
-  Monoid.count,
-  on(placingSites, "package", "path"),
-  on(AssembledDocument, "package", "path", "sites"),
+  g.Monoid.count,
+  g.on(placingSites, "package", "path"),
+  g.on(AssembledDocument, "package", "path", "sites"),
 );
 
 /**
  * The sites that name each document, counted by `Document.targetedBy` (spec reading 117).
  */
-const siteTargetFamily = counted(on(SiteTarget, "package", "target"), fin(Document, "targetedBy"));
+const siteTargetFamily = g.counted(
+  g.on(SiteTarget, "package", "target"),
+  g.fin(Document, "targetedBy"),
+);
 
 /**
  * A document's context: the union of the ancestries of the sites that name it, `Document.context`,
@@ -587,52 +571,52 @@ const siteTargetFamily = counted(on(SiteTarget, "package", "target"), fin(Docume
  * an included fragment's content under every placement at once: a ban is a disjointness, and a
  * flag no placement holds is banned under none (spec reading 117).
  */
-const contextFold = fold(
+const contextFold = g.fold(
   siteTargetFamily,
-  Monoid.or,
-  on(SiteTarget, "package", "target", "ancestry"),
-  on(Document, "package", "path", "context"),
+  g.Monoid.or,
+  g.on(SiteTarget, "package", "target", "ancestry"),
+  g.on(Document, "package", "path", "context"),
 );
 
 /**
  * The placements of every assembly, each `(package, assembly)` one tree, its root its own
  * document's instance, each row keyed by its pre-order `start` and its `parent` its parent's.
  */
-const instanceTree = tree(on(Instance, "parent", "at"), fin(Instance, "children"), {
+const instanceTree = g.tree(g.on(Instance, "parent", "at"), g.fin(Instance, "children"), {
   root: ["package", "assembly"],
 });
 
 /**
  * Each assembled document's placements in every assembly, counted by `AssembledDocument.instances`.
  */
-const documentInstanceFamily = counted(
-  on(Instance, "package", "document"),
-  fin(AssembledDocument, "instances"),
+const documentInstanceFamily = g.counted(
+  g.on(Instance, "package", "document"),
+  g.fin(AssembledDocument, "instances"),
 );
 
 /**
  * The documents in an assembly: each has its `AssembledDocument` row, and its IDREFs resolve per
  * instance (spec reading 117).
  */
-const assembledDocuments = select(Document, (d) => d.eq(d.assembled, true));
+const assembledDocuments = g.select(Document, (d) => d.eq(d.assembled, true));
 
 /**
  * The instances of an item's assembly, each of which places its document's bindings (Q5.09's
  * `PlacedBinding`, spec reading 117).
  */
-export const itemInstances = select(Instance, (i) => i.eq(i.assemblyKind, itemKind));
+export const itemInstances = g.select(Instance, (i) => i.eq(i.assemblyKind, itemKind));
 
 /**
  * The hrefs whose path an entry holds.
  */
-const entryPaths = select(SitePath, (s) => s.eq(s.entry, true));
+const entryPaths = g.select(SitePath, (s) => s.eq(s.entry, true));
 
 /**
  * The includes whose href stays in the package, each with an href that names a path of the package
  * (spec reading 115). An include whose href resolves outside it is stored as written and never
  * fetched, so it names none.
  */
-const includeSites = select(Site, (s) =>
+const includeSites = g.select(Site, (s) =>
   s.and([s.eq(s.kind, includeKind), s.eq(s.external, false)]),
 );
 
@@ -641,14 +625,14 @@ const includeSites = select(Site, (s) =>
  * package: a section ref whose href resolves outside it is stored as written and never fetched
  * (spec reading 115), and no section of the package stands for it.
  */
-const sectionRefSites = select(Site, (s) =>
+const sectionRefSites = g.select(Site, (s) =>
   s.and([s.eq(s.kind, sectionRefKind), s.eq(s.external, false)]),
 );
 
 /**
  * The section refs' hrefs whose path an entry holds, each naming a document of the package.
  */
-const sectionRefPaths = select(SitePath, (s) =>
+const sectionRefPaths = g.select(SitePath, (s) =>
   s.and([s.eq(s.kind, sectionRefKind), s.eq(s.entry, true)]),
 );
 
@@ -661,32 +645,32 @@ const sectionRefPaths = select(SitePath, (s) =>
  * an example only, so it is stored as written and never fetched, as a stimulus ref's external href
  * is (reading 35), and no law reads its item (SV-LAW-02).
  */
-const internalItemRefHrefs = select(Reference, (r) =>
+const internalItemRefHrefs = g.select(Reference, (r) =>
   r.and([r.eq(r.name, "href"), r.eq(r.kind, itemRefKind), r.ne(r.scope, "external")]),
 );
 
 /**
  * The includes' targets, each its include's {@link Inclusion}.
  */
-const includeTargets = select(SiteTarget, (s) => s.eq(s.kind, includeKind));
+const includeTargets = g.select(SiteTarget, (s) => s.eq(s.kind, includeKind));
 
 /**
  * The sites marked external, each proven by its href's {@link externalHrefs} row.
  */
-const externalSites = select(Site, (s) => s.eq(s.external, true));
+const externalSites = g.select(Site, (s) => s.eq(s.external, true));
 
 /**
  * The `href` references that resolve outside the package, one per element, a constant selection
  * keyed by its element: the side a site's external mark is proven by (readings 35 and 102).
  */
-const externalHrefs = select(Reference, (r) =>
+const externalHrefs = g.select(Reference, (r) =>
   r.and([r.eq(r.name, "href"), r.eq(r.scope, "external")]),
 );
 
 /**
  * An `Inclusion` row as a row check reads it.
  */
-type InclusionRow = RowScalars<typeof Inclusion>;
+type InclusionRow = g.RowScalars<typeof Inclusion>;
 
 /**
  * State that an include may stand for its target's root (spec reading 114): the root is among the
@@ -700,7 +684,10 @@ const standsFor = (i: InclusionRow) =>
   i.and([
     IncludeSetOf.has(i.parentKind),
     i.eq(
-      Bits.subset(Bits.singleton(i.root), IncludeMember.row(IncludeSetOf.at("set", i.parentKind))),
+      g.Bits.subset(
+        g.Bits.singleton(i.root),
+        IncludeMember.row(IncludeSetOf.at("set", i.parentKind)),
+      ),
       true,
     ),
   ]);
@@ -723,8 +710,8 @@ const standsSplit = (i: InclusionRow) =>
     SplitRoot.has(i.root),
     IncludeSetOf.has(i.parentKind),
     i.eq(
-      Bits.subset(
-        Bits.singleton(SplitRoot.at("split", i.root)),
+      g.Bits.subset(
+        g.Bits.singleton(SplitRoot.at("split", i.root)),
         IncludeMember.row(IncludeSetOf.at("set", i.parentKind)),
       ),
       true,
@@ -738,25 +725,25 @@ const standsSplit = (i: InclusionRow) =>
  * @param kind - The kind.
  * @returns The selection.
  */
-const nodesOf = (kind: Kind) => select(Node, (n) => n.eq(n.kind, kind));
+const nodesOf = (kind: Kind) => g.select(Node, (n) => n.eq(n.kind, kind));
 
 /**
  * The tree's members, every instance but each assembly's root.
  */
-const instanceMembers = select(Instance, (i) => i.gt(i.start, 0n));
+const instanceMembers = g.select(Instance, (i) => i.gt(i.start, 0n));
 
 /**
  * The roots of the assemblies, one per document that heads one (the query `HeadDocument`,
  * `#pantry/qti/queries.ts`, whose rules hold the two to each other).
  */
-export const instanceRoots = select(Instance, (i) => i.eq(i.start, 0n));
+export const instanceRoots = g.select(Instance, (i) => i.eq(i.start, 0n));
 
 /**
  * The documents whose root is an item, the documents an item ref's item may be: the documents whose
  * `rootKind`, a field beyond the target's terms, is fixed to an item, so `Document`'s key
  * `(package, path)` holds it (grizzle's fixed target, at `3cc8fbd`) and it needs no key of its own.
  */
-const itemDocuments = select(Document, (d) => d.eq(d.rootKind, itemKind));
+const itemDocuments = g.select(Document, (d) => d.eq(d.rootKind, itemKind));
 
 /**
  * Every statement over banks and assemblies, each `check` named by its law:
@@ -822,7 +809,7 @@ export const testLawsByName = {
   "E1 derived": declared("E1 derived", [
     siteTargetFamily,
     contextFold,
-    check("E1_derived", Inclusion, (i) =>
+    g.check("E1_derived", Inclusion, (i) =>
       i.and([
         i.or([
           i.and([i.eq(i.splices, true), i.in(i.parentKind, splicingParents), standsFor(i)]),
@@ -837,13 +824,13 @@ export const testLawsByName = {
         ]),
       ]),
     ),
-    check("E1_derived", Site, (s) =>
+    g.check("E1_derived", Site, (s) =>
       s.or([
         s.and([s.eq(s.kind, includeKind), s.in(s.parentKind, includeParentKinds)]),
         s.eq(s.kind, sectionRefKind),
       ]),
     ),
-    check("E1_derived", SiteTarget, (s) =>
+    g.check("E1_derived", SiteTarget, (s) =>
       s.or([
         s.ne(s.kind, sectionRefKind),
         s.and([
@@ -855,17 +842,20 @@ export const testLawsByName = {
         ]),
       ]),
     ),
-    contained(on(AssembledDocument, "package", "path"), on(assembledDocuments, "package", "path")),
-    contained(
-      on(Instance, "package", "document", "ids", "idrefTargets", "choices", "hottexts"),
-      on(Document, "package", "path", "ids", "idrefTargets", "choices", "hottexts"),
+    g.contained(
+      g.on(AssembledDocument, "package", "path"),
+      g.on(assembledDocuments, "package", "path"),
     ),
-    contained(
-      on(itemInstances, "package", "document", "bindings"),
-      on(Document, "package", "path", "bindings"),
+    g.contained(
+      g.on(Instance, "package", "document", "ids", "idrefTargets", "choices", "hottexts"),
+      g.on(Document, "package", "path", "ids", "idrefTargets", "choices", "hottexts"),
     ),
-    check("E1_derived", LinkReading, (l) => Text.matches(l.variable, namePattern)),
-    check("E1_derived", Instance, (i) =>
+    g.contained(
+      g.on(itemInstances, "package", "document", "bindings"),
+      g.on(Document, "package", "path", "bindings"),
+    ),
+    g.check("E1_derived", LinkReading, (l) => g.Text.matches(l.variable, namePattern)),
+    g.check("E1_derived", Instance, (i) =>
       i.and([
         i.or([i.eq(i.assemblyKind, itemKind), i.eq(i.bindings, 0n)]),
         i.or([
@@ -882,19 +872,19 @@ export const testLawsByName = {
     ),
   ]),
   "File exists": declared("File exists", [
-    check("File_exists", SitePath, (s) => s.eq(s.entry, true)),
-    contained(on(entryPaths, "package", "target"), on(Entry, "package", "path")),
+    g.check("File_exists", SitePath, (s) => s.eq(s.entry, true)),
+    g.contained(g.on(entryPaths, "package", "target"), g.on(Entry, "package", "path")),
   ]),
   "Include root": declared("Include root", [
-    check("Include_root", Inclusion, (i) => i.or([standsFor(i), standsSplit(i)])),
+    g.check("Include_root", Inclusion, (i) => i.or([standsFor(i), standsSplit(i)])),
   ]),
   "Include target": declared("Include target", [
-    contained(
-      on(includeSites, "package", "path", "start", "kind"),
-      on(SitePath, "package", "path", "start", "kind"),
+    g.contained(
+      g.on(includeSites, "package", "path", "start", "kind"),
+      g.on(SitePath, "package", "path", "start", "kind"),
     ),
-    contained(
-      on(
+    g.contained(
+      g.on(
         SiteTarget,
         "package",
         "target",
@@ -903,7 +893,7 @@ export const testLawsByName = {
         "targetNearest",
         "targetNearestKind",
       ),
-      on(
+      g.on(
         Document,
         "package",
         "path",
@@ -916,74 +906,74 @@ export const testLawsByName = {
   ]),
   "Inclusion cycle": declared("Inclusion cycle", [
     instanceTree,
-    contained(
-      on(instanceMembers, "package", "assembly", "parent", "assemblyKind", "siteDocument"),
-      on(Instance, "package", "assembly", "start", "assemblyKind", "document"),
+    g.contained(
+      g.on(instanceMembers, "package", "assembly", "parent", "assemblyKind", "siteDocument"),
+      g.on(Instance, "package", "assembly", "start", "assemblyKind", "document"),
     ),
-    contained(
-      on(instanceMembers, "package", "siteDocument", "site", "document"),
-      on(placingSites, "package", "path", "start", "target"),
+    g.contained(
+      g.on(instanceMembers, "package", "siteDocument", "site", "document"),
+      g.on(placingSites, "package", "path", "start", "target"),
     ),
-    key(on(instanceMembers, "package", "assembly", "parent", "site")),
-    contained(
-      on(Instance, "package", "document", "children"),
-      on(AssembledDocument, "package", "path", "sites"),
+    g.key(g.on(instanceMembers, "package", "assembly", "parent", "site")),
+    g.contained(
+      g.on(Instance, "package", "document", "children"),
+      g.on(AssembledDocument, "package", "path", "sites"),
     ),
-    contained(
-      on(Instance, "package", "document", "rootKind"),
-      on(Document, "package", "path", "rootKind"),
+    g.contained(
+      g.on(Instance, "package", "document", "rootKind"),
+      g.on(Document, "package", "path", "rootKind"),
     ),
-    key(on(instanceRoots, "package", "document")),
+    g.key(g.on(instanceRoots, "package", "document")),
     documentInstanceFamily,
   ]),
   "Item ref target": declared("Item ref target", [
-    contained(
-      on(ItemRefHref, "package", "path", "start"),
-      on(nodesOf(itemRefKind), "package", "path", "start"),
+    g.contained(
+      g.on(ItemRefHref, "package", "path", "start"),
+      g.on(nodesOf(itemRefKind), "package", "path", "start"),
     ),
-    contained(
-      on(internalItemRefHrefs, "package", "path", "start"),
-      on(ItemRefHref, "package", "path", "start"),
+    g.contained(
+      g.on(internalItemRefHrefs, "package", "path", "start"),
+      g.on(ItemRefHref, "package", "path", "start"),
     ),
-    contained(
-      on(ItemRefHref, "package", "path", "start", "target"),
-      on(hrefPaths, "package", "path", "start", "target"),
+    g.contained(
+      g.on(ItemRefHref, "package", "path", "start", "target"),
+      g.on(hrefPaths, "package", "path", "start", "target"),
     ),
-    contained(on(ItemRefDocument, "package", "target"), on(itemDocuments, "package", "path")),
+    g.contained(g.on(ItemRefDocument, "package", "target"), g.on(itemDocuments, "package", "path")),
   ]),
   "Section ref target": declared("Section ref target", [
-    contained(
-      on(sectionRefSites, "package", "path", "start", "kind"),
-      on(SitePath, "package", "path", "start", "kind"),
+    g.contained(
+      g.on(sectionRefSites, "package", "path", "start", "kind"),
+      g.on(SitePath, "package", "path", "start", "kind"),
     ),
-    contained(
-      on(sectionRefPaths, "package", "path", "start"),
-      on(SiteTarget, "package", "path", "start"),
+    g.contained(
+      g.on(sectionRefPaths, "package", "path", "start"),
+      g.on(SiteTarget, "package", "path", "start"),
     ),
-    check("Section_ref_target", SiteTarget, (s) =>
+    g.check("Section_ref_target", SiteTarget, (s) =>
       s.or([s.ne(s.kind, sectionRefKind), s.eq(s.targetRoot, sectionKind)]),
     ),
   ]),
   "Stimulus ref key": declared("Stimulus ref key", [
-    key(on(StimulusRef, "package", "path", "identifier")),
+    g.key(g.on(StimulusRef, "package", "path", "identifier")),
   ]),
   "Structure identifier": declared("Structure identifier", [
-    key(on(Named, "package", "path", "identifier")),
+    g.key(g.on(Named, "package", "path", "identifier")),
   ]),
   "Test overlay": declared("Test overlay", [
-    contained(
-      on(
-        select(Document, (d) => d.in(d.rootKind, assembledRoots)),
+    g.contained(
+      g.on(
+        g.select(Document, (d) => d.in(d.rootKind, assembledRoots)),
         "package",
         "path",
       ),
-      on(AssembledDocument, "package", "path"),
+      g.on(AssembledDocument, "package", "path"),
     ),
     siteFamily,
     sitesFold,
-    contained(on(Named, "package", "path"), on(AssembledDocument, "package", "path")),
-    contained(
-      on(
+    g.contained(g.on(Named, "package", "path"), g.on(AssembledDocument, "package", "path")),
+    g.contained(
+      g.on(
         Site,
         "package",
         "path",
@@ -999,24 +989,24 @@ export const testLawsByName = {
       ),
       nodeContext,
     ),
-    contained(
-      on(Site, "package", "path", "start", "parent"),
-      on(Node, "package", "path", "start", "parent"),
+    g.contained(
+      g.on(Site, "package", "path", "start", "parent"),
+      g.on(Node, "package", "path", "start", "parent"),
     ),
-    contained(
-      on(SitePath, "package", "path", "start", "kind"),
-      on(Site, "package", "path", "start", "kind"),
+    g.contained(
+      g.on(SitePath, "package", "path", "start", "kind"),
+      g.on(Site, "package", "path", "start", "kind"),
     ),
-    contained(
-      on(SitePath, "package", "path", "start", "target"),
-      on(hrefPaths, "package", "path", "start", "target"),
+    g.contained(
+      g.on(SitePath, "package", "path", "start", "target"),
+      g.on(hrefPaths, "package", "path", "start", "target"),
     ),
-    contained(
-      on(externalSites, "package", "path", "start"),
-      on(externalHrefs, "package", "path", "start"),
+    g.contained(
+      g.on(externalSites, "package", "path", "start"),
+      g.on(externalHrefs, "package", "path", "start"),
     ),
-    contained(
-      on(
+    g.contained(
+      g.on(
         SiteTarget,
         "package",
         "path",
@@ -1027,7 +1017,7 @@ export const testLawsByName = {
         "nearestKind",
         "parentKind",
       ),
-      on(
+      g.on(
         Site,
         "package",
         "path",
@@ -1039,36 +1029,39 @@ export const testLawsByName = {
         "parentKind",
       ),
     ),
-    contained(
-      on(SiteTarget, "package", "path", "start", "target"),
-      on(SitePath, "package", "path", "start", "target"),
+    g.contained(
+      g.on(SiteTarget, "package", "path", "start", "target"),
+      g.on(SitePath, "package", "path", "start", "target"),
     ),
-    contained(
-      on(Inclusion, "package", "path", "start", "parentKind", "places", "root", "splices"),
-      on(SiteTarget, "package", "path", "start", "parentKind", "places", "targetRoot", "splices"),
+    g.contained(
+      g.on(Inclusion, "package", "path", "start", "parentKind", "places", "root", "splices"),
+      g.on(SiteTarget, "package", "path", "start", "parentKind", "places", "targetRoot", "splices"),
     ),
-    contained(
-      on(includeTargets, "package", "path", "start"),
-      on(Inclusion, "package", "path", "start"),
+    g.contained(
+      g.on(includeTargets, "package", "path", "start"),
+      g.on(Inclusion, "package", "path", "start"),
     ),
-    contained(
-      on(nodesOf(sectionRefKind), "package", "path", "start"),
-      on(Site, "package", "path", "start"),
+    g.contained(
+      g.on(nodesOf(sectionRefKind), "package", "path", "start"),
+      g.on(Site, "package", "path", "start"),
     ),
-    contained(
-      on(StimulusRef, "package", "path", "start"),
-      on(nodesOf(stimulusRefKind), "package", "path", "start"),
+    g.contained(
+      g.on(StimulusRef, "package", "path", "start"),
+      g.on(nodesOf(stimulusRefKind), "package", "path", "start"),
     ),
-    contained(
-      on(attributesOf("identifier", [stimulusRefKind]), "package", "path", "start"),
-      on(StimulusRef, "package", "path", "start"),
+    g.contained(
+      g.on(attributesOf("identifier", [stimulusRefKind]), "package", "path", "start"),
+      g.on(StimulusRef, "package", "path", "start"),
     ),
-    contained(on(assembledDocuments, "package", "path"), on(AssembledDocument, "package", "path")),
+    g.contained(
+      g.on(assembledDocuments, "package", "path"),
+      g.on(AssembledDocument, "package", "path"),
+    ),
   ]),
   "Variable mapping target": declared("Variable mapping target", [
-    key(
-      on(
-        select(Attribute, (a) => namedOn(a, "target-identifier", [mappingKind])),
+    g.key(
+      g.on(
+        g.select(Attribute, (a) => namedOn(a, "target-identifier", [mappingKind])),
         "package",
         "path",
         "parent",
@@ -1077,9 +1070,9 @@ export const testLawsByName = {
     ),
   ]),
   "Weight key": declared("Weight key", [
-    key(
-      on(
-        select(Attribute, (a) => namedOn(a, "identifier", [weightKind])),
+    g.key(
+      g.on(
+        g.select(Attribute, (a) => namedOn(a, "identifier", [weightKind])),
         "package",
         "path",
         "parent",

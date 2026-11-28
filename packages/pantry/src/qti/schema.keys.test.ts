@@ -15,8 +15,8 @@
  * the last ones they owed, the expression lookups' with the lookups themselves (R7), so any held
  * key fails, named with what holds it.
  */
-import { lawsOf } from "@bjornpagen/grizzle/compile";
-import type { Law, LawSide } from "@bjornpagen/grizzle";
+import * as gCompile from "@bjornpagen/grizzle/compile";
+import type * as g from "@bjornpagen/grizzle";
 import { assert, describe, it } from "@effect/vitest";
 import { Array as Arr, Equal } from "effect";
 import { Qti } from "#pantry/qti/schema.ts";
@@ -24,14 +24,14 @@ import { Qti } from "#pantry/qti/schema.ts";
 /**
  * A term of a side, as a key's terms are compared: its kind and its field.
  */
-type Term = LawSide["terms"][number];
+type Term = g.LawSide["terms"][number];
 
 /**
  * A key as implication reads it: its relation, its selection's conjuncts, each in the canonical
  * form `lawsOf` gives it, its terms, and the fields its selection fixes.
  */
 interface Key {
-  readonly conjuncts: LawSide["selection"]["conjuncts"];
+  readonly conjuncts: g.LawSide["selection"]["conjuncts"];
   readonly fixed: ReadonlySet<string>;
   readonly relation: string;
   readonly terms: readonly Term[];
@@ -46,7 +46,7 @@ interface Key {
  * @param side - The side.
  * @returns The fields.
  */
-const fixedOf = (side: LawSide): ReadonlySet<string> => {
+const fixedOf = (side: g.LawSide): ReadonlySet<string> => {
   const fields = new Set(side.terms.flatMap((t) => (t.kind === "field" ? [t.field] : [])));
 
   const fixed = side.selection.conjuncts.flatMap((c) => {
@@ -78,7 +78,7 @@ const fixedOf = (side: LawSide): ReadonlySet<string> => {
  * @param law - A law of `lawsOf(Qti)`.
  * @returns The key, or none for any other law.
  */
-const keyOf = (law: Law): readonly Key[] => {
+const keyOf = (law: g.Law): readonly Key[] => {
   if (law.kind === "primaryKey") {
     const terms = law.fields.map((field): Term => ({ field, kind: "field" }));
 
@@ -130,7 +130,9 @@ describe("qti/schema.ts, its keys", () => {
   it("states no key that another key of its relation holds", () => {
     // Oracle: implication by selection and terms, the sufficient condition grizzle keys a target
     // by. Bound: every primary key and key statement of `lawsOf(Qti)`.
-    const keys = lawsOf(Qti).flatMap(({ law }) => keyOf(law).map((key) => [law, key] as const));
+    const keys = gCompile
+      .lawsOf(Qti)
+      .flatMap(({ law }) => keyOf(law).map((key) => [law, key] as const));
     const held = keys.flatMap(([law, key]) => {
       if (law.kind !== "key") {
         return [];

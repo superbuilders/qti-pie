@@ -2,7 +2,7 @@
  * The ledger's keys and texts its writers brand their values with, which load no schema: a
  * learner's id, a sitting's key, a scorer's id and any text.
  */
-import { contract, mintOf, Num, pg, str } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { named } from "#ledger/laws.ts";
 
 /**
@@ -23,14 +23,14 @@ const learnerIdBytes = 69;
  * reads the empty string as NULL (information model, isNull), a file's name, since an empty name
  * names no file (plate's `parseLexical`), a learner's id and a scorer's id.
  */
-export const someText = named("Nonempty text", str.regex("^.+$", "su"));
+export const someText = named("Nonempty text", g.str.regex("^.+$", "su"));
 
 /**
  * A learner's id: an opaque text of one byte or more the application assigns, which QTI names
  * nowhere (a candidate is the delivery system's own), of at most {@link learnerIdBytes} UTF-8 bytes.
  * An application's own level states what it is (edullm's Identity level: a Clerk user).
  */
-export const LearnerId = named("Learner id", str.bytes(learnerIdBytes, someText));
+export const LearnerId = named("Learner id", g.str.bytes(learnerIdBytes, someText));
 
 /**
  * A sitting's key: the opaque key the application assigns the sitting it serves a learner in (its
@@ -44,15 +44,15 @@ export const sittingKeyKey = Symbol("SittingKey");
 
 export const SittingKey = named(
   "Sitting key",
-  contract<typeof sittingKeyKey>()("SittingKey", pg.bigint, (k) =>
-    Num.within(k, 0n, 2n ** 63n - 1n),
+  g.contract<typeof sittingKeyKey>()("SittingKey", g.pg.bigint, (k) =>
+    g.Num.within(k, 0n, 2n ** 63n - 1n),
   ),
 );
 
 /**
  * A sitting's key as an application states it: edullm's decision's instant, any nonnegative bigint.
  */
-export const toSittingKey = mintOf(sittingKeyKey);
+export const toSittingKey = g.mintOf(sittingKeyKey);
 
 /**
  * The most UTF-8 bytes of a scorer's id: the widest id an installation names a person who scores
@@ -74,10 +74,10 @@ const scorerIdBytes = 69;
  * rule over its Clerk users). A scorer is no learner: {@link LearnerId} is another fact, whatever
  * text the two admit.
  */
-export const ScorerId = named("Scorer id", str.bytes(scorerIdBytes, someText));
+export const ScorerId = named("Scorer id", g.str.bytes(scorerIdBytes, someText));
 
 /**
  * Any text: a value of a text base type (`identifier`, `uri`, a pair's sides, a file's type), or an
  * email, which no law reads. Its pattern admits everything, so grizzle installs it as plain text.
  */
-export const anyText = str.regex("^.*$", "su");
+export const anyText = g.str.regex("^.*$", "su");

@@ -3,7 +3,7 @@
  * read imported, as the command line's `import` runs them (`#pantry/cli/import.ts`).
  */
 import { Effect } from "effect";
-import { Db } from "@bjornpagen/grizzle/runtime";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { AuthorLogin } from "#pantry/db/served.ts";
 import { importPackage } from "#pantry/import/package.ts";
 import { readPackage } from "#pantry/import/read.ts";
@@ -21,7 +21,7 @@ import { nameOf } from "#pantry/test/package-name.ts";
  */
 export const importDir = (dir: string, name: string = nameOf(dir)) =>
   Effect.gen(function* importDirectory() {
-    const db = yield* Db.open((yield* AuthorLogin).roles.author, {});
+    const db = yield* gRuntime.Db.open((yield* AuthorLogin).roles.author, {});
 
     return yield* importPackage(db.workload, yield* readPackage(dir, name));
   });

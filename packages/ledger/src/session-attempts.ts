@@ -20,7 +20,7 @@
  *   of max-attempts is ignored as the number of attempts is limited by the value of the
  *   completion-status built-in outcome variable" (Table 7.19.1).
  */
-import { derived, query, v } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { booleanFalse } from "@qti-pie/pantry/grammar/domains.ts";
 import type { LedgerLevel } from "#ledger/delivery.ts";
 import { QtiValue } from "#ledger/scalars.ts";
@@ -39,9 +39,9 @@ import { QtiValue } from "#ledger/scalars.ts";
 export const uncountingResponsesOf = (ledger: LedgerLevel) => {
   const { Attribute, BoundVariable, Node } = ledger.relations;
 
-  return query(ledger).rule((r) => {
-    const { package: pkg, path, start, identifier } = v(BoundVariable, "endAttempt");
-    const { value: countAttempt } = v(Attribute, "countAttempt");
+  return g.query(ledger).rule((r) => {
+    const { package: pkg, path, start, identifier } = g.v(BoundVariable, "endAttempt");
+    const { value: countAttempt } = g.v(Attribute, "countAttempt");
 
     return r
       .match(Node, { kind: "qti-end-attempt-interaction", package: pkg, path, start })
@@ -77,9 +77,9 @@ export const countedAttemptsOf = (ledger: LedgerLevel) => {
   const { ResponseSnapshot, SnapshotSingle } = ledger.relations;
   const uncountingResponses = uncountingResponsesOf(ledger);
 
-  const uncountedAttempts = query(ledger).rule((r) => {
-    const { child, package: pkg, path, n, at } = v(ResponseSnapshot, "uncounted");
-    const { identifier } = v(uncountingResponses, "uncounting");
+  const uncountedAttempts = g.query(ledger).rule((r) => {
+    const { child, package: pkg, path, n, at } = g.v(ResponseSnapshot, "uncounted");
+    const { identifier } = g.v(uncountingResponses, "uncounting");
 
     return r
       .match(ResponseSnapshot, { at, child, kind: "attempt", n, package: pkg, path })
@@ -96,8 +96,8 @@ export const countedAttemptsOf = (ledger: LedgerLevel) => {
       .find({ at, child, n, package: pkg, path });
   });
 
-  return query(ledger).rule((r) => {
-    const { child, package: pkg, path, n, at } = v(ResponseSnapshot, "counted");
+  return g.query(ledger).rule((r) => {
+    const { child, package: pkg, path, n, at } = g.v(ResponseSnapshot, "counted");
 
     return r
       .match(ResponseSnapshot, { at, child, kind: "attempt", n, package: pkg, path })
@@ -116,8 +116,8 @@ export const countedAttemptsOf = (ledger: LedgerLevel) => {
 export const completedSessionsOf = (ledger: LedgerLevel) => {
   const { ItemMode, ProcessedAttempt } = ledger.relations;
 
-  return query(ledger).rule((r) => {
-    const { child, package: pkg, path, n } = v(ProcessedAttempt, "completing");
+  return g.query(ledger).rule((r) => {
+    const { child, package: pkg, path, n } = g.v(ProcessedAttempt, "completing");
 
     return r
       .match(ProcessedAttempt, { child, completionStatus: "completed", n, package: pkg, path })
@@ -138,13 +138,13 @@ export const sessionAttemptsOf = (ledger: LedgerLevel) => {
    * Each attempt the built-in `numAttempts` counts: every attempt but those ended through a hint
    * that counts none.
    */
-  const CountedAttempt = derived("CountedAttempt", countedAttemptsOf(ledger));
+  const CountedAttempt = g.derived("CountedAttempt", countedAttemptsOf(ledger));
 
   /**
    * Each item session of an adaptive item one of whose attempts' response processing set
    * `completionStatus` to `completed` (the ledger's `ProcessedAttempt`).
    */
-  const CompletedSession = derived("CompletedSession", completedSessionsOf(ledger));
+  const CompletedSession = g.derived("CompletedSession", completedSessionsOf(ledger));
 
   return [CountedAttempt, CompletedSession] as const;
 };

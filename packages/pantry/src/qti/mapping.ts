@@ -49,7 +49,7 @@
  *
  * @see {@link https://www.imsglobal.org/spec/qti/v3p0/info#Data_Mapping | QTI 3.0 information model, §5.88 Mapping}
  */
-import { derived, query, v } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { Attribute } from "#pantry/qti/attributes.ts";
 import { QtiBase } from "#pantry/qti/base.ts";
 import { keyedLiteral } from "#pantry/qti/limits.ts";
@@ -75,8 +75,8 @@ export const lookupEntryKinds = ["qti-interpolation-table-entry", "qti-match-tab
  * declaration's, its node's grandparent's, read through `Node` (`MapKeyType`,
  * `#pantry/qti/overlay-queries/declaration.ts`).
  */
-const mapKeys = query(QtiBase).rule((r) => {
-  const { package: pkg, path, start, value } = v(Attribute, "attribute");
+const mapKeys = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, start, value } = g.v(Attribute, "attribute");
 
   return r
     .match(Attribute, { kind: "qti-map-entry", name: "map-key", package: pkg, path, start, value })
@@ -88,10 +88,10 @@ const mapKeys = query(QtiBase).rule((r) => {
  * empty text, never stands in a committed state ("Key text bound" refuses a longer one at import
  * over {@link TableKeyText}).
  */
-export const MapKey = derived(
+export const MapKey = g.derived(
   "MapKey",
-  query(QtiBase).rule((r) => {
-    const { key, package: pkg, path, start } = v(mapKeys, "key");
+  g.query(QtiBase).rule((r) => {
+    const { key, package: pkg, path, start } = g.v(mapKeys, "key");
 
     return r
       .match(mapKeys, { key, package: pkg, path, start })
@@ -109,8 +109,8 @@ export const MapKey = derived(
  * it is read in the table's declaration's, read through `Node` (`LookupValueType`,
  * `#pantry/qti/overlay-queries/declaration.ts`).
  */
-const lookupValues = query(QtiBase).rule((r) => {
-  const { kind, lexical, name, package: pkg, path, start } = v(Attribute, "attribute");
+const lookupValues = g.query(QtiBase).rule((r) => {
+  const { kind, lexical, name, package: pkg, path, start } = g.v(Attribute, "attribute");
 
   return r
     .match(Attribute, { kind, lexical, name, package: pkg, path, start })
@@ -128,10 +128,10 @@ const lookupValues = query(QtiBase).rule((r) => {
  * arm, the empty text, never stands in a committed state ("Key text bound" refuses a longer one at
  * import over {@link TableKeyText}).
  */
-export const LookupValue = derived(
+export const LookupValue = g.derived(
   "LookupValue",
-  query(QtiBase).rule((r) => {
-    const { name, package: pkg, path, start, value } = v(lookupValues, "value");
+  g.query(QtiBase).rule((r) => {
+    const { name, package: pkg, path, start, value } = g.v(lookupValues, "value");
 
     return r
       .match(lookupValues, { name, package: pkg, path, start, value })
@@ -144,18 +144,19 @@ export const LookupValue = derived(
  * texts {@link MapKey} and {@link LookupValue} key, each a lexical form of a base type as a base
  * value's text is, which "Key text bound" holds within `literalTextBytes`.
  */
-export const TableKeyText = derived(
+export const TableKeyText = g.derived(
   "TableKeyText",
-  query(QtiBase)
+  g
+    .query(QtiBase)
     .rule((r) => {
-      const { key, package: pkg, path, start } = v(mapKeys, "key");
+      const { key, package: pkg, path, start } = g.v(mapKeys, "key");
 
       return r
         .match(mapKeys, { key, package: pkg, path, start })
         .find({ name: "map-key", package: pkg, path, start, text: key });
     })
     .rule((r) => {
-      const { name, package: pkg, path, start, value } = v(lookupValues, "value");
+      const { name, package: pkg, path, start, value } = g.v(lookupValues, "value");
 
       return r
         .match(lookupValues, { name, package: pkg, path, start, value })

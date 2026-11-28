@@ -36,7 +36,7 @@
  * matcher with no bound, true or false for every pattern pantry's grammar admits), so no pattern
  * makes an item unservable.
  */
-import { contained, derived, on, query, v } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { externallyScoredOf } from "#ledger/assertion-views.ts";
 import type { LedgerLevel } from "#ledger/delivery.ts";
 import { named } from "#ledger/laws.ts";
@@ -82,17 +82,18 @@ export const servableOf = (ledger: LedgerLevel) => {
    * model §2.12 and spec reading 117: an included fragment is judged in place, as its merged
    * document holds it). What any of them holds is the item's.
    */
-  const itemDocuments = query(ledger)
+  const itemDocuments = g
+    .query(ledger)
     .rule((r) => {
-      const { package: pkg, path } = v(Document, "item");
+      const { package: pkg, path } = g.v(Document, "item");
 
       return r
         .match(Document, { package: pkg, path, rootKind: itemRoot })
         .find({ item: path, package: pkg, path });
     })
     .rule((r) => {
-      const { package: pkg, path: item } = v(Document, "item");
-      const { document } = v(Instance, "placed");
+      const { package: pkg, path: item } = g.v(Document, "item");
+      const { document } = g.v(Instance, "placed");
 
       return r
         .match(Document, { package: pkg, path: item, rootKind: itemRoot })
@@ -100,8 +101,8 @@ export const servableOf = (ledger: LedgerLevel) => {
         .find({ item, package: pkg, path: document });
     })
     .rule((r) => {
-      const { package: pkg, path: item } = v(Document, "item");
-      const { template } = v(LocatedTemplate, "located");
+      const { package: pkg, path: item } = g.v(Document, "item");
+      const { template } = g.v(LocatedTemplate, "located");
 
       return r
         .match(Document, { package: pkg, path: item, rootKind: itemRoot })
@@ -128,9 +129,9 @@ export const servableOf = (ledger: LedgerLevel) => {
    * @returns The query.
    */
   const unresolvedBy = (attribute: "template" | "template-location") =>
-    query(ledger).rule((r) => {
-      const { item, package: pkg, path } = v(itemDocuments, "document");
-      const { start } = v(Node, "processing");
+    g.query(ledger).rule((r) => {
+      const { item, package: pkg, path } = g.v(itemDocuments, "document");
+      const { start } = g.v(Node, "processing");
 
       return r
         .match(itemDocuments, { item, package: pkg, path })
@@ -166,16 +167,17 @@ export const servableOf = (ledger: LedgerLevel) => {
    * "that has been declared", §6.9.40; reading 233). A location outside the package, or to no
    * template document, gives none: it is stored as written and never fetched (reading 35).
    */
-  const unresolvedProcessings = query(ledger)
+  const unresolvedProcessings = g
+    .query(ledger)
     .rule((r) => {
-      const { item, package: pkg, path, start } = v(unresolvedBy("template"), "named");
+      const { item, package: pkg, path, start } = g.v(unresolvedBy("template"), "named");
 
       return r
         .match(unresolvedBy("template"), { item, package: pkg, path, start })
         .find({ item, package: pkg, path, start });
     })
     .rule((r) => {
-      const { item, package: pkg, path, start } = v(unresolvedBy("template-location"), "located");
+      const { item, package: pkg, path, start } = g.v(unresolvedBy("template-location"), "located");
 
       return r
         .match(unresolvedBy("template-location"), { item, package: pkg, path, start })
@@ -197,9 +199,9 @@ export const servableOf = (ledger: LedgerLevel) => {
    * reference is stored as written and never fetched), and the delivery would present it without
    * its passage, so it is not served (IMPL-STIMULUS's clause, SPEC-AUDIT J1).
    */
-  const unpackagedStimuli = query(ledger).rule((r) => {
-    const { item, package: pkg, path } = v(itemDocuments, "document");
-    const { scope, start } = v(Reference, "href");
+  const unpackagedStimuli = g.query(ledger).rule((r) => {
+    const { item, package: pkg, path } = g.v(itemDocuments, "document");
+    const { scope, start } = g.v(Reference, "href");
 
     return r
       .match(itemDocuments, { item, package: pkg, path })
@@ -228,9 +230,9 @@ export const servableOf = (ledger: LedgerLevel) => {
    * such an item is not served for credit: neither refused nor left waiting for a score nobody
    * can record.
    */
-  const unassertableOutcomes = query(ledger).rule((r) => {
-    const { item, package: pkg, path } = v(itemDocuments, "document");
-    const { cardinality, identifier } = v(externallyScored, "outcome");
+  const unassertableOutcomes = g.query(ledger).rule((r) => {
+    const { item, package: pkg, path } = g.v(itemDocuments, "document");
+    const { cardinality, identifier } = g.v(externallyScored, "outcome");
 
     return r
       .match(itemDocuments, { item, package: pkg, path })
@@ -244,28 +246,29 @@ export const servableOf = (ledger: LedgerLevel) => {
    * assembly that is {@link unresolvedProcessings}', {@link unpackagedStimuli}',
    * {@link unassertableOutcomes}' or the registry's `OutsideProfile`'s.
    */
-  const unservableItems = query(ledger)
+  const unservableItems = g
+    .query(ledger)
     .rule((r) => {
-      const { item, package: pkg } = v(unresolvedProcessings, "processing");
+      const { item, package: pkg } = g.v(unresolvedProcessings, "processing");
 
       return r
         .match(unresolvedProcessings, { item, package: pkg })
         .find({ package: pkg, path: item });
     })
     .rule((r) => {
-      const { item, package: pkg } = v(unpackagedStimuli, "stimulus");
+      const { item, package: pkg } = g.v(unpackagedStimuli, "stimulus");
 
       return r.match(unpackagedStimuli, { item, package: pkg }).find({ package: pkg, path: item });
     })
     .rule((r) => {
-      const { item, package: pkg } = v(unassertableOutcomes, "outcome");
+      const { item, package: pkg } = g.v(unassertableOutcomes, "outcome");
 
       return r
         .match(unassertableOutcomes, { item, package: pkg })
         .find({ package: pkg, path: item });
     })
     .rule((r) => {
-      const { item, package: pkg, path } = v(itemDocuments, "document");
+      const { item, package: pkg, path } = g.v(itemDocuments, "document");
 
       return r
         .match(itemDocuments, { item, package: pkg, path })
@@ -277,8 +280,8 @@ export const servableOf = (ledger: LedgerLevel) => {
    * The items served for credit, by their document: every item document of no
    * {@link unservableItems} row.
    */
-  const servableItems = query(ledger).rule((r) => {
-    const { package: pkg, path } = v(Document, "item");
+  const servableItems = g.query(ledger).rule((r) => {
+    const { package: pkg, path } = g.v(Document, "item");
 
     return r
       .match(Document, { package: pkg, path, rootKind: itemRoot })
@@ -290,10 +293,10 @@ export const servableOf = (ledger: LedgerLevel) => {
    * Each response processing the grader cannot obtain the rules of ({@link unresolvedProcessings}),
    * by its place.
    */
-  const UnresolvedProcessing = derived(
+  const UnresolvedProcessing = g.derived(
     "UnresolvedProcessing",
-    query(ledger).rule((r) => {
-      const { package: pkg, path, start } = v(unresolvedProcessings, "processing");
+    g.query(ledger).rule((r) => {
+      const { package: pkg, path, start } = g.v(unresolvedProcessings, "processing");
 
       return r
         .match(unresolvedProcessings, { package: pkg, path, start })
@@ -305,10 +308,10 @@ export const servableOf = (ledger: LedgerLevel) => {
    * Each stimulus ref that names no stimulus of its item's package ({@link unpackagedStimuli}), by
    * its place.
    */
-  const UnpackagedStimulus = derived(
+  const UnpackagedStimulus = g.derived(
     "UnpackagedStimulus",
-    query(ledger).rule((r) => {
-      const { package: pkg, path, start } = v(unpackagedStimuli, "stimulus");
+    g.query(ledger).rule((r) => {
+      const { package: pkg, path, start } = g.v(unpackagedStimuli, "stimulus");
 
       return r
         .match(unpackagedStimuli, { package: pkg, path, start })
@@ -320,10 +323,10 @@ export const servableOf = (ledger: LedgerLevel) => {
    * Each external-scored outcome no assertion can hold ({@link unassertableOutcomes}), by its
    * declaration's name.
    */
-  const UnassertableOutcome = derived(
+  const UnassertableOutcome = g.derived(
     "UnassertableOutcome",
-    query(ledger).rule((r) => {
-      const { identifier, package: pkg, path } = v(unassertableOutcomes, "outcome");
+    g.query(ledger).rule((r) => {
+      const { identifier, package: pkg, path } = g.v(unassertableOutcomes, "outcome");
 
       return r
         .match(unassertableOutcomes, { identifier, package: pkg, path })
@@ -335,7 +338,7 @@ export const servableOf = (ledger: LedgerLevel) => {
    * The items served for credit ({@link servableItems}), by their document: what the delivery
    * serves and grades.
    */
-  const Servable = derived("Servable", servableItems);
+  const Servable = g.derived("Servable", servableItems);
 
   /**
    * Served for credit: every item session is of an item served for credit, so an item outside the
@@ -348,7 +351,7 @@ export const servableOf = (ledger: LedgerLevel) => {
    */
   const servedForCredit = named(
     "Served for credit",
-    contained(on(ItemSession, "package", "path"), on(Servable, "package", "path")),
+    g.contained(g.on(ItemSession, "package", "path"), g.on(Servable, "package", "path")),
   );
 
   return {

@@ -32,8 +32,7 @@
  *
  * @see {@link https://www.imsglobal.org/spec/qti/v3p0/info#Variables | QTI 3.0 information model, §2.2.2 Item Variables}
  */
-import { Logic, Text } from "@bjornpagen/grizzle";
-import type { Term } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 
 import { BuiltInVariable, DeclarationKind, NodeKind } from "#pantry/grammar/install.ts";
 import type { Cardinality } from "#pantry/grammar/install.ts";
@@ -49,7 +48,7 @@ import { itemKind, testKind } from "#pantry/vocab/terms/tests.ts";
  * member of a literal-or-reference union (`VariableStringDType`, `xs:NCName`), which a reference's
  * name matches and no other value does (spec reading 152).
  */
-export const namePattern = Text.pattern<string>(`^${ncNamePattern}$`);
+export const namePattern = g.Text.pattern<string>(`^${ncNamePattern}$`);
 
 /**
  * The kinds that declare a variable: the `NodeKind` handles that are `DeclarationKind` handles too
@@ -160,7 +159,7 @@ export const fieldBaseTypes = attributesOf("base-type", ["qti-value"]);
 /**
  * A text term a check reads: a row's text field, or a scalar term over one.
  */
-type TextTerm = Term<string, unknown, unknown, "text">;
+type TextTerm = g.Term<string, unknown, unknown, "text">;
 
 /**
  * State that one `xs:double` form is no greater than another, as `Slider_bounds` and
@@ -181,13 +180,13 @@ type TextTerm = Term<string, unknown, unknown, "text">;
  * @returns The predicate.
  */
 export const doublesInOrder = (low: TextTerm, high: TextTerm) =>
-  Logic.or([
-    Logic.not(Text.matches(low, doublePattern)),
-    Logic.not(Text.matches(high, doublePattern)),
-    Logic.eq(low, "NaN"),
-    Logic.eq(high, "NaN"),
-    Logic.le(
-      Logic.when(Text.matches(low, doublePattern), (form) => Text.parseDouble(form), 0),
-      Logic.when(Text.matches(high, doublePattern), (form) => Text.parseDouble(form), 0),
+  g.Logic.or([
+    g.Logic.not(g.Text.matches(low, doublePattern)),
+    g.Logic.not(g.Text.matches(high, doublePattern)),
+    g.Logic.eq(low, "NaN"),
+    g.Logic.eq(high, "NaN"),
+    g.Logic.le(
+      g.Logic.when(g.Text.matches(low, doublePattern), (form) => g.Text.parseDouble(form), 0),
+      g.Logic.when(g.Text.matches(high, doublePattern), (form) => g.Text.parseDouble(form), 0),
     ),
   ]);

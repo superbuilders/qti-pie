@@ -90,33 +90,7 @@
  * reads coordinates that do not fit their shape by the HTML Standard's image-map processing model,
  * so they are valid.
  */
-import {
-  accumulated,
-  bits,
-  Bits,
-  check,
-  closedId,
-  contained,
-  counted,
-  Crypto,
-  doubleText,
-  drawn,
-  fin,
-  fold,
-  generated,
-  key,
-  law,
-  Logic,
-  Monoid,
-  on,
-  ordered,
-  relation,
-  select,
-  sha256,
-  str,
-  Text,
-} from "@bjornpagen/grizzle";
-import type { RowScalars } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import type { Identity } from "#pantry/grammar/install.ts";
 import {
   AttributeCountOf,
@@ -159,13 +133,13 @@ import { entryOf } from "#pantry/vocab/laws.ts";
  * Any other form names nothing, and its value domain refuses it alone. Every module of the schema
  * reads it here, one pattern.
  */
-export const namingPattern = Text.pattern<string>(namingText);
+export const namingPattern = g.Text.pattern<string>(namingText);
 
 /**
  * Reading 13's `data-*` names (`dataName` of `#pantry/vocab/open.ts`), as the pattern
  * `Text.matches` reads, made once from the host's expression's source.
  */
-const dataNamePattern = Text.pattern(dataName.source);
+const dataNamePattern = g.Text.pattern(dataName.source);
 
 /**
  * An NCName's first character: XML 1.0's `NameStartChar` without the colon.
@@ -190,9 +164,9 @@ const ncChar = `\\-.0-9\\u{B7}\\u{300}-\\u{36F}\\u{203F}-\\u{2040}${ncStart}`;
  * `u` does (it holds no `.`), as {@link EntityName} writes the same NCName under `u`. Exported for
  * `src/import/refusal.ts`, which names its pattern law.
  */
-export const OpenLocal = law(
+export const OpenLocal = g.law(
   entryOf("XML production"),
-  str.regex(`^[${ncStart}][${ncChar}]*$`, "su"),
+  g.str.regex(`^[${ncStart}][${ncChar}]*$`, "su"),
 );
 
 /**
@@ -200,7 +174,10 @@ export const OpenLocal = law(
  * colon (Namespaces in XML 1.0, §7).
  * Exported for `src/import/refusal.ts`, which names its pattern law.
  */
-export const EntityName = law(entryOf("XML production"), str.regex(`^[${ncStart}][${ncChar}]*$`));
+export const EntityName = g.law(
+  entryOf("XML production"),
+  g.str.regex(`^[${ncStart}][${ncChar}]*$`),
+);
 
 /**
  * One attribute of a closed name on an element, keyed by its element and its name: its expanded
@@ -250,22 +227,22 @@ export const EntityName = law(entryOf("XML production"), str.regex(`^[${ncStart}
  *   form is an address, and no level above it does either: the package-media level
  *   (`#pantry/qti/media.ts`) states no law.
  */
-export const Attribute = law(
+export const Attribute = g.law(
   entryOf("AL2 distinct"),
-  relation.generated(
+  g.relation.generated(
     "Attribute",
     {
-      governor: accumulated(closedId(Governor), "document"),
-      idrefText: accumulated(anyText, ""),
-      idrefs: drawn(natural),
-      kind: accumulated(closedId(NodeKind), "document"),
+      governor: g.accumulated(g.closedId(Governor), "document"),
+      idrefText: g.accumulated(anyText, ""),
+      idrefs: g.drawn(natural),
+      kind: g.accumulated(g.closedId(NodeKind), "document"),
       lexical: Chars,
-      name: closedId(AttributeName, { except: openClasses }),
+      name: g.closedId(AttributeName, { except: openClasses }),
       package: PackageName,
-      parent: accumulated(natural, 0n),
+      parent: g.accumulated(natural, 0n),
       path: EntryPath,
       prefix: NamespacePrefix,
-      slot: bits(AttributeSlot),
+      slot: g.bits(AttributeSlot),
       start: natural,
     },
     ["package", "path", "start", "name"],
@@ -275,22 +252,26 @@ export const Attribute = law(
         AttributeModelOf.at("model", a.governor),
         a.name,
       );
-      const leading = Logic.and([
+      const leading = g.Logic.and([
         LeadingMembers.has(domain),
-        Text.matches(a.lexical, LeadingMembers.at("pattern", domain)),
+        g.Text.matches(a.lexical, LeadingMembers.at("pattern", domain)),
       ]);
       const leadingClass = LeadingMembers.at("whiteSpace", domain);
       const normalized = (whiteSpace: typeof leadingClass) =>
-        Logic.cond(
-          Logic.eq(whiteSpace, "collapse"),
-          Text.collapse(a.lexical),
-          Logic.cond(Logic.eq(whiteSpace, "replace"), Text.replaceWhitespace(a.lexical), a.lexical),
+        g.Logic.cond(
+          g.Logic.eq(whiteSpace, "collapse"),
+          g.Text.collapse(a.lexical),
+          g.Logic.cond(
+            g.Logic.eq(whiteSpace, "replace"),
+            g.Text.replaceWhitespace(a.lexical),
+            a.lexical,
+          ),
         );
 
-      const value = Logic.cond(
+      const value = g.Logic.cond(
         leading,
         normalized(leadingClass),
-        Logic.cond(
+        g.Logic.cond(
           ValueDomainOf.has(domain),
           normalized(ValueDomainOf.at("whiteSpace", domain)),
           a.lexical,
@@ -298,10 +279,16 @@ export const Attribute = law(
       );
 
       return {
-        idrefTextDigest: law(entryOf("E1 derived"), generated(sha256, Crypto.sha256(a.idrefText))),
-        lexicalDigest: law(entryOf("E1 derived"), generated(sha256, Crypto.sha256(a.lexical))),
-        value: law(entryOf("E1 derived"), generated(Chars, value)),
-        valueDigest: law(entryOf("E1 derived"), generated(sha256, Crypto.sha256(value))),
+        idrefTextDigest: g.law(
+          entryOf("E1 derived"),
+          g.generated(g.sha256, g.Crypto.sha256(a.idrefText)),
+        ),
+        lexicalDigest: g.law(
+          entryOf("E1 derived"),
+          g.generated(g.sha256, g.Crypto.sha256(a.lexical)),
+        ),
+        value: g.law(entryOf("E1 derived"), g.generated(Chars, value)),
+        valueDigest: g.law(entryOf("E1 derived"), g.generated(g.sha256, g.Crypto.sha256(value))),
       };
     },
   ),
@@ -324,29 +311,29 @@ export const Attribute = law(
  * - **accumulated** along the owner axis: its element's `kind` and `governor`, by which
  *   `AL4_declared_data_name` reads its attribute model.
  */
-export const OpenAttribute = law(
+export const OpenAttribute = g.law(
   entryOf("E1 derived"),
-  relation.generated(
+  g.relation.generated(
     "OpenAttribute",
     {
       at: natural,
-      class: closedId(AttributeName, { only: openClasses }),
+      class: g.closedId(AttributeName, { only: openClasses }),
       elementNamespace: ElementNamespace,
-      governor: accumulated(closedId(Governor), "document"),
-      kind: accumulated(closedId(NodeKind), "document"),
+      governor: g.accumulated(g.closedId(Governor), "document"),
+      kind: g.accumulated(g.closedId(NodeKind), "document"),
       lexical: Chars,
       local: OpenLocal,
       package: PackageName,
       path: EntryPath,
       prefix: NamespacePrefix,
-      slot: bits(AttributeSlot),
+      slot: g.bits(AttributeSlot),
       start: natural,
       uri: Chars,
     },
     ["package", "path", "start", "at"],
     (o) => ({
-      localDigest: law(entryOf("E1 derived"), generated(sha256, Crypto.sha256(o.local))),
-      uriDigest: law(entryOf("E1 derived"), generated(sha256, Crypto.sha256(o.uri))),
+      localDigest: g.law(entryOf("E1 derived"), g.generated(g.sha256, g.Crypto.sha256(o.local))),
+      uriDigest: g.law(entryOf("E1 derived"), g.generated(g.sha256, g.Crypto.sha256(o.uri))),
     }),
   ),
 );
@@ -364,15 +351,15 @@ export const OpenAttribute = law(
  * token list's fields, piece and check, and not through `tokenList`, whose owner is keyed by its
  * element alone.
  */
-export const Idref = law(
+export const Idref = g.law(
   entryOf("E1 derived"),
-  relation.generated(
+  g.relation.generated(
     "Idref",
     {
       after: tokenFields.after,
       at: tokenFields.at,
       before: tokenFields.before,
-      name: closedId(AttributeName),
+      name: g.closedId(AttributeName),
       package: PackageName,
       path: EntryPath,
       piecesAfter: tokenFields.piecesAfter,
@@ -391,13 +378,13 @@ export const Idref = law(
  * lexical form, which keeps it as `&entity;`. The offset is the reference's place in the value, so
  * no other order is stored.
  */
-export const AttributeEntity = law(
+export const AttributeEntity = g.law(
   entryOf("AttributeEntity owner"),
-  relation(
+  g.relation(
     "AttributeEntity",
     {
       entity: EntityName,
-      name: closedId(AttributeName),
+      name: g.closedId(AttributeName),
       offset: natural,
       package: PackageName,
       path: EntryPath,
@@ -412,9 +399,9 @@ export const AttributeEntity = law(
  * its element and its place `at` ({@link OpenAttribute}), and its offset, as {@link AttributeEntity}
  * is a closed attribute's.
  */
-export const OpenAttributeEntity = law(
+export const OpenAttributeEntity = g.law(
   entryOf("AttributeEntity owner"),
-  relation(
+  g.relation(
     "OpenAttributeEntity",
     {
       at: natural,
@@ -431,25 +418,25 @@ export const OpenAttributeEntity = law(
 /**
  * Each element's closed attributes, a set counted by `Node.attributes`.
  */
-export const attributeFamily = counted(
-  on(Attribute, "package", "path", "start"),
-  fin(Node, "attributes"),
+export const attributeFamily = g.counted(
+  g.on(Attribute, "package", "path", "start"),
+  g.fin(Node, "attributes"),
 );
 
 /**
  * Each element's open-class attributes, a set counted by `Node.openAttributes`.
  */
-const openAttributeFamily = counted(
-  on(OpenAttribute, "package", "path", "start"),
-  fin(Node, "openAttributes"),
+const openAttributeFamily = g.counted(
+  g.on(OpenAttribute, "package", "path", "start"),
+  g.fin(Node, "openAttributes"),
 );
 
 /**
  * Each IDREF or IDREFS attribute's tokens in order, counted by `Attribute.idrefs`.
  */
-const idrefFamily = ordered(
-  on(Idref, "package", "path", "start", "name", "at"),
-  fin(Attribute, "idrefs"),
+const idrefFamily = g.ordered(
+  g.on(Idref, "package", "path", "start", "name", "at"),
+  g.fin(Attribute, "idrefs"),
 );
 
 /**
@@ -463,7 +450,7 @@ const declaredDataNames = AttributeName.handles.filter(
 /**
  * An `Attribute` row as a row check or a selection reads it.
  */
-type AttributeRow = RowScalars<typeof Attribute>;
+type AttributeRow = g.RowScalars<typeof Attribute>;
 
 /**
  * State that an element carries a closed attribute: the name's slot under its governor is in its
@@ -476,10 +463,13 @@ type AttributeRow = RowScalars<typeof Attribute>;
  * @param name - The attribute's name.
  * @returns The predicate.
  */
-export const carries = (n: RowScalars<typeof Node>, name: (typeof AttributeName.handles)[number]) =>
+export const carries = (
+  n: g.RowScalars<typeof Node>,
+  name: (typeof AttributeName.handles)[number],
+) =>
   n.eq(
-    Bits.subset(
-      Bits.singleton(AttributeGrammar.at("slot", AttributeModelOf.at("model", n.governor), name)),
+    g.Bits.subset(
+      g.Bits.singleton(AttributeGrammar.at("slot", AttributeModelOf.at("model", n.governor), name)),
       n.attrs,
     ),
     true,
@@ -524,12 +514,12 @@ export const namedOn = (
  * @returns The selection.
  */
 export const attributesOf = (name: (typeof AttributeName.handles)[number], kinds: SelectedKinds) =>
-  select(Attribute, (a) => namedOn(a, name, kinds));
+  g.select(Attribute, (a) => namedOn(a, name, kinds));
 
 /**
  * An `OpenAttribute` row as a row check or a selection reads it.
  */
-type OpenAttributeRow = RowScalars<typeof OpenAttribute>;
+type OpenAttributeRow = g.RowScalars<typeof OpenAttribute>;
 
 /**
  * What an attribute's domain is read by: its name, and its element's governor, which an
@@ -580,7 +570,7 @@ const slotOf = (a: NamedRow) => AttributeGrammar.at("slot", attributeModelOf(a),
  * @returns The predicate.
  */
 const admitted = (a: AttributeRow) =>
-  a.eq(Bits.subset(Bits.singleton(a.name), AttributeGrammar.row(attributeModelOf(a))), true);
+  a.eq(g.Bits.subset(g.Bits.singleton(a.name), AttributeGrammar.row(attributeModelOf(a))), true);
 
 /**
  * State that an open attribute's class is one its element's governor admits, as {@link admitted}
@@ -590,7 +580,7 @@ const admitted = (a: AttributeRow) =>
  * @returns The predicate.
  */
 const openAdmitted = (o: OpenAttributeRow) =>
-  o.eq(Bits.subset(Bits.singleton(o.class), AttributeGrammar.row(openModelOf(o))), true);
+  o.eq(g.Bits.subset(g.Bits.singleton(o.class), AttributeGrammar.row(openModelOf(o))), true);
 
 /**
  * Read an admitted attribute's value domain under its element's governor.
@@ -677,7 +667,7 @@ const unboundPrefixes = ["", "xml", "xmlns"];
 /**
  * A `Node` row as a row check reads it.
  */
-type NodeRow = RowScalars<typeof Node>;
+type NodeRow = g.RowScalars<typeof Node>;
 
 /**
  * Read the domain an element's governor reads its text in (`TextDomain`), absent for a governor
@@ -710,47 +700,47 @@ const textDomainOf = (n: NodeRow) => TextDomain.at("domain", n.governor);
  */
 export const attributeLawsByName = {
   "AL1 admission": declared("AL1 admission", [
-    check("AL1_admission", Attribute, admitted),
-    check("AL1_admission", OpenAttribute, openAdmitted),
+    g.check("AL1_admission", Attribute, admitted),
+    g.check("AL1_admission", OpenAttribute, openAdmitted),
   ]),
   "AL1 owner": declared("AL1 owner", [
-    contained(
-      on(Attribute, "package", "path", "start", "kind", "governor"),
-      on(Node, "package", "path", "start", "kind", "governor"),
+    g.contained(
+      g.on(Attribute, "package", "path", "start", "kind", "governor"),
+      g.on(Node, "package", "path", "start", "kind", "governor"),
     ),
-    contained(
-      on(OpenAttribute, "package", "path", "start", "kind", "governor"),
-      on(Node, "package", "path", "start", "kind", "governor"),
+    g.contained(
+      g.on(OpenAttribute, "package", "path", "start", "kind", "governor"),
+      g.on(Node, "package", "path", "start", "kind", "governor"),
     ),
   ]),
   "AL2 count": declared("AL2 count", [attributeFamily, openAttributeFamily]),
   "AL2 fold": declared("AL2 fold", [
-    fold(
+    g.fold(
       attributeFamily,
-      Monoid.or,
-      on(Attribute, "package", "path", "start", "slot"),
-      on(Node, "package", "path", "start", "attrs"),
+      g.Monoid.or,
+      g.on(Attribute, "package", "path", "start", "slot"),
+      g.on(Node, "package", "path", "start", "attrs"),
     ),
   ]),
   "AL3 required": declared("AL3 required", [
-    check("AL3_required", Node, (n) =>
-      n.eq(Bits.subset(Required.row(AttributeModelOf.at("model", n.governor)), n.attrs), true),
+    g.check("AL3_required", Node, (n) =>
+      n.eq(g.Bits.subset(Required.row(AttributeModelOf.at("model", n.governor)), n.attrs), true),
     ),
   ]),
   "AL4 data name": declared("AL4 data name", [
-    check("AL4_data_name", OpenAttribute, (o) =>
+    g.check("AL4_data_name", OpenAttribute, (o) =>
       o.and([
-        o.or([o.ne(o.class, "data-*"), Text.matches(o.local, dataNamePattern)]),
+        o.or([o.ne(o.class, "data-*"), g.Text.matches(o.local, dataNamePattern)]),
         o.or([
           o.ne(o.class, "no-namespace"),
           o.in(o.kind, openElementClasses),
-          o.eq(Text.startsWith(o.local, "data-"), false),
+          o.eq(g.Text.startsWith(o.local, "data-"), false),
         ]),
       ]),
     ),
   ]),
   "AL4 declared data name": declared("AL4 declared data name", [
-    check("AL4_declared_data_name", OpenAttribute, (o) =>
+    g.check("AL4_declared_data_name", OpenAttribute, (o) =>
       o.or([
         o.ne(o.class, "data-*"),
         o.and(
@@ -758,7 +748,10 @@ export const attributeLawsByName = {
             o.or([
               o.ne(o.local, name),
               o.eq(
-                Bits.disjoint(AttributeGrammar.row(openModelOf(o)), Bits.of(AttributeName, [name])),
+                g.Bits.disjoint(
+                  AttributeGrammar.row(openModelOf(o)),
+                  g.Bits.of(AttributeName, [name]),
+                ),
                 true,
               ),
             ]),
@@ -768,15 +761,15 @@ export const attributeLawsByName = {
     ),
   ]),
   "AL4 open name key": declared("AL4 open name key", [
-    key(on(OpenAttribute, "package", "path", "start", "uriDigest", "localDigest")),
+    g.key(g.on(OpenAttribute, "package", "path", "start", "uriDigest", "localDigest")),
   ]),
   "AL5 attribute count": declared("AL5 attribute count", [
-    check("AL5_attribute_count", Node, (n) => {
+    g.check("AL5_attribute_count", Node, (n) => {
       const model = AttributeModelOf.at("model", n.governor);
       // attrs ∩ counted, written attrs ∖ (attrs ∖ counted): the same set, in the algebra the host
       // judge reads (`#pantry/test/key-copies.ts` `computers`), which holds no intersection.
-      const held = Bits.cardinality(
-        Bits.difference(n.attrs, Bits.difference(n.attrs, CountedSlot.row(model))),
+      const held = g.Bits.cardinality(
+        g.Bits.difference(n.attrs, g.Bits.difference(n.attrs, CountedSlot.row(model))),
       );
 
       return n.or([
@@ -789,14 +782,14 @@ export const attributeLawsByName = {
     }),
   ]),
   "Attribute prefix": declared("Attribute prefix", [
-    check("Attribute_prefix", Attribute, (a) =>
+    g.check("Attribute_prefix", Attribute, (a) =>
       a.or([
         a.and([a.in(a.name, xmlNames), a.eq(a.prefix, "xml")]),
         a.and([a.in(a.name, boundNames), a.not(a.in(a.prefix, unboundPrefixes))]),
         a.and([a.not(a.in(a.name, [...xmlNames, ...boundNames])), a.eq(a.prefix, "")]),
       ]),
     ),
-    check("Attribute_prefix", OpenAttribute, (o) =>
+    g.check("Attribute_prefix", OpenAttribute, (o) =>
       o.or([
         o.and([o.in(o.class, boundClasses), o.not(o.in(o.prefix, unboundPrefixes))]),
         o.and([o.not(o.in(o.class, boundClasses)), o.eq(o.prefix, "")]),
@@ -804,22 +797,22 @@ export const attributeLawsByName = {
     ),
   ]),
   "AttributeEntity owner": declared("AttributeEntity owner", [
-    contained(
-      on(AttributeEntity, "package", "path", "start", "name"),
-      on(Attribute, "package", "path", "start", "name"),
+    g.contained(
+      g.on(AttributeEntity, "package", "path", "start", "name"),
+      g.on(Attribute, "package", "path", "start", "name"),
     ),
-    contained(
-      on(OpenAttributeEntity, "package", "path", "start", "at"),
-      on(OpenAttribute, "package", "path", "start", "at"),
+    g.contained(
+      g.on(OpenAttributeEntity, "package", "path", "start", "at"),
+      g.on(OpenAttribute, "package", "path", "start", "at"),
     ),
   ]),
   "Double bound": declared("Double bound", [
-    check("Double_bound", Attribute, (a) => {
+    g.check("Double_bound", Attribute, (a) => {
       const domain = domainOf(a);
-      const form = Text.collapse(a.lexical);
-      const value = Logic.when(
-        Text.matches(form, doubleText),
-        (double) => Text.parseDouble(double),
+      const form = g.Text.collapse(a.lexical);
+      const value = g.Logic.when(
+        g.Text.matches(form, g.doubleText),
+        (double) => g.Text.parseDouble(double),
         0,
       );
 
@@ -828,11 +821,11 @@ export const attributeLawsByName = {
           a.and([
             admitted(a),
             DoubleBound.has(domain),
-            Text.matches(a.lexical, ValueDomainOf.at("pattern", domain)),
+            g.Text.matches(a.lexical, ValueDomainOf.at("pattern", domain)),
           ]),
         ),
         a.and([
-          Text.matches(form, doubleText),
+          g.Text.matches(form, g.doubleText),
           a.or([
             a.and([
               a.eq(DoubleBound.at("facet", domain), "minInclusive"),
@@ -846,12 +839,12 @@ export const attributeLawsByName = {
         ]),
       ]);
     }),
-    check("Double_bound", OpenAttribute, (o) => {
+    g.check("Double_bound", OpenAttribute, (o) => {
       const domain = openDomainOf(o);
-      const form = Text.collapse(o.lexical);
-      const value = Logic.when(
-        Text.matches(form, doubleText),
-        (double) => Text.parseDouble(double),
+      const form = g.Text.collapse(o.lexical);
+      const value = g.Logic.when(
+        g.Text.matches(form, g.doubleText),
+        (double) => g.Text.parseDouble(double),
         0,
       );
 
@@ -860,11 +853,11 @@ export const attributeLawsByName = {
           o.and([
             openAdmitted(o),
             DoubleBound.has(domain),
-            Text.matches(o.lexical, ValueDomainOf.at("pattern", domain)),
+            g.Text.matches(o.lexical, ValueDomainOf.at("pattern", domain)),
           ]),
         ),
         o.and([
-          Text.matches(form, doubleText),
+          g.Text.matches(form, g.doubleText),
           o.or([
             o.and([
               o.eq(DoubleBound.at("facet", domain), "minInclusive"),
@@ -878,12 +871,12 @@ export const attributeLawsByName = {
         ]),
       ]);
     }),
-    check("Double_bound", Node, (n) => {
+    g.check("Double_bound", Node, (n) => {
       const domain = textDomainOf(n);
-      const form = Text.collapse(n.stringValue);
-      const value = Logic.when(
-        Text.matches(form, doubleText),
-        (double) => Text.parseDouble(double),
+      const form = g.Text.collapse(n.stringValue);
+      const value = g.Logic.when(
+        g.Text.matches(form, g.doubleText),
+        (double) => g.Text.parseDouble(double),
         0,
       );
 
@@ -892,11 +885,11 @@ export const attributeLawsByName = {
           n.and([
             holdsCheckedText(n),
             DoubleBound.has(domain),
-            Text.matches(n.stringValue, ValueDomainOf.at("pattern", domain)),
+            g.Text.matches(n.stringValue, ValueDomainOf.at("pattern", domain)),
           ]),
         ),
         n.and([
-          Text.matches(form, doubleText),
+          g.Text.matches(form, g.doubleText),
           n.or([
             n.and([
               n.eq(DoubleBound.at("facet", domain), "minInclusive"),
@@ -913,15 +906,15 @@ export const attributeLawsByName = {
   ]),
   "E1 derived": declared("E1 derived", [
     idrefFamily,
-    contained(
-      on(Attribute, "package", "path", "start", "parent"),
-      on(Node, "package", "path", "start", "parent"),
+    g.contained(
+      g.on(Attribute, "package", "path", "start", "parent"),
+      g.on(Node, "package", "path", "start", "parent"),
     ),
-    check("E1_derived", Attribute, (a) =>
+    g.check("E1_derived", Attribute, (a) =>
       a.or([
         a.not(admitted(a)),
         a.and([
-          a.eq(a.slot, Bits.singleton(slotOf(a))),
+          a.eq(a.slot, g.Bits.singleton(slotOf(a))),
           a.or([
             a.and([carriesIdrefs(a), a.eq(a.lexical, a.idrefText)]),
             a.and([a.not(carriesIdrefs(a)), a.eq(a.idrefs, 0n)]),
@@ -929,16 +922,16 @@ export const attributeLawsByName = {
         ]),
       ]),
     ),
-    check("E1_derived", OpenAttribute, (o) =>
+    g.check("E1_derived", OpenAttribute, (o) =>
       o.or([
         o.not(openAdmitted(o)),
-        o.eq(o.slot, Bits.singleton(AttributeGrammar.at("slot", openModelOf(o), o.class))),
+        o.eq(o.slot, g.Bits.singleton(AttributeGrammar.at("slot", openModelOf(o), o.class))),
       ]),
     ),
-    fold(
+    g.fold(
       idrefFamily,
-      Monoid.concat,
-      on(
+      g.Monoid.concat,
+      g.on(
         Idref,
         "package",
         "path",
@@ -948,12 +941,12 @@ export const attributeLawsByName = {
         "piecesWasDigest",
         "piecesAfterDigest",
       ),
-      on(Attribute, "package", "path", "start", "name", "idrefTextDigest"),
+      g.on(Attribute, "package", "path", "start", "name", "idrefTextDigest"),
     ),
     whitespaceTokens(Idref),
   ]),
   "Foreign attribute class": declared("Foreign attribute class", [
-    check("Foreign_attribute_class", OpenAttribute, (o) =>
+    g.check("Foreign_attribute_class", OpenAttribute, (o) =>
       o.and([
         o.or([
           o.and([o.in(o.class, ["data-*", "no-namespace"]), o.eq(o.uri, "")]),
@@ -966,38 +959,38 @@ export const attributeLawsByName = {
         ]),
       ]),
     ),
-    contained(
-      on(
-        select(OpenAttribute, (o) => o.in(o.kind, openElementClasses)),
+    g.contained(
+      g.on(
+        g.select(OpenAttribute, (o) => o.in(o.kind, openElementClasses)),
         "package",
         "path",
         "start",
         "elementNamespace",
       ),
-      on(OpenElementName, "package", "path", "start", "namespace"),
+      g.on(OpenElementName, "package", "path", "start", "namespace"),
     ),
   ]),
   TextDomain: declared("TextDomain", [
-    check("TextDomain", Node, (n) =>
+    g.check("TextDomain", Node, (n) =>
       n.or([
         n.not(holdsCheckedText(n)),
-        Text.matches(n.stringValue, ValueDomainOf.at("pattern", textDomainOf(n))),
+        g.Text.matches(n.stringValue, ValueDomainOf.at("pattern", textDomainOf(n))),
       ]),
     ),
   ]),
   "value domain": declared("value domain", [
-    check("value_domain", Attribute, (a) =>
+    g.check("value_domain", Attribute, (a) =>
       a.or([
         a.not(admitted(a)),
         a.in(domainOf(a), universalDomains),
-        Text.matches(a.lexical, ValueDomainOf.at("pattern", domainOf(a))),
+        g.Text.matches(a.lexical, ValueDomainOf.at("pattern", domainOf(a))),
       ]),
     ),
-    check("value_domain", OpenAttribute, (o) =>
+    g.check("value_domain", OpenAttribute, (o) =>
       o.or([
         o.not(openAdmitted(o)),
         o.in(openDomainOf(o), universalDomains),
-        Text.matches(o.lexical, ValueDomainOf.at("pattern", openDomainOf(o))),
+        g.Text.matches(o.lexical, ValueDomainOf.at("pattern", openDomainOf(o))),
       ]),
     ),
   ]),
