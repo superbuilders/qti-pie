@@ -21,7 +21,8 @@ export type WritingFile =
   | "refusals"
   | "long_values"
   | "corpus"
-  | "views";
+  | "views"
+  | "drops";
 
 /**
  * A pantry database test file's own database, for every connection its layer and its effects build

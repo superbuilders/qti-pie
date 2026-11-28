@@ -139,13 +139,25 @@ create() {
 # the settings exported above, the CA among them. A password command gives every login its password, so no login gets
 # a local one. The logins are the catalog's, in the installation's role space <database>__ as check_clear reads it
 # (below): `grizzle roles` would load the config, and with it the whole composition, again for the same list.
+#
+# Each login is granted to the owner WITH INHERIT TRUE, so the owner holds the privileges of every login it made: a
+# drop `WITH (FORCE)` (drop below, pantry's src/test/file-database.ts, the ledger's result install) terminates each
+# backend still in the database, and PostgreSQL lets a role terminate only a backend of a role whose privileges it
+# has (42501 otherwise). A backend outlives its client's close by an exit PostgreSQL announces by no event, so a login's
+# backend may still stand at the drop (FORM-AUDIO's t4941 at 55006, CORE's t5075 at 42501, 2026-11-28). Since
+# PostgreSQL 16 the role that creates a role holds it with ADMIN OPTION alone, inheriting nothing, so the grant is
+# stated here, for exactly the logins of this installation's role space, never as pg_signal_backend, which reaches
+# every role on the server.
 migrate() {
 	as_migration migrate
+	local logins login file
+	logins="$(as_owner postgres -c "SELECT rolname FROM pg_roles WHERE rolcanlogin AND starts_with(rolname, '${QTI_PIE_PG_DATABASE}__') ORDER BY 1")"
+	for login in $logins; do
+		as_owner postgres -c "GRANT $login TO $owner WITH INHERIT TRUE"
+	done
 	[[ -z "${QTI_PIE_PG_PASSWORD_COMMAND:-}" ]] || return 0
 	mkdir -p "$QTI_PIE_PG_SECRETS"
 	chmod 700 "$QTI_PIE_PG_SECRETS"
-	local logins login file
-	logins="$(as_owner postgres -c "SELECT rolname FROM pg_roles WHERE rolcanlogin AND starts_with(rolname, '${QTI_PIE_PG_DATABASE}__') ORDER BY 1")"
 	for login in $logins; do
 		file="$QTI_PIE_PG_SECRETS/$login.password"
 		[[ -f "$file" ]] || (umask 077 && openssl rand -hex 24 > "$file")
