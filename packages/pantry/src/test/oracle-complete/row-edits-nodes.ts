@@ -159,7 +159,10 @@ export const nodeEdits = {
     );
   }),
   /**
-   * N4 kinds (N4): a character run under a kind none names.
+   * N4 kinds (N4): a character run under a kind none names. N4 refuses a parent kind outside the
+   * NodeKind roster, which the row's type excludes, so the stray value, one of strayKinds and none
+   * a composed kind, is asserted to the row's parent kind: the one way to plant the row the law
+   * refuses (an owner's exception in oxlint.config.ts, edullm-bd 2026-11-28).
    */
   "N4 kinds": editingRows("N4 kinds", item, (rows) => (source) => {
     const stray = source.draw(element(strayKinds));
@@ -169,8 +172,6 @@ export const nodeEdits = {
       source.draw(
         changeDrawn(rows.nodes, isLooseCharacters, (node) => ({
           ...node,
-          // SAFETY: N4 refuses a parent kind outside the NodeKind roster, which the row's
-          // type excludes; the stray value is one of strayKinds, none a composed kind.
           parentKind: stray as Node["parentKind"],
         })),
       ),

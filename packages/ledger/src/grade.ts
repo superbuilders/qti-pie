@@ -727,7 +727,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const { child: sittingChild, stage: sittingStage } = v(sittings, "subjectSitting");
     const { package: pkg, path, n } = v(fields.ItemSession, "session");
     const { at } = v(fields.Attempt, "attempt");
-
     return r
       .match(sittings, { child: sittingChild, stage: sittingStage })
       .match(fields.ItemSession, {
@@ -764,7 +763,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const boundUnprocessed = boundUnprocessedIn(r);
     const unprocessed = boundUnprocessed;
     const { child, package: pkg, path, n, stage, first: at } = v(unprocessed, "unprocessed");
-
     return r
       .match(unprocessed, { child, first: at, n, package: pkg, path, stage })
       .where(
@@ -789,7 +787,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const { package: pkg, path: item } = v(graded, "graded");
     const { source, document } = v(fields.ResponseProgram, "program");
     const { start, end } = v(fields.Node, "root");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.ResponseProgram, { document, package: pkg, path: item, source })
@@ -820,7 +817,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, end, kind, parent } = v(fields.WalkNode, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkNode, { end, kind, package: source, parent, path: document, start })
@@ -843,7 +839,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, kind } = v(fields.WalkArea, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkArea, { kind, package: source, path: document, start })
@@ -866,7 +861,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, category, filter, at: place } = v(fields.WalkCategory, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkCategory, {
@@ -896,7 +890,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, c, place } = v(fields.WalkAreaCoord, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkAreaCoord, { c, package: source, path: document, place, start })
@@ -920,7 +913,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     } = v(roots, "root");
     const { start, class: operatorClass } = v(fields.BoundOperator, "walk");
     const { token } = v(fields.OperatorClassToken, "token");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.BoundOperator, {
@@ -949,7 +941,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, lowerIn, mode, upperIn } = v(fields.WalkEqual, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkEqual, { lowerIn, mode, package: source, path: document, start, upperIn })
@@ -972,7 +963,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, filter } = v(fields.WalkFilter, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkFilter, { filter, package: source, path: document, start })
@@ -995,7 +985,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, field, value } = v(fields.WalkFloat, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkFloat, { field, package: source, path: document, start, value })
@@ -1018,7 +1007,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, identifier } = v(fields.WalkIdent, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkIdent, { identifier, package: source, path: document, start })
@@ -1041,7 +1029,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, field, value } = v(fields.WalkInteger, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkInteger, { field, package: source, path: document, start, value })
@@ -1065,7 +1052,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, value } = v(fields.WalkLiteralBoolean, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkLiteralBoolean, { package: source, path: document, start, value })
@@ -1089,7 +1075,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, source: pairSource, target } = v(fields.WalkLiteralDirectedPair, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkLiteralDirectedPair, {
@@ -1118,7 +1103,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, base, value } = v(fields.WalkLiteralFloat, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkLiteralFloat, { base, package: source, path: document, start, value })
@@ -1142,7 +1126,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, value } = v(fields.WalkLiteralInteger, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkLiteralInteger, { package: source, path: document, start, value })
@@ -1165,7 +1148,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, greatest, least } = v(fields.WalkLiteralPair, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkLiteralPair, { greatest, least, package: source, path: document, start })
@@ -1188,7 +1170,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, x, y } = v(fields.WalkLiteralPoint, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkLiteralPoint, { package: source, path: document, start, x, y })
@@ -1211,7 +1192,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, base, value } = v(fields.WalkLiteralText, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkLiteralText, { base, package: source, path: document, start, value })
@@ -1234,7 +1214,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, field, value } = v(fields.WalkName, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkName, { field, package: source, path: document, start, value })
@@ -1257,7 +1236,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, program } = v(fields.WalkPattern, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkPattern, { package: source, path: document, program, start })
@@ -1281,7 +1259,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         end: last,
       } = v(roots, "root");
       const { start, field, ref } = v(fields.WalkRef, "walk");
-
       return r
         .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
         .match(fields.WalkRef, { field, package: source, path: document, ref, start })
@@ -1302,7 +1279,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const { start } = v(fields.WalkNode, "match");
       const { value } = v(fields.Attribute, "pattern");
       const { identifier } = v(fields.ItemVariable, "declared");
-
       return r
         .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
         .match(fields.WalkNode, {
@@ -1352,7 +1328,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const { start } = v(fields.WalkNode, "match");
       const { value } = v(fields.Attribute, "pattern");
       const { identifier } = v(fields.ItemRecordVariable, "declared");
-
       return r
         .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
         .match(fields.WalkNode, {
@@ -1404,7 +1379,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, mode } = v(fields.WalkRound, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkRound, { mode, package: source, path: document, start })
@@ -1427,7 +1401,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, caseSensitive, substring } = v(fields.WalkText, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkText, {
@@ -1450,7 +1423,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, end, parent, kind } = v(fields.DeclarationElement, "node");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclarationElement, { end, kind, package: pkg, parent, path: item, start })
@@ -1465,7 +1437,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, name, value } = v(fields.DeclarationAttribute, "attribute");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclarationAttribute, { name, package: pkg, path: item, start, value })
@@ -1480,7 +1451,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, text } = v(fields.DeclarationValueText, "value");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclarationValueText, { package: pkg, path: item, start, text })
@@ -1496,7 +1466,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { identifier, dflt, lower, upper } = v(fields.DeclaredMapping, "mapping");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredMapping, { dflt, identifier, lower, package: pkg, path: item, upper })
@@ -1511,7 +1480,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { identifier, dflt, lower, upper } = v(fields.DeclaredAreaMapping, "mapping");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredAreaMapping, {
@@ -1534,7 +1502,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, identifier, caseSensitive, value } = v(fields.DeclaredMapEntry, "entry");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredMapEntry, {
@@ -1563,7 +1530,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, identifier, kind, value } = v(fields.DeclaredAreaEntry, "entry");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredAreaEntry, {
@@ -1585,7 +1551,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, place, c } = v(fields.DeclaredAreaCoord, "coordinate");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredAreaCoord, { c, package: pkg, path: item, place, start })
@@ -1600,7 +1565,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, identifier, kind } = v(fields.DeclaredLookup, "table");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredLookup, { identifier, kind, package: pkg, path: item, start })
@@ -1615,7 +1579,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, identifier, source } = v(fields.DeclaredMatchEntry, "entry");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredMatchEntry, { identifier, package: pkg, path: item, source, start })
@@ -1631,7 +1594,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, identifier, source, boundary } = v(fields.DeclaredInterpolationEntry, "entry");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredInterpolationEntry, {
@@ -1654,7 +1616,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, base, value } = v(fields.DeclaredValueText, "value");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredValueText, { base, package: pkg, path: item, start, value })
@@ -1669,7 +1630,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, value } = v(fields.DeclaredValueInteger, "value");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredValueInteger, { package: pkg, path: item, start, value })
@@ -1684,7 +1644,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, base, value } = v(fields.DeclaredValueFloat, "value");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredValueFloat, { base, package: pkg, path: item, start, value })
@@ -1699,7 +1658,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, value } = v(fields.DeclaredValueBoolean, "value");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredValueBoolean, { package: pkg, path: item, start, value })
@@ -1714,7 +1672,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, least, greatest } = v(fields.DeclaredValuePair, "value");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredValuePair, { greatest, least, package: pkg, path: item, start })
@@ -1729,7 +1686,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, source, target } = v(fields.DeclaredValueDirectedPair, "value");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredValueDirectedPair, {
@@ -1750,7 +1706,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, x, y } = v(fields.DeclaredValuePoint, "value");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredValuePoint, { package: pkg, path: item, start, x, y })
@@ -1768,7 +1723,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const { package: pkg, path: item } = v(graded, "graded");
     const { identifier, declarationKind } = v(fields.SessionVariableName, "variable");
     const { token: kind } = v(fields.VariableKindToken, "kind");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.SessionVariableName, {
@@ -1791,7 +1745,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { at: earlier } = v(fields.ProcessedAttempt, "earlier");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.ProcessedAttempt, { at: earlier, child, n, package: pkg, path })
@@ -1811,7 +1764,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const boundPrevious = boundPreviousIn(r);
     const previous = boundPrevious;
     const { child, package: pkg, path, n, stage, previous: at } = v(previous, "previous");
-
     return r
       .match(previous, { child, n, package: pkg, path, previous: at, stage })
       .match(fields.ItemMode, { adaptive: true, package: pkg, path })
@@ -1828,7 +1780,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { at: earlier } = v(fields.Attempt, "earlier");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.Attempt, { at: earlier, child, n, package: pkg, path })
@@ -1853,7 +1804,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const ordinal = boundOrdinals;
       const { attempts } = v(ordinal, "ordinal");
       const { seed } = v(fields.SessionSeed, "seed");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .where(r.not(fields.DefaultSubmission, { at, child, n, package: pkg, path }))
@@ -1877,7 +1827,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const ordinal = boundOrdinals;
       const { attempts } = v(ordinal, "ordinal");
       const { seed } = v(fields.SessionSeed, "seed");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.DefaultSubmission, { at, child, n, package: pkg, path })
@@ -1906,7 +1855,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const boundPrevious = boundPreviousIn(r);
       const previous = boundPrevious;
       const { child, package: pkg, path, stage } = v(previous, "previous");
-
       return r.match(previous, { child, package: pkg, path, stage }).find({
         child,
         holds: Type.literal(DocGiven.fields.holds, "value"),
@@ -1921,7 +1869,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, stage } = v(retained, "retained");
       const { identifier } = v(fields.ItemVariable, "outcome");
-
       return r
         .match(retained, { child, package: pkg, path, stage })
         .match(fields.ItemVariable, {
@@ -1944,7 +1891,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, stage } = v(retained, "retained");
       const { identifier } = v(fields.ItemRecordVariable, "outcome");
-
       return r
         .match(retained, { child, package: pkg, path, stage })
         .match(fields.ItemRecordVariable, {
@@ -1967,7 +1913,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable } = v(fields.ItemSessionValue, "set");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValue, {
@@ -1992,7 +1937,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable } = v(fields.ItemSessionValue, "set");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValue, {
@@ -2017,7 +1961,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable } = v(fields.ItemSessionValue, "set");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValue, {
@@ -2048,7 +1991,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { operator } = v(fields.OperatorEvaluation, "evaluation");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.OperatorEvaluation, { at, child, n, operator, package: pkg, path })
@@ -2065,7 +2007,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { rubric, asserted } = v(fields.HumanOperatorValue, "person");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.HumanOperatorValue, { asserted, at, child, n, package: pkg, path, rubric })
@@ -2092,7 +2033,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       latest: asserted,
     } = v(latest, "latest");
     const { score } = v(fields.HumanOperatorValue, "inForce");
-
     return r
       .match(latest, { at, child, latest: asserted, n, package: pkg, path, rubric, stage })
       .match(fields.HumanOperatorValue, {
@@ -2128,7 +2068,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       latest: asserted,
     } = v(latest, "latestFeedback");
     const { feedback } = v(fields.HumanOperatorFeedback, "feedbackInForce");
-
     return r
       .match(latest, { at, child, latest: asserted, n, package: pkg, path, rubric, stage })
       .match(fields.HumanOperatorFeedback, {
@@ -2155,7 +2094,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { operator, score } = v(fields.OperatorReply, "reply");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.OperatorReply, { at, child, n, operator, package: pkg, path, score })
@@ -2179,7 +2117,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { operator, feedback } = v(fields.OperatorFeedback, "feedback");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.OperatorFeedback, { at, child, feedback, n, operator, package: pkg, path })
@@ -2204,7 +2141,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const { token: classToken } = v(fields.OperatorClassToken, "bindingClass");
     const { token: roleToken } = v(fields.TableRoleToken, "bindingRole");
     const { name: identifier } = v(fields.RegistryTableName, "bindingTable");
-
     return r
       .match(fields.RegistryBinding, { class: operatorClass, place, role, table })
       .match(fields.OperatorClassToken, { class: operatorClass, token: classToken })
@@ -2221,7 +2157,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const { key, place, table } = v(fields.RegistryEntry, "entry");
     const { name: identifier } = v(fields.RegistryTableName, "entryTable");
     const { text } = v(fields.RegistryWordText, "entryKey");
-
     return r
       .match(fields.RegistryEntry, { key, place, table })
       .match(fields.RegistryTableName, { name: identifier, table })
@@ -2237,7 +2172,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     const { key, table, value } = v(fields.RegistryValue, "value");
     const { name: identifier } = v(fields.RegistryTableName, "valueTable");
     const { text } = v(fields.RegistryWordText, "valueKey");
-
     return r
       .match(fields.RegistryValue, { key, table, value })
       .match(fields.RegistryTableName, { name: identifier, table })
@@ -2255,7 +2189,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value } = v(fields.SnapshotSingleIdentifier, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingleIdentifier, {
@@ -2285,7 +2218,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleIdentifier, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleIdentifier, {
@@ -2316,7 +2248,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedIdentifier, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedIdentifier, {
@@ -2347,7 +2278,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleIdentifier, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleIdentifier, {
@@ -2377,7 +2307,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleIdentifier, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleIdentifier, {
@@ -2407,7 +2336,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleIdentifier, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleIdentifier, {
@@ -2437,7 +2365,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleIdentifier, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleIdentifier, {
@@ -2468,7 +2395,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleIdentifier, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleIdentifier, {
@@ -2499,7 +2425,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleIdentifier, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleIdentifier, {
@@ -2530,7 +2455,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedIdentifier, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedIdentifier, {
@@ -2561,7 +2485,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedIdentifier, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedIdentifier, {
@@ -2592,7 +2515,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedIdentifier, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedIdentifier, {
@@ -2623,7 +2545,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value } = v(fields.SnapshotSingleString, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingleString, { at, child, n, package: pkg, path, value, variable })
@@ -2645,7 +2566,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleString, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleString, {
@@ -2676,7 +2596,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedString, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedString, {
@@ -2707,7 +2626,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleString, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleString, {
@@ -2737,7 +2655,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleString, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleString, {
@@ -2767,7 +2684,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleString, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleString, {
@@ -2797,7 +2713,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleString, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleString, {
@@ -2828,7 +2743,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleString, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleString, {
@@ -2859,7 +2773,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleString, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleString, {
@@ -2890,7 +2803,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedString, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedString, {
@@ -2921,7 +2833,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedString, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedString, {
@@ -2952,7 +2863,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedString, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedString, {
@@ -2983,7 +2893,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value } = v(fields.SnapshotSingleUri, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingleUri, { at, child, n, package: pkg, path, value, variable })
@@ -3005,7 +2914,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleUri, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleUri, {
@@ -3036,7 +2944,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedUri, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedUri, {
@@ -3067,7 +2974,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleUri, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleUri, {
@@ -3097,7 +3003,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleUri, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleUri, {
@@ -3127,7 +3032,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleUri, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleUri, {
@@ -3157,7 +3061,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleUri, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleUri, {
@@ -3188,7 +3091,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleUri, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleUri, {
@@ -3219,7 +3121,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleUri, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleUri, {
@@ -3250,7 +3151,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedUri, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedUri, {
@@ -3281,7 +3181,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedUri, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedUri, {
@@ -3312,7 +3211,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedUri, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedUri, {
@@ -3342,7 +3240,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const boundPrevious = boundPreviousIn(r);
       const previous = boundPrevious;
       const { child, package: pkg, path, n, stage, previous: at } = v(previous, "previous");
-
       return r
         .match(previous, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ProcessedAttempt, {
@@ -3370,7 +3267,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const boundPrevious = boundPreviousIn(r);
       const previous = boundPrevious;
       const { child, package: pkg, path, n, stage, previous: at } = v(previous, "previous");
-
       return r
         .match(previous, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ProcessedAttempt, {
@@ -3398,7 +3294,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const boundPrevious = boundPreviousIn(r);
       const previous = boundPrevious;
       const { child, package: pkg, path, n, stage, previous: at } = v(previous, "previous");
-
       return r
         .match(previous, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ProcessedAttempt, {
@@ -3426,7 +3321,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const boundPrevious = boundPreviousIn(r);
       const previous = boundPrevious;
       const { child, package: pkg, path, n, stage, previous: at } = v(previous, "previous");
-
       return r
         .match(previous, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ProcessedAttempt, {
@@ -3455,7 +3349,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, value } = v(fields.SnapshotSingleIdentifier, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -3491,7 +3384,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, value, count } = v(fields.SnapshotMultipleIdentifier, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -3528,7 +3420,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, value, place } = v(fields.SnapshotOrderedIdentifier, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -3565,7 +3456,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, value } = v(fields.SnapshotSingleString, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -3593,7 +3483,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, value, count } = v(fields.SnapshotMultipleString, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -3630,7 +3519,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, value, place } = v(fields.SnapshotOrderedString, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -3667,7 +3555,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, value } = v(fields.SnapshotSingleUri, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -3695,7 +3582,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, value, count } = v(fields.SnapshotMultipleUri, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -3732,7 +3618,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, value, place } = v(fields.SnapshotOrderedUri, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -3775,7 +3660,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value } = v(fields.SnapshotSingleInteger, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingleInteger, {
@@ -3804,7 +3688,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleInteger, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleInteger, {
@@ -3834,7 +3717,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedInteger, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedInteger, {
@@ -3864,7 +3746,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleInteger, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleInteger, {
@@ -3893,7 +3774,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleInteger, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleInteger, {
@@ -3922,7 +3802,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleInteger, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleInteger, {
@@ -3951,7 +3830,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleInteger, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleInteger, {
@@ -3981,7 +3859,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleInteger, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleInteger, {
@@ -4011,7 +3888,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleInteger, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleInteger, {
@@ -4041,7 +3917,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedInteger, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedInteger, {
@@ -4071,7 +3946,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedInteger, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedInteger, {
@@ -4101,7 +3975,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedInteger, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedInteger, {
@@ -4130,7 +4003,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const boundOrdinals = boundOrdinalsIn(r);
       const ordinal = boundOrdinals;
       const { child, package: pkg, path, stage, attempts } = v(ordinal, "ordinal");
-
       return r.match(ordinal, { attempts, child, package: pkg, path, stage }).find({
         child,
         count: Type.literal(DocText.fields.count, 1n),
@@ -4148,7 +4020,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, value } = v(fields.SnapshotSingleInteger, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -4183,7 +4054,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, value, count } = v(fields.SnapshotMultipleInteger, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -4219,7 +4089,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, value, place } = v(fields.SnapshotOrderedInteger, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -4261,7 +4130,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value } = v(fields.SnapshotSingleFloat, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingleFloat, { at, child, n, package: pkg, path, value, variable })
@@ -4283,7 +4151,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleFloat, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleFloat, {
@@ -4314,7 +4181,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedFloat, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedFloat, {
@@ -4345,7 +4211,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleFloat, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFloat, {
@@ -4375,7 +4240,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleFloat, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFloat, {
@@ -4405,7 +4269,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleFloat, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFloat, {
@@ -4435,7 +4298,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleFloat, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFloat, {
@@ -4466,7 +4328,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleFloat, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFloat, {
@@ -4497,7 +4358,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleFloat, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFloat, {
@@ -4528,7 +4388,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedFloat, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFloat, {
@@ -4559,7 +4418,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedFloat, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFloat, {
@@ -4590,7 +4448,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedFloat, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFloat, {
@@ -4621,7 +4478,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value } = v(fields.SnapshotSingleDuration, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingleDuration, {
@@ -4651,7 +4507,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleDuration, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleDuration, {
@@ -4682,7 +4537,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedDuration, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedDuration, {
@@ -4713,7 +4567,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleDuration, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDuration, {
@@ -4743,7 +4596,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleDuration, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDuration, {
@@ -4773,7 +4625,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleDuration, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDuration, {
@@ -4803,7 +4654,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleDuration, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDuration, {
@@ -4834,7 +4684,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleDuration, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDuration, {
@@ -4865,7 +4714,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleDuration, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDuration, {
@@ -4896,7 +4744,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedDuration, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDuration, {
@@ -4927,7 +4774,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedDuration, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDuration, {
@@ -4958,7 +4804,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedDuration, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDuration, {
@@ -4989,7 +4834,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, value } = v(fields.SnapshotSingleFloat, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -5017,7 +4861,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, value, count } = v(fields.SnapshotMultipleFloat, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -5054,7 +4897,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, value, place } = v(fields.SnapshotOrderedFloat, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -5091,7 +4933,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, value } = v(fields.SnapshotSingleDuration, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -5127,7 +4968,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, value, count } = v(fields.SnapshotMultipleDuration, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -5164,7 +5004,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, value, place } = v(fields.SnapshotOrderedDuration, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -5207,7 +5046,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value } = v(fields.SnapshotSingleBoolean, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingleBoolean, {
@@ -5236,7 +5074,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleBoolean, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleBoolean, {
@@ -5266,7 +5103,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedBoolean, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedBoolean, {
@@ -5296,7 +5132,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleBoolean, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleBoolean, {
@@ -5325,7 +5160,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleBoolean, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleBoolean, {
@@ -5354,7 +5188,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleBoolean, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleBoolean, {
@@ -5383,7 +5216,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleBoolean, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleBoolean, {
@@ -5413,7 +5245,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleBoolean, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleBoolean, {
@@ -5443,7 +5274,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleBoolean, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleBoolean, {
@@ -5473,7 +5303,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedBoolean, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedBoolean, {
@@ -5503,7 +5332,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedBoolean, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedBoolean, {
@@ -5533,7 +5361,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedBoolean, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedBoolean, {
@@ -5563,7 +5390,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, value } = v(fields.SnapshotSingleBoolean, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -5598,7 +5424,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, value, count } = v(fields.SnapshotMultipleBoolean, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -5634,7 +5459,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, value, place } = v(fields.SnapshotOrderedBoolean, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -5676,7 +5500,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, least, greatest } = v(fields.SnapshotSinglePair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSinglePair, {
@@ -5707,7 +5530,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, least, greatest, count } = v(fields.SnapshotMultiplePair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultiplePair, {
@@ -5739,7 +5561,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, least, greatest, place } = v(fields.SnapshotOrderedPair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedPair, {
@@ -5771,7 +5592,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, least, greatest } = v(fields.ItemSessionValueSinglePair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePair, {
@@ -5802,7 +5622,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, least, greatest } = v(fields.ItemSessionValueSinglePair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePair, {
@@ -5833,7 +5652,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, least, greatest } = v(fields.ItemSessionValueSinglePair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePair, {
@@ -5864,7 +5682,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, least, greatest, count } = v(fields.ItemSessionValueMultiplePair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePair, {
@@ -5896,7 +5713,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, least, greatest, count } = v(fields.ItemSessionValueMultiplePair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePair, {
@@ -5928,7 +5744,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, least, greatest, count } = v(fields.ItemSessionValueMultiplePair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePair, {
@@ -5960,7 +5775,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, least, greatest, place } = v(fields.ItemSessionValueOrderedPair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPair, {
@@ -5992,7 +5806,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, least, greatest, place } = v(fields.ItemSessionValueOrderedPair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPair, {
@@ -6024,7 +5837,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, least, greatest, place } = v(fields.ItemSessionValueOrderedPair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPair, {
@@ -6056,7 +5868,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, least, greatest } = v(fields.SnapshotSinglePair, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -6093,7 +5904,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, least, greatest, count } = v(fields.SnapshotMultiplePair, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -6131,7 +5941,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, least, greatest, place } = v(fields.SnapshotOrderedPair, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -6175,7 +5984,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, source, target } = v(fields.SnapshotSingleDirectedPair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingleDirectedPair, {
@@ -6206,7 +6014,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, source, target, count } = v(fields.SnapshotMultipleDirectedPair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleDirectedPair, {
@@ -6238,7 +6045,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, source, target, place } = v(fields.SnapshotOrderedDirectedPair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedDirectedPair, {
@@ -6270,7 +6076,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, source, target } = v(fields.ItemSessionValueSingleDirectedPair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDirectedPair, {
@@ -6301,7 +6106,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, source, target } = v(fields.ItemSessionValueSingleDirectedPair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDirectedPair, {
@@ -6332,7 +6136,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, source, target } = v(fields.ItemSessionValueSingleDirectedPair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDirectedPair, {
@@ -6366,7 +6169,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleDirectedPair,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDirectedPair, {
@@ -6401,7 +6203,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleDirectedPair,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDirectedPair, {
@@ -6436,7 +6237,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleDirectedPair,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDirectedPair, {
@@ -6471,7 +6271,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedDirectedPair,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDirectedPair, {
@@ -6506,7 +6305,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedDirectedPair,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDirectedPair, {
@@ -6541,7 +6339,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedDirectedPair,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDirectedPair, {
@@ -6573,7 +6370,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, source, target } = v(fields.SnapshotSingleDirectedPair, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -6610,7 +6406,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, source, target, count } = v(fields.SnapshotMultipleDirectedPair, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -6648,7 +6443,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, source, target, place } = v(fields.SnapshotOrderedDirectedPair, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -6692,7 +6486,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, x, y } = v(fields.SnapshotSinglePoint, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSinglePoint, { at, child, n, package: pkg, path, variable, x, y })
@@ -6714,7 +6507,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, x, y, count } = v(fields.SnapshotMultiplePoint, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultiplePoint, {
@@ -6746,7 +6538,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, x, y, place } = v(fields.SnapshotOrderedPoint, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedPoint, {
@@ -6778,7 +6569,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, x, y } = v(fields.ItemSessionValueSinglePoint, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePoint, {
@@ -6809,7 +6599,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, x, y } = v(fields.ItemSessionValueSinglePoint, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePoint, {
@@ -6840,7 +6629,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, x, y } = v(fields.ItemSessionValueSinglePoint, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePoint, {
@@ -6871,7 +6659,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, x, y, count } = v(fields.ItemSessionValueMultiplePoint, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePoint, {
@@ -6903,7 +6690,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, x, y, count } = v(fields.ItemSessionValueMultiplePoint, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePoint, {
@@ -6935,7 +6721,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, x, y, count } = v(fields.ItemSessionValueMultiplePoint, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePoint, {
@@ -6967,7 +6752,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, x, y, place } = v(fields.ItemSessionValueOrderedPoint, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPoint, {
@@ -6999,7 +6783,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, x, y, place } = v(fields.ItemSessionValueOrderedPoint, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPoint, {
@@ -7031,7 +6814,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, x, y, place } = v(fields.ItemSessionValueOrderedPoint, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPoint, {
@@ -7063,7 +6845,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, x, y } = v(fields.SnapshotSinglePoint, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -7091,7 +6872,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, x, y, count } = v(fields.SnapshotMultiplePoint, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -7129,7 +6909,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, x, y, place } = v(fields.SnapshotOrderedPoint, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -7173,7 +6952,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, digest, type, name } = v(fields.SnapshotSingleFile, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingleFile, {
@@ -7206,7 +6984,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, digest, type, name, count } = v(fields.SnapshotMultipleFile, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleFile, {
@@ -7240,7 +7017,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, digest, type, name, place } = v(fields.SnapshotOrderedFile, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedFile, {
@@ -7274,7 +7050,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, digest, type, name } = v(fields.ItemSessionValueSingleFile, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFile, {
@@ -7307,7 +7082,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, digest, type, name } = v(fields.ItemSessionValueSingleFile, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFile, {
@@ -7340,7 +7114,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, digest, type, name } = v(fields.ItemSessionValueSingleFile, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFile, {
@@ -7376,7 +7149,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleFile,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFile, {
@@ -7413,7 +7185,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleFile,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFile, {
@@ -7450,7 +7221,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleFile,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFile, {
@@ -7487,7 +7257,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedFile,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFile, {
@@ -7524,7 +7293,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedFile,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFile, {
@@ -7561,7 +7329,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedFile,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFile, {
@@ -7595,7 +7362,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, digest, type, name } = v(fields.SnapshotSingleFile, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -7634,7 +7400,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, digest, type, name, count } = v(fields.SnapshotMultipleFile, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -7674,7 +7439,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, digest, type, name, place } = v(fields.SnapshotOrderedFile, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemVariable, {
@@ -7720,7 +7484,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordIdentifier, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -7751,7 +7514,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordString, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -7782,7 +7544,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordUri, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -7813,7 +7574,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, field, value } = v(fields.SnapshotRecordIdentifier, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemRecordVariable, {
@@ -7850,7 +7610,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, field, value } = v(fields.SnapshotRecordString, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemRecordVariable, {
@@ -7887,7 +7646,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, field, value } = v(fields.SnapshotRecordUri, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemRecordVariable, {
@@ -7930,7 +7688,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordInteger, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -7960,7 +7717,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, field, value } = v(fields.SnapshotRecordInteger, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemRecordVariable, {
@@ -8002,7 +7758,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordFloat, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -8033,7 +7788,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordDuration, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -8064,7 +7818,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, field, value } = v(fields.SnapshotRecordFloat, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemRecordVariable, {
@@ -8101,7 +7854,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, field, value } = v(fields.SnapshotRecordDuration, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemRecordVariable, {
@@ -8144,7 +7896,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordBoolean, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -8174,7 +7925,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, field, value } = v(fields.SnapshotRecordBoolean, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemRecordVariable, {
@@ -8216,7 +7966,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, least, greatest } = v(fields.SnapshotRecordPair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -8248,7 +7997,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, field, least, greatest } = v(fields.SnapshotRecordPair, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemRecordVariable, {
@@ -8292,7 +8040,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, source, target } = v(fields.SnapshotRecordDirectedPair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -8324,7 +8071,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, field, source, target } = v(fields.SnapshotRecordDirectedPair, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemRecordVariable, {
@@ -8368,7 +8114,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, x, y } = v(fields.SnapshotRecordPoint, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -8400,7 +8145,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, field, x, y } = v(fields.SnapshotRecordPoint, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemRecordVariable, {
@@ -8444,7 +8188,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, digest, type, name } = v(fields.SnapshotRecordFile, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -8478,7 +8221,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const retained = boundRetained;
       const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
       const { variable, field, digest, type, name } = v(fields.SnapshotRecordFile, "value");
-
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ItemRecordVariable, {
@@ -8513,7 +8255,6 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
           stage,
         });
     });
-
   return {
     area_coords: areaCoordsOf,
     area_entries: areaMapEntriesOf,
@@ -8736,7 +8477,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
   const declarations = query(delivery).rule((r) => {
     const { package: pkg, path: item } = v(answered, "answered");
     const { start, end, parent, kind } = v(fields.DeclarationElement, "node");
-
     return r
       .match(answered, { package: pkg, path: item })
       .match(fields.DeclarationElement, { end, kind, package: pkg, parent, path: item, start })
@@ -8746,7 +8486,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
   const declarationAttributes = query(delivery).rule((r) => {
     const { package: pkg, path: item } = v(answered, "answered");
     const { start, name, value } = v(fields.DeclarationAttribute, "attribute");
-
     return r
       .match(answered, { package: pkg, path: item })
       .match(fields.DeclarationAttribute, { name, package: pkg, path: item, start, value })
@@ -8756,7 +8495,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
   const declarationTexts = query(delivery).rule((r) => {
     const { package: pkg, path: item } = v(answered, "answered");
     const { start, text } = v(fields.DeclarationValueText, "value");
-
     return r
       .match(answered, { package: pkg, path: item })
       .match(fields.DeclarationValueText, { package: pkg, path: item, start, text })
@@ -8767,7 +8505,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     const { package: pkg, path: item } = v(answered, "answered");
     const { identifier, declarationKind } = v(fields.SessionVariableName, "variable");
     const { token: kind } = v(fields.VariableKindToken, "kind");
-
     return r
       .match(answered, { package: pkg, path: item })
       .match(fields.SessionVariableName, {
@@ -8844,7 +8581,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable } = v(fields.ItemSessionValue, "set");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValue, {
@@ -8867,7 +8603,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable } = v(fields.ItemSessionValue, "set");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValue, {
@@ -8890,7 +8625,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable } = v(fields.ItemSessionValue, "set");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValue, {
@@ -8923,7 +8657,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotSingleIdentifier.fields.variable,
       });
       const { variable, value } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { value, variable })
@@ -8948,7 +8681,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotMultipleIdentifier.fields.variable,
       });
       const { variable, value, count } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { count, value, variable })
@@ -8973,7 +8705,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotOrderedIdentifier.fields.variable,
       });
       const { variable, value, place } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { place, value, variable })
@@ -8997,7 +8728,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotSingleString.fields.variable,
       });
       const { variable, value } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { value, variable })
@@ -9022,7 +8752,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotMultipleString.fields.variable,
       });
       const { variable, value, count } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { count, value, variable })
@@ -9047,7 +8776,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotOrderedString.fields.variable,
       });
       const { variable, value, place } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { place, value, variable })
@@ -9071,7 +8799,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotSingleUri.fields.variable,
       });
       const { variable, value } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { value, variable })
@@ -9096,7 +8823,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotMultipleUri.fields.variable,
       });
       const { variable, value, count } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { count, value, variable })
@@ -9121,7 +8847,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotOrderedUri.fields.variable,
       });
       const { variable, value, place } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { place, value, variable })
@@ -9143,7 +8868,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.Identifier.bind({ sessions: latestSession });
       const { variable, value } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, {
@@ -9178,7 +8902,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleIdentifier, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleIdentifier, {
@@ -9214,7 +8937,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedIdentifier, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedIdentifier, {
@@ -9251,7 +8973,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.String.bind({ sessions: latestSession });
       const { variable, value } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, { at, child, n, package: pkg, path, value, variable })
@@ -9278,7 +8999,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleString, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleString, {
@@ -9314,7 +9034,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedString, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedString, {
@@ -9351,7 +9070,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.Uri.bind({ sessions: latestSession });
       const { variable, value } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, { at, child, n, package: pkg, path, value, variable })
@@ -9378,7 +9096,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleUri, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleUri, {
@@ -9414,7 +9131,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedUri, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedUri, {
@@ -9557,7 +9273,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleIdentifier, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleIdentifier, {
@@ -9585,7 +9300,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleIdentifier, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleIdentifier, {
@@ -9613,7 +9327,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleIdentifier, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleIdentifier, {
@@ -9641,7 +9354,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleIdentifier, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleIdentifier, {
@@ -9670,7 +9382,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleIdentifier, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleIdentifier, {
@@ -9699,7 +9410,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleIdentifier, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleIdentifier, {
@@ -9728,7 +9438,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedIdentifier, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedIdentifier, {
@@ -9757,7 +9466,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedIdentifier, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedIdentifier, {
@@ -9786,7 +9494,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedIdentifier, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedIdentifier, {
@@ -9815,7 +9522,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleString, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleString, {
@@ -9843,7 +9549,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleString, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleString, {
@@ -9871,7 +9576,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleString, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleString, {
@@ -9899,7 +9603,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleString, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleString, {
@@ -9928,7 +9631,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleString, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleString, {
@@ -9957,7 +9659,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleString, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleString, {
@@ -9986,7 +9687,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedString, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedString, {
@@ -10015,7 +9715,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedString, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedString, {
@@ -10044,7 +9743,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedString, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedString, {
@@ -10073,7 +9771,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleUri, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleUri, {
@@ -10101,7 +9798,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleUri, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleUri, {
@@ -10129,7 +9825,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleUri, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleUri, {
@@ -10157,7 +9852,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleUri, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleUri, {
@@ -10186,7 +9880,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleUri, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleUri, {
@@ -10215,7 +9908,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleUri, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleUri, {
@@ -10244,7 +9936,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedUri, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedUri, {
@@ -10273,7 +9964,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedUri, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedUri, {
@@ -10302,7 +9992,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedUri, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedUri, {
@@ -10341,7 +10030,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotSingleInteger.fields.variable,
       });
       const { variable, value } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { value, variable })
@@ -10365,7 +10053,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotMultipleInteger.fields.variable,
       });
       const { variable, value, count } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { count, value, variable })
@@ -10389,7 +10076,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotOrderedInteger.fields.variable,
       });
       const { variable, value, place } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { place, value, variable })
@@ -10410,7 +10096,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.Integer.bind({ sessions: latestSession });
       const { variable, value } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, {
@@ -10444,7 +10129,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleInteger, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleInteger, {
@@ -10479,7 +10163,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedInteger, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedInteger, {
@@ -10513,7 +10196,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleInteger, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleInteger, {
@@ -10540,7 +10222,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleInteger, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleInteger, {
@@ -10567,7 +10248,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleInteger, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleInteger, {
@@ -10594,7 +10274,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleInteger, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleInteger, {
@@ -10622,7 +10301,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleInteger, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleInteger, {
@@ -10650,7 +10328,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleInteger, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleInteger, {
@@ -10678,7 +10355,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedInteger, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedInteger, {
@@ -10706,7 +10382,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedInteger, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedInteger, {
@@ -10734,7 +10409,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedInteger, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedInteger, {
@@ -10772,7 +10446,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotSingleFloat.fields.variable,
       });
       const { variable, value } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { value, variable })
@@ -10798,7 +10471,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotMultipleFloat.fields.variable,
       });
       const { variable, value, count } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { count, value, variable })
@@ -10823,7 +10495,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotOrderedFloat.fields.variable,
       });
       const { variable, value, place } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { place, value, variable })
@@ -10847,7 +10518,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotSingleDuration.fields.variable,
       });
       const { variable, value } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { value, variable })
@@ -10873,7 +10543,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotMultipleDuration.fields.variable,
       });
       const { variable, value, count } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { count, value, variable })
@@ -10898,7 +10567,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotOrderedDuration.fields.variable,
       });
       const { variable, value, place } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { place, value, variable })
@@ -10920,7 +10588,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.Float.bind({ sessions: latestSession });
       const { variable, value } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, { at, child, n, package: pkg, path, value, variable })
@@ -10947,7 +10614,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleFloat, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleFloat, {
@@ -10983,7 +10649,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedFloat, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedFloat, {
@@ -11020,7 +10685,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.Duration.bind({ sessions: latestSession });
       const { variable, value } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, {
@@ -11055,7 +10719,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleDuration, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleDuration, {
@@ -11091,7 +10754,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedDuration, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedDuration, {
@@ -11126,7 +10788,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleFloat, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFloat, {
@@ -11154,7 +10815,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleFloat, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFloat, {
@@ -11182,7 +10842,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleFloat, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFloat, {
@@ -11210,7 +10869,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleFloat, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFloat, {
@@ -11239,7 +10897,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleFloat, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFloat, {
@@ -11268,7 +10925,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleFloat, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFloat, {
@@ -11297,7 +10953,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedFloat, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFloat, {
@@ -11326,7 +10981,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedFloat, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFloat, {
@@ -11355,7 +11009,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedFloat, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFloat, {
@@ -11384,7 +11037,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleDuration, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDuration, {
@@ -11412,7 +11064,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleDuration, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDuration, {
@@ -11440,7 +11091,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleDuration, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDuration, {
@@ -11468,7 +11118,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleDuration, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDuration, {
@@ -11497,7 +11146,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleDuration, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDuration, {
@@ -11526,7 +11174,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleDuration, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDuration, {
@@ -11555,7 +11202,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedDuration, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDuration, {
@@ -11584,7 +11230,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedDuration, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDuration, {
@@ -11613,7 +11258,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedDuration, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDuration, {
@@ -11652,7 +11296,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotSingleBoolean.fields.variable,
       });
       const { variable, value } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { value, variable })
@@ -11676,7 +11319,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotMultipleBoolean.fields.variable,
       });
       const { variable, value, count } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { count, value, variable })
@@ -11700,7 +11342,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotOrderedBoolean.fields.variable,
       });
       const { variable, value, place } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { place, value, variable })
@@ -11721,7 +11362,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.Boolean.bind({ sessions: latestSession });
       const { variable, value } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, {
@@ -11755,7 +11395,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleBoolean, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleBoolean, {
@@ -11790,7 +11429,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedBoolean, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedBoolean, {
@@ -11824,7 +11462,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleBoolean, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleBoolean, {
@@ -11851,7 +11488,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleBoolean, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleBoolean, {
@@ -11878,7 +11514,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleBoolean, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleBoolean, {
@@ -11905,7 +11540,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleBoolean, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleBoolean, {
@@ -11933,7 +11567,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleBoolean, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleBoolean, {
@@ -11961,7 +11594,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleBoolean, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleBoolean, {
@@ -11989,7 +11621,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedBoolean, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedBoolean, {
@@ -12017,7 +11648,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedBoolean, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedBoolean, {
@@ -12045,7 +11675,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedBoolean, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedBoolean, {
@@ -12084,7 +11713,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotSinglePair.fields.variable,
       });
       const { variable, least, greatest } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { greatest, least, variable })
@@ -12110,7 +11738,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotMultiplePair.fields.variable,
       });
       const { variable, least, greatest, count } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { count, greatest, least, variable })
@@ -12136,7 +11763,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotOrderedPair.fields.variable,
       });
       const { variable, least, greatest, place } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { greatest, least, place, variable })
@@ -12158,7 +11784,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.Pair.bind({ sessions: latestSession });
       const { variable, least, greatest } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, {
@@ -12194,7 +11819,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, least, greatest, count } = v(fields.SnapshotMultiplePair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultiplePair, {
@@ -12231,7 +11855,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, least, greatest, place } = v(fields.SnapshotOrderedPair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedPair, {
@@ -12267,7 +11890,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, least, greatest } = v(fields.ItemSessionValueSinglePair, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePair, {
@@ -12296,7 +11918,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, least, greatest } = v(fields.ItemSessionValueSinglePair, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePair, {
@@ -12325,7 +11946,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, least, greatest } = v(fields.ItemSessionValueSinglePair, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePair, {
@@ -12354,7 +11974,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, least, greatest, count } = v(fields.ItemSessionValueMultiplePair, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePair, {
@@ -12384,7 +12003,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, least, greatest, count } = v(fields.ItemSessionValueMultiplePair, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePair, {
@@ -12414,7 +12032,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, least, greatest, count } = v(fields.ItemSessionValueMultiplePair, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePair, {
@@ -12444,7 +12061,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, least, greatest, place } = v(fields.ItemSessionValueOrderedPair, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPair, {
@@ -12474,7 +12090,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, least, greatest, place } = v(fields.ItemSessionValueOrderedPair, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPair, {
@@ -12504,7 +12119,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, least, greatest, place } = v(fields.ItemSessionValueOrderedPair, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPair, {
@@ -12545,7 +12159,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotSingleDirectedPair.fields.variable,
       });
       const { variable, source, target } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { source, target, variable })
@@ -12571,7 +12184,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotMultipleDirectedPair.fields.variable,
       });
       const { variable, source, target, count } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { count, source, target, variable })
@@ -12597,7 +12209,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotOrderedDirectedPair.fields.variable,
       });
       const { variable, source, target, place } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { place, source, target, variable })
@@ -12619,7 +12230,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.DirectedPair.bind({ sessions: latestSession });
       const { variable, source, target } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, {
@@ -12655,7 +12265,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, source, target, count } = v(fields.SnapshotMultipleDirectedPair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleDirectedPair, {
@@ -12692,7 +12301,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, source, target, place } = v(fields.SnapshotOrderedDirectedPair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedDirectedPair, {
@@ -12728,7 +12336,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, source, target } = v(fields.ItemSessionValueSingleDirectedPair, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDirectedPair, {
@@ -12757,7 +12364,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, source, target } = v(fields.ItemSessionValueSingleDirectedPair, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDirectedPair, {
@@ -12786,7 +12392,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, source, target } = v(fields.ItemSessionValueSingleDirectedPair, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDirectedPair, {
@@ -12818,7 +12423,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleDirectedPair,
         "value",
       );
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDirectedPair, {
@@ -12851,7 +12455,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleDirectedPair,
         "value",
       );
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDirectedPair, {
@@ -12884,7 +12487,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleDirectedPair,
         "value",
       );
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDirectedPair, {
@@ -12917,7 +12519,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedDirectedPair,
         "value",
       );
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDirectedPair, {
@@ -12950,7 +12551,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedDirectedPair,
         "value",
       );
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDirectedPair, {
@@ -12983,7 +12583,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedDirectedPair,
         "value",
       );
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDirectedPair, {
@@ -13024,7 +12623,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         y: fields.SnapshotSinglePoint.fields.y,
       });
       const { variable, x, y } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { variable, x, y })
@@ -13050,7 +12648,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         y: fields.SnapshotMultiplePoint.fields.y,
       });
       const { variable, x, y, count } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { count, variable, x, y })
@@ -13076,7 +12673,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         y: fields.SnapshotOrderedPoint.fields.y,
       });
       const { variable, x, y, place } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { place, variable, x, y })
@@ -13098,7 +12694,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.Point.bind({ sessions: latestSession });
       const { variable, x, y } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, { at, child, n, package: pkg, path, variable, x, y })
@@ -13125,7 +12720,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, x, y, count } = v(fields.SnapshotMultiplePoint, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultiplePoint, {
@@ -13162,7 +12756,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, x, y, place } = v(fields.SnapshotOrderedPoint, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedPoint, {
@@ -13198,7 +12791,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, x, y } = v(fields.ItemSessionValueSinglePoint, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePoint, {
@@ -13227,7 +12819,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, x, y } = v(fields.ItemSessionValueSinglePoint, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePoint, {
@@ -13256,7 +12847,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, x, y } = v(fields.ItemSessionValueSinglePoint, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePoint, {
@@ -13285,7 +12875,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, x, y, count } = v(fields.ItemSessionValueMultiplePoint, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePoint, {
@@ -13315,7 +12904,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, x, y, count } = v(fields.ItemSessionValueMultiplePoint, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePoint, {
@@ -13345,7 +12933,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, x, y, count } = v(fields.ItemSessionValueMultiplePoint, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePoint, {
@@ -13375,7 +12962,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, x, y, place } = v(fields.ItemSessionValueOrderedPoint, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPoint, {
@@ -13405,7 +12991,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, x, y, place } = v(fields.ItemSessionValueOrderedPoint, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPoint, {
@@ -13435,7 +13020,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, x, y, place } = v(fields.ItemSessionValueOrderedPoint, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPoint, {
@@ -13477,7 +13061,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotSingleFile.fields.variable,
       });
       const { variable, digest, type, name } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { digest, name, type, variable })
@@ -13505,7 +13088,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotMultipleFile.fields.variable,
       });
       const { variable, digest, type, name, count } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { count, digest, name, type, variable })
@@ -13533,7 +13115,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotOrderedFile.fields.variable,
       });
       const { variable, digest, type, name, place } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { digest, name, place, type, variable })
@@ -13556,7 +13137,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.File.bind({ sessions: latestSession });
       const { variable, digest, type, name } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, {
@@ -13594,7 +13174,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, digest, type, name, count } = v(fields.SnapshotMultipleFile, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleFile, {
@@ -13633,7 +13212,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, digest, type, name, place } = v(fields.SnapshotOrderedFile, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedFile, {
@@ -13671,7 +13249,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, digest, type, name } = v(fields.ItemSessionValueSingleFile, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFile, {
@@ -13702,7 +13279,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, digest, type, name } = v(fields.ItemSessionValueSingleFile, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFile, {
@@ -13733,7 +13309,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, digest, type, name } = v(fields.ItemSessionValueSingleFile, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFile, {
@@ -13767,7 +13342,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleFile,
         "value",
       );
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFile, {
@@ -13802,7 +13376,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleFile,
         "value",
       );
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFile, {
@@ -13837,7 +13410,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleFile,
         "value",
       );
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFile, {
@@ -13872,7 +13444,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedFile,
         "value",
       );
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFile, {
@@ -13907,7 +13478,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedFile,
         "value",
       );
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFile, {
@@ -13942,7 +13512,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedFile,
         "value",
       );
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFile, {
@@ -13985,7 +13554,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotRecordIdentifier.fields.variable,
       });
       const { variable, field, value } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { field, value, variable })
@@ -14009,7 +13577,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotRecordString.fields.variable,
       });
       const { variable, field, value } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { field, value, variable })
@@ -14033,7 +13600,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotRecordUri.fields.variable,
       });
       const { variable, field, value } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { field, value, variable })
@@ -14053,7 +13619,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordIdentifier, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -14089,7 +13654,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordString, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -14125,7 +13689,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordUri, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -14171,7 +13734,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotRecordInteger.fields.variable,
       });
       const { variable, field, value } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { field, value, variable })
@@ -14190,7 +13752,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordInteger, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -14235,7 +13796,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotRecordFloat.fields.variable,
       });
       const { variable, field, value } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { field, value, variable })
@@ -14259,7 +13819,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotRecordDuration.fields.variable,
       });
       const { variable, field, value } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { field, value, variable })
@@ -14279,7 +13838,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordFloat, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -14315,7 +13873,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordDuration, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -14361,7 +13918,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotRecordBoolean.fields.variable,
       });
       const { variable, field, value } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { field, value, variable })
@@ -14380,7 +13936,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordBoolean, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -14426,7 +13981,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotRecordPair.fields.variable,
       });
       const { variable, field, least, greatest } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { field, greatest, least, variable })
@@ -14446,7 +14000,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, least, greatest } = v(fields.SnapshotRecordPair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -14494,7 +14047,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotRecordDirectedPair.fields.variable,
       });
       const { variable, field, source, target } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { field, source, target, variable })
@@ -14514,7 +14066,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, source, target } = v(fields.SnapshotRecordDirectedPair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -14562,7 +14113,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         y: fields.SnapshotRecordPoint.fields.y,
       });
       const { variable, field, x, y } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { field, variable, x, y })
@@ -14582,7 +14132,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, x, y } = v(fields.SnapshotRecordPoint, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -14631,7 +14180,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotRecordFile.fields.variable,
       });
       const { variable, field, digest, type, name } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { digest, field, name, type, variable })
@@ -14652,7 +14200,6 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, digest, type, name } = v(fields.SnapshotRecordFile, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -15313,7 +14860,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
     const answered = answeredIn(r);
     const { package: pkg, path: item } = v(answered, "answered");
     const { start, end, parent, kind } = v(fields.DeclarationElement, "node");
-
     return r
       .match(answered, { package: pkg, path: item })
       .match(fields.DeclarationElement, { end, kind, package: pkg, parent, path: item, start })
@@ -15324,7 +14870,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
     const answered = answeredIn(r);
     const { package: pkg, path: item } = v(answered, "answered");
     const { start, name, value } = v(fields.DeclarationAttribute, "attribute");
-
     return r
       .match(answered, { package: pkg, path: item })
       .match(fields.DeclarationAttribute, { name, package: pkg, path: item, start, value })
@@ -15335,7 +14880,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
     const answered = answeredIn(r);
     const { package: pkg, path: item } = v(answered, "answered");
     const { start, text } = v(fields.DeclarationValueText, "value");
-
     return r
       .match(answered, { package: pkg, path: item })
       .match(fields.DeclarationValueText, { package: pkg, path: item, start, text })
@@ -15347,7 +14891,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
     const { package: pkg, path: item } = v(answered, "answered");
     const { identifier, declarationKind } = v(fields.SessionVariableName, "variable");
     const { token: kind } = v(fields.VariableKindToken, "kind");
-
     return r
       .match(answered, { package: pkg, path: item })
       .match(fields.SessionVariableName, {
@@ -15428,7 +14971,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable } = v(fields.ItemSessionValue, "set");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValue, {
@@ -15452,7 +14994,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable } = v(fields.ItemSessionValue, "set");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValue, {
@@ -15476,7 +15017,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable } = v(fields.ItemSessionValue, "set");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValue, {
@@ -15510,7 +15050,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotSingleIdentifier.fields.variable,
       });
       const { variable, value } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { value, variable })
@@ -15536,7 +15075,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotMultipleIdentifier.fields.variable,
       });
       const { variable, value, count } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { count, value, variable })
@@ -15562,7 +15100,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotOrderedIdentifier.fields.variable,
       });
       const { variable, value, place } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { place, value, variable })
@@ -15587,7 +15124,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotSingleString.fields.variable,
       });
       const { variable, value } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { value, variable })
@@ -15613,7 +15149,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotMultipleString.fields.variable,
       });
       const { variable, value, count } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { count, value, variable })
@@ -15639,7 +15174,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotOrderedString.fields.variable,
       });
       const { variable, value, place } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { place, value, variable })
@@ -15664,7 +15198,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotSingleUri.fields.variable,
       });
       const { variable, value } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { value, variable })
@@ -15690,7 +15223,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotMultipleUri.fields.variable,
       });
       const { variable, value, count } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { count, value, variable })
@@ -15716,7 +15248,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotOrderedUri.fields.variable,
       });
       const { variable, value, place } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { place, value, variable })
@@ -15740,7 +15271,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.Identifier.bind({ sessions: latestSession });
       const { variable, value } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, {
@@ -15776,7 +15306,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleIdentifier, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleIdentifier, {
@@ -15813,7 +15342,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedIdentifier, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedIdentifier, {
@@ -15852,7 +15380,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.String.bind({ sessions: latestSession });
       const { variable, value } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, { at, child, n, package: pkg, path, value, variable })
@@ -15880,7 +15407,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleString, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleString, {
@@ -15917,7 +15443,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedString, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedString, {
@@ -15956,7 +15481,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.Uri.bind({ sessions: latestSession });
       const { variable, value } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, { at, child, n, package: pkg, path, value, variable })
@@ -15984,7 +15508,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleUri, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleUri, {
@@ -16021,7 +15544,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedUri, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedUri, {
@@ -16169,7 +15691,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleIdentifier, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleIdentifier, {
@@ -16198,7 +15719,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleIdentifier, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleIdentifier, {
@@ -16227,7 +15747,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleIdentifier, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleIdentifier, {
@@ -16256,7 +15775,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleIdentifier, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleIdentifier, {
@@ -16286,7 +15804,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleIdentifier, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleIdentifier, {
@@ -16316,7 +15833,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleIdentifier, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleIdentifier, {
@@ -16346,7 +15862,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedIdentifier, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedIdentifier, {
@@ -16376,7 +15891,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedIdentifier, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedIdentifier, {
@@ -16406,7 +15920,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedIdentifier, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedIdentifier, {
@@ -16436,7 +15949,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleString, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleString, {
@@ -16465,7 +15977,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleString, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleString, {
@@ -16494,7 +16005,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleString, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleString, {
@@ -16523,7 +16033,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleString, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleString, {
@@ -16553,7 +16062,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleString, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleString, {
@@ -16583,7 +16091,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleString, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleString, {
@@ -16613,7 +16120,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedString, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedString, {
@@ -16643,7 +16149,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedString, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedString, {
@@ -16673,7 +16178,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedString, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedString, {
@@ -16703,7 +16207,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleUri, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleUri, {
@@ -16732,7 +16235,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleUri, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleUri, {
@@ -16761,7 +16263,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleUri, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleUri, {
@@ -16790,7 +16291,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleUri, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleUri, {
@@ -16820,7 +16320,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleUri, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleUri, {
@@ -16850,7 +16349,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleUri, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleUri, {
@@ -16880,7 +16378,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedUri, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedUri, {
@@ -16910,7 +16407,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedUri, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedUri, {
@@ -16940,7 +16436,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedUri, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedUri, {
@@ -16980,7 +16475,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotSingleInteger.fields.variable,
       });
       const { variable, value } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { value, variable })
@@ -17005,7 +16499,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotMultipleInteger.fields.variable,
       });
       const { variable, value, count } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { count, value, variable })
@@ -17030,7 +16523,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotOrderedInteger.fields.variable,
       });
       const { variable, value, place } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { place, value, variable })
@@ -17053,7 +16545,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.Integer.bind({ sessions: latestSession });
       const { variable, value } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, {
@@ -17088,7 +16579,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleInteger, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleInteger, {
@@ -17124,7 +16614,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedInteger, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedInteger, {
@@ -17159,7 +16648,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleInteger, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleInteger, {
@@ -17187,7 +16675,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleInteger, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleInteger, {
@@ -17215,7 +16702,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleInteger, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleInteger, {
@@ -17243,7 +16729,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleInteger, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleInteger, {
@@ -17272,7 +16757,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleInteger, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleInteger, {
@@ -17301,7 +16785,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleInteger, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleInteger, {
@@ -17330,7 +16813,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedInteger, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedInteger, {
@@ -17359,7 +16841,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedInteger, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedInteger, {
@@ -17388,7 +16869,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedInteger, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedInteger, {
@@ -17427,7 +16907,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotSingleFloat.fields.variable,
       });
       const { variable, value } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { value, variable })
@@ -17454,7 +16933,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotMultipleFloat.fields.variable,
       });
       const { variable, value, count } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { count, value, variable })
@@ -17480,7 +16958,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotOrderedFloat.fields.variable,
       });
       const { variable, value, place } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { place, value, variable })
@@ -17505,7 +16982,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotSingleDuration.fields.variable,
       });
       const { variable, value } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { value, variable })
@@ -17532,7 +17008,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotMultipleDuration.fields.variable,
       });
       const { variable, value, count } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { count, value, variable })
@@ -17558,7 +17033,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotOrderedDuration.fields.variable,
       });
       const { variable, value, place } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { place, value, variable })
@@ -17582,7 +17056,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.Float.bind({ sessions: latestSession });
       const { variable, value } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, { at, child, n, package: pkg, path, value, variable })
@@ -17610,7 +17083,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleFloat, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleFloat, {
@@ -17647,7 +17119,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedFloat, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedFloat, {
@@ -17686,7 +17157,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.Duration.bind({ sessions: latestSession });
       const { variable, value } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, {
@@ -17722,7 +17192,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleDuration, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleDuration, {
@@ -17759,7 +17228,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedDuration, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedDuration, {
@@ -17795,7 +17263,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleFloat, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFloat, {
@@ -17824,7 +17291,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleFloat, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFloat, {
@@ -17853,7 +17319,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleFloat, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFloat, {
@@ -17882,7 +17347,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleFloat, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFloat, {
@@ -17912,7 +17376,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleFloat, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFloat, {
@@ -17942,7 +17405,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleFloat, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFloat, {
@@ -17972,7 +17434,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedFloat, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFloat, {
@@ -18002,7 +17463,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedFloat, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFloat, {
@@ -18032,7 +17492,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedFloat, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFloat, {
@@ -18062,7 +17521,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleDuration, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDuration, {
@@ -18091,7 +17549,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleDuration, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDuration, {
@@ -18120,7 +17577,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleDuration, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDuration, {
@@ -18149,7 +17605,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleDuration, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDuration, {
@@ -18179,7 +17634,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleDuration, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDuration, {
@@ -18209,7 +17663,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleDuration, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDuration, {
@@ -18239,7 +17692,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedDuration, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDuration, {
@@ -18269,7 +17721,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedDuration, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDuration, {
@@ -18299,7 +17750,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedDuration, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDuration, {
@@ -18339,7 +17789,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotSingleBoolean.fields.variable,
       });
       const { variable, value } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { value, variable })
@@ -18364,7 +17813,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotMultipleBoolean.fields.variable,
       });
       const { variable, value, count } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { count, value, variable })
@@ -18389,7 +17837,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotOrderedBoolean.fields.variable,
       });
       const { variable, value, place } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { place, value, variable })
@@ -18412,7 +17859,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.Boolean.bind({ sessions: latestSession });
       const { variable, value } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, {
@@ -18447,7 +17893,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleBoolean, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleBoolean, {
@@ -18483,7 +17928,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedBoolean, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedBoolean, {
@@ -18518,7 +17962,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleBoolean, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleBoolean, {
@@ -18546,7 +17989,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleBoolean, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleBoolean, {
@@ -18574,7 +18016,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value } = v(fields.ItemSessionValueSingleBoolean, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleBoolean, {
@@ -18602,7 +18043,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleBoolean, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleBoolean, {
@@ -18631,7 +18071,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleBoolean, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleBoolean, {
@@ -18660,7 +18099,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleBoolean, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleBoolean, {
@@ -18689,7 +18127,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedBoolean, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedBoolean, {
@@ -18718,7 +18155,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedBoolean, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedBoolean, {
@@ -18747,7 +18183,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedBoolean, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedBoolean, {
@@ -18787,7 +18222,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotSinglePair.fields.variable,
       });
       const { variable, least, greatest } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { greatest, least, variable })
@@ -18814,7 +18248,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotMultiplePair.fields.variable,
       });
       const { variable, least, greatest, count } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { count, greatest, least, variable })
@@ -18841,7 +18274,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotOrderedPair.fields.variable,
       });
       const { variable, least, greatest, place } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { greatest, least, place, variable })
@@ -18865,7 +18297,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.Pair.bind({ sessions: latestSession });
       const { variable, least, greatest } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, {
@@ -18902,7 +18333,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, least, greatest, count } = v(fields.SnapshotMultiplePair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultiplePair, {
@@ -18940,7 +18370,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, least, greatest, place } = v(fields.SnapshotOrderedPair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedPair, {
@@ -18977,7 +18406,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, least, greatest } = v(fields.ItemSessionValueSinglePair, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePair, {
@@ -19007,7 +18435,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, least, greatest } = v(fields.ItemSessionValueSinglePair, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePair, {
@@ -19037,7 +18464,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, least, greatest } = v(fields.ItemSessionValueSinglePair, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePair, {
@@ -19067,7 +18493,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, least, greatest, count } = v(fields.ItemSessionValueMultiplePair, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePair, {
@@ -19098,7 +18523,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, least, greatest, count } = v(fields.ItemSessionValueMultiplePair, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePair, {
@@ -19129,7 +18553,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, least, greatest, count } = v(fields.ItemSessionValueMultiplePair, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePair, {
@@ -19160,7 +18583,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, least, greatest, place } = v(fields.ItemSessionValueOrderedPair, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPair, {
@@ -19191,7 +18613,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, least, greatest, place } = v(fields.ItemSessionValueOrderedPair, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPair, {
@@ -19222,7 +18643,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, least, greatest, place } = v(fields.ItemSessionValueOrderedPair, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPair, {
@@ -19264,7 +18684,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotSingleDirectedPair.fields.variable,
       });
       const { variable, source, target } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { source, target, variable })
@@ -19291,7 +18710,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotMultipleDirectedPair.fields.variable,
       });
       const { variable, source, target, count } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { count, source, target, variable })
@@ -19318,7 +18736,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotOrderedDirectedPair.fields.variable,
       });
       const { variable, source, target, place } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { place, source, target, variable })
@@ -19342,7 +18759,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.DirectedPair.bind({ sessions: latestSession });
       const { variable, source, target } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, {
@@ -19379,7 +18795,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, source, target, count } = v(fields.SnapshotMultipleDirectedPair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleDirectedPair, {
@@ -19417,7 +18832,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, source, target, place } = v(fields.SnapshotOrderedDirectedPair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedDirectedPair, {
@@ -19454,7 +18868,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, source, target } = v(fields.ItemSessionValueSingleDirectedPair, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDirectedPair, {
@@ -19484,7 +18897,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, source, target } = v(fields.ItemSessionValueSingleDirectedPair, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDirectedPair, {
@@ -19514,7 +18926,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, source, target } = v(fields.ItemSessionValueSingleDirectedPair, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDirectedPair, {
@@ -19547,7 +18958,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleDirectedPair,
         "value",
       );
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDirectedPair, {
@@ -19581,7 +18991,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleDirectedPair,
         "value",
       );
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDirectedPair, {
@@ -19615,7 +19024,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleDirectedPair,
         "value",
       );
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDirectedPair, {
@@ -19649,7 +19057,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedDirectedPair,
         "value",
       );
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDirectedPair, {
@@ -19683,7 +19090,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedDirectedPair,
         "value",
       );
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDirectedPair, {
@@ -19717,7 +19123,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedDirectedPair,
         "value",
       );
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDirectedPair, {
@@ -19759,7 +19164,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         y: fields.SnapshotSinglePoint.fields.y,
       });
       const { variable, x, y } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { variable, x, y })
@@ -19786,7 +19190,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         y: fields.SnapshotMultiplePoint.fields.y,
       });
       const { variable, x, y, count } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { count, variable, x, y })
@@ -19813,7 +19216,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         y: fields.SnapshotOrderedPoint.fields.y,
       });
       const { variable, x, y, place } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { place, variable, x, y })
@@ -19837,7 +19239,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.Point.bind({ sessions: latestSession });
       const { variable, x, y } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, { at, child, n, package: pkg, path, variable, x, y })
@@ -19865,7 +19266,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, x, y, count } = v(fields.SnapshotMultiplePoint, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultiplePoint, {
@@ -19903,7 +19303,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, x, y, place } = v(fields.SnapshotOrderedPoint, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedPoint, {
@@ -19940,7 +19339,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, x, y } = v(fields.ItemSessionValueSinglePoint, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePoint, {
@@ -19970,7 +19368,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, x, y } = v(fields.ItemSessionValueSinglePoint, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePoint, {
@@ -20000,7 +19397,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, x, y } = v(fields.ItemSessionValueSinglePoint, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePoint, {
@@ -20030,7 +19426,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, x, y, count } = v(fields.ItemSessionValueMultiplePoint, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePoint, {
@@ -20061,7 +19456,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, x, y, count } = v(fields.ItemSessionValueMultiplePoint, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePoint, {
@@ -20092,7 +19486,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, x, y, count } = v(fields.ItemSessionValueMultiplePoint, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePoint, {
@@ -20123,7 +19516,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, x, y, place } = v(fields.ItemSessionValueOrderedPoint, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPoint, {
@@ -20154,7 +19546,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, x, y, place } = v(fields.ItemSessionValueOrderedPoint, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPoint, {
@@ -20185,7 +19576,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, x, y, place } = v(fields.ItemSessionValueOrderedPoint, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPoint, {
@@ -20228,7 +19618,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotSingleFile.fields.variable,
       });
       const { variable, digest, type, name } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { digest, name, type, variable })
@@ -20257,7 +19646,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotMultipleFile.fields.variable,
       });
       const { variable, digest, type, name, count } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { count, digest, name, type, variable })
@@ -20286,7 +19674,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotOrderedFile.fields.variable,
       });
       const { variable, digest, type, name, place } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { digest, name, place, type, variable })
@@ -20311,7 +19698,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.File.bind({ sessions: latestSession });
       const { variable, digest, type, name } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, {
@@ -20350,7 +19736,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, digest, type, name, count } = v(fields.SnapshotMultipleFile, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleFile, {
@@ -20390,7 +19775,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, digest, type, name, place } = v(fields.SnapshotOrderedFile, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedFile, {
@@ -20429,7 +19813,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, digest, type, name } = v(fields.ItemSessionValueSingleFile, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFile, {
@@ -20461,7 +19844,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, digest, type, name } = v(fields.ItemSessionValueSingleFile, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFile, {
@@ -20493,7 +19875,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const answered = answeredIn(r);
       const { child, package: pkg, path, stage } = v(answered, "answered");
       const { variable, digest, type, name } = v(fields.ItemSessionValueSingleFile, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFile, {
@@ -20528,7 +19909,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleFile,
         "value",
       );
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFile, {
@@ -20564,7 +19944,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleFile,
         "value",
       );
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFile, {
@@ -20600,7 +19979,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleFile,
         "value",
       );
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFile, {
@@ -20636,7 +20014,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedFile,
         "value",
       );
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFile, {
@@ -20672,7 +20049,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedFile,
         "value",
       );
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFile, {
@@ -20708,7 +20084,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedFile,
         "value",
       );
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFile, {
@@ -20752,7 +20127,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotRecordIdentifier.fields.variable,
       });
       const { variable, field, value } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { field, value, variable })
@@ -20777,7 +20151,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotRecordString.fields.variable,
       });
       const { variable, field, value } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { field, value, variable })
@@ -20802,7 +20175,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotRecordUri.fields.variable,
       });
       const { variable, field, value } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { field, value, variable })
@@ -20823,7 +20195,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordIdentifier, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -20860,7 +20231,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordString, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -20897,7 +20267,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordUri, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -20944,7 +20313,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotRecordInteger.fields.variable,
       });
       const { variable, field, value } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { field, value, variable })
@@ -20964,7 +20332,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordInteger, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -21010,7 +20377,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotRecordFloat.fields.variable,
       });
       const { variable, field, value } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { field, value, variable })
@@ -21035,7 +20401,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotRecordDuration.fields.variable,
       });
       const { variable, field, value } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { field, value, variable })
@@ -21056,7 +20421,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordFloat, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -21093,7 +20457,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordDuration, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -21140,7 +20503,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotRecordBoolean.fields.variable,
       });
       const { variable, field, value } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { field, value, variable })
@@ -21160,7 +20522,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordBoolean, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -21207,7 +20568,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotRecordPair.fields.variable,
       });
       const { variable, field, least, greatest } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { field, greatest, least, variable })
@@ -21228,7 +20588,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, least, greatest } = v(fields.SnapshotRecordPair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -21277,7 +20636,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotRecordDirectedPair.fields.variable,
       });
       const { variable, field, source, target } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { field, source, target, variable })
@@ -21298,7 +20656,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, source, target } = v(fields.SnapshotRecordDirectedPair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -21347,7 +20704,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         y: fields.SnapshotRecordPoint.fields.y,
       });
       const { variable, field, x, y } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { field, variable, x, y })
@@ -21368,7 +20724,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, x, y } = v(fields.SnapshotRecordPoint, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -21418,7 +20773,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         variable: fields.SnapshotRecordFile.fields.variable,
       });
       const { variable, field, digest, type, name } = v(given, "value");
-
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { digest, field, name, type, variable })
@@ -21440,7 +20794,6 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, digest, type, name } = v(fields.SnapshotRecordFile, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -21941,7 +21294,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const sittings = r.relation("sittings", sittingHeading);
     const { child: sittingChild, stage: sittingStage } = v(sittings, "subjectSitting");
     const { package: pkg, path, n, at } = v(fields.LatestAttempt, "latest");
-
     return r
       .match(sittings, { child: sittingChild, stage: sittingStage })
       .match(fields.LatestAttempt, {
@@ -21970,7 +21322,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const { package: pkg, path: item } = v(graded, "graded");
     const { source, document } = v(fields.ResponseProgram, "program");
     const { start, end } = v(fields.Node, "root");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.ResponseProgram, { document, package: pkg, path: item, source })
@@ -22001,7 +21352,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, end, kind, parent } = v(fields.WalkNode, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkNode, { end, kind, package: source, parent, path: document, start })
@@ -22024,7 +21374,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, kind } = v(fields.WalkArea, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkArea, { kind, package: source, path: document, start })
@@ -22047,7 +21396,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, category, filter, at: place } = v(fields.WalkCategory, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkCategory, {
@@ -22077,7 +21425,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, c, place } = v(fields.WalkAreaCoord, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkAreaCoord, { c, package: source, path: document, place, start })
@@ -22101,7 +21448,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     } = v(roots, "root");
     const { start, class: operatorClass } = v(fields.BoundOperator, "walk");
     const { token } = v(fields.OperatorClassToken, "token");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.BoundOperator, {
@@ -22130,7 +21476,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, lowerIn, mode, upperIn } = v(fields.WalkEqual, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkEqual, { lowerIn, mode, package: source, path: document, start, upperIn })
@@ -22153,7 +21498,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, filter } = v(fields.WalkFilter, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkFilter, { filter, package: source, path: document, start })
@@ -22176,7 +21520,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, field, value } = v(fields.WalkFloat, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkFloat, { field, package: source, path: document, start, value })
@@ -22199,7 +21542,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, identifier } = v(fields.WalkIdent, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkIdent, { identifier, package: source, path: document, start })
@@ -22222,7 +21564,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, field, value } = v(fields.WalkInteger, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkInteger, { field, package: source, path: document, start, value })
@@ -22246,7 +21587,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, value } = v(fields.WalkLiteralBoolean, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkLiteralBoolean, { package: source, path: document, start, value })
@@ -22270,7 +21610,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, source: pairSource, target } = v(fields.WalkLiteralDirectedPair, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkLiteralDirectedPair, {
@@ -22299,7 +21638,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, base, value } = v(fields.WalkLiteralFloat, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkLiteralFloat, { base, package: source, path: document, start, value })
@@ -22323,7 +21661,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, value } = v(fields.WalkLiteralInteger, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkLiteralInteger, { package: source, path: document, start, value })
@@ -22346,7 +21683,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, greatest, least } = v(fields.WalkLiteralPair, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkLiteralPair, { greatest, least, package: source, path: document, start })
@@ -22369,7 +21705,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, x, y } = v(fields.WalkLiteralPoint, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkLiteralPoint, { package: source, path: document, start, x, y })
@@ -22392,7 +21727,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, base, value } = v(fields.WalkLiteralText, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkLiteralText, { base, package: source, path: document, start, value })
@@ -22415,7 +21749,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, field, value } = v(fields.WalkName, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkName, { field, package: source, path: document, start, value })
@@ -22438,7 +21771,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, program } = v(fields.WalkPattern, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkPattern, { package: source, path: document, program, start })
@@ -22462,7 +21794,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         end: last,
       } = v(roots, "root");
       const { start, field, ref } = v(fields.WalkRef, "walk");
-
       return r
         .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
         .match(fields.WalkRef, { field, package: source, path: document, ref, start })
@@ -22483,7 +21814,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const { start } = v(fields.WalkNode, "match");
       const { value } = v(fields.Attribute, "pattern");
       const { identifier } = v(fields.ItemVariable, "declared");
-
       return r
         .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
         .match(fields.WalkNode, {
@@ -22533,7 +21863,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const { start } = v(fields.WalkNode, "match");
       const { value } = v(fields.Attribute, "pattern");
       const { identifier } = v(fields.ItemRecordVariable, "declared");
-
       return r
         .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
         .match(fields.WalkNode, {
@@ -22585,7 +21914,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, mode } = v(fields.WalkRound, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkRound, { mode, package: source, path: document, start })
@@ -22608,7 +21936,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, caseSensitive, substring } = v(fields.WalkText, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkText, {
@@ -22631,7 +21958,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, end, parent, kind } = v(fields.DeclarationElement, "node");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclarationElement, { end, kind, package: pkg, parent, path: item, start })
@@ -22646,7 +21972,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, name, value } = v(fields.DeclarationAttribute, "attribute");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclarationAttribute, { name, package: pkg, path: item, start, value })
@@ -22661,7 +21986,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, text } = v(fields.DeclarationValueText, "value");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclarationValueText, { package: pkg, path: item, start, text })
@@ -22677,7 +22001,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { identifier, dflt, lower, upper } = v(fields.DeclaredMapping, "mapping");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredMapping, { dflt, identifier, lower, package: pkg, path: item, upper })
@@ -22692,7 +22015,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { identifier, dflt, lower, upper } = v(fields.DeclaredAreaMapping, "mapping");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredAreaMapping, {
@@ -22715,7 +22037,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, identifier, caseSensitive, value } = v(fields.DeclaredMapEntry, "entry");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredMapEntry, {
@@ -22744,7 +22065,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, identifier, kind, value } = v(fields.DeclaredAreaEntry, "entry");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredAreaEntry, {
@@ -22766,7 +22086,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, place, c } = v(fields.DeclaredAreaCoord, "coordinate");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredAreaCoord, { c, package: pkg, path: item, place, start })
@@ -22781,7 +22100,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, identifier, kind } = v(fields.DeclaredLookup, "table");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredLookup, { identifier, kind, package: pkg, path: item, start })
@@ -22796,7 +22114,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, identifier, source } = v(fields.DeclaredMatchEntry, "entry");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredMatchEntry, { identifier, package: pkg, path: item, source, start })
@@ -22812,7 +22129,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, identifier, source, boundary } = v(fields.DeclaredInterpolationEntry, "entry");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredInterpolationEntry, {
@@ -22835,7 +22151,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, base, value } = v(fields.DeclaredValueText, "value");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredValueText, { base, package: pkg, path: item, start, value })
@@ -22850,7 +22165,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, value } = v(fields.DeclaredValueInteger, "value");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredValueInteger, { package: pkg, path: item, start, value })
@@ -22865,7 +22179,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, base, value } = v(fields.DeclaredValueFloat, "value");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredValueFloat, { base, package: pkg, path: item, start, value })
@@ -22880,7 +22193,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, value } = v(fields.DeclaredValueBoolean, "value");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredValueBoolean, { package: pkg, path: item, start, value })
@@ -22895,7 +22207,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, least, greatest } = v(fields.DeclaredValuePair, "value");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredValuePair, { greatest, least, package: pkg, path: item, start })
@@ -22910,7 +22221,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, source, target } = v(fields.DeclaredValueDirectedPair, "value");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredValueDirectedPair, {
@@ -22931,7 +22241,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundGradable;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, x, y } = v(fields.DeclaredValuePoint, "value");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredValuePoint, { package: pkg, path: item, start, x, y })
@@ -22949,7 +22258,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const { package: pkg, path: item } = v(graded, "graded");
     const { identifier, declarationKind } = v(fields.SessionVariableName, "variable");
     const { token: kind } = v(fields.VariableKindToken, "kind");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.SessionVariableName, {
@@ -22972,7 +22280,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { at: earlier } = v(fields.ProcessedAttempt, "earlier");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.ProcessedAttempt, { at: earlier, child, n, package: pkg, path })
@@ -22990,7 +22297,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { at: earlier } = v(fields.Attempt, "earlier");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.Attempt, { at: earlier, child, n, package: pkg, path })
@@ -23012,7 +22318,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const ordinal = boundOrdinals;
     const { attempts } = v(ordinal, "ordinal");
     const { seed } = v(fields.SessionSeed, "seed");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(ordinal, { attempts, child, package: pkg, path, stage })
@@ -23040,7 +22345,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const boundPrevious = boundPreviousIn(r);
       const previous = boundPrevious;
       const { child, package: pkg, path, stage } = v(previous, "previous");
-
       return r.match(previous, { child, package: pkg, path, stage }).find({
         child,
         holds: Type.literal(DocGiven.fields.holds, "value"),
@@ -23055,7 +22359,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable } = v(fields.ItemSessionValue, "set");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValue, {
@@ -23080,7 +22383,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable } = v(fields.ItemSessionValue, "set");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValue, {
@@ -23105,7 +22407,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable } = v(fields.ItemSessionValue, "set");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValue, {
@@ -23136,7 +22437,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value } = v(fields.SnapshotSingleIdentifier, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingleIdentifier, {
@@ -23166,7 +22466,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleIdentifier, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleIdentifier, {
@@ -23197,7 +22496,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedIdentifier, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedIdentifier, {
@@ -23228,7 +22526,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleIdentifier, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleIdentifier, {
@@ -23258,7 +22555,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleIdentifier, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleIdentifier, {
@@ -23288,7 +22584,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleIdentifier, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleIdentifier, {
@@ -23318,7 +22613,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleIdentifier, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleIdentifier, {
@@ -23349,7 +22643,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleIdentifier, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleIdentifier, {
@@ -23380,7 +22673,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleIdentifier, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleIdentifier, {
@@ -23411,7 +22703,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedIdentifier, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedIdentifier, {
@@ -23442,7 +22733,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedIdentifier, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedIdentifier, {
@@ -23473,7 +22763,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedIdentifier, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedIdentifier, {
@@ -23504,7 +22793,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value } = v(fields.SnapshotSingleString, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingleString, { at, child, n, package: pkg, path, value, variable })
@@ -23526,7 +22814,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleString, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleString, {
@@ -23557,7 +22844,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedString, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedString, {
@@ -23588,7 +22874,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleString, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleString, {
@@ -23618,7 +22903,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleString, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleString, {
@@ -23648,7 +22932,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleString, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleString, {
@@ -23678,7 +22961,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleString, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleString, {
@@ -23709,7 +22991,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleString, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleString, {
@@ -23740,7 +23021,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleString, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleString, {
@@ -23771,7 +23051,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedString, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedString, {
@@ -23802,7 +23081,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedString, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedString, {
@@ -23833,7 +23111,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedString, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedString, {
@@ -23864,7 +23141,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value } = v(fields.SnapshotSingleUri, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingleUri, { at, child, n, package: pkg, path, value, variable })
@@ -23886,7 +23162,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleUri, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleUri, {
@@ -23917,7 +23192,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedUri, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedUri, {
@@ -23948,7 +23222,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleUri, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleUri, {
@@ -23978,7 +23251,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleUri, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleUri, {
@@ -24008,7 +23280,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleUri, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleUri, {
@@ -24038,7 +23309,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleUri, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleUri, {
@@ -24069,7 +23339,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleUri, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleUri, {
@@ -24100,7 +23369,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleUri, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleUri, {
@@ -24131,7 +23399,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedUri, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedUri, {
@@ -24162,7 +23429,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedUri, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedUri, {
@@ -24193,7 +23459,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedUri, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedUri, {
@@ -24223,7 +23488,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const boundPrevious = boundPreviousIn(r);
       const previous = boundPrevious;
       const { child, package: pkg, path, n, stage, previous: at } = v(previous, "previous");
-
       return r
         .match(previous, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ProcessedAttempt, {
@@ -24251,7 +23515,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const boundPrevious = boundPreviousIn(r);
       const previous = boundPrevious;
       const { child, package: pkg, path, n, stage, previous: at } = v(previous, "previous");
-
       return r
         .match(previous, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ProcessedAttempt, {
@@ -24279,7 +23542,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const boundPrevious = boundPreviousIn(r);
       const previous = boundPrevious;
       const { child, package: pkg, path, n, stage, previous: at } = v(previous, "previous");
-
       return r
         .match(previous, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ProcessedAttempt, {
@@ -24307,7 +23569,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const boundPrevious = boundPreviousIn(r);
       const previous = boundPrevious;
       const { child, package: pkg, path, n, stage, previous: at } = v(previous, "previous");
-
       return r
         .match(previous, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ProcessedAttempt, {
@@ -24342,7 +23603,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value } = v(fields.SnapshotSingleInteger, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingleInteger, {
@@ -24371,7 +23631,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleInteger, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleInteger, {
@@ -24401,7 +23660,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedInteger, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedInteger, {
@@ -24431,7 +23689,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleInteger, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleInteger, {
@@ -24460,7 +23717,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleInteger, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleInteger, {
@@ -24489,7 +23745,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleInteger, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleInteger, {
@@ -24518,7 +23773,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleInteger, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleInteger, {
@@ -24548,7 +23802,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleInteger, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleInteger, {
@@ -24578,7 +23831,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleInteger, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleInteger, {
@@ -24608,7 +23860,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedInteger, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedInteger, {
@@ -24638,7 +23889,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedInteger, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedInteger, {
@@ -24668,7 +23918,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedInteger, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedInteger, {
@@ -24697,7 +23946,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const boundOrdinals = boundOrdinalsIn(r);
       const ordinal = boundOrdinals;
       const { child, package: pkg, path, stage, attempts } = v(ordinal, "ordinal");
-
       return r.match(ordinal, { attempts, child, package: pkg, path, stage }).find({
         child,
         count: Type.literal(DocText.fields.count, 1n),
@@ -24721,7 +23969,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value } = v(fields.SnapshotSingleFloat, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingleFloat, { at, child, n, package: pkg, path, value, variable })
@@ -24743,7 +23990,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleFloat, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleFloat, {
@@ -24774,7 +24020,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedFloat, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedFloat, {
@@ -24805,7 +24050,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleFloat, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFloat, {
@@ -24835,7 +24079,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleFloat, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFloat, {
@@ -24865,7 +24108,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleFloat, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFloat, {
@@ -24895,7 +24137,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleFloat, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFloat, {
@@ -24926,7 +24167,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleFloat, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFloat, {
@@ -24957,7 +24197,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleFloat, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFloat, {
@@ -24988,7 +24227,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedFloat, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFloat, {
@@ -25019,7 +24257,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedFloat, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFloat, {
@@ -25050,7 +24287,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedFloat, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFloat, {
@@ -25081,7 +24317,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value } = v(fields.SnapshotSingleDuration, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingleDuration, {
@@ -25111,7 +24346,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleDuration, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleDuration, {
@@ -25142,7 +24376,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedDuration, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedDuration, {
@@ -25173,7 +24406,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleDuration, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDuration, {
@@ -25203,7 +24435,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleDuration, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDuration, {
@@ -25233,7 +24464,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleDuration, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDuration, {
@@ -25263,7 +24493,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleDuration, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDuration, {
@@ -25294,7 +24523,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleDuration, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDuration, {
@@ -25325,7 +24553,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleDuration, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDuration, {
@@ -25356,7 +24583,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedDuration, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDuration, {
@@ -25387,7 +24613,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedDuration, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDuration, {
@@ -25418,7 +24643,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedDuration, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDuration, {
@@ -25455,7 +24679,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value } = v(fields.SnapshotSingleBoolean, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingleBoolean, {
@@ -25484,7 +24707,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleBoolean, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleBoolean, {
@@ -25514,7 +24736,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedBoolean, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedBoolean, {
@@ -25544,7 +24765,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleBoolean, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleBoolean, {
@@ -25573,7 +24793,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleBoolean, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleBoolean, {
@@ -25602,7 +24821,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleBoolean, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleBoolean, {
@@ -25631,7 +24849,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleBoolean, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleBoolean, {
@@ -25661,7 +24878,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleBoolean, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleBoolean, {
@@ -25691,7 +24907,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleBoolean, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleBoolean, {
@@ -25721,7 +24936,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedBoolean, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedBoolean, {
@@ -25751,7 +24965,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedBoolean, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedBoolean, {
@@ -25781,7 +24994,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedBoolean, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedBoolean, {
@@ -25817,7 +25029,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, least, greatest } = v(fields.SnapshotSinglePair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSinglePair, {
@@ -25848,7 +25059,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, least, greatest, count } = v(fields.SnapshotMultiplePair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultiplePair, {
@@ -25880,7 +25090,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, least, greatest, place } = v(fields.SnapshotOrderedPair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedPair, {
@@ -25912,7 +25121,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, least, greatest } = v(fields.ItemSessionValueSinglePair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePair, {
@@ -25943,7 +25151,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, least, greatest } = v(fields.ItemSessionValueSinglePair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePair, {
@@ -25974,7 +25181,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, least, greatest } = v(fields.ItemSessionValueSinglePair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePair, {
@@ -26005,7 +25211,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, least, greatest, count } = v(fields.ItemSessionValueMultiplePair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePair, {
@@ -26037,7 +25242,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, least, greatest, count } = v(fields.ItemSessionValueMultiplePair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePair, {
@@ -26069,7 +25273,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, least, greatest, count } = v(fields.ItemSessionValueMultiplePair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePair, {
@@ -26101,7 +25304,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, least, greatest, place } = v(fields.ItemSessionValueOrderedPair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPair, {
@@ -26133,7 +25335,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, least, greatest, place } = v(fields.ItemSessionValueOrderedPair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPair, {
@@ -26165,7 +25366,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, least, greatest, place } = v(fields.ItemSessionValueOrderedPair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPair, {
@@ -26203,7 +25403,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, source, target } = v(fields.SnapshotSingleDirectedPair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingleDirectedPair, {
@@ -26234,7 +25433,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, source, target, count } = v(fields.SnapshotMultipleDirectedPair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleDirectedPair, {
@@ -26266,7 +25464,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, source, target, place } = v(fields.SnapshotOrderedDirectedPair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedDirectedPair, {
@@ -26298,7 +25495,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, source, target } = v(fields.ItemSessionValueSingleDirectedPair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDirectedPair, {
@@ -26329,7 +25525,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, source, target } = v(fields.ItemSessionValueSingleDirectedPair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDirectedPair, {
@@ -26360,7 +25555,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, source, target } = v(fields.ItemSessionValueSingleDirectedPair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDirectedPair, {
@@ -26394,7 +25588,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleDirectedPair,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDirectedPair, {
@@ -26429,7 +25622,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleDirectedPair,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDirectedPair, {
@@ -26464,7 +25656,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleDirectedPair,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDirectedPair, {
@@ -26499,7 +25690,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedDirectedPair,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDirectedPair, {
@@ -26534,7 +25724,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedDirectedPair,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDirectedPair, {
@@ -26569,7 +25758,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedDirectedPair,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDirectedPair, {
@@ -26607,7 +25795,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, x, y } = v(fields.SnapshotSinglePoint, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSinglePoint, { at, child, n, package: pkg, path, variable, x, y })
@@ -26629,7 +25816,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, x, y, count } = v(fields.SnapshotMultiplePoint, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultiplePoint, {
@@ -26661,7 +25847,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, x, y, place } = v(fields.SnapshotOrderedPoint, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedPoint, {
@@ -26693,7 +25878,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, x, y } = v(fields.ItemSessionValueSinglePoint, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePoint, {
@@ -26724,7 +25908,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, x, y } = v(fields.ItemSessionValueSinglePoint, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePoint, {
@@ -26755,7 +25938,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, x, y } = v(fields.ItemSessionValueSinglePoint, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePoint, {
@@ -26786,7 +25968,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, x, y, count } = v(fields.ItemSessionValueMultiplePoint, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePoint, {
@@ -26818,7 +25999,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, x, y, count } = v(fields.ItemSessionValueMultiplePoint, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePoint, {
@@ -26850,7 +26030,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, x, y, count } = v(fields.ItemSessionValueMultiplePoint, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePoint, {
@@ -26882,7 +26061,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, x, y, place } = v(fields.ItemSessionValueOrderedPoint, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPoint, {
@@ -26914,7 +26092,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, x, y, place } = v(fields.ItemSessionValueOrderedPoint, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPoint, {
@@ -26946,7 +26123,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, x, y, place } = v(fields.ItemSessionValueOrderedPoint, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPoint, {
@@ -26984,7 +26160,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, digest, type, name } = v(fields.SnapshotSingleFile, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingleFile, {
@@ -27017,7 +26192,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, digest, type, name, count } = v(fields.SnapshotMultipleFile, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleFile, {
@@ -27051,7 +26225,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, digest, type, name, place } = v(fields.SnapshotOrderedFile, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedFile, {
@@ -27085,7 +26258,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, digest, type, name } = v(fields.ItemSessionValueSingleFile, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFile, {
@@ -27118,7 +26290,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, digest, type, name } = v(fields.ItemSessionValueSingleFile, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFile, {
@@ -27151,7 +26322,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, digest, type, name } = v(fields.ItemSessionValueSingleFile, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFile, {
@@ -27187,7 +26357,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleFile,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFile, {
@@ -27224,7 +26393,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleFile,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFile, {
@@ -27261,7 +26429,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleFile,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFile, {
@@ -27298,7 +26465,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedFile,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFile, {
@@ -27335,7 +26501,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedFile,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFile, {
@@ -27372,7 +26537,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedFile,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFile, {
@@ -27412,7 +26576,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordIdentifier, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -27443,7 +26606,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordString, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -27474,7 +26636,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordUri, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -27510,7 +26671,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { variable, field, value } = v(fields.SnapshotRecordInteger, "value");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -27546,7 +26706,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordFloat, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -27577,7 +26736,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordDuration, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -27613,7 +26771,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { variable, field, value } = v(fields.SnapshotRecordBoolean, "value");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -27648,7 +26805,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { variable, field, least, greatest } = v(fields.SnapshotRecordPair, "value");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -27685,7 +26841,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { variable, field, source, target } = v(fields.SnapshotRecordDirectedPair, "value");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -27722,7 +26877,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { variable, field, x, y } = v(fields.SnapshotRecordPoint, "value");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -27759,7 +26913,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { variable, field, digest, type, name } = v(fields.SnapshotRecordFile, "value");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -27788,7 +26941,6 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         stage,
       });
   });
-
   return {
     area_coords: areaCoordsOf,
     area_entries: areaMapEntriesOf,
@@ -28070,7 +27222,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { value } = v(out.texts, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -28115,7 +27266,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { value } = v(out.booleans, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -28159,7 +27309,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { value } = v(out.integers, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -28203,7 +27352,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { value } = v(out.floats, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -28248,7 +27396,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { value } = v(out.texts, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -28293,7 +27440,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { x, y } = v(out.points, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -28338,7 +27484,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { least, greatest } = v(out.pairs, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -28383,7 +27528,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { source, target } = v(out.directed_pairs, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -28428,7 +27572,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { value } = v(out.floats, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -28473,7 +27616,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { value } = v(out.texts, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -28518,7 +27660,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { digest, content_type, name } = v(out.files, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -28581,7 +27722,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
             const { identifier } = v(out.vars, "outcome");
             const { kind } = v(written, "written");
             const { value, place } = v(out.texts, "value");
-
             return q
               .match(attempt, { at, child, n, package: pkg, path, stage })
               .match(written, { child, kind, package: pkg, path, stage })
@@ -28611,7 +27751,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, package: pkg, path, n, at, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { at, child, identifier, n, package: pkg, path, place, value }).find({
           at,
           child,
@@ -28638,7 +27777,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
             const { identifier } = v(out.vars, "outcome");
             const { kind } = v(written, "written");
             const { value, place } = v(out.booleans, "value");
-
             return q
               .match(attempt, { at, child, n, package: pkg, path, stage })
               .match(written, { child, kind, package: pkg, path, stage })
@@ -28667,7 +27805,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, package: pkg, path, n, at, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { at, child, identifier, n, package: pkg, path, place, value }).find({
           at,
           child,
@@ -28694,7 +27831,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
             const { identifier } = v(out.vars, "outcome");
             const { kind } = v(written, "written");
             const { value, place } = v(out.integers, "value");
-
             return q
               .match(attempt, { at, child, n, package: pkg, path, stage })
               .match(written, { child, kind, package: pkg, path, stage })
@@ -28723,7 +27859,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, package: pkg, path, n, at, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { at, child, identifier, n, package: pkg, path, place, value }).find({
           at,
           child,
@@ -28750,7 +27885,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
             const { identifier } = v(out.vars, "outcome");
             const { kind } = v(written, "written");
             const { value, place } = v(out.floats, "value");
-
             return q
               .match(attempt, { at, child, n, package: pkg, path, stage })
               .match(written, { child, kind, package: pkg, path, stage })
@@ -28780,7 +27914,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, package: pkg, path, n, at, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { at, child, identifier, n, package: pkg, path, place, value }).find({
           at,
           bits: Num.floatBits(value),
@@ -28808,7 +27941,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
             const { identifier } = v(out.vars, "outcome");
             const { kind } = v(written, "written");
             const { value, place } = v(out.texts, "value");
-
             return q
               .match(attempt, { at, child, n, package: pkg, path, stage })
               .match(written, { child, kind, package: pkg, path, stage })
@@ -28838,7 +27970,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, package: pkg, path, n, at, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { at, child, identifier, n, package: pkg, path, place, value }).find({
           at,
           child,
@@ -28865,7 +27996,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
             const { identifier } = v(out.vars, "outcome");
             const { kind } = v(written, "written");
             const { x, y, place } = v(out.points, "value");
-
             return q
               .match(attempt, { at, child, n, package: pkg, path, stage })
               .match(written, { child, kind, package: pkg, path, stage })
@@ -28895,7 +28025,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, package: pkg, path, n, at, identifier, place, x, y } = v(bag, "copy");
-
         return r.match(bag, { at, child, identifier, n, package: pkg, path, place, x, y }).find({
           at,
           child,
@@ -28923,7 +28052,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
             const { identifier } = v(out.vars, "outcome");
             const { kind } = v(written, "written");
             const { least, greatest, place } = v(out.pairs, "value");
-
             return q
               .match(attempt, { at, child, n, package: pkg, path, stage })
               .match(written, { child, kind, package: pkg, path, stage })
@@ -28963,7 +28091,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
           least,
           greatest,
         } = v(bag, "copy");
-
         return r
           .match(bag, { at, child, greatest, identifier, least, n, package: pkg, path, place })
           .find({
@@ -28993,7 +28120,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
             const { identifier } = v(out.vars, "outcome");
             const { kind } = v(written, "written");
             const { source, target, place } = v(out.directed_pairs, "value");
-
             return q
               .match(attempt, { at, child, n, package: pkg, path, stage })
               .match(written, { child, kind, package: pkg, path, stage })
@@ -29033,7 +28159,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
           source,
           target,
         } = v(bag, "copy");
-
         return r
           .match(bag, { at, child, identifier, n, package: pkg, path, place, source, target })
           .find({
@@ -29063,7 +28188,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
             const { identifier } = v(out.vars, "outcome");
             const { kind } = v(written, "written");
             const { value, place } = v(out.floats, "value");
-
             return q
               .match(attempt, { at, child, n, package: pkg, path, stage })
               .match(written, { child, kind, package: pkg, path, stage })
@@ -29093,7 +28217,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, package: pkg, path, n, at, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { at, child, identifier, n, package: pkg, path, place, value }).find({
           at,
           bits: Num.floatBits(value),
@@ -29121,7 +28244,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
             const { identifier } = v(out.vars, "outcome");
             const { kind } = v(written, "written");
             const { value, place } = v(out.texts, "value");
-
             return q
               .match(attempt, { at, child, n, package: pkg, path, stage })
               .match(written, { child, kind, package: pkg, path, stage })
@@ -29151,7 +28273,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, package: pkg, path, n, at, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { at, child, identifier, n, package: pkg, path, place, value }).find({
           at,
           child,
@@ -29178,7 +28299,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
             const { identifier } = v(out.vars, "outcome");
             const { kind } = v(written, "written");
             const { digest, content_type, name, place } = v(out.files, "value");
-
             return q
               .match(attempt, { at, child, n, package: pkg, path, stage })
               .match(written, { child, kind, package: pkg, path, stage })
@@ -29231,7 +28351,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
           content_type,
           name,
         } = v(bag, "copy");
-
         return r
           .match(bag, {
             at,
@@ -29276,7 +28395,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { value, place } = v(out.texts, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -29321,7 +28439,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { value, place } = v(out.booleans, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -29365,7 +28482,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { value, place } = v(out.integers, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -29409,7 +28525,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { value, place } = v(out.floats, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -29454,7 +28569,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { value, place } = v(out.texts, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -29499,7 +28613,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { x, y, place } = v(out.points, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -29544,7 +28657,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { least, greatest, place } = v(out.pairs, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -29599,7 +28711,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { source, target, place } = v(out.directed_pairs, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -29654,7 +28765,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { value, place } = v(out.floats, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -29699,7 +28809,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { value, place } = v(out.texts, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -29744,7 +28853,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { digest, content_type, name, place } = v(out.files, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -29807,7 +28915,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
           const { identifier } = v(out.vars, "outcome");
           const { kind } = v(written, "written");
           const { field } = v(out.field_texts, "value");
-
           return r
             .match(attempt, { at, child, n, package: pkg, path, stage })
             .match(written, { child, kind, package: pkg, path, stage })
@@ -29852,7 +28959,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
           const { identifier } = v(out.vars, "outcome");
           const { kind } = v(written, "written");
           const { field } = v(out.field_booleans, "value");
-
           return r
             .match(attempt, { at, child, n, package: pkg, path, stage })
             .match(written, { child, kind, package: pkg, path, stage })
@@ -29896,7 +29002,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
           const { identifier } = v(out.vars, "outcome");
           const { kind } = v(written, "written");
           const { field } = v(out.field_integers, "value");
-
           return r
             .match(attempt, { at, child, n, package: pkg, path, stage })
             .match(written, { child, kind, package: pkg, path, stage })
@@ -29940,7 +29045,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
           const { identifier } = v(out.vars, "outcome");
           const { kind } = v(written, "written");
           const { field } = v(out.field_floats, "value");
-
           return r
             .match(attempt, { at, child, n, package: pkg, path, stage })
             .match(written, { child, kind, package: pkg, path, stage })
@@ -29985,7 +29089,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
           const { identifier } = v(out.vars, "outcome");
           const { kind } = v(written, "written");
           const { field } = v(out.field_texts, "value");
-
           return r
             .match(attempt, { at, child, n, package: pkg, path, stage })
             .match(written, { child, kind, package: pkg, path, stage })
@@ -30030,7 +29133,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
           const { identifier } = v(out.vars, "outcome");
           const { kind } = v(written, "written");
           const { field } = v(out.field_points, "value");
-
           return r
             .match(attempt, { at, child, n, package: pkg, path, stage })
             .match(written, { child, kind, package: pkg, path, stage })
@@ -30074,7 +29176,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
           const { identifier } = v(out.vars, "outcome");
           const { kind } = v(written, "written");
           const { field } = v(out.field_pairs, "value");
-
           return r
             .match(attempt, { at, child, n, package: pkg, path, stage })
             .match(written, { child, kind, package: pkg, path, stage })
@@ -30118,7 +29219,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
           const { identifier } = v(out.vars, "outcome");
           const { kind } = v(written, "written");
           const { field } = v(out.field_directed_pairs, "value");
-
           return r
             .match(attempt, { at, child, n, package: pkg, path, stage })
             .match(written, { child, kind, package: pkg, path, stage })
@@ -30162,7 +29262,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
           const { identifier } = v(out.vars, "outcome");
           const { kind } = v(written, "written");
           const { field } = v(out.field_floats, "value");
-
           return r
             .match(attempt, { at, child, n, package: pkg, path, stage })
             .match(written, { child, kind, package: pkg, path, stage })
@@ -30207,7 +29306,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
           const { identifier } = v(out.vars, "outcome");
           const { kind } = v(written, "written");
           const { field } = v(out.field_texts, "value");
-
           return r
             .match(attempt, { at, child, n, package: pkg, path, stage })
             .match(written, { child, kind, package: pkg, path, stage })
@@ -30252,7 +29350,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
           const { identifier } = v(out.vars, "outcome");
           const { kind } = v(written, "written");
           const { field } = v(out.field_files, "value");
-
           return r
             .match(attempt, { at, child, n, package: pkg, path, stage })
             .match(written, { child, kind, package: pkg, path, stage })
@@ -30299,7 +29396,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { value, field } = v(out.field_texts, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -30344,7 +29440,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { value, field } = v(out.field_booleans, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -30388,7 +29483,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { value, field } = v(out.field_integers, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -30432,7 +29526,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { value, field } = v(out.field_floats, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -30477,7 +29570,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { value, field } = v(out.field_texts, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -30522,7 +29614,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { x, y, field } = v(out.field_points, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -30567,7 +29658,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { least, greatest, field } = v(out.field_pairs, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -30622,7 +29712,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { source, target, field } = v(out.field_directed_pairs, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -30677,7 +29766,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { value, field } = v(out.field_floats, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -30722,7 +29810,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { value, field } = v(out.field_texts, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -30767,7 +29854,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
         const { identifier } = v(out.vars, "outcome");
         const { kind } = v(written, "written");
         const { digest, content_type, name, field } = v(out.field_files, "value");
-
         return r
           .match(attempt, { at, child, n, package: pkg, path, stage })
           .match(written, { child, kind, package: pkg, path, stage })
@@ -30824,7 +29910,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { value } = v(out.texts, "status");
     const { status } = v(fields.CompletionStatusToken, "statusToken");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(out.texts, {
@@ -30856,7 +29941,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { start } = v(out.demands, "demand");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(out.demands, { child, package: pkg, path, stage, start })
@@ -30877,7 +29961,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { rubric } = v(out.human_demands, "humanDemand");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(out.human_demands, { child, package: pkg, path, rubric, stage })
@@ -30896,7 +29979,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { start, maximum } = v(out.demand_maxima, "demandMaximum");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(out.demand_maxima, { child, maximum, package: pkg, path, stage, start })
@@ -30915,7 +29997,6 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { rubric, maximum } = v(out.human_demand_maxima, "humanDemandMaximum");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(out.human_demand_maxima, { child, maximum, package: pkg, path, rubric, stage })
@@ -31961,7 +31042,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.Identifier.bind({ sessions: latestSession });
       const { variable, value } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, {
@@ -31991,7 +31071,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleIdentifier, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleIdentifier, {
@@ -32022,7 +31101,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedIdentifier, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedIdentifier, {
@@ -32055,7 +31133,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.String.bind({ sessions: latestSession });
       const { variable, value } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, { at, child, n, package: pkg, path, value, variable })
@@ -32077,7 +31154,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleString, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleString, {
@@ -32108,7 +31184,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedString, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedString, {
@@ -32141,7 +31216,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.Uri.bind({ sessions: latestSession });
       const { variable, value } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, { at, child, n, package: pkg, path, value, variable })
@@ -32163,7 +31237,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleUri, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleUri, {
@@ -32194,7 +31267,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedUri, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedUri, {
@@ -32344,7 +31416,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.Integer.bind({ sessions: latestSession });
       const { variable, value } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, {
@@ -32373,7 +31444,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleInteger, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleInteger, {
@@ -32403,7 +31473,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedInteger, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedInteger, {
@@ -32440,7 +31509,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.Float.bind({ sessions: latestSession });
       const { variable, value } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, { at, child, n, package: pkg, path, value, variable })
@@ -32462,7 +31530,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleFloat, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleFloat, {
@@ -32493,7 +31560,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedFloat, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedFloat, {
@@ -32526,7 +31592,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.Duration.bind({ sessions: latestSession });
       const { variable, value } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, {
@@ -32556,7 +31621,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleDuration, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleDuration, {
@@ -32587,7 +31651,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedDuration, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedDuration, {
@@ -32625,7 +31688,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.Boolean.bind({ sessions: latestSession });
       const { variable, value } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, {
@@ -32654,7 +31716,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleBoolean, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleBoolean, {
@@ -32684,7 +31745,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedBoolean, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedBoolean, {
@@ -32721,7 +31781,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.Pair.bind({ sessions: latestSession });
       const { variable, least, greatest } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, {
@@ -32752,7 +31811,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, least, greatest, count } = v(fields.SnapshotMultiplePair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultiplePair, {
@@ -32784,7 +31842,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, least, greatest, place } = v(fields.SnapshotOrderedPair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedPair, {
@@ -32823,7 +31880,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.DirectedPair.bind({ sessions: latestSession });
       const { variable, source, target } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, {
@@ -32854,7 +31910,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, source, target, count } = v(fields.SnapshotMultipleDirectedPair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleDirectedPair, {
@@ -32886,7 +31941,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, source, target, place } = v(fields.SnapshotOrderedDirectedPair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedDirectedPair, {
@@ -32925,7 +31979,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.Point.bind({ sessions: latestSession });
       const { variable, x, y } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, { at, child, n, package: pkg, path, variable, x, y })
@@ -32947,7 +32000,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, x, y, count } = v(fields.SnapshotMultiplePoint, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultiplePoint, {
@@ -32979,7 +32031,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, x, y, place } = v(fields.SnapshotOrderedPoint, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedPoint, {
@@ -33018,7 +32069,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const inForce = valuesInForce.File.bind({ sessions: latestSession });
       const { variable, digest, type, name } = v(inForce, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, {
@@ -33051,7 +32101,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, digest, type, name, count } = v(fields.SnapshotMultipleFile, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleFile, {
@@ -33085,7 +32134,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, digest, type, name, place } = v(fields.SnapshotOrderedFile, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedFile, {
@@ -33124,7 +32172,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordIdentifier, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -33155,7 +32202,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordString, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -33186,7 +32232,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordUri, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -33221,7 +32266,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
     const attempt = boundLatest;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { variable, field, value } = v(fields.SnapshotRecordInteger, "value");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -33256,7 +32300,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordFloat, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -33287,7 +32330,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       const attempt = boundLatest;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordDuration, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -33322,7 +32364,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
     const attempt = boundLatest;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { variable, field, value } = v(fields.SnapshotRecordBoolean, "value");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -33356,7 +32397,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
     const attempt = boundLatest;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { variable, field, least, greatest } = v(fields.SnapshotRecordPair, "value");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -33392,7 +32432,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
     const attempt = boundLatest;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { variable, field, source, target } = v(fields.SnapshotRecordDirectedPair, "value");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -33428,7 +32467,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
     const attempt = boundLatest;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { variable, field, x, y } = v(fields.SnapshotRecordPoint, "value");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -33464,7 +32502,6 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
     const attempt = boundLatest;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { variable, field, digest, type, name } = v(fields.SnapshotRecordFile, "value");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -33552,7 +32589,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   const takenOf = query(delivery).rule((r) => {
     const sessions = r.relation("takenSessions", gradedSitting);
     const { child, package: pkg, path, seed, stage } = v(sessions, "taken");
-
     return r
       .match(sessions, { child, package: pkg, path, seed, stage })
       .find({ child, package: pkg, path, seed, stage });
@@ -33570,7 +32606,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const { child, package: pkg, path, stage } = v(taken, "taken");
     const { n } = v(fields.ItemSession, "session");
     const { at } = v(fields.Attempt, "attempt");
-
     return r
       .match(taken, { child, package: pkg, path, stage })
       .match(fields.ItemSession, { child, n, package: pkg, path, stage })
@@ -33596,7 +32631,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       end,
       elementChildren,
     } = v(fields.Node, "inline");
-
     return r
       .match(taken, { package: pkg, path: item })
       .match(fields.Node, {
@@ -33629,7 +32663,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, end, kind, parent } = v(fields.WalkNode, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkNode, { end, kind, package: source, parent, path: document, start })
@@ -33652,7 +32685,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, kind } = v(fields.WalkArea, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkArea, { kind, package: source, path: document, start })
@@ -33675,7 +32707,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, category, filter, at: place } = v(fields.WalkCategory, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkCategory, {
@@ -33705,7 +32736,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, c, place } = v(fields.WalkAreaCoord, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkAreaCoord, { c, package: source, path: document, place, start })
@@ -33729,7 +32759,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     } = v(roots, "root");
     const { start, class: operatorClass } = v(fields.BoundOperator, "walk");
     const { token } = v(fields.OperatorClassToken, "token");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.BoundOperator, {
@@ -33758,7 +32787,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, lowerIn, mode, upperIn } = v(fields.WalkEqual, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkEqual, { lowerIn, mode, package: source, path: document, start, upperIn })
@@ -33781,7 +32809,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, filter } = v(fields.WalkFilter, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkFilter, { filter, package: source, path: document, start })
@@ -33804,7 +32831,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, field, value } = v(fields.WalkFloat, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkFloat, { field, package: source, path: document, start, value })
@@ -33827,7 +32853,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, identifier } = v(fields.WalkIdent, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkIdent, { identifier, package: source, path: document, start })
@@ -33850,7 +32875,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, field, value } = v(fields.WalkInteger, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkInteger, { field, package: source, path: document, start, value })
@@ -33874,7 +32898,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, value } = v(fields.WalkLiteralBoolean, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkLiteralBoolean, { package: source, path: document, start, value })
@@ -33898,7 +32921,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, source: pairSource, target } = v(fields.WalkLiteralDirectedPair, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkLiteralDirectedPair, {
@@ -33927,7 +32949,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, base, value } = v(fields.WalkLiteralFloat, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkLiteralFloat, { base, package: source, path: document, start, value })
@@ -33951,7 +32972,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, value } = v(fields.WalkLiteralInteger, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkLiteralInteger, { package: source, path: document, start, value })
@@ -33974,7 +32994,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, greatest, least } = v(fields.WalkLiteralPair, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkLiteralPair, { greatest, least, package: source, path: document, start })
@@ -33997,7 +33016,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, x, y } = v(fields.WalkLiteralPoint, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkLiteralPoint, { package: source, path: document, start, x, y })
@@ -34020,7 +33038,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, base, value } = v(fields.WalkLiteralText, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkLiteralText, { base, package: source, path: document, start, value })
@@ -34043,7 +33060,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, field, value } = v(fields.WalkName, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkName, { field, package: source, path: document, start, value })
@@ -34066,7 +33082,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, program } = v(fields.WalkPattern, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkPattern, { package: source, path: document, program, start })
@@ -34090,7 +33105,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         end: last,
       } = v(roots, "root");
       const { start, field, ref } = v(fields.WalkRef, "walk");
-
       return r
         .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
         .match(fields.WalkRef, { field, package: source, path: document, ref, start })
@@ -34111,7 +33125,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const { start } = v(fields.WalkNode, "match");
       const { value } = v(fields.Attribute, "pattern");
       const { identifier } = v(fields.ItemVariable, "declared");
-
       return r
         .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
         .match(fields.WalkNode, {
@@ -34161,7 +33174,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const { start } = v(fields.WalkNode, "match");
       const { value } = v(fields.Attribute, "pattern");
       const { identifier } = v(fields.ItemRecordVariable, "declared");
-
       return r
         .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
         .match(fields.WalkNode, {
@@ -34213,7 +33225,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, mode } = v(fields.WalkRound, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkRound, { mode, package: source, path: document, start })
@@ -34236,7 +33247,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       end: last,
     } = v(roots, "root");
     const { start, caseSensitive, substring } = v(fields.WalkText, "walk");
-
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
       .match(fields.WalkText, {
@@ -34259,7 +33269,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundTaken;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, end, parent, kind } = v(fields.DeclarationElement, "node");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclarationElement, { end, kind, package: pkg, parent, path: item, start })
@@ -34274,7 +33283,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundTaken;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, name, value } = v(fields.DeclarationAttribute, "attribute");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclarationAttribute, { name, package: pkg, path: item, start, value })
@@ -34289,7 +33297,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundTaken;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, text } = v(fields.DeclarationValueText, "value");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclarationValueText, { package: pkg, path: item, start, text })
@@ -34305,7 +33312,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundTaken;
     const { package: pkg, path: item } = v(graded, "graded");
     const { identifier, dflt, lower, upper } = v(fields.DeclaredMapping, "mapping");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredMapping, { dflt, identifier, lower, package: pkg, path: item, upper })
@@ -34320,7 +33326,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundTaken;
     const { package: pkg, path: item } = v(graded, "graded");
     const { identifier, dflt, lower, upper } = v(fields.DeclaredAreaMapping, "mapping");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredAreaMapping, {
@@ -34343,7 +33348,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundTaken;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, identifier, caseSensitive, value } = v(fields.DeclaredMapEntry, "entry");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredMapEntry, {
@@ -34372,7 +33376,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundTaken;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, identifier, kind, value } = v(fields.DeclaredAreaEntry, "entry");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredAreaEntry, {
@@ -34394,7 +33397,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundTaken;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, place, c } = v(fields.DeclaredAreaCoord, "coordinate");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredAreaCoord, { c, package: pkg, path: item, place, start })
@@ -34409,7 +33411,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundTaken;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, identifier, kind } = v(fields.DeclaredLookup, "table");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredLookup, { identifier, kind, package: pkg, path: item, start })
@@ -34424,7 +33425,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundTaken;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, identifier, source } = v(fields.DeclaredMatchEntry, "entry");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredMatchEntry, { identifier, package: pkg, path: item, source, start })
@@ -34440,7 +33440,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundTaken;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, identifier, source, boundary } = v(fields.DeclaredInterpolationEntry, "entry");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredInterpolationEntry, {
@@ -34463,7 +33462,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundTaken;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, base, value } = v(fields.DeclaredValueText, "value");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredValueText, { base, package: pkg, path: item, start, value })
@@ -34478,7 +33476,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundTaken;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, value } = v(fields.DeclaredValueInteger, "value");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredValueInteger, { package: pkg, path: item, start, value })
@@ -34493,7 +33490,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundTaken;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, base, value } = v(fields.DeclaredValueFloat, "value");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredValueFloat, { base, package: pkg, path: item, start, value })
@@ -34508,7 +33504,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundTaken;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, value } = v(fields.DeclaredValueBoolean, "value");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredValueBoolean, { package: pkg, path: item, start, value })
@@ -34523,7 +33518,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundTaken;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, least, greatest } = v(fields.DeclaredValuePair, "value");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredValuePair, { greatest, least, package: pkg, path: item, start })
@@ -34538,7 +33532,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundTaken;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, source, target } = v(fields.DeclaredValueDirectedPair, "value");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredValueDirectedPair, {
@@ -34559,7 +33552,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const graded = boundTaken;
     const { package: pkg, path: item } = v(graded, "graded");
     const { start, x, y } = v(fields.DeclaredValuePoint, "value");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.DeclaredValuePoint, { package: pkg, path: item, start, x, y })
@@ -34577,7 +33569,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const { package: pkg, path: item } = v(graded, "graded");
     const { identifier, declarationKind } = v(fields.SessionVariableName, "variable");
     const { token: kind } = v(fields.VariableKindToken, "kind");
-
     return r
       .match(graded, { package: pkg, path: item })
       .match(fields.SessionVariableName, {
@@ -34600,7 +33591,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { at: earlier } = v(fields.ProcessedAttempt, "earlier");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.ProcessedAttempt, { at: earlier, child, n, package: pkg, path })
@@ -34618,7 +33608,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { at: earlier } = v(fields.Attempt, "earlier");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.Attempt, { at: earlier, child, n, package: pkg, path })
@@ -34638,7 +33627,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const taken = boundTaken;
     const { child, package: pkg, path, seed, stage } = v(taken, "taken");
     const { value: identifier } = v(fields.ObjectIdentifier, "item");
-
     return r
       .match(taken, { child, package: pkg, path, seed, stage })
       .match(fields.ObjectIdentifier, { package: pkg, path, value: identifier })
@@ -34665,7 +33653,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const boundPrevious = boundPreviousIn(r);
       const previous = boundPrevious;
       const { child, package: pkg, path, stage } = v(previous, "previous");
-
       return r.match(previous, { child, package: pkg, path, stage }).find({
         child,
         holds: Type.literal(DocGiven.fields.holds, "value"),
@@ -34680,7 +33667,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable } = v(fields.ItemSessionValue, "set");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValue, {
@@ -34705,7 +33691,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable } = v(fields.ItemSessionValue, "set");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValue, {
@@ -34730,7 +33715,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable } = v(fields.ItemSessionValue, "set");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValue, {
@@ -34761,7 +33745,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { operator } = v(fields.OperatorEvaluation, "evaluation");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.OperatorEvaluation, { at, child, n, operator, package: pkg, path })
@@ -34778,7 +33761,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { rubric, asserted } = v(fields.HumanOperatorValue, "person");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.HumanOperatorValue, { asserted, at, child, n, package: pkg, path, rubric })
@@ -34805,7 +33787,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       latest: asserted,
     } = v(latest, "latest");
     const { score } = v(fields.HumanOperatorValue, "inForce");
-
     return r
       .match(latest, { at, child, latest: asserted, n, package: pkg, path, rubric, stage })
       .match(fields.HumanOperatorValue, {
@@ -34841,7 +33822,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       latest: asserted,
     } = v(latest, "latestFeedback");
     const { feedback } = v(fields.HumanOperatorFeedback, "feedbackInForce");
-
     return r
       .match(latest, { at, child, latest: asserted, n, package: pkg, path, rubric, stage })
       .match(fields.HumanOperatorFeedback, {
@@ -34868,7 +33848,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { operator, score } = v(fields.OperatorReply, "reply");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.OperatorReply, { at, child, n, operator, package: pkg, path, score })
@@ -34892,7 +33871,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { operator, feedback } = v(fields.OperatorFeedback, "feedback");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.OperatorFeedback, { at, child, feedback, n, operator, package: pkg, path })
@@ -34917,7 +33895,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const { token: classToken } = v(fields.OperatorClassToken, "bindingClass");
     const { token: roleToken } = v(fields.TableRoleToken, "bindingRole");
     const { name: identifier } = v(fields.RegistryTableName, "bindingTable");
-
     return r
       .match(fields.RegistryBinding, { class: operatorClass, place, role, table })
       .match(fields.OperatorClassToken, { class: operatorClass, token: classToken })
@@ -34934,7 +33911,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const { key, place, table } = v(fields.RegistryEntry, "entry");
     const { name: identifier } = v(fields.RegistryTableName, "entryTable");
     const { text } = v(fields.RegistryWordText, "entryKey");
-
     return r
       .match(fields.RegistryEntry, { key, place, table })
       .match(fields.RegistryTableName, { name: identifier, table })
@@ -34950,7 +33926,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const { key, table, value } = v(fields.RegistryValue, "value");
     const { name: identifier } = v(fields.RegistryTableName, "valueTable");
     const { text } = v(fields.RegistryWordText, "valueKey");
-
     return r
       .match(fields.RegistryValue, { key, table, value })
       .match(fields.RegistryTableName, { name: identifier, table })
@@ -34967,7 +33942,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value } = v(fields.SnapshotSingleIdentifier, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingleIdentifier, {
@@ -34997,7 +33971,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleIdentifier, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleIdentifier, {
@@ -35028,7 +34001,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedIdentifier, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedIdentifier, {
@@ -35059,7 +34031,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleIdentifier, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleIdentifier, {
@@ -35089,7 +34060,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleIdentifier, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleIdentifier, {
@@ -35119,7 +34089,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleIdentifier, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleIdentifier, {
@@ -35149,7 +34118,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleIdentifier, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleIdentifier, {
@@ -35180,7 +34148,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleIdentifier, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleIdentifier, {
@@ -35211,7 +34178,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleIdentifier, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleIdentifier, {
@@ -35242,7 +34208,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedIdentifier, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedIdentifier, {
@@ -35273,7 +34238,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedIdentifier, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedIdentifier, {
@@ -35304,7 +34268,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedIdentifier, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedIdentifier, {
@@ -35335,7 +34298,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value } = v(fields.SnapshotSingleString, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingleString, { at, child, n, package: pkg, path, value, variable })
@@ -35357,7 +34319,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleString, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleString, {
@@ -35388,7 +34349,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedString, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedString, {
@@ -35419,7 +34379,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleString, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleString, {
@@ -35449,7 +34408,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleString, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleString, {
@@ -35479,7 +34437,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleString, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleString, {
@@ -35509,7 +34466,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleString, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleString, {
@@ -35540,7 +34496,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleString, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleString, {
@@ -35571,7 +34526,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleString, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleString, {
@@ -35602,7 +34556,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedString, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedString, {
@@ -35633,7 +34586,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedString, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedString, {
@@ -35664,7 +34616,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedString, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedString, {
@@ -35695,7 +34646,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value } = v(fields.SnapshotSingleUri, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingleUri, { at, child, n, package: pkg, path, value, variable })
@@ -35717,7 +34667,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleUri, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleUri, {
@@ -35748,7 +34697,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedUri, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedUri, {
@@ -35779,7 +34727,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleUri, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleUri, {
@@ -35809,7 +34756,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleUri, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleUri, {
@@ -35839,7 +34785,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleUri, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleUri, {
@@ -35869,7 +34814,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleUri, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleUri, {
@@ -35900,7 +34844,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleUri, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleUri, {
@@ -35931,7 +34874,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleUri, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleUri, {
@@ -35962,7 +34904,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedUri, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedUri, {
@@ -35993,7 +34934,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedUri, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedUri, {
@@ -36024,7 +34964,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedUri, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedUri, {
@@ -36054,7 +34993,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const boundPrevious = boundPreviousIn(r);
       const previous = boundPrevious;
       const { child, package: pkg, path, n, stage, previous: at } = v(previous, "previous");
-
       return r
         .match(previous, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ProcessedAttempt, {
@@ -36082,7 +35020,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const boundPrevious = boundPreviousIn(r);
       const previous = boundPrevious;
       const { child, package: pkg, path, n, stage, previous: at } = v(previous, "previous");
-
       return r
         .match(previous, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ProcessedAttempt, {
@@ -36110,7 +35047,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const boundPrevious = boundPreviousIn(r);
       const previous = boundPrevious;
       const { child, package: pkg, path, n, stage, previous: at } = v(previous, "previous");
-
       return r
         .match(previous, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ProcessedAttempt, {
@@ -36138,7 +35074,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const boundPrevious = boundPreviousIn(r);
       const previous = boundPrevious;
       const { child, package: pkg, path, n, stage, previous: at } = v(previous, "previous");
-
       return r
         .match(previous, { child, n, package: pkg, path, previous: at, stage })
         .match(fields.ProcessedAttempt, {
@@ -36172,7 +35107,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value } = v(fields.SnapshotSingleInteger, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingleInteger, {
@@ -36201,7 +35135,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleInteger, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleInteger, {
@@ -36231,7 +35164,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedInteger, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedInteger, {
@@ -36261,7 +35193,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleInteger, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleInteger, {
@@ -36290,7 +35221,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleInteger, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleInteger, {
@@ -36319,7 +35249,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleInteger, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleInteger, {
@@ -36348,7 +35277,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleInteger, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleInteger, {
@@ -36378,7 +35306,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleInteger, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleInteger, {
@@ -36408,7 +35335,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleInteger, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleInteger, {
@@ -36438,7 +35364,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedInteger, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedInteger, {
@@ -36468,7 +35393,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedInteger, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedInteger, {
@@ -36498,7 +35422,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedInteger, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedInteger, {
@@ -36527,7 +35450,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const boundOrdinals = boundOrdinalsIn(r);
       const ordinal = boundOrdinals;
       const { child, package: pkg, path, stage, attempts } = v(ordinal, "ordinal");
-
       return r.match(ordinal, { attempts, child, package: pkg, path, stage }).find({
         child,
         count: Type.literal(DocText.fields.count, 1n),
@@ -36550,7 +35472,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value } = v(fields.SnapshotSingleFloat, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingleFloat, { at, child, n, package: pkg, path, value, variable })
@@ -36572,7 +35493,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleFloat, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleFloat, {
@@ -36603,7 +35523,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedFloat, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedFloat, {
@@ -36634,7 +35553,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleFloat, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFloat, {
@@ -36664,7 +35582,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleFloat, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFloat, {
@@ -36694,7 +35611,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleFloat, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFloat, {
@@ -36724,7 +35640,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleFloat, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFloat, {
@@ -36755,7 +35670,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleFloat, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFloat, {
@@ -36786,7 +35700,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleFloat, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFloat, {
@@ -36817,7 +35730,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedFloat, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFloat, {
@@ -36848,7 +35760,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedFloat, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFloat, {
@@ -36879,7 +35790,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedFloat, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFloat, {
@@ -36910,7 +35820,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value } = v(fields.SnapshotSingleDuration, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingleDuration, {
@@ -36940,7 +35849,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleDuration, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleDuration, {
@@ -36971,7 +35879,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedDuration, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedDuration, {
@@ -37002,7 +35909,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleDuration, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDuration, {
@@ -37032,7 +35938,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleDuration, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDuration, {
@@ -37062,7 +35967,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleDuration, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDuration, {
@@ -37092,7 +35996,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleDuration, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDuration, {
@@ -37123,7 +36026,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleDuration, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDuration, {
@@ -37154,7 +36056,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleDuration, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDuration, {
@@ -37185,7 +36086,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedDuration, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDuration, {
@@ -37216,7 +36116,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedDuration, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDuration, {
@@ -37247,7 +36146,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedDuration, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDuration, {
@@ -37283,7 +36181,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value } = v(fields.SnapshotSingleBoolean, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingleBoolean, {
@@ -37312,7 +36209,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.SnapshotMultipleBoolean, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleBoolean, {
@@ -37342,7 +36238,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.SnapshotOrderedBoolean, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedBoolean, {
@@ -37372,7 +36267,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleBoolean, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleBoolean, {
@@ -37401,7 +36295,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleBoolean, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleBoolean, {
@@ -37430,7 +36323,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value } = v(fields.ItemSessionValueSingleBoolean, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleBoolean, {
@@ -37459,7 +36351,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleBoolean, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleBoolean, {
@@ -37489,7 +36380,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleBoolean, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleBoolean, {
@@ -37519,7 +36409,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, count } = v(fields.ItemSessionValueMultipleBoolean, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleBoolean, {
@@ -37549,7 +36438,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedBoolean, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedBoolean, {
@@ -37579,7 +36467,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedBoolean, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedBoolean, {
@@ -37609,7 +36496,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, value, place } = v(fields.ItemSessionValueOrderedBoolean, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedBoolean, {
@@ -37644,7 +36530,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, least, greatest } = v(fields.SnapshotSinglePair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSinglePair, {
@@ -37675,7 +36560,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, least, greatest, count } = v(fields.SnapshotMultiplePair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultiplePair, {
@@ -37707,7 +36591,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, least, greatest, place } = v(fields.SnapshotOrderedPair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedPair, {
@@ -37739,7 +36622,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, least, greatest } = v(fields.ItemSessionValueSinglePair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePair, {
@@ -37770,7 +36652,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, least, greatest } = v(fields.ItemSessionValueSinglePair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePair, {
@@ -37801,7 +36682,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, least, greatest } = v(fields.ItemSessionValueSinglePair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePair, {
@@ -37832,7 +36712,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, least, greatest, count } = v(fields.ItemSessionValueMultiplePair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePair, {
@@ -37864,7 +36743,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, least, greatest, count } = v(fields.ItemSessionValueMultiplePair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePair, {
@@ -37896,7 +36774,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, least, greatest, count } = v(fields.ItemSessionValueMultiplePair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePair, {
@@ -37928,7 +36805,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, least, greatest, place } = v(fields.ItemSessionValueOrderedPair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPair, {
@@ -37960,7 +36836,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, least, greatest, place } = v(fields.ItemSessionValueOrderedPair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPair, {
@@ -37992,7 +36867,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, least, greatest, place } = v(fields.ItemSessionValueOrderedPair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPair, {
@@ -38030,7 +36904,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, source, target } = v(fields.SnapshotSingleDirectedPair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingleDirectedPair, {
@@ -38061,7 +36934,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, source, target, count } = v(fields.SnapshotMultipleDirectedPair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleDirectedPair, {
@@ -38093,7 +36965,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, source, target, place } = v(fields.SnapshotOrderedDirectedPair, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedDirectedPair, {
@@ -38125,7 +36996,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, source, target } = v(fields.ItemSessionValueSingleDirectedPair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDirectedPair, {
@@ -38156,7 +37026,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, source, target } = v(fields.ItemSessionValueSingleDirectedPair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDirectedPair, {
@@ -38187,7 +37056,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, source, target } = v(fields.ItemSessionValueSingleDirectedPair, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleDirectedPair, {
@@ -38221,7 +37089,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleDirectedPair,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDirectedPair, {
@@ -38256,7 +37123,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleDirectedPair,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDirectedPair, {
@@ -38291,7 +37157,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleDirectedPair,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleDirectedPair, {
@@ -38326,7 +37191,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedDirectedPair,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDirectedPair, {
@@ -38361,7 +37225,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedDirectedPair,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDirectedPair, {
@@ -38396,7 +37259,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedDirectedPair,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedDirectedPair, {
@@ -38433,7 +37295,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, x, y } = v(fields.SnapshotSinglePoint, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSinglePoint, { at, child, n, package: pkg, path, variable, x, y })
@@ -38455,7 +37316,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, x, y, count } = v(fields.SnapshotMultiplePoint, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultiplePoint, {
@@ -38487,7 +37347,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, x, y, place } = v(fields.SnapshotOrderedPoint, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedPoint, {
@@ -38519,7 +37378,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, x, y } = v(fields.ItemSessionValueSinglePoint, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePoint, {
@@ -38550,7 +37408,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, x, y } = v(fields.ItemSessionValueSinglePoint, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePoint, {
@@ -38581,7 +37438,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, x, y } = v(fields.ItemSessionValueSinglePoint, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSinglePoint, {
@@ -38612,7 +37468,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, x, y, count } = v(fields.ItemSessionValueMultiplePoint, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePoint, {
@@ -38644,7 +37499,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, x, y, count } = v(fields.ItemSessionValueMultiplePoint, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePoint, {
@@ -38676,7 +37530,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, x, y, count } = v(fields.ItemSessionValueMultiplePoint, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultiplePoint, {
@@ -38708,7 +37561,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, x, y, place } = v(fields.ItemSessionValueOrderedPoint, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPoint, {
@@ -38740,7 +37592,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, x, y, place } = v(fields.ItemSessionValueOrderedPoint, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPoint, {
@@ -38772,7 +37623,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, x, y, place } = v(fields.ItemSessionValueOrderedPoint, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedPoint, {
@@ -38809,7 +37659,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, digest, type, name } = v(fields.SnapshotSingleFile, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingleFile, {
@@ -38842,7 +37691,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, digest, type, name, count } = v(fields.SnapshotMultipleFile, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotMultipleFile, {
@@ -38876,7 +37724,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, digest, type, name, place } = v(fields.SnapshotOrderedFile, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotOrderedFile, {
@@ -38910,7 +37757,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, digest, type, name } = v(fields.ItemSessionValueSingleFile, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFile, {
@@ -38943,7 +37789,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, digest, type, name } = v(fields.ItemSessionValueSingleFile, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFile, {
@@ -38976,7 +37821,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, stage } = v(attempt, "attempt");
       const { variable, digest, type, name } = v(fields.ItemSessionValueSingleFile, "value");
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueSingleFile, {
@@ -39012,7 +37856,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleFile,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFile, {
@@ -39049,7 +37892,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleFile,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFile, {
@@ -39086,7 +37928,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueMultipleFile,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueMultipleFile, {
@@ -39123,7 +37964,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedFile,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFile, {
@@ -39160,7 +38000,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedFile,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFile, {
@@ -39197,7 +38036,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         fields.ItemSessionValueOrderedFile,
         "value",
       );
-
       return r
         .match(attempt, { child, package: pkg, path, stage })
         .match(fields.ItemSessionValueOrderedFile, {
@@ -39237,7 +38075,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordIdentifier, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -39268,7 +38105,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordString, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -39299,7 +38135,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordUri, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -39335,7 +38170,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { variable, field, value } = v(fields.SnapshotRecordInteger, "value");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -39371,7 +38205,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordFloat, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -39402,7 +38235,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       const attempt = boundGradable;
       const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
       const { variable, field, value } = v(fields.SnapshotRecordDuration, "value");
-
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -39438,7 +38270,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { variable, field, value } = v(fields.SnapshotRecordBoolean, "value");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -39473,7 +38304,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { variable, field, least, greatest } = v(fields.SnapshotRecordPair, "value");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -39510,7 +38340,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { variable, field, source, target } = v(fields.SnapshotRecordDirectedPair, "value");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -39547,7 +38376,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { variable, field, x, y } = v(fields.SnapshotRecordPoint, "value");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -39584,7 +38412,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     const attempt = boundGradable;
     const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
     const { variable, field, digest, type, name } = v(fields.SnapshotRecordFile, "value");
-
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.SnapshotRecord, { at, child, field, n, package: pkg, path, variable })
@@ -39613,7 +38440,6 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         stage,
       });
   });
-
   return {
     area_coords: areaCoordsOf,
     area_entries: areaMapEntriesOf,
@@ -39814,7 +38640,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const taken = boundTaken;
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, card } = v(out.vars, "set");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -39844,7 +38669,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const taken = boundTaken;
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, card } = v(out.vars, "set");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -39874,7 +38698,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const taken = boundTaken;
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, card, kind } = v(out.vars, "set");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -39913,7 +38736,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { value } = v(out.texts, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -39958,7 +38780,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { value } = v(out.booleans, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -40002,7 +38823,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { value } = v(out.integers, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -40046,7 +38866,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { value } = v(out.floats, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -40091,7 +38910,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { value } = v(out.texts, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -40136,7 +38954,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { x, y } = v(out.points, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -40182,7 +38999,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { least, greatest } = v(out.pairs, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -40228,7 +39044,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { source, target } = v(out.directed_pairs, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -40274,7 +39089,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { value } = v(out.floats, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -40319,7 +39133,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { value } = v(out.texts, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -40364,7 +39177,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { digest, content_type, name } = v(out.files, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -40417,7 +39229,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { value } = v(out.texts, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -40462,7 +39273,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { value } = v(out.booleans, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -40506,7 +39316,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { value } = v(out.integers, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -40550,7 +39359,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { value } = v(out.floats, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -40595,7 +39403,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { value } = v(out.texts, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -40640,7 +39447,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { x, y } = v(out.points, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -40686,7 +39492,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { least, greatest } = v(out.pairs, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -40732,7 +39537,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { source, target } = v(out.directed_pairs, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -40778,7 +39582,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { value } = v(out.floats, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -40823,7 +39626,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { value } = v(out.texts, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -40868,7 +39670,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { digest, content_type, name } = v(out.files, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -40921,7 +39722,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "set");
         const { value } = v(out.texts, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -40967,7 +39767,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "set");
         const { value } = v(out.booleans, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -41012,7 +39811,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "set");
         const { value } = v(out.integers, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -41057,7 +39855,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "set");
         const { value } = v(out.floats, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -41103,7 +39900,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "set");
         const { value } = v(out.texts, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -41149,7 +39945,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "set");
         const { x, y } = v(out.points, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -41196,7 +39991,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "set");
         const { least, greatest } = v(out.pairs, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -41243,7 +40037,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "set");
         const { source, target } = v(out.directed_pairs, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -41290,7 +40083,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "set");
         const { value } = v(out.floats, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -41336,7 +40128,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "set");
         const { value } = v(out.texts, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -41382,7 +40173,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "set");
         const { digest, content_type, name } = v(out.files, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -41438,7 +40228,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier } = v(out.vars, "set");
             const { value, place } = v(out.texts, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -41466,7 +40255,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
           child,
           count: r.count(),
@@ -41491,7 +40279,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier } = v(out.vars, "set");
             const { value, place } = v(out.booleans, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -41518,7 +40305,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
           child,
           count: r.count(),
@@ -41543,7 +40329,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier } = v(out.vars, "set");
             const { value, place } = v(out.integers, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -41570,7 +40355,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
           child,
           count: r.count(),
@@ -41595,7 +40379,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier } = v(out.vars, "set");
             const { value, place } = v(out.floats, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -41623,7 +40406,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
           bits: Num.floatBits(value),
           child,
@@ -41649,7 +40431,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier } = v(out.vars, "set");
             const { value, place } = v(out.texts, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -41677,7 +40458,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
           child,
           count: r.count(),
@@ -41702,7 +40482,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier } = v(out.vars, "set");
             const { x, y, place } = v(out.points, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -41730,7 +40509,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, x, y } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, x, y }).find({
           child,
           count: r.count(),
@@ -41756,7 +40534,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier } = v(out.vars, "set");
             const { least, greatest, place } = v(out.pairs, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -41793,7 +40570,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           least,
           greatest,
         } = v(bag, "copy");
-
         return r
           .match(bag, { child, greatest, identifier, least, package: pkg, path, place, stage })
           .find({
@@ -41821,7 +40597,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier } = v(out.vars, "set");
             const { source, target, place } = v(out.directed_pairs, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -41858,7 +40633,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           source,
           target,
         } = v(bag, "copy");
-
         return r
           .match(bag, { child, identifier, package: pkg, path, place, source, stage, target })
           .find({
@@ -41886,7 +40660,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier } = v(out.vars, "set");
             const { value, place } = v(out.floats, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -41914,7 +40687,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
           bits: Num.floatBits(value),
           child,
@@ -41940,7 +40712,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier } = v(out.vars, "set");
             const { value, place } = v(out.texts, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -41968,7 +40739,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
           child,
           count: r.count(),
@@ -41993,7 +40763,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier } = v(out.vars, "set");
             const { digest, content_type, name, place } = v(out.files, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -42042,7 +40811,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           content_type,
           name,
         } = v(bag, "copy");
-
         return r
           .match(bag, {
             child,
@@ -42086,7 +40854,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier } = v(out.vars, "set");
             const { value, place } = v(out.texts, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -42114,7 +40881,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
           child,
           count: r.count(),
@@ -42139,7 +40905,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier } = v(out.vars, "set");
             const { value, place } = v(out.booleans, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -42166,7 +40931,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
           child,
           count: r.count(),
@@ -42191,7 +40955,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier } = v(out.vars, "set");
             const { value, place } = v(out.integers, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -42218,7 +40981,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
           child,
           count: r.count(),
@@ -42243,7 +41005,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier } = v(out.vars, "set");
             const { value, place } = v(out.floats, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -42271,7 +41032,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
           bits: Num.floatBits(value),
           child,
@@ -42297,7 +41057,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier } = v(out.vars, "set");
             const { value, place } = v(out.texts, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -42325,7 +41084,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
           child,
           count: r.count(),
@@ -42350,7 +41108,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier } = v(out.vars, "set");
             const { x, y, place } = v(out.points, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -42378,7 +41135,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, x, y } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, x, y }).find({
           child,
           count: r.count(),
@@ -42404,7 +41160,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier } = v(out.vars, "set");
             const { least, greatest, place } = v(out.pairs, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -42441,7 +41196,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           least,
           greatest,
         } = v(bag, "copy");
-
         return r
           .match(bag, { child, greatest, identifier, least, package: pkg, path, place, stage })
           .find({
@@ -42469,7 +41223,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier } = v(out.vars, "set");
             const { source, target, place } = v(out.directed_pairs, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -42506,7 +41259,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           source,
           target,
         } = v(bag, "copy");
-
         return r
           .match(bag, { child, identifier, package: pkg, path, place, source, stage, target })
           .find({
@@ -42534,7 +41286,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier } = v(out.vars, "set");
             const { value, place } = v(out.floats, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -42562,7 +41313,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
           bits: Num.floatBits(value),
           child,
@@ -42588,7 +41338,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier } = v(out.vars, "set");
             const { value, place } = v(out.texts, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -42616,7 +41365,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
           child,
           count: r.count(),
@@ -42641,7 +41389,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier } = v(out.vars, "set");
             const { digest, content_type, name, place } = v(out.files, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -42690,7 +41437,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           content_type,
           name,
         } = v(bag, "copy");
-
         return r
           .match(bag, {
             child,
@@ -42734,7 +41480,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier, kind } = v(out.vars, "set");
             const { value, place } = v(out.texts, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -42763,7 +41508,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
           child,
           count: r.count(),
@@ -42788,7 +41532,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier, kind } = v(out.vars, "set");
             const { value, place } = v(out.booleans, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -42816,7 +41559,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
           child,
           count: r.count(),
@@ -42841,7 +41583,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier, kind } = v(out.vars, "set");
             const { value, place } = v(out.integers, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -42869,7 +41610,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
           child,
           count: r.count(),
@@ -42894,7 +41634,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier, kind } = v(out.vars, "set");
             const { value, place } = v(out.floats, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -42923,7 +41662,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
           bits: Num.floatBits(value),
           child,
@@ -42949,7 +41687,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier, kind } = v(out.vars, "set");
             const { value, place } = v(out.texts, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -42978,7 +41715,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
           child,
           count: r.count(),
@@ -43003,7 +41739,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier, kind } = v(out.vars, "set");
             const { x, y, place } = v(out.points, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -43032,7 +41767,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, x, y } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, x, y }).find({
           child,
           count: r.count(),
@@ -43058,7 +41792,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier, kind } = v(out.vars, "set");
             const { least, greatest, place } = v(out.pairs, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -43096,7 +41829,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           least,
           greatest,
         } = v(bag, "copy");
-
         return r
           .match(bag, { child, greatest, identifier, least, package: pkg, path, place, stage })
           .find({
@@ -43124,7 +41856,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier, kind } = v(out.vars, "set");
             const { source, target, place } = v(out.directed_pairs, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -43162,7 +41893,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           source,
           target,
         } = v(bag, "copy");
-
         return r
           .match(bag, { child, identifier, package: pkg, path, place, source, stage, target })
           .find({
@@ -43190,7 +41920,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier, kind } = v(out.vars, "set");
             const { value, place } = v(out.floats, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -43219,7 +41948,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
           bits: Num.floatBits(value),
           child,
@@ -43245,7 +41973,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier, kind } = v(out.vars, "set");
             const { value, place } = v(out.texts, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -43274,7 +42001,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
           child,
           count: r.count(),
@@ -43299,7 +42025,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier, kind } = v(out.vars, "set");
             const { digest, content_type, name, place } = v(out.files, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -43349,7 +42074,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           content_type,
           name,
         } = v(bag, "copy");
-
         return r
           .match(bag, {
             child,
@@ -43391,7 +42115,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { value, place } = v(out.texts, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -43437,7 +42160,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { value, place } = v(out.booleans, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -43482,7 +42204,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { value, place } = v(out.integers, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -43527,7 +42248,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { value, place } = v(out.floats, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -43573,7 +42293,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { value, place } = v(out.texts, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -43619,7 +42338,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { x, y, place } = v(out.points, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -43666,7 +42384,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { least, greatest, place } = v(out.pairs, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -43713,7 +42430,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { source, target, place } = v(out.directed_pairs, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -43760,7 +42476,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { value, place } = v(out.floats, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -43806,7 +42521,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { value, place } = v(out.texts, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -43852,7 +42566,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { digest, content_type, name, place } = v(out.files, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -43906,7 +42619,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { value, place } = v(out.texts, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -43952,7 +42664,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { value, place } = v(out.booleans, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -43997,7 +42708,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { value, place } = v(out.integers, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -44042,7 +42752,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { value, place } = v(out.floats, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -44088,7 +42797,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { value, place } = v(out.texts, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -44134,7 +42842,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { x, y, place } = v(out.points, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -44181,7 +42888,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { least, greatest, place } = v(out.pairs, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -44228,7 +42934,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { source, target, place } = v(out.directed_pairs, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -44275,7 +42980,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { value, place } = v(out.floats, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -44321,7 +43025,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { value, place } = v(out.texts, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -44367,7 +43070,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier } = v(out.vars, "set");
         const { digest, content_type, name, place } = v(out.files, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -44421,7 +43123,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "set");
         const { value, place } = v(out.texts, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -44468,7 +43169,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "set");
         const { value, place } = v(out.booleans, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -44514,7 +43214,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "set");
         const { value, place } = v(out.integers, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -44560,7 +43259,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "set");
         const { value, place } = v(out.floats, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -44607,7 +43305,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "set");
         const { value, place } = v(out.texts, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -44654,7 +43351,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "set");
         const { x, y, place } = v(out.points, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -44702,7 +43398,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "set");
         const { least, greatest, place } = v(out.pairs, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -44750,7 +43445,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "set");
         const { source, target, place } = v(out.directed_pairs, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -44798,7 +43492,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "set");
         const { value, place } = v(out.floats, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -44845,7 +43538,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "set");
         const { value, place } = v(out.texts, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -44892,7 +43584,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "set");
         const { digest, content_type, name, place } = v(out.files, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -45176,7 +43867,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         path,
         stage,
       } = v(run.vars, "startSet");
-
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
         .where(r.ne(card, "record"), r.eq(holds, "value"), r.eq(kind, "template"))
@@ -45201,7 +43891,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         path,
         stage,
       } = v(run.vars, "startSet");
-
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
         .where(r.ne(card, "record"), r.eq(holds, "correct"), r.eq(kind, "response"))
@@ -45226,7 +43915,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         path,
         stage,
       } = v(run.vars, "startSet");
-
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
         .where(r.ne(card, "record"), r.eq(holds, "default"), r.in(kind, ["response", "outcome"]))
@@ -45257,7 +43945,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         stage,
       } = v(run.vars, "startSet");
       const { base, count, place, value } = v(run.texts, "startSetValue");
-
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
         .match(run.texts, {
@@ -45288,7 +43975,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         stage,
       } = v(run.vars, "startSet");
       const { base, count, place, value } = v(run.texts, "startSetValue");
-
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
         .match(run.texts, {
@@ -45319,7 +44005,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         stage,
       } = v(run.vars, "startSet");
       const { base, count, place, value } = v(run.texts, "startSetValue");
-
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
         .match(run.texts, {
@@ -45355,7 +44040,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         stage,
       } = v(run.vars, "startSet");
       const { count, place, value } = v(run.integers, "startSetValue");
-
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
         .match(run.integers, {
@@ -45385,7 +44069,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         stage,
       } = v(run.vars, "startSet");
       const { count, place, value } = v(run.integers, "startSetValue");
-
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
         .match(run.integers, {
@@ -45415,7 +44098,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         stage,
       } = v(run.vars, "startSet");
       const { count, place, value } = v(run.integers, "startSetValue");
-
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
         .match(run.integers, {
@@ -45450,7 +44132,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         stage,
       } = v(run.vars, "startSet");
       const { base, count, place, value } = v(run.floats, "startSetValue");
-
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
         .match(run.floats, {
@@ -45481,7 +44162,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         stage,
       } = v(run.vars, "startSet");
       const { base, count, place, value } = v(run.floats, "startSetValue");
-
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
         .match(run.floats, {
@@ -45512,7 +44192,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         stage,
       } = v(run.vars, "startSet");
       const { base, count, place, value } = v(run.floats, "startSetValue");
-
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
         .match(run.floats, {
@@ -45548,7 +44227,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         stage,
       } = v(run.vars, "startSet");
       const { count, place, value } = v(run.booleans, "startSetValue");
-
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
         .match(run.booleans, {
@@ -45578,7 +44256,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         stage,
       } = v(run.vars, "startSet");
       const { count, place, value } = v(run.booleans, "startSetValue");
-
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
         .match(run.booleans, {
@@ -45608,7 +44285,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         stage,
       } = v(run.vars, "startSet");
       const { count, place, value } = v(run.booleans, "startSetValue");
-
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
         .match(run.booleans, {
@@ -45643,7 +44319,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         stage,
       } = v(run.vars, "startSet");
       const { count, place, least, greatest } = v(run.pairs, "startSetValue");
-
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
         .match(run.pairs, {
@@ -45685,7 +44360,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         stage,
       } = v(run.vars, "startSet");
       const { count, place, least, greatest } = v(run.pairs, "startSetValue");
-
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
         .match(run.pairs, {
@@ -45727,7 +44401,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         stage,
       } = v(run.vars, "startSet");
       const { count, place, least, greatest } = v(run.pairs, "startSetValue");
-
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
         .match(run.pairs, {
@@ -45774,7 +44447,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         stage,
       } = v(run.vars, "startSet");
       const { count, place, source, target } = v(run.directed_pairs, "startSetValue");
-
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
         .match(run.directed_pairs, {
@@ -45816,7 +44488,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         stage,
       } = v(run.vars, "startSet");
       const { count, place, source, target } = v(run.directed_pairs, "startSetValue");
-
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
         .match(run.directed_pairs, {
@@ -45858,7 +44529,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         stage,
       } = v(run.vars, "startSet");
       const { count, place, source, target } = v(run.directed_pairs, "startSetValue");
-
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
         .match(run.directed_pairs, {
@@ -45905,7 +44575,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         stage,
       } = v(run.vars, "startSet");
       const { count, place, x, y } = v(run.points, "startSetValue");
-
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
         .match(run.points, {
@@ -45936,7 +44605,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         stage,
       } = v(run.vars, "startSet");
       const { count, place, x, y } = v(run.points, "startSetValue");
-
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
         .match(run.points, {
@@ -45967,7 +44635,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         stage,
       } = v(run.vars, "startSet");
       const { count, place, x, y } = v(run.points, "startSetValue");
-
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
         .match(run.points, {
@@ -46003,7 +44670,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         stage,
       } = v(run.vars, "startSet");
       const { count, place, digest, content_type: type, name } = v(run.files, "startSetValue");
-
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
         .match(run.files, {
@@ -46047,7 +44713,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         stage,
       } = v(run.vars, "startSet");
       const { count, place, digest, content_type: type, name } = v(run.files, "startSetValue");
-
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
         .match(run.files, {
@@ -46091,7 +44756,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         stage,
       } = v(run.vars, "startSet");
       const { count, place, digest, content_type: type, name } = v(run.files, "startSetValue");
-
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
         .match(run.files, {
@@ -46215,7 +44879,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
       const taken = boundTaken;
       const { child, package: pkg, path, stage } = v(taken, "taken");
       const { identifier, kind } = v(out.vars, "start");
-
       return r
         .match(taken, { child, package: pkg, path, stage })
         .match(out.vars, { child, holds: "value", identifier, kind, package: pkg, path, stage })
@@ -46238,7 +44901,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { value } = v(out.texts, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -46276,7 +44938,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { value } = v(out.booleans, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -46313,7 +44974,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { value } = v(out.integers, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -46350,7 +45010,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { value } = v(out.floats, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -46388,7 +45047,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { value } = v(out.texts, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -46426,7 +45084,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { x, y } = v(out.points, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -46464,7 +45121,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { least, greatest } = v(out.pairs, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -46502,7 +45158,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { source, target } = v(out.directed_pairs, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -46540,7 +45195,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { value } = v(out.floats, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -46578,7 +45232,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { value } = v(out.texts, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -46616,7 +45269,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { digest, content_type, name } = v(out.files, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -46671,7 +45323,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier, kind } = v(out.vars, "start");
             const { value, place } = v(out.texts, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -46700,7 +45351,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
           child,
           count: r.count(),
@@ -46724,7 +45374,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier, kind } = v(out.vars, "start");
             const { value, place } = v(out.booleans, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -46752,7 +45401,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
           child,
           count: r.count(),
@@ -46776,7 +45424,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier, kind } = v(out.vars, "start");
             const { value, place } = v(out.integers, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -46804,7 +45451,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
           child,
           count: r.count(),
@@ -46828,7 +45474,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier, kind } = v(out.vars, "start");
             const { value, place } = v(out.floats, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -46857,7 +45502,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
           bits: Num.floatBits(value),
           child,
@@ -46882,7 +45526,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier, kind } = v(out.vars, "start");
             const { value, place } = v(out.texts, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -46911,7 +45554,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
           child,
           count: r.count(),
@@ -46935,7 +45577,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier, kind } = v(out.vars, "start");
             const { x, y, place } = v(out.points, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -46964,7 +45605,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, x, y } = v(bag, "copy");
-
         return r
           .match(bag, { child, identifier, package: pkg, path, place, stage, x, y })
           .find({ child, count: r.count(), package: pkg, path, stage, variable: identifier, x, y });
@@ -46982,7 +45622,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier, kind } = v(out.vars, "start");
             const { least, greatest, place } = v(out.pairs, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -47020,7 +45659,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           least,
           greatest,
         } = v(bag, "copy");
-
         return r
           .match(bag, { child, greatest, identifier, least, package: pkg, path, place, stage })
           .find({
@@ -47047,7 +45685,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier, kind } = v(out.vars, "start");
             const { source, target, place } = v(out.directed_pairs, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -47085,7 +45722,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           source,
           target,
         } = v(bag, "copy");
-
         return r
           .match(bag, { child, identifier, package: pkg, path, place, source, stage, target })
           .find({
@@ -47112,7 +45748,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier, kind } = v(out.vars, "start");
             const { value, place } = v(out.floats, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -47141,7 +45776,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
           bits: Num.floatBits(value),
           child,
@@ -47166,7 +45800,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier, kind } = v(out.vars, "start");
             const { value, place } = v(out.texts, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -47195,7 +45828,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           })
           .bind(bySession(r));
         const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
-
         return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
           child,
           count: r.count(),
@@ -47219,7 +45851,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             const { child, package: pkg, path, stage } = v(taken, "taken");
             const { identifier, kind } = v(out.vars, "start");
             const { digest, content_type, name, place } = v(out.files, "value");
-
             return q
               .match(taken, { child, package: pkg, path, stage })
               .match(out.vars, {
@@ -47269,7 +45900,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           content_type,
           name,
         } = v(bag, "copy");
-
         return r
           .match(bag, {
             child,
@@ -47310,7 +45940,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { value, place } = v(out.texts, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -47348,7 +45977,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { value, place } = v(out.booleans, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -47385,7 +46013,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { value, place } = v(out.integers, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -47422,7 +46049,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { value, place } = v(out.floats, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -47460,7 +46086,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { value, place } = v(out.texts, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -47498,7 +46123,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { x, y, place } = v(out.points, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -47536,7 +46160,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { least, greatest, place } = v(out.pairs, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -47574,7 +46197,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { source, target, place } = v(out.directed_pairs, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -47612,7 +46234,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { value, place } = v(out.floats, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -47650,7 +46271,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { value, place } = v(out.texts, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -47688,7 +46308,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { digest, content_type, name, place } = v(out.files, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -47743,7 +46362,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           const { child, package: pkg, path, stage } = v(taken, "taken");
           const { identifier, kind } = v(out.vars, "start");
           const { field } = v(out.field_texts, "value");
-
           return r
             .match(taken, { child, package: pkg, path, stage })
             .match(out.vars, {
@@ -47784,7 +46402,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           const { child, package: pkg, path, stage } = v(taken, "taken");
           const { identifier, kind } = v(out.vars, "start");
           const { field } = v(out.field_booleans, "value");
-
           return r
             .match(taken, { child, package: pkg, path, stage })
             .match(out.vars, {
@@ -47824,7 +46441,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           const { child, package: pkg, path, stage } = v(taken, "taken");
           const { identifier, kind } = v(out.vars, "start");
           const { field } = v(out.field_integers, "value");
-
           return r
             .match(taken, { child, package: pkg, path, stage })
             .match(out.vars, {
@@ -47864,7 +46480,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           const { child, package: pkg, path, stage } = v(taken, "taken");
           const { identifier, kind } = v(out.vars, "start");
           const { field } = v(out.field_floats, "value");
-
           return r
             .match(taken, { child, package: pkg, path, stage })
             .match(out.vars, {
@@ -47905,7 +46520,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           const { child, package: pkg, path, stage } = v(taken, "taken");
           const { identifier, kind } = v(out.vars, "start");
           const { field } = v(out.field_texts, "value");
-
           return r
             .match(taken, { child, package: pkg, path, stage })
             .match(out.vars, {
@@ -47946,7 +46560,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           const { child, package: pkg, path, stage } = v(taken, "taken");
           const { identifier, kind } = v(out.vars, "start");
           const { field } = v(out.field_points, "value");
-
           return r
             .match(taken, { child, package: pkg, path, stage })
             .match(out.vars, {
@@ -47986,7 +46599,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           const { child, package: pkg, path, stage } = v(taken, "taken");
           const { identifier, kind } = v(out.vars, "start");
           const { field } = v(out.field_pairs, "value");
-
           return r
             .match(taken, { child, package: pkg, path, stage })
             .match(out.vars, {
@@ -48026,7 +46638,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           const { child, package: pkg, path, stage } = v(taken, "taken");
           const { identifier, kind } = v(out.vars, "start");
           const { field } = v(out.field_directed_pairs, "value");
-
           return r
             .match(taken, { child, package: pkg, path, stage })
             .match(out.vars, {
@@ -48066,7 +46677,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           const { child, package: pkg, path, stage } = v(taken, "taken");
           const { identifier, kind } = v(out.vars, "start");
           const { field } = v(out.field_floats, "value");
-
           return r
             .match(taken, { child, package: pkg, path, stage })
             .match(out.vars, {
@@ -48107,7 +46717,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           const { child, package: pkg, path, stage } = v(taken, "taken");
           const { identifier, kind } = v(out.vars, "start");
           const { field } = v(out.field_texts, "value");
-
           return r
             .match(taken, { child, package: pkg, path, stage })
             .match(out.vars, {
@@ -48148,7 +46757,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
           const { child, package: pkg, path, stage } = v(taken, "taken");
           const { identifier, kind } = v(out.vars, "start");
           const { field } = v(out.field_files, "value");
-
           return r
             .match(taken, { child, package: pkg, path, stage })
             .match(out.vars, {
@@ -48191,7 +46799,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { value, field } = v(out.field_texts, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -48229,7 +46836,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { value, field } = v(out.field_booleans, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -48266,7 +46872,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { value, field } = v(out.field_integers, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -48303,7 +46908,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { value, field } = v(out.field_floats, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -48341,7 +46945,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { value, field } = v(out.field_texts, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -48379,7 +46982,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { x, y, field } = v(out.field_points, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -48417,7 +47019,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { least, greatest, field } = v(out.field_pairs, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -48455,7 +47056,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { source, target, field } = v(out.field_directed_pairs, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -48493,7 +47093,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { value, field } = v(out.field_floats, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -48531,7 +47130,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { value, field } = v(out.field_texts, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
@@ -48569,7 +47167,6 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const { child, package: pkg, path, stage } = v(taken, "taken");
         const { identifier, kind } = v(out.vars, "start");
         const { digest, content_type, name, field } = v(out.field_files, "value");
-
         return r
           .match(taken, { child, package: pkg, path, stage })
           .match(out.vars, {
