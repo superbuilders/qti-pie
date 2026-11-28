@@ -86,7 +86,9 @@ const setup = async (): Promise<void> => {
       Effect.provide(NodeServices.layer),
     ),
   );
-  execFileSync("pnpm", ["-s", "run", "result:generate"], { cwd: ledger, stdio: "inherit" });
+  if (process.env["LW_SKIP_GENERATE"] !== "1") {
+    execFileSync("pnpm", ["-s", "run", "result:generate"], { cwd: ledger, stdio: "inherit" });
+  }
   execFileSync("bash", [path.join(ledger, "..", "pantry", "scripts", "db.sh"), "reset"], {
     env: { ...settings, QTI_PIE_GRIZZLE_CONFIG: path.join(ledger, "grizzle.result.config.ts") },
     stdio: "inherit",

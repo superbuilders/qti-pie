@@ -29,7 +29,7 @@ import type { LawName, RefusalLaw } from "#pantry/import/refusal.ts";
 
 /**
  * The relation each side of a law reads, in the order the law names its sides: the part of a law
- * {@link bucketOf} files it under beside its kind. A contract reads no relation, a unit's seal is
+ * {@link bucketOf} files it under beside its kind. A domain reads no relation, a unit's seal is
  * filed under its unit's name, every relation of the unit its side, and a law of a level above the
  * schema reads its own law's relations: `Qti` is one level, which no level extends,
  * so no outcome names one (grizzle `999facc6`'s `above`), and none is in the table.
@@ -43,8 +43,8 @@ export const relationsOf = (law: g.Law): readonly string[] =>
       above: ({ law: stated }) => relationsOf(stated),
       check: ({ relation }) => [relation],
       contained: ({ from, to }) => [from.relation, to.relation],
-      contract: () => [],
       coverage: ({ from, to }) => [from.relation, to.relation],
+      domain: () => [],
       family: ({ member, slots }) => [member.relation, slots.owner],
       fold: ({ end, family, step }) => [family.owner, step.relation, end.relation],
       generated: ({ relation }) => [relation],
@@ -153,7 +153,7 @@ export const statementLawsOf = (schema: typeof Qti) => {
 
 /**
  * Every law a schema states, as grizzle's `lawsOf` lists them, each once and in its canonical
- * order: the primary keys, the statements' laws, the contracts, the pattern laws and the generated
+ * order: the primary keys, the statements' laws, the domains, the pattern laws and the generated
  * fields' laws (grizzle `3ba13e38`, `program/laws.ts`). Read from grizzle's `lawsOf`, which lists
  * them beside their ids, the ones a refusal carries, from the schema's one law model.
  *
@@ -207,7 +207,7 @@ export const schemaLawOf = (spelled: g.StatedLaw): Option.Option<g.Law> =>
 /**
  * A law no statement of `Qti` states, planted by a test, with an entry of grizzle's derived kind,
  * as a law no author names carries: named as grizzle names one (grizzle's `runtime/law-entry.ts`
- * `derivedEntry`), a check and a contract by their own names and any other law here by its kind,
+ * `derivedEntry`), a check and a domain by their own names and any other law here by its kind,
  * and sourced by what the test plants it for.
  *
  * @param spelled - The law as its sides spell it.
@@ -221,7 +221,7 @@ export const plantedLaw = (spelled: g.StatedLaw, source: string): g.Law => ({
     name: Match.value(spelled).pipe(
       Match.discriminators("kind")({
         check: ({ name }) => name,
-        contract: ({ contract }) => contract,
+        domain: ({ domain }) => domain,
       }),
       Match.orElse(({ kind }) => kind),
     ),

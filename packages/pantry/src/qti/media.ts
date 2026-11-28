@@ -275,7 +275,7 @@ export const WithheldFile = g.derived(
 /**
  * The package-media level over {@link QtiMediaPolicy}: {@link ServedFile} and
  * {@link WithheldFile}, and no law. An application lists it, or a level of its own over it, in its
- * grizzle config's `schemas`, so the installation holds `Qti`, the policy and these relations.
+ * grizzle installations' `schemas`, so the installation holds `Qti`, the policy and these relations.
  */
 export const QtiMedia = g.schema.extend(
   [QtiMediaPolicy],

@@ -1,22 +1,20 @@
 import * as g from "@bjornpagen/grizzle";
 import { leaseNameBytes, migrationConnectionNow } from "#pantry/db/connection.ts";
-import { AuthorApp } from "#pantry/qti/logins.ts";
-import { Qti } from "#pantry/qti/schema.ts";
 
 /**
- * The grizzle configuration every `grizzle` command of this package names: `Qti` alone, with no
- * package-media level, since an application's migrations are its own config's to generate; its one
- * login; the committed migrations; and the migration identity's connection to the server its
- * `QTI_PIE_PG_*` settings name, built each time grizzle asks for it (`migrationConnectionNow`).
+ * The grizzle configuration every `grizzle` command of this package names: its installations
+ * (`#pantry/installations.ts`, imported only by the commands that compile them, so this module
+ * imports no schema); the committed migrations; and the migration identity's connection to the
+ * server its `QTI_PIE_PG_*` settings name, built each time grizzle asks for it
+ * (`migrationConnectionNow`).
  */
 export default g.defineConfig({
   connection: migrationConnectionNow,
-  logins: [AuthorApp],
+  installations: () => import("#pantry/installations.ts"),
   migrations: "migrations",
   /**
    * The longest role prefix an installation of this config runs under: a lane's lease name
    * (`leaseNameBytes`, src/db/connection.ts).
    */
   rolePrefixBytes: leaseNameBytes,
-  schemas: [Qti],
 });

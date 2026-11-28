@@ -87,11 +87,11 @@ const unreadChecks: ReadonlySet<LawName> = new Set(
 
 /**
  * The laws no statement states, as grizzle's `lawsOf` lists them, each with the name its entry
- * gives it (`statedLaws`): the primary keys, the contracts, the patterns and the generated fields.
+ * gives it (`statedLaws`): the primary keys, the domains, the patterns and the generated fields.
  */
 const writtenLaws = statedLaws().filter(
   ([law]) =>
-    law.kind === "contract" ||
+    law.kind === "domain" ||
     law.kind === "generated" ||
     law.kind === "pattern" ||
     law.kind === "primaryKey",

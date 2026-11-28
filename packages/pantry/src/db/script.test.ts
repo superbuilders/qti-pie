@@ -34,23 +34,20 @@ printf 'PGPASSWORD=%s %s\\n' "$PGPASSWORD" "$6" >> "$(dirname "$0")/../psql.log"
 `;
 
 /**
- * A grizzle config with grizzle.config.ts's connection over a scratch installation, as small as
- * grizzle builds one, written beside a case's stub psql (`work/` is inside the package, so its
- * `#pantry/` import resolves): grizzle migrate builds the connection before it reads a migration,
- * and loading `Qti` would only stand between the script and the connection the case observes.
+ * A grizzle config with grizzle.config.ts's connection and installations, written beside a case's
+ * stub psql (`work/` is inside the package, so its `#pantry/` imports resolve): grizzle migrate
+ * builds the connection before it reads a migration, and imports no installation.
  */
-const probeConfig = `import { defineConfig, natural, relation, schema } from "@bjornpagen/grizzle";
+const probeConfig = `import * as g from "@bjornpagen/grizzle";
 import { migrationConnectionNow } from "#pantry/db/connection.ts";
 
-export default defineConfig({
+export default g.defineConfig({
   connection: migrationConnectionNow,
-  logins: [],
+  installations: () => import("#pantry/installations.ts"),
   migrations: "migrations",
   rolePrefixBytes: 23,
-  schemas: [schema("ConnectionProbe", [relation("Probe", { id: natural }, ["id"])], [])],
 });
 `;
-
 /**
  * The variables of the process the tests run in that scripts/db.sh or the grizzle config reads,
  * removed from each run, so only a case's own settings reach it.
