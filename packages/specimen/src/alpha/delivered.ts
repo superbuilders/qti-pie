@@ -39,16 +39,17 @@
  * - **Settled to what the frame asked for, before any read, press or release.** A harness's start,
  *   once the frame is ready, and every press and release wait ({@link settledFor}) for what the
  *   frame's layout says is still to come, and no more: the harness's own mark from that frame,
- *   taken on every settle, which follows every height it posted; then, where the frame's own
- *   viewport is not the content box the page lays its element out at, the frame's next `resize`;
- *   then two of the frame's own frames and two of the page's, so the page has drawn the frame where
- *   it lays it out. The harness holds no copy of how plate's frame page measures its height. Each
- *   wait ends on an event, and nothing waits for a layout that stays the same: a frame whose
- *   content keeps changing its height is pressed all the same, and the check after the press says
- *   whether it was delivered. A point outside the content the frame draws fails at once by name.
- *   The page's own hit test first finds the frame drawn at the middle of what of it the page's
- *   viewport shows ({@link shownFor}), so a hidden or clipped frame, whose frames would not come,
- *   fails at once instead.
+ *   taken on every settle, which follows every height it posted; and the frame's own viewport, as
+ *   the frame last told the page at its mark or its `resize`, being the content box the page lays
+ *   its element out at, compared in the page as each size is heard, never across two readings; then
+ *   two of the frame's own frames and two of the page's, so the page has drawn the frame where it
+ *   lays it out. Every read of what a PCI draws waits for it too. The harness holds no copy of how
+ *   plate's frame page measures its height. Each wait ends on an event, and nothing waits for a
+ *   layout that stays the same: a frame whose content keeps changing its height is pressed all the
+ *   same, and the check after the press says whether it was delivered. A point outside the content
+ *   the frame draws fails at once by name. The page's own hit test first finds the frame drawn at
+ *   the middle of what of it the page's viewport shows ({@link shownFor}), so a hidden or clipped
+ *   frame, whose frames would not come, fails at once instead.
  * - **Two hit tests, before any wait.** The document's own `elementFromPoint` at the point, in the
  *   step that reads the box, must find the element the press is meant for or one inside it; then
  *   the page's own, at the aim, inside the page's viewport, must find the frame's element. An
@@ -299,9 +300,33 @@ interface Placed {
 }
 
 /**
+ * What an input under way is meant for, as a PCI's document keeps it: the very element its hit
+ * test found, or the parts an input beside them must miss.
+ */
+interface Meaning {
+  readonly beside: string | null;
+  readonly element: Element | null;
+}
+
+/**
+ * Which input a hit test aims: a press, or a release.
+ */
+type Slot = "press" | "release";
+
+/**
+ * A press's slot.
+ */
+const pressSlot: Slot = "press";
+
+/**
+ * A release's slot.
+ */
+const releaseSlot: Slot = "release";
+
+/**
  * The trusted events the harness counts in a PCI's document.
  */
-type Counted = "focusin" | "keydown" | "keyup" | "pointerdown" | "pointerup";
+type Counted = "focusin" | "keydown" | "keyup" | "pointerdown" | "pointermove" | "pointerup";
 
 /**
  * Where, in a document's own coordinates, it heard a pointer event, and whether over what the
@@ -339,8 +364,8 @@ interface Pictured {
 
 /**
  * The document's own clock and viewport, as its window had them before any of its own scripts ran
- * (`listening`): its animation frames, a 0 ms timer, its next `resize`, each picture's decode, and
- * its viewport's size.
+ * (`listening`): its animation frames, a 0 ms timer, each picture's decode, and its viewport's
+ * size.
  */
 interface Kept {
   readonly decoded: (pictures: readonly HTMLImageElement[]) => Promise<Pictured>;
@@ -351,7 +376,15 @@ interface Kept {
    * getters of `complete` and `naturalWidth` the document had before any of its own scripts ran.
    */
   readonly loaded: (picture: HTMLImageElement) => boolean;
-  readonly resized: (given: Size) => Promise<void>;
+  /**
+   * Wait until the document has heard more trusted pointer events of some kinds, `pointermove`s,
+   * `pointerup`s or both, than a count: at once where it has, else as each such event is heard, by
+   * the listeners the harness installed first.
+   */
+  readonly heardPast: (
+    kinds: readonly ("pointermove" | "pointerup")[],
+    count: number,
+  ) => Promise<void>;
   readonly viewport: () => Size;
 }
 
@@ -374,8 +407,9 @@ declare global {
      */
     readonly harnessKept?: Kept;
     /**
-     * Post the harness's mark, carrying a nonce, to the document's parent, the one it had before
-     * any of its own scripts ran, after two of its frames and a 0 ms timer of its kept clock.
+     * Post the harness's mark, carrying a nonce and the document's own viewport then, to the
+     * document's parent, the one it had before any of its own scripts ran, after two of its frames
+     * and a 0 ms timer of its kept clock.
      */
     readonly harnessMark?: (nonce: string) => Promise<void>;
     /**
@@ -384,10 +418,22 @@ declare global {
      */
     harnessMarks?: Map<MessageEventSource, Set<string>>;
     /**
-     * What the press or the release under way is meant for: the very element the document's hit
-     * test found before it, or the parts a press beside them must miss.
+     * What the press under way is meant for: the very element the document's hit test found
+     * before it, or the parts a press beside them must miss. A press is judged against this slot
+     * alone, and a release against its own ({@link Window.harnessReleaseMeant}), so a release aimed
+     * while a press is still on its way cannot change what the press is judged against.
      */
-    harnessMeant?: { readonly beside: string | null; readonly element: Element | null };
+    harnessPressMeant?: Meaning;
+    /**
+     * What the release under way is meant for, as the press's slot says it for a press.
+     */
+    harnessReleaseMeant?: Meaning;
+    /**
+     * The viewport each of the document's child frames last told its window it has, keyed by the
+     * frame's window: the size its latest message of the harness's carried, a mark or a `resize`,
+     * in the order the window heard them.
+     */
+    harnessSizes?: Map<MessageEventSource, Size>;
   }
 }
 
@@ -403,22 +449,27 @@ declare global {
  *   document's own hit test at its point as its dispatch begins, never by its target: a pointer the
  *   PCI captured, or a touch, which Chrome captures to the element it began on, is released on that
  *   element wherever it lands.
- * - At the window, in capture: the nonce of every harness's mark a child frame posts, by that frame.
+ * - At the window, in capture: the nonce of every harness's mark a child frame posts, by that frame,
+ *   and the viewport the frame last told it has, in its mark or at its own `resize`.
+ * - In a frame, at its window, by the listener it kept: at each of its `resize`s, its viewport then,
+ *   posted through the kept parent, so the page hears every size the frame takes, in order, and
+ *   never reads one it took before or after the page's own reading.
  * - The document's parent, kept before any script of the document's own can replace `parent`, a
  *   replaceable global; and the document's own clock and viewport (`harnessKept`): its
  *   `requestAnimationFrame`, `setTimeout`, `Promise.withResolvers`, `Promise.allSettled`,
- *   `addEventListener` and `removeEventListener`, the getters of `innerWidth` and `innerHeight`,
- *   and a picture's `decode` and the getters of its `complete`, `currentSrc`, `src`, `loading` and
- *   `naturalWidth`, each kept as it was before any script ran. Every wait the harness runs in a
- *   document, and every read of whether a picture loaded, runs on those alone, so a PCI that
- *   replaces one cannot move, stop or end a wait, or change a reading.
+ *   `addEventListener`, the getters of `innerWidth` and `innerHeight`, and a picture's `decode` and
+ *   the getters of its `complete`, `currentSrc`, `src`, `loading` and `naturalWidth`, each kept as
+ *   it was before any script ran. Every wait the harness runs in a document, and every read of
+ *   whether a picture loaded, runs on those alone, so a PCI that replaces one cannot move, stop or
+ *   end a wait, or change a reading.
  * - A picture's decode is waited for only where its `load` or `error` must come: a picture whose
  *   request has ended (`complete`), or an eager one whose address is a `data:` or `blob:` URL,
  *   which the document reads itself. Any other picture is named as one that did not load, before
  *   any wait, so a picture served by an address that never answers fails by name and never hangs.
  * - The harness's mark (`harnessMark`): two of the kept frames, a kept 0 ms timer, then the mark
- *   posted through the kept parent. It and `harnessKept` are properties no script can write or
- *   redefine, and `harnessKept`'s members are frozen.
+ *   posted through the kept parent, carrying the viewport the document has then. It and
+ *   `harnessKept` are properties no script can write or redefine, and `harnessKept`'s members are
+ *   frozen.
  *
  * @see https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-parent
  * @see https://webidl.spec.whatwg.org/#Replaceable
@@ -435,7 +486,6 @@ export const listening = (): void => {
   const resolvers = Promise.withResolvers.bind(Promise);
   const settled = Promise.allSettled.bind(Promise);
   const listen = window.addEventListener.bind(window);
-  const unlisten = window.removeEventListener.bind(window);
   const picture = HTMLImageElement.prototype;
   const held: Pick<HTMLImageElement, "decode"> = Object.defineProperties(
     { decode: () => Promise.reject(new Error("the document had no picture decode to keep")) },
@@ -465,6 +515,7 @@ export const listening = (): void => {
     await promise;
   };
   const viewport = (): Size => ({ height: Number(heightOf()), width: Number(widthOf()) });
+  const waiting = new Set<() => void>();
   const kept: Kept = Object.freeze({
     decoded: async (pictures: readonly HTMLImageElement[]) => {
       const unloaded = pictures.filter((image) => !ends(image)).map(nameOfPicture);
@@ -486,6 +537,32 @@ export const listening = (): void => {
       await nextFrame();
       await nextFrame();
     },
+    heardPast: async (kinds: readonly ("pointermove" | "pointerup")[], count: number) => {
+      const past = (): boolean => {
+        let total = 0;
+
+        for (const kind of kinds) {
+          total += window.harnessHeard?.counts[kind] ?? 0;
+        }
+
+        return total > count;
+      };
+
+      if (past()) {
+        return;
+      }
+
+      const { promise, resolve } = resolvers<null>();
+      const heardOne = (): void => {
+        if (past()) {
+          waiting.delete(heardOne);
+          resolve(null);
+        }
+      };
+
+      waiting.add(heardOne);
+      await promise;
+    },
     later: async () => {
       const { promise, resolve } = resolvers<null>();
 
@@ -496,35 +573,21 @@ export const listening = (): void => {
     },
     loaded: (image: HTMLImageElement) =>
       Boolean(complete?.get?.call(image)) && Number(naturalWidth?.get?.call(image) ?? 0) > 0,
-    resized: async (given: Size) => {
-      const now = viewport();
-
-      if (now.width !== given.width || now.height !== given.height) {
-        return;
-      }
-
-      const { promise, resolve } = resolvers<null>();
-      const ended = (): void => {
-        resolve(null);
-      };
-
-      listen("resize", ended);
-      await promise;
-      unlisten("resize", ended);
-    },
     viewport,
   });
   const heard: NonNullable<Window["harnessHeard"]> = {
-    counts: { focusin: 0, keydown: 0, keyup: 0, pointerdown: 0, pointerup: 0 },
+    counts: { focusin: 0, keydown: 0, keyup: 0, pointerdown: 0, pointermove: 0, pointerup: 0 },
     onMeant: false,
     release: { onMeant: false, x: Number.NaN, y: Number.NaN },
     x: Number.NaN,
     y: Number.NaN,
   };
   const marks: NonNullable<Window["harnessMarks"]> = new Map();
+  const sizes: NonNullable<Window["harnessSizes"]> = new Map();
 
   window.harnessHeard = heard;
   window.harnessMarks = marks;
+  window.harnessSizes = sizes;
   Object.defineProperty(window, "harnessKept", {
     configurable: false,
     enumerable: false,
@@ -537,10 +600,16 @@ export const listening = (): void => {
     value: async (nonce: string): Promise<void> => {
       await kept.frames();
       await kept.later();
-      host.postMessage({ kind: "harness-mark", nonce }, "*");
+      host.postMessage({ kind: "harness-mark", nonce, size: viewport() }, "*");
     },
     writable: false,
   });
+
+  if (host !== window) {
+    listen("resize", () => {
+      host.postMessage({ kind: "harness-size", size: viewport() }, "*");
+    });
+  }
 
   for (const kind of ["focusin", "keydown", "keyup"] as const) {
     window.addEventListener(
@@ -560,8 +629,8 @@ export const listening = (): void => {
       }
 
       const path = event.composedPath();
-      const element = window.harnessMeant?.element ?? null;
-      const parts = window.harnessMeant?.beside ?? null;
+      const element = window.harnessPressMeant?.element ?? null;
+      const parts = window.harnessPressMeant?.beside ?? null;
       const dom = document.querySelector("[data-pci-dom]");
       const beside =
         parts !== null &&
@@ -578,14 +647,29 @@ export const listening = (): void => {
     { capture: true },
   );
   window.addEventListener(
+    "pointermove",
+    (event) => {
+      if (!event.isTrusted) {
+        return;
+      }
+
+      heard.counts.pointermove += 1;
+
+      for (const heardOne of waiting) {
+        heardOne();
+      }
+    },
+    { capture: true },
+  );
+  window.addEventListener(
     "pointerup",
     (event) => {
       if (!event.isTrusted) {
         return;
       }
 
-      const element = window.harnessMeant?.element ?? null;
-      const parts = window.harnessMeant?.beside ?? null;
+      const element = window.harnessReleaseMeant?.element ?? null;
+      const parts = window.harnessReleaseMeant?.beside ?? null;
       const under = document.elementsFromPoint(event.clientX, event.clientY);
 
       heard.counts.pointerup += 1;
@@ -597,6 +681,10 @@ export const listening = (): void => {
         x: event.clientX,
         y: event.clientY,
       };
+
+      for (const heardOne of waiting) {
+        heardOne();
+      }
     },
     { capture: true },
   );
@@ -609,16 +697,23 @@ export const listening = (): void => {
         event.source === null ||
         !(data instanceof Object) ||
         !("kind" in data) ||
-        data.kind !== "harness-mark" ||
-        !("nonce" in data)
+        (data.kind !== "harness-mark" && data.kind !== "harness-size") ||
+        !("size" in data) ||
+        !(data.size instanceof Object) ||
+        !("height" in data.size) ||
+        !("width" in data.size)
       ) {
         return;
       }
 
-      const nonces = marks.get(event.source) ?? new Set<string>();
+      sizes.set(event.source, { height: Number(data.size.height), width: Number(data.size.width) });
 
-      nonces.add(String(data.nonce));
-      marks.set(event.source, nonces);
+      if (data.kind === "harness-mark" && "nonce" in data) {
+        const nonces = marks.get(event.source) ?? new Set<string>();
+
+        nonces.add(String(data.nonce));
+        marks.set(event.source, nonces);
+      }
     },
     { capture: true },
   );
@@ -643,6 +738,49 @@ const heardSoFar = async (): Promise<Heard | null> => {
   const { counts, onMeant, release, x, y } = window.harnessHeard;
 
   return { counts: { ...counts }, onMeant, release: { ...release }, size: kept.viewport(), x, y };
+};
+
+/**
+ * Give, in a document, what it has heard since it was created, at once: none where the harness's
+ * listeners were never installed in it.
+ *
+ * @returns What the document has heard.
+ */
+const heardNow = (): Heard | null => {
+  const kept = window.harnessKept;
+
+  if (kept === undefined || window.harnessHeard === undefined) {
+    return null;
+  }
+
+  const { counts, onMeant, release, x, y } = window.harnessHeard;
+
+  return { counts: { ...counts }, onMeant, release: { ...release }, size: kept.viewport(), x, y };
+};
+
+/**
+ * Wait, in a document, until it has heard trusted pointer events of some kinds past a count, by
+ * the listeners the harness installed before any of its own scripts ran ({@link listening}): the
+ * receipt of the input sent after a press.
+ *
+ * @param receipt The kinds, and how many of them it had heard before the input was sent.
+ * @param receipt.count How many it had heard.
+ * @param receipt.kinds The kinds.
+ * @returns Once it has; false, waiting for nothing, where the harness's listeners are not in it.
+ */
+const receiptHeard = async (receipt: {
+  readonly count: number;
+  readonly kinds: readonly ("pointermove" | "pointerup")[];
+}): Promise<boolean> => {
+  const kept = window.harnessKept;
+
+  if (kept === undefined) {
+    return false;
+  }
+
+  await kept.heardPast(receipt.kinds, receipt.count);
+
+  return true;
 };
 
 /**
@@ -680,15 +818,27 @@ interface Found {
  * PCI's parts, the point given, where the page's root or body or the PCI's own background must be,
  * never a part.
  *
- * @param target What the press is meant for, and where.
+ * @param aimed What the input is meant for, and where, and which input it is, whose own slot it
+ *   keeps the element in.
+ * @param aimed.slot Which input: a press, or a release.
+ * @param aimed.target What it is meant for, and where.
  * @returns The point, and what was found there.
  */
-const meantAt = (target: Target): Found => {
+const meantAt = (aimed: { readonly slot: Slot; readonly target: Target }): Found => {
+  const { slot, target } = aimed;
+  const keep = (meaning: Meaning): void => {
+    if (slot === "press") {
+      window.harnessPressMeant = meaning;
+    } else {
+      window.harnessReleaseMeant = meaning;
+    }
+  };
+
   if ("at" in target) {
     const { at } = target;
     const hit = document.elementFromPoint(at.x, at.y);
 
-    window.harnessMeant = { beside: target.meant.parts, element: null };
+    keep({ beside: target.meant.parts, element: null });
 
     if (hit === null) {
       return { at, found: "nothing" };
@@ -708,7 +858,7 @@ const meantAt = (target: Target): Found => {
 
   const element = document.querySelectorAll(target.meant.selector)[target.meant.nth];
 
-  window.harnessMeant = { beside: null, element: element ?? null };
+  keep({ beside: null, element: element ?? null });
 
   if (element === undefined) {
     return { at: { x: Number.NaN, y: Number.NaN }, found: "absent" };
@@ -955,87 +1105,76 @@ const heardIn = <F, L>(
   );
 
 /**
- * A frame's layout as both of its documents give it: the size the page lays its element's content
- * box out at, in CSS pixels, untransformed and unrounded; whether the page has the harness's
- * listeners; and the frame document's own viewport, none where the frame has not.
- */
-interface Layout {
-  readonly box: Size;
-  readonly listened: boolean;
-  readonly viewport: Size | null;
-}
-
-/**
- * A frame's element as the page lays it out: its content box, untransformed and unrounded, and
- * whether the page has the harness's listeners.
- */
-interface LaidOut {
-  readonly box: Size;
-  readonly listened: boolean;
-}
-
-/**
- * Give, in the page, the size it lays a frame's element's content box out at, by its computed
- * `width` and `height`, which are untransformed and unrounded, less its borders and padding where
- * its box sizing counts them in; and whether the page has the harness's listeners.
+ * Wait, in the page, until its window has heard the harness's mark carrying a nonce from a frame,
+ * and the viewport the frame last told it has is the content box the page lays the frame's element
+ * out at now: the box by its computed `width` and `height`, untransformed and unrounded, less its
+ * borders and padding where its box sizing counts them in, and the viewport whole pixels, so less
+ * than a pixel apart. It looks at once, and again on each `message` from that frame, the mark, a
+ * `resize` the frame told, or a height the frame posted, which the page's frame host applies to
+ * the element in its own listener, ahead of this one. Where the element holds no frame, nothing is
+ * waited for.
  *
- * @param element The frame's element.
- * @returns Its content box, and whether the page listens.
- */
-const laidOut = (element: Element): LaidOut => {
-  const style = getComputedStyle(element);
-  const counted = style.boxSizing === "border-box";
-  const across = [
-    style.borderLeftWidth,
-    style.paddingLeft,
-    style.paddingRight,
-    style.borderRightWidth,
-  ].reduce((total, value) => total + Number(value.slice(0, -"px".length)), 0);
-  const down = [
-    style.borderTopWidth,
-    style.paddingTop,
-    style.paddingBottom,
-    style.borderBottomWidth,
-  ].reduce((total, value) => total + Number(value.slice(0, -"px".length)), 0);
-
-  return {
-    box: {
-      height: Number(style.height.slice(0, -"px".length)) - (counted ? down : 0),
-      width: Number(style.width.slice(0, -"px".length)) - (counted ? across : 0),
-    },
-    listened: window.harnessMarks !== undefined,
-  };
-};
-
-/**
- * Give, in a frame's document, its own viewport, by the getters it kept before its own scripts
- * ran: none where the harness's listeners are not in it.
- *
- * @returns The viewport.
- */
-const viewportOf = (): Size | null => window.harnessKept?.viewport() ?? null;
-
-/**
- * Wait, in the page, until its window has heard the harness's mark carrying a nonce from a frame:
- * at once where it already has, else on its next `message` from that frame. Where the element
- * holds no frame, nothing is waited for.
+ * The page never compares a size it read with one the frame read at another moment: the frame
+ * tells every size it takes, in order, and the box is read as each is heard, so a height applied,
+ * or a size taken, between two readings cannot leave the wait looking for a change that has
+ * already come.
  *
  * @param element The frame's element.
  * @param nonce The mark's nonce.
- * @returns Once the mark has been heard.
+ * @returns Once the mark has been heard and the frame's viewport is its box; false, waiting for
+ *   nothing, where the page has none of the harness's listeners.
+ * @constraint The page's frame host listens for the frame's messages at the window from the start
+ *   of the frame (`window.onmessage`, set before the frame is made), so its listener runs ahead of
+ *   this one, which is added later, for every message: a height it applies is in the box by the time
+ *   this listener looks.
+ * @see https://dom.spec.whatwg.org/#concept-event-listener-invoke
  */
-const markHeard = async (element: Element, nonce: string): Promise<void> => {
-  const source = element instanceof HTMLIFrameElement ? element.contentWindow : null;
-  const heard = (): boolean =>
-    source !== null && window.harnessMarks?.get(source)?.has(nonce) === true;
+const sizeHeard = async (element: Element, nonce: string): Promise<boolean> => {
+  const marks = window.harnessMarks;
+  const sizes = window.harnessSizes;
 
-  if (source === null || heard()) {
-    return;
+  if (marks === undefined || sizes === undefined) {
+    return false;
+  }
+
+  const source = element instanceof HTMLIFrameElement ? element.contentWindow : null;
+
+  if (source === null) {
+    return true;
+  }
+
+  const settled = (): boolean => {
+    const told = sizes.get(source);
+
+    if (marks.get(source)?.has(nonce) !== true || told === undefined) {
+      return false;
+    }
+
+    const style = getComputedStyle(element);
+    const counted = style.boxSizing === "border-box";
+    const [width = 0, height = 0, across = 0, down = 0] = [
+      [style.width],
+      [style.height],
+      counted
+        ? [style.borderLeftWidth, style.paddingLeft, style.paddingRight, style.borderRightWidth]
+        : [],
+      counted
+        ? [style.borderTopWidth, style.paddingTop, style.paddingBottom, style.borderBottomWidth]
+        : [],
+    ].map((values) =>
+      values.reduce((total, value) => total + Number(value.slice(0, -"px".length)), 0),
+    );
+
+    return Math.abs(width - across - told.width) < 1 && Math.abs(height - down - told.height) < 1;
+  };
+
+  if (settled()) {
+    return true;
   }
 
   const ended = Promise.withResolvers<null>();
   const listener = (event: MessageEvent): void => {
-    if (event.source === source && heard()) {
+    if (event.source === source && settled()) {
       ended.resolve(null);
     }
   };
@@ -1043,6 +1182,8 @@ const markHeard = async (element: Element, nonce: string): Promise<void> => {
   window.addEventListener("message", listener);
   await ended.promise;
   window.removeEventListener("message", listener);
+
+  return true;
 };
 
 /**
@@ -1078,67 +1219,6 @@ const postMark = async (nonce: string): Promise<boolean> => {
 
   return true;
 };
-
-/**
- * Wait, in a frame's document, for its next `resize`, by the listener and the viewport it kept
- * before its own scripts ran: at once where its viewport is no longer as given.
- *
- * @param given The viewport, as last read.
- * @returns Once it has resized; false, waiting for nothing, where the harness's listeners are not
- *   in the document.
- */
-const resized = async (given: Size): Promise<boolean> => {
-  const kept = window.harnessKept;
-
-  if (kept === undefined) {
-    return false;
-  }
-
-  await kept.resized(given);
-
-  return true;
-};
-
-/**
- * Read a frame's layout, from the page and from the frame's document.
- *
- * @param frame The frame, a child of the page.
- * @param attempt The harness's run of a promise.
- * @param step The step it is read for.
- * @returns The layout.
- */
-const layoutOf = <F>(frame: Frame, attempt: Attempt<F>, step: string): Effect.Effect<Layout, F> =>
-  Effect.gen(function* read() {
-    const page = yield* attempt(
-      `read the PCI's frame as the page lays it out for ${step}`,
-      async () => {
-        const element = await frame.frameElement();
-        const laid = await element.evaluate(laidOut);
-
-        await element.dispose();
-
-        return laid;
-      },
-    );
-    const viewport = yield* attempt(`read the PCI's own viewport for ${step}`, () =>
-      frame.evaluate(viewportOf),
-    );
-
-    return { box: page.box, listened: page.listened, viewport };
-  });
-
-/**
- * Tell whether a frame's viewport is the content box the page lays its element out at: the same
- * CSS pixels, untransformed, the viewport whole pixels and the box as laid out, so less than a
- * pixel apart.
- *
- * @param layout The layout.
- * @param viewport The frame's own viewport.
- * @returns Whether it is.
- */
-const sizedAsLaid = (layout: Layout, viewport: Size): boolean =>
-  Math.abs(layout.box.width - viewport.width) < 1 &&
-  Math.abs(layout.box.height - viewport.height) < 1;
 
 /**
  * Hit-test, in the page, the middle of what of a frame's content its viewport shows, by its own
@@ -1268,19 +1348,24 @@ export const markOf = <F, L>(
 /**
  * Wait for what a frame's layout says is still to come, and no more: the harness's own mark from
  * that frame ({@link markOf}), which follows every height the frame posted, each of which the
- * page's frame host applies as it hears it; then, where the frame's viewport is not the content box
- * the page lays its element out at, the frame's next `resize`; then two of the frame's own frames
- * and two of the page's, once, so the page has drawn the frame where it lays it out.
+ * page's frame host applies as it hears it; and the frame's viewport, as the frame last told the
+ * page, being the content box the page lays its element out at ({@link sizeHeard}); then two of
+ * the frame's own frames and two of the page's, once, so the page has drawn the frame where it
+ * lays it out.
  *
  * The mark is taken on every settle, so the harness holds no copy of how plate's frame page
  * measures the height it posts: whatever the frame posted before the mark has been heard and
- * applied once the mark has. Nothing waits for a layout that stays the same: a frame whose content
+ * applied once the mark has. The frame tells the page each size it takes, so the page compares its
+ * box with the frame's latest size as it hears it, and never with one the harness read at another
+ * moment: a height applied between two such readings once left the wait looking for a `resize`
+ * that had already come. Nothing waits for a layout that stays the same: a frame whose content
  * changes its height every frame is pressed all the same, and the check after the press says
- * whether the press was delivered. Every wait ends on an event: the harness's mark at the page's
- * window, which the harness itself has the frame post on the frame's kept clock, a `resize` of the
- * frame's, or a frame of either document's kept clock.
+ * whether the press was delivered. Every wait ends on an event: a message of the frame's at the
+ * page's window, its mark, which the harness itself has the frame post on the frame's kept clock,
+ * or a size it tells at its `resize`; or a frame of either document's kept clock.
  *
- * @param frame The frame, a child of the page, which the page's hit test has found drawn.
+ * @param frame The frame, a child of the page, which its mark ({@link markOf}) has the page's hit
+ *   test find drawn first.
  * @param attempt The harness's run of a promise.
  * @param step The step it is waited for.
  * @param lost The failure where the page or the frame has none of the harness's listeners.
@@ -1294,31 +1379,24 @@ const layoutSettled = <F, L>(
 ): Effect.Effect<void, F | L> =>
   Effect.gen(function* settling() {
     const page = frame.parentFrame() ?? frame;
-    const entry = yield* layoutOf(frame, attempt, step);
+    const nonce = yield* markOf(frame, attempt, step, lost);
+    const heard = yield* attempt(
+      `wait for the page to hear the PCI frame's mark and its size for ${step}`,
+      async () => {
+        const element = await frame.frameElement();
+        const listened = await element.evaluate(sizeHeard, nonce);
 
-    if (!entry.listened) {
+        await element.dispose();
+
+        return listened;
+      },
+    );
+
+    if (!heard) {
       return yield* Effect.fail(
         lost(
           "the page has none of the harness's listeners: it did not install `listening` before its own scripts",
         ),
-      );
-    }
-
-    const nonce = yield* markOf(frame, attempt, step, lost);
-
-    yield* attempt(`wait for the page to hear the PCI frame's mark for ${step}`, async () => {
-      const element = await frame.frameElement();
-
-      await element.evaluate(markHeard, nonce);
-      await element.dispose();
-    });
-
-    const applied = yield* layoutOf(frame, attempt, step);
-    const { viewport } = applied;
-
-    if (viewport !== null && !sizedAsLaid(applied, viewport)) {
-      yield* attempt(`wait for the PCI's frame to take its size for ${step}`, () =>
-        frame.evaluate(resized, viewport),
       );
     }
 
@@ -1329,7 +1407,7 @@ const layoutSettled = <F, L>(
       page.evaluate(framesIn),
     );
 
-    if (!framed || !paged || viewport === null) {
+    if (!framed || !paged) {
       return yield* Effect.fail(
         lost(
           "the PCI's frame or its page has none of the harness's listeners: its page did not install `listening` before their own scripts",
@@ -1364,11 +1442,36 @@ export const settledFor = <F, L>(
       return placed;
     }
 
-    yield* shownFor(frame, attempt, step, lost);
     yield* layoutSettled(frame, attempt, step, lost);
 
     return yield* standing(frame, attempt, step, lost);
   });
+
+/**
+ * Read what a PCI's document draws, by a reader run in it, only once what its frame's layout says
+ * is still to come has come ({@link settledFor}): the one way a harness reads where a PCI's parts
+ * stand, how large they are drawn, or what its own hit test finds among them, so no read of a
+ * PCI's geometry wins a race with the frame's own layout.
+ *
+ * @param frame The document's frame.
+ * @param attempt The harness's run of a promise.
+ * @param step The read, for a failure.
+ * @param lost The failure where the document cannot be read settled.
+ * @param reader The reader, a function of no arguments that Playwright serializes, so it reaches
+ *   nothing of the harness's scope.
+ * @returns What the reader gave, read once the layout has settled.
+ */
+export const settledRead = <F, L, R>(
+  frame: Frame,
+  attempt: Attempt<F>,
+  step: string,
+  lost: (why: string) => L,
+  reader: () => R | Promise<R>,
+): Effect.Effect<R, F | L> =>
+  Effect.andThen(
+    settledFor(frame, attempt, step, lost),
+    attempt(step, () => frame.evaluate(reader)),
+  );
 
 /**
  * Give where a point of a PCI's document is in the page, for a move of a gesture already pressed:
@@ -1415,13 +1518,20 @@ const missedBy = (after: Heard, target: Point, drawn: Size): string => {
  * @param after What it has heard since.
  * @param target The point meant, in the document's coordinates.
  * @param drawn The size the frame draws its content at.
+ * @param receipt The input whose receipt it was read at, for a failure.
  * @returns Why, empty where the press was delivered.
  */
-const pressMissed = (before: Heard, after: Heard, target: Point, drawn: Size): string => {
+const pressMissed = (
+  before: Heard,
+  after: Heard,
+  target: Point,
+  drawn: Size,
+  receipt: string,
+): string => {
   const presses = after.counts.pointerdown - before.counts.pointerdown;
 
   if (presses !== 1) {
-    return `the PCI's document heard ${String(presses)} trusted pointerdown events, not one`;
+    return `the PCI's document heard ${String(presses)} trusted pointerdown events, not one, by the time it heard ${receipt} (pointerdown ${String(before.counts.pointerdown)} to ${String(after.counts.pointerdown)}, pointerup ${String(before.counts.pointerup)} to ${String(after.counts.pointerup)}, pointermove ${String(before.counts.pointermove)} to ${String(after.counts.pointermove)})`;
   }
 
   if (Math.abs(after.x - target.x) >= 1 || Math.abs(after.y - target.y) >= 1) {
@@ -1432,38 +1542,59 @@ const pressMissed = (before: Heard, after: Heard, target: Point, drawn: Size): s
 };
 
 /**
- * Press into a PCI's document on what the press is meant for, and succeed only once the document
- * reports the press: the frame a child of the page, drawn where the page's hit test finds it, its
- * layout settled to what it asked for ({@link settledFor}); the meant element's box read with the
- * document's own hit test there, which must find that element, and the point inside the content
- * the frame draws; the page's own hit test at the aim finding the frame; then after two of its
- * frames, the press, and two more, it has heard exactly one trusted `pointerdown` more than before,
- * at that point, on that very element, as the press's dispatch began.
+ * Where a press's probe moves its pointer: half a pixel across from where the press was aimed, so
+ * the browser, which drops a move of a finger that stays where it was, sends it, and the press's
+ * own release, a pixel's tolerance from the press, still lands where the press did.
  *
- * @param frame The PCI's document's frame: the frame it stands in, a child of the page, or the page
- *   where it stands at the top of its tab.
+ * @param aim Where the press was aimed, in the page.
+ * @returns Where the probe moves the pointer, in the page.
+ */
+export const probedAt = (aim: Point): Point => ({ x: aim.x + 0.5, y: aim.y });
+
+/**
+ * The failure where a PCI's document has none of the harness's listeners.
+ */
+const unlistened =
+  "the PCI's document has none of the harness's listeners: its page did not install `listening` before the document's own scripts";
+
+/**
+ * A press sent into a PCI's document whose receipt is still to be heard: where it was aimed and
+ * what it was meant for, what the document had heard before it, and the size its frame draws.
+ */
+interface Sent {
+  readonly at: Point;
+  readonly before: Heard;
+  readonly drawn: Size;
+  readonly step: string;
+}
+
+/**
+ * Aim a press into a PCI's document at what it is meant for and send it: the frame a child of the
+ * page, drawn where the page's hit test finds it, its layout settled to what it asked for
+ * ({@link settledFor}); the meant element's box read with the document's own hit test there, which
+ * must find that element, and the point inside the content the frame draws; the page's own hit test
+ * at the aim finding the frame, the settle's own frames having come; then the press.
+ *
+ * @param frame The PCI's document's frame.
  * @param attempt The harness's own run of a promise of Chrome's, which fails as the harness does.
  * @param step The press, for a failure.
- * @param target What the press is meant for, and where: an element ({@link meantFor}) and a point
- *   inside its box ({@link Anchor}), or the page beside the PCI's parts ({@link besideParts}) at a
- *   point of the document's own.
- * @param press The press at a point of the page: a click, a tap, or the press that starts a drag,
- *   which makes one new pointer.
- * @returns Where the press landed, on the page and in the PCI's document.
+ * @param target What the press is meant for, and where.
+ * @param press The press at a point of the page.
+ * @returns Where the press was aimed, on the page and in the document, and what it was sent after.
  */
-export const pressInto = <F>(
+const pressSent = <F>(
   frame: Frame,
   attempt: Attempt<F>,
   step: string,
   target: Target,
   press: (aim: Point) => Effect.Effect<void, F>,
-): Effect.Effect<Pressed, F | TapNotDelivered> =>
-  Effect.gen(function* delivered() {
+): Effect.Effect<Pressed & Sent, F | TapNotDelivered> =>
+  Effect.gen(function* aimed() {
     const lost = (why: string) => new TapNotDelivered({ step, why });
     const placed = yield* settledFor(frame, attempt, step, lost);
     const { meant } = target;
     const found = yield* attempt(`hit-test the PCI's document for ${step}`, () =>
-      frame.evaluate(meantAt, target),
+      frame.evaluate(meantAt, { slot: pressSlot, target }),
     );
     const { at } = found;
     const missed = missedAt(found, meant);
@@ -1482,17 +1613,174 @@ export const pressInto = <F>(
 
     yield* pageHitTested(frame, attempt, step, aim, lost);
 
-    const before = yield* heardIn(frame, attempt, `before ${step}`, lost);
+    const before = yield* attempt(`read what the PCI heard before ${step}`, () =>
+      frame.evaluate(heardNow),
+    );
+
+    if (before === null) {
+      return yield* Effect.fail(lost(unlistened));
+    }
 
     yield* press(aim);
 
-    const after = yield* heardIn(frame, attempt, `after ${step}`, lost);
-    const why = pressMissed(before, after, at, placed.drawn);
+    return { aim, at, before, drawn: placed.drawn, step };
+  });
+
+/**
+ * Hear a sent press's receipt: send the input that follows it on the press's own channel, wait in
+ * the document for that input's own trusted events, of the kinds given, past what it had heard
+ * before the input was sent, and then hold the document to exactly one trusted `pointerdown` more
+ * than before the press, at the point meant, on the very element it was meant for. The browser
+ * routes one channel's input to a document in the order it was sent, so the following input's
+ * receipt, an event of the document's own, says the press has arrived or never will: delivery is
+ * confirmed by that event, never assumed from the press's return or a count of frames, and a press
+ * the browser lost fails by name with the document's counts, never re-sent.
+ *
+ * @param frame The PCI's document's frame.
+ * @param attempt The harness's own run of a promise of Chrome's, which fails as the harness does.
+ * @param sent The press, sent.
+ * @param next The input that follows the press on its channel.
+ * @param kinds The trusted events the document hears that input as.
+ * @param receipt The input, as a failure names it.
+ * @returns Nothing, once the press is heard.
+ */
+const receivedAfter = <F, E>(
+  frame: Frame,
+  attempt: Attempt<F>,
+  sent: Sent,
+  next: Effect.Effect<void, E>,
+  kinds: readonly ("pointermove" | "pointerup")[],
+  receipt: string,
+): Effect.Effect<void, E | F | TapNotDelivered> =>
+  Effect.gen(function* received() {
+    const lost = (why: string) => new TapNotDelivered({ step: sent.step, why });
+    const ahead = yield* attempt(`count what the PCI heard before ${receipt}`, () =>
+      frame.evaluate(heardNow),
+    );
+
+    if (ahead === null) {
+      return yield* Effect.fail(lost(unlistened));
+    }
+
+    yield* next;
+
+    const heard = yield* attempt(`wait for the PCI to hear ${receipt}`, () =>
+      frame.evaluate(receiptHeard, {
+        count: kinds.reduce((total, kind) => total + ahead.counts[kind], 0),
+        kinds,
+      }),
+    );
+    const after = yield* attempt(`read what the PCI heard after ${sent.step}`, () =>
+      frame.evaluate(heardNow),
+    );
+
+    if (!heard || after === null) {
+      return yield* Effect.fail(lost(unlistened));
+    }
+
+    const why = pressMissed(sent.before, after, sent.at, sent.drawn, receipt);
 
     yield* why === "" ? Effect.void : Effect.fail(lost(why));
-
-    return { aim, at };
   });
+
+/**
+ * Press into a PCI's document on what the press is meant for, and succeed only once the document
+ * reports the press: aimed and sent as {@link pressSent} says, then a probe sent on the press's own
+ * channel after it, and once the document has heard the probe as one trusted `pointermove` more, it
+ * must have heard exactly one trusted `pointerdown` more than before, at the point meant, on that
+ * very element, as the press's dispatch began ({@link receivedAfter}).
+ *
+ * @param frame The PCI's document's frame: the frame it stands in, a child of the page, or the page
+ *   where it stands at the top of its tab.
+ * @param attempt The harness's own run of a promise of Chrome's, which fails as the harness does.
+ * @param step The press, for a failure.
+ * @param target What the press is meant for, and where: an element ({@link meantFor}) and a point
+ *   inside its box ({@link Anchor}), or the page beside the PCI's parts ({@link besideParts}) at a
+ *   point of the document's own.
+ * @param press The press at a point of the page: a click, a tap, or the press that starts a drag,
+ *   which makes one new pointer.
+ * @param probe The probe, sent on the press's own channel after it: every caller moves the same
+ *   pointer half a pixel across from where the press was aimed ({@link probedAt}), a mouse by its
+ *   move, a finger by a `touchMove`, which the document hears as one trusted `pointermove` more.
+ * @returns Where the press landed, on the page and in the PCI's document.
+ */
+export const pressInto = <F>(
+  frame: Frame,
+  attempt: Attempt<F>,
+  step: string,
+  target: Target,
+  press: (aim: Point) => Effect.Effect<void, F>,
+  probe: (aim: Point) => Effect.Effect<void, F>,
+): Effect.Effect<Pressed, F | TapNotDelivered> =>
+  Effect.gen(function* delivered() {
+    const sent = yield* pressSent(frame, attempt, step, target, press);
+
+    yield* receivedAfter(
+      frame,
+      attempt,
+      sent,
+      probe(sent.aim),
+      ["pointermove"],
+      "the probe sent after the press",
+    );
+
+    return { aim: sent.aim, at: sent.at };
+  });
+
+/**
+ * The input that follows a held press on its channel, named by what it is: a release, which the
+ * document hears as a `pointerup`, or a move, which it hears as a `pointermove`. A receipt waits
+ * for that kind alone, so the input it waits on is one the gesture sends.
+ */
+export type Following<E> =
+  | { readonly kind: "move"; readonly sent: Effect.Effect<void, E> }
+  | { readonly kind: "release"; readonly sent: Effect.Effect<void, E> };
+
+/**
+ * A press sent and held, whose receipt is the next input of its own gesture.
+ */
+export interface Held<F> extends Pressed {
+  /**
+   * Send the gesture's next input on the press's channel, named by what it is, a release or a
+   * move, and succeed only once the document has heard it as that input's own trusted event, a
+   * `pointerup` or a `pointermove`, and the press before it ({@link receivedAfter}).
+   */
+  readonly heardWith: <E>(next: Following<E>) => Effect.Effect<void, E | F | TapNotDelivered>;
+}
+
+/**
+ * Press into a PCI's document where its gesture must go on with no input between the press and
+ * its own next one, as a release with no move before it does: aimed and sent as {@link pressSent}
+ * says, with no probe, the gesture's own next input, its release or its first move, sent on the
+ * same channel, is the press's receipt ({@link Held}).
+ *
+ * @param frame The PCI's document's frame.
+ * @param attempt The harness's own run of a promise of Chrome's, which fails as the harness does.
+ * @param step The press, for a failure.
+ * @param target What the press is meant for, and where.
+ * @param press The press at a point of the page.
+ * @returns Where the press landed, and its receipt to hear with the gesture's next input.
+ */
+export const pressHeldInto = <F>(
+  frame: Frame,
+  attempt: Attempt<F>,
+  step: string,
+  target: Target,
+  press: (aim: Point) => Effect.Effect<void, F>,
+): Effect.Effect<Held<F>, F | TapNotDelivered> =>
+  Effect.map(pressSent(frame, attempt, step, target, press), (sent) => ({
+    aim: sent.aim,
+    at: sent.at,
+    heardWith: <E>(next: Following<E>) =>
+      receivedAfter(
+        frame,
+        attempt,
+        sent,
+        next.sent,
+        next.kind === "release" ? ["pointerup"] : ["pointermove"],
+        `the gesture's ${next.kind} after the press`,
+      ),
+  }));
 
 /**
  * Tell why a release meant at a point of a PCI's document was not delivered there: the document
@@ -1658,7 +1946,7 @@ export const releaseInto = <F>(
     }
 
     const found = yield* attempt(`hit-test the PCI's document for ${step}`, () =>
-      frame.evaluate(meantAt, drop),
+      frame.evaluate(meantAt, { slot: releaseSlot, target: drop }),
     );
     const { at } = found;
     const missed = missedAt(found, drop.meant);
@@ -1691,10 +1979,11 @@ export const releaseInto = <F>(
 
 /**
  * Lift a pointer where it pressed, as a tap does, and succeed only once the release is heard there:
- * the document that heard the press must hear exactly one trusted `pointerup` more, at the point
- * of its own the press was heard at, over what the press was meant for by its own hit test as the
- * release's dispatch began. A frame that moved between the press and the release hears it
- * elsewhere, and the release fails as not delivered, not as the rule's own failure.
+ * the document that heard the press must hear exactly one trusted `pointerup` more, at the point of
+ * its own the press was heard at, over what the press was meant for (the press's slot copied into
+ * the release's before the release is sent) by its own hit test as the release's dispatch began. A
+ * frame that moved between the press and the release hears it elsewhere, and the release fails as
+ * not delivered, not as the rule's own failure.
  *
  * @param frame The PCI's document's frame.
  * @param attempt The harness's own run of a promise of Chrome's, which fails as the harness does.
@@ -1712,6 +2001,17 @@ export const liftInto = <F>(
 ): Effect.Effect<void, F | DropNotDelivered> =>
   Effect.gen(function* lifted() {
     const lost = (why: string) => new DropNotDelivered({ step, why });
+
+    yield* attempt(`mean ${step} for what the press was meant for`, () =>
+      frame.evaluate(() => {
+        const meaning = window.harnessPressMeant;
+
+        if (meaning !== undefined) {
+          window.harnessReleaseMeant = meaning;
+        }
+      }),
+    );
+
     const before = yield* heardIn(frame, attempt, `before ${step}`, lost);
 
     yield* release;

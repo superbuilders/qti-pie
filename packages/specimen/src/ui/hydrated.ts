@@ -1079,44 +1079,51 @@ const openedAt = (
       Effect.promise(() => opened.close()),
     );
     const thrown: string[] = [];
+    /**
+     * Settled at the first error the page throws or its console reports, which ends the wait for
+     * its hydration at once: a module that failed to load never hydrates the page.
+     */
+    const errored = Promise.withResolvers<null>();
 
     page.on("pageerror", (cause) => {
       thrown.push(cause.stack ?? cause.message);
+      errored.resolve(null);
     });
     page.on("console", (message) => {
       if (reportsAnError(message)) {
         thrown.push(`console: ${message.text()} (${message.location().url})`);
+        errored.resolve(null);
       }
     });
     yield* attempt("loaded the page", () => page.goto(address));
 
     /**
-     * The page's errors now, which end the wait for its hydration at once: a module that failed to
-     * load never hydrates it, and an error React reports to the page's own handlers stops it. The
-     * page's errors read as none while it is still loading, where nothing can be read of it yet.
+     * Wait for the page's hydration on its own event (`window.hydration`, which React's hydration
+     * or the first error it reports settles), or the first error the page throws or logs, whichever
+     * comes first; then fail where the page holds an error, or never began its hydration. The page
+     * has loaded, so its module script has run, or failed and been reported.
      */
-    const errorsNow = attempt("read the page's errors", () =>
-      page.evaluate(() => window.hydrated?.errors ?? []),
-    ).pipe(
-      Effect.orElseSucceed((): readonly string[] => []),
-      Effect.map((reported) => [...thrown, ...reported]),
+    const hydration = yield* attempt("waited for the page to hydrate", () =>
+      Promise.race([
+        page.evaluate(async () => {
+          await window.hydration;
+
+          return {
+            began: window.hydration !== undefined,
+            errors: window.hydrated?.errors ?? [],
+          };
+        }),
+        errored.promise.then(() => ({ began: true, errors: [] })),
+      ]),
     );
+    const failures = [...thrown, ...hydration.errors];
 
-    yield* Effect.raceFirst(
-      attempt("waited for the page to hydrate", () =>
-        page.waitForFunction(() => window.hydrated?.hydrated === true),
-      ),
-      Effect.gen(function* reporting() {
-        let errors = yield* errorsNow;
-
-        while (errors.length === 0) {
-          yield* Effect.sleep("100 millis");
-          errors = yield* errorsNow;
-        }
-
-        return yield* new HydrationFailure({ cause: errors, step: "loaded the page" });
-      }),
-    );
+    if (failures.length > 0 || !hydration.began) {
+      return yield* new HydrationFailure({
+        cause: failures.length > 0 ? failures : "the page's script never began its hydration",
+        step: "loaded the page",
+      });
+    }
 
     const kept = Effect.flatMap(
       attempt("read what the page kept", () => page.evaluate(() => window.hydrated ?? null)),

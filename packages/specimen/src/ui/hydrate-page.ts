@@ -59,6 +59,22 @@ export type Scene = typeof SceneSchema.Type;
 export interface HydratedPage {
   readonly changes: (typeof PostedResponses)["Encoded"][];
   readonly errors: string[];
+  /**
+   * Wait until the frame of an item holds the item's `section`: at once where it does, else as the
+   * section enters it.
+   *
+   * @param key The item's key.
+   * @returns Once it does.
+   */
+  readonly held: (key: string) => Promise<void>;
+  /**
+   * Wait until the page has kept a number of changes of its first item's: at once where it has,
+   * else as each change is kept.
+   *
+   * @param count How many.
+   * @returns Once it has.
+   */
+  readonly holding: (count: number) => Promise<void>;
   hydrated: boolean;
   readonly posted: Record<string, (typeof PostedResponses)["Encoded"]>;
   scene: ((next: Scene) => void) | undefined;
@@ -70,6 +86,12 @@ declare global {
      * What the harness's page keeps, once {@link hydrate} has run.
      */
     hydrated?: HydratedPage;
+    /**
+     * Settled once React has hydrated the page or the page has kept an error React reported, so the
+     * harness waits for the page's hydration on the page's own event, never a poll; set as
+     * {@link hydrate} begins.
+     */
+    hydration?: Promise<null>;
   }
 }
 
@@ -97,8 +119,33 @@ const reported = (cause: unknown): string =>
   Error.isError(cause) ? (cause.stack ?? cause.message) : String(cause);
 
 /**
+ * The event the page's window hears as an item's `section` enters its frame's document, its detail
+ * the item's key, so the harness waits for a frame to hold its item on the event itself, never a
+ * poll.
+ */
+const framedEvent = "hydrated-framed";
+
+/**
+ * The event the page's window hears as the page keeps a change of its first item's, so the
+ * harness waits for a change on the change itself, never a poll.
+ */
+const keptEvent = "hydrated-kept";
+
+/**
+ * Tell whether the frame of an item holds the item's `section`.
+ *
+ * @param key The item's key.
+ * @returns Whether it does.
+ */
+const framesItem = (key: string): boolean =>
+  (document
+    .querySelector<HTMLIFrameElement>(`iframe[data-frame="${key}"]`)
+    ?.contentDocument?.querySelector(`section[data-show="${key}"]`) ?? null) !== null;
+
+/**
  * A frame of the page an item stands in: an `iframe` of an empty document of its own, the item's
- * `section` rendered into its body once it has loaded, the account following its media first.
+ * `section` rendered into its body once it has loaded, the account following its media first; the
+ * page's window hears {@link framedEvent} as the section enters it.
  *
  * @param props The item's key and its section's content.
  * @param props.children The section's content.
@@ -127,7 +174,21 @@ const Frame = ({ children, show }: { readonly children: ReactNode; readonly show
     }),
     body === null
       ? null
-      : createPortal(createElement("section", { "data-show": show }, children), body),
+      : createPortal(
+          createElement(
+            "section",
+            {
+              "data-show": show,
+              ref: (section: HTMLElement | null) => {
+                if (section !== null) {
+                  window.dispatchEvent(new CustomEvent(framedEvent, { detail: show }));
+                }
+              },
+            },
+            children,
+          ),
+          body,
+        ),
   );
 };
 
@@ -146,12 +207,56 @@ export const hydrate = (
   const page: HydratedPage = {
     changes: [],
     errors: [],
+    held: async (key) => {
+      if (framesItem(key)) {
+        return;
+      }
+
+      const { promise, resolve } = Promise.withResolvers<null>();
+      const entered = (): void => {
+        if (framesItem(key)) {
+          resolve(null);
+        }
+      };
+
+      window.addEventListener(framedEvent, entered);
+      await promise;
+      window.removeEventListener(framedEvent, entered);
+    },
+    holding: async (count) => {
+      if (page.changes.length >= count) {
+        return;
+      }
+
+      const { promise, resolve } = Promise.withResolvers<null>();
+      const counted = (): void => {
+        if (page.changes.length >= count) {
+          resolve(null);
+        }
+      };
+
+      window.addEventListener(keptEvent, counted);
+      await promise;
+      window.removeEventListener(keptEvent, counted);
+    },
     hydrated: false,
     posted: {},
     scene: undefined,
   };
+  const ended = Promise.withResolvers<null>();
+
+  /**
+   * Keep an error of the page's, which ends the harness's wait for its hydration.
+   *
+   * @param error The error, as text.
+   */
+  const kept = (error: string): void => {
+    page.errors.push(error);
+    ended.resolve(null);
+  };
 
   window.hydrated = page;
+  window.hydration = ended.promise;
 
   const data = Schema.decodeUnknownSync(PageData)(
     JSON.parse(document.querySelector("#hydrated-data")?.textContent ?? "null"),
@@ -179,6 +284,7 @@ export const hydrate = (
 
     if (key === first?.key) {
       page.changes.push(posted);
+      window.dispatchEvent(new Event(keptEvent));
     }
   };
 
@@ -198,6 +304,7 @@ export const hydrate = (
     useEffect(() => {
       page.scene = setScene;
       page.hydrated = true;
+      ended.resolve(null);
     }, []);
 
     return createElement(
@@ -226,7 +333,7 @@ export const hydrate = (
   const root = document.querySelector("#hydrated-root");
 
   if (root === null) {
-    page.errors.push("The page holds no #hydrated-root.");
+    kept("The page holds no #hydrated-root.");
 
     return;
   }
@@ -239,13 +346,13 @@ export const hydrate = (
 
   hydrateRoot(root, data.strict ? createElement(StrictMode, null, host) : host, {
     onCaughtError: (cause) => {
-      page.errors.push(`caught: ${reported(cause)}`);
+      kept(`caught: ${reported(cause)}`);
     },
     onRecoverableError: (cause) => {
-      page.errors.push(`recoverable: ${reported(cause)}`);
+      kept(`recoverable: ${reported(cause)}`);
     },
     onUncaughtError: (cause) => {
-      page.errors.push(`uncaught: ${reported(cause)}`);
+      kept(`uncaught: ${reported(cause)}`);
     },
   });
 };

@@ -98,6 +98,13 @@ export interface PageAccount {
    * Give every media event the page saw, in order.
    */
   readonly seen: () => readonly Seen[];
+  /**
+   * Wait for the next media event the page sees, so the harness waits for an event on the event
+   * itself, never a poll.
+   *
+   * @returns Once the account has written it.
+   */
+  readonly seenNext: () => Promise<void>;
 }
 
 declare global {
@@ -267,6 +274,7 @@ export const installAccount = (): void => {
   const seen: Seen[] = [];
   const overlaps: string[] = [];
   let waiting: (() => void)[] = [];
+  let watching: (() => void)[] = [];
 
   /**
    * Name a recording, as it is named when it first meets the account, kept once it leaves.
@@ -326,6 +334,14 @@ export const installAccount = (): void => {
     const { type } = event;
 
     seen.push({ at: seen.length, event: type, label: labelOf(element), time: element.currentTime });
+
+    const watched = watching;
+
+    watching = [];
+
+    for (const resume of watched) {
+      resume();
+    }
 
     if (type === "play") {
       pending.add(element);
@@ -672,5 +688,13 @@ export const installAccount = (): void => {
         };
       }),
     seen: () => [...seen],
+    seenNext: async () => {
+      const { promise, resolve } = Promise.withResolvers<null>();
+
+      watching.push(() => {
+        resolve(null);
+      });
+      await promise;
+    },
   };
 };

@@ -79,6 +79,7 @@ import {
   nameOf,
   outsideFrame,
   pressInto,
+  probedAt,
   releaseInto,
   screenOf,
   settledFor,
@@ -669,7 +670,8 @@ const chrome = launched.browser;
  */
 export interface BlocksFrame {
   /**
-   * Give each piece's body's box on the screen, its ring left out, by kind and place.
+   * Give each piece's body's box on the screen, its ring left out, by kind and place, read once
+   * the frame's layout has settled.
    */
   readonly boxes: (kind: Kind, place: Place) => Effect.Effect<readonly Box[], BlocksFailure>;
   /**
@@ -797,7 +799,7 @@ export interface BlocksFrame {
     BlocksFailure
   >;
   /**
-   * Give a mat's box on the screen.
+   * Give a mat's box on the screen, read once the frame's layout has settled.
    */
   readonly mat: (place: Place) => Effect.Effect<Box, BlocksFailure>;
   /**
@@ -958,8 +960,17 @@ const pieceUnder = (under: { readonly at: Point; readonly place: Place }): Under
 };
 
 /**
+ * The failure of a read that could not wait for the frame's layout to settle.
+ *
+ * @param why Why.
+ * @returns The failure.
+ */
+const unsettled = (why: string) => new BlocksFailure({ cause: why, step: "settled the frame" });
+
+/**
  * Give an element's box in its frame's document, in the document's own coordinates, as every point
- * a rule presses or moves to is named.
+ * a rule presses or moves to is named, read once the frame's layout has settled
+ * (`#specimen/alpha/delivered.ts`).
  *
  * @param frame The frame.
  * @param selector The element's selector; its first match.
@@ -967,15 +978,18 @@ const pieceUnder = (under: { readonly at: Point; readonly place: Place }): Under
  */
 const boxOf = (frame: Frame, selector: string): Effect.Effect<Box, BlocksFailure> =>
   Effect.flatMap(
-    attempt(`found ${selector}`, () =>
-      frame
-        .locator(selector)
-        .first()
-        .evaluate((element) => {
-          const box = element.getBoundingClientRect();
+    Effect.andThen(
+      settledFor(frame, attempt, `found ${selector}`, unsettled),
+      attempt(`found ${selector}`, () =>
+        frame
+          .locator(selector)
+          .first()
+          .evaluate((element) => {
+            const box = element.getBoundingClientRect();
 
-          return { height: box.height, width: box.width, x: box.x, y: box.y };
-        }),
+            return { height: box.height, width: box.width, x: box.x, y: box.y };
+          }),
+      ),
     ),
     (box) =>
       box.width === 0 || box.height === 0
@@ -1077,20 +1091,21 @@ const openOn = (
     }
 
     if (started === "ready") {
-      yield* settledFor(
-        frame,
-        attempt,
-        "started the frame",
-        (why) => new BlocksFailure({ cause: why, step: "settled the frame" }),
-      );
+      yield* settledFor(frame, attempt, "started the frame", unsettled);
     }
 
     const press = (target: Target) =>
-      pressInto(frame, attempt, `pressed the mouse on ${nameOf(target.meant)}`, target, (aim) =>
-        attempt("pressed", async () => {
-          await page.mouse.move(aim.x, aim.y);
-          await page.mouse.down();
-        }),
+      pressInto(
+        frame,
+        attempt,
+        `pressed the mouse on ${nameOf(target.meant)}`,
+        target,
+        (aim) =>
+          attempt("pressed", async () => {
+            await page.mouse.move(aim.x, aim.y);
+            await page.mouse.down();
+          }),
+        (aim) => attempt("probed after the press", () => page.mouse.move(probedAt(aim).x, aim.y)),
       );
     const lift = (pressed: Pressed) =>
       liftInto(
@@ -1155,13 +1170,25 @@ const openOn = (
         ),
       );
     const fingerDown = (target: Target) =>
-      pressInto(frame, attempt, `put a finger down on ${nameOf(target.meant)}`, target, (aim) =>
-        attempt("sent touchStart", () =>
-          touchscreen.send("Input.dispatchTouchEvent", {
-            touchPoints: [aim],
-            type: "touchStart",
-          }),
-        ).pipe(Effect.asVoid),
+      pressInto(
+        frame,
+        attempt,
+        `put a finger down on ${nameOf(target.meant)}`,
+        target,
+        (aim) =>
+          attempt("sent touchStart", () =>
+            touchscreen.send("Input.dispatchTouchEvent", {
+              touchPoints: [aim],
+              type: "touchStart",
+            }),
+          ).pipe(Effect.asVoid),
+        (aim) =>
+          attempt("probed after touchStart", () =>
+            touchscreen.send("Input.dispatchTouchEvent", {
+              touchPoints: [probedAt(aim)],
+              type: "touchMove",
+            }),
+          ).pipe(Effect.asVoid),
       );
     const fingerAlong = (target: Target, to: Point, drop: Drop) =>
       Effect.gen(function* alongTheScreen() {
@@ -1181,13 +1208,16 @@ const openOn = (
     return {
       address: Effect.sync(() => page.url()),
       boxes: (kind, place) =>
-        attempt(`measured the ${kind}`, () =>
-          frame.locator(`${piecesOf(kind, place)} > rect:not([data-ring])`).evaluateAll((rects) =>
-            rects.map((rect) => {
-              const box = rect.getBoundingClientRect();
+        Effect.andThen(
+          settledFor(frame, attempt, `measured the ${kind}`, unsettled),
+          attempt(`measured the ${kind}`, () =>
+            frame.locator(`${piecesOf(kind, place)} > rect:not([data-ring])`).evaluateAll((rects) =>
+              rects.map((rect) => {
+                const box = rect.getBoundingClientRect();
 
-              return { height: box.height, width: box.width, x: box.x, y: box.y };
-            }),
+                return { height: box.height, width: box.width, x: box.x, y: box.y };
+              }),
+            ),
           ),
         ),
       chosen: (kind, place) =>
