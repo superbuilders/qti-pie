@@ -1,3 +1,4 @@
+import { regex } from "arkregex";
 import { assert, beforeAll, describe, it } from "@effect/vitest";
 import { shuffled } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
@@ -94,8 +95,10 @@ const schematronCaps = (composedGrammar: ComposedGrammar) =>
     const unread: string[] = [];
     let context: Option.Option<string> = Option.none();
     for (const [index, line] of text.split("\n").entries()) {
-      const rule = /<sch:rule\b[^>]*\bcontext="(?<path>[^"]*)"/u.exec(line)?.groups?.["path"];
-      const test = /<sch:assert\b[^>]*\btest="(?<test>[^"]*)"/u.exec(line)?.groups?.["test"];
+      const rule = regex('<sch:rule\\b[^>]*\\bcontext="(?<path>[^"]*)"', "u").exec(line)?.groups
+        .path;
+      const test = regex('<sch:assert\\b[^>]*\\btest="(?<test>[^"]*)"', "u").exec(line)?.groups
+        .test;
       if (rule !== undefined) {
         context = Option.some("document");
         for (const step of rule.split("/")) {
@@ -110,9 +113,10 @@ const schematronCaps = (composedGrammar: ComposedGrammar) =>
           unread.push(`line ${String(index + 1)}: ${rule}`);
         }
       } else if (test !== undefined) {
-        const name = /^count\(lom:(?<name>[A-Za-z]+)\) = 0 or count\(lom:\k<name>\) = 1$/u.exec(
-          test,
-        )?.groups?.["name"];
+        const name = regex(
+          "^count\\(lom:(?<name>[A-Za-z]+)\\) = 0 or count\\(lom:\\k<name>\\) = 1$",
+          "u",
+        ).exec(test)?.groups.name;
         const capped = Option.all({ name: Option.fromNullishOr(name), parent: context }).pipe(
           Option.flatMap((held) =>
             Option.map(resolve(lom, held.name, held.parent), (child) => ({
@@ -251,9 +255,8 @@ const statedReadings: ReadonlyMap<string, ReadonlySet<string>> = (() => {
   const stated = new Map<string, Set<string>>();
   for (const facets of [...Object.values(vocabularyFacets), documentLayer, openVocabulary]) {
     for (const edit of facets.content.edits) {
-      const cited = /^spec reading `(?<reading>[a-z][a-z0-9-]*)`/u.exec(edit.source)?.groups?.[
-        "reading"
-      ];
+      const cited = regex("^spec reading `(?<reading>[a-z][a-z0-9-]*)`", "u").exec(edit.source)
+        ?.groups.reading;
       if (cited !== undefined) {
         const readings = stated.get(edit.parent) ?? new Set<string>();
         readings.add(cited);

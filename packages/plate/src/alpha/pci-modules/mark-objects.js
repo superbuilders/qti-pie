@@ -232,9 +232,31 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
   const most = { perRow: 10, rows: 20, scatter: 10 };
 
   /**
-   * A count or a row length as a property writes it: a whole number from 1, no leading zero.
+   * Whether a text is one or more of the digits 0 to 9 and nothing else.
+   *
+   * @param text The text.
+   * @returns Whether it is digits alone.
    */
-  const counting = /^[1-9][0-9]*$/u;
+  const isDigits = (text        )          =>
+    text !== "" && text.split("").every((character) => character >= "0" && character <= "9");
+
+  /**
+   * Whether a text writes a count or a row length as a property writes it: a whole number from 1,
+   * no leading zero.
+   *
+   * @param text The text.
+   * @returns Whether it writes such a number.
+   */
+  const isCounting = (text        )          => isDigits(text) && !text.startsWith("0");
+
+  /**
+   * Whether a text writes a place as the state writes it: 0, or a number from 1 with no leading
+   * zero.
+   *
+   * @param text The text.
+   * @returns Whether it writes such a number.
+   */
+  const isWhole = (text        )          => text === "0" || isCounting(text);
 
   /**
    * The namespace the ring is drawn in.
@@ -268,13 +290,17 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
   const qtiOwn = new Set(["catalogIdref", "qtiSuppressTts"]);
 
   /**
-   * Write a property's dataset name as the attribute an item writes, `perRow` as `data-per-row`.
+   * Write a property's dataset name as the attribute an item writes, `perRow` as `data-per-row`:
+   * `data-` and the name with a `-` before each upper-case letter but its first character, all
+   * lowered.
    *
    * @param name The dataset name.
    * @returns The attribute's name.
    */
   const attributeOf = (name        )         =>
-    ["data", ...name.split(/(?=[A-Z])/u)].join("-").toLowerCase();
+    `data-${Array.from(name, (character, at) =>
+      at > 0 && character >= "A" && character <= "Z" ? `-${character}` : character,
+    ).join("")}`.toLowerCase();
 
   /**
    * Refuse the configuration: throw {@link MarkObjectsRefusedError}, its message the PCI's name,
@@ -291,25 +317,20 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
   };
 
   /**
-   * Read a property that writes a whole number.
+   * Read a property that writes a count or a row length: a whole number from 1, no leading zero.
    *
    * @param properties The PCI's properties.
    * @param name The property's dataset name.
-   * @param form The form it must take: {@link counting} or {@link whole}.
    * @returns The number.
    * @throws {MarkObjectsRefusedError} When the property is absent or not of that form.
    */
-  const numberOf = (
-    properties                                  ,
-    name        ,
-    form        ,
-  )         => {
+  const numberOf = (properties                                  , name        )         => {
     const written = properties[name];
 
-    return written !== undefined && form.test(written)
+    return written !== undefined && isCounting(written)
       ? Number(written)
       : refuse(
-          `its property ${attributeOf(name)} is ${written === undefined ? "absent" : `"${written}"`}; write it as a whole number${form === counting ? " from 1" : ""} with no leading zero.`,
+          `its property ${attributeOf(name)} is ${written === undefined ? "absent" : `"${written}"`}; write it as a whole number from 1 with no leading zero.`,
         );
   };
 
@@ -366,7 +387,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
       return { kind };
     }
 
-    const perRow = numberOf(properties, "perRow", counting);
+    const perRow = numberOf(properties, "perRow");
 
     if (perRow > most.perRow) {
       refuse(
@@ -454,9 +475,31 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
 
   /**
    * The state as `getState` writes it: the JSON text `{"ringed":[…]}`, compact, its places whole
-   * numbers written without a leading zero.
+   * numbers written without a leading zero, between this text and {@link stateEnd}.
    */
-  const stateText = /^\{"ringed":\[(?:(?:0|[1-9][0-9]*)(?:,(?:0|[1-9][0-9]*))*)?\]\}$/u;
+  const stateStart = '{"ringed":[';
+
+  /**
+   * The end of the state's text, after its places.
+   */
+  const stateEnd = "]}";
+
+  /**
+   * Whether a text is the state as `getState` writes it: {@link stateStart}, its places, each as
+   * {@link isWhole} reads one, separated by commas, then {@link stateEnd}.
+   *
+   * @param text The text.
+   * @returns Whether it is such a state.
+   */
+  const isStateText = (text        )          => {
+    if (!text.startsWith(stateStart) || !text.endsWith(stateEnd)) {
+      return false;
+    }
+
+    const listed = text.slice(stateStart.length, -stateEnd.length);
+
+    return listed === "" || listed.split(",").every((place) => isWhole(place));
+  };
 
   /**
    * Read the objects ringed from the state the PCI is handed, the JSON text `getState` gives, its
@@ -468,11 +511,11 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
    * @returns The objects ringed, `undefined` for a state the PCI cannot use.
    */
   const ringedOfState = (state         , count        )                                => {
-    if (typeof state !== "string" || !stateText.test(state)) {
+    if (typeof state !== "string" || !isStateText(state)) {
       return undefined;
     }
 
-    const listed = state.slice('{"ringed":['.length, -"]}".length);
+    const listed = state.slice(stateStart.length, -stateEnd.length);
     const ringed = listed === "" ? [] : listed.split(",").map(Number);
 
     return new Set(ringed).size === ringed.length && ringed.every((place) => place < count)
@@ -525,7 +568,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
 
     const size = (name                    )         => {
       const written = shown.getAttribute(name);
-      const pixels = written !== null && counting.test(written) ? Number(written) : 0;
+      const pixels = written !== null && isCounting(written) ? Number(written) : 0;
 
       return pixels >= pictureSide.least && pixels <= pictureSide.largest
         ? pixels
@@ -749,7 +792,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
       );
     }
 
-    const count = numberOf(properties, "objects", counting);
+    const count = numberOf(properties, "objects");
     const layout = layoutOf(properties, count);
     const [picture, ...others] = dom.children;
 

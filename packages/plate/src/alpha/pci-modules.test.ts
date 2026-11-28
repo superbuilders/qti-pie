@@ -17,6 +17,7 @@
  * @module
  */
 import { assert, describe, it } from "@effect/vitest";
+import { regex } from "arkregex";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
@@ -32,11 +33,11 @@ import { lackedIn } from "#plate/test/browser-floor.ts";
  * `emit:alpha-pci-modules` prints the new pin of a file it changes.
  */
 const pinned: Readonly<Record<AlphaPciModuleId, string>> = {
-  "build-with-blocks": "sha256-WcLIeFwpfU98eFQRzykqSF0GunW7P3siZjRfbWpkdnk=",
-  "count-placements": "sha256-n4MfwqCuXxu2yAa0OCZUTwYWNSyWS8ydukj+9TsI5e0=",
+  "build-with-blocks": "sha256-JgINlbFr9r2k8kj21EYkr84v2Ina6IIXuF8LjkYr9bs=",
+  "count-placements": "sha256-6NkTHK6pe03bQBT2jnwjsHY2Y63maUO+L3+91lbuvOA=",
   "enter-numbers": "sha256-Qx8OJrhkkzuP7j6y/Zt4EFs+hI5uD1ZKsBywt1W4vpY=",
-  "mark-objects": "sha256-HaGKLpezsFgH1btfLdqAfUIL6+Gxaax6YuwBv8vke8E=",
-  "shade-parts": "sha256-ANS7fDhQkFYxoXaxFq/STSHYP44zVY+IWmflx0c67UQ=",
+  "mark-objects": "sha256-JlwzKexL7FEi55JUfJ9OPaR30qEuOnMHGllCAKE+LUQ=",
+  "shade-parts": "sha256-8MWJQSgtvPoyQ/jaFW4OXNYEFVsKe/bSR0/QmIVdtPw=",
   "tap-point": "sha256-kRZS+Zj7R+oqlaSS+pPnDBHJ6RmowS0cd3bOPuWOXIk=",
 };
 
@@ -64,7 +65,7 @@ const folderFiles = (): readonly string[] =>
  * @param file A module file, by its path.
  * @returns Its source, by its path.
  */
-const sourceOf = (file: string): string => file.replace(/\.js$/u, ".ts");
+const sourceOf = (file: string): string => file.replace(regex("\\.js$", "u"), ".ts");
 
 /**
  * A module file's pin: its SHA-256, base64, as Subresource Integrity writes it.
@@ -139,7 +140,7 @@ const registeredBy = ({ factory }: Defined): readonly Registration[] => {
 describe("Alpha's PCI modules", () => {
   it("are each written from their id, a kebab-case name", () => {
     for (const entry of alphaPciModules) {
-      assert.match(entry.id, /^[a-z][a-z\d]*(?:-[a-z\d]+)*$/u);
+      assert.match(entry.id, regex("^[a-z][a-z\\d]*(?:-[a-z\\d]+)*$", "u"));
       assert.deepStrictEqual(entry, alphaPciModule(entry.id, entry.script));
     }
   });

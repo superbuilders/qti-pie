@@ -327,6 +327,35 @@ define(["qtiCustomInteractionContext"], (context) => {
   };
 
   /**
+   * Whether a text is one or more of the digits 0 to 9 and nothing else.
+   *
+   * @param text The text.
+   * @returns Whether it is digits alone.
+   */
+  const isDigits = (text        )          =>
+    text !== "" && text.split("").every((character) => character >= "0" && character <= "9");
+
+  /**
+   * Whether a text writes a number from 1 with no leading zero: digits, the first of them no 0.
+   *
+   * @param text The text.
+   * @returns Whether it writes such a number.
+   */
+  const isCounting = (text        )          => isDigits(text) && !text.startsWith("0");
+
+  /**
+   * Give a property's attribute, as an item writes it: `data-` and its dataset name with each
+   * upper-case letter lowered after a `-`.
+   *
+   * @param name The dataset name.
+   * @returns The attribute's name.
+   */
+  const attributeOf = (name        )         =>
+    `data-${Array.from(name, (character) =>
+      character >= "A" && character <= "Z" ? `-${character.toLowerCase()}` : character,
+    ).join("")}`;
+
+  /**
    * The module's properties, by the name HTML's `dataset` gives each `data-*` attribute: each the
    * reading of its attribute's text, which refuses a malformed one. A property this record does not
    * name is not the module's.
@@ -337,7 +366,7 @@ define(["qtiCustomInteractionContext"], (context) => {
         ? value
         : refuse(`data-mat is "${value}", not open or double-ten-frame.`),
     supply: (value        )         =>
-      /^[1-9][0-9]?$/u.test(value) && Number(value) <= tenFrameCells
+      isCounting(value) && Number(value) <= tenFrameCells
         ? Number(value)
         : refuse(
             `data-supply is "${value}", not a whole number from 1 to ${String(tenFrameCells)} (the double ten frame's cells, the largest set a counter item builds).`,
@@ -365,7 +394,7 @@ define(["qtiCustomInteractionContext"], (context) => {
 
     if (unknown.length > 0) {
       refuse(
-        `the properties ${unknown.map((name) => `data-${name.replaceAll(/[A-Z]/gu, (letter) => `-${letter.toLowerCase()}`)}`).join(", ")} are not this module's.`,
+        `the properties ${unknown.map((name) => attributeOf(name)).join(", ")} are not this module's.`,
       );
     }
 
@@ -473,7 +502,7 @@ define(["qtiCustomInteractionContext"], (context) => {
     }
 
     if (
-      !/^[1-9][0-9]*$/u.test(width) ||
+      !isCounting(width) ||
       img.getAttribute("height") !== width ||
       side < faceSides.least ||
       side > faceSides.greatest

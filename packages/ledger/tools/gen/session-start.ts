@@ -9,6 +9,7 @@
  *
  * @module
  */
+import { regex } from "arkregex";
 import type { Generator, GeneratorTools } from "#tools/gen/generator.ts";
 
 /**
@@ -527,8 +528,8 @@ const entriesOf = (body: string) => {
  * @returns Its key, if it has one.
  */
 const keyOf = (entry: string): string | undefined =>
-  /^(?<key>[A-Za-z_$][\w$]*)\s*:/u.exec(entry)?.groups?.["key"] ??
-  /^(?<key>[A-Za-z_$][\w$]*)$/u.exec(entry)?.groups?.["key"];
+  regex("^(?<key>[A-Za-z_$][\\w$]*)\\s*:", "u").exec(entry)?.groups.key ??
+  regex("^(?<key>[A-Za-z_$][\\w$]*)$", "u").exec(entry)?.groups.key;
 
 /**
  * Whether the brace at `open` begins an object expression: no destructuring pattern, no function's
@@ -540,7 +541,11 @@ const keyOf = (entry: string): string | undefined =>
  */
 const isObjectExpression = (text: string, open: number) => {
   const before = text.slice(0, open).trimEnd();
-  if (/(?:const|let|var)\s*$/u.test(before) || before.endsWith("=>") || before.endsWith(")")) {
+  if (
+    regex("(?:const|let|var)\\s*$", "u").test(before) ||
+    before.endsWith("=>") ||
+    before.endsWith(")")
+  ) {
     return false;
   }
 
