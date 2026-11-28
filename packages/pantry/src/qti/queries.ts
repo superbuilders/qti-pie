@@ -390,8 +390,11 @@ const TextReferenceStringValue = derived(
  *   ({@link ReferenceLexical}), and a text reference's its element's string value
  *   ({@link TextReferenceStringValue}; reading `href-resolution`).
  * - **B2 and B3 ("Item ref target"):** an item ref with no target names a path an unread-type
- *   resource names ({@link UntargetedItemRef}, {@link UnreadTypeHref}); an item ref names an item
- *   exactly where it has its `ItemRefDocument`, the document at its target.
+ *   resource names ({@link UntargetedItemRef}, {@link UnreadTypeHref}): one whose href names no
+ *   resource of the item type or an LTI type names a path a resource of an unread type names, so
+ *   the type of what it names is unread, and nothing judges it (spec reading `manifest-profile`);
+ *   an item ref names an item exactly where it has its `ItemRefDocument`, the document at its
+ *   target.
  */
 const packageQueryLawsByName = {
   "Document entry": declared("Document entry", [
@@ -424,9 +427,6 @@ const packageQueryLawsByName = {
     ),
   ]),
   "Item ref target": declared("Item ref target", [
-    // An item ref whose href names no resource of the item type or an LTI type names a path a
-    // resource of an unread type names, so the type of what it names is unread, and nothing
-    // judges it (spec reading `manifest-profile`).
     contained(on(UntargetedItemRef, "package", "target"), on(UnreadTypeHref, "package", "target")),
     contained(
       on(itemTargets, "package", "path", "start", "target"),
@@ -1372,19 +1372,23 @@ const templateNeeds: readonly {
 
 /**
  * The rules over the expression overlays' queries, grouped by the law each states, each `check`
- * named by its oracle law: `E1_derived`, each placed reference's resolution and each
- * attribute-typed expression's base type under each placement proved from what they are derived
- * from; `Lookup_type` (P22) and `Set_type` (P20) over {@link HeldType}, and a declared lookup of a
- * value a match table does not map reading an interpolation table ({@link InterpolatedLookup}); and
- * `Outcome_only` (P25) over {@link WeightedVariable}.
+ * named by its oracle law:
+ *
+ * - **`E1_derived`:** each placed reference's resolution and each attribute-typed expression's base
+ *   type under each placement, proved from what they are derived from. A placed reference to a name
+ *   its assembly's root declares resolves to that declaration ({@link DeclaredPlacement}). An
+ *   attribute-typed expression is of the base type its typing attribute gives it in every
+ *   placement; a test variables that writes no `base-type` is `unknown`, or float where it is
+ *   weighted ({@link UntypedUnweighted}, {@link UntypedWeighted}).
+ * - **`Lookup_type` (P22) and `Set_type` (P20):** over {@link HeldType}. A match table maps an
+ *   integer: a declared lookup of a value of another base, one a match table does not map, reads an
+ *   interpolation table of its declaration, its one lookup table ({@link InterpolatedLookup};
+ *   §2.5.1.4).
+ * - **`Outcome_only` (P25):** over {@link WeightedVariable}.
  */
 const expressionQueryLawsByName = {
   "E1 derived": declared("E1 derived", [
-    // A placed reference to a name its assembly's root declares resolves to that declaration.
     check("E1_derived", DeclaredPlacement, (d) => d.eq(d.resolution, "declared")),
-    // An attribute-typed expression is of the base type its typing attribute gives it in every
-    // placement; a test variables that writes no `base-type` is `unknown`, or float where it is
-    // weighted.
     contained(
       on(ExpressionAttribute, "package", "assembly", "instance", "path", "start", "baseType"),
       on(PlacedExpression, "package", "assembly", "instance", "path", "start", "baseType"),
@@ -1402,8 +1406,6 @@ const expressionQueryLawsByName = {
         ),
       ),
     ),
-    // A match table maps an integer: a declared lookup of a value of another base reads an
-    // interpolation table of its declaration, its one lookup table (§2.5.1.4).
     contained(
       on(InterpolatedLookup, "package", "assembly", "declaration"),
       on(declarationTables("qti-interpolation-table"), "package", "path", "declaration"),

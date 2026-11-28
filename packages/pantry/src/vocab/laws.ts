@@ -7,28 +7,9 @@
  */
 
 /**
- * Every rule a law keeps or will keep, most specific first: the order a refusal lists the rules
- * of its laws in (`ruleOrder` of `#pantry/import/refusal.ts`), when one PostgreSQL object
- * discharges several laws. It orders the rules for display and decides none: a refusal carries
- * every rule its laws carry.
- *
- * The tiers run from what pantry stores, through QTI's own rules, to the representation's:
- *
- * 1. QTI's information model, its overlays O1 to O7 in the plan's order (§1.7), then packaging's P1 to
- *    P4 (§1.6);
- * 2. The embedded languages' readings (MathML, SSML);
- * 3. XML Schema's assessment of an element's governing type, its attributes and its text;
- * 4. The content model: the ancestry bans, the nearest interaction, then the automaton's order, the
- *    counts it relaxes, the family's end and admission;
- * 5. The document layer: the stated bound on a key's text, foreign names, derived fields and the tree.
- *
- * A specific law says what in the content to change, and a general one only that the representation
- * broke, so a QTI rule is listed before a tree law and a content-order law before a family law.
- * Every rule listed is a law's of the table, and every law's rule is listed once
- * (`refusal.oracle.test.ts`).
+ * The information model's rules of overlay O1, identity.
  */
-export const precedence = [
-  // O1, identity.
+const identityRules = [
   "document-key",
   "idref-target",
   "table-headers",
@@ -36,7 +17,12 @@ export const precedence = [
   "card-support",
   "card-default",
   "document-lang",
-  // O2, declarations.
+] as const;
+
+/**
+ * The information model's rules of overlay O2, declarations.
+ */
+const declarationRules = [
   "declaration-key",
   "declaration-reserved",
   "reserved-type",
@@ -44,7 +30,12 @@ export const precedence = [
   "value-cardinality",
   "typed-copy",
   "mastery-range",
-  // O3, interactions.
+] as const;
+
+/**
+ * The information model's rules of overlay O3, interactions.
+ */
+const interactionRules = [
   "binding-declared",
   "binding-fit",
   "record-binding-fit",
@@ -62,12 +53,18 @@ export const precedence = [
   "aria-value-range",
   "pattern-language",
   "adaptive-feedback",
-  // HTML content.
-  "source-srcset",
-  "source-src",
-  "track-srclang",
-  "q-punctuation",
-  // O4, expressions.
+] as const;
+
+/**
+ * The information model's rules of the HTML content it holds: media sources and tracks, and
+ * quotations.
+ */
+const htmlContentRules = ["source-srcset", "source-src", "track-srclang", "q-punctuation"] as const;
+
+/**
+ * The information model's rules of overlay O4, expressions.
+ */
+const expressionRules = [
   "P2",
   "P8",
   "P10",
@@ -82,7 +79,12 @@ export const precedence = [
   "P26",
   "P27",
   "P29",
-  // O5 to O7: mapping, metadata, tests.
+] as const;
+
+/**
+ * The information model's rules of overlays O5 to O7: mapping, metadata, tests.
+ */
+const mappingMetadataTestRules = [
   "mapping-base-type",
   "lookup-cardinality",
   "lom-identifier",
@@ -109,36 +111,60 @@ export const precedence = [
   "include-target",
   "include-root",
   "inclusion-cycle",
-  // P1 to P4, packaging.
+] as const;
+
+/**
+ * Packaging's rules, P1 to P4.
+ */
+const packagingRules = [
   "entry-kind",
   "root-type-reverse",
   "file-listed",
   "file-exists",
   "href-listed",
   "self-dependency",
-  // The embedded languages.
-  "math-arity",
-  "ssml-fragment",
-  "include-href",
-  // XML Schema's assessment.
+] as const;
+
+/**
+ * The embedded languages' rules (MathML, SSML).
+ */
+const embeddedLanguageRules = ["math-arity", "ssml-fragment", "include-href"] as const;
+
+/**
+ * The rules of XML Schema's assessment of an element's governing type, its attributes and its text.
+ */
+const schemaAssessmentRules = [
   "xsi-type",
   "required-attribute",
   "attribute-count",
   "attribute-lexical",
   "text-copy",
   "attribute-admission",
-  // The content model.
+] as const;
+
+/**
+ * The content model's rules: the ancestry bans, the nearest interaction, then the automaton's
+ * order, the counts it relaxes, the family's end and admission.
+ */
+const contentModelRules = [
   "ancestry-ban",
   "owner-copy",
   "ordering",
   "child-set",
   "union-count",
   "admission",
-  // LOM's own value spaces, which QTI 3.0 Metadata §2.7 adopts: each term of LOM's vocabulary and
-  // each vCard a package's records write.
-  "lom-vocabulary",
-  "lom-vcard",
-  // The document layer: its stated limit, then its laws.
+] as const;
+
+/**
+ * The rules of LOM's own value spaces, which QTI 3.0 Metadata §2.7 adopts: each term of LOM's
+ * vocabulary and each vCard a package's records write.
+ */
+const lomValueSpaceRules = ["lom-vocabulary", "lom-vcard"] as const;
+
+/**
+ * The document layer's rules: its stated limit, then its laws.
+ */
+const documentLayerRules = [
   "key-text-bound",
   "href-form",
   "namespace-name",
@@ -146,6 +172,42 @@ export const precedence = [
   "unmodeled-vocabulary",
   "derived",
   "reachability",
+] as const;
+
+/**
+ * Every rule a law keeps or will keep, most specific first: the order a refusal lists the rules
+ * of its laws in (`ruleOrder` of `#pantry/import/refusal.ts`), when one PostgreSQL object
+ * discharges several laws. It orders the rules for display and decides none: a refusal carries
+ * every rule its laws carry.
+ *
+ * The tiers run from what pantry stores, through QTI's own rules, to the representation's:
+ *
+ * 1. QTI's information model, its overlays O1 to O7 in the plan's order (§1.7), then packaging's P1 to
+ *    P4 (§1.6);
+ * 2. The embedded languages' readings (MathML, SSML);
+ * 3. XML Schema's assessment of an element's governing type, its attributes and its text;
+ * 4. The content model: the ancestry bans, the nearest interaction, then the automaton's order, the
+ *    counts it relaxes, the family's end and admission;
+ * 5. The document layer: the stated bound on a key's text, foreign names, derived fields and the tree.
+ *
+ * A specific law says what in the content to change, and a general one only that the representation
+ * broke, so a QTI rule is listed before a tree law and a content-order law before a family law.
+ * Every rule listed is a law's of the table, and every law's rule is listed once
+ * (`refusal.oracle.test.ts`).
+ */
+export const precedence = [
+  ...identityRules,
+  ...declarationRules,
+  ...interactionRules,
+  ...htmlContentRules,
+  ...expressionRules,
+  ...mappingMetadataTestRules,
+  ...packagingRules,
+  ...embeddedLanguageRules,
+  ...schemaAssessmentRules,
+  ...contentModelRules,
+  ...lomValueSpaceRules,
+  ...documentLayerRules,
 ] as const;
 
 /**

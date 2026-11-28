@@ -255,8 +255,10 @@ export const overlayPartsOf = (
     ),
   );
 
-  // Every document's IDs beside their values, as the database's `IdValue` reads them: the placed
-  // IDs and the shares' targets copy them.
+  /**
+   * Every document's IDs beside their values, as the database's `IdValue` reads them: the placed
+   * IDs and the shares' targets copy them.
+   */
   const idValues = built.flatMap(({ document, rows }) =>
     idValuesOf(document.view, rows.identity.DocumentId.values()),
   );
@@ -295,8 +297,11 @@ export const overlayPartsOf = (
     documents: readingDocuments,
     instances: assembled.Instance.values(),
   });
-  // Every placement types its documents' expressions and resolves their references in its
-  // assembly (spec reading `fragment-placement`), a test's through its readings (spec reading `weighted-test-variables`).
+  /**
+   * Every placement types its documents' expressions and resolves their references in its
+   * assembly (spec reading `fragment-placement`), a test's through its readings (spec reading
+   * `weighted-test-variables`).
+   */
   const placing = placingPackageOf(
     built.map(({ document, rows }) => ({
       ids: document.ids,
