@@ -128,8 +128,8 @@ export interface MemberView {
 
 /**
  * What a sitting's close gave: each member's attempt and the test's outcomes after outcome
- * processing, pending on a member's recorded operators, refused (a closing member's admission
- * refused the candidate's submission, by its reasons' codes), or a failure.
+ * processing, pending on a member's recorded operators, or a failure. A close refuses nothing: the
+ * end of a sitting submits every item without validation (§7.19.7).
  */
 export type SittingView =
   | {
@@ -138,7 +138,6 @@ export type SittingView =
       readonly test: RecordedValues;
     }
   | { readonly kind: "pending" }
-  | { readonly codes: readonly string[]; readonly kind: "refused" }
   | { readonly failure: string; readonly kind: "failed" };
 
 /**
