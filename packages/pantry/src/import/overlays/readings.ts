@@ -116,7 +116,7 @@ const underReplacement = (view: DocumentView, start: bigint): boolean => {
   let at = byStart.get(start);
   while (at !== undefined && at.parent !== at.start) {
     const parent = byStart.get(at.parent);
-    if (parent !== undefined && parent.kind === sectionKind && replacing(parent)) {
+    if (parent?.kind === sectionKind && replacing(parent)) {
       return true;
     }
 
