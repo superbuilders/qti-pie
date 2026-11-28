@@ -302,12 +302,12 @@ const modulesOf = (read: ReaderKit, pci: SourceElement): PortableCustomModules =
       read.markElement(modules);
 
       const listed: PortableCustomModuleRef[] = [];
-      for (const module of read.childrenNamed(modules, "qti-interaction-module")) {
-        read.markElement(module);
+      for (const moduleElement of read.childrenNamed(modules, "qti-interaction-module")) {
+        read.markElement(moduleElement);
         listed.push({
-          fallbackPath: Option.map(read.valueOf(module, "fallback-path"), collapseXmlSpace),
-          id: read.identifierOf(read.requiredValue(module, "id")),
-          primaryPath: Option.map(read.valueOf(module, "primary-path"), collapseXmlSpace),
+          fallbackPath: Option.map(read.valueOf(moduleElement, "fallback-path"), collapseXmlSpace),
+          id: read.identifierOf(read.requiredValue(moduleElement, "id")),
+          primaryPath: Option.map(read.valueOf(moduleElement, "primary-path"), collapseXmlSpace),
         });
       }
 

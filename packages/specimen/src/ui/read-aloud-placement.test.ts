@@ -51,7 +51,8 @@ import { acceptedItem, configure, startingResponses } from "@qti-pie/plate";
 import { admitted } from "@qti-pie/plate/test/admitted";
 import { Item, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
-import { heldOf, Responses } from "@qti-pie/plate/ui/client";
+import { heldOf } from "@qti-pie/plate/ui/client";
+import { answeringServed } from "#specimen/ui/answering.tsx";
 import { boxHolds } from "#specimen/test/box.ts";
 import {
   bodyOf,
@@ -98,11 +99,6 @@ const spoken: NonNullable<ItemProps["supports"]> = {
 };
 
 /**
- * Keep no change: the `onChange` a server render's `<Responses>` is given, which it never calls.
- */
-const keepNothing = (): void => {};
-
-/**
  * Render an item while the candidate answers under the `spoken` support, and parse its page.
  *
  * @param xml The item.
@@ -128,11 +124,10 @@ const pageOf = (xml: string) =>
       supports: spoken,
     };
     const html = renderToStaticMarkup(
-      createElement(Responses, {
-        children: createElement(Item, { ...props, renderers: standardRenderers }),
-        onChange: keepNothing,
-        value: heldOf(startingResponses(accepted, props)),
-      }),
+      answeringServed(
+        createElement(Item, { ...props, renderers: standardRenderers }),
+        heldOf(startingResponses(accepted, props)),
+      ),
     );
 
     return parseHTML(`<!doctype html><html><body>${html}</body></html>`).document;

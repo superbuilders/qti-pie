@@ -14,7 +14,7 @@
  * @see https://www.w3.org/TR/wai-aria-1.2/#namefromcontent
  */
 import { regex } from "arkregex";
-import { Data, Function, Record as Rec } from "effect";
+import { Data, Record as Rec } from "effect";
 import { parseHTML } from "linkedom";
 import { Children, Component, Fragment, Suspense, createElement, isValidElement } from "react";
 import type { JSXElementConstructor, ReactElement, ReactNode } from "react";
@@ -22,7 +22,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { Accepted, Responses as ResponseValues } from "@qti-pie/plate";
 import { Item, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
-import { heldOf, Responses } from "@qti-pie/plate/ui/client";
+import { heldOf } from "@qti-pie/plate/ui/client";
+import { answeringServed } from "#specimen/ui/answering.tsx";
 
 /**
  * An element the island walk cannot expand: a class component, an async component, or a built-in
@@ -803,11 +804,6 @@ export type Showable =
   | { readonly mode: "review" | "solution"; readonly props: ItemProps };
 
 /**
- * Keep no change: the `onChange` a server render's `<Responses>` is given, which it never calls.
- */
-const keepNothing: () => void = Function.constVoid;
-
-/**
  * Render an item as a host renders it: `<Item>` alone in review and solution, and in answering
  * inside the `<Responses>` that holds its responses, started from them as plate's `heldOf` starts
  * a host's.
@@ -825,13 +821,7 @@ export const render = (showable: Showable, clients: ReadonlyMap<unknown, string>
   });
   const islands = islandsIn(item, clients);
   const page =
-    showable.mode === "answering"
-      ? createElement(Responses, {
-          children: item,
-          onChange: keepNothing,
-          value: heldOf(showable.responses),
-        })
-      : item;
+    showable.mode === "answering" ? answeringServed(item, heldOf(showable.responses)) : item;
 
   return { facts: factsOf(renderToStaticMarkup(page)), islands };
 };

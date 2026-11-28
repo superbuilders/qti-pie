@@ -17,9 +17,10 @@
 import { createElement, useEffect, useState } from "react";
 import type { ElementType } from "react";
 import { createRoot } from "react-dom/client";
-import { heldOf, Responses } from "@qti-pie/plate/ui/client";
+import { heldOf } from "@qti-pie/plate/ui/client";
 import type { Held } from "@qti-pie/plate/ui/client";
 import type { MathfieldElement } from "mathlive";
+import { answering } from "#specimen/ui/answering.tsx";
 
 /**
  * The base type of the response the page's field answers: a `string`, which takes any LaTeX, or an
@@ -194,20 +195,20 @@ export const host = (island: ElementType, baseType: MathHostBaseType): void => {
       commits.delete(state);
     }, [state]);
 
-    return createElement(Responses, {
-      children: createElement(island, {
+    return answering(
+      createElement(island, {
         base: 10,
         baseType,
         naming: { "aria-label": "Answer" },
         response: { baseType, cardinality: "single", identifier },
         root: { className: "alpha-math-entry" },
       }),
-      onChange: (next: Held) => {
+      state,
+      (next: Held) => {
         held.push(next);
         changes.push(postedOf(next));
       },
-      value: state,
-    });
+    );
   };
 
   const root = document.querySelector("#root");

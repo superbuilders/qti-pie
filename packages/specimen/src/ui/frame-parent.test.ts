@@ -1000,11 +1000,11 @@ const lived = (browser: Browser, page: FramePage, life: Life) =>
         await context.addInitScript(counting);
         await context.route(`${origin}/**`, async (route) => {
           const { pathname } = new URL(route.request().url());
-          const module =
+          const moduleKey =
             pathname.startsWith("/modules/") && pathname.endsWith(".js")
               ? pathname.slice("/modules/".length, -".js".length)
               : undefined;
-          const body = module === undefined ? undefined : life.modules[module];
+          const body = moduleKey === undefined ? undefined : life.modules[moduleKey];
 
           if (pathname === "/") {
             await route.fulfill({ body: host, contentType: "text/html" });

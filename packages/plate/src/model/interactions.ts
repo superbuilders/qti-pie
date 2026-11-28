@@ -333,10 +333,10 @@ const moduleRedact = <K extends ModuleKind>(
   interaction: ModelOf<K>,
   map: (region: Region) => Nodes<RedactedLevel>,
 ): ModelOf<K, RedactedLevel> => {
-  const module = stepped[kind];
+  const interactionModule = stepped[kind];
   const contents = moduleRegions<K, ModelLevel>(kind, interaction).map(map);
-  const hollow = module.hollow(interaction);
-  const puts = module.regions<RedactedLevel>(hollow);
+  const hollow = interactionModule.hollow(interaction);
+  const puts = interactionModule.regions<RedactedLevel>(hollow);
   if (puts.length !== contents.length) {
     throw new UnalignedRegions({ kind });
   }
@@ -597,10 +597,10 @@ interface ModuleSteps {
  * @returns The module's steps, each on the node.
  */
 const stepsOf = <K extends ModuleKind>(kind: K, interaction: ModelOf<K>): ModuleSteps => {
-  const module = stepped[kind];
+  const interactionModule = stepped[kind];
 
   return {
-    shown: (value) => module.shown?.(interaction, value) ?? value,
+    shown: (value) => interactionModule.shown?.(interaction, value) ?? value,
   };
 };
 

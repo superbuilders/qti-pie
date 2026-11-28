@@ -350,12 +350,12 @@ const serveWith =
 const harnessServer: Effect.Effect<string, ShadePartsFailure, Scope.Scope> = Effect.gen(
   function* harnessServer() {
     const frame = yield* framePage.pipe(Effect.provide(Digest.layerWebCrypto));
-    const module = yield* attempt("read plate's shade-parts module file", () =>
+    const moduleFile = yield* attempt("read plate's shade-parts module file", () =>
       readFile(shadeParts.script),
     );
     const server = yield* Effect.acquireRelease(
       Effect.callback<Server>((resume) => {
-        const made = createServer(serveWith(frame, module));
+        const made = createServer(serveWith(frame, moduleFile));
 
         made.listen(0, "127.0.0.1", () => {
           resume(Effect.succeed(made));
