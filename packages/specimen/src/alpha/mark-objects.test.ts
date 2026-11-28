@@ -101,7 +101,7 @@ import {
 } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Array as Arr, Context, Effect, Formatter, Layer, Option } from "effect";
+import { Array as Arr, Context, Effect, Formatter, Layer, Option, Schema } from "effect";
 import { markObjects } from "@qti-pie/plate/alpha/pci-modules";
 import { statuses } from "#specimen/alpha/mark-objects.dictionary.ts";
 import { markItem, ringPage } from "#specimen/alpha/mark-objects.ts";
@@ -532,7 +532,7 @@ const holdsRings = (golden: Golden, drawn: Drawn, ringed: ReadonlySet<number>): 
     const on = ringed.has(place);
     const named = `${golden.id} object ${String(place)}`;
 
-    assert.strictEqual(object.pressed, String(on), `${named} pressed`);
+    assert.strictEqual(object.pressed, on ? "true" : "false", `${named} pressed`);
     assert.deepStrictEqual(
       object.children,
       [{ descendants: [], name: "img" }, ...(on ? [{ descendants: ["circle"], name: "svg" }] : [])],
@@ -1471,11 +1471,9 @@ layer(RingLayer)("the mark-objects PCI", (it) => {
             const expected = responseOf(scripted.ringed);
 
             assert.deepStrictEqual(
-              state,
-              JSON.stringify({
-                ringed: [...ringedBy(scripted.taps)].toSorted((left, right) => left - right),
-              }),
-              `${golden.id} ${scripted.name}: the state names the objects ringed`,
+              Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown))(state),
+              { ringed: [...ringedBy(scripted.taps)].toSorted((left, right) => left - right) },
+              `${golden.id} ${scripted.name}: the state, JSON text, names the objects ringed`,
             );
 
             assert.deepStrictEqual(

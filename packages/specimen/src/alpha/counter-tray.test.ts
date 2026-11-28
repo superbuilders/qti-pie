@@ -132,6 +132,7 @@
 import { availableParallelism } from "node:os";
 import { assert, layer } from "@effect/vitest";
 import { regex } from "arkregex";
+import { word } from "@bjornpagen/testing/dictionary";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { noCoverage, requiredInSpace } from "@bjornpagen/testing/features";
 import { element } from "@bjornpagen/testing/gen";
@@ -140,6 +141,14 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { Context, Duration, Effect, Exit, Layer, Option } from "effect";
 import type { Array as Arr } from "effect";
 import { countPlacements } from "@qti-pie/plate/alpha/pci-modules";
+import {
+  dragGestures,
+  dragInputs,
+  landings,
+  tapGestures,
+  zones,
+} from "#specimen/alpha/counter-tray.dictionary.ts";
+import type { Landing } from "#specimen/alpha/counter-tray.dictionary.ts";
 import { counterTrays, numberWords } from "#specimen/alpha/counter-tray.ts";
 import { caseName, contractOf, judge } from "#specimen/alpha/pci-contract.ts";
 import type {
@@ -225,6 +234,163 @@ interface PlayedWay {
  * @returns Its name.
  */
 const nameOf = (way: Way): string => `${way.by} ${way.kind}`;
+
+/**
+ * A case of CT4's box: an item as played, the zone a counter is taken from, a gesture, and a way
+ * that makes it.
+ */
+interface Gestured {
+  readonly from: Zone;
+  readonly gesture: Gesture;
+  readonly played: Played;
+  readonly way: Way;
+}
+
+/**
+ * How many cases CT4's box draws: each of the three items, from either zone, by each of the two
+ * drag ways making either of its two gestures and each of the three tap ways making any of its
+ * four.
+ */
+const GESTURED = 3 * 2 * (2 * 2 + 3 * 4);
+
+/**
+ * A case of CT8's box: an item as played, the zone a dragged counter comes from, the input that
+ * drags it, and where it is let go.
+ */
+interface Dropped {
+  readonly by: "mouse" | "touch";
+  readonly from: Zone;
+  readonly landing: Landing;
+  readonly played: Played;
+}
+
+/**
+ * How many cases CT8's box draws: each of the three items, from either zone, by mouse and by
+ * finger, let go on each of the nine places the rules name.
+ */
+const DROPPED = 3 * 2 * 2 * 9;
+
+/**
+ * The zone a counter moves to from a zone.
+ *
+ * @param from The zone.
+ * @returns The other zone.
+ */
+const otherZone = (from: Zone): Zone => (from === "mat" ? "tray" : "mat");
+
+/**
+ * Whether a gesture moves a counter, as CT1 and CT4 state it, the suite's model of the tray: a drag
+ * let go over its own zone (`back`) and a choice let go on its own zone (`release`) move nothing;
+ * a move, a choice switched to another counter of its zone and taken to the other (`switch`), and
+ * a tap onto a counter of the other zone (`onto`) each move the counter chosen last.
+ *
+ * @param gesture The gesture.
+ * @returns Whether it moves one counter to the other zone.
+ */
+const gestureMoves = (gesture: Gesture): boolean => {
+  switch (gesture) {
+    case "back":
+    case "release": {
+      return false;
+    }
+    case "move":
+    case "onto":
+    case "switch": {
+      return true;
+    }
+  }
+};
+
+/**
+ * The zone whose drawn box a drag let go on a place overlaps, as CT8 states it, the suite's model
+ * of the tray: the mat's box reaches its bottom edge and the left of it at its height, the tray's
+ * its top edge and below it; beside the mat to its right and between the zones touch neither; a
+ * zone's own place and a counter of a zone are that zone's.
+ *
+ * @param landing Where it is let go.
+ * @param from The zone its counter comes from.
+ * @returns The zone, or none when it touches neither box.
+ */
+const landingZone = (landing: Landing, from: Zone): Option.Option<Zone> => {
+  switch (landing) {
+    case "on the mat's bottom edge":
+    case "beside the mat, left": {
+      return Option.some("mat");
+    }
+    case "on the tray's top edge":
+    case "below the tray": {
+      return Option.some("tray");
+    }
+    case "beside the mat, right":
+    case "between the zones": {
+      return Option.none();
+    }
+    case "its own zone": {
+      return Option.some(from);
+    }
+    case "a counter of the other zone":
+    case "the other zone": {
+      return Option.some(otherZone(from));
+    }
+  }
+};
+
+/**
+ * Whether a drag let go on a place moves its counter, as CT1, CT4 and CT8 state it: it lands in the
+ * zone whose drawn box it overlaps, so it moves exactly where that zone is the other one, and goes
+ * back where it is its own zone or touches neither box.
+ *
+ * @param landing Where it is let go.
+ * @param from The zone its counter comes from.
+ * @returns Whether it moves the counter to the other zone.
+ */
+const landingMoves = (landing: Landing, from: Zone): boolean =>
+  Option.exists(landingZone(landing, from), (zone) => zone !== from);
+
+/**
+ * The spot a drag from a zone is let go on.
+ *
+ * @param landing Where it is let go.
+ * @param from The zone its counter comes from.
+ * @returns The spot.
+ */
+const spotOf = (landing: Landing, from: Zone): Spot => {
+  switch (landing) {
+    case "a counter of the other zone": {
+      return { at: 0, kind: "counter", zone: otherZone(from) };
+    }
+    case "its own zone": {
+      return { kind: "zone", zone: from };
+    }
+    case "the other zone": {
+      return { kind: "zone", zone: otherZone(from) };
+    }
+    case "beside the mat, left":
+    case "beside the mat, right":
+    case "below the tray":
+    case "between the zones":
+    case "on the mat's bottom edge":
+    case "on the tray's top edge": {
+      return { kind: landing };
+    }
+  }
+};
+
+/**
+ * The counters on the mat after a move or none, from a zone, on a tray holding some on its mat.
+ *
+ * @param on The counters on the mat before.
+ * @param from The zone a counter is taken from.
+ * @param moved Whether it moves to the other zone.
+ * @returns The counters on the mat after.
+ */
+const matAfter = (on: number, from: Zone, moved: boolean): number => {
+  if (!moved) {
+    return on;
+  }
+
+  return from === "tray" ? on + 1 : on - 1;
+};
 
 /**
  * The value Appendix C binds a single integer to, which the page holds and posts.
@@ -1519,89 +1685,76 @@ layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (i
   );
 
   it.effect(
-    "CT4: dragging back, letting a choice go, choosing again, and tapping onto a counter of the other zone",
-    () =>
+    `CT4: a drag let go over its own zone and a choice let go on its own zone move nothing, while a move, a choice switched to another counter of its zone and taken across, and a tap onto a counter of the other zone each move one: every item, from either zone, by every gesture each way makes, ${String(GESTURED)}`,
+    (ctx) =>
       Effect.gen(function* tapsRule() {
         const trays = yield* TraysService;
-        const played = yield* playing(trays, "open-mat", trays.module);
-        const cases: readonly {
-          readonly expected: number;
-          readonly from: Zone;
-          readonly gesture: Gesture;
-          readonly way: Way;
-        }[] = [
-          ...(["mouse", "touch"] as const).flatMap((by) =>
-            (["tray", "mat"] as const).map((from) => ({
-              expected: 2,
-              from,
-              gesture: "back" as const,
-              way: { by, kind: "drag" } as const,
-            })),
+        const played = yield* Effect.all(
+          trays.items.map((item) => playedOf(trays, item, trays.module)),
+        );
+        const [first, ...rest] = played;
+
+        assert.strictEqual(played.length, 3, "the fixtures hold the three counter-tray items");
+        assert.isDefined(first, "the fixtures hold an item");
+
+        /**
+         * Draw a case: one of the items as played, either zone, one of the ways a child moves a
+         * counter, and one of the gestures that way makes.
+         */
+        const gestured: Gen<Gestured> = (source) => {
+          const way = source.draw(element(ways));
+
+          return {
+            from: source.draw(word(zones)),
+            gesture: source.draw(word(way.kind === "drag" ? dragGestures : tapGestures)),
+            played: source.draw(element([first, ...rest])),
+            way,
+          };
+        };
+
+        yield* boxHolds(gestured, GESTURED);
+
+        return yield* searched(
+          ctx,
+          exhaust(
+            {
+              box: "each of the three items bound to 2, a counter taken from the tray or from the mat by every gesture each way makes: a mouse's or a finger's drag let go over the other zone or its own, and a mouse's, a finger's or the keyboard's taps on a counter and then the other zone, a counter of the other zone, its own zone, or another counter of its zone and the other zone",
+              caseHang: Duration.minutes(5),
+              concurrency: trayCount,
+              coverage: noCoverage,
+              generator: gestured,
+              literal: ({ from, gesture, played: each, way }) =>
+                `${each.item.id}: ${gesture} from the ${from} by ${nameOf(way)}`,
+              oracle: {
+                kind: "specification",
+                name: "CT1 and CT4 as the suite transcribes the kindergarten forms: a drag let go over its own zone and a tap on the chosen counter's own zone move nothing; a move, a tap on another counter of its zone and then the other zone, and a tap on a counter of the other zone each take one counter across; the mat then holds that many, the tray the rest of the supply, the module fires one change for a move and none for no move, and the page holds the count, the bound 2 where nothing moved",
+              },
+              suite: "alpha/counter-tray-gestures",
+            },
+            ({ from, gesture, played: each, way }) =>
+              Effect.scoped(
+                Effect.gen(function* madeGesture() {
+                  const where = `${each.item.id}: ${gesture} from the ${from} by ${nameOf(way)}`;
+                  const moved = gestureMoves(gesture);
+                  const expected = matAfter(2, from, moved);
+                  const tray = yield* running(trays, each, integer(2));
+
+                  yield* Effect.orDie(tray.act(gesture, from, way));
+
+                  const posted = yield* Effect.orDie(tray.posted);
+                  const look = yield* Effect.orDie(tray.look);
+
+                  assert.strictEqual(look.mat, expected, `${where}: the counters on the mat`);
+                  assert.strictEqual(look.tray, each.supply - expected, `${where}: the tray`);
+                  assert.strictEqual(look.fired, moved ? 1 : 0, `${where}: the changes fired`);
+                  assert.deepStrictEqual(
+                    Option.getOrElse(posted, () => integer(2)),
+                    responseOf(expected),
+                    `${where}: the value the page holds, the count it was bound to where nothing moved, since the frame relays the response after any input event`,
+                  );
+                }),
+              ),
           ),
-          ...(["mouse", "touch", "keyboard"] as const).flatMap((by) => [
-            {
-              expected: 2,
-              from: "tray" as const,
-              gesture: "release" as const,
-              way: { by, kind: "taps" } as const,
-            },
-            {
-              expected: 2,
-              from: "mat" as const,
-              gesture: "release" as const,
-              way: { by, kind: "taps" } as const,
-            },
-            {
-              expected: 3,
-              from: "tray" as const,
-              gesture: "switch" as const,
-              way: { by, kind: "taps" } as const,
-            },
-            {
-              expected: 1,
-              from: "mat" as const,
-              gesture: "switch" as const,
-              way: { by, kind: "taps" } as const,
-            },
-            {
-              expected: 3,
-              from: "tray" as const,
-              gesture: "onto" as const,
-              way: { by, kind: "taps" } as const,
-            },
-            {
-              expected: 1,
-              from: "mat" as const,
-              gesture: "onto" as const,
-              way: { by, kind: "taps" } as const,
-            },
-          ]),
-        ];
-
-        yield* Effect.forEach(
-          cases,
-          ({ expected, from, gesture, way }) =>
-            Effect.scoped(
-              Effect.gen(function* tapped() {
-                const where = `${gesture} from the ${from} by ${nameOf(way)}`;
-                const tray = yield* running(trays, played, integer(2));
-
-                yield* Effect.orDie(tray.act(gesture, from, way));
-
-                const posted = yield* Effect.orDie(tray.posted);
-                const look = yield* Effect.orDie(tray.look);
-
-                assert.strictEqual(look.mat, expected, `${where}: the counters on the mat`);
-                assert.strictEqual(look.tray, played.supply - expected, `${where}: the tray`);
-
-                assert.deepStrictEqual(
-                  Option.getOrElse(posted, () => integer(2)),
-                  integer(expected),
-                  `${where}: the value the page holds, the count it was bound to where nothing moved, since the frame relays the response after any input event`,
-                );
-              }),
-            ),
-          { concurrency: trayCount, discard: true },
         );
       }),
     ruleHang,
@@ -1838,86 +1991,69 @@ layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (i
   );
 
   it.effect(
-    "CT8: a counter let go overlapping a zone's drawn box lands in it, one touching neither box goes back, and one let go on a counter of the other zone moves it",
-    () =>
+    `CT8: a counter let go overlapping a zone's drawn box lands in it, one touching neither box or overlapping its own zone's goes back, and one let go on a counter of the other zone moves it: every item, from either zone, by mouse and by finger, on every place the rules name, ${String(DROPPED)}`,
+    (ctx) =>
       Effect.gen(function* dropRule() {
         const trays = yield* TraysService;
         const played = yield* Effect.all(
-          ["open-mat", "ten-frame", "open-mat-rows"].map((id) => playing(trays, id, trays.module)),
+          trays.items.map((item) => playedOf(trays, item, trays.module)),
         );
+        const [first, ...rest] = played;
+
+        assert.strictEqual(played.length, 3, "the fixtures hold the three counter-tray items");
+        assert.isDefined(first, "the fixtures hold an item");
+
         /**
-         * Each spot, and the zone a counter let go there lands in by the drawn boxes: the zone
-         * whose box it overlaps, none when it touches neither.
+         * Draw a case: one of the items as played, either zone, a mouse or a finger, and one of the
+         * places the rules name for a drag to be let go.
          */
-        const spots: readonly { readonly over: Zone | undefined; readonly to: Spot }[] = [
-          { over: "mat", to: { kind: "on the mat's bottom edge" } },
-          { over: "mat", to: { kind: "beside the mat, left" } },
-          { over: undefined, to: { kind: "beside the mat, right" } },
-          { over: undefined, to: { kind: "between the zones" } },
-          { over: "tray", to: { kind: "on the tray's top edge" } },
-          { over: "tray", to: { kind: "below the tray" } },
-        ];
-        /**
-         * What a counter moved out of each zone does to the count on the mat, from the two there.
-         */
-        const leaving: Readonly<Record<Zone, number>> = { mat: -1, tray: 1 };
-        const cases: readonly {
-          readonly by: "mouse" | "touch";
-          readonly each: Played;
-          readonly expected: number;
-          readonly from: Zone;
-          readonly to: Spot;
-        }[] = played.flatMap((each) =>
-          (["mouse", "touch"] as const).flatMap((by) => [
-            ...(["tray", "mat"] as const).flatMap((from) =>
-              spots.map(({ over, to }) => ({
-                by,
-                each,
-                expected: over === undefined || over === from ? 2 : 2 + leaving[from],
-                from,
-                to,
-              })),
-            ),
+        const dropped: Gen<Dropped> = (source) => ({
+          by: source.draw(word(dragInputs)),
+          from: source.draw(word(zones)),
+          landing: source.draw(word(landings)),
+          played: source.draw(element([first, ...rest])),
+        });
+
+        yield* boxHolds(dropped, DROPPED);
+
+        return yield* searched(
+          ctx,
+          exhaust(
             {
-              by,
-              each,
-              expected: 3,
-              from: "tray" as const,
-              to: { at: 0, kind: "counter" as const, zone: "mat" as const },
+              box: "each of the three items bound to 2, a counter of the tray or of the mat dragged by mouse or by finger and let go on the mat's bottom edge, beside the mat to its left or its right at its height, between the zones, on the tray's top edge, below the tray, over its own zone, over the other zone, or on a counter of the other zone",
+              caseHang: Duration.minutes(5),
+              concurrency: trayCount,
+              coverage: noCoverage,
+              generator: dropped,
+              literal: ({ by, from, landing, played: each }) =>
+                `${each.item.id}: a counter of the ${from} let go on ${landing} by ${by}`,
+              oracle: {
+                kind: "specification",
+                name: "CT1, CT4 and CT8 as the suite transcribes the kindergarten forms: a counter let go overlapping a zone's drawn box lands in that zone, so it moves where that zone is the other one; one touching neither box, or overlapping its own zone's, goes back",
+              },
+              suite: "alpha/counter-tray-drops",
             },
-            {
-              by,
-              each,
-              expected: 1,
-              from: "mat" as const,
-              to: { at: 0, kind: "counter" as const, zone: "tray" as const },
-            },
-          ]),
-        );
+            ({ by, from, landing, played: each }) =>
+              Effect.scoped(
+                Effect.gen(function* letGo() {
+                  const where = `${each.item.id}: a counter of the ${from} let go on ${landing} by ${by}`;
+                  const moved = landingMoves(landing, from);
+                  const expected = matAfter(2, from, moved);
+                  const tray = yield* running(trays, each, integer(2));
 
-        yield* Effect.forEach(
-          cases,
-          ({ by, each, expected, from, to }) =>
-            Effect.scoped(
-              Effect.gen(function* dropped() {
-                const where = `${each.item.id}: a counter of the ${from} dropped on ${JSON.stringify(to)} by ${by}`;
-                const tray = yield* running(trays, each, integer(2));
+                  yield* Effect.orDie(
+                    tray.drag({ at: 0, kind: "counter", zone: from }, spotOf(landing, from), by),
+                  );
 
-                yield* Effect.orDie(tray.drag({ at: 0, kind: "counter", zone: from }, to, by));
+                  const look = yield* Effect.orDie(tray.look);
 
-                const look = yield* Effect.orDie(tray.look);
-
-                assert.strictEqual(look.mat, expected, `${where}: the counters on the mat`);
-                assert.strictEqual(look.tray, each.supply - expected, `${where}: the tray`);
-                assert.strictEqual(
-                  look.fired,
-                  expected === 2 ? 0 : 1,
-                  `${where}: the changes fired`,
-                );
-                assert.isFalse(look.carried, `${where}: nothing follows the pointer`);
-              }),
-            ),
-          { concurrency: trayCount, discard: true },
+                  assert.strictEqual(look.mat, expected, `${where}: the counters on the mat`);
+                  assert.strictEqual(look.tray, each.supply - expected, `${where}: the tray`);
+                  assert.strictEqual(look.fired, moved ? 1 : 0, `${where}: the changes fired`);
+                  assert.isFalse(look.carried, `${where}: nothing follows the pointer`);
+                }),
+              ),
+          ),
         );
       }),
     ruleHang,

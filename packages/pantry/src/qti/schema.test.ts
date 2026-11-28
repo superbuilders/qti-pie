@@ -118,37 +118,51 @@ const heldWhole = (member: (typeof Qti.relations)[keyof typeof Qti.relations]): 
 
 describe("qti/schema.ts, composed", () => {
   it("holds every roster, closed relation and relation each composed module exports, under its own name", () => {
-    for (const [module, exports] of composedModules) {
-      for (const [name, value] of Object.entries(exports)) {
-        if (!Predicate.hasProperty(value, "kind") || !memberKinds.has(value.kind)) {
-          continue;
-        }
+    assert.deepStrictEqual(
+      composedModules.flatMap(([module, exports]) =>
+        Object.entries(exports).flatMap(([name, value]) => {
+          if (!Predicate.hasProperty(value, "kind") || !memberKinds.has(value.kind)) {
+            return [];
+          }
 
-        const member: unknown = Object.getOwnPropertyDescriptor(Qti.relations, name)?.value;
+          const member: unknown = Object.getOwnPropertyDescriptor(Qti.relations, name)?.value;
 
-        assert.isTrue(
-          Predicate.hasProperty(value, "name") && value.name === name,
-          `${module} ${name}`,
-        );
-        assert.strictEqual(member, value, `${module} exports ${name}, which Qti does not hold`);
-      }
-    }
+          return [
+            ...(Predicate.hasProperty(value, "name") && value.name === name
+              ? []
+              : [`${module} exports ${name} under another name`]),
+            ...(member === value ? [] : [`${module} exports ${name}, which Qti does not hold`]),
+          ];
+        }),
+      ),
+      [],
+      "every member a composed module exports is Qti's, under its own name",
+    );
   });
 
   it("holds each module's law array once, each statement once, and no other statement", () => {
     const seen = new Map<Statement, string>();
+    const repeats = composedLaws.flatMap(([module, laws]) =>
+      laws.flatMap((law) => {
+        const first = seen.get(law);
+        if (first !== undefined) {
+          return [`${module} repeats a statement of ${first}`];
+        }
 
-    for (const [module, laws] of composedLaws) {
-      for (const law of laws) {
-        assert.isFalse(seen.has(law), `${module} repeats a statement of ${seen.get(law)}`);
         seen.set(law, module);
-      }
-    }
 
-    for (const law of Qti.statements) {
-      assert.isTrue(seen.has(law), `Qti holds a statement no composed module exports: ${law.kind}`);
-    }
+        return [];
+      }),
+    );
 
+    assert.deepStrictEqual(repeats, [], "each statement exported once");
+    assert.deepStrictEqual(
+      Qti.statements.flatMap((law) =>
+        seen.has(law) ? [] : [`Qti holds a statement no composed module exports: ${law.kind}`],
+      ),
+      [],
+      "every statement of Qti exported by a composed module",
+    );
     assert.strictEqual(Qti.statements.length, seen.size);
   });
 
@@ -187,7 +201,7 @@ describe("qti/roles.ts, the author role", () => {
 
 describe("qti/logins.ts, the author application", () => {
   it("opens the author role, and only it", () => {
-    assert.deepStrictEqual(Object.keys(AuthorApp.roles), ["author"]);
+    assert.sameMembers(Object.keys(AuthorApp.roles), ["author"]);
     assert.strictEqual(AuthorApp.roles.author.role, Author);
   });
 });

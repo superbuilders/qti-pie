@@ -1768,7 +1768,7 @@ const countsBeyond = (grammar: ComposedGrammar): readonly Rule[] => {
     const found = Option.flatMap(Option.fromNullishOr(model), particleOf).pipe(
       Option.flatMap((particle) =>
         Option.fromNullishOr(
-          positionsOf(particle).find(([, position]) => String(position) === row.position),
+          positionsOf(particle).find(([, position]) => position === Number(row.position)),
         ),
       ),
       Option.map(([particle, , repeated]) => ({ particle, repeated })),

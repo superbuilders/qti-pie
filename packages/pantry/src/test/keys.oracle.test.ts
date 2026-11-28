@@ -22,8 +22,8 @@ import type { LawSide } from "@bjornpagen/grizzle";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it, layer } from "@effect/vitest";
 import { drawn, exhaust, explore } from "@bjornpagen/testing/explore";
-import { required, requiredInSpace } from "@bjornpagen/testing/features";
-import { constant, element, oneOf } from "@bjornpagen/testing/gen";
+import { noCoverage, required, requiredInSpace } from "@bjornpagen/testing/features";
+import { constant, element, int, map, oneOf } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { notesOnly } from "@bjornpagen/testing/sense";
 import { completeShrink } from "@bjornpagen/testing/shrink";
@@ -489,20 +489,27 @@ const entryBytes = keyTextBytes([]);
 const longBytes = [433, entryBytes + 1, 65_536] as const;
 
 /**
- * The bound of the narrowest key text each place's text is held to, where one is: a response
- * declaration's and its interaction's binding's identifier
+ * The places whose text a key text holds, each with the bound of the narrowest key text it is held
+ * to: a response declaration's and its interaction's binding's identifier
  * (`DeclaredIdentifierText`, `BindingName.identifier`) and a choice's (`Choice.identifier`), each a
  * QTI identifier's; a paragraph's `xml:lang`, a language tag (`LangValue`); and a map entry's
  * `map-key`, a lexical form (`TableKeyText`). A place with no bound here writes its text into no
  * key, or into `matchedText` alone: an IDREF token and the manifest's and a resource's
  * `identifier`, each an `xs:ID`, which a key holds by its SHA-256.
  */
-const siteBounds: Readonly<Partial<Record<Site, number>>> = {
-  "choice identifier": identifierBytes,
-  "map key": literalTextBytes,
-  "response identifier": identifierBytes,
-  "xml:lang": langTextBytes,
-};
+const boundedSites = [
+  { bound: identifierBytes, site: "choice identifier" },
+  { bound: literalTextBytes, site: "map key" },
+  { bound: identifierBytes, site: "response identifier" },
+  { bound: langTextBytes, site: "xml:lang" },
+] as const satisfies readonly { readonly bound: number; readonly site: Site }[];
+
+/**
+ * Each bounded place's bound ({@link boundedSites}), by its place.
+ */
+const siteBounds: Readonly<Partial<Record<Site, number>>> = Object.fromEntries(
+  boundedSites.map(({ bound, site }) => [site, bound]),
+);
 
 /**
  * The most characters of a script a drawn text holds within a number of UTF-8 bytes, its leading
@@ -1026,25 +1033,40 @@ const basedOf = (n: number): ReadonlyMap<string, Uint8Array> =>
   ]);
 
 /**
- * The reference cases, each with whether a key text past its bound refuses it: an include whose
- * href resolves through its document's folder to an in-package path of `entryPathBytes` and of one
- * byte more, the `ReferencePath.target` the import writes it into an `EntryPath`; and a resource's
- * and a file's href resolved through an `xml:base` to each of {@link longBytes} and 2 bytes more,
- * their arms' `target`s (`ResourceHrefPath`, `FilePath`) `EntryPath`s too, refused past
- * `entryPathBytes`.
+ * A reference whose in-package path the import writes into an `EntryPath`: an include, whose href
+ * resolves through its document's folder ({@link includeOf}, its `ReferencePath.target`), or a
+ * resource's and its file's href, resolved through an `xml:base` ({@link basedOf}, their arms'
+ * `target`s, `ResourceHrefPath` and `FilePath`); and the UTF-8 bytes its path resolves to.
  */
-const referenceCases = [
-  ...[entryPathBytes - 8, entryPathBytes - 7].map((n) => ({
-    entries: includeOf(n),
-    literal: `an include resolved to ${n + 8} bytes`,
-    refused: n + 8 > entryPathBytes,
-  })),
-  ...longBytes.map((n) => ({
-    entries: basedOf(n),
-    literal: `a based resource of ${n + 2} bytes`,
-    refused: n + 2 > entryPathBytes,
-  })),
-] as const;
+interface ReferenceCase {
+  readonly kind: "based resource" | "include";
+  readonly resolved: number;
+}
+
+/**
+ * Draw a reference case: an include or a based resource, its path resolved to one byte under
+ * `entryPathBytes`, to it or one byte past it, or to one of {@link longBytes}.
+ */
+const referenceCase: Gen<ReferenceCase> = (source) => ({
+  kind: source.draw(element(["include", "based resource"] as const)),
+  resolved: source.draw(oneOf([int(entryPathBytes - 1, entryPathBytes + 1), element(longBytes)])),
+});
+
+/**
+ * How many cases {@link referenceCase} draws: each of the two kinds at three lengths around
+ * `entryPathBytes` and at each of {@link longBytes}.
+ */
+const referenceCases = 2 * (3 + longBytes.length);
+
+/**
+ * Write a reference case's package: an include's href of 8 bytes fewer than its resolved path, a
+ * based resource's of 2 fewer.
+ *
+ * @param reference - The case.
+ * @returns Its entries.
+ */
+const referenceEntriesOf = ({ kind, resolved }: ReferenceCase): ReadonlyMap<string, Uint8Array> =>
+  kind === "include" ? includeOf(resolved - 8) : basedOf(resolved - 2);
 
 /**
  * A package whose one item writes `body` in its body and `after` after it, each place a held value
@@ -1208,7 +1230,6 @@ layer(NodeServices.layer, { excludeTestServices: true })(
               {
                 box: "the package with every place short, and each place alone at its bound and one character past it, or at 433 bytes, past an index entry and at 64 KiB, in 1-, 2-, 3- and 4-byte scripts",
                 caseHang: Duration.seconds(120),
-                concurrency: 1,
                 coverage: requiredInSpace<Situation>([
                   "1-byte past its limit",
                   "2-byte past its limit",
@@ -1250,7 +1271,6 @@ layer(NodeServices.layer, { excludeTestServices: true })(
           explore(
             {
               caseHang: Duration.seconds(120),
-              concurrency: 1,
               coverage: required<Situation>(["accepted", "another law broken too"], {
                 cases: 30,
                 sense: notesOnly,
@@ -1277,20 +1297,47 @@ layer(NodeServices.layer, { excludeTestServices: true })(
 
     test.effect(
       "refuses a reference whose in-package path resolves past entryPathBytes, an include's, a resource's or a file's, and admits one at it",
-      () =>
-        Effect.gen(function* eachReferenceCase() {
-          for (const { entries, literal, refused: past } of referenceCases) {
-            const { breaches, refused } = yield* judgedEntries(entries, literal, Option.none());
-            const bound = breaches.filter(({ law }) => law === "Key text bound");
+      (ctx) =>
+        Effect.andThen(
+          boxHolds(referenceCase, referenceCases),
+          searched(
+            ctx,
+            exhaust(
+              {
+                box: "an include and a based resource, each resolved to one byte under entryPathBytes, to it, one byte past it, and to 433 bytes, past an index entry and 64 KiB",
+                caseHang: Duration.seconds(120),
+                coverage: requiredInSpace<"admitted" | "refused">(["admitted", "refused"]),
+                generator: referenceCase,
+                literal: ({ kind, resolved }) => `${kind} resolved to ${String(resolved)} bytes`,
+                oracle: {
+                  kind: "specification",
+                  name: "the schema's own types: an include's resolved path is an EntryPath, held in a key of at most entryPathBytes (#pantry/qti/limits.ts), and so is a resource's and a file's href resolved in the package, its arm's target (ResourceHrefPath, FilePath), so a reference is refused exactly where its path resolves past entryPathBytes",
+                },
+                suite: "pantry/test/oracle-keys-references",
+              },
+              (reference, c) =>
+                Effect.gen(function* referenceVerdict() {
+                  const literal = `${reference.kind} resolved to ${String(reference.resolved)} bytes`;
+                  const past = reference.resolved > entryPathBytes;
+                  c.note(past ? "refused" : "admitted");
 
-            assert.strictEqual(
-              refused.size > 0,
-              past,
-              `${literal}: the import's rows under the schema's own types, where an include's resolved path is an EntryPath, held in a key of at most entryPathBytes, and so is a resource's and a file's href resolved in the package, its arm's target (ResourceHrefPath, FilePath)`,
-            );
-            assert.strictEqual(bound.length > 0, past, `${literal}: the oracle's Key text bound`);
-          }
-        }),
+                  const { breaches, refused } = yield* judgedEntries(
+                    referenceEntriesOf(reference),
+                    literal,
+                    Option.none(),
+                  );
+                  const bound = breaches.filter(({ law }) => law === "Key text bound");
+
+                  assert.strictEqual(refused.size > 0, past, `${literal}: the import's rows`);
+                  assert.strictEqual(
+                    bound.length > 0,
+                    past,
+                    `${literal}: the oracle's Key text bound`,
+                  );
+                }),
+            ),
+          ),
+        ),
     );
 
     test.effect(
@@ -1330,41 +1377,86 @@ layer(NodeServices.layer, { excludeTestServices: true })(
   },
 );
 
-it("writes every text the cases draw at its place's bound within it and one character past it outside it, and every long text within the bound a matched text meets and past what a B-tree entry holds", () => {
-  for (const script of scripts) {
-    for (const site of sites) {
-      const bound = siteBounds[site];
-      if (bound === undefined) {
-        continue;
-      }
+/**
+ * A drawn text's script and the bytes it is drawn against: a place's declared bound, or a long
+ * length of {@link longBytes}.
+ */
+interface TextCase {
+  readonly script: Script;
+  readonly target:
+    | { readonly bound: number; readonly kind: "bounded"; readonly site: Site }
+    | { readonly bytes: number; readonly kind: "long" };
+}
 
-      const [within, past = 1] = countsAt(site, script);
-
-      assert.isAtMost(
-        utf8Length(textOf("a", { count: within, script })),
+/**
+ * Draw a text case: a script, and a bounded place ({@link boundedSites}) or a long length
+ * ({@link longBytes}).
+ */
+const textCase: Gen<TextCase> = (source) => ({
+  script: source.draw(element(scripts)),
+  target: source.draw(
+    oneOf([
+      map(element(boundedSites), ({ bound, site }): TextCase["target"] => ({
         bound,
-        `${site} in ${script}: within its declared bound (#pantry/qti/limits.ts)`,
-      );
-      assert.isAbove(
-        utf8Length(textOf("a", { count: past, script })),
-        bound,
-        `${site} in ${script}: past its declared bound (#pantry/qti/limits.ts)`,
-      );
-    }
+        kind: "bounded",
+        site,
+      })),
+      map(element(longBytes), (bytes): TextCase["target"] => ({ bytes, kind: "long" })),
+    ]),
+  ),
+});
 
-    for (const bytes of longBytes) {
-      const text = textOf("a", { count: countOf(script, bytes), script });
+it.effect(
+  "writes every text the cases draw at its place's bound within it and one character past it outside it, and every long text within the bound a matched text meets and past what a B-tree entry holds",
+  (ctx) =>
+    Effect.andThen(
+      boxHolds(textCase, scripts.length * (boundedSites.length + longBytes.length)),
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "every script at each bounded place's bound and at each long length, one of them past what a B-tree entry holds",
+            caseHang: Duration.seconds(10),
+            coverage: noCoverage,
+            generator: textCase,
+            literal: Formatter.format,
+            oracle: {
+              kind: "specification",
+              name: "each text's UTF-8 length, TextEncoder's, against the declared bounds of #pantry/qti/limits.ts, matchedTextBytes and grizzle's entry bound, apart from the counts' arithmetic",
+            },
+            suite: "pantry/test/oracle-keys-texts",
+          },
+          ({ script, target }) =>
+            Effect.sync(() => {
+              if (target.kind === "bounded") {
+                const [within, past = 1] = countsAt(target.site, script);
 
-      assert.isAtMost(utf8Length(text), matchedTextBytes, `${script} at ${bytes} bytes`);
-      assert.isAtLeast(utf8Length(text), bytes, `${script} at ${bytes} bytes`);
-    }
+                assert.isAtMost(
+                  utf8Length(textOf("a", { count: within, script })),
+                  target.bound,
+                  `${target.site} in ${script}: within its declared bound (#pantry/qti/limits.ts)`,
+                );
+                assert.isAbove(
+                  utf8Length(textOf("a", { count: past, script })),
+                  target.bound,
+                  `${target.site} in ${script}: past its declared bound (#pantry/qti/limits.ts)`,
+                );
 
-    assert.isAbove(
-      utf8Length(textOf("a", { count: countOf(script, entryBytes + 1), script })),
-      entryBytes,
-      `${script}: past grizzle's entry bound`,
-    );
-  }
+                return;
+              }
 
+              const length = utf8Length(
+                textOf("a", { count: countOf(script, target.bytes), script }),
+              );
+
+              assert.isAtMost(length, matchedTextBytes, `${script} at ${target.bytes} bytes`);
+              assert.isAtLeast(length, target.bytes, `${script} at ${target.bytes} bytes`);
+            }),
+        ),
+      ),
+    ),
+);
+
+it("holds grizzle's entry bound past entryPathBytes, so a path a key holds whole is a text a B-tree entry holds", () => {
   assert.isAbove(entryBytes, entryPathBytes, "grizzle's entry bound against entryPathBytes");
 });
