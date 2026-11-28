@@ -138,7 +138,7 @@ export const blocksItems: readonly BlocksItem[] = readdirSync(folder)
   .toSorted()
   .map((location) => ({
     bytes: readFileSync(path.join(folder, location)),
-    id: location.replace(/\.xml$/u, ""),
+    id: location.slice(0, -".xml".length),
     location,
   }));
 

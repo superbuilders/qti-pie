@@ -5,6 +5,7 @@
  * locates), re-keyed to the run's document. One table, the readers of the grade, the take and a
  * test's outcome processing each written from it.
  */
+import { regex } from "arkregex";
 import { indexOf, must } from "#tools/gen/grade/text.ts";
 
 /**
@@ -552,7 +553,7 @@ ${token}
     return `  /**
    * The walk's ${input.argument} of the test's outcome processing (${input.relation}).
    */
-  const ${input.reader.replace(/Of$/u, "")} = ${stored}${refs};`;
+  const ${input.reader.replace(regex("Of$", "u"), "")} = ${stored}${refs};`;
   }).join("\n\n");
 
 /**
@@ -561,9 +562,9 @@ ${token}
  * @returns The lines.
  */
 export const walkTestReturns = (): string =>
-  WALK_INPUTS.map((input) => `    ${input.argument}: ${input.reader.replace(/Of$/u, "")},`).join(
-    "\n",
-  );
+  WALK_INPUTS.map(
+    (input) => `    ${input.argument}: ${input.reader.replace(regex("Of$", "u"), "")},`,
+  ).join("\n");
 
 /**
  * The test tree's fragment with the walk's readers and their returns in it: the readers before its

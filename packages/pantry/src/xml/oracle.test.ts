@@ -1,3 +1,4 @@
+import { regex } from "arkregex";
 import { globSync, readFileSync } from "node:fs";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as NodePath from "@effect/platform-node/NodePath";
@@ -42,7 +43,7 @@ layer(ProcessLayer)("xmllint as a process", (process) => {
 /**
  * A quoted absolute path whose last segment is `xmllint`: an install path.
  */
-const installPath = /["'`]\/(?:[^\s"'`/]+\/)*xmllint["'`]/u;
+const installPath = regex("[\"'`]/(?:[^\\s\"'`/]+/)*xmllint[\"'`]", "u");
 
 /**
  * The code lines of a source that name an install path of `xmllint`. A comment line is no code, so
@@ -54,7 +55,7 @@ const installPath = /["'`]\/(?:[^\s"'`/]+\/)*xmllint["'`]/u;
 const installPathLines = (text: string): readonly string[] =>
   text
     .split("\n")
-    .filter((line) => !/^\s*(?:\*|\/\/|\/\*)/u.test(line) && installPath.test(line))
+    .filter((line) => !regex("^\\s*(?:\\*|//|/\\*)", "u").test(line) && installPath.test(line))
     .map((line) => line.trim());
 
 /**

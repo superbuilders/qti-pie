@@ -30,6 +30,7 @@
  *
  * @module
  */
+import { regex } from "arkregex";
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -306,7 +307,7 @@ const serveWith =
   (request: IncomingMessage, response: ServerResponse): void => {
     const url = new URL(request.url ?? "/", "http://localhost");
     const module = modules.get(
-      url.pathname.replace(/^\/modules\/(?<key>[0-9a-f]+)\.js$/u, "$<key>"),
+      url.pathname.replace(regex("^/modules/(?<key>[0-9a-f]+)\\.js$", "u"), "$<key>"),
     );
 
     if (url.pathname === "/frame") {
@@ -637,11 +638,11 @@ const hostIn = (
 
     const labelledby = root.getAttribute("aria-labelledby") ?? "";
     const named = labelledby
-      .split(/\s+/u)
+      .split(regex("\\s+", "u"))
       .filter((id) => id !== "")
       .map((id) => document.querySelector(`[id="${id}"]`)?.textContent ?? "")
       .join(" ")
-      .replaceAll(/\s+/gu, " ")
+      .replaceAll(regex("\\s+", "gu"), " ")
       .trim();
 
     return {
@@ -1332,11 +1333,13 @@ const lookIn = (): Omit<Look, keyof Framed> => {
     );
   const [matCentres = [], trayCentres = []] = (["mat", "tray"] as const).map((zone) =>
     [...document.querySelectorAll(`[data-zone-of="${zone}"][display="inline"]`)].map((counter) => {
-      const moved = /translate\((?<x>[-\d.]+) (?<y>[-\d.]+)\)/u.exec(
-        counter.getAttribute("transform") ?? "",
-      );
+      const transform = counter.getAttribute("transform") ?? "";
+      const [x, y] =
+        transform.startsWith("translate(") && transform.endsWith(")")
+          ? transform.slice("translate(".length, -")".length).split(" ")
+          : [];
 
-      return { x: Number(moved?.groups?.["x"]), y: Number(moved?.groups?.["y"]) };
+      return { x: Number(x), y: Number(y) };
     }),
   );
 

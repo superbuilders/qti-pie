@@ -1,3 +1,4 @@
+import { regex } from "arkregex";
 import type { Fragments } from "#tools/gen/grade/fragments.ts";
 import {
   count,
@@ -160,7 +161,7 @@ const masked = (text: string): string => {
  * @returns The bodies.
  */
 const rulesOf = (text: string): RuleBody[] =>
-  matchesOf(text, /\.rule\(\((?<param>\w+)\) => \{/gu).map((match) => {
+  matchesOf(text, regex("\\.rule\\(\\((?<param>\\w+)\\) => \\{", "gu")).map((match) => {
     const open = endOf(match) - 1;
 
     return { close: scanClose(text, open), open, param: groupOf(match, "param") };
@@ -214,15 +215,10 @@ const statementEnd = (text: string, i: number): number => {
  * Each bind to the scalar key, and its form over a rule's parameter `p`.
  */
 const KEY_BINDS: readonly (readonly [RegExp, (p: string) => string])[] = [
-  [/bySession\((?:gradedSitting|session|_session)\)/gu, (p) => `bySession(${p})`],
-  [/\.bind\(sitting\)/gu, (p) => `.bind(sittingsIn(${p}))`],
-  [/\.bind\(answeredKey\)/gu, (p) => `.bind(memberKeyIn(${p}))`],
+  [regex("bySession\\((?:gradedSitting|session|_session)\\)", "gu"), (p) => `bySession(${p})`],
+  [regex("\\.bind\\(sitting\\)", "gu"), (p) => `.bind(sittingsIn(${p}))`],
+  [regex("\\.bind\\(answeredKey\\)", "gu"), (p) => `.bind(memberKeyIn(${p}))`],
 ];
-
-/**
- * A read of the scalar key's fields.
- */
-const KEY_FIELDS = /\b(?:session|sitting|answeredKey)\.(?<field>child|stage|item)\b/gu;
 
 /**
  * Text as a pattern that matches it alone.
@@ -230,7 +226,8 @@ const KEY_FIELDS = /\b(?:session|sitting|answeredKey)\.(?<field>child|stage|item
  * @param text The text.
  * @returns The pattern's source.
  */
-const literal = (text: string): string => text.replaceAll(/[\\^$.*+?()[\]{}|/]/gu, String.raw`\$&`);
+const literal = (text: string): string =>
+  text.replaceAll(regex("[\\\\^$.*+?()[\\]{}|/]", "gu"), String.raw`\$&`);
 
 /**
  * Each key fragment and what it becomes: the graded sitting's (gradeArgumentsOf's,
@@ -247,7 +244,7 @@ const keyFragments = (
   name: string,
 ): readonly (readonly [RegExp, string])[] => [
   [
-    new RegExp(
+    regex.as(
       `${literal("  /**\n   * The graded sitting: the call's `child` and `stage`")}[\\s\\S]*?\\*/${literal(`
   const gradedSitting = {
     child: param("child", LearnerId),
@@ -266,7 +263,7 @@ const keyFragments = (
     fragment(TAKEN.has(name) ? "sittings/taken-sessions" : "sittings/graded-sitting"),
   ],
   [
-    new RegExp(
+    regex.as(
       literal(`  const sitting = {
     child: param("child", LearnerId),
     stage: param("stage", pg.bigint),
@@ -277,7 +274,7 @@ const keyFragments = (
     fragment("sittings/sittings-in"),
   ],
   [
-    new RegExp(
+    regex.as(
       literal(`  const answeredKey = {
     child: param("child", LearnerId),
     item: param("item", fields.Named.fields.identifier),
@@ -293,7 +290,7 @@ const keyFragments = (
 `,
   ],
   [
-    new RegExp(
+    regex.as(
       literal(`  const keyIn = <S>(r: Rule<S>) => ({
     child: r.param("child", LearnerId),
     item: r.param("item", fields.Named.fields.identifier),
@@ -335,7 +332,7 @@ interface Hoisted {
  * @returns The hoisted queries.
  */
 const hoistedOf = (t: string, rules: readonly RuleBody[]): Hoisted[] =>
-  matchesOf(t, /^ {2}const (?<name>\w+) = /gmu).flatMap((match) => {
+  matchesOf(t, regex("^ {2}const (?<name>\\w+) = ", "gmu")).flatMap((match) => {
     if (innermost(rules, match.index) !== undefined) {
       return [];
     }
@@ -358,7 +355,7 @@ const hoistedOf = (t: string, rules: readonly RuleBody[]): Hoisted[] =>
  * @param flags The pattern's flags.
  * @returns The pattern.
  */
-const wordPattern = (word: string, flags: string): RegExp => new RegExp(`\\b${word}\\b`, flags);
+const wordPattern = (word: string, flags: "u" | "gu"): RegExp => regex.as(`\\b${word}\\b`, flags);
 
 /**
  * The builder's key fragment, of which it holds one, as its heading or its rule's bind.
@@ -391,7 +388,7 @@ const withSittingsKey = (source: string, name: string, fragment: Fragments): str
  */
 const hoistEdits = (t: string, rules: readonly RuleBody[], hoisted: readonly Hoisted[]): Edit[] => {
   const tm = masked(t);
-  const reads = new RegExp(`\\b(?<reader>${hoisted.map(({ name }) => name).join("|")})\\b`, "gu");
+  const reads = regex.as(`\\b(?<reader>${hoisted.map(({ name }) => name).join("|")})\\b`, "gu");
 
   return hoisted.flatMap(({ end, name, rhs, start }): Edit[] => {
     const rhsRules = rules.filter(({ open }) => rhs <= open && open < end);
@@ -482,13 +479,21 @@ const ruleEdits = (
     const edits: Edit[] = [];
     const used = names.filter((hoist) => wordPattern(hoist, "u").test(own));
     let head = used.map((hoist) => `\n    const ${hoist} = ${hoist}In(${p});`).join("");
-    const keyFields = matchesOf(own, KEY_FIELDS);
+    /**
+     * A read of the scalar key's fields.
+     */
+    const keyFieldReads = regex(
+      "\\b(?:session|sitting|answeredKey)\\.(?<field>child|stage|item)\\b",
+      "gu",
+    );
+    const keyFields = matchesOf(own, keyFieldReads);
     if (keyFields.length > 0) {
       head += `\n    const sittings = ${p}.relation("sittings", sittingHeading);\n    const { child: sittingChild, stage: sittingStage } = v(sittings, "subjectSitting");`;
       for (const field of keyFields) {
         edits.push([a + field.index, a + endOf(field), sittingsField(groupOf(field, "field"), p)]);
       }
-      const ret = new RegExp(`return ${p}\\s*\\n\\s*\\.match\\(`, "u").exec(own);
+      const returned: RegExp = regex.as(`return ${p}\\s*\\n\\s*\\.match\\(`, "u");
+      const ret = returned.exec(own);
       must(ret !== null, `${name}: a root's return in ${own.slice(0, 300)}`);
 
       const at = a + endOf(ret) - ".match(".length;
@@ -531,7 +536,7 @@ const mustReadSittings = (t: string, names: readonly string[], name: string): vo
   for (const hoist of names) {
     for (const read of matchesOf(tm, wordPattern(hoist, "gu"))) {
       const end = endOf(read);
-      if (t.slice(end, end + 2) !== "In" && !/^\s*:/u.test(tm.slice(end))) {
+      if (t.slice(end, end + 2) !== "In" && !regex("^\\s*:", "u").test(tm.slice(end))) {
         must(
           innermost(rules, read.index) !== undefined ||
             t.slice(Math.max(0, read.index - 10), read.index).endsWith("const "),
@@ -541,7 +546,7 @@ const mustReadSittings = (t: string, names: readonly string[], name: string): vo
     }
   }
   must(
-    !/[^.\w]param\("(?:child|stage)"|r\.param\("(?:child|stage)"/u.test(t),
+    !regex('[^.\\w]param\\("(?:child|stage)"|r\\.param\\("(?:child|stage)"', "u").test(t),
     `${name}: no scalar key`,
   );
 };
@@ -556,25 +561,20 @@ const unreadSessions = (source: string): string => {
   let t = source;
   for (const reader of matchesOf(
     t,
-    /const \w+ = \((?<session>session): GradedSession\b/dgu,
+    regex("const \\w+ = \\((?<session>session): GradedSession\\b", "dgu"),
   ).toReversed()) {
     const group = reader.indices?.groups?.["session"];
     must(group !== undefined, "the reader's session parameter");
 
     const [from, to] = group;
     const bodyEnd = statementEnd(t, indexOf(t, "= ", reader.index) + 2);
-    if (!/\bsession\b/u.test(masked(t).slice(endOf(reader), bodyEnd))) {
+    if (!regex("\\bsession\\b", "u").test(masked(t).slice(endOf(reader), bodyEnd))) {
       t = `${t.slice(0, from)}_session${t.slice(to)}`;
     }
   }
 
   return t;
 };
-
-/**
- * A reader that step 5 found reading no `session`: its head, up to its body.
- */
-const UNREAD_READER = /^ {2}const (?<reader>\w+) = \(_session: GradedSession\) =>\s*/gmu;
 
 /**
  * Step 7: each reader that reads no `session` is one query value, built once per builder: its
@@ -591,16 +591,23 @@ const UNREAD_READER = /^ {2}const (?<reader>\w+) = \(_session: GradedSession\) =
  * @returns The text with each such reader a value.
  */
 const readerValues = (source: string, name: string): string => {
-  const readers = matchesOf(source, UNREAD_READER);
+  /**
+   * A reader that step 5 found reading no `session`: its head, up to its body.
+   */
+  const unreadReader = regex(
+    "^ {2}const (?<reader>\\w+) = \\(_session: GradedSession\\) =>\\s*",
+    "gmu",
+  );
+  const readers = matchesOf(source, unreadReader);
   let t = source;
   for (const head of readers.toReversed()) {
     t = `${t.slice(0, head.index)}  const ${groupOf(head, "reader")} = ${t.slice(endOf(head))}`;
   }
   for (const head of readers) {
     const reader = groupOf(head, "reader");
-    t = t.replaceAll(new RegExp(`\\b${reader}\\((?:gradedSitting|_?session)\\)`, "gu"), reader);
+    t = t.replaceAll(regex.as(`\\b${reader}\\((?:gradedSitting|_?session)\\)`, "gu"), reader);
     must(
-      !new RegExp(`\\b${reader}\\(`, "u").test(masked(t)),
+      !regex.as(`\\b${reader}\\(`, "u").test(masked(t)),
       `${name}: ${reader} is called nowhere, every read its value`,
     );
   }
@@ -621,7 +628,7 @@ const SESSION_ALIAS = "  type GradedSession = typeof gradedSitting;\n";
  * @returns The text without an unread alias.
  */
 const unreadAlias = (t: string): string =>
-  t.includes(SESSION_ALIAS) && matchesOf(masked(t), /\bGradedSession\b/gu).length === 1
+  t.includes(SESSION_ALIAS) && matchesOf(masked(t), regex("\\bGradedSession\\b", "gu")).length === 1
     ? replaceFirst(t, SESSION_ALIAS, "")
     : t;
 
@@ -675,7 +682,7 @@ const SCALARS_IMPORT = 'import { QtiInteger } from "#ledger/scalars.ts";\n';
  * @returns The stage's text.
  */
 export const sittingsStage = (src: string, fragment: Fragments): string => {
-  const starts = matchesOf(src, /^export const (?<builder>\w+) = /gmu);
+  const starts = matchesOf(src, regex("^export const (?<builder>\\w+) = ", "gmu"));
   const seen = new Set<string>();
   const parts: string[] = [];
   let last = 0;
