@@ -541,6 +541,23 @@ define(["qtiCustomInteractionContext"], (context) => {
     typeof value === "object" && value !== null && !Array.isArray(value);
 
   /**
+   * Whether a text is one or more of the digits 0 to 9 and nothing else.
+   *
+   * @param text The text.
+   * @returns Whether it is digits alone.
+   */
+  const isDigits = (text        )          =>
+    text !== "" && text.split("").every((character) => character >= "0" && character <= "9");
+
+  /**
+   * Whether a text writes a number from 1 with no leading zero: digits, the first of them no 0.
+   *
+   * @param text The text.
+   * @returns Whether it writes such a number.
+   */
+  const isCounting = (text        )          => isDigits(text) && !text.startsWith("0");
+
+  /**
    * The `data-*` attributes the QTI 3.0.1 ASI schema declares on a portable custom interaction
    * (`data-catalog-idref`, `data-qti-suppress-tts`, of `BasePromptInteractionDType`), by the name
    * HTML's `dataset` gives each: the delivery system's, never this module's, so passed over.
@@ -637,7 +654,7 @@ define(["qtiCustomInteractionContext"], (context) => {
             : [];
         }
 
-        return /^[1-9]\d?$/u.test(written) && Number(written) <= most
+        return isCounting(written) && Number(written) <= most
           ? [[kind, Number(written)]         ]
           : refuse(
               `${attributeOf(name)} is "${written}", not a whole number from 1 to ${String(most)} without a sign or a leading zero.`,

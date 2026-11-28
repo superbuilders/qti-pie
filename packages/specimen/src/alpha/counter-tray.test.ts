@@ -131,6 +131,7 @@
  */
 import { availableParallelism } from "node:os";
 import { assert, layer } from "@effect/vitest";
+import { regex } from "arkregex";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { noCoverage, requiredInSpace } from "@bjornpagen/testing/features";
 import { element } from "@bjornpagen/testing/gen";
@@ -243,7 +244,7 @@ const responseOf = (count: number): Bound => (count === 0 ? empty : integer(coun
 /**
  * The text a numeral or a number word stands in, any of them.
  */
-const countWords = new RegExp(`[0-9]|\\b(?:${numberWords.join("|")})\\b`, "iu");
+const countWords = regex.as(`[0-9]|\\b(?:${numberWords.join("|")})\\b`, "iu");
 
 /**
  * A slip planted in the module's file: the text it changes, as a pattern matching exactly once,
@@ -261,39 +262,42 @@ interface Kill {
  */
 const kills: readonly Kill[] = [
   {
-    at: /\{ base: \{ integer: placed \} \}/gu,
+    at: regex("\\{ base: \\{ integer: placed \\} \\}", "gu"),
     why: "the count read from the tray",
     write: "{ base: { integer: supply - placed } }",
   },
   {
-    at: /const draw = \(\)\s*=> \{/gu,
+    at: regex("const draw = \\(\\)\\s*=> \\{", "gu"),
     why: "a running count drawn on the board",
     write:
       'const draw = () => { board.querySelector("text")?.remove(); const shown = svg("text", { x: 8, y: 24 }); shown.textContent = String(placed); board.append(shown);',
   },
   {
-    at: /const draw = \(\)\s*=> \{/gu,
+    at: regex("const draw = \\(\\)\\s*=> \\{", "gu"),
     why: "the mat drawn differently once it holds three counters",
     write: 'const draw = () => { matZone.setAttribute("stroke", placed >= 3 ? "#16a34a" : "#333");',
   },
   {
-    at: /const tapCounter = \(tapped\s*\)\s*=> \{/gu,
+    at: regex("const tapCounter = \\(tapped\\s*\\)\\s*=> \\{", "gu"),
     why: "one tap moving a counter",
     write: "const tapCounter = (tapped) => { move(tapped.zone); return;",
   },
   {
-    at: /const over = zoneOfRelease\(at\);/gu,
+    at: regex.as("const over = zoneOfRelease\\(at\\);", "gu"),
     why: "a drag let go anywhere moving its counter",
     write:
       'const over = pressed.kind === "counter" && pressed.place.zone === "mat" ? "tray" : "mat";',
   },
   {
-    at: /cells\.slice\(0, count\)/gu,
+    at: regex("cells\\.slice\\(0, count\\)", "gu"),
     why: "the ten frame filled from its last cell",
     write: "cells.slice(tenFrameCells - count)",
   },
   {
-    at: /at\.x > box\.left - reach &&\s*at\.x < box\.left \+ box\.width \+ reach &&/gu,
+    at: regex.as(
+      "at\\.x > box\\.left - reach &&\\s*at\\.x < box\\.left \\+ box\\.width \\+ reach &&",
+      "gu",
+    ),
     why: "a drop read from the release point's height alone",
     write: "",
   },
@@ -308,39 +312,48 @@ const kills: readonly Kill[] = [
     write: "const tapTravel = 0;",
   },
   {
-    at: /Math\.hypot\(event\.clientX - under\.start\.x, event\.clientY - under\.start\.y\) >=\s*handlers\.dragDistance/gu,
+    at: regex.as(
+      "Math\\.hypot\\(event\\.clientX - under\\.start\\.x, event\\.clientY - under\\.start\\.y\\) >=\\s*handlers\\.dragDistance",
+      "gu",
+    ),
     why: "a background's tap that tolerates less drift than a counter's",
     write:
       'Math.hypot(event.clientX - under.start.x, event.clientY - under.start.y) >= (under.pressed.kind === "zone" ? 15 : handlers.dragDistance)',
   },
   {
-    at: /Math\.hypot\(event\.clientX - under\.start\.x, event\.clientY - under\.start\.y\) >=\s*handlers\.dragDistance/gu,
+    at: regex.as(
+      "Math\\.hypot\\(event\\.clientX - under\\.start\\.x, event\\.clientY - under\\.start\\.y\\) >=\\s*handlers\\.dragDistance",
+      "gu",
+    ),
     why: "a tap's drift measured on the board, shrinking with its scale",
     write:
       "Math.hypot(event.clientX - under.start.x, event.clientY - under.start.y) >= handlers.dragDistance * (board.getBoundingClientRect().width / board.viewBox.baseVal.width)",
   },
   {
-    at: /const dragged = travelled\(event, under\);/gu,
+    at: regex.as("const dragged = travelled\\(event, under\\);", "gu"),
     why: "a release far from its press with no move between read as a tap",
     write: "const dragged = under.dragging;",
   },
   {
-    at: /if \(event\.button !== 0\) \{/gu,
+    at: regex.as("if \\(event\\.button !== 0\\) \\{", "gu"),
     why: "a press ignored while another finger rests on the screen",
     write: "if (event.button !== 0 || !event.isPrimary) {",
   },
   {
-    at: /board\.addEventListener\("lostpointercapture", endUnseen, \{ signal \}\);[\s\S]*?"contextmenu",[\s\S]*?\{ signal \},\s*\);/gu,
+    at: regex.as(
+      'board\\.addEventListener\\("lostpointercapture", endUnseen, \\{ signal \\}\\);[\\s\\S]*?"contextmenu",[\\s\\S]*?\\{ signal \\},\\s*\\);',
+      "gu",
+    ),
     why: "a press left standing when its pointer loses the board's capture",
     write: "",
   },
   {
-    at: /handlers\.onTap\(under\.pressed\);/gu,
+    at: regex.as("handlers\\.onTap\\(under\\.pressed\\);", "gu"),
     why: "a second finger's tap on a counter dropped",
     write: "if (event.isPrimary) handlers.onTap(under.pressed);",
   },
   {
-    at: /isChosen \? "inherit" : "hidden"/gu,
+    at: regex('isChosen \\? "inherit" : "hidden"', "gu"),
     why: "the chosen ring left behind when its counter is dragged",
     write: 'isChosen ? "visible" : "hidden"',
   },
@@ -380,12 +393,15 @@ const kills: readonly Kill[] = [
     write: "if (bound.unreadable) {",
   },
   {
-    at: /pressing\.end\(\);\s*listening\.abort\(\);/gu,
+    at: regex.as("pressing\\.end\\(\\);\\s*listening\\.abort\\(\\);", "gu"),
     why: "a completion that leaves the tray listening",
     write: "pressing.end();",
   },
   {
-    at: /oncompleted: \(\) => \{\s*pressing\.end\(\);\s*listening\.abort\(\);\s*setDown\(\);/gu,
+    at: regex.as(
+      "oncompleted: \\(\\) => \\{\\s*pressing\\.end\\(\\);\\s*listening\\.abort\\(\\);\\s*setDown\\(\\);",
+      "gu",
+    ),
     why: "a completion that leaves the drag under way",
     write: "oncompleted: () => { listening.abort();",
   },
@@ -550,7 +566,7 @@ const firstCells = (look: Look, where: string): void => {
  * @returns The side.
  */
 const sideOf = (played: Played): number =>
-  Number(/width="(?<side>\d+)"/u.exec(played.hosted.markup)?.groups?.["side"] ?? "0");
+  Number(regex('width="(?<side>\\d+)"', "u").exec(played.hosted.markup)?.groups.side ?? "0");
 
 /**
  * A played item with its counter's picture at a side of its own.
@@ -1993,10 +2009,13 @@ layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (i
       Effect.gen(function* faceRule() {
         const trays = yield* TraysService;
         const openMat = yield* playing(trays, "open-mat", trays.module);
-        const face = /<img [^>]*>/u.exec(openMat.hosted.markup)?.[0] ?? "";
-        const src = /src="(?<src>[^"]*)"/u.exec(face)?.groups?.["src"] ?? "";
+        const face = regex("<img [^>]*>", "u").exec(openMat.hosted.markup)?.[0] ?? "";
+        const src = regex('src="(?<src>[^"]*)"', "u").exec(face)?.groups.src ?? "";
         const sized = (side: string): string =>
-          face.replace(/width="\d+" height="\d+"/u, `width="${side}" height="${side}"`);
+          face.replace(
+            regex('width="\\d+" height="\\d+"', "u"),
+            `width="${side}" height="${side}"`,
+          );
 
         assert.isNotEmpty(src, "the fixture's markup is the counter's picture");
 
@@ -2038,10 +2057,13 @@ layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (i
             { markup: `${face}${face}`, names: ["not exactly one img"] },
             { markup: "<p>A counter.</p>", names: ["not exactly one img"] },
             { markup: `${face} A counter.`, names: ["not exactly one img"] },
-            { markup: face.replace(/ alt="[^"]*"/u, ""), names: ["no alt"] },
-            { markup: face.replace(/ src="[^"]*"/u, ' src=""'), names: ["an empty src"] },
+            { markup: face.replace(regex(' alt="[^"]*"', "u"), ""), names: ["no alt"] },
             {
-              markup: face.replace(/ data-qti-suppress-tts="[^"]*"/u, ""),
+              markup: face.replace(regex(' src="[^"]*"', "u"), ' src=""'),
+              names: ["an empty src"],
+            },
+            {
+              markup: face.replace(regex(' data-qti-suppress-tts="[^"]*"', "u"), ""),
               names: ["no data-qti-suppress-tts"],
             },
             {
@@ -2052,7 +2074,10 @@ layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (i
               names: ['data-qti-suppress-tts is "all"'],
             },
             {
-              markup: face.replace(/width="\d+" height="\d+"/u, 'width="40" height="48"'),
+              markup: face.replace(
+                regex('width="\\d+" height="\\d+"', "u"),
+                'width="40" height="48"',
+              ),
               names: ["40 by 48"],
             },
             { markup: sized("43"), names: ["43 by 43"] },

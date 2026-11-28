@@ -42,6 +42,7 @@ import { XML_NAMESPACE } from "@qti-pie/crust/tree.ts";
  * behind it). The value domains' lexical spaces beyond their enumerations are
  * `lexical.oracle.test.ts`'s, against `xmllint`.
  */
+import { regex } from "arkregex";
 import { Option } from "effect";
 import { readingRefusals, readingUses } from "#pantry/grammar/attributes.ts";
 import type { Use, ValueDomain } from "#pantry/grammar/attributes.ts";
@@ -1869,7 +1870,7 @@ const typeRule = (
   theirs: ReadonlySet<string>,
   row: AttributeDeclaration,
 ): Rule => {
-  const pattern = new RegExp(domain.pattern, patternFlags);
+  const pattern = regex.as(domain.pattern, patternFlags);
   const refused = [...theirs].filter((value) => !pattern.test(value));
   const reading = readingDepartures.get(`attribute:type ${row.kind} ${row.name}`);
   const read = refused.length === 0 || reading === undefined ? "" : `; reading \`${reading}\``;
@@ -2101,7 +2102,8 @@ const readingRules = (index: Index): readonly Rule[] => {
 
   return [...readings].map(([reading, entry]): Rule => {
     const fifteen = reading === "variable-identifier-ref-idref";
-    const resolved = fifteen && variableRef !== undefined && /idref/iu.test(variableRef.domain);
+    const resolved =
+      fifteen && variableRef !== undefined && regex("idref", "iu").test(variableRef.domain);
 
     return {
       detail: fifteen ? `domain ${variableRef?.domain ?? "none"}` : "",

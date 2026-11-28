@@ -21,6 +21,7 @@
  * class) beside the positions the database's own tree (`Node`) gives its elements, a cell's table
  * read by a walk up `Node`'s parents written here.
  */
+import { regex } from "arkregex";
 import path from "node:path";
 import { answered, login, query, Sha256, v, workload } from "@bjornpagen/grizzle";
 import { compileServed } from "@bjornpagen/grizzle/compile";
@@ -379,7 +380,7 @@ const digestOf = (text: string): string => Sha256.ofBytes(new TextEncoder().enco
  * @param text - The text.
  * @returns It, collapsed.
  */
-const collapsed = (text: string): string => text.replaceAll(/[\t\n\r ]+/gu, " ").trim();
+const collapsed = (text: string): string => text.replaceAll(regex("[\t\n\r ]+", "gu"), " ").trim();
 
 /**
  * Read every view of the imported package through the views' reader, and hold each to what the

@@ -2,6 +2,7 @@
  * The frame page's digest, the one rule (`frameScriptOf` and `frameDigestOf` in
  * `#plate/ui/portable-custom/frame-boot.ts`), which `framePage` and a host's own page both follow.
  */
+import { regex } from "arkregex";
 import { createHash } from "node:crypto";
 import { Effect } from "effect";
 import { Digest } from "effect/crypto";
@@ -22,6 +23,6 @@ describe("the frame page's digest", () => {
 
     assert.strictEqual(page.digest, createHash("sha256").update(unsigned).digest("hex"));
     assert.strictEqual(frameDigestOf(sha256), Hex.encode(sha256));
-    assert.match(page.digest, /^[0-9a-f]{64}$/u);
+    assert.match(page.digest, regex("^[0-9a-f]{64}$", "u"));
   });
 });

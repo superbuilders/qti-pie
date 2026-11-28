@@ -31,6 +31,7 @@
  * @see https://www.imsglobal.org/spec/qti/v3p0/impl
  * @see https://html.spec.whatwg.org/multipage/dom.html#dom-dataset
  */
+import { regex } from "arkregex";
 import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -143,7 +144,7 @@ export interface MarkItem {
 const datasetName = (name: string): string =>
   name
     .slice("data-".length)
-    .replaceAll(/-(?<letter>[a-z])/gu, (_match, letter: string) => letter.toUpperCase());
+    .replaceAll(regex("-(?<letter>[a-z])", "gu"), (_match, letter: string) => letter.toUpperCase());
 
 /**
  * The DOM's `DOMParser`, as linkedom's window gives it, typed as the DOM's own.
@@ -184,7 +185,7 @@ export const markItem = Effect.fn("markItem")(function* markItem(id: string) {
 
   const pictures = new Map<string, string>();
 
-  for (const source of [...xml.matchAll(/\bsrc="(?<source>[^"]+)"/gu)].map(
+  for (const source of [...xml.matchAll(regex('\\bsrc="(?<source>[^"]+)"', "gu"))].map(
     (found) => found.groups?.["source"] ?? "",
   )) {
     const file = path.join(path.dirname(itemPath), source);
@@ -780,7 +781,11 @@ const readDrawn = async (): Promise<
       const drawn = ring.getBoundingClientRect();
       const units = ring instanceof SVGSVGElement ? ring.viewBox.baseVal.width : 0;
       const painted = getComputedStyle(circle);
-      const width = Number(painted.strokeWidth.replace(/px$/u, ""));
+      const width = Number(
+        painted.strokeWidth.endsWith("px")
+          ? painted.strokeWidth.slice(0, -"px".length)
+          : painted.strokeWidth,
+      );
 
       return {
         elements: [...ring.querySelectorAll("*")].map((each) => each.localName),

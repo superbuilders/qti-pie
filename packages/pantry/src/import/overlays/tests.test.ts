@@ -12,6 +12,7 @@
  * - **Hrefs** (reading `href-resolution`): an item ref's href is compared by its entry path where it
  *   resolves.
  */
+import { regex } from "arkregex";
 import { assert, describe, it } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
@@ -283,6 +284,16 @@ const piecesAlphabet = [" ", "\t", "\n", "a", "b"] as const;
  */
 const piecesTexts = array(element(piecesAlphabet), { max: 5, min: 0 });
 
+/**
+ * A text of XML's whitespace alone, space, tab, line feed and carriage return, or none.
+ */
+const whitespaceOnly = regex("^[\t\n\r ]*$", "u");
+
+/**
+ * A text that begins and ends with a character that is no whitespace.
+ */
+const nonSpaceEnds = regex("^\\S(?:.*\\S)?$", "su");
+
 describe("import/overlays/tests.ts, pieces", () => {
   it.effect(
     "splits a lexical form into whitespace, its collapsed value and whitespace",
@@ -314,10 +325,10 @@ describe("import/overlays/tests.ts, pieces", () => {
               }
 
               assert.strictEqual(`${lead}${value}${trail}`, lexical);
-              assert.match(lead, /^[\t\n\r ]*$/u);
-              assert.match(trail, /^[\t\n\r ]*$/u);
-              assert.isTrue(value === "" || /^\S(?:.*\S)?$/su.test(value), JSON.stringify(value));
-              assert.strictEqual(value === "", /^[\t\n\r ]*$/u.test(lexical));
+              assert.match(lead, whitespaceOnly);
+              assert.match(trail, whitespaceOnly);
+              assert.isTrue(value === "" || nonSpaceEnds.test(value), JSON.stringify(value));
+              assert.strictEqual(value === "", whitespaceOnly.test(lexical));
             }),
         ),
       ),
@@ -407,7 +418,7 @@ const identifiersByWalk = (doc: XdmDocument<Composed>): ReadonlyMap<bigint, stri
     const form = node.attributes.find(
       (attribute) => attribute.name._tag === "closed" && attribute.name.handle === "identifier",
     );
-    const collapsed = form?.lexical.replaceAll(/^[\t\n\r ]+|[\t\n\r ]+$/gu, "");
+    const collapsed = form?.lexical.replaceAll(regex("^[\t\n\r ]+|[\t\n\r ]+$", "gu"), "");
     if (
       collapsed !== undefined &&
       identifiedKinds.has(node.kind) &&

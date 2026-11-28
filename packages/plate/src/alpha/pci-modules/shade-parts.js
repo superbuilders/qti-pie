@@ -295,9 +295,21 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
   const perRowOf = (parts        )         => (parts <= 4 ? parts : parts / 2);
 
   /**
-   * A count as a property writes it: a whole number from 1, no leading zero.
+   * Whether a text is one or more of the digits 0 to 9 and nothing else.
+   *
+   * @param text The text.
+   * @returns Whether it is digits alone.
    */
-  const counting = /^[1-9][0-9]*$/u;
+  const isDigits = (text        )          =>
+    text !== "" && text.split("").every((character) => character >= "0" && character <= "9");
+
+  /**
+   * Whether a text writes a count as a property writes it: a whole number from 1, no leading zero.
+   *
+   * @param text The text.
+   * @returns Whether it writes such a number.
+   */
+  const isCounting = (text        )          => isDigits(text) && !text.startsWith("0");
 
   /**
    * The namespace the drawing is made in.
@@ -328,7 +340,9 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
    * @returns The attribute's name.
    */
   const attributeOf = (name        )         =>
-    `data-${name.replaceAll(/[A-Z]/gu, (letter) => `-${letter.toLowerCase()}`)}`;
+    `data-${Array.from(name, (character) =>
+      character >= "A" && character <= "Z" ? `-${character.toLowerCase()}` : character,
+    ).join("")}`;
 
   /**
    * List attributes as a sentence writes them: `a`, `a and b`, `a, b and c`.
@@ -378,7 +392,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
   const countOf = (properties                                  , name        )         => {
     const written = properties[name];
 
-    return written !== undefined && counting.test(written)
+    return written !== undefined && isCounting(written)
       ? Number(written)
       : refuse(
           `its property ${attributeOf(name)} is ${written === undefined ? "absent" : `"${written}"`}; write it as a whole number from 1 with no leading zero.`,
@@ -578,7 +592,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
     const width = image.getAttribute("width") ?? "";
     const height = image.getAttribute("height") ?? "";
 
-    return alt.trim() !== "" && src.trim() !== "" && counting.test(width) && counting.test(height)
+    return alt.trim() !== "" && src.trim() !== "" && isCounting(width) && isCounting(height)
       ? {
           alt: alt.trim(),
           height: Number(height),
