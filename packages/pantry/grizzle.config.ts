@@ -11,12 +11,6 @@ import { Qti } from "#pantry/qti/schema.ts";
  */
 export default g.defineConfig({
   connection: migrationConnectionNow,
-  /**
-   * The contracts an application of this config parses values of at a boundary: none, since its
-   * one login's application, the author's import, parses a package into rows, never into a
-   * contract's values.
-   */
-  contracts: [],
   logins: [AuthorApp],
   migrations: "migrations",
   /**
