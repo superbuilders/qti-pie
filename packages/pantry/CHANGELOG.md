@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased: a media store computes the digest it holds bytes under
+
+- `MediaStore.put` (`package/media.ts`) takes the bytes alone and returns their SHA-256, which it computes itself
+  (`digestOf`, the one function the importer's `Media` row is read from too): `put(bytes): Effect<Sha256,
+  MediaUnstored>`. The `put(digest, bytes)` form is removed, so a store can no longer be handed bytes under a digest
+  that is not theirs. A host's store implements the new form.
+- `package/media-laws.ts`: `mediaStoreBreaches(bytes)`, the laws every store holds (put returns the bytes' SHA-256 as
+  Web Crypto computes it, get gives them back, a second put returns the same digest), for a host to run over its own
+  store as pantry runs them over its folder and memory stores.
+
 ## Unreleased: one program per command
 
 - `import`, `export` and `roundtrip` are programs of their own, each loading its engine statically:
