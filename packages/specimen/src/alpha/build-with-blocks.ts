@@ -838,6 +838,14 @@ export interface BlocksFrame {
    */
   readonly text: Effect.Effect<string, BlocksFailure>;
   /**
+   * Every uncaught error the page and its frame threw, its name and message as Chrome reports
+   * them: a refusal's own message, which the frame's `failed` withholds as "Script error.". It is
+   * read once the frame has answered one plain evaluation, which Chrome answers on the frame's own
+   * session only after every error that frame reported before it, so it is ordered after every
+   * throw, never timed.
+   */
+  readonly thrown: Effect.Effect<readonly string[], BlocksFailure>;
+  /**
    * Give the drawing's computed `touch-action`, its `svg`'s, which the browser reads for a touch
    * that starts anywhere on it: `none` where the PCI takes every touch as the child's.
    */
@@ -1052,6 +1060,12 @@ const openOn = (
     });
 
     yield* attempt("listened in every document of the page", () => page.addInitScript(listening));
+
+    const thrown: string[] = [];
+
+    page.on("pageerror", (error) => {
+      thrown.push(`${error.name}: ${error.message}`);
+    });
 
     const setup = JSON.stringify({
       bound,
@@ -1300,6 +1314,11 @@ const openOn = (
       text: attempt("read the PCI's text", () =>
         frame.locator("[data-pci-dom]").evaluate((dom) => dom.textContent),
       ),
+      thrown: attempt("read what the page threw", async () => {
+        await frame.evaluate(() => null);
+
+        return [...thrown];
+      }),
       touchAction: attempt("read the drawing's touch action", () =>
         frame
           .locator("[data-pci-dom] svg")
