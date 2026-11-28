@@ -26,7 +26,6 @@
     "@qti-pie/pantry": "workspace:*",
     "@qti-pie/plate": "workspace:*",
     "@qti-pie/specimen": "workspace:*",
-    "@stylistic/eslint-plugin": "catalog:",
     "@types/node": "catalog:",
     "arkregex": "catalog:",
     "effect": "catalog:",
@@ -35,7 +34,6 @@
     "oxlint": "catalog:",
     "tsrs": "catalog:",
     "typescript": "catalog:",
-    "ultracite": "catalog:",
     "vitest": "catalog:"
   }
 }

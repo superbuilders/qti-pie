@@ -1,47 +1,4 @@
-/**
- * The parts of a parsed syntax node the rule reads.
- */
-interface SyntaxNode {
-  type: string;
-  name?: string;
-  range: [number, number];
-}
-
-/**
- * A parsed `new` expression: what it constructs.
- */
-interface NewExpressionNode {
-  callee: SyntaxNode;
-  range: [number, number];
-}
-
-/**
- * A parsed class, declared or written as an expression: what it extends, when it extends anything.
- */
-interface ClassNode {
-  superClass: SyntaxNode | null;
-  range: [number, number];
-}
-
-/**
- * The part of Oxlint's rule context the rule reports through.
- */
-interface RuleContext {
-  report: (descriptor: {
-    data: { name: string };
-    messageId: "noBareError";
-    node: SyntaxNode;
-  }) => void;
-}
-
-/**
- * The rule's visitor: it inspects `new` expressions and classes.
- */
-interface Visitor {
-  ClassDeclaration: (node: ClassNode) => void;
-  ClassExpression: (node: ClassNode) => void;
-  NewExpression: (node: NewExpressionNode) => void;
-}
+import type { Context, Expression, Visitor } from "@bjornpagen/devtools/oxlint/rule";
 
 /**
  * The rule summary exposed by Oxlint configuration and editor tooling.
@@ -72,43 +29,44 @@ const bareErrors: ReadonlySet<string> = new Set([
 /**
  * Give the built-in error a node names by its global name, if it names one.
  *
- * @param node - The constructed or extended expression.
+ * @param node - The constructed or extended expression, none where a class extends nothing.
  * @returns The name, or undefined for anything but an identifier naming a built-in error.
  */
-const bareErrorOf = (node: SyntaxNode | null): string | undefined =>
-  node?.type === "Identifier" && node.name !== undefined && bareErrors.has(node.name)
-    ? node.name
-    : undefined;
+const bareErrorOf = (node: Expression | null): string | undefined =>
+  node?.type === "Identifier" && bareErrors.has(node.name) ? node.name : undefined;
 
 /**
  * Reports `new Error(…)`, or `new` of any other built-in error constructor, and a class that
  * extends one. A failure a caller can tell apart is a tagged error: its `_tag` is what
- * `Effect.catchTag` and a `Match` read, and a bare error carries none.
+ * `Effect.catchTag` and a `Match` read, and a bare error carries none. Its nodes are oxlint's own,
+ * typed by the toolchain's rule types, so the plugin is the preset's `Plugin`.
  */
 const noBareError = {
   /**
    * @param context Oxlint rule context for reporting diagnostics.
    * @returns Visitor that inspects `new` expressions and classes.
    */
-  create(context: RuleContext): Visitor {
+  create(context: Context): Visitor {
     /**
-     * @param node A class, declared or written as an expression.
+     * @param superClass What a class, declared or written as an expression, extends, none where it
+     *   extends nothing.
      */
-    const checkClass = (node: ClassNode): void => {
-      const name = bareErrorOf(node.superClass);
+    const checkExtended = (superClass: Expression | null): void => {
+      const name = bareErrorOf(superClass);
 
-      if (name !== undefined && node.superClass !== null) {
-        context.report({ data: { name }, messageId: "noBareError", node: node.superClass });
+      if (name !== undefined && superClass !== null) {
+        context.report({ data: { name }, messageId: "noBareError", node: superClass });
       }
     };
 
     return {
-      ClassDeclaration: checkClass,
-      ClassExpression: checkClass,
-      /**
-       * @param node Parsed `new` expression candidate.
-       */
-      NewExpression(node: NewExpressionNode): void {
+      ClassDeclaration: (node) => {
+        checkExtended(node.superClass);
+      },
+      ClassExpression: (node) => {
+        checkExtended(node.superClass);
+      },
+      NewExpression: (node) => {
         const name = bareErrorOf(node.callee);
 
         if (name !== undefined) {
