@@ -19,4 +19,4 @@
  * plate's source with its types stripped as Node strips them, its own digest written as the empty
  * string.
  */
-export const frameDigest = "8661becb58c6467b7af35b7e7e502748317730720f74f3778f48b0ebaa29fe40";
+export const frameDigest = "eaf92923e0b2d079dd6876c321b7a4147ca6bb791a46447a17f8326a0934988e";

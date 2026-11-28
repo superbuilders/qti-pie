@@ -199,6 +199,12 @@ type Outcome =
   | { readonly kind: "failed"; readonly failure: RouteFailure };
 
 /**
+ * How the loader runs a module's factory: the function, and what it returned alone in a list, or
+ * an empty list where it threw and its throw was reported.
+ */
+type Runner = (call: () => unknown) => readonly unknown[];
+
+/**
  * What resolving a module id came to: its exported value; the first dependency no route defines,
  * with the module that asked for it, none for the module asked for first; or a factory that threw,
  * whose error the frame has reported.
@@ -823,18 +829,30 @@ export const bootFrame = (own: string): void => {
   };
 
   /**
+   * Run a function as any call runs it: what it returns, alone in the list, its throw going to
+   * the caller.
+   *
+   * @param call The function.
+   * @returns What it returned, alone in the list.
+   */
+  const runDirect = (call: () => unknown): readonly unknown[] => [call()];
+
+  /**
    * Run a module and every dependency it names, once, and give its exported value.
    * `qtiCustomInteractionContext` and `require` are the loader's own; `exports` and `module` are
    * fresh per module, and a factory that returns nothing exports its `exports`. A dependency cycle
-   * resolves to `undefined`, as AMD has it. A factory runs as `runReporting` runs it, so one that
-   * throws has its error reported as an uncaught one, which the frame's `error` listener names as
-   * the browser gives it, its message, file and line, as it names a module script's own throw.
+   * resolves to `undefined`, as AMD has it. Each factory, the module's and its dependencies', runs
+   * as `run` runs it.
    *
    * @param id The module id.
    * @param chain The ids being resolved above this one, outermost first.
+   * @param run How a factory runs: `runReporting` where the boot itself resolves the PCI's modules,
+   *   so a throw is reported as uncaught and named by the frame's `error` listener; `runDirect`
+   *   where the PCI's own `require` resolves one, so a throw reaches the PCI's code that called it,
+   *   which may catch it, as it would with any AMD loader.
    * @returns The module's value, the first dependency no route defined, or a factory's throw.
    */
-  const resolveModule = (id: string, chain: readonly string[]): Resolution => {
+  const resolveModule = (id: string, chain: readonly string[], run: Runner): Resolution => {
     if (builtins.has(id)) {
       return { kind: "resolved", value: builtins.get(id) };
     }
@@ -863,7 +881,7 @@ export const bootFrame = (own: string): void => {
       } else if (dependency === "module") {
         values.push(moduleRecord);
       } else {
-        const resolved = resolveModule(dependency, next);
+        const resolved = resolveModule(dependency, next, run);
 
         if (resolved.kind !== "resolved") {
           return resolved;
@@ -874,7 +892,7 @@ export const bootFrame = (own: string): void => {
     }
 
     const { factory } = definition;
-    const ran = isCallable(factory) ? runReporting(() => factory(...values)) : [factory];
+    const ran = isCallable(factory) ? run(() => factory(...values)) : [factory];
 
     if (ran.length === 0) {
       return { kind: "threw" };
@@ -899,7 +917,7 @@ export const bootFrame = (own: string): void => {
    */
   const requireModule = (...[ids, onResolved]: RequireArguments): unknown => {
     const valueOf = (id: string): unknown => {
-      const resolved = resolveModule(id, []);
+      const resolved = resolveModule(id, [], runDirect);
 
       return resolved.kind === "resolved" ? resolved.value : undefined;
     };
@@ -1230,7 +1248,7 @@ export const bootFrame = (own: string): void => {
         ? routes.map((route) => route.id).filter((id) => definitions.has(id))
         : [entry];
     const unresolved = ids
-      .map((id) => resolveModule(id, []))
+      .map((id) => resolveModule(id, [], runReporting))
       .find((resolution) => resolution.kind !== "resolved");
 
     if (unresolved?.kind === "missing") {
