@@ -334,7 +334,7 @@ const SESSION_EMPTIES = [
  * Every empty argument of the start run: the session's evaluations and people's values, which a
  * start has none of, and the walk's inputs, a start running no program.
  */
-const START_EMPTIES = [...SESSION_EMPTIES, ...walkEmpties()];
+const START_EMPTIES = Object.freeze([...SESSION_EMPTIES, ...walkEmpties()]);
 
 /**
  * The value headings the start run is given, each with the base types that cross as it.
@@ -623,7 +623,7 @@ const takeTables = (): string =>
 /**
  * The arguments the take's run binds, in the order it binds them.
  */
-const RUN_ARGUMENTS = [
+const RUN_ARGUMENTS = Object.freeze([
   ...WALK_INPUTS.map(({ argument }) => argument),
   "declarations",
   "declaration_attributes",
@@ -647,7 +647,7 @@ const RUN_ARGUMENTS = [
   "field_directed_pairs",
   "field_points",
   "field_files",
-];
+]);
 
 /**
  * The names, of which there must be one at least.

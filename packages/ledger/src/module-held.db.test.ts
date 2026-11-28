@@ -670,7 +670,7 @@ const manifestXml = (name: string, c: Case) =>
 const host = {
   mediaUrlOf: (digest: { readonly toHex: () => string }) => `media/${digest.toHex()}`,
   pciFrame: "/pci/frame.html",
-};
+} as const;
 
 /**
  * The address a file's text is served at: its SHA-256's.
