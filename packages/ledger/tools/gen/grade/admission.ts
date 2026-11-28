@@ -607,14 +607,14 @@ export const admissionStage = (stage: string, fragment: Fragments): string => {
   const begin = stage.indexOf(BEGIN);
   const src =
     begin === -1 ? stage : stage.slice(0, begin) + stage.slice(indexOf(stage, END_MARK, begin));
-  const gaStart = indexOf(src, "export const gradeArgumentsOf = ");
+  const gaStart = indexOf(src, "export const gradeArgumentsOf = ", 0);
   const ga = src.slice(gaStart, indexOf(src, END_MARK, gaStart));
-  const mv = src.slice(indexOf(src, "export const memberValuesOf = "));
+  const mv = src.slice(indexOf(src, "export const memberValuesOf = ", 0));
   const common = fragment("admission/common");
   const text = variantsOf(fragment)
     .map((variant) => variantText(variant, ga, mv, common))
     .join("");
-  const at = indexOf(src, END_MARK);
+  const at = indexOf(src, END_MARK, 0);
   const inserted = src.slice(0, at) + text + src.slice(at);
   must(count(inserted, GRIZZLE_IMPORT) === 1, "grizzle's one import");
 
