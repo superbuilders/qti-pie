@@ -17,6 +17,7 @@
  *    so it has no numbered reading. Each one that resolves is a row, keyed by its test, its
  *    reference, and its scope's placement and number.
  */
+import { regex } from "arkregex";
 import { Option } from "effect";
 import type { Addition } from "@bjornpagen/grizzle";
 import { isNcName } from "@bjornpagen/grizzle-text/regex/xml";
@@ -80,7 +81,7 @@ const setters: ReadonlySet<string> = new Set(setterKinds);
 /**
  * An instance number: all digits, and at least 1 (reading `numbered-reference`).
  */
-const instanceNumber = /^0*[1-9][0-9]*$/u;
+const instanceNumber = regex("^0*[1-9][0-9]*$", "u");
 
 /**
  * One placement of a document in a test's assembly: its pre-order place in the instance tree, the
