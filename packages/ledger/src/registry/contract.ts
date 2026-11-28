@@ -3,7 +3,7 @@
  * QTI 3.0.1 specification itself and through its own extension points, which `registryOf`
  * (`#registry/levels.ts`) installs as the `RegistryRoster` level's constants. It loads no schema. A
  * deployment composes its roster from the generic operators (`#registry/operators.ts`) and its own
- * graders, rubric uses, seed tables and bindings.
+ * graders and rubric uses.
  *
  * - **Custom operators** (`qti-custom-operator`, QTI 3.0.1 ASI §5.37: "The custom operator provides
  *   an extension mechanism for defining operations not currently supported by this specification").
@@ -23,7 +23,7 @@
  *
  * @module
  */
-import type { Array as Arr, Option } from "effect";
+import type { Array as Arr } from "effect";
 
 /**
  * The base types and cardinalities a contract names, as QTI 3.0.1 spells them (ASI §4.5.3,
@@ -152,70 +152,17 @@ export interface GraderVersion {
 }
 
 /**
- * The roles a primitive reads a seed table in, its own parameters (IMPL-OPS-PRIM), in roster order
- * (a later role appends, since codes are history): the spellings of units, the units a single
- * letter names, the spellings a mistyped unit is measured against, the words it competes with, the
- * words that glue a unit to another, English plurals, the `-ie` plurals, the words that are never
- * plural; and `phrase-distance`'s noun-typo relations (P10): the unit words, the place-value and
- * fraction words, the operation words, the stop words and the verbs.
- */
-export const tableRoles = [
-  "unit-spellings",
-  "letter-units",
-  "typo-targets",
-  "competitors",
-  "glue-words",
-  "plurals",
-  "ie-plurals",
-  "never-plural",
-  "unit-words",
-  "contrast-words",
-  "operation-words",
-  "stop-words",
-  "verbs",
-] as const;
-
-export type TableRole = (typeof tableRoles)[number];
-
-/**
- * One entry of a seed table the primitives read: its table, its key, its value where the table maps
- * keys to values (a unit's spelling to its identifier, a plural to its singular; a list's entries
- * have none), and its place in the table from 1, its order, which a primitive breaks a tie by.
- */
-export interface SeedEntry {
-  readonly table: string;
-  readonly key: string;
-  readonly value: Option.Option<string>;
-  readonly place: number;
-}
-
-/**
- * One table a class reads in a role, at its place among the role's tables, which are read as their
- * union in order.
- */
-export interface TableBinding {
-  readonly class: string;
-  readonly role: TableRole;
-  readonly place: number;
-  readonly table: string;
-}
-
-/**
  * A deployment's roster, each list in roster order (a later entry appends, since codes are
  * history): its operators; its grader versions and the `use`s a rubric operand's block may have,
- * each of QTI's extension vocabulary (XSD `UseExtensionStringDType`, ASI §10.1.6); and the seed
- * tables its primitives read, entry by entry, with which table each reads in each role. Each may be
+ * each of QTI's extension vocabulary (XSD `UseExtensionStringDType`, ASI §10.1.6). Each may be
  * empty: an empty roster is an empty domain, which no reference meets and no read returns (grizzle
- * REDFIX). The registry carries its own generic seed (`#ledger/registry/seed.ts`), which every
- * installation has (the lead's ruling of 2026-11-21, a hard cutover); a deployment's tables and
- * bindings append to it.
+ * REDFIX). The primitives' vocabulary is processing's own (`@qti-pie/processing`, its alpha
+ * vocabulary), which grades in TypeScript, so no seed table is the registry's.
  */
 export interface Roster {
   readonly operators: readonly CustomOperator[];
   readonly graders: readonly GraderVersion[];
   readonly rubricUses: readonly string[];
-  readonly tables: readonly SeedEntry[];
-  readonly bindings: readonly TableBinding[];
 }
 
 /**

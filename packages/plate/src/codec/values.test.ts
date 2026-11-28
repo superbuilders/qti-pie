@@ -1,20 +1,10 @@
 import { assert, describe, expectTypeOf, it } from "@effect/vitest";
 import { Effect, Result, Schema } from "effect";
-import {
-  PostedResponses,
-  RecordValueSchema,
-  ResponseValueSchema,
-  ValueSchema,
-} from "#plate/codec/values.ts";
-import { isRecordValue, nullOf } from "#plate/model/values.ts";
-import type {
-  ModelledBaseType,
-  RecordValue,
-  Responses,
-  ResponseValue,
-  Single,
-  Value,
-} from "#plate/model/values.ts";
+import { container, isText, nullOf, recordOf, single } from "@qti-pie/processing/value.ts";
+import type { Single, Text, Value } from "@qti-pie/processing/value.ts";
+import { PostedResponses, ValueSchema } from "#plate/codec/values.ts";
+import { singlesIn } from "#plate/model/values.ts";
+import type { Responses } from "#plate/model/values.ts";
 
 /**
  * Read a value back as a host hands it back after storing it as JSON text: written as JSON and the
@@ -24,72 +14,64 @@ const storedAsJson = (value: Schema.Json): Schema.Json =>
   Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Json))(JSON.stringify(value));
 
 /**
- * Construct a value for a test.
+ * Give a test's text as a processing `Text`.
  *
- * @param baseType The value's base type.
- * @param cardinality The value's cardinality.
- * @param values Its values.
- * @returns The value.
+ * @param written The text, not empty.
+ * @returns It.
  */
-const value = (
-  baseType: ModelledBaseType,
-  cardinality: Value["cardinality"],
-  values: readonly Single[],
-): Value => ({ baseType, cardinality, values });
+const textOf = (written: string): Text =>
+  isText(written) ? written : assert.fail("a test's text is never empty");
 
 /**
- * Construct identifier values for a test.
+ * Construct the single identifier of a name for a test.
  *
- * @param names The identifiers, in order.
- * @returns One identifier value for each name.
+ * @param name The identifier.
+ * @returns The single.
  */
-const identifiers = (...names: readonly string[]): readonly Single[] =>
-  names.map((name) => ({ baseType: "identifier", value: name }));
+const identifier = (name: string): Single => single("identifier", textOf(name));
 
 /**
- * Construct untyped input for {@link ValueSchema}, with cardinality `single`.
+ * An encoded scalar a test writes, or a decoded one {@link ValueSchema}'s guard is handed.
+ */
+type Scalar = Schema.Json | bigint | { readonly x: bigint; readonly y: bigint };
+
+/**
+ * Construct untyped input for {@link ValueSchema}: a single of a base type.
  *
- * @param baseType The input's base type, possibly not a modelled one.
- * @param values Its values, possibly not ones the base type holds.
+ * @param base The input's base type, possibly not one a delivered item declares.
+ * @param written Its encoded scalar, possibly not one the base type holds.
  * @returns The input object.
  */
-const singleInput = (baseType: string, values: readonly object[]) => ({
-  baseType,
-  cardinality: "single",
-  values,
-});
+const singleInput = (base: string, written: Scalar) => ({ base, kind: "single", value: written });
 
 /**
- * Decide whether {@link ValueSchema} decodes a single value of a base type whose encoded value is
- * as given.
+ * Decide whether {@link ValueSchema} decodes a single of a base type whose encoded scalar is as
+ * given.
  *
- * @param baseType The value's base type.
- * @param written The encoded value of its one single.
+ * @param base The value's base type.
+ * @param written The encoded scalar.
  * @returns Whether the decode succeeds.
  */
-const decodesSingle = (baseType: string, written: Schema.Json): boolean =>
-  Result.isSuccess(
-    Schema.decodeUnknownResult(ValueSchema)(singleInput(baseType, [{ baseType, value: written }])),
-  );
+const decodesSingle = (base: string, written: Scalar): boolean =>
+  Result.isSuccess(Schema.decodeUnknownResult(ValueSchema)(singleInput(base, written)));
 
 describe("ValueSchema", () => {
   it.effect("encodes and decodes through its Schema", () =>
     Effect.gen(function* valueRoundTrips() {
       const values: readonly Value[] = [
-        value("identifier", "multiple", identifiers("A", "B", "B")),
-        value("pair", "single", [{ baseType: "pair", value: ["A", "B"] }]),
-        value("float", "ordered", [
-          { baseType: "float", value: 2.5 },
-          { baseType: "float", value: Number.POSITIVE_INFINITY },
-        ]),
-        value("integer", "single", [{ baseType: "integer", value: 2n ** 53n + 1n }]),
-        value("boolean", "single", [{ baseType: "boolean", value: true }]),
-        value("string", "single", [{ baseType: "string", value: " a " }]),
-        nullOf("uri", "single"),
+        container("multiple", "identifier", [textOf("A"), textOf("B"), textOf("B")]),
+        single("pair", { first: textOf("A"), second: textOf("B") }),
+        single("directedPair", { source: textOf("B"), target: textOf("A") }),
+        container("ordered", "float", [2.5, Number.POSITIVE_INFINITY]),
+        single("integer", 2n ** 53n + 1n),
+        single("boolean", true),
+        single("string", textOf(" a ")),
+        nullOf({ base: "uri", cardinality: "single" }),
+        nullOf({ cardinality: "record" }),
       ];
       for (const original of values) {
-        const encoded = yield* Schema.encodeEffect(ValueSchema)(original);
-        const decoded = yield* Schema.decodeUnknownEffect(ValueSchema)(encoded);
+        const encoded = yield* Schema.encodeUnknownEffect(ValueSchema)(original);
+        const decoded = yield* Schema.decodeUnknownEffect(ValueSchema)(storedAsJson(encoded));
         assert.deepStrictEqual(decoded, original);
       }
     }),
@@ -97,13 +79,13 @@ describe("ValueSchema", () => {
 
   it.effect("encodes an integer as its decimal digits and decodes them to the same bigint", () =>
     Effect.gen(function* integerAsDigits() {
-      const original = value("integer", "single", [{ baseType: "integer", value: -(10n ** 30n) }]);
-      const encoded = yield* Schema.encodeEffect(ValueSchema)(original);
+      const original = single("integer", -(10n ** 30n));
+      const encoded = yield* Schema.encodeUnknownEffect(ValueSchema)(original);
 
       assert.deepStrictEqual(encoded, {
-        baseType: "integer",
-        cardinality: "single",
-        values: [{ baseType: "integer", value: "-1000000000000000000000000000000" }],
+        base: "integer",
+        kind: "single",
+        value: "-1000000000000000000000000000000",
       });
       assert.deepStrictEqual(yield* Schema.decodeUnknownEffect(ValueSchema)(encoded), original);
     }),
@@ -113,32 +95,25 @@ describe("ValueSchema", () => {
     "encodes a point as two runs of decimal digits and decodes them to the same point",
     () =>
       Effect.gen(function* pointAsDigits() {
-        const original = value("point", "single", [
-          { baseType: "point", value: [102n, -(2n ** 53n + 1n)] },
-        ]);
-        const encoded = yield* Schema.encodeEffect(ValueSchema)(original);
+        const original = single("point", { x: 102n, y: -(2n ** 53n + 1n) });
+        const encoded = yield* Schema.encodeUnknownEffect(ValueSchema)(original);
 
         assert.deepStrictEqual(encoded, {
-          baseType: "point",
-          cardinality: "single",
-          values: [{ baseType: "point", value: ["102", "-9007199254740993"] }],
+          base: "point",
+          kind: "single",
+          value: { x: "102", y: "-9007199254740993" },
         });
 
-        const handedBack = storedAsJson(encoded);
-        assert.deepStrictEqual(
-          yield* Schema.decodeUnknownEffect(ValueSchema)(handedBack),
-          original,
+        const decoded: Value = yield* Schema.decodeUnknownEffect(ValueSchema)(
+          storedAsJson(encoded),
         );
+        assert.deepStrictEqual(decoded, original);
       }),
   );
 
-  it("refuses a point with three coordinates, one or a coordinate that is not an integer", () => {
-    for (const coordinates of [["1", "2", "3"], ["1"], ["1.5", "2"], ["a", "2"]]) {
-      const decoded = Schema.decodeUnknownResult(ValueSchema)(
-        singleInput("point", [{ baseType: "point", value: coordinates }]),
-      );
-
-      assert.isTrue(Result.isFailure(decoded), JSON.stringify(coordinates));
+  it("refuses a point with a missing coordinate, an extra one or one that is not an integer", () => {
+    for (const coordinates of [{ x: "1" }, { x: "1.5", y: "2" }, { x: "a", y: "2" }, ["1", "2"]]) {
+      assert.isFalse(decodesSingle("point", coordinates), JSON.stringify(coordinates));
     }
   });
 
@@ -160,17 +135,17 @@ describe("ValueSchema", () => {
       "7.0",
       "1e3",
       "0x7",
-      "\uFF17",
+      "７",
     ]) {
       assert.isFalse(decodesSingle("integer", written), JSON.stringify(written));
     }
 
-    assert.isTrue(decodesSingle("point", ["0", "-12"]));
+    assert.isTrue(decodesSingle("point", { x: "0", y: "-12" }));
     for (const coordinates of [
-      ["+1", "2"],
-      ["1", "02"],
-      ["-0", "2"],
-      [" 1", "2"],
+      { x: "+1", y: "2" },
+      { x: "1", y: "02" },
+      { x: "-0", y: "2" },
+      { x: " 1", y: "2" },
     ]) {
       assert.isFalse(decodesSingle("point", coordinates), JSON.stringify(coordinates));
     }
@@ -183,27 +158,20 @@ describe("ValueSchema", () => {
     assert.isTrue(decodesSingle("float", 0));
   });
 
-  it("decodes a file's size of zero only from the number 0, never from -0", () => {
-    for (const size of [0, -0]) {
-      const decodes = decodesSingle("file", { name: "a.png", size, type: "image/png" });
-      assert.strictEqual(decodes, Object.is(size, 0), String(size));
-    }
-  });
-
   it.effect(
     "carries a float that is infinite, not a number or negative zero through JSON text unchanged",
     () =>
       Effect.gen(function* nonFiniteFloatsThroughJson() {
         for (const number of [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NaN, -0]) {
-          const encoded = yield* Schema.encodeEffect(ValueSchema)(
-            value("float", "single", [{ baseType: "float", value: number }]),
-          );
-          const handedBack = storedAsJson(encoded);
-          const decoded = yield* Schema.decodeUnknownEffect(ValueSchema)(handedBack);
-          const [single] = decoded.values;
+          const encoded = yield* Schema.encodeUnknownEffect(ValueSchema)(single("float", number));
+          const decoded = yield* Schema.decodeUnknownEffect(ValueSchema)(storedAsJson(encoded));
 
-          assert.strictEqual(single?.baseType, "float", String(number));
-          assert.isTrue(Object.is(single?.value, number), String(number));
+          assert.isTrue(
+            decoded.kind === "single" &&
+              decoded.base === "float" &&
+              Object.is(decoded.value, number),
+            String(number),
+          );
         }
       }),
   );
@@ -212,37 +180,25 @@ describe("ValueSchema", () => {
     "stores a duration as its seconds, as a float, INF and NaN by name, and reads it back through JSON text",
     () =>
       Effect.gen(function* durationThroughJson() {
-        const original = value(
-          "duration",
-          "multiple",
-          [90.5, -1.5, Number.POSITIVE_INFINITY, Number.NaN].map((seconds) => ({
-            baseType: "duration",
-            value: seconds,
-          })),
-        );
-        const encoded = yield* Schema.encodeEffect(ValueSchema)(original);
+        const original = container("multiple", "duration", [
+          90.5,
+          -1.5,
+          Number.POSITIVE_INFINITY,
+          Number.NaN,
+        ]);
+        const encoded = yield* Schema.encodeUnknownEffect(ValueSchema)(original);
 
         assert.deepStrictEqual(encoded, {
-          baseType: "duration",
-          cardinality: "multiple",
-          values: [
-            { baseType: "duration", value: 90.5 },
-            { baseType: "duration", value: -1.5 },
-            { baseType: "duration", value: "INF" },
-            { baseType: "duration", value: "NaN" },
-          ],
+          base: "duration",
+          kind: "multiple",
+          values: [90.5, -1.5, "INF", "NaN"],
         });
 
-        const handedBack = storedAsJson(encoded);
-        const decoded = yield* Schema.decodeUnknownEffect(ValueSchema)(handedBack);
-        assert.deepStrictEqual(decoded, original);
-        assert.isTrue(
-          Result.isFailure(
-            Schema.decodeUnknownResult(ValueSchema)(
-              singleInput("duration", [{ baseType: "duration", value: "PT1M30.5S" }]),
-            ),
-          ),
+        const decoded: Value = yield* Schema.decodeUnknownEffect(ValueSchema)(
+          storedAsJson(encoded),
         );
+        assert.deepStrictEqual(decoded, original);
+        assert.isFalse(decodesSingle("duration", "PT1M30.5S"));
       }),
   );
 
@@ -250,186 +206,162 @@ describe("ValueSchema", () => {
     'writes the infinities, NaN and negative zero as "INF", "-INF", "NaN" and "-0", and every other float as a number',
     () =>
       Effect.gen(function* floatEncodedForms() {
-        const encoded = yield* Schema.encodeEffect(ValueSchema)(
-          value(
-            "float",
-            "ordered",
-            [
-              Number.POSITIVE_INFINITY,
-              Number.NEGATIVE_INFINITY,
-              Number.NaN,
-              -0,
-              0,
-              2.5,
-              -1e300,
-            ].map((number) => ({ baseType: "float", value: number })),
-          ),
+        const encoded = yield* Schema.encodeUnknownEffect(ValueSchema)(
+          container("ordered", "float", [
+            Number.POSITIVE_INFINITY,
+            Number.NEGATIVE_INFINITY,
+            Number.NaN,
+            -0,
+            0,
+            2.5,
+            -1e300,
+          ]),
         );
 
-        assert.deepStrictEqual(
-          encoded.values.map((single) => single.value),
-          ["INF", "-INF", "NaN", "-0", 0, 2.5, -1e300],
-        );
+        assert.deepStrictEqual(encoded, {
+          base: "float",
+          kind: "ordered",
+          values: ["INF", "-INF", "NaN", "-0", 0, 2.5, -1e300],
+        });
       }),
   );
 
   it('refuses a stored float written as "Infinity", "inf" or "1.5"', () => {
     for (const written of ["Infinity", "inf", "1.5"]) {
-      const decoded = Schema.decodeUnknownResult(ValueSchema)(
-        singleInput("float", [{ baseType: "float", value: written }]),
-      );
-
-      assert.isTrue(Result.isResult(decoded), written);
-      assert.isTrue(Result.isFailure(decoded), written);
+      assert.isFalse(decodesSingle("float", written), written);
     }
   });
 
-  it("refuses a value of another base type, an invalid value and two values in a single", () => {
+  it("refuses a scalar of another base type, an invalid scalar, an empty container and a file", () => {
     const valid = Schema.is(ValueSchema);
-    assert.isTrue(valid(singleInput("integer", [{ baseType: "integer", value: 1n }])));
-    assert.isTrue(valid(singleInput("integer", [{ baseType: "integer", value: 2n ** 53n + 1n }])));
-    assert.isFalse(valid(singleInput("integer", [{ baseType: "integer", value: 1 }])));
-    assert.isFalse(valid(singleInput("integer", [{ baseType: "integer", value: 2 ** 53 }])));
-    assert.isFalse(valid(singleInput("integer", [{ baseType: "float", value: 1 }])));
-    assert.isFalse(valid(singleInput("integer", [{ baseType: "integer", value: "1" }])));
-    assert.isFalse(valid(singleInput("integer", [{ baseType: "integer", value: 1.5 }])));
-    assert.isFalse(valid(singleInput("identifier", [{ baseType: "identifier", value: "1" }])));
-    assert.isFalse(valid(singleInput("pair", [{ baseType: "pair", value: ["A", "1"] }])));
-    assert.isFalse(valid(singleInput("string", [{ baseType: "string", value: "" }])));
-    assert.isFalse(valid(singleInput("identifier", identifiers("A", "B"))));
-    assert.isTrue(valid(singleInput("point", [{ baseType: "point", value: [102n, 113n] }])));
-    assert.isFalse(valid(singleInput("point", [{ baseType: "point", value: [1n, 2n, 3n] }])));
-    assert.isFalse(valid(singleInput("point", [{ baseType: "point", value: [102, 113] }])));
-    assert.isTrue(valid(singleInput("duration", [])));
-    assert.isTrue(valid(singleInput("duration", [{ baseType: "duration", value: 90.5 }])));
-    assert.isFalse(valid(singleInput("duration", [{ baseType: "duration", value: "PT1M" }])));
-    assert.isTrue(valid(singleInput("file", [])));
-    assert.isFalse(valid(singleInput("file", [{ baseType: "string", value: "a.txt" }])));
-    assert.isFalse(valid({ baseType: "identifier", cardinality: "record", values: [] }));
+    assert.isTrue(valid(singleInput("integer", 1n)));
+    assert.isTrue(valid(singleInput("integer", 2n ** 53n + 1n)));
+    assert.isFalse(valid(singleInput("integer", 1)));
+    assert.isFalse(valid(singleInput("integer", 2 ** 53)));
+    assert.isFalse(valid(singleInput("integer", "1")));
+    assert.isFalse(valid(singleInput("integer", 1.5)));
+    assert.isFalse(valid(singleInput("identifier", "1")));
+    assert.isFalse(valid(singleInput("pair", { first: "A", second: "1" })));
+    assert.isTrue(valid(singleInput("point", { x: 102n, y: 113n })));
+    assert.isFalse(valid(singleInput("point", { x: 102, y: 113 })));
+    assert.isTrue(valid(singleInput("duration", 90.5)));
+    assert.isFalse(valid(singleInput("duration", "PT1M")));
+    assert.isFalse(valid({ base: "identifier", kind: "multiple", values: [] }));
+    assert.isFalse(valid({ base: "identifier", kind: "multiple", values: ["A", 1] }));
+    assert.isFalse(valid(singleInput("file", { bytes: "", contentType: "a/b" })));
+    assert.isFalse(valid({ kind: "null", type: { base: "file", cardinality: "single" } }));
+    assert.deepStrictEqual<Value>(
+      Schema.decodeUnknownSync(ValueSchema)({
+        kind: "null",
+        type: { base: "identifier", cardinality: "record" },
+      }),
+      nullOf({ cardinality: "record" }),
+    );
+  });
+
+  it("refuses an empty string or URI, which is NULL, and decodes NULL of its type in its place", () => {
+    assert.isFalse(decodesSingle("string", ""));
+    assert.isFalse(decodesSingle("uri", ""));
+    assert.isTrue(
+      Schema.is(ValueSchema)({ kind: "null", type: { base: "string", cardinality: "single" } }),
+    );
   });
 
   it("refuses a string or a URI holding a character XML cannot carry, and keeps tab, line breaks and an astral character", () => {
-    const valid = Schema.is(ValueSchema);
-    for (const text of ["a\u0000b", "a\u000Bb", "a\u001Fb", "a\uFFFEb", "a\uFFFFb", "a\uD800b"]) {
+    for (const text of ["a\u0000b", "a\u000Bb", "a\u001Fb", "a￾b", "a￿b", "a\uD800b"]) {
       const label = JSON.stringify(text);
-      assert.isFalse(valid(singleInput("string", [{ baseType: "string", value: text }])), label);
-      assert.isFalse(
-        valid(singleInput("uri", [{ baseType: "uri", value: `http://a/${text}` }])),
-        label,
-      );
+      assert.isFalse(decodesSingle("string", text), label);
+      assert.isFalse(decodesSingle("uri", `http://a/${text}`), label);
     }
-    assert.isTrue(
-      valid(singleInput("string", [{ baseType: "string", value: "a\tb\nc\rd\u{1F600}" }])),
-    );
-    assert.isTrue(valid(singleInput("uri", [{ baseType: "uri", value: "http://a/b?c=d" }])));
+    assert.isTrue(decodesSingle("string", "a\tb\nc\rd\u{1F600}"));
+    assert.isTrue(decodesSingle("uri", "http://a/b?c=d"));
   });
 });
 
 /**
  * A record of the fields a Text Entry's post gives: its text, an integer of 400 digits, and a float
- * that is infinite.
+ * that is infinite, built by processing's `recordOf`, which sorts them by name.
  */
-const posted: RecordValue = {
-  cardinality: "record",
-  fields: [
-    { identifier: "stringValue", value: { baseType: "string", value: "  12 " } },
-    { identifier: "integerValue", value: { baseType: "integer", value: 10n ** 399n + 7n } },
-    { identifier: "floatValue", value: { baseType: "float", value: Number.POSITIVE_INFINITY } },
-  ],
-};
+const posted: Value = recordOf([
+  { name: "stringValue", value: single("string", textOf("  12 ")) },
+  { name: "integerValue", value: single("integer", 10n ** 399n + 7n) },
+  { name: "floatValue", value: single("float", Number.POSITIVE_INFINITY) },
+]);
 
 /**
- * Records {@link RecordValueSchema} refuses, by what is wrong with each, typed as the plain record
- * would be had it been built by hand: an identifier that is not an NCName, an identifier written
- * twice, a field of base type `file` holding text where a file is its name, size and type, and a
- * field holding the empty string, which is NULL, and a NULL field is no field.
+ * Encoded records {@link ValueSchema} refuses, by what is wrong with each: a field name that is not
+ * an NCName, a name written twice, fields out of code-point order, a field holding the empty
+ * string, which is NULL, and a NULL field is no field, a field of base type `file`, and no field at
+ * all.
  */
 const malformedRecords = {
   "a field holding the empty string": {
-    cardinality: "record",
-    fields: [{ identifier: "stringValue", value: { baseType: "string", value: "" } }],
+    fields: [{ name: "stringValue", value: { base: "string", kind: "single", value: "" } }],
+    kind: "record",
   },
-  "a field of base type file holding text": {
-    cardinality: "record",
-    fields: [{ identifier: "upload", value: { baseType: "file", value: "a.txt" } }],
+  "a field of base type file": {
+    fields: [{ name: "upload", value: { base: "file", kind: "single", value: "a.txt" } }],
+    kind: "record",
   },
-  "an identifier that is not an NCName": {
-    cardinality: "record",
-    fields: [{ identifier: "1st", value: { baseType: "string", value: "a" } }],
+  "a name that is not an NCName": {
+    fields: [{ name: "1st", value: { base: "string", kind: "single", value: "a" } }],
+    kind: "record",
   },
-  "an identifier written twice": {
-    cardinality: "record",
+  "a name written twice": {
     fields: [
-      { identifier: "stringValue", value: { baseType: "string", value: "a" } },
-      { identifier: "stringValue", value: { baseType: "string", value: "b" } },
+      { name: "stringValue", value: { base: "string", kind: "single", value: "a" } },
+      { name: "stringValue", value: { base: "string", kind: "single", value: "b" } },
     ],
+    kind: "record",
   },
-};
+  "fields out of code-point order": {
+    fields: [
+      { name: "stringValue", value: { base: "string", kind: "single", value: "a" } },
+      { name: "floatValue", value: { base: "float", kind: "single", value: 1 } },
+    ],
+    kind: "record",
+  },
+  "no field": { fields: [], kind: "record" },
+} satisfies Readonly<Record<string, Schema.Json>>;
 
-describe("RecordValueSchema", () => {
+describe("ValueSchema's records", () => {
   it.effect(
-    "round-trips a record through JSON text: a 400-digit integer exact and an infinite float by name",
+    "round-trips a record through JSON text: its fields sorted, a 400-digit integer exact and an infinite float by name",
     () =>
       Effect.gen(function* recordRoundTrips() {
-        const encoded = yield* Schema.encodeEffect(RecordValueSchema)(posted);
-        const integerField = encoded.fields[1]?.value;
+        const encoded = yield* Schema.encodeUnknownEffect(ValueSchema)(posted);
 
-        assert.deepStrictEqual(
-          encoded.fields.map((field) => [field.identifier, field.value.value]),
-          [
-            ["stringValue", "  12 "],
-            ["integerValue", String(10n ** 399n + 7n)],
-            ["floatValue", "INF"],
+        assert.deepStrictEqual(encoded, {
+          fields: [
+            { name: "floatValue", value: { base: "float", kind: "single", value: "INF" } },
+            {
+              name: "integerValue",
+              value: { base: "integer", kind: "single", value: String(10n ** 399n + 7n) },
+            },
+            { name: "stringValue", value: { base: "string", kind: "single", value: "  12 " } },
           ],
-        );
-        assert.strictEqual(
-          integerField?.baseType === "integer" ? integerField.value.length : -1,
-          400,
-        );
+          kind: "record",
+        });
 
-        const handedBack = storedAsJson(encoded);
-        assert.deepStrictEqual(
-          yield* Schema.decodeUnknownEffect(RecordValueSchema)(handedBack),
-          posted,
+        const decoded: Value = yield* Schema.decodeUnknownEffect(ValueSchema)(
+          storedAsJson(encoded),
         );
-        assert.deepStrictEqual(
-          yield* Schema.decodeUnknownEffect(ResponseValueSchema)(handedBack),
-          posted,
-        );
+        assert.deepStrictEqual(decoded, posted);
       }),
   );
 
-  it("takes a record with no field, the NULL record", () => {
-    assert.isTrue(Schema.is(RecordValueSchema)({ cardinality: "record", fields: [] }));
-  });
-
-  it("refuses, decoding and encoding alike, a non-NCName identifier, a repeated identifier, a field of base type file and an empty string", () => {
+  it("refuses a non-NCName name, a repeated name, unsorted fields, a file field, an empty string and no field", () => {
     for (const [problem, malformed] of Object.entries(malformedRecords)) {
-      const stored = storedAsJson(malformed);
-
-      assert.isTrue(
-        Result.isFailure(Schema.decodeUnknownResult(RecordValueSchema)(stored)),
-        problem,
-      );
-      assert.isTrue(
-        Result.isFailure(Schema.decodeUnknownResult(ResponseValueSchema)(stored)),
-        problem,
-      );
-      assert.isTrue(
-        Result.isFailure(Schema.encodeUnknownResult(RecordValueSchema)(malformed)),
-        problem,
-      );
-      assert.isFalse(Schema.is(RecordValueSchema)(malformed), problem);
+      assert.isTrue(Result.isFailure(Schema.decodeUnknownResult(ValueSchema)(malformed)), problem);
+      assert.isFalse(Schema.is(ValueSchema)(malformed), problem);
     }
   });
 });
 
 describe("the plain types", () => {
-  // `tsc` refuses each line once a Schema's type parts from its plain type.
-  it("are the Schemas' types", () => {
-    expectTypeOf<typeof ValueSchema.Type>().toEqualTypeOf<Value>();
-    expectTypeOf<typeof RecordValueSchema.Type>().toEqualTypeOf<RecordValue>();
-    expectTypeOf<typeof ResponseValueSchema.Type>().toEqualTypeOf<ResponseValue>();
+  // `tsc` refuses the line once the Schema's type is no longer processing's value.
+  it("decodes into processing's Value", () => {
+    expectTypeOf<typeof ValueSchema.Type>().toExtend<Value>();
   });
 });
 
@@ -438,23 +370,25 @@ describe("the plain types", () => {
  * has no number for, an ordered of points, a record, a NULL and an End Attempt not pressed.
  */
 const body: Responses = {
-  CHOICES: value("identifier", "multiple", identifiers("A", "B", "B")),
-  DRAWN: value("boolean", "single", [{ baseType: "boolean", value: false }]),
-  EMPTY: nullOf("directedPair", "multiple"),
-  NUMBER: value("integer", "single", [{ baseType: "integer", value: 2n ** 64n + 1n }]),
-  POINTS: value("point", "ordered", [
-    { baseType: "point", value: [102n, 113n] },
-    { baseType: "point", value: [-3n, 0n] },
+  CHOICES: container("multiple", "identifier", [textOf("A"), textOf("B"), textOf("B")]),
+  DRAWN: single("boolean", false),
+  EMPTY: nullOf({ base: "directedPair", cardinality: "multiple" }),
+  NUMBER: single("integer", 2n ** 64n + 1n),
+  POINTS: container("ordered", "point", [
+    { x: 102n, y: 113n },
+    { x: -3n, y: 0n },
   ]),
-  RATIO: value("float", "single", [{ baseType: "float", value: -0 }]),
-  TYPED: {
-    cardinality: "record",
-    fields: [
-      { identifier: "stringValue", value: { baseType: "string", value: "1.50" } },
-      { identifier: "floatValue", value: { baseType: "float", value: 1.5 } },
-    ],
-  },
+  RATIO: single("float", -0),
+  TYPED: recordOf([
+    { name: "stringValue", value: single("string", textOf("1.50")) },
+    { name: "floatValue", value: single("float", 1.5) },
+  ]),
 };
+
+/**
+ * The encoded single identifier `A`, which {@link PostedResponses} takes.
+ */
+const identifierEncoded = Schema.encodeUnknownSync(ValueSchema)(identifier("A"));
 
 describe("PostedResponses", () => {
   it.effect(
@@ -468,39 +402,18 @@ describe("PostedResponses", () => {
         assert.deepStrictEqual(read, body);
         assert.deepStrictEqual(
           Object.values(read).flatMap((each) =>
-            isRecordValue(each)
-              ? []
-              : each.values.flatMap((single) =>
-                  single.baseType === "float" ? [single.value] : [],
-                ),
+            singlesIn(each).flatMap((member) => (member.base === "float" ? [member.value] : [])),
           ),
           [-0],
         );
       }),
   );
 
-  it("refuses a key that is no NCName, a single of two values and a value of another base type", () => {
+  it("refuses a key that is no NCName, a single holding a container's members and a scalar of another base type", () => {
     const refused = [
-      {
-        "1st": storedAsJson(Schema.encodeSync(ResponseValueSchema)(nullOf("identifier", "single"))),
-      },
-      {
-        RESPONSE: {
-          baseType: "identifier",
-          cardinality: "single",
-          values: [
-            { baseType: "identifier", value: "A" },
-            { baseType: "identifier", value: "B" },
-          ],
-        },
-      },
-      {
-        RESPONSE: {
-          baseType: "identifier",
-          cardinality: "single",
-          values: [{ baseType: "integer", value: "1" }],
-        },
-      },
+      { "1st": { kind: "null", type: { base: "identifier", cardinality: "single" } } },
+      { RESPONSE: { base: "identifier", kind: "single", values: ["A", "B"] } },
+      { RESPONSE: { base: "identifier", kind: "single", value: { x: "1", y: "2" } } },
     ];
 
     for (const input of refused) {
@@ -509,5 +422,10 @@ describe("PostedResponses", () => {
         JSON.stringify(input),
       );
     }
+    assert.isTrue(
+      Result.isSuccess(
+        Schema.decodeUnknownResult(PostedResponses)({ RESPONSE: identifierEncoded }),
+      ),
+    );
   });
 });

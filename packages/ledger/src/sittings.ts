@@ -47,7 +47,7 @@
  * over a query of the level above, `#delivery.ts`.
  */
 import * as g from "@bjornpagen/grizzle";
-import { LearnerId, SittingKey } from "#ledger/keys.ts";
+import { DecisionSeed, LearnerId, SittingKey } from "#ledger/keys.ts";
 import { named } from "#ledger/laws.ts";
 import type { RegistryLevel } from "#ledger/registry/levels.ts";
 
@@ -143,6 +143,11 @@ export const Reading = named(
 );
 
 /**
+ * A reading of the database's clock as a test states one, in microseconds since the Unix epoch.
+ */
+export const toReading = g.mintOf(readingKey);
+
+/**
  * The browser's reading of the database's clock when the candidate gave a response, in
  * microseconds since the Unix epoch, as the application sends it: the browser's estimate, a sensor
  * reading of a clock of its own, which may run ahead of the database's or behind it. A type of its
@@ -150,7 +155,7 @@ export const Reading = named(
  * relates it to either: the two clocks share no order, so a reading ahead of the database's stamp
  * is evidence of skew, never a refusal.
  */
-const browserReadingKey = Symbol("BrowserReading");
+export const browserReadingKey = Symbol("BrowserReading");
 
 export const BrowserReading = named(
   "Browser reading",
@@ -161,6 +166,11 @@ export const BrowserReading = named(
  * The browser's reading as the application sends it.
  */
 export const toBrowserReading = g.mintOf(browserReadingKey);
+
+/**
+ * A browser's reading as a value: a bigint minted under its contract.
+ */
+export type BrowserReadingValue = g.Marked<bigint, typeof browserReadingKey>;
 
 /**
  * A sitting's standing, in the order a sitting moves through them (§2.2.1, the item session's
@@ -178,11 +188,21 @@ export const SittingStanding = g.closed.ordered("SittingStanding", [
 ]);
 
 /**
+ * Who ended a sitting, a fact of its end the application states: its candidate's submission
+ * (`candidate`), or the delivery engine's close, at the time limit or of a session abandoned
+ * (`system`). QTI 3.0.1 §7.19.7: validate-responses holds back a candidate's submission, never the
+ * engine's close, so a grade of the end reads which. Appended, since codes are history.
+ */
+export const EndedBy = g.closed.ordered("EndedBy", ["candidate", "system"]);
+
+/**
  * The stored relations of a test session and the laws over them alone, for the ledger's own level.
  *
- * - **TestSession** `(child, stage) → package, path`: the learner's sitting `stage` delivers the test
- *   whose document is `path` in `package`; `stage` is an opaque key the application assigns, the
- *   one an item session of the sitting names too.
+ * - **TestSession** `(child, stage) → package, path, seed`: the learner's sitting `stage` delivers
+ *   the test whose document is `path` in `package`, drawn under its decision's `seed`; `stage` is
+ *   an opaque key the application assigns, the one an item session of the sitting names too. Each
+ *   member's item session is derived from it (`#ledger/ledger.ts` ItemSession), and the seed its
+ *   processing draws under is `@qti-pie/processing` processingSeed of it.
  * - **TestMoment** `(child, stage, at)`: an instant at which the candidate acted on the sitting, the
  *   sitting's clock.
  * - **TestVisit** `(child, stage, k) → at`: the sitting's `k`-th candidate session began at `at`, the
@@ -193,7 +213,8 @@ export const SittingStanding = g.closed.ordered("SittingStanding", [
  *   session `k` began.
  * - **TestPresented** `(child, stage, at) → k, package, path`: from `at` on, in candidate session
  *   `k`, the candidate is shown the item whose document is `path`.
- * - **TestEnd** `(child, stage) → at, k`: the sitting's end, in candidate session `k`.
+ * - **TestEnd** `(child, stage) → at, by, k`: the sitting's end, in candidate session `k`, by its
+ *   candidate or the engine ({@link EndedBy}).
  * - **Presence** `(child, stage, during)`: the candidate was there from `during`'s first beacon to
  *   its last, one window of an application's presence beacons, `[first, last + 1 µs)` on the
  *   database's clock ({@link Moment}), half-open, so a window of one beacon is one microsecond,
@@ -214,9 +235,9 @@ export const SittingStanding = g.closed.ordered("SittingStanding", [
  *   (`section`, the section's place in the test) has a `qti-ordering` that shuffles: "If 'true'
  *   causes the order of the child elements to be randomized" (§5.98.1). Its take draws it once, in
  *   the database, from its decision's seed over the test's package and the item ref's identifier
- *   (the SQL grader's `orderingRank`, plate's keyed digest), and a shuffling section presents its
- *   members in ascending rank, so the order is the sitting's fact from its start: a resumption, a
- *   review and the end read the one it began with, and two sittings of one test are two draws. No
+ *   (`#ledger/ordering.ts` orderingRank, plate's keyed digest), and a shuffling section presents
+ *   its members in ascending rank, so the order is the sitting's fact from its start: a resumption,
+ *   a review and the end read the one it began with, and two sittings of one test are two draws. No
  *   two members of a sitting share a rank, so the order is total.
  * - **MemberPlace** `(child, stage, package, path) → place, prior, ref, section`: the 1-based place
  *   the member whose item document is `path` takes in its sitting's order: the test's own order,
@@ -252,10 +273,11 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
   const sitting = { child: LearnerId, stage: SittingKey } as const;
   const TestSession = named(
     "One test session a sitting",
-    g.relation("TestSession", { ...sitting, package: PackageName, path: DocumentPath }, [
-      "child",
-      "stage",
-    ]),
+    g.relation(
+      "TestSession",
+      { ...sitting, package: PackageName, path: DocumentPath, seed: DecisionSeed },
+      ["child", "stage"],
+    ),
   );
   const TestMoment = named(
     "Moment instant",
@@ -291,7 +313,10 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
   );
   const TestEnd = named(
     "One end a sitting",
-    g.relation("TestEnd", { ...sitting, at: g.instant, k: g.natural }, ["child", "stage"]),
+    g.relation("TestEnd", { ...sitting, at: g.instant, by: g.closedId(EndedBy), k: g.natural }, [
+      "child",
+      "stage",
+    ]),
   );
   const Presence = named(
     "Presence window",

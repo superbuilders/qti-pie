@@ -53,7 +53,7 @@ import type {
   ReferencingChoice,
   TemplateVisibility,
 } from "#plate/model/item.ts";
-import { format } from "#plate/model/values.ts";
+import { writeValue } from "@qti-pie/processing/value.ts";
 import type { Declared } from "#plate/model/values.ts";
 import { areaGeometries } from "#plate/vocabulary.ts";
 import type { AreaGeometry } from "#plate/vocabulary.ts";
@@ -346,7 +346,7 @@ export const hotspotModule: InteractionModule<"hotspot", HotspotByLevel, Hotspot
     maxChoices: interaction.maxChoices,
     prompt: interaction.prompt,
     response: interaction.response,
-    restore: kit.shown(interaction.response).map(format),
+    restore: kit.shown(interaction.response).map(writeValue),
     size: interaction.size,
   }),
   /**

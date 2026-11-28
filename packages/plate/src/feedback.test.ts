@@ -29,8 +29,9 @@ import type { Configuration } from "#plate/configuration.ts";
 import { qtiNamespace } from "#plate/document/source.ts";
 import type { BodyNode } from "#plate/model/item.ts";
 import type { ItemRecord, Showing } from "#plate/model/record.ts";
-import { nullOf } from "#plate/model/values.ts";
-import type { Value } from "#plate/model/values.ts";
+import { nullOf } from "@qti-pie/processing/value.ts";
+import type { Value } from "@qti-pie/processing/value.ts";
+import { singlesIn } from "#plate/model/values.ts";
 import { shownResponses } from "#plate/starting.ts";
 import { redact } from "#plate/redact.ts";
 import { feedbackBlockTag } from "#plate/redact/walk.ts";
@@ -519,11 +520,7 @@ const gridValues: Readonly<Record<GridCardinality, readonly Value[]>> = {
     identifiers("B", "A"),
     identifiers("B", "C"),
   ],
-  single: [
-    { baseType: "identifier", cardinality: "single", values: [] },
-    identifier("A"),
-    identifier("B"),
-  ],
+  single: [nullOf({ base: "identifier", cardinality: "single" }), identifier("A"), identifier("B")],
 };
 
 /**
@@ -537,8 +534,8 @@ const gridValues: Readonly<Record<GridCardinality, readonly Value[]>> = {
  * @returns The markers shown, in {@link gridMarkers}' order.
  */
 const gridExpected = (value: Value, submitted: boolean): readonly string[] => {
-  const matches = value.values.some(
-    (single) => single.baseType === "identifier" && single.value === "A",
+  const matches = singlesIn(value).some(
+    (member) => member.base === "identifier" && member.value === "A",
   );
 
   return gridMarkers.filter(
@@ -577,7 +574,7 @@ describe("feedback visibility over a grid of values", () => {
             assert.deepStrictEqual(
               gridShown(shown),
               gridExpected(value, true),
-              JSON.stringify(value.values),
+              JSON.stringify(singlesIn(value)),
             );
           }
         }),
@@ -595,7 +592,7 @@ describe("feedback visibility over a grid of values", () => {
             assert.deepStrictEqual(
               gridShown(shownBy(accepted, configuration, recordOf({ outcomes: { FB: value } }))),
               gridExpected(value, false),
-              `attempt none, FB ${JSON.stringify(value.values)}`,
+              `attempt none, FB ${JSON.stringify(singlesIn(value))}`,
             );
           }
         }),
@@ -689,7 +686,7 @@ const templatedXml = (): string =>
   ].join("");
 
 /**
- * Write an adaptive item whose feedback holds content plate shows as a notice, an Upload
+ * Write an adaptive item whose feedback holds content plate shows as a notice, a Custom
  * interaction, and nests: a feedback inline in a feedback block, and a feedback block in a template
  * block, each over its own outcome.
  *
@@ -698,14 +695,14 @@ const templatedXml = (): string =>
 const nestedXml = (): string =>
   [
     `<qti-assessment-item xmlns="${qtiNamespace}" identifier="nested" title="Nested" adaptive="true" time-dependent="false">`,
-    '<qti-response-declaration identifier="WORK" cardinality="single" base-type="file"/>',
+    '<qti-response-declaration identifier="WORK" cardinality="single" base-type="identifier"/>',
     '<qti-outcome-declaration identifier="OUTER" cardinality="single" base-type="identifier"/>',
     '<qti-outcome-declaration identifier="INNER" cardinality="single" base-type="identifier"/>',
     '<qti-template-declaration identifier="T" cardinality="single" base-type="identifier"><qti-default-value><qti-value>on</qti-value></qti-default-value></qti-template-declaration>',
     "<qti-item-body>",
     '<qti-feedback-block outcome-identifier="OUTER" identifier="O" id="tip" class="tip" xml:lang="fr"><qti-content-body>',
     '<p>OUTER-TEXT <qti-feedback-inline outcome-identifier="INNER" identifier="I">INNER-TEXT</qti-feedback-inline></p>',
-    '<qti-upload-interaction response-identifier="WORK"/>',
+    '<qti-custom-interaction response-identifier="WORK"/>',
     "</qti-content-body></qti-feedback-block>",
     '<qti-template-block template-identifier="T" identifier="on"><qti-content-body>',
     '<qti-feedback-block outcome-identifier="INNER" identifier="I"><qti-content-body><p>TEMPLATED-TEXT</p></qti-content-body></qti-feedback-block>',
@@ -719,7 +716,10 @@ const nestedXml = (): string =>
  * both outcomes NULL.
  */
 const nestedStart: ItemRecord = recordOf({
-  outcomes: { INNER: nullOf("identifier", "single"), OUTER: nullOf("identifier", "single") },
+  outcomes: {
+    INNER: nullOf({ base: "identifier", cardinality: "single" }),
+    OUTER: nullOf({ base: "identifier", cardinality: "single" }),
+  },
   templates: { T: identifier("on") },
 });
 
