@@ -291,8 +291,15 @@ const edits: Readonly<Record<Exclude<Edit, "none">, () => void>> = {
     const sentence = document.querySelector('[data-slot="plate-gap"]')?.closest("p");
 
     for (const node of sentence?.childNodes ?? []) {
-      if (node.nodeType === Node.TEXT_NODE && /\d/u.test(node.textContent ?? "")) {
-        node.textContent = (node.textContent ?? "").replace(/\d+/u, "9999");
+      const text = node.textContent ?? "";
+      const isDigitAt = (at: number): boolean => text.charAt(at) >= "0" && text.charAt(at) <= "9";
+      const places = Array.from({ length: text.length }, (_unused, at) => at);
+      const first = places.find(isDigitAt);
+
+      if (node.nodeType === Node.TEXT_NODE && first !== undefined) {
+        const after = places.find((at) => at > first && !isDigitAt(at)) ?? text.length;
+
+        node.textContent = `${text.slice(0, first)}9999${text.slice(after)}`;
       }
     }
   },
@@ -374,7 +381,13 @@ const readPage = (): Read => {
       label.lastElementChild?.matches('[data-slot="plate-read-aloud"]') ?? false,
     ]),
     numerals: [...block.childNodes]
-      .filter((node) => node.nodeType === Node.TEXT_NODE && /\d/u.test(node.textContent ?? ""))
+      .filter(
+        (node) =>
+          node.nodeType === Node.TEXT_NODE &&
+          Array.from({ length: 10 }, (_unused, digit) => String(digit)).some((digit) =>
+            (node.textContent ?? "").includes(digit),
+          ),
+      )
       .map((node): Edges => {
         const range = document.createRange();
 
