@@ -88,7 +88,6 @@ const foldedOf = (document: XdmDocument<Composed>) =>
 const over = (suite: string, oracle: Oracle) =>
   ({
     caseHang,
-    concurrency: 1,
     coverage: reached,
     draw: drawn(documents),
     kept: [],
