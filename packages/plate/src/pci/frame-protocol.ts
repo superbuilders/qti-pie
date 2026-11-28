@@ -201,8 +201,16 @@ export interface ThrewFailure {
   readonly column: number;
   readonly line: number;
   readonly message: string;
-  readonly url: string;
+  readonly url: ScriptUrl;
 }
+
+/**
+ * The URL of the file a script's error was thrown in, as the browser gives it for an error it does
+ * not mask: absolute, so a scheme and a colon before the rest. The empty file name of a masked
+ * error, or the none of an `error` event a script dispatched itself, is no `ScriptUrl`, so a
+ * `ThrewFailure` cannot be built from one.
+ */
+export type ScriptUrl = `${string}:${string}`;
 
 /**
  * Why a route failed: how its last location failed, and, where a fallback followed a primary that

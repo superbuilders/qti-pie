@@ -213,7 +213,7 @@ const isThrew = (node: Fields): boolean =>
   node["cause"] === "threw" &&
   isString(node["message"]) &&
   isString(node["url"]) &&
-  node["url"] !== "" &&
+  node["url"].includes(":") &&
   isNumber(node["line"]) &&
   isNumber(node["column"]);
 
