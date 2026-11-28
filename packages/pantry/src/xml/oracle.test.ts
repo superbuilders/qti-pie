@@ -2,7 +2,7 @@ import { regex } from "arkregex";
 import { globSync, readFileSync } from "node:fs";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as NodePath from "@effect/platform-node/NodePath";
-import { assert, beforeAll, describe, it, layer } from "@effect/vitest";
+import { assert, describe, it, layer } from "@effect/vitest";
 import { Effect, Layer } from "effect";
 import { materialize } from "#pantry/test/fixtures.ts";
 import { OracleError, OracleLayer, xmllintC14n } from "#pantry/xml/oracle.ts";
@@ -15,22 +15,12 @@ const ProcessLayer = OracleLayer.pipe(
   Layer.provideMerge(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)),
 );
 
-/**
- * The directory `materialize("simple")` returned, set once by `beforeAll`.
- */
-let simple = "";
-
-beforeAll(() =>
-  Effect.gen(function* materializeSimple() {
-    simple = yield* materialize("simple");
-  }).pipe(Effect.provide(ProcessLayer)),
-);
-
 layer(ProcessLayer)("xmllint as a process", (process) => {
   process.effect(
     "a file that does not exist fails as OracleError with xmllint's exit code and message",
     () =>
       Effect.gen(function* missingFile() {
+        const simple = yield* materialize("simple");
         const failure = yield* Effect.flip(xmllintC14n(`${simple}/missing.xml`));
 
         assert.instanceOf(failure, OracleError);

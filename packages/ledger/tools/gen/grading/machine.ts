@@ -18,7 +18,7 @@ import { ledgerDirectory } from "#tools/gen/tools.ts";
  * primitive's own table parameter (composable-operators.md §2.3), generic, bound to the registry's
  * tables by the registry entry.
  */
-const TableRole = [
+const TableRole: readonly string[] = [
   "unit-spellings",
   "letter-units",
   "typo-targets",
@@ -38,12 +38,12 @@ const TableRole = [
  * Math-canonical's closed vocabularies (p3.math_token.kind, p3.math_node.kind, math_expr's mode,
  * math_rational's and math_flat's kinds), each a token of the generated module.
  */
-const MathTokenKind = ["fn", "joiner", "name", "num", "op", "rel", "sqrt"];
+const MathTokenKind: readonly string[] = ["fn", "joiner", "name", "num", "op", "rel", "sqrt"];
 
 /**
  * Math-canonical's node kinds.
  */
-const MathNodeKind = [
+const MathNodeKind: readonly string[] = [
   "abs",
   "div",
   "fact",
@@ -65,7 +65,7 @@ const MathNodeKind = [
 /**
  * Math-canonical's parse modes.
  */
-const MathParseMode = ["factor", "group", "sum"];
+const MathParseMode: readonly string[] = ["factor", "group", "sum"];
 
 /**
  * The directory of the machine's SQL.
@@ -83,7 +83,7 @@ const read = (file: string): string => readFileSync(path.join(machineDirectory, 
 /**
  * The files that declare the row types, in install order.
  */
-const typeFiles = [
+const typeFiles: readonly string[] = [
   "machine-types.sql",
   "boundary.sql",
   "test-outcome-boundary.sql",
@@ -98,7 +98,7 @@ const typeFiles = [
 /**
  * The files that declare the functions, in install order.
  */
-const functionFiles = [
+const functionFiles: readonly string[] = [
   "fdlibm-functions.sql",
   "machine-leaves.sql",
   "fold.sql",
@@ -145,7 +145,7 @@ const camel = (snake: string): string =>
  * ledger's leaves do. So is a file's name: every file the machine holds is a stored row's, and a
  * stored file is named (FileName).
  */
-const tokens = new Map([
+const tokens: ReadonlyMap<string, string> = new Map([
   ["base", "BaseType"],
   ["card", "Cardinality"],
   ["flow", "Flow"],
@@ -356,7 +356,7 @@ const admissionRosters = (admissionSql: string): AdmissionRosters => {
  * (document-types.sql), each a closed relation of the ledger's from pantry's NodeKind or
  * AttributeName to the machine's token.
  */
-const declarationParts = [
+const declarationParts: readonly string[] = [
   "qti-response-declaration",
   "qti-outcome-declaration",
   "qti-template-declaration",
@@ -372,7 +372,7 @@ const declarationParts = [
  * ledger keys it (ItemSession, SessionSeed, TestSession and the `sittings` heading: pg.bigint), so
  * a statement's run key crosses as the ledger's own key.
  */
-const sittingKey = new Map([
+const sittingKey: ReadonlyMap<string, string> = new Map([
   ["child.text", "LearnerId"],
   ["stage.bigint", "pg.bigint"],
 ]);
@@ -381,7 +381,7 @@ const sittingKey = new Map([
  * Smallint fields that hold a closed roster's code, by heading and field: their field is the
  * roster's closed id.
  */
-const closedFields = new Map([
+const closedFields: ReadonlyMap<string, string> = new Map([
   ["admission_reason.code", "closedId(AdmissionCode)"],
   ["credit_value.kind", "closedId(CreditKind)"],
 ]);
@@ -446,7 +446,7 @@ const gradedAttributesOf = (documentSql: string): readonly string[] => {
  * test's outcome processing (Tables 5.115, 5.124, 5.102): a run walks its root's rules and never
  * dispatches on the root itself.
  */
-const processingRoots = [
+const processingRoots: readonly string[] = [
   "qti-outcome-processing",
   "qti-response-processing",
   "qti-template-processing",
@@ -625,7 +625,7 @@ const spelling = {
   oneField: (h: string): string => `row(${h})`,
   rowsField: (h: string): string => h,
   typeName: (h: string): string => `\${${h}}`,
-};
+} as const;
 
 /**
  * A scalar SQL type's grizzle field. Every bytes value the machine takes or gives is a SHA-256
@@ -708,7 +708,7 @@ const fieldOf = (heading: string, field: string, sql: string): string => {
 /**
  * Text parameters that hold a closed vocabulary's token, by function and parameter.
  */
-const paramTokens = new Map([
+const paramTokens: ReadonlyMap<string, string> = new Map([
   ["area_kind_of", "AreaKind"],
   ["bag_marks.card", "Cardinality"],
   ["bound_order.mode", "ToleranceMode"],
@@ -741,7 +741,7 @@ const paramTokens = new Map([
 /**
  * Bigint parameters that hold a count, a natural, by function and parameter.
  */
-const naturalParams = new Set(["copies.count", "response_label.attempts"]);
+const naturalParams: ReadonlySet<string> = new Set(["copies.count", "response_label.attempts"]);
 
 /**
  * A declared function's argument's or result's grizzle spelling. A declared function returns rows

@@ -844,27 +844,16 @@ const closedHeld = (closed: Closed, relation: string, args: readonly Datum[]): D
   );
 
 /**
- * The patterns `Text.matches` reads, compiled once each: `str.regex`'s grammar under `u`,
- * anchored by `^` and `$`, as grizzle's agent guide states it.
- */
-const compiledPatterns = new Map<string, RegExp>();
-
-/**
- * Test a text against a pattern `Text.matches` reads.
+ * Test a text against a pattern `Text.matches` reads: `str.regex`'s grammar under `u`, anchored by
+ * `^` and `$`, as grizzle's agent guide states it. V8's compilation cache keeps a pattern's
+ * compiled form by its source and flags, so a pattern read again is not compiled again while it
+ * stays there.
  *
  * @param text - The text.
  * @param pattern - The pattern.
  * @returns Whether the text matches it.
  */
-const matches = (text: string, pattern: string): boolean => {
-  let regex = compiledPatterns.get(pattern);
-  if (regex === undefined) {
-    regex = arkregex.as(pattern, "u");
-    compiledPatterns.set(pattern, regex);
-  }
-
-  return regex.test(text);
-};
+const matches = (text: string, pattern: string): boolean => arkregex.as(pattern, "u").test(text);
 
 /**
  * Order two floats as PostgreSQL's `float8` operators do: a total order in which NaN equals NaN and
