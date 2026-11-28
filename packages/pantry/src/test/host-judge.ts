@@ -453,9 +453,6 @@ const judgedOf = (statement: QtiStatement, laws: readonly Law[]): readonly Judge
     case "unit": {
       return [];
     }
-    default: {
-      return statement satisfies never;
-    }
   }
 };
 
@@ -476,9 +473,6 @@ const selectionKeyOf = (selection: Selection): RowSource<typeof Qti> | string =>
     }
     case "whole": {
       return "whole";
-    }
-    default: {
-      return selection satisfies never;
     }
   }
 };
@@ -528,9 +522,6 @@ const internedLaw = (law: JudgedLaw, sideOfKey: (side: JudgedSide) => JudgedSide
     }
     case "contained": {
       return { ...law, from: sideOfKey(law.from), to: sideOfKey(law.to) };
-    }
-    default: {
-      return law satisfies never;
     }
   }
 };
@@ -650,9 +641,6 @@ const selects = (side: JudgedSide, row: Judged): Selected => {
         ? { ok: true, value: selected.success }
         : { ok: false, why: `${side.relation}: its selection, ${selected.failure.why}` };
     }
-    default: {
-      return selection satisfies never;
-    }
   }
 };
 
@@ -761,9 +749,6 @@ const tupleOf = (columns: readonly Column[], row: Judged): Tuple => {
       case "text": {
         values.push(cell.text);
         break;
-      }
-      default: {
-        return cell satisfies never;
       }
     }
   }
@@ -958,9 +943,6 @@ const judgedBy = (held: Held, law: JudgedLaw): LawRead => {
         unjudged: new Set([...from.unjudged, ...to.unjudged]),
       };
     }
-    default: {
-      return law satisfies never;
-    }
   }
 };
 
@@ -973,6 +955,37 @@ const closedRowsOf = Fn.memoize(
     relation: Extract<RelationOf<typeof Qti>, { readonly kind: "closedRelation" }>,
   ): readonly Judged[] => relation.rows.map((row) => judgedOfRow(relation, row)),
 );
+
+/**
+ * A relation's rows as the host holds them, by its name: a closed relation's facts, a stored
+ * relation's preview rows, and none of a roster's or a derived relation's.
+ *
+ * @param relation - The relation.
+ * @param previewed - The preview's rows, by relation.
+ * @returns The relation's name and its rows, none where the host holds no row of it.
+ */
+const heldOfRelation = (
+  relation: (typeof Qti.relations)[keyof typeof Qti.relations],
+  previewed: ReadonlyMap<string, readonly HeldRow[]>,
+): readonly (readonly [string, readonly Judged[]])[] => {
+  switch (relation.kind) {
+    case "closedRelation": {
+      return [[relation.name, closedRowsOf(relation)]];
+    }
+    case "relation": {
+      return [
+        [
+          relation.name,
+          (previewed.get(relation.name) ?? []).map((row) => judgedOfRow(relation, row)),
+        ],
+      ];
+    }
+    case "closed":
+    case "derived": {
+      return [];
+    }
+  }
+};
 
 /**
  * Read every relation's rows as a judgment reads them: each closed relation's facts
@@ -988,30 +1001,7 @@ const heldRowsOf = Fn.memoize(
     const previewed: ReadonlyMap<string, readonly HeldRow[]> = new Map(Object.entries(rows));
 
     return new Map(
-      Object.values(Qti.relations).flatMap(
-        (relation): readonly (readonly [string, readonly Judged[]])[] => {
-          switch (relation.kind) {
-            case "closedRelation": {
-              return [[relation.name, closedRowsOf(relation)]];
-            }
-            case "relation": {
-              return [
-                [
-                  relation.name,
-                  (previewed.get(relation.name) ?? []).map((row) => judgedOfRow(relation, row)),
-                ],
-              ];
-            }
-            case "closed":
-            case "derived": {
-              return [];
-            }
-            default: {
-              return relation satisfies never;
-            }
-          }
-        },
-      ),
+      Object.values(Qti.relations).flatMap((relation) => heldOfRelation(relation, previewed)),
     );
   },
 );
@@ -1133,7 +1123,7 @@ export const containmentsIn = (
   statement.kind === "contained"
     ? Option.toArray(containedOf(statement.left, statement.right, laws)).flatMap(
         (law): readonly Containment[] =>
-          law.kind === "contained" && law.from.relation === from
+          law.from.relation === from
             ? [
                 {
                   from: law.from.relation,
