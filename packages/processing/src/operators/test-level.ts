@@ -17,7 +17,7 @@ import { nullAt } from "#processing/operators/arithmetic.ts";
 import { listAttribute, nameAttribute, optionalName } from "#processing/operators/attributes.ts";
 import { matchOf } from "#processing/operators/comparison.ts";
 import { membersOf, ofBase } from "#processing/operators/containers.ts";
-import { checked, dynamic, noOperand, refused, typed } from "#processing/operators/operator.ts";
+import { checked, dynamicOf, noOperand, refused, typed } from "#processing/operators/operator.ts";
 import type {
   Checked,
   CompileContext,
@@ -415,7 +415,9 @@ export const testLevelOperators: OperatorTable<
         return checked(floatsType);
       }
 
-      return checked(base === undefined ? dynamic : typed({ base, cardinality: "multiple" }));
+      return checked(
+        base === undefined ? dynamicOf("test-variables") : typed({ base, cardinality: "multiple" }),
+      );
     },
   },
 };

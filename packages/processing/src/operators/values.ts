@@ -10,7 +10,7 @@ import { readSingle } from "#processing/lexical.ts";
 import { enumAttribute, nameAttribute, optionalName } from "#processing/operators/attributes.ts";
 import {
   checked,
-  dynamic,
+  dynamicOf,
   noAttributes,
   noOperand,
   refused,
@@ -100,7 +100,7 @@ export const valuesOperators: OperatorTable<
     arity: noOperand,
     evaluate: () => qtiNull,
     read: noAttributes,
-    typing: () => checked(dynamic),
+    typing: () => checked(dynamicOf("null")),
   },
   variable: {
     arity: noOperand,
