@@ -44,7 +44,7 @@ export const sittingKeyKey = Symbol("SittingKey");
 
 export const SittingKey = named(
   "Sitting key",
-  g.contract<typeof sittingKeyKey>()("SittingKey", g.int8, (k) =>
+  g.domain<typeof sittingKeyKey>()("SittingKey", g.int8, (k) =>
     g.Num.within(k, 0n, 2n ** 63n - 1n),
   ),
 );

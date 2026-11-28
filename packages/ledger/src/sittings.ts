@@ -61,7 +61,7 @@ import type { RegistryLevel } from "#ledger/registry/levels.ts";
  */
 export const microsKey = Symbol("Micros");
 
-export const Micros = named("Micros", g.contract<typeof microsKey>()("Micros", g.numeric(20, 0)));
+export const Micros = named("Micros", g.domain<typeof microsKey>()("Micros", g.numeric(20, 0)));
 
 /**
  * A timed sitting's time as an application states it, in microseconds.
@@ -127,7 +127,7 @@ export const momentKey = Symbol("Moment");
 
 export const Moment = named(
   "Presence moment",
-  g.contract<typeof momentKey>()("Moment", g.int8, (t) => g.Num.within(t, 0n, clockTop)),
+  g.domain<typeof momentKey>()("Moment", g.int8, (t) => g.Num.within(t, 0n, clockTop)),
 );
 
 /**
@@ -139,7 +139,7 @@ export const readingKey = Symbol("Reading");
 
 export const Reading = named(
   "Presence reading",
-  g.contract<typeof readingKey>()("Reading", g.int8, (t) => g.Num.within(t, 0n, clockTop - 1n)),
+  g.domain<typeof readingKey>()("Reading", g.int8, (t) => g.Num.within(t, 0n, clockTop - 1n)),
 );
 
 /**
@@ -154,7 +154,7 @@ const browserReadingKey = Symbol("BrowserReading");
 
 export const BrowserReading = named(
   "Browser reading",
-  g.contract<typeof browserReadingKey>()("BrowserReading", g.int8),
+  g.domain<typeof browserReadingKey>()("BrowserReading", g.int8),
 );
 
 /**

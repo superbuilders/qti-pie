@@ -42,7 +42,7 @@ export const toReplyScore = g.mintOf(replyScoreKey);
 
 const ReplyScore = named(
   "Reply score",
-  g.contract<typeof replyScoreKey>()("ReplyScore", g.float8, (score) =>
+  g.domain<typeof replyScoreKey>()("ReplyScore", g.float8, (score) =>
     g.Logic.and([g.Logic.ge(score, 0), g.Logic.lt(score, Number.POSITIVE_INFINITY)]),
   ),
 );

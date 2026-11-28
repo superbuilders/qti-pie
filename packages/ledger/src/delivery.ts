@@ -164,7 +164,7 @@ const lastBeaconKey = Symbol("LastBeacon");
 
 const LastBeacon = named(
   "Last beacon",
-  g.contract<typeof lastBeaconKey>()("LastBeacon", g.int8, (t) =>
+  g.domain<typeof lastBeaconKey>()("LastBeacon", g.int8, (t) =>
     g.Num.within(t, -1n, clockTop - 1n),
   ),
 );
@@ -178,7 +178,7 @@ const pieceStartKey = Symbol("PieceStart");
 
 const PieceStart = named(
   "Piece start",
-  g.contract<typeof pieceStartKey>()("PieceStart", g.int8, (t) =>
+  g.domain<typeof pieceStartKey>()("PieceStart", g.int8, (t) =>
     g.Num.within(t, 0n, 2n ** 63n - 1n),
   ),
 );
@@ -192,7 +192,7 @@ const pieceEndKey = Symbol("PieceEnd");
 
 const PieceEnd = named(
   "Piece end",
-  g.contract<typeof pieceEndKey>()("PieceEnd", g.int8, (t) =>
+  g.domain<typeof pieceEndKey>()("PieceEnd", g.int8, (t) =>
     g.Num.within(t, -(2n ** 63n), clockTop - 1n),
   ),
 );

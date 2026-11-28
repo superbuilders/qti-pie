@@ -35,7 +35,7 @@ export const qtiIntegerKey = Symbol("QtiInteger");
 
 export const QtiInteger = named(
   "QTI integer",
-  g.contract<typeof qtiIntegerKey>()("QtiInteger", g.numeric(integerDigits, 0)),
+  g.domain<typeof qtiIntegerKey>()("QtiInteger", g.numeric(integerDigits, 0)),
 );
 
 /**
