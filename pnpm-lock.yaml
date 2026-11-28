@@ -394,6 +394,9 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.3.0(@types/react@19.3.0)
+      linkedom:
+        specifier: 'catalog:'
+        version: 0.18.15
       oxc-parser:
         specifier: 'catalog:'
         version: 0.159.0
