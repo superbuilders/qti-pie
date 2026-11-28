@@ -20,8 +20,8 @@ import type {
   TemplateVisibility,
 } from "#plate/model/item.ts";
 import type { RedactRecord, Showing } from "#plate/model/record.ts";
-import { own } from "#plate/model/values.ts";
-import type { Value } from "#plate/model/values.ts";
+import type { Value } from "@qti-pie/processing/value.ts";
+import { own, singlesIn } from "#plate/model/values.ts";
 
 /**
  * The text of one printed variable or `param-variable` parameter, not yet formatted: given the most
@@ -47,13 +47,8 @@ const heldValue = (record: RedactRecord, identifier: string): Option.Option<Valu
  * @param value The value.
  * @returns The integer, or none when the value is NULL or not a single integer.
  */
-const integerOf = (value: Value): Option.Option<bigint> => {
-  const [single] = value.values;
-
-  return value.cardinality === "single" && single?.baseType === "integer"
-    ? Option.some(single.value)
-    : Option.none();
-};
+const integerOf = (value: Value): Option.Option<bigint> =>
+  value.kind === "single" && value.base === "integer" ? Option.some(value.value) : Option.none();
 
 /**
  * Resolve a printed variable's `base` or `index`: a literal as written, or the integer the record
@@ -154,7 +149,7 @@ const shows = (
   identifier: string,
 ): boolean => {
   const matches = Option.exists(value, (held) =>
-    held.values.some((single) => single.baseType === "identifier" && single.value === identifier),
+    singlesIn(held).some((single) => single.base === "identifier" && single.value === identifier),
   );
 
   return showHide === "show" ? matches : !matches;
@@ -306,7 +301,9 @@ export const parameterText = (value: Value, bound: number): Option.Option<string
     {
       ...plainPrinting,
       format: Option.some(
-        value.baseType === "float" || value.baseType === "duration" ? "%G" : "%i",
+        singlesIn(value).some((single) => single.base === "float" || single.base === "duration")
+          ? "%G"
+          : "%i",
       ),
     },
     bound,

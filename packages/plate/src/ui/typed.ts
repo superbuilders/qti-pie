@@ -29,8 +29,9 @@ import {
   typedText,
 } from "#plate/model/typed-text.ts";
 import type { TypedDeclared, TypedReading, Written } from "#plate/model/typed-text.ts";
-import { format, isRecordValue } from "#plate/model/values.ts";
-import type { ResponseValue, Single } from "#plate/model/values.ts";
+import { writeValue } from "@qti-pie/processing/value.ts";
+import type { Value } from "@qti-pie/processing/value.ts";
+import { singlesIn, writable } from "#plate/model/values.ts";
 import type { Typed } from "#plate/held.ts";
 import { useTypedResponse } from "#plate/ui/responses.tsx";
 import type { TypedResponse } from "#plate/ui/responses.tsx";
@@ -69,7 +70,7 @@ const fails = (matcher: Matcher, text: string, reading: TypedReading): boolean =
   posts(text, reading) &&
   Result.match(readTyped(text, { ...reading, blankIsEmpty: false }), {
     onFailure: () => true,
-    onSuccess: (single) => Option.exists(single, (read) => !matches(matcher, format(read))),
+    onSuccess: (single) => Option.exists(single, (read) => !matches(matcher, writeValue(read))),
   });
 
 /**
@@ -119,7 +120,7 @@ export interface BoxCounts {
  */
 interface Laid {
   readonly boxes: Boxes;
-  readonly seen: ResponseValue | Typed;
+  readonly seen: Value | Typed;
 }
 
 /**
@@ -169,13 +170,14 @@ const withBox = (boxes: Boxes, index: number, change: (box: Box) => Box): Boxes 
  * @param written How a box's text stands in its response.
  * @returns The texts, in order.
  */
-const textsOf = (value: ResponseValue, reading: TypedReading, written: Written): string[] => {
-  const singles: readonly Single[] = isRecordValue(value)
-    ? value.fields.flatMap((field) => (field.identifier === "stringValue" ? [field.value] : []))
-    : value.values;
+const textsOf = (value: Value, reading: TypedReading, written: Written): string[] => {
+  const singles =
+    value.kind === "record"
+      ? value.fields.flatMap((field) => (field.name === "stringValue" ? writable(field.value) : []))
+      : singlesIn(value);
 
   return singles.flatMap((single) =>
-    single.baseType === "string" || single.baseType === "integer" || single.baseType === "float"
+    single.base === "string" || single.base === "integer" || single.base === "float"
       ? [written.read(typedText(single, reading.base))]
       : [],
   );

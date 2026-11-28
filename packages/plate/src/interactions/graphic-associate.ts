@@ -72,8 +72,10 @@ import type {
   RedactedLevel,
   ReferencingChoice,
 } from "#plate/model/item.ts";
-import { isRecordValue } from "#plate/model/values.ts";
-import type { Declared, ResponseValue, Single } from "#plate/model/values.ts";
+import { isText, single } from "@qti-pie/processing/value.ts";
+import type { Value } from "@qti-pie/processing/value.ts";
+import { fromSingles, singlesIn } from "#plate/model/values.ts";
+import type { Declared } from "#plate/model/values.ts";
 import { areaGeometries } from "#plate/vocabulary.ts";
 import type { AreaGeometry } from "#plate/vocabulary.ts";
 
@@ -260,21 +262,18 @@ const keptPairs = (
  * @param stored The stored or correct response.
  * @returns The value the interaction shows; a record, which a `pair` never is, as it was.
  */
-const shownValue = (
-  interaction: GraphicAssociateInteraction,
-  stored: ResponseValue,
-): ResponseValue => {
-  if (isRecordValue(stored)) {
+const shownValue = (interaction: GraphicAssociateInteraction, stored: Value): Value => {
+  if (stored.kind === "null" || stored.kind === "record") {
     return stored;
   }
 
-  return {
-    ...stored,
-    values: keptPairs(interaction, unorderedPairsOf(stored.values)).map((pair): Single => ({
-      baseType: "pair",
-      value: pair,
-    })),
-  };
+  return fromSingles(
+    "pair",
+    stored.kind,
+    keptPairs(interaction, unorderedPairsOf(singlesIn(stored))).flatMap(([first, second]) =>
+      isText(first) && isText(second) ? [single("pair", { first, second })] : [],
+    ),
+  );
 };
 
 /**

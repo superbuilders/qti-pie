@@ -26,8 +26,10 @@ import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
 import { interactionsIn } from "#plate/model/interactions.ts";
 import { recordOf } from "#plate/test/records.ts";
-import { format, isNullResponse, isRecordValue, nullOf, own } from "#plate/model/values.ts";
-import type { Responses, ResponseValue, Value } from "#plate/model/values.ts";
+import { nullOf, single, textValue, writeValue } from "@qti-pie/processing/value.ts";
+import type { ContainerCardinality, Value } from "@qti-pie/processing/value.ts";
+import { own, singlesIn, writable } from "#plate/model/values.ts";
+import type { DeliveredBaseType, Responses } from "#plate/model/values.ts";
 import { redact } from "#plate/redact.ts";
 import type { Redacted } from "#plate/redact/walk.ts";
 import { sameResponse } from "#plate/held.ts";
@@ -82,8 +84,11 @@ const atDefault: Start = { kind: "default" };
  * @param cardinality Its cardinality.
  * @returns The start.
  */
-const emptyAs = (baseType: Value["baseType"], cardinality: Value["cardinality"]): Start => ({
-  holds: nullOf(baseType, cardinality),
+const emptyAs = (
+  baseType: DeliveredBaseType,
+  cardinality: "single" | ContainerCardinality,
+): Start => ({
+  holds: nullOf({ base: baseType, cardinality }),
   kind: "empty",
 });
 
@@ -133,11 +138,7 @@ const cases: readonly Case[] = [
       {
         response: "HINT",
         start: {
-          holds: {
-            baseType: "boolean",
-            cardinality: "single",
-            values: [{ baseType: "boolean", value: false }],
-          },
+          holds: single("boolean", false),
           kind: "empty",
         },
         values: ["true"],
@@ -292,20 +293,23 @@ const secretsOf = (accepted: Accepted): readonly string[] => {
   const declarations = [...accepted.item.responses.values()];
   const defaults = new Set(
     declarations.flatMap((declaration) =>
-      Option.toArray(declaration.defaultValue).flatMap((value) => value.values.map(format)),
+      Option.toArray(declaration.defaultValue).flatMap((value) => singlesIn(value).map(writeValue)),
     ),
   );
 
   return declarations
     .flatMap((declaration) => [
-      ...Option.toArray(declaration.correct).flatMap((value) => value.values),
+      ...Option.toArray(declaration.correct).flatMap(singlesIn),
       ...Option.match(declaration.mapping, {
         onNone: () => [],
-        onSome: (mapping) => mapping.entries.map((entry) => entry.key),
+        onSome: (mapping) =>
+          mapping.entries.flatMap((entry) =>
+            entry.key.kind === "single" ? writable(entry.key) : [],
+          ),
       }),
     ])
-    .filter((single) => single.baseType !== "identifier" && single.baseType !== "directedPair")
-    .map(format)
+    .filter((member) => member.base !== "identifier" && member.base !== "directedPair")
+    .map(writeValue)
     .filter((secret) => !defaults.has(secret));
 };
 
@@ -317,7 +321,7 @@ const secretsOf = (accepted: Accepted): readonly string[] => {
  * @param where The item, for the failure message.
  * @returns The value.
  */
-const startedAt = (started: Responses, response: string, where: string): ResponseValue =>
+const startedAt = (started: Responses, response: string, where: string): Value =>
   (Object.hasOwn(started, response) ? started[response] : undefined) ??
   assert.fail(`${where}: the start holds no ${response}`);
 
@@ -357,20 +361,15 @@ const holdsStart = (
     const value = startedAt(started, response, where);
     const expected = start.kind === "default" ? declared : start.holds;
 
-    assert.isFalse(isRecordValue(value), `${where}: ${response} starts as a record`);
-
-    if (!isRecordValue(value)) {
-      assert.isTrue(
-        sameResponse(value, expected),
-        `${where}: ${response} starts at ${JSON.stringify(value.values.map(format))}, not ${JSON.stringify(expected.values.map(format))}`,
-      );
-    }
+    assert.notStrictEqual(value.kind, "record", `${where}: ${response} starts as a record`);
+    assert.isTrue(
+      sameResponse(value, expected),
+      `${where}: ${response} starts at ${JSON.stringify(singlesIn(value).map(writeValue))}, not ${JSON.stringify(singlesIn(expected).map(writeValue))}`,
+    );
   }
 
   const startedTexts = new Set(
-    Object.values(started).flatMap((value) =>
-      isRecordValue(value) ? [] : value.values.map(format),
-    ),
+    Object.values(started).flatMap((value) => singlesIn(value).map(writeValue)),
   );
   const json = jsonOf(redacted);
 
@@ -400,7 +399,7 @@ const declaredStarts = (accepted: Accepted): ReadonlyMap<string, Start> =>
               declaredStart(
                 accepted,
                 declaration.identifier,
-                nullOf(declaration.baseType, declaration.cardinality),
+                nullOf({ base: declaration.baseType, cardinality: declaration.cardinality }),
               ),
             ] as const,
           ]
@@ -438,13 +437,7 @@ describe("a fresh attempt's start", () => {
 
       assert.deepStrictEqual(
         Object.values(startingResponses(accepted, feedbackHidden)),
-        [
-          {
-            baseType: "float",
-            cardinality: "single",
-            values: [{ baseType: "float", value: 0.75 }],
-          },
-        ],
+        [single("float", 0.75)],
         "slider-float starts at its default",
       );
     }),
@@ -473,18 +466,17 @@ describe("a fresh attempt's start", () => {
       );
       const restored = restore(
         accepted,
-        recordOf({ attempt: "submitted", responses: { RESPONSE: nullOf("string", "single") } }),
+        recordOf({
+          attempt: "submitted",
+          responses: { RESPONSE: nullOf({ base: "string", cardinality: "single" }) },
+        }),
       );
       const shown = Option.getOrElse(own(restored.values, "RESPONSE"), () =>
         assert.fail("the record holds no RESPONSE"),
       );
 
-      assert.deepStrictEqual(started, {
-        baseType: "string",
-        cardinality: "single",
-        values: [{ baseType: "string", value: "six" }],
-      });
-      assert.isTrue(isNullResponse(shown));
+      assert.deepStrictEqual(started, textValue("string", "six"));
+      assert.strictEqual(shown.kind, "null");
     }),
   );
 });

@@ -55,26 +55,26 @@ export const SittingKey = named(
 export const toSittingKey = g.mintOf(sittingKeyKey);
 
 /**
- * The most UTF-8 bytes of a scorer's id: the widest id an installation names a person who scores
- * by. edullm's are Clerk user ids, `user_` and at most 64 ASCII letters or digits, 69 bytes.
- *
- * @limitKind derived
- * @owner the QTI ledger
- * @unit UTF-8 bytes
- * @scope every scorer id an assertion or a person's value holds
- * @derivation `user_` (5 bytes) and Clerk's at most 64 ASCII letters or digits, the bound edullm's Clerk user id states
+ * A sitting's key as a value: a bigint minted under the key's contract.
  */
-const scorerIdBytes = 69;
+export type SittingKeyValue = g.Marked<bigint, typeof sittingKeyKey>;
 
 /**
- * A scorer's id: the person who scores an external-scored outcome or a rubric group by hand, an
- * opaque text of one byte or more the application assigns, of at most {@link scorerIdBytes} UTF-8
- * bytes. QTI names the human scorer ("a human must score the Item", information model Table 8.21)
- * and no form of their identity; an application's own level states who may score (edullm's admin
- * rule over its Clerk users). A scorer is no learner: {@link LearnerId} is another fact, whatever
- * text the two admit.
+ * A decision's seed: the version 4 UUID an application's decision draws for a sitting, which every
+ * draw the sitting makes keys from (a member's processing seed, a shuffling section's ranks), so
+ * the same sitting draws the same at every read.
  */
-export const ScorerId = named("Scorer id", g.str.bytes(scorerIdBytes, someText));
+export const decisionSeedKey = Symbol("DecisionSeed");
+
+export const DecisionSeed = named(
+  "Decision seed",
+  g.contract<typeof decisionSeedKey>()("DecisionSeed", g.uuid),
+);
+
+/**
+ * A decision's seed as an application draws it: a version 4 UUID in its canonical lowercase text.
+ */
+export const toDecisionSeed = g.mintOf(decisionSeedKey);
 
 /**
  * Any text: a value of a text base type (`identifier`, `uri`, a pair's sides, a file's type), or an

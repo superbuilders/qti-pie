@@ -5,12 +5,13 @@
  * views (`#test-content.ts`), each read from QTI 3.0.1's information model (`info301.txt`), its
  * class texts:
  *
- * - **Members, completely** and **Members only**: a sitting's item sessions are exactly its test's
- *   members, one per item ref, each named by the item document its ref names (IMPL-TESTS'
- *   `TestMember.document`; SV-KEY-01: an item is `(package, path)`), which no other ref of the test
- *   names, its identifier its item's (§4.1.1) and unique within the test (§4.2.1). "If no selection
- *   rules are given it must be assumed that all elements are to be selected" (Table 5.129,
- *   info:42753), and a delivered test selects nothing (`DeliveredTest`).
+ * - A sitting's item sessions are exactly its test's members by construction: each is derived from
+ *   its test session and its test's members (`#ledger/item-sessions.ts` ItemSession), one per item
+ *   ref, each named by the item document its ref names (IMPL-TESTS' `TestMember.document`;
+ *   SV-KEY-01: an item is `(package, path)`), its identifier its item's (§4.1.1) and unique within
+ *   the test (§4.2.1). "If no selection rules are given it must be assumed that all elements are to
+ *   be selected" (Table 5.129, info:42753), and a delivered test selects nothing
+ *   (`DeliveredTest`).
  * - **One attempt**: at most one attempt per member's item session, but an unlimited member's. In a
  *   simultaneous part "By definition the candidate can take one and only one attempt at each item"
  *   (the overview, info:5376, from TestPart's `submission-mode`, Table 5.159.5); in an individual
@@ -68,7 +69,6 @@ import { named } from "#ledger/laws.ts";
 export const testLawsOf = (ledger: LedgerLevel) => {
   const {
     ItemRefDocument,
-    ItemSession,
     MemberPlace,
     NavigationMode,
     Node,
@@ -118,32 +118,15 @@ export const testLawsOf = (ledger: LedgerLevel) => {
   const ShuffledMember = g.derived("ShuffledMember", shuffledMembers);
 
   /**
-   * Each item session of a sitting's stage, with its sitting's test: `package` and `path` the item
-   * session's, `testPackage` and `test` the sitting's.
-   */
-  const sittingSessions = g.query(ledger).rule((r) => {
-    const { child, stage, package: pkg, path } = g.v(ItemSession, "session");
-    const { package: testPackage, path: test } = g.v(TestSession, "sitting");
-
-    return r
-      .match(ItemSession, { child, package: pkg, path, stage })
-      .match(TestSession, { child, package: testPackage, path: test, stage })
-      .find({ child, package: pkg, path, stage, test, testPackage });
-  });
-  const SittingSession = g.derived("SittingSession", sittingSessions);
-
-  /**
    * Each attempt of a sitting's item session, with its stage.
    */
   const testAttempts = g.query(ledger).rule((r) => {
-    const { child, package: pkg, path, n, at } = g.v(ResponseSnapshot, "attempt");
-    const { stage } = g.v(ItemSession, "session");
+    const { child, package: pkg, path, stage, at } = g.v(ResponseSnapshot, "attempt");
 
     return r
-      .match(ResponseSnapshot, { at, child, kind: "attempt", n, package: pkg, path })
-      .match(ItemSession, { child, n, package: pkg, path, stage })
+      .match(ResponseSnapshot, { at, child, kind: "attempt", package: pkg, path, stage })
       .match(TestSession, { child, stage })
-      .find({ at, child, n, package: pkg, path, stage });
+      .find({ at, child, package: pkg, path, stage });
   });
 
   /**
@@ -153,16 +136,16 @@ export const testLawsOf = (ledger: LedgerLevel) => {
   const LimitedTestAttempt = g.derived(
     "LimitedTestAttempt",
     g.query(ledger).rule((r) => {
-      const { at, child, n, package: pkg, path, stage } = g.v(testAttempts, "limitedAttempt");
+      const { at, child, package: pkg, path, stage } = g.v(testAttempts, "limitedAttempt");
       const { path: test } = g.v(TestSession, "limitedSitting");
       const { start } = g.v(TestMember, "limitedMember");
 
       return r
-        .match(testAttempts, { at, child, n, package: pkg, path, stage })
+        .match(testAttempts, { at, child, package: pkg, path, stage })
         .match(TestSession, { child, package: pkg, path: test, stage })
         .match(TestMember, { document: path, package: pkg, path: test, start })
         .where(r.not(UnlimitedMember, { package: pkg, path: test, start }))
-        .find({ at, child, n, package: pkg, path, stage });
+        .find({ at, child, package: pkg, path, stage });
     }),
   );
 
@@ -194,12 +177,10 @@ export const testLawsOf = (ledger: LedgerLevel) => {
    * Each sitting's member with a save.
    */
   const savedMembers = g.query(ledger).rule((r) => {
-    const { child, package: pkg, path, n } = g.v(ResponseSnapshot, "save");
-    const { stage } = g.v(ItemSession, "savedSession");
+    const { child, package: pkg, path, stage } = g.v(ResponseSnapshot, "save");
 
     return r
-      .match(ResponseSnapshot, { child, kind: "save", n, package: pkg, path })
-      .match(ItemSession, { child, n, package: pkg, path, stage })
+      .match(ResponseSnapshot, { child, kind: "save", package: pkg, path, stage })
       .match(TestSession, { child, stage })
       .find({ child, package: pkg, path, stage });
   });
@@ -475,7 +456,6 @@ export const testLawsOf = (ledger: LedgerLevel) => {
   const relations = [
     SittingMember,
     ShuffledMember,
-    SittingSession,
     LimitedTestAttempt,
     AttemptedMember,
     PresentedMember,
@@ -491,42 +471,11 @@ export const testLawsOf = (ledger: LedgerLevel) => {
   ] as const;
 
   /**
-   * Members, completely: every member of a sitting's test has its item session in the sitting's
-   * stage.
-   */
-  const membersCompletely = named(
-    "Members, completely",
-    g.contained(
-      g.on(SittingMember, "child", "stage", "package", "path"),
-      g.on(ItemSession, "child", "stage", "package", "path"),
-    ),
-  );
-
-  /**
-   * Members only, its package: every item session of a sitting's stage is in its test's package.
-   */
-  const memberPackage = named(
-    "Members only, its package",
-    g.check("MemberPackage", SittingSession, (s) => s.eq(s.package, s.testPackage)),
-  );
-
-  /**
-   * Members only: every item session of a sitting's stage is of a member of its test.
-   */
-  const membersOnly = named(
-    "Members only",
-    g.contained(
-      g.on(SittingSession, "package", "test", "path"),
-      g.on(TestMember, "package", "path", "document"),
-    ),
-  );
-
-  /**
    * One attempt: at most one attempt per member's item session, an unlimited member's aside.
    */
   const oneAttempt = named(
     "One attempt",
-    g.key(g.on(LimitedTestAttempt, "child", "package", "path", "n")),
+    g.key(g.on(LimitedTestAttempt, "child", "stage", "package", "path")),
   );
 
   /**
@@ -663,7 +612,6 @@ export const testLawsOf = (ledger: LedgerLevel) => {
   );
 
   const laws = [
-    membersCompletely,
     membersPlaced,
     placedAtRefDocument,
     placedAtRefSection,
@@ -671,8 +619,6 @@ export const testLawsOf = (ledger: LedgerLevel) => {
     placedByRank,
     shuffledRanked,
     rankedOnlyShuffled,
-    memberPackage,
-    membersOnly,
     oneAttempt,
     submittedWithTheEnd,
     endSubmitsPresented,

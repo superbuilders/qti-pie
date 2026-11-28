@@ -1,8 +1,8 @@
 /**
  * The latest save of each item session of a sitting, with every value it holds, by its shape
- * (`#ledger/served-values.ts` `ValueRows`): what a reopened item restores, QTI's suspended state
+ * (`#ledger/value-cells.ts` `ValueRows`): what a reopened item restores, QTI's suspended state
  * (§2.2.1), "the candidate's responses are restored correctly" (conformance T-14),
- * `#ledger/served-values.ts` `responsesOfRows` reading it into the responses
+ * `#ledger/served-item.ts` `savedResponsesOf` reading it into the responses
  * `#ledger/served-item.ts` `resumedOf` starts the item from. An application attaches it under its
  * own read of the sitting, so every member's save is part of that read's one statement.
  *
@@ -15,7 +15,7 @@
 import * as g from "@bjornpagen/grizzle";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 import { latestSavesOf } from "#ledger/sitting-queries.ts";
-import type { SittingKey } from "#ledger/keys.ts";
+import { LearnerId, SittingKey } from "#ledger/keys.ts";
 
 /**
  * A text field as a parent row carries it to the reads attached to it.
@@ -36,11 +36,6 @@ type SittingKeyTerm = g.Term<
 >;
 
 /**
- * An item session's place as a parent row carries it.
- */
-type NaturalTerm = g.Term<g.NaturalDomain, unknown, unknown, "bigint", unknown, g.Facts, unknown>;
-
-/**
  * An instant as a parent row carries it.
  */
 type InstantTerm = g.Term<g.InstantDomain, unknown, unknown, "bigint", unknown, g.Facts, unknown>;
@@ -56,23 +51,23 @@ export type SittingTerms = Readonly<{ child: TextTerm; stage: SittingKeyTerm }>;
 type SaveKey = Readonly<{
   at: InstantTerm;
   child: TextTerm;
-  n: NaturalTerm;
   package: TextTerm;
   path: TextTerm;
+  stage: SittingKeyTerm;
 }>;
 
 /**
  * A save's key alone, out of a row that carries it.
  *
  * @param key The row.
- * @returns Its child, item, place and instant.
+ * @returns Its child, sitting, item and instant.
  */
 const keyOf = (key: SaveKey) => ({
   at: key.at,
   child: key.child,
-  n: key.n,
   package: key.package,
   path: key.path,
+  stage: key.stage,
 });
 
 /**
@@ -85,8 +80,7 @@ const keyOf = (key: SaveKey) => ({
  *   `ordered` and `record` its value rows.
  */
 export const savedRowsOf = (delivery: DeliveryLevel) => {
-  const { ItemSession, SnapshotMultiple, SnapshotOrdered, SnapshotRecord, SnapshotSingle } =
-    delivery.relations;
+  const { SnapshotMultiple, SnapshotOrdered, SnapshotRecord, SnapshotSingle } = delivery.relations;
   const saves = latestSavesOf(delivery);
 
   const singlesOf = (save: SaveKey) =>
@@ -123,12 +117,11 @@ export const savedRowsOf = (delivery: DeliveryLevel) => {
         .find({ field, value, variable });
     });
 
-  const sittingAt = g.query(delivery).rule((r) => {
-    const child = r.param("child", ItemSession.fields.child);
-    const stage = r.param("stage", ItemSession.fields.stage);
-
-    return r.match(ItemSession, { child, stage }).find({ child, stage });
-  });
+  const sittingAt = g
+    .query(delivery)
+    .rule((r) =>
+      r.find({ child: r.param("child", LearnerId), stage: r.param("stage", SittingKey) }),
+    );
 
   return (sitting: SittingTerms) =>
     g
@@ -137,11 +130,11 @@ export const savedRowsOf = (delivery: DeliveryLevel) => {
         const savesAt = saves.bind({
           sittings: sittingAt.bind({ child: sitting.child, stage: sitting.stage }),
         });
-        const { at, child, n, package: pkg, path } = g.v(savesAt, "saved");
+        const { at, child, package: pkg, path, stage } = g.v(savesAt, "saved");
 
         return r
-          .match(savesAt, { at, child, n, package: pkg, path })
-          .find({ at, child, n, package: pkg, path });
+          .match(savesAt, { at, child, package: pkg, path, stage })
+          .find({ at, child, package: pkg, path, stage });
       })
       .attach("single", singlesOf, "array")
       .attach("multiple", multiplesOf, "array")

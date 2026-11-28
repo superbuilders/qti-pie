@@ -8,7 +8,7 @@
  */
 import * as g from "@bjornpagen/grizzle";
 import { EntryPath, PackageName } from "@qti-pie/pantry/qti/limits.ts";
-import { LearnerId, SittingKey } from "#ledger/keys.ts";
+import { DecisionSeed, LearnerId, SittingKey } from "#ledger/keys.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 
 /**
@@ -30,7 +30,7 @@ export const takenHeading = {
   ...sittingHeading,
   package: PackageName,
   path: EntryPath,
-  seed: g.uuid,
+  seed: DecisionSeed,
 } as const;
 
 /**
@@ -111,10 +111,9 @@ export const sittingStandingOf = (delivery: DeliveryLevel) => {
 };
 
 /**
- * The sitting of the item session a call names by its key, `child`, `package`, `path` and `n`: the
- * stage ItemSession holds it at. What a write over one attempt binds `sittings` to (an
- * evaluation, a person's value, an assertion), so it settles that attempt's sitting with no stage
- * parameter.
+ * The sitting of the item session a call names by its key, `child`, `stage`, `package` and
+ * `path`, where the session is one: what a write over one attempt binds `sittings` to (an
+ * evaluation, a person's value, an assertion), so it settles that attempt's sitting.
  */
 export const sittingOfSessionOf = (delivery: DeliveryLevel) => {
   const { ItemSession, ResponseSnapshot } = delivery.relations;
@@ -125,12 +124,14 @@ export const sittingOfSessionOf = (delivery: DeliveryLevel) => {
     return r
       .match(ItemSession, {
         child,
-        n: r.param("n", ResponseSnapshot.fields.n),
         package: r.param("package", ResponseSnapshot.fields.package),
         path: r.param("path", ResponseSnapshot.fields.path),
         stage,
       })
-      .where(r.eq(child, r.param("child", LearnerId)))
+      .where(
+        r.eq(child, r.param("child", LearnerId)),
+        r.eq(stage, r.param("stage", ResponseSnapshot.fields.stage)),
+      )
       .find({ child, stage });
   });
 };
@@ -179,19 +180,17 @@ export const endedSittingOf = (delivery: DeliveryLevel) => {
  * Each item session of the call's sittings that has a save, with its latest save's instant.
  */
 export const latestSavesOf = (delivery: DeliveryLevel) => {
-  const { ItemSession, ResponseSnapshot } = delivery.relations;
+  const { ResponseSnapshot } = delivery.relations;
 
   return g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
     const { child, stage } = g.v(sittings, "savedSitting");
-    const { package: pkg, path, n } = g.v(ItemSession, "savedSession");
-    const { at } = g.v(ResponseSnapshot, "save");
+    const { package: pkg, path, at } = g.v(ResponseSnapshot, "save");
 
     return r
       .match(sittings, { child, stage })
-      .match(ItemSession, { child, n, package: pkg, path, stage })
-      .match(ResponseSnapshot, { at, child, kind: "save", n, package: pkg, path })
-      .find({ at: r.max(at), child, n, package: pkg, path });
+      .match(ResponseSnapshot, { at, child, kind: "save", package: pkg, path, stage })
+      .find({ at: r.max(at), child, package: pkg, path, stage });
   });
 };
 
@@ -251,12 +250,12 @@ const shownSaveOf = (delivery: DeliveryLevel, saves: LatestSaves) => {
     const shownAt = shown.bind({ sittings });
     const savesAt = saves.bind({ sittings });
     const { child, stage, package: pkg, path } = g.v(shownAt, "shown");
-    const { n, at } = g.v(savesAt, "shownSave");
+    const { at } = g.v(savesAt, "shownSave");
 
     return r
       .match(shownAt, { child, package: pkg, path, stage })
-      .match(savesAt, { at, child, n, package: pkg, path })
-      .find({ at, child, n, package: pkg, path, stage });
+      .match(savesAt, { at, child, package: pkg, path, stage })
+      .find({ at, child, package: pkg, path, stage });
   });
 };
 
@@ -279,39 +278,39 @@ const shownHeldOf = (delivery: DeliveryLevel, shownSave: ShownSaves) => {
     .query(delivery)
     .rule((r) => {
       const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = g.v(shownAt, "heldShown");
+      const { at, child, package: pkg, path, stage } = g.v(shownAt, "heldShown");
 
       return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotSingle, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
+        .match(shownAt, { at, child, package: pkg, path, stage })
+        .match(SnapshotSingle, { at, child, package: pkg, path, stage })
+        .find({ child, package: pkg, path, stage });
     })
     .rule((r) => {
       const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = g.v(shownAt, "heldShown");
+      const { at, child, package: pkg, path, stage } = g.v(shownAt, "heldShown");
 
       return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotMultiple, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
+        .match(shownAt, { at, child, package: pkg, path, stage })
+        .match(SnapshotMultiple, { at, child, package: pkg, path, stage })
+        .find({ child, package: pkg, path, stage });
     })
     .rule((r) => {
       const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = g.v(shownAt, "heldShown");
+      const { at, child, package: pkg, path, stage } = g.v(shownAt, "heldShown");
 
       return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotOrdered, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
+        .match(shownAt, { at, child, package: pkg, path, stage })
+        .match(SnapshotOrdered, { at, child, package: pkg, path, stage })
+        .find({ child, package: pkg, path, stage });
     })
     .rule((r) => {
       const shownAt = shownSave.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { at, child, n, package: pkg, path, stage } = g.v(shownAt, "heldShown");
+      const { at, child, package: pkg, path, stage } = g.v(shownAt, "heldShown");
 
       return r
-        .match(shownAt, { at, child, n, package: pkg, path, stage })
-        .match(SnapshotRecord, { at, child, n, package: pkg, path })
-        .find({ child, n, package: pkg, path, stage });
+        .match(shownAt, { at, child, package: pkg, path, stage })
+        .match(SnapshotRecord, { at, child, package: pkg, path, stage })
+        .find({ child, package: pkg, path, stage });
     });
 };
 
@@ -383,14 +382,14 @@ const inProgressOf = (delivery: DeliveryLevel, saves: LatestSaves) => {
    */
   const attemptedSince = g.query(delivery).rule((r) => {
     const savesAt = saves.bind({ sittings: r.relation("sittings", sittingHeading) });
-    const { child, package: pkg, path, n, at: saved } = g.v(savesAt, "sinceSave");
+    const { child, package: pkg, path, stage, at: saved } = g.v(savesAt, "sinceSave");
     const { at } = g.v(ResponseSnapshot, "attemptSince");
 
     return r
-      .match(savesAt, { at: saved, child, n, package: pkg, path })
-      .match(ResponseSnapshot, { at, child, kind: "attempt", n, package: pkg, path })
+      .match(savesAt, { at: saved, child, package: pkg, path, stage })
+      .match(ResponseSnapshot, { at, child, kind: "attempt", package: pkg, path, stage })
       .where(r.ge(at, saved))
-      .find({ child, n, package: pkg, path });
+      .find({ child, package: pkg, path, stage });
   });
 
   return g
@@ -398,13 +397,13 @@ const inProgressOf = (delivery: DeliveryLevel, saves: LatestSaves) => {
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
       const { child, stage } = g.v(sittings, "unattemptedSitting");
-      const { package: pkg, path, n } = g.v(ItemSession, "unattempted");
+      const { package: pkg, path } = g.v(ItemSession, "unattempted");
 
       return r
         .match(sittings, { child, stage })
-        .match(ItemSession, { child, n, package: pkg, path, stage })
-        .where(r.not(ResponseSnapshot, { child, kind: "attempt", n, package: pkg, path }))
-        .find({ child, n, package: pkg, path, stage });
+        .match(ItemSession, { child, package: pkg, path, stage })
+        .where(r.not(ResponseSnapshot, { child, kind: "attempt", package: pkg, path, stage }))
+        .find({ child, package: pkg, path, stage });
     })
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
@@ -413,31 +412,29 @@ const inProgressOf = (delivery: DeliveryLevel, saves: LatestSaves) => {
       const { child, stage } = g.v(sittings, "resavedSitting");
       const { package: pkg, path: test } = g.v(TestSession, "resavedTest");
       const { document, item } = g.v(TestMember, "resavedMember");
-      const { n } = g.v(ItemSession, "resaved");
 
       return r
         .match(sittings, { child, stage })
         .match(TestSession, { child, package: pkg, path: test, stage })
         .match(TestMember, { document, item, package: pkg, path: test })
         .match(UnlimitedMember, { item, package: pkg, path: test })
-        .match(ItemSession, { child, n, package: pkg, path: document, stage })
-        .match(savesAt, { child, n, package: pkg, path: document })
-        .where(r.not(attemptedSinceAt, { child, n, package: pkg, path: document }))
-        .find({ child, n, package: pkg, path: document, stage });
+        .match(savesAt, { child, package: pkg, path: document, stage })
+        .where(r.not(attemptedSinceAt, { child, package: pkg, path: document, stage }))
+        .find({ child, package: pkg, path: document, stage });
     });
 };
 
 /**
  * The item sessions the end of each of the call's sittings submits, by the close rule (module note
- * of `#ledger/finish.ts`), each by its key: one rule per way a part's end submits, the part its
- * member's item ref is in (`TestMember.part`, the place of the test's one part), each a member
- * whose attempt is in progress ({@link inProgressOf}), over the close's one `saves`.
+ * of `#ledger/finish.ts`), each by its key, as the sitting stands: what a grade's read reads before
+ * the end and the end's write holds its attempts to: one rule per way a part's end submits, the
+ * part its member's item ref is in (`TestMember.part`, the place of the test's one part), each a
+ * member whose attempt is in progress ({@link inProgressOf}), over the close's one `saves`.
  */
 const closingOf = (delivery: DeliveryLevel, saves: LatestSaves) => {
-  const { TestMember, TestPresented } = delivery.relations;
+  const { TestMember, TestPresented, TestSession } = delivery.relations;
   const parts = partsOf(delivery);
   const inProgress = inProgressOf(delivery, saves);
-  const ended = endedSittingOf(delivery);
   const shownSave = shownSaveOf(delivery, saves);
   /**
    * The member on screen, by its item session, where its latest save holds a value.
@@ -448,37 +445,38 @@ const closingOf = (delivery: DeliveryLevel, saves: LatestSaves) => {
     .query(delivery)
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const endedAt = ended.bind({ sittings });
       const inProgressAt = inProgress.bind({ sittings });
-      const { child, stage, package: pkg, path: test } = g.v(endedAt, "presentedSitting");
+      const { child, stage } = g.v(sittings, "presentedSitting");
+      const { package: pkg, path: test } = g.v(TestSession, "presentedTest");
       const { path: item } = g.v(TestPresented, "presentedShown");
       const { part } = g.v(TestMember, "presentedMember");
-      const { n } = g.v(inProgressAt, "presentedSession");
 
       return r
-        .match(endedAt, { child, package: pkg, path: test, stage })
+        .match(sittings, { child, stage })
+        .match(TestSession, { child, package: pkg, path: test, stage })
         .match(TestPresented, { child, package: pkg, path: item, stage })
         .match(TestMember, { document: item, package: pkg, part, path: test })
         .match(parts.presented, { package: pkg, path: test, start: part })
-        .match(inProgressAt, { child, n, package: pkg, path: item, stage })
-        .find({ child, n, package: pkg, path: item });
+        .match(inProgressAt, { child, package: pkg, path: item, stage })
+        .find({ child, package: pkg, path: item, stage });
     })
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const endedAt = ended.bind({ sittings });
       const shownHeldAt = shownHeld.bind({ sittings });
       const inProgressAt = inProgress.bind({ sittings });
-      const { child, stage, package: pkg, path: test } = g.v(endedAt, "linearSitting");
-      const { path: item, n } = g.v(shownHeldAt, "linearShown");
+      const { child, stage } = g.v(sittings, "linearSitting");
+      const { package: pkg, path: test } = g.v(TestSession, "linearTest");
+      const { path: item } = g.v(shownHeldAt, "linearShown");
       const { part } = g.v(TestMember, "linearMember");
 
       return r
-        .match(endedAt, { child, package: pkg, path: test, stage })
-        .match(shownHeldAt, { child, n, package: pkg, path: item, stage })
+        .match(sittings, { child, stage })
+        .match(TestSession, { child, package: pkg, path: test, stage })
+        .match(shownHeldAt, { child, package: pkg, path: item, stage })
         .match(TestMember, { document: item, package: pkg, part, path: test })
         .match(parts.linear, { package: pkg, path: test, start: part })
-        .match(inProgressAt, { child, n, package: pkg, path: item, stage })
-        .find({ child, n, package: pkg, path: item });
+        .match(inProgressAt, { child, package: pkg, path: item, stage })
+        .find({ child, package: pkg, path: item, stage });
     });
 };
 

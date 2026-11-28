@@ -1,115 +1,107 @@
+/**
+ * What plate adds to processing's value model (`#plate/model/values.ts`), against QTI 3.0.1's
+ * information model: the base types a delivered item declares are BaseTypeEnum's eleven (§8.14)
+ * but `file`; a value read from singles is NULL where it holds none, "empty containers ... are
+ * always treated as NULL values" (§2.2.2); and a map of values is read by its own keys alone.
+ *
+ * @module
+ */
 import { assert, describe, it } from "@effect/vitest";
-import { growthFactor, growthLimit, growthRatio } from "@qti-pie/crust/test/growth.ts";
-import { Effect, Option, Result } from "effect";
-import { format, parseElementText, parseLexical } from "#plate/model/values.ts";
-import type { ModelledBaseType, Single } from "#plate/model/values.ts";
+import { nullOf, recordOf, single, textValue } from "@qti-pie/processing/value.ts";
+import type { SingleOf } from "@qti-pie/processing/value.ts";
+import { Option } from "effect";
+import { deliveredBaseTypes, fromSingles, own, singlesIn } from "#plate/model/values.ts";
 
-describe("parseElementText", () => {
-  it.effect("trims a 100,000-character whitespace run in linear time", () =>
-    Effect.gen(function* linearTrim() {
-      const run = " \t\n\r".repeat(25_000);
-      const shorterRun = " \t\n\r".repeat(25_000 / growthFactor);
-      const cases: readonly (readonly [
-        ModelledBaseType,
-        (whitespace: string) => string,
-        Single,
-      ])[] = [
-        ["identifier", (whitespace) => `${whitespace}x`, { baseType: "identifier", value: "x" }],
-        [
-          "pair",
-          (whitespace) => `A${whitespace}B${whitespace}`,
-          { baseType: "pair", value: ["A", "B"] },
-        ],
-      ];
-      for (const [baseType, textOf, single] of cases) {
-        const fewer = textOf(shorterRun);
-        const more = textOf(run);
-        assert.deepStrictEqual(
-          yield* Effect.fromResult(parseElementText(baseType, more)),
-          Option.some(single),
-        );
-        assert.deepStrictEqual(
-          yield* Effect.fromResult(parseElementText(baseType, fewer)),
-          Option.some(single),
-        );
+/**
+ * Give a test's identifier as a single.
+ *
+ * @param name The identifier, not empty.
+ * @returns The single.
+ */
+const identifier = (name: string): SingleOf<"identifier"> => {
+  const value = textValue("identifier", name);
 
-        const growth = yield* growthRatio(
-          () => {
-            parseElementText(baseType, fewer);
-          },
-          () => {
-            parseElementText(baseType, more);
-          },
-        );
-        assert.isBelow(
-          growth,
-          growthLimit,
-          `${baseType}: 8 times the whitespace took ${growth.toFixed(1)} times as long`,
-        );
-      }
-    }),
-  );
+  return value.kind === "null" ? assert.fail("a test's identifier is never empty") : value;
+};
+
+describe("deliveredBaseTypes", () => {
+  it("is BaseTypeEnum's eleven base types but file, each once, in code-point order", () => {
+    const enumerated = [
+      "identifier",
+      "boolean",
+      "integer",
+      "float",
+      "string",
+      "point",
+      "pair",
+      "directedPair",
+      "duration",
+      "file",
+      "uri",
+    ];
+
+    assert.deepStrictEqual(
+      [...deliveredBaseTypes],
+      enumerated
+        .filter((base) => base !== "file")
+        .toSorted((left, right) => (left < right ? -1 : 1)),
+    );
+  });
 });
 
-describe("parseLexical", () => {
-  it("reads empty text as a file with no name, as QTI 3.0.1's file holds an optional filename", () => {
+describe("fromSingles", () => {
+  it("gives NULL of the declared type for no singles, at every cardinality but record", () => {
+    for (const cardinality of ["single", "multiple", "ordered"] as const) {
+      assert.deepStrictEqual(
+        fromSingles("identifier", cardinality, []),
+        nullOf({ base: "identifier", cardinality }),
+        cardinality,
+      );
+    }
+  });
+
+  it("gives a single its first single of the declared base type", () => {
     assert.deepStrictEqual(
-      parseLexical("file", ""),
-      Result.succeed<Single>({ baseType: "file", value: { name: "", size: 0, type: "" } }),
-    );
-    assert.deepStrictEqual(
-      parseElementText("file", ""),
-      Result.succeed(
-        Option.some<Single>({ baseType: "file", value: { name: "", size: 0, type: "" } }),
-      ),
+      fromSingles("identifier", "single", [
+        single("integer", 1n),
+        identifier("A"),
+        identifier("B"),
+      ]),
+      identifier("A"),
     );
   });
 
-  it.effect(
-    "reads a float beyond the largest double as an infinity of its sign, as XML Schema 1.1's doubleLexicalMap does (reading 144)",
-    () =>
-      Effect.gen(function* floatOverflowIsInfinite() {
-        const cases: readonly (readonly [string, number])[] = [
-          ["1e400", Number.POSITIVE_INFINITY],
-          ["-1E400", Number.NEGATIVE_INFINITY],
-          ["1e-400", 0],
-        ];
-        for (const [lexical, number] of cases) {
-          assert.deepStrictEqual(yield* Effect.fromResult(parseLexical("float", lexical)), {
-            baseType: "float",
-            value: number,
-          });
-        }
-      }),
-  );
+  it("gives a container every single of the declared base type, in order, repeats kept", () => {
+    const value = fromSingles("identifier", "ordered", [
+      identifier("B"),
+      single("integer", 1n),
+      identifier("A"),
+      identifier("B"),
+    ]);
+
+    assert.deepStrictEqual(singlesIn(value), [identifier("B"), identifier("A"), identifier("B")]);
+    assert.strictEqual(value.kind, "ordered");
+  });
 });
 
-describe("format", () => {
-  it.effect("writes every value the parser accepts, one case per base type", () =>
-    Effect.gen(function* formatIsTotal() {
-      const cases: readonly (readonly [ModelledBaseType, string, string])[] = [
-        ["identifier", "RESPONSE_1", "RESPONSE_1"],
-        ["boolean", "false", "false"],
-        ["integer", "-9007199254740991", "-9007199254740991"],
-        ["float", "1e400", "INF"],
-        ["float", "-INF", "-INF"],
-        ["float", "NaN", "NaN"],
-        ["string", "a b", "a b"],
-        ["pair", "A B", "A B"],
-        ["directedPair", "B A", "B A"],
-        ["point", "-3 +07", "-3 7"],
-        ["duration", "90.50", "90.5"],
-        ["uri", "https://example.org/a b", "https://example.org/a b"],
-        ["file", "photo.png", "photo.png"],
-      ];
-      for (const [baseType, lexical, written] of cases) {
-        const single = yield* Effect.fromResult(parseLexical(baseType, lexical));
-        assert.strictEqual(format(single), written, `${baseType} ${lexical}`);
-        assert.deepStrictEqual(
-          yield* Effect.fromResult(parseLexical(baseType, format(single))),
-          single,
-        );
-      }
-    }),
-  );
+describe("singlesIn", () => {
+  it("gives no member of NULL or of a record, whose fields are no members, and a single itself", () => {
+    assert.deepStrictEqual(singlesIn(nullOf({ base: "integer", cardinality: "multiple" })), []);
+    assert.deepStrictEqual(
+      singlesIn(recordOf([{ name: "stringValue", value: identifier("A") }])),
+      [],
+    );
+    assert.deepStrictEqual(singlesIn(single("float", 2.5)), [single("float", 2.5)]);
+  });
+});
+
+describe("own", () => {
+  it("reads a map's own keys alone, so constructor and toString name no value", () => {
+    const values = { A: single("integer", 1n) };
+
+    assert.deepStrictEqual(own(values, "A"), Option.some(single("integer", 1n)));
+    assert.deepStrictEqual(own(values, "constructor"), Option.none());
+    assert.deepStrictEqual(own(values, "toString"), Option.none());
+    assert.deepStrictEqual(own(undefined, "A"), Option.none());
+  });
 });
