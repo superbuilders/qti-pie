@@ -34,7 +34,6 @@
  * `mediaPolicy`, which lists `js` and no `json`, so a configuration in a `.json` file is withheld.
  */
 import { createHash, randomBytes } from "node:crypto";
-import { Sha256 } from "@bjornpagen/grizzle";
 import type { BrokenLaws } from "@bjornpagen/grizzle";
 import { Db } from "@bjornpagen/grizzle/runtime";
 import { exhaust } from "@bjornpagen/testing/explore";
@@ -727,7 +726,7 @@ const routedCase = Effect.fn("module-held.routed")(function* routedCase(c: Case,
   const store = yield* MediaStore;
   for (const [, text] of c.files) {
     const bytes = new TextEncoder().encode(text);
-    yield* store.put(Sha256.ofBytes(bytes), bytes);
+    yield* store.put(bytes);
   }
   const served = yield* openServedItem(rows, "seed", { readAloud: false }, host);
   const facts = yield* pciFactsOf(host, served.item, rows);
