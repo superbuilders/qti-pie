@@ -2,7 +2,8 @@ import { assert, describe, it } from "@effect/vitest";
 import { Option } from "effect";
 import { formatPrinted, plainPrinting, textBound } from "#plate/redact/format.ts";
 import type { PrintOptions } from "#plate/redact/format.ts";
-import type { Single, Value } from "#plate/model/values.ts";
+import { isText } from "@qti-pie/processing/value.ts";
+import type { NonEmpty, Text, Value } from "@qti-pie/processing/value.ts";
 import { float } from "#plate/test/fixtures.ts";
 
 /**
@@ -110,38 +111,49 @@ interface Watched {
 }
 
 /**
- * Construct an ordered container that holds one string a number of times, each member noting when
- * it is read, as the formatter reads a member to print it.
+ * Construct an ordered container that holds one string a number of times, its members noting each
+ * place read, as the formatter reads a member to print it.
  *
- * @param text The string.
- * @param count How many times the container holds it.
+ * @param text The string, not empty.
+ * @param count How many times the container holds it, at least one.
  * @returns The value and how many of its members have been read.
  */
 const watched = (text: string, count: number): Watched => {
   const read = new Set<number>();
+  const [first, ...rest] = Array.from({ length: count }, () => text).filter(isText);
+  if (first === undefined) {
+    return assert.fail("a watched container holds at least one member");
+  }
 
-  return {
-    reads: () => read.size,
-    value: {
-      baseType: "string",
-      cardinality: "ordered",
-      values: Array.from({ length: count }, (_, index): Single => ({
-        baseType: "string",
-        get value() {
-          read.add(index);
+  const values: NonEmpty<Text> = [first, ...rest];
+  for (const index of values.keys()) {
+    Object.defineProperty(values, index, {
+      get: () => {
+        read.add(index);
 
-          return text;
-        },
-      })),
-    },
-  };
+        return first;
+      },
+    });
+  }
+
+  return { reads: () => read.size, value: { base: "string", kind: "ordered", values } };
 };
 
 describe("formatPrinted: a caller's smaller bound holds the whole text, so redact can stop at its output budget", () => {
   it("stops at the first member whose text passes the bound, so it builds no text past it: 1,000 members of 10 characters under a bound of 25 are read 3 times", () => {
     const counted = watched("y".repeat(10), 1000);
 
-    assert.isTrue(Option.isNone(formatPrinted(counted.value, plainPrinting, 25)));
+    assert.deepStrictEqual(formatPrinted(counted.value, plainPrinting, 25), Option.none());
     assert.strictEqual(counted.reads(), 3);
+  });
+
+  it("prints two members of 10 characters joined by ; under a bound of 21, and none under 20", () => {
+    const { value } = watched("y".repeat(10), 2);
+
+    assert.deepStrictEqual(
+      formatPrinted(value, plainPrinting, 21),
+      Option.some(`${"y".repeat(10)};${"y".repeat(10)}`),
+    );
+    assert.deepStrictEqual(formatPrinted(value, plainPrinting, 20), Option.none());
   });
 });

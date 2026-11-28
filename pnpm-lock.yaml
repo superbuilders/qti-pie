@@ -204,12 +204,21 @@ importers:
       '@bjornpagen/grizzle':
         specifier: workspace:*
         version: link:../../vendor/grizzle/packages/grizzle
+      '@bjornpagen/grizzle-text':
+        specifier: workspace:*
+        version: link:../../vendor/grizzle/packages/text
+      '@qti-pie/crust':
+        specifier: workspace:*
+        version: link:../crust
       '@qti-pie/pantry':
         specifier: workspace:*
         version: link:../pantry
       '@qti-pie/plate':
         specifier: workspace:*
         version: link:../plate
+      '@qti-pie/processing':
+        specifier: workspace:*
+        version: link:../processing
       effect:
         specifier: 'catalog:'
         version: 4.1.4
@@ -217,9 +226,6 @@ importers:
       '@bjornpagen/devtools':
         specifier: workspace:*
         version: link:../../vendor/toolchain/packages/devtools
-      '@bjornpagen/grizzle-text':
-        specifier: workspace:*
-        version: link:../../vendor/grizzle/packages/text
       '@bjornpagen/testing':
         specifier: workspace:*
         version: link:../../vendor/toolchain/packages/testing
@@ -345,6 +351,9 @@ importers:
       '@qti-pie/crust':
         specifier: workspace:*
         version: link:../crust
+      '@qti-pie/processing':
+        specifier: workspace:*
+        version: link:../processing
       '@ui-sdk/core':
         specifier: 'catalog:'
         version: 0.1.0-beta.17
@@ -389,6 +398,40 @@ importers:
         specifier: 'catalog:'
         version: 5.1.1(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
 
+  packages/processing:
+    dependencies:
+      '@bjornpagen/grizzle-text':
+        specifier: workspace:*
+        version: link:../../vendor/grizzle/packages/text
+      arkregex:
+        specifier: 'catalog:'
+        version: 0.0.15
+    devDependencies:
+      '@bjornpagen/devtools':
+        specifier: workspace:*
+        version: link:../../vendor/toolchain/packages/devtools
+      '@bjornpagen/testing':
+        specifier: workspace:*
+        version: link:../../vendor/toolchain/packages/testing
+      '@effect/platform-node':
+        specifier: 'catalog:'
+        version: 4.1.4(effect@4.1.4)(redis@6.3.1)
+      '@effect/vitest':
+        specifier: 'catalog:'
+        version: 4.1.4(effect@4.1.4)(vitest@5.1.1(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1)))
+      '@qti-pie/crust':
+        specifier: workspace:*
+        version: link:../crust
+      '@types/node':
+        specifier: 26.6.6
+        version: 26.6.6
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.4
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.1(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
+
   packages/specimen:
     dependencies:
       '@bjornpagen/testing':
@@ -400,6 +443,9 @@ importers:
       '@qti-pie/plate':
         specifier: workspace:*
         version: link:../plate
+      '@qti-pie/processing':
+        specifier: workspace:*
+        version: link:../processing
       arkregex:
         specifier: 'catalog:'
         version: 0.0.15

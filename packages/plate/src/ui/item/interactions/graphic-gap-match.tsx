@@ -39,7 +39,8 @@ import { floorWidthOf } from "#plate/graphic/scale.ts";
 import { figuresOf, shadeDirectionOf } from "#plate/graphic/plot.ts";
 import type { PlotChoice, ShadeLink } from "#plate/graphic/plot.ts";
 import { redactedInteractionsIn } from "#plate/model/interactions.ts";
-import type { ResponseValue } from "#plate/model/values.ts";
+import { singlesIn } from "#plate/model/values.ts";
+import type { Value } from "@qti-pie/processing/value.ts";
 import { carriesRendererClass } from "#plate/vocabulary.ts";
 import type { ImageSize } from "#plate/interactions/image-size.ts";
 import { bankCaptionKeyOf, floorOf, plotKindOf } from "#plate/interactions/plot-roles.ts";
@@ -147,10 +148,10 @@ const plotChoiceOf = (choice: PayloadOf<"graphic-gap-match">["choices"][number])
  * @param value The response's shown value, none where the review shows none.
  * @returns The identifiers.
  */
-const pickedIn = (value: ResponseValue | undefined): readonly string[] =>
-  value === undefined || value.cardinality === "record"
+const pickedIn = (value: Value | undefined): readonly string[] =>
+  value === undefined
     ? []
-    : value.values.flatMap((single) => (single.baseType === "identifier" ? [single.value] : []));
+    : singlesIn(value).flatMap((member) => (member.base === "identifier" ? [member.value] : []));
 
 /**
  * Measure a gap choice's content for the fit on the image (`#plate/ui/graphic-gap-match/fit.ts`):

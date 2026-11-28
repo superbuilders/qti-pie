@@ -1,47 +1,11 @@
 /**
- * The ledger's scalar types a writer brands its values with: what the QTI app writes into the
- * ledger's typed columns, each a named contract the app mints through this module alone, and the
- * one cell every value of the ledger is held in ({@link QtiValue}), typed by pantry's `BaseType`
- * roster.
+ * The ledger's scalar types: QTI's float ({@link QtiFloat}), and the one cell every value of the
+ * ledger is held in ({@link QtiValue}), typed by pantry's `BaseType` roster, its integers exact at
+ * any size (grizzle's `exactInteger`).
  */
 import * as g from "@bjornpagen/grizzle";
 import { BaseType, Chars } from "@qti-pie/pantry/grammar/install.ts";
 import { someText } from "#ledger/keys.ts";
-import { named } from "#ledger/laws.ts";
-
-/**
- * QTI's integer's precision where the SQL grader reads or writes one: its every integer value is a
- * `numeric(825, 0)` (`machine/machine-types.sql`, the `single`'s `n` and `m`), so the machine's
- * headings and the walk's integers hold exactly the integers the grader computes, one width for
- * both. A cell's integer is no such value: {@link QtiValue} holds any integer exactly.
- *
- * @limitKind derived
- * @owner the QTI ledger
- * @unit decimal digits
- * @scope every integer the SQL grader reads or writes
- * @derivation the SQL grader's integer, `numeric(825, 0)` in `machine/machine-types.sql`
- * @constraint QTI's integer is unbounded and plate bounds the integers it computes at 1,000,000 bits; a wider integer
- *   than the grader's, about 2,740 bits, is refused where the ledger is written, a stated limit of this representation
- */
-export const integerDigits = 825;
-
-/**
- * QTI's integer, exact, as the SQL grader computes one: an integral numeric of
- * {@link integerDigits} digits, never a 64-bit integer that would refuse one plate computed past
- * 2^63. At scale 0 grizzle holds the column to no NaN and gives it as a `bigint`, so a value read
- * is plate's integer as it is.
- */
-export const qtiIntegerKey = Symbol("QtiInteger");
-
-export const QtiInteger = named(
-  "QTI integer",
-  g.domain<typeof qtiIntegerKey>()("QtiInteger", g.numeric(integerDigits, 0)),
-);
-
-/**
- * A QTI integer as the ledger writes one: the evaluator's exact integer.
- */
-export const toQtiInteger = g.mintOf(qtiIntegerKey);
 
 /**
  * QTI's float and duration, an IEEE double as plate holds one: NaN, the infinities and `-0` as
