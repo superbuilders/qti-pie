@@ -2,7 +2,8 @@
  * Plate's client entry: what a host's client components use to hold an item's responses, with the
  * contract that decides what a host posts of them, to type into a Text Entry from a keypad of the
  * host's own, to hold the options a test's cross-out has eliminated, to hear of
- * a Portable Custom Interaction that fails and to post a sitting's presence beacon,
+ * a Portable Custom Interaction that fails and to post a sitting's presence beacon, with the
+ * provider that hands its `touch` to the islands whose input the page cannot hear,
  * and the interactions' islands with their props and labels types, which the server entry renders.
  * Every module it re-exports is a client module, or holds types and pure data only.
  *
@@ -57,6 +58,7 @@ export { PciFailures, pciFailureText } from "#plate/ui/portable-custom/failures.
 export type { PciFailure, PciFailureCause } from "#plate/ui/portable-custom/failures.tsx";
 
 export {
+  PresenceTouches,
   presenceBeaconPeriodMillis,
   presenceIdleMillis,
   presenceInputEvents,

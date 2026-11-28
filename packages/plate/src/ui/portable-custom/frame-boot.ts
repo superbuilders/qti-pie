@@ -33,6 +33,11 @@
  *    as it is when the page navigates away or the island's frame is removed with no time left to
  *    ask. A document the cache keeps may come back, so its PCI stays as it was.
  *
+ * The child's input inside the frame counts as the child's presence: on each of the presence
+ * beacon's input events at the frame's window (`presenceInputEvents` in
+ * `#plate/ui/presence/beacon.ts`, the one roster), it posts `touched`, at most once per beacon
+ * period, which the island hands the beacon, whose own listeners are on the page's window alone.
+ *
  * Its height follows its content: a `ResizeObserver` on the document's root element posts the whole
  * pixels of its border box's block size, which the island writes as the frame's `height` attribute.
  * The boot's own stylesheet, put first in the head before any PCI code, pins the root's geometry
@@ -75,6 +80,7 @@ import type {
   RouteFailure,
 } from "#plate/pci/frame-protocol.ts";
 import type { BoundConfiguration, PageMessage } from "#plate/ui/portable-custom/protocol.ts";
+import type { presenceBeaconPeriodMillis, presenceInputEvents } from "#plate/ui/presence/beacon.ts";
 
 /**
  * Any function a PCI's code hands the loader or the bridge: an AMD factory, a `require` callback,
@@ -366,6 +372,28 @@ export const bootFrame = (own: string): void => {
 
   const bridgeId = "qtiCustomInteractionContext";
   const commonJsNames = ["require", "exports", "module"] as const;
+  /**
+   * The window events that are the child's input, the presence beacon's one roster
+   * (`presenceInputEvents` in `#plate/ui/presence/beacon.ts`), which the frame relays as
+   * `touched`. Its type is the roster's own, so a roster that gains, loses or reorders an event
+   * fails to compile here until this list is the same: the boot imports no value.
+   */
+  const presenceEvents: typeof presenceInputEvents = [
+    "pointermove",
+    "pointerdown",
+    "click",
+    "keydown",
+    "beforeinput",
+    "input",
+    "scroll",
+    "touchstart",
+  ];
+  /**
+   * The beacon's period (`presenceBeaconPeriodMillis` in `#plate/ui/presence/beacon.ts`), the
+   * least time between two `touched` posts: the beacon reads the child's last input at each tick,
+   * so one post a period is all it can hear. Its type is the beacon's constant's own.
+   */
+  const touchPeriodMs: typeof presenceBeaconPeriodMillis = 1000;
   const inputEvents = ["change", "click", "drop", "input", "keyup", "pointerup"] as const;
   /**
    * The events by which an element's own content changes without a mutation of the document: a
@@ -2786,6 +2814,26 @@ export const bootFrame = (own: string): void => {
     fail({ cause: "pins" });
 
     return;
+  }
+
+  let touchedAt = Number.NEGATIVE_INFINITY;
+
+  /**
+   * Tell the island the child's input reached the frame, at most once per beacon period, by the
+   * input event's own time, until the PCI has completed, after which the frame relays nothing and
+   * the island removes it.
+   *
+   * @param event One of the child's input events, at the frame's window.
+   */
+  const touched = (event: Event): void => {
+    if (!completed && event.timeStamp - touchedAt >= touchPeriodMs) {
+      touchedAt = event.timeStamp;
+      post({ kind: "touched", nonce });
+    }
+  };
+
+  for (const name of presenceEvents) {
+    window.addEventListener(name, touched, { capture: true, passive: true });
   }
 
   window.addEventListener("message", onMessage);

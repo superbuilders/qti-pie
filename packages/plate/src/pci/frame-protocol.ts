@@ -254,6 +254,16 @@ export interface FrameFailed {
 }
 
 /**
+ * The child's input reached the frame: one of the window events that are the child's input
+ * (`presenceInputEvents` in `#plate/ui/presence/beacon.ts`), at most once per beacon period, so a
+ * child working inside the PCI alone counts as present (`touch` of the beacon's).
+ */
+export interface FrameTouched {
+  readonly kind: "touched";
+  readonly nonce: string;
+}
+
+/**
  * Every message the frame posts to the page.
  */
 export type FrameToPage =
@@ -264,7 +274,8 @@ export type FrameToPage =
   | FrameFailed
   | FrameHeight
   | FrameReady
-  | FrameRegistered;
+  | FrameRegistered
+  | FrameTouched;
 
 /**
  * The page chose a factory: instantiate the PCI through the bridge with this type identifier,

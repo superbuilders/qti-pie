@@ -23,6 +23,9 @@
  * - **Teardown.** The island asks the PCI to complete, `oncompleted()` among it, and the frame is
  *   removed once the frame says it has, or after {@link completionGraceMs}. When React removes the
  *   island's markup with the frame inside, the frame boot completes the PCI on its own `pagehide`.
+ * - **Presence.** The frame posts `touched` on the child's input inside it, at most once per beacon
+ *   period, and the island hands it the presence beacon (`touched`), whose own listeners are on the
+ *   page's window alone, so a child working inside the PCI stays present.
  * - **Focus.** Mounting moves no focus. A frame that fails is removed, and when it held the focus the
  *   island is told, so it can take the focus rather than leave it on the page's body (WCAG 2.4.3).
  *   Tab moves into a running frame and out of it as the browser moves it; a PCI that keeps the
@@ -111,6 +114,12 @@ export interface FrameEvents {
    * @param focused Whether the frame held the focus when it went.
    */
   readonly failed: (failure: PciFailureCause, focused: boolean) => void;
+  /**
+   * Hear that the child's input reached the frame, at most once per beacon period: the child is
+   * at the PCI, which the presence beacon counts as at the page (`usePresenceTouch` in
+   * `#plate/ui/presence/beacon.ts`).
+   */
+  readonly touched: () => void;
   /**
    * Hear that the PCI is rendered in its frame, and how its factory was chosen.
    *
@@ -298,7 +307,8 @@ const isFrameMessage = (node: unknown): node is FrameToPage => {
     case "booted":
     case "completed":
     case "done":
-    case "ready": {
+    case "ready":
+    case "touched": {
       return true;
     }
     case "changed": {
@@ -545,6 +555,10 @@ export const hostFrame = (
       }
       case "failed": {
         fail(message.failure);
+        break;
+      }
+      case "touched": {
+        events.touched();
         break;
       }
       case "done": {

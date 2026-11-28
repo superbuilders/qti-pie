@@ -22,6 +22,9 @@
  * - **Lazy.** The frame is made only once the island has hydrated, as no message could be trusted
  *   before, and loads lazily, when the child nears it; until the PCI is ready the island says it is
  *   loading. The shell renders the island inside a Suspense boundary of its own.
+ * - **Presence.** Each `touched` the frame relays, the child's input inside it, is handed to the
+ *   presence beacon's `touch` (`usePresenceTouch` in `#plate/ui/presence/beacon.ts`), since the
+ *   beacon's own listeners on the page's window cannot hear inside the frame.
  * - **Teardown.** When the island's effect is cleaned up, the PCI is asked to complete, its
  *   `oncompleted()` among it, before its frame goes.
  * - **Access.** The island's root is the group `naming` names, which the server resolved: by the
@@ -75,6 +78,7 @@ import type { FrameFacts } from "#plate/ui/portable-custom/host.ts";
 import type { Labels } from "#plate/ui/item/interactions/labels.ts";
 import type { portableCustomKeys } from "#plate/ui/portable-custom/labels.ts";
 import type { PciDeclared } from "#plate/ui/portable-custom/response.ts";
+import { usePresenceTouch } from "#plate/ui/presence/beacon.ts";
 import { PromptPart } from "#plate/ui/prompt.tsx";
 import type { Prompt } from "#plate/ui/prompt.tsx";
 import { useResponseValue } from "#plate/ui/responses.tsx";
@@ -205,6 +209,7 @@ export const PortableCustom = (props: PortableCustomProps) => {
   } = props;
   const [value, set] = useResponseValue(posted);
   const failed = usePciFailed();
+  const touch = usePresenceTouch();
   const [phase, setPhase] = useState<Phase>("loading");
   const stage = useRef<HTMLDivElement>(null);
   const source = useRef<HTMLDivElement>(null);
@@ -306,6 +311,9 @@ export const PortableCustom = (props: PortableCustomProps) => {
         },
         response: (read) => {
           respond(read);
+        },
+        touched: () => {
+          touch();
         },
       },
     );

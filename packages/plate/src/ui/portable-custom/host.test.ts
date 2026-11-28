@@ -16,6 +16,7 @@
  * @module
  * @see https://html.spec.whatwg.org/multipage/imagebitmap-and-animations.html#animation-frames
  */
+import { Function } from "effect";
 import { afterEach, assert, beforeEach, describe, it, vi } from "vitest";
 import type { FrameToPage } from "#plate/pci/frame-protocol.ts";
 import { frameDigest } from "#plate/ui/portable-custom/frame-digest.ts";
@@ -23,6 +24,11 @@ import { hostFrame } from "#plate/ui/portable-custom/host.ts";
 import type { HostedPci } from "#plate/ui/portable-custom/host.ts";
 import type { PciFailureCause } from "#plate/ui/portable-custom/failures.tsx";
 import type { PageMessage } from "#plate/ui/portable-custom/protocol.ts";
+import {
+  presenceBeaconPeriodMillis,
+  presenceIdleMillis,
+  runPresenceBeacon,
+} from "#plate/ui/presence/beacon.ts";
 
 /**
  * A failure as a frame other than plate's might post it: a cause and fields of any name, or a free
@@ -124,9 +130,11 @@ const defaultHeight = 150;
  *
  * @param tween The host's own script's tween of the element's height, `null` for no tween.
  * @param shown How the host shows the element.
+ * @param touched What the island hands each `touched` the frame posts: the presence beacon's
+ *   `touch`, or nothing.
  * @returns The page and the frame end.
  */
-const hosted = (tween: Tween | null, shown: Shown): Hosted => {
+const hosted = (tween: Tween | null, shown: Shown, touched: () => void): Hosted => {
   const told: PageMessage[] = [];
   const failures: PciFailureCause[] = [];
   const listeners = new Map<string, (event: FrameEvent) => void>();
@@ -190,6 +198,7 @@ const hosted = (tween: Tween | null, shown: Shown): Hosted => {
     },
     ready: () => {},
     response: () => {},
+    touched,
   });
 
   const nonce = decodeURIComponent(new URL(frame.src).hash.slice(1));
@@ -243,11 +252,15 @@ const landingsIn = (page: Hosted): readonly string[] =>
  */
 const settledUnder = (moved: (frame: number) => number): readonly string[] => {
   let frames = 0;
-  const page = hosted((written) => {
-    frames += 1;
+  const page = hosted(
+    (written) => {
+      frames += 1;
 
-    return written + moved(frames);
-  }, plainly);
+      return written + moved(frames);
+    },
+    plainly,
+    Function.constVoid,
+  );
 
   page.from({ kind: "height", nonce: page.nonce, pixels: 400 });
 
@@ -268,11 +281,15 @@ const settledUnder = (moved: (frame: number) => number): readonly string[] => {
  */
 const drifted = (start: number, perFrame: number): readonly string[] => {
   let frames = 0;
-  const page = hosted((written) => {
-    frames += 1;
+  const page = hosted(
+    (written) => {
+      frames += 1;
 
-    return written - start + frames * perFrame;
-  }, plainly);
+      return written - start + frames * perFrame;
+    },
+    plainly,
+    Function.constVoid,
+  );
 
   page.from({ kind: "height", nonce: page.nonce, pixels: 400 });
 
@@ -293,7 +310,7 @@ describe("plate's island, as it answers its frame", () => {
   });
 
   it("hears each failure the frame posts by its closed cause, and none whose cause it does not know, a free sentence, or a throw with no file, which only a masked error has", () => {
-    const page = hosted(null, plainly);
+    const page = hosted(null, plainly, Function.constVoid);
     const failure: PciFailureCause = {
       cause: "threw",
       column: 7,
@@ -321,8 +338,62 @@ describe("plate's island, as it answers its frame", () => {
     assert.deepStrictEqual(page.failures, [failure], "a closed cause is heard as it came");
   });
 
+  it("keeps the presence beacon posting while the child's input reaches the PCI's frame alone, longer than the idle limit, and lets it stop once that input stops", () => {
+    const touchedFor = presenceIdleMillis + 100 * presenceBeaconPeriodMillis;
+    const lifeMs = touchedFor + presenceIdleMillis + 100 * presenceBeaconPeriodMillis;
+    const relayed = (relay: boolean): readonly number[] => {
+      const clock = { now: 0 };
+      const posts: number[] = [];
+      const ticks: (() => void)[] = [];
+      const beacon = runPresenceBeacon(
+        () => {
+          posts.push(clock.now);
+        },
+        {
+          document: { hasFocus: () => true, visibilityState: "visible" },
+          now: () => clock.now,
+          window: {
+            addEventListener: () => {},
+            clearInterval: () => {},
+            setInterval: (tick: () => void) => ticks.push(tick),
+          },
+        },
+      );
+      const page = hosted(null, plainly, relay ? beacon.touch : Function.constVoid);
+
+      for (let at = presenceBeaconPeriodMillis; at <= lifeMs; at += presenceBeaconPeriodMillis) {
+        clock.now = at;
+
+        if (at <= touchedFor) {
+          page.from({ kind: "touched", nonce: page.nonce });
+        }
+
+        for (const tick of ticks) {
+          tick();
+        }
+      }
+
+      return [posts.length, posts.at(-1) ?? -1];
+    };
+    const lastPost = touchedFor + presenceIdleMillis - presenceBeaconPeriodMillis;
+
+    assert.deepStrictEqual(
+      relayed(true),
+      [lastPost / presenceBeaconPeriodMillis + 1, lastPost],
+      "with the frame's touched handed to the beacon, it posts every period until the idle limit after the frame's last input, past the idle limit since the page's own last input",
+    );
+    assert.deepStrictEqual(
+      relayed(false),
+      [
+        presenceIdleMillis / presenceBeaconPeriodMillis,
+        presenceIdleMillis - presenceBeaconPeriodMillis,
+      ],
+      "without the relay, the beacon stops at the idle limit though the child is at the PCI",
+    );
+  });
+
   it("sends the frame its load with the page's device pixel ratio and the digest of the frame page it was built with", () => {
-    const page = hosted(null, plainly);
+    const page = hosted(null, plainly, Function.constVoid);
 
     assert.deepStrictEqual(
       page.told.map((message) =>
@@ -334,7 +405,7 @@ describe("plate's island, as it answers its frame", () => {
   });
 
   it("writes each height the frame posts whole, acknowledges it as it applies it, and says it settled once two animation frames read the element's height the same", () => {
-    const page = hosted(null, plainly);
+    const page = hosted(null, plainly, Function.constVoid);
 
     page.from({ kind: "height", nonce: page.nonce, pixels: 400.4 });
 
@@ -373,7 +444,7 @@ describe("plate's island, as it answers its frame", () => {
   });
 
   it("settles a height a host's script tweens frame by frame only once the tween has stopped: RED i7″'s script-animated host", () => {
-    const page = hosted((written, now) => Math.min(written, now + 50), plainly);
+    const page = hosted((written, now) => Math.min(written, now + 50), plainly, Function.constVoid);
 
     page.from({ kind: "height", nonce: page.nonce, pixels: 400 });
 
@@ -390,11 +461,15 @@ describe("plate's island, as it answers its frame", () => {
 
   it("settles a height a host moves back and forth every frame for ever, once a frame reads a height an earlier one read: RED i10's rafjitter", () => {
     let flips = 0;
-    const page = hosted((written) => {
-      flips += 1;
+    const page = hosted(
+      (written) => {
+        flips += 1;
 
-      return written + (flips % 2);
-    }, plainly);
+        return written + (flips % 2);
+      },
+      plainly,
+      Function.constVoid,
+    );
 
     page.from({ kind: "height", nonce: page.nonce, pixels: 400 });
 
@@ -424,6 +499,7 @@ describe("plate's island, as it answers its frame", () => {
     const page = hosted(
       (written, now) => (now < written - 10 ? written - 10 : Math.min(written, now + 1)),
       { border: 2, pulsing: false },
+      Function.constVoid,
     );
 
     page.from({ kind: "height", nonce: page.nonce, pixels: 400 });
@@ -442,11 +518,15 @@ describe("plate's island, as it answers its frame", () => {
   it("waits through a tween that overshoots the post until it comes back, and reads each frame's used height to the layout unit, unrounded: RED i10l's backtween and M8", () => {
     const steps = [300, 380, 420, 430, 420, 405, 400];
     let frames = 0;
-    const overshot = hosted(() => {
-      frames += 1;
+    const overshot = hosted(
+      () => {
+        frames += 1;
 
-      return steps[Math.min(frames, steps.length) - 1] ?? 400;
-    }, plainly);
+        return steps[Math.min(frames, steps.length) - 1] ?? 400;
+      },
+      plainly,
+      Function.constVoid,
+    );
 
     overshot.from({ kind: "height", nonce: overshot.nonce, pixels: 400 });
 
@@ -457,6 +537,7 @@ describe("plate's island, as it answers its frame", () => {
     const crept = hosted(
       (written, now) => (now < written - 5 ? written - 5 : Math.min(written, now + 0.25)),
       plainly,
+      Function.constVoid,
     );
 
     crept.from({ kind: "height", nonce: crept.nonce, pixels: 400 });
@@ -477,11 +558,15 @@ describe("plate's island, as it answers its frame", () => {
 
   it("settles an element that drifts up through the post for ever, once it has gone as far past the post as it started below it: COLD i10l's drift through the post", () => {
     let frames = 0;
-    const swung = hosted((written) => {
-      frames += 1;
+    const swung = hosted(
+      (written) => {
+        frames += 1;
 
-      return frames === 1 ? written - 5 : written + 1 + (frames % 2);
-    }, plainly);
+        return frames === 1 ? written - 5 : written + 1 + (frames % 2);
+      },
+      plainly,
+      Function.constVoid,
+    );
 
     swung.from({ kind: "height", nonce: swung.nonce, pixels: 400 });
 
@@ -506,15 +591,19 @@ describe("plate's island, as it answers its frame", () => {
 
   it("lets only the first passage past the post rise, so a host that rocks the element past it ever wider settles linearly in its distance: RED i10l's pastgrow", () => {
     let frames = 0;
-    const page = hosted((written) => {
-      frames += 1;
+    const page = hosted(
+      (written) => {
+        frames += 1;
 
-      if (frames === 1) {
-        return written - 5;
-      }
+        if (frames === 1) {
+          return written - 5;
+        }
 
-      return frames % 2 === 0 ? written : written + frames / 64;
-    }, plainly);
+        return frames % 2 === 0 ? written : written + frames / 64;
+      },
+      plainly,
+      Function.constVoid,
+    );
 
     page.from({ kind: "height", nonce: page.nonce, pixels: 400 });
 
@@ -530,7 +619,7 @@ describe("plate's island, as it answers its frame", () => {
   });
 
   it("settles beside an animation that never ends and moves no box, since only the height is read: CLEAN i7″'s and RED i7″'s infinite outline-colour pulse", () => {
-    const page = hosted(null, plainly);
+    const page = hosted(null, plainly, Function.constVoid);
 
     page.from({ kind: "height", nonce: page.nonce, pixels: 400 });
     page.frame();
@@ -544,7 +633,7 @@ describe("plate's island, as it answers its frame", () => {
   });
 
   it("reads the element's border box as laid out, which no transform moves, so it settles beside a host's infinite scale pulse on the element: RED i7‴'s infscale", () => {
-    const page = hosted(null, { border: 2, pulsing: true });
+    const page = hosted(null, { border: 2, pulsing: true }, Function.constVoid);
 
     page.from({ kind: "height", nonce: page.nonce, pixels: 400 });
     page.frame();
