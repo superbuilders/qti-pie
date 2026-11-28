@@ -4,10 +4,12 @@
  * `PciHostFacts` in `#plate/pci/host.ts`), with the response headers {@link framePage} gives. The
  * page holds no item's data: the island sends the PCI's content and routes once the frame has
  * booted (`#plate/ui/portable-custom/protocol.ts`), so one static page serves every PCI and a host
- * may cache it. The entry gives the island's acknowledgment of each height the frame posts too,
- * {@link landHeight} (`#plate/ui/portable-custom/landing.ts`), which plate's island runs and a page
- * that stands in for the island in a test writes into its own script, so no island acknowledges
- * otherwise than plate's.
+ * may cache it by its whole URL: the island loads it with its digest as the `digest` query
+ * parameter, which the host ignores in serving it and a cache keys on, so a new island never gets
+ * an old page from a cache. The entry gives the island's acknowledgment of each height the frame
+ * posts too, {@link landHeight} (`#plate/ui/portable-custom/landing.ts`), which plate's island runs
+ * and a page that stands in for the island in a test writes into its own script, so no island
+ * acknowledges otherwise than plate's.
  *
  * Its one script is the frame boot (`#plate/ui/portable-custom/frame-boot.ts`), inline, allowed by
  * its SHA-256 hash in the page's own content-security policy, with `'strict-dynamic'`, so the
@@ -139,7 +141,8 @@ const htmlOf = (script: string): string =>
 /**
  * Give the frame page a host serves for every Portable Custom Interaction, at the URL it names as
  * the `loader` of its `pci` facts: the HTML, and the headers to serve it with. The page is the
- * same on every call, so a host may cache it, and serves it to any request: it holds nothing of
+ * same on every call, so a host may cache it by its whole URL, query included, and serves it to any
+ * request, whatever its query: it holds nothing of
  * an item or a candidate.
  *
  * @example
