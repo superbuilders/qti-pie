@@ -285,9 +285,9 @@ const holdsShown = (golden: Golden, drawn: Drawn): void => {
   const { shown } = drawn;
 
   assert.isDefined(shown, `${name} shows a model above`);
-  assert.strictEqual(shown?.role, "img", `${name}'s shown model is a picture`);
+  assert.strictEqual(shown.role, "img", `${name}'s shown model is a picture`);
   assert.strictEqual(
-    shown?.label,
+    shown.label,
     `a ${golden.figure.kind} in ${String(golden.shown.parts)} equal parts, ${String(golden.shown.shaded)} shaded`,
     `${name}'s shown model is named for its parts and those shaded`,
   );
@@ -300,17 +300,17 @@ const holdsShown = (golden: Golden, drawn: Drawn): void => {
     `${name}'s shown model has its first ${String(golden.shown.shaded)} of ${String(golden.shown.parts)} parts shaded`,
   );
   assert.strictEqual(
-    whole(shown?.box.width ?? 0),
+    whole(shown.box.width),
     whole(drawn.model?.box.width ?? -1),
     `${name}'s models are the same width`,
   );
   assert.strictEqual(
-    whole(shown?.box.x ?? 0),
+    whole(shown.box.x),
     whole(drawn.model?.box.x ?? -1),
     `${name}'s models are aligned`,
   );
   assert.isBelow(
-    (shown?.box.y ?? 0) + (shown?.box.height ?? 0),
+    shown.box.y + shown.box.height,
     drawn.model?.box.y ?? 0,
     `${name}'s shown model stands above the one the child shades`,
   );
@@ -368,16 +368,12 @@ const holdsScreen = (golden: Golden, drawn: Drawn): void => {
       `${name} picture ${String(place)} takes no tap`,
     );
     assert.isAtMost(
-      Math.hypot(
-        picture.centre.x - (part?.centre.x ?? 0),
-        picture.centre.y - (part?.centre.y ?? 0),
-      ),
+      Math.hypot(picture.centre.x - part.centre.x, picture.centre.y - part.centre.y),
       1.5,
       `${name} picture ${String(place)} is centred on its disc`,
     );
     assert.isTrue(
-      picture.width > 0 &&
-        Math.hypot(picture.width, picture.height) <= 2 * (part?.radius ?? 0) + outline,
+      picture.width > 0 && Math.hypot(picture.width, picture.height) <= 2 * part.radius + outline,
       `${name} picture ${String(place)} fits within its disc and its ring`,
     );
   }

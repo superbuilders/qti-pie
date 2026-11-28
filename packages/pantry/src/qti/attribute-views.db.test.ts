@@ -26,7 +26,7 @@ import path from "node:path";
 import { answered, login, query, Sha256, v, workload } from "@bjornpagen/grizzle";
 import { compileServed } from "@bjornpagen/grizzle/compile";
 import { Db, DbLayer, served } from "@bjornpagen/grizzle/runtime";
-import { NodeServices } from "@effect/platform-node";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { Context, Effect, FileSystem, Layer, Schema } from "effect";
 import { describe } from "vitest";

@@ -478,17 +478,12 @@ const holdsScreen = (golden: Golden, drawn: Drawn): void => {
       const placed = scatteredBy(golden.count);
 
       assert.isNotNull(box, `${golden.id}'s objects stand in a scatter's box`);
-      assert.closeTo(box?.width ?? 0, placed.width, pixelSlack, `${golden.id}'s scatter's width`);
-      assert.closeTo(
-        box?.height ?? 0,
-        placed.height,
-        pixelSlack,
-        `${golden.id}'s scatter's height`,
-      );
+      assert.closeTo(box.width, placed.width, pixelSlack, `${golden.id}'s scatter's width`);
+      assert.closeTo(box.height, placed.height, pixelSlack, `${golden.id}'s scatter's height`);
       for (const [place, object] of objects.entries()) {
         const centre = placed.centres[place];
 
-        if (box !== null && centre !== undefined) {
+        if (centre !== undefined) {
           assert.isAtMost(
             Math.abs(object.box.x + object.box.width / 2 - (box.x + centre.x)),
             pixelSlack,
@@ -503,9 +498,6 @@ const holdsScreen = (golden: Golden, drawn: Drawn): void => {
       }
       holdsSpread(golden, objects);
       break;
-    }
-    default: {
-      golden.layout satisfies never;
     }
   }
 

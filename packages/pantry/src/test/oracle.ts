@@ -2284,6 +2284,27 @@ const decimalBelow = (a: string, b: string): boolean => {
 };
 
 /**
+ * Whether a value lies outside a bound: at or below a `minExclusive`, below a `minInclusive`, and
+ * NaN outside every bound, since every comparison with it is false.
+ *
+ * @param bound - The bound.
+ * @param bound.facet - Its facet.
+ * @param bound.value - Its value.
+ * @param value - The value.
+ * @returns Whether the value breaks it.
+ */
+const isBrokenBy = ({ facet, value: least }: DoubleBound, value: number): boolean => {
+  switch (facet) {
+    case "minExclusive": {
+      return !(value > least);
+    }
+    case "minInclusive": {
+      return !(value >= least);
+    }
+  }
+};
+
+/**
  * Find the bound a lexical form's typed value breaks: a double's or a float's lower bound, which no
  * pattern states (`#pantry/grammar/domains.ts`). The oracle reads the value with its own
  * `numberOf`, apart from the import's reader, so `-0` and `-1e-400` are zero and meet
@@ -2294,22 +2315,7 @@ const decimalBelow = (a: string, b: string): boolean => {
  * @returns The bound the value lies outside, none where it meets it or the domain has none.
  */
 export const boundBroken = (domain: ValueDomain, form: string): Option.Option<DoubleBound> =>
-  domain.bound.pipe(
-    Option.filter(({ facet, value: bound }) => {
-      const value = numberOf(form);
-      switch (facet) {
-        case "minExclusive": {
-          return !(value > bound);
-        }
-        case "minInclusive": {
-          return !(value >= bound);
-        }
-        default: {
-          return facet satisfies never;
-        }
-      }
-    }),
-  );
+  domain.bound.pipe(Option.filter((bound) => isBrokenBy(bound, numberOf(form))));
 
 /**
  * Decide whether a lexical form lies in its value domain: it matches the domain's pattern as
@@ -5356,7 +5362,7 @@ const inclusionCycles = (
     const [start] = chain;
     const at = chain.at(-1);
     for (const next of at === undefined ? [] : (edges.get(at) ?? [])) {
-      if (next === start && start !== undefined) {
+      if (next === start) {
         if (chain.every((held) => held >= start)) {
           cycles.set(spaced(chain), chain);
         }
