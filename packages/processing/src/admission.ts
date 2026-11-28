@@ -1503,6 +1503,33 @@ const closes = (gate: Gate, held: ReadonlyMap<string, Value>): boolean =>
 const always = (code: AdmissionCode): boolean => alwaysCodes.some((each) => each === code);
 
 /**
+ * The responses the values in force hide (§5.148): each interaction's response a closed feedback or
+ * template gate holds, unless another, shown interaction names it too; in code-unit order.
+ *
+ * @param item - The item.
+ * @param held - The values in force.
+ * @returns The hidden responses.
+ */
+export const hiddenOf = (
+  item: CompiledItem,
+  held: ReadonlyMap<string, Value>,
+): readonly string[] => {
+  const shownResponses = new Set(
+    item.interactions
+      .filter((interaction) => !interaction.gates.some((gate) => closes(gate, held)))
+      .map((interaction) => interaction.response),
+  );
+
+  return [
+    ...new Set(
+      item.interactions
+        .map((interaction) => interaction.response)
+        .filter((response) => !shownResponses.has(response)),
+    ),
+  ].toSorted();
+};
+
+/**
  * Admit an answer: every reason its posted responses break, tier (b)'s only under
  * `validate-responses`, in plate's order, and the responses the values in force hide.
  *
@@ -1524,14 +1551,7 @@ export const admit = (
   );
   const presents = (choice: Choice): boolean =>
     choice.gate === undefined || !closes(choice.gate, held);
-  const shownResponses = new Set(shown.map((interaction) => interaction.response));
-  const hidden = [
-    ...new Set(
-      item.interactions
-        .map((interaction) => interaction.response)
-        .filter((response) => !shownResponses.has(response)),
-    ),
-  ].toSorted();
+  const hidden = hiddenOf(item, held);
   const judged = shown
     .flatMap((interaction) =>
       reasonsOf(interaction, { posted: postedOf(responses.get(interaction.response)), presents }),

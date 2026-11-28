@@ -444,9 +444,6 @@ const sittingKindOf = (view: SittingView): string => {
     case "failed": {
       return `failed: ${view.failure}`;
     }
-    case "refused": {
-      return `refused: ${view.codes.join(",")}`;
-    }
     case "done":
     case "pending": {
       return view.kind;

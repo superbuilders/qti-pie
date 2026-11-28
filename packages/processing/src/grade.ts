@@ -14,7 +14,7 @@
  *
  * @module
  */
-import { admit } from "#processing/admission.ts";
+import { admit, hiddenOf } from "#processing/admission.ts";
 import type { Admission } from "#processing/admission.ts";
 import {
   bitsOf,
@@ -234,11 +234,6 @@ export interface SittingInput {
   readonly closing: readonly ClosingMember[];
   readonly context: ReadonlyMap<string, Value>;
   /**
-   * Who ended the sitting: the candidate, by a submission `validate-responses` gates (§7.19.7), or
-   * the system (a time limit, a staff or system close), which no validation gates.
-   */
-  readonly endedBy: "candidate" | "system";
-  /**
    * The members whose answer is still Pending when the sitting ends (an essay in an individual part
    * awaiting its evaluation), each its attempt as its answer graded it: the same item, responses
    * and session, and the recorded answers in so far. The sitting grades each attempt again, so its
@@ -294,14 +289,6 @@ export type SittingGrade =
       readonly demands: readonly (Demand & { readonly ref: MemberRef })[];
       readonly kind: "pending";
       readonly members: readonly MemberGrade[];
-    }
-  | {
-      readonly kind: "refused";
-      /**
-       * Every closing member whose responses its admission refused, with the reasons, so the
-       * candidate is shown each item to complete. A refused submission writes nothing.
-       */
-      readonly refusals: readonly { readonly admission: Admission; readonly ref: MemberRef }[];
     };
 
 /**
@@ -509,7 +496,6 @@ const sittingDigest = (input: SittingInput): Digest =>
       ),
       closing: membersText(input.closing, attemptText),
       context: valuesText(input.context),
-      endedBy: input.endedBy,
       pending: membersText(input.pending, attemptText),
       readAt: instantText(input.readAt),
       startedAt: instantText(input.startedAt),
@@ -629,13 +615,19 @@ const responsesOf = (
 };
 
 /**
- * An attempt's responses through admission: its reasons, the values it is graded on (every
- * response admission hides NULL, §5.148) and the responses as graded.
+ * An attempt's responses as graded: the values it is graded on (every response admission hides
+ * NULL, §5.148) and the responses as graded.
  */
-interface Admitted {
-  readonly admission: Admission;
+interface Shown {
   readonly graded: Submitted;
   readonly shown: ReadonlyMap<string, Value>;
+}
+
+/**
+ * An attempt's responses through admission: its reasons, and its responses as graded.
+ */
+interface Admitted extends Shown {
+  readonly admission: Admission;
 }
 
 /**
@@ -671,6 +663,30 @@ const admitted = (
   }
 
   return { admission, graded: gradedOf(submitted, shown), shown };
+};
+
+/**
+ * An attempt's responses as a sitting's end grades them: every response the values in force hide
+ * NULL (§5.148), and nothing judged. validate-responses governs the candidate's submission of an
+ * item in an individual part alone (§7.19.7), which its answer is; the end of a part or a sitting
+ * submits every item without it, and tier (a) refused each value when it was saved, so the end has
+ * nothing to refuse, and a sitting's grade has no refusal to give.
+ *
+ * @param item - The attempt's item.
+ * @param session - Its session.
+ * @param submitted - Its responses as submitted.
+ * @returns The responses as graded.
+ */
+const atTheEnd = (item: CompiledItem, session: ItemSession, submitted: Submitted): Shown => {
+  const shown = new Map(responsesOf(item, session.take, submitted));
+  for (const response of hiddenOf(item, heldOf(item, session))) {
+    const declaration = item.declarations.get(response);
+    if (declaration !== undefined) {
+      shown.set(response, nullOf(declaration.type));
+    }
+  }
+
+  return { graded: gradedOf(submitted, shown), shown };
 };
 
 /**
@@ -891,53 +907,44 @@ const testOutcomes = <K extends ExpressionKind>(
 };
 
 /**
- * A sitting through admission: each attempt with its admission, the sitting with its responses as
- * graded, and the refusals that refuse the candidate's submission.
+ * A sitting as its end grades it: each attempt with its responses as graded, and the sitting with
+ * them.
  */
-interface AdmittedSitting {
-  readonly attempts: readonly { readonly admission: Admitted; readonly member: ClosingMember }[];
+interface EndedSitting {
+  readonly attempts: readonly { readonly member: ClosingMember; readonly shown: Shown }[];
   readonly graded: SittingInput;
-  readonly refusals: readonly { readonly admission: Admission; readonly ref: MemberRef }[];
 }
 
 /**
- * A sitting's closing and pending members through admission (one admission, one meaning, as an
- * answer's): every hidden response NULL; validation where the candidate ended the sitting, by a
- * closing member's validate-responses (a pending member's answer was admitted when it was given),
- * and none where the system closed it, every member then graded as it stands.
+ * A member with its responses as the sitting's end grades them.
+ *
+ * @param member - The member.
+ * @returns It, with them.
+ */
+const asShown = (member: ClosingMember): EndedSitting["attempts"][number] => ({
+  member,
+  shown: atTheEnd(member.item, member.session, member.responses),
+});
+
+/**
+ * A sitting's closing and pending members as its end grades them (one hiding, one meaning, as an
+ * answer's): every hidden response NULL, and no validation, the end submitting every item without
+ * it.
  *
  * @param input - The sitting.
- * @returns The sitting through admission.
+ * @returns The sitting as graded.
  */
-const admittedSitting = (input: SittingInput): AdmittedSitting => {
-  const byCandidate = input.endedBy === "candidate";
-  const closing = input.closing.map((member) => ({
-    admission: admitted(
-      member.item,
-      member.session,
-      member.responses,
-      byCandidate &&
-        input.test.itemRefs.some((ref) => ref.identifier === member.ref.identifier && ref.validate),
-    ),
-    member,
-  }));
-  const pending = input.pending.map((member) => ({
-    admission: admitted(member.item, member.session, member.responses, false),
-    member,
-  }));
+const endedSitting = (input: SittingInput): EndedSitting => {
+  const closing = input.closing.map(asShown);
+  const pending = input.pending.map(asShown);
   const asGraded = (each: (typeof closing)[number]): ClosingMember => ({
     ...each.member,
-    responses: each.admission.graded,
+    responses: each.shown.graded,
   });
 
   return {
     attempts: [...closing, ...pending],
     graded: { ...input, closing: closing.map(asGraded), pending: pending.map(asGraded) },
-    refusals: byCandidate
-      ? closing
-          .filter(({ admission }) => admission.admission.reasons.length > 0)
-          .map(({ admission, member }) => ({ admission: admission.admission, ref: member.ref }))
-      : [],
   };
 };
 
@@ -952,24 +959,21 @@ const sittingWith = <K extends ExpressionKind>(
   table: OperatorTable<K>,
   input: SittingInput,
 ): Failed | Graded<SittingGrade> => {
-  const { attempts, graded: sittingGraded, refusals } = admittedSitting(input);
+  const { attempts, graded: sittingGraded } = endedSitting(input);
   const proof: GradeProof = {
     inputDigest: sittingDigest(sittingGraded),
     prior: { kind: "none" },
     program: input.test.digest,
     readAt: input.readAt,
-    responses: attempts.map(({ admission }) => readOf(admission.graded)),
+    responses: attempts.map(({ shown }) => readOf(shown.graded)),
   };
-  if (refusals.length > 0) {
-    return mint({ kind: "refused", refusals }, proof);
-  }
 
   const members: MemberGrade[] = [];
   const states: MemberState[] = [];
   const demands: (Demand & { readonly ref: MemberRef })[] = [];
   const unscored: MemberRef[] = [];
-  for (const { admission, member } of attempts) {
-    const result = attemptWith(table, attemptOf(member, input.context, admission.shown));
+  for (const { member, shown } of attempts) {
+    const result = attemptWith(table, attemptOf(member, input.context, shown.shown));
     if (result.kind === "failed") {
       return result;
     }
@@ -977,7 +981,7 @@ const sittingWith = <K extends ExpressionKind>(
     members.push({
       prior: priorOf(member.session.prior),
       program: member.item.digest,
-      read: readOf(admission.graded),
+      read: readOf(shown.graded),
       ref: member.ref,
       result,
     });
@@ -999,7 +1003,7 @@ const sittingWith = <K extends ExpressionKind>(
             numAttempts: result.numAttempts,
             outcomes: result.outcomes,
             ref: member.ref,
-            responses: admission.shown,
+            responses: shown.shown,
             take: member.session.take,
           },
           input.test,
@@ -1075,7 +1079,7 @@ export const completePendingWith = <K extends ExpressionKind>(
   input: CompletionInput,
 ): Failed | Graded<SittingGrade> => {
   const pending = proofOf(input.pendingGrade).inputDigest;
-  const given = sittingDigest(admittedSitting(input).graded);
+  const given = sittingDigest(endedSitting(input).graded);
   if (given.sha256 !== pending.sha256) {
     return { failure: { given, kind: "completion-mismatch", pending }, kind: "failed" };
   }
