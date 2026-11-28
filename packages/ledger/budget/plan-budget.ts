@@ -249,7 +249,9 @@ const resumeLast = (db: SuiteDb, child: string) =>
 /**
  * Each item of the package by its document.
  */
-const itemOfPath = new Map([...choiceItems, ...drillItems].map((q) => [itemPathOf(q), q]));
+const itemOfPath: ReadonlyMap<string, string> = new Map(
+  [...choiceItems, ...drillItems].map((q) => [itemPathOf(q), q]),
+);
 
 /**
  * The child's sitting's members in its order (`placesOf`, the ledger's MemberPlace), each its
