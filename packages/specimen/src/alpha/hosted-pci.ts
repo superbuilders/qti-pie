@@ -21,7 +21,11 @@
  *
  * What the frame shows is read by the suite's own functions in the frame's document
  * ({@link HostedPage.read}), so each suite states its rules in its own specification's terms. The
- * pointer is Chrome's mouse and the keyboard Chrome's, at points of the frame's document.
+ * pointer is Chrome's mouse and the keyboard Chrome's, at points of the frame's document. The page
+ * listens as every alpha harness does (`#specimen/alpha/delivered.ts`): a start, a read and a tap
+ * each wait for what the frame's layout says is still to come, a tap aimed from where the frame
+ * stands then, and a Tab is pressed until the frame's document reports the focus it took, each on
+ * an event of the page's or the frame's own, never a delay or a poll.
  *
  * The page, the frame page and the module are served from this machine, so nothing loads from
  * another host. Chrome is the machine's, through Playwright's `chrome` channel, headless.
@@ -48,6 +52,17 @@ import type { Frame, Page } from "playwright-core";
 import { createElement, isValidElement } from "react";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import {
+  anchoredAt,
+  focusInto,
+  listening,
+  meantFor,
+  pressInto,
+  probedAt,
+  settledFor,
+  settledRead,
+} from "#specimen/alpha/delivered.ts";
+import type { KeyNotDelivered, TapNotDelivered } from "#specimen/alpha/delivered.ts";
 import { chromeFor, unboundedPrimaryWait } from "#specimen/ui/chrome.ts";
 import { clientExports } from "#specimen/ui/clients.ts";
 import { islandsIn } from "#specimen/ui/rendered.ts";
@@ -489,26 +504,33 @@ export interface HostedPage {
    */
   readonly press: (keys: readonly string[]) => Effect.Effect<void, HostedPciFailure>;
   /**
-   * Run a reader in the frame's document and give what it returns. A reader is a function of no
-   * arguments that Playwright serializes, so it reaches nothing of the suite's scope.
+   * Run a reader in the frame's document, once the frame's layout has settled, and give what it
+   * returns. A reader is a function of no arguments that Playwright serializes, so it reaches
+   * nothing of the suite's scope.
    */
   readonly read: <A>(reader: () => A) => Effect.Effect<A, HostedPciFailure>;
   /**
-   * Make a fresh frame for the item and settle on its `ready` or `failed`. A ready frame is settled
-   * only once it has posted its height and painted twice: the frame lays the PCI out after
-   * `ready`, and Chrome hit-tests a new frame only once it has painted, so a tap before then is
-   * dropped, as no child's finger can be that quick.
+   * Make a fresh frame for the item and settle on its `ready` or `failed`. A ready frame's layout
+   * then settles (`#specimen/alpha/delivered.ts`): the frame lays the PCI out after `ready`, and
+   * Chrome hit-tests a new frame only once it has painted, so a tap before then is dropped, as no
+   * child's finger can be that quick.
    */
   readonly start: (item: HostedItem, start: Start) => Effect.Effect<FrameMessage, HostedPciFailure>;
   /**
-   * Press Tab, and settle once the frame's document holds the focus: a key pressed before the
-   * browser has moved the keyboard's focus from the page into the frame goes to the page.
+   * Press Tab, and settle once the frame's document reports the focus it took, as exactly one
+   * trusted `focusin` (`#specimen/alpha/delivered.ts`): a key pressed before the browser has moved
+   * the keyboard's focus from the page into the frame goes to the page.
    */
-  readonly tabIn: Effect.Effect<void, HostedPciFailure>;
+  readonly tabIn: Effect.Effect<void, HostedPciFailure | KeyNotDelivered>;
   /**
-   * Tap points of the frame's document in order, with the pointer.
+   * Tap points of the frame's document in order, with the pointer, each delivered to the document
+   * there (`#specimen/alpha/delivered.ts`): aimed from where the frame stands once its layout has
+   * settled, and heard as exactly one trusted `pointerdown` by the time the document hears the
+   * probe sent after it.
    */
-  readonly tapAt: (points: readonly Point[]) => Effect.Effect<void, HostedPciFailure>;
+  readonly tapAt: (
+    points: readonly Point[],
+  ) => Effect.Effect<void, HostedPciFailure | TapNotDelivered>;
   /**
    * Every uncaught error the page and its frame threw since {@link HostedPage.start} last started a
    * frame, its name and message as Chrome reports them: a refusal's own message, which the frame's
@@ -518,6 +540,15 @@ export interface HostedPage {
    */
   readonly thrown: Effect.Effect<readonly string[], HostedPciFailure>;
 }
+
+/**
+ * The failure of a step that could not wait for the frame's layout to settle.
+ *
+ * @param why Why.
+ * @returns The failure.
+ */
+const unsettled = (why: string) =>
+  new HostedPciFailure({ cause: why, step: "settle the PCI's frame" });
 
 /**
  * The page's viewport height, in CSS pixels: past the frame's 1200 px.
@@ -549,6 +580,7 @@ export const hostedPageServing = (
       thrown.push(`${error.name}: ${error.message}`);
     });
 
+    yield* attempt("listen in every document of the page", () => page.addInitScript(listening));
     yield* attempt("load the host page", () => page.goto(`${origin}/`));
 
     const inner = Effect.sync(() => page.frames().find((each) => each !== page.mainFrame())).pipe(
@@ -609,55 +641,49 @@ export const hostedPageServing = (
           discard: true,
         }),
       read: (reader) =>
-        inner.pipe(
-          Effect.flatMap((frame) => attempt("read the frame", () => frame.evaluate(reader))),
+        Effect.flatMap(inner, (frame) =>
+          settledRead(frame, attempt, "read the frame", unsettled, reader),
         ),
       start: (item, start) =>
-        attempt("start the PCI", async () => {
-          thrown.length = 0;
+        Effect.gen(function* started() {
+          const settled = yield* attempt("start the PCI", () => {
+            thrown.length = 0;
 
-          const settled = await page.evaluate<FrameMessage>(startScript(item, start));
+            return page.evaluate<FrameMessage>(startScript(item, start));
+          });
 
           if (settled.kind === "ready") {
-            await page.waitForFunction(
-              "window.frameMessages.some((message) => message.kind === 'height')",
-              undefined,
-              { polling: 10 },
-            );
-
-            await page
-              .frames()
-              .find((each) => each !== page.mainFrame())
-              ?.evaluate(
-                "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))",
-              );
+            yield* settledFor(yield* inner, attempt, "start the PCI", unsettled);
           }
 
           return settled;
         }),
-      tabIn: attempt("press Tab", () => page.keyboard.press("Tab")).pipe(
-        Effect.andThen(inner),
-        Effect.flatMap((frame) =>
-          attempt("wait for the frame to hold the focus", async () => {
-            await frame.waitForFunction(() => document.activeElement !== document.body);
-          }),
+      tabIn: Effect.flatMap(inner, (frame) =>
+        focusInto(
+          frame,
+          attempt,
+          "press Tab",
+          attempt("press Tab", () => page.keyboard.press("Tab")),
         ),
       ),
       tapAt: (points) =>
-        attempt("find the frame's place", async () => {
-          const box = await page.locator("iframe").boundingBox();
+        Effect.flatMap(inner, (frame) =>
+          Effect.forEach(
+            points,
+            (point) => {
+              const step = `tap ${String(point.x)},${String(point.y)}`;
 
-          return box ?? { x: 0, y: 0 };
-        }).pipe(
-          Effect.flatMap((at) =>
-            Effect.forEach(
-              points,
-              (point) =>
-                attempt(`tap ${String(point.x)},${String(point.y)}`, () =>
-                  page.mouse.click(at.x + point.x, at.y + point.y),
-                ),
-              { discard: true },
-            ),
+              return pressInto(
+                frame,
+                attempt,
+                step,
+                { anchor: anchoredAt(0, 0, point.x, point.y), meant: meantFor(":root", 0) },
+                (aim) => attempt(step, () => page.mouse.click(aim.x, aim.y)),
+                (aim) =>
+                  attempt(`probe after ${step}`, () => page.mouse.move(probedAt(aim).x, aim.y)),
+              );
+            },
+            { discard: true },
           ),
         ),
       thrown: inner.pipe(

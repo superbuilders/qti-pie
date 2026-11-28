@@ -615,17 +615,46 @@ const drivenOf = (hydrated: HydratedScene): Driven => {
       }),
     recordings: hydrated.recordings,
     saw: (label, events, after) =>
-      attempt(`waited for ${label}'s ${events.join(" or ")}`, () =>
-        page.waitForFunction(
-          ([name, kinds, passed]) =>
-            (window.account?.seen() ?? [])
-              .filter((each) => each.label === name)
-              .slice(passed)
-              .some((each) => kinds.includes(each.event)),
-          [label, events, after] as const,
-          { polling: "raf" },
+      Effect.flatMap(
+        attempt(`waited for ${label}'s ${events.join(" or ")}`, () =>
+          page.evaluate(
+            async ([name, kinds, passed]) => {
+              const ledger = window.account;
+
+              if (ledger === undefined) {
+                return false;
+              }
+
+              const sawIt = async (): Promise<boolean> => {
+                if (
+                  ledger
+                    .seen()
+                    .filter((each) => each.label === name)
+                    .slice(passed)
+                    .some((each) => kinds.includes(each.event))
+                ) {
+                  return true;
+                }
+
+                await ledger.seenNext();
+
+                return await sawIt();
+              };
+
+              return await sawIt();
+            },
+            [label, events, after] as const,
+          ),
         ),
-      ).pipe(Effect.asVoid),
+        (accounted) =>
+          accounted
+            ? Effect.void
+            : Effect.fail(
+                new DrivingFailure({
+                  step: `waited for ${label}'s ${events.join(" or ")}: the page keeps no account`,
+                }),
+              ),
+      ),
     scene: (next) =>
       Effect.gen(function* moved() {
         const entries = next.map(entryOf);
@@ -636,15 +665,28 @@ const drivenOf = (hydrated: HydratedScene): Driven => {
           }, entries),
         );
         yield* Effect.forEach([...framed], (show) =>
-          attempt(`waited for the frame of ${show} to hold it`, () =>
-            page.waitForFunction(
-              (key) =>
-                (document
-                  .querySelector<HTMLIFrameElement>(`iframe[data-frame="${key}"]`)
-                  ?.contentDocument?.querySelector(`section[data-show="${key}"]`) ?? null) !== null,
-              show,
-              { polling: "raf" },
+          Effect.flatMap(
+            attempt(`waited for the frame of ${show} to hold it`, () =>
+              page.evaluate(async (key) => {
+                const kept = window.hydrated;
+
+                if (kept === undefined) {
+                  return false;
+                }
+
+                await kept.held(key);
+
+                return true;
+              }, show),
             ),
+            (held) =>
+              held
+                ? Effect.void
+                : Effect.fail(
+                    new DrivingFailure({
+                      step: `waited for the frame of ${show} to hold it: the page keeps nothing of its hydration`,
+                    }),
+                  ),
           ),
         );
         yield* painted;

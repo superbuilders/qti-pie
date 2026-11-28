@@ -71,13 +71,16 @@ import {
   listening,
   meantFor,
   nameOf,
+  pressHeldInto,
   pressInto,
+  probedAt,
   releaseInto,
   releasedAt,
 } from "#specimen/alpha/delivered.ts";
 import type {
   Drop,
   DropNotDelivered,
+  Following,
   KeyNotDelivered,
   Pressed,
   TapNotDelivered,
@@ -1005,6 +1008,7 @@ const mouseHand = (page: Page): Hand => ({
           await page.mouse.move(aim.x, aim.y);
           await page.mouse.down();
         }),
+      (aim) => attempt("probed after the press", () => page.mouse.move(probedAt(aim).x, aim.y)),
     ),
   drop: (drop) =>
     releaseInto(
@@ -1063,6 +1067,13 @@ const fingerHand = (page: Page): Effect.Effect<Hand, CounterTrayFailure, Scope.S
           (aim) =>
             attempt("put a finger down", () =>
               session.send("Input.dispatchTouchEvent", { touchPoints: [aim], type: "touchStart" }),
+            ).pipe(Effect.asVoid),
+          (aim) =>
+            attempt("probed after the finger went down", () =>
+              session.send("Input.dispatchTouchEvent", {
+                touchPoints: [probedAt(aim)],
+                type: "touchMove",
+              }),
             ).pipe(Effect.asVoid),
         ),
       drop: (drop) =>
@@ -1662,14 +1673,17 @@ type MouseSender = (
 /**
  * Drive the mouse by Chrome's own input events (CDP `Input.dispatchMouseEvent`), which can send
  * what Playwright's mouse cannot: a release with no move before it, or a move with no button held
- * after a press. The mouse moves to the first spot and presses there, the press delivered
- * (`#specimen/alpha/delivered.ts`); the steps after it get a sender, the point pressed and the
- * other spot's point; the page has settled after them.
+ * after a press. The mouse moves to the first spot and presses there with no probe after it
+ * (`pressHeldInto` in `#specimen/alpha/delivered.ts`): the steps after it, which get a sender, the
+ * point pressed and the other spot's point, name the press's next input, its release or its first
+ * move, and that input's own receipt in the page, a trusted `pointerup` or `pointermove`, is the
+ * press's, which must have come before it. Nothing is sent between the press and that input. The
+ * page has settled after them.
  *
  * @param page The page.
  * @param from Where the mouse presses.
  * @param to Where the steps head.
- * @param after The steps after the press.
+ * @param after The steps after the press, named by the input they begin with.
  * @returns The run.
  */
 const cdpMouse = (
@@ -1680,7 +1694,7 @@ const cdpMouse = (
     readonly end: Point;
     readonly mouse: MouseSender;
     readonly start: Point;
-  }) => Effect.Effect<void, GestureFailure>,
+  }) => Following<GestureFailure>,
 ): Effect.Effect<void, GestureFailure> =>
   Effect.scoped(
     Effect.gen(function* driven() {
@@ -1701,7 +1715,7 @@ const cdpMouse = (
             y: at.y,
           }),
         ).pipe(Effect.asVoid);
-      const { aim } = yield* pressInto(
+      const held = yield* pressHeldInto(
         page.mainFrame(),
         attempt,
         `pressed the mouse on ${nameOf(target.meant)}`,
@@ -1709,7 +1723,7 @@ const cdpMouse = (
         (point) => Effect.andThen(mouse("mouseMoved", point, 0), mouse("mousePressed", point, 1)),
       );
 
-      yield* after({ end, mouse, start: aim });
+      yield* held.heardWith(after({ end, mouse, start: held.aim }));
       yield* settle(page);
     }),
   );
@@ -1987,8 +2001,9 @@ const startIn = (
           }),
         ),
       jump: (from, to) =>
-        cdpMouse(page, from, to, ({ mouse }) =>
-          Effect.flatMap(aimOf(page, to), (drop) =>
+        cdpMouse(page, from, to, ({ mouse }) => ({
+          kind: "release",
+          sent: Effect.flatMap(aimOf(page, to), (drop) =>
             releaseInto(
               page.mainFrame(),
               attempt,
@@ -1998,7 +2013,7 @@ const startIn = (
               (aim) => mouse("mouseReleased", aim, 0),
             ),
           ).pipe(Effect.asVoid),
-        ),
+        })),
       look: lookNow,
       lookMidDrag: (from, to, by) =>
         Effect.scoped(
@@ -2024,11 +2039,12 @@ const startIn = (
           }),
         ),
       lostRelease: (from, to, moves) =>
-        cdpMouse(page, from, to, ({ end, mouse, start }) =>
-          Effect.forEach(pathOf(start, end, moves), (at) => mouse("mouseMoved", at, 0), {
+        cdpMouse(page, from, to, ({ end, mouse, start }) => ({
+          kind: "move",
+          sent: Effect.forEach(pathOf(start, end, moves), (at) => mouse("mouseMoved", at, 0), {
             discard: true,
           }),
-        ),
+        })),
       posted: Effect.map(heardIn(page), (heard) =>
         Option.map(
           Option.fromUndefinedOr(heard.findLast((message) => message.kind === "changed")),
@@ -2051,6 +2067,8 @@ const startIn = (
                 await page.mouse.move(aim.x, aim.y);
                 await page.mouse.down();
               }),
+            (aim) =>
+              attempt("probed after the press", () => page.mouse.move(probedAt(aim).x, aim.y)),
           );
           const half = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
 
@@ -2084,7 +2102,7 @@ const startIn = (
             );
             const resting = { at: yield* pointOf(page, rest), meant: besideParts(trayParts) };
             const touch = (
-              type: "touchEnd" | "touchStart",
+              type: "touchEnd" | "touchMove" | "touchStart",
               touchPoints: readonly {
                 readonly id: number;
                 readonly x: number;
@@ -2106,6 +2124,7 @@ const startIn = (
                   `put finger ${String(id)} down on ${nameOf(target.meant)}`,
                   target,
                   (aim) => touch("touchStart", [...lying, { id, x: aim.x, y: aim.y }]),
+                  (aim) => touch("touchMove", [...lying, { id, ...probedAt(aim) }]),
                 ),
                 ({ aim }) => ({ id, x: aim.x, y: aim.y }),
               );

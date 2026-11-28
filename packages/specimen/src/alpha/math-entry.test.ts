@@ -56,12 +56,6 @@ import type {
 } from "#specimen/alpha/math-entry.ts";
 
 /**
- * How long one rule may run before vitest stops it: a hang guard, never a budget. Each rule drives
- * Chrome for every case it checks, on a machine that runs many suites at once.
- */
-const ruleHang = 1_200_000;
-
-/**
  * How many fields a rule drives at once: one per core, each in a page of its own.
  */
 const fieldCount = availableParallelism();
@@ -471,21 +465,18 @@ const FieldsLayer = Layer.effect(
  */
 const plateField = setupOf("plate");
 
-layer(FieldsLayer, { timeout: Duration.millis(ruleHang) })("plate's math entry", (it) => {
-  it.effect(
-    "ME1 and ME4: every key alone, and the thin space and the template's place",
-    () =>
-      Effect.gen(function* aloneRule() {
-        const { all } = yield* Fields;
-        const disagreements = yield* aloneAndFacts(all, plateField);
+layer(FieldsLayer)("plate's math entry", (it) => {
+  it.effect("ME1 and ME4: every key alone, and the thin space and the template's place", () =>
+    Effect.gen(function* aloneRule() {
+      const { all } = yield* Fields;
+      const disagreements = yield* aloneAndFacts(all, plateField);
 
-        assert.deepStrictEqual(
-          disagreements,
-          [],
-          "each key and fact posts what AlphaTest's key and the fates give",
-        );
-      }),
-    ruleHang,
+      assert.deepStrictEqual(
+        disagreements,
+        [],
+        "each key and fact posts what AlphaTest's key and the fates give",
+      );
+    }),
   );
 
   it.effect(
@@ -551,7 +542,6 @@ layer(FieldsLayer, { timeout: Duration.millis(ruleHang) })("plate's math entry",
           ),
         );
       }),
-    ruleHang,
   );
 
   it.effect(
@@ -601,7 +591,6 @@ layer(FieldsLayer, { timeout: Duration.millis(ruleHang) })("plate's math entry",
           ),
         );
       }),
-    ruleHang,
   );
 
   it.effect(
@@ -622,6 +611,5 @@ layer(FieldsLayer, { timeout: Duration.millis(ruleHang) })("plate's math entry",
           );
         }),
       ),
-    ruleHang,
   );
 });
