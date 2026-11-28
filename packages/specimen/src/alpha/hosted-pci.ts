@@ -509,6 +509,14 @@ export interface HostedPage {
    * Tap points of the frame's document in order, with the pointer.
    */
   readonly tapAt: (points: readonly Point[]) => Effect.Effect<void, HostedPciFailure>;
+  /**
+   * Every uncaught error the page and its frame threw since {@link HostedPage.start} last started a
+   * frame, its name and message as Chrome reports them: a refusal's own message, which the frame's
+   * `failed` withholds as "Script error.". It is read once the frame has answered one plain
+   * evaluation, which Chrome answers on the frame's own session only after every error that frame
+   * reported before it, so it is ordered after every throw, never timed.
+   */
+  readonly thrown: Effect.Effect<readonly string[], HostedPciFailure>;
 }
 
 /**
@@ -533,6 +541,12 @@ export const hostedPageServing = (
     const browser = yield* chrome.browser;
     const page: Page = yield* chrome.pageOf(browser, {
       viewport: { height: pageHeight, width: 1300 },
+    });
+
+    const thrown: string[] = [];
+
+    page.on("pageerror", (error) => {
+      thrown.push(`${error.name}: ${error.message}`);
     });
 
     yield* attempt("load the host page", () => page.goto(`${origin}/`));
@@ -600,6 +614,8 @@ export const hostedPageServing = (
         ),
       start: (item, start) =>
         attempt("start the PCI", async () => {
+          thrown.length = 0;
+
           const settled = await page.evaluate<FrameMessage>(startScript(item, start));
 
           if (settled.kind === "ready") {
@@ -644,6 +660,15 @@ export const hostedPageServing = (
             ),
           ),
         ),
+      thrown: inner.pipe(
+        Effect.flatMap((frame) =>
+          attempt("read what the page threw", async () => {
+            await frame.evaluate(() => null);
+
+            return [...thrown];
+          }),
+        ),
+      ),
     } satisfies HostedPage;
   });
 

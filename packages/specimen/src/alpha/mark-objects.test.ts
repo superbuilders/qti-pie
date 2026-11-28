@@ -72,6 +72,12 @@
  *   from an object, either way, rings nothing, relays no change and takes the host page nowhere:
  *   the browser cancels none of the frame's pointers (it takes no part of the gesture), and the
  *   page's address and history stand as they were.
+ * - MO12, the property contract: on every property set the module's record in
+ *   `@qti-pie/plate/alpha/pci-modules` (`markObjects.properties`) admits and the form accepts (a
+ *   scatter of at most 10, a row no longer than the count), the PCI runs; a property outside the
+ *   record is refused naming it and every name the record holds; a property the form always writes
+ *   left out, or one of the other layout's, is refused naming it; and a value just outside its
+ *   property's grammar is refused (`#specimen/alpha/pci-contract.ts`).
  *
  * @module
  */
@@ -93,8 +99,10 @@ import {
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Context, Duration, Effect, Formatter, Layer, Option } from "effect";
+import { markObjects } from "@qti-pie/plate/alpha/pci-modules";
 import { statuses } from "#specimen/alpha/mark-objects.dictionary.ts";
 import { markItem, ringPage } from "#specimen/alpha/mark-objects.ts";
+import { caseName, contractOf, judge } from "#specimen/alpha/pci-contract.ts";
 import type {
   Drawn,
   DrawnObject,
@@ -1382,6 +1390,17 @@ const SWIPES = 2 * (11 + 9 + 8 + 8 + 7 + 10 + 9);
  */
 const caseHang = "5 minutes";
 
+/**
+ * The module's property contract, drawn from its record, with the form's rules tying the count to
+ * the layout and the row's length to the count.
+ */
+const propertyContract = contractOf(
+  markObjects,
+  (properties) =>
+    Number(properties["objects"]) <= (properties["layout"] === "scatter" ? 10 : 20) &&
+    Number(properties["perRow"] ?? "0") <= Number(properties["objects"]),
+);
+
 layer(RingLayer, { timeout: Duration.millis(ruleHang) })("the mark-objects PCI", (it) => {
   for (const golden of goldens) {
     it.effect(
@@ -1941,5 +1960,51 @@ layer(RingLayer, { timeout: Duration.millis(ruleHang) })("the mark-objects PCI",
         );
       }),
     ruleHang,
+  );
+
+  it.effect(
+    `MO12: the module holds to its record of properties: every set it admits runs, and a stray, a missing or another layout's property is refused naming it, ${String(propertyContract.count)} cases`,
+    (ctx) =>
+      Effect.gen(function* contracted() {
+        const page = yield* Ring;
+        const golden = yield* Effect.orDie(markItem("alpha-mark-objects-rows"));
+
+        assert.deepStrictEqual(
+          propertyContract.unwritten,
+          [],
+          "every value of the record is one a set the form accepts writes",
+        );
+
+        return yield* searched(
+          ctx,
+          exhaust(
+            {
+              box: "property sets covering, in each form, each value the record writes (each enumeration value, each integer's two least and two greatest, each text at its least and its most length, each group left out and written whole), each property outside the record beside one of them, each set less a property its form or a group it writes always holds or with one of another form's, and each set writing one property just outside its grammar (below its least, above its most, a leading zero, no enumeration value, a padded text)",
+              caseHang,
+              coverage: noCoverage,
+              generator: propertyContract.cases,
+              literal: caseName,
+              oracle: {
+                kind: "specification",
+                name: "plate's record of the module's properties (markObjects.properties) and the form's rules: a scatter holds at most 10 objects and a row at most the count",
+              },
+              suite: "alpha/mark-objects-contract",
+            },
+            (contractCase) =>
+              Effect.gen(function* refusedOrRun() {
+                const outcome = yield* Effect.orDie(
+                  page.start({ ...golden, properties: contractCase.properties }, {}),
+                );
+
+                judge(
+                  markObjects,
+                  contractCase,
+                  outcome.kind === "ready" ? "ready" : "failed",
+                  yield* Effect.orDie(page.thrown),
+                );
+              }),
+          ),
+        );
+      }),
   );
 });
