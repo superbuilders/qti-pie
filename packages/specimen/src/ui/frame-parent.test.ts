@@ -994,10 +994,11 @@ const presenceSteps = { by: 60_000, rest: 6, work: 7 } as const;
 
 /**
  * Host the filling PCI on {@link beaconHost} and live the child's presence: first the PCI's own
- * script clicks, dispatches a pointerdown and scrolls a box for 2.5 s, and the frame's `touched`
- * posts are counted; then, in each working step a
- * click inside the frame, then, once the frame has posted `touched` for it, the clock one step on
- * and the beacon's tick; then the resting steps with no input. Give the clock's time at each post
+ * script clicks, dispatches a pointerdown and scrolls a box 25 times, then fires a change, whose
+ * `changed` the frame posts after any `touched` those made, and the `touched` posts are counted;
+ * then, in each working step, clicks inside the frame until it has posted `touched` for one, which
+ * it does once a beacon period has passed since the last, then moves the clock one step on and
+ * runs the beacon's tick; then the resting steps with no input. Give the clock's time at each post
  * of the beacon.
  *
  * @param html The frame page's HTML.
@@ -1081,36 +1082,55 @@ const presentIn = (html: string, headers: Readonly<Record<string, string>>, rela
         await frameOf(tab)?.evaluate(async () => {
           const scroller = document.querySelector('[data-part="scroller"]');
           const pressed = document.querySelector<HTMLElement>('[data-part="pad"]');
+          const scrolled = async (left: number): Promise<void> => {
+            if (scroller === null || left === 0) {
+              return;
+            }
+
+            const { promise, resolve } = Promise.withResolvers<boolean>();
+
+            scroller.addEventListener(
+              "scroll",
+              () => {
+                resolve(true);
+              },
+              { once: true },
+            );
+            scroller.scrollBy(0, 20);
+            await promise;
+            await scrolled(left - 1);
+          };
 
           pressed?.click();
           pressed?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
-
-          const { promise, resolve } = Promise.withResolvers<boolean>();
-          const ticker = setInterval(() => {
-            scroller?.scrollBy(0, 20);
-          }, 100);
-
-          setTimeout(() => {
-            clearInterval(ticker);
-            resolve(true);
-          }, 2500);
-          await promise;
+          await scrolled(25);
+          document
+            .querySelector("[data-pci-dom]")
+            ?.dispatchEvent(
+              new CustomEvent("qti-interaction-changed", { detail: { value: { base: null } } }),
+            );
         });
+        await posted(tab, ["changed"]);
 
         return await tab.evaluate(
           () => window.posts.filter(({ kind }) => kind === "touched").length,
         );
       });
       const pad = tab.locator("iframe").contentFrame().locator('[data-part="pad"]');
+      const touchedOnce = async (touches: number): Promise<void> => {
+        await pad.click();
+
+        const seen = await tab.evaluate(
+          () => window.posts.filter(({ kind }) => kind === "touched").length,
+        );
+
+        if (seen < touches) {
+          await touchedOnce(touches);
+        }
+      };
       const step = (touches: number) =>
         Effect.promise(async () => {
-          await tab.waitForTimeout(presenceBeaconPeriodMillis + 100);
-          await pad.click();
-          await tab.waitForFunction(
-            (count) => window.posts.filter(({ kind }) => kind === "touched").length >= count,
-            touches,
-            { timeout: 0 },
-          );
+          await touchedOnce(touches);
           await tab.evaluate((by) => {
             window.tick?.(by);
           }, presenceSteps.by);
@@ -1392,7 +1412,7 @@ describe("plate's PCI frame page in Chrome", () => {
         assert.strictEqual(
           scripted,
           0,
-          "the PCI's own script, an element.click(), a dispatched pointerdown and a ticker scrolling a box ten times a second for 2.5 s, posts no touched: only the user's input is presence",
+          "the PCI's own script, an element.click(), a dispatched pointerdown and 25 scrolls of a box, posts no touched: only the user's input is presence",
         );
         assert.deepStrictEqual(
           dropped,
