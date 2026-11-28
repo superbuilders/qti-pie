@@ -69,7 +69,14 @@
  *
  * @module
  */
+import { availableParallelism } from "node:os";
+import { isDeepStrictEqual } from "node:util";
 import { assert, layer } from "@effect/vitest";
+import { exhaust } from "@bjornpagen/testing/explore";
+import { noCoverage } from "@bjornpagen/testing/features";
+import { characterOf, element, int, oneOf, option, string } from "@bjornpagen/testing/gen";
+import type { Gen } from "@bjornpagen/testing/gen";
+import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Context, Effect, Layer, Option } from "effect";
 import { buildWithBlocks } from "@qti-pie/plate/alpha/pci-modules";
 import {
@@ -82,12 +89,25 @@ import type {
   BlocksFrame,
   BlocksHosted,
   BlocksItem,
+  Bound,
   Box,
   Kind,
   Place,
   Point,
   Response,
 } from "#specimen/alpha/build-with-blocks.ts";
+import { boxHolds } from "#specimen/test/box.ts";
+
+/**
+ * How long one case may run before vitest stops it: a hang guard, never a budget.
+ */
+const caseHang = 300_000;
+
+/**
+ * How many of a box's cases run at once, each in a page of its own: one per core, as the counter
+ * tray's rules drive their trays.
+ */
+const pagesAtOnce = availableParallelism();
 
 /**
  * Pieces of each kind: a supply, a key or a build.
@@ -197,6 +217,14 @@ const rowOf = (
   assert.fail(`${item.id} has no row in the specification's table`);
 
 /**
+ * A kind's property, by the name HTML's `dataset` gives its `data-*` attribute.
+ *
+ * @param kind The kind.
+ * @returns Its name, `supplyRods` for rods.
+ */
+const nameOf = (kind: Kind): string => `supply${kind.charAt(0).toUpperCase()}${kind.slice(1)}`;
+
+/**
  * The properties a supply is written as, by the name HTML's `dataset` gives each `data-*`
  * attribute: `supplyRods`, `supplyCubes` and, when flats are offered, `supplyFlats`.
  *
@@ -208,9 +236,7 @@ const propertiesOf = (supply: Counts): Readonly<Record<string, string>> =>
     kinds.flatMap((kind) => {
       const count = supply[kind];
 
-      return count === undefined
-        ? []
-        : [[`supply${kind.charAt(0).toUpperCase()}${kind.slice(1)}`, String(count)] as const];
+      return count === undefined ? [] : [[nameOf(kind), String(count)] as const];
     }),
   );
 
@@ -313,6 +339,373 @@ const heldTo = (supply: Counts, counts: Counts): Counts =>
  */
 const cornerOf = (box: Box): string => `${box.x.toFixed(1)},${box.y.toFixed(1)}`;
 
+/**
+ * An item as hosted, with its correct response.
+ */
+interface HostedItem {
+  readonly correct: Response;
+  readonly hosted: BlocksHosted;
+  readonly item: BlocksItem;
+}
+
+/**
+ * Host an item, and give it with its correct response.
+ *
+ * @param item The item.
+ * @returns The item as hosted.
+ */
+const hostedOf = (item: BlocksItem) =>
+  Effect.map(blocksHosted(item), (hosted): HostedItem => ({
+    correct: { list: { integer: hosted.correct } },
+    hosted,
+    item,
+  }));
+
+/**
+ * Every item of the fixture folder as hosted.
+ */
+const hostedItems = Effect.forEach(blocksItems, hostedOf);
+
+/**
+ * Draw one of the items as hosted.
+ *
+ * @param items The items as hosted.
+ * @returns The generator.
+ */
+const itemOf =
+  (items: readonly HostedItem[]): Gen<HostedItem> =>
+  (source) =>
+    Arr.getUnsafe(items, source.draw(int(0, items.length - 1)));
+
+/**
+ * The kinds a supply names, in place order.
+ *
+ * @param supply The supply.
+ * @returns The kinds.
+ */
+const namedIn = (supply: Counts): readonly Kind[] =>
+  kinds.filter((kind) => supply[kind] !== undefined);
+
+/**
+ * A case of B1's box: an item, and how its key is put on the mat, by taps or by drags.
+ */
+interface Keyed {
+  readonly entry: HostedItem;
+  readonly how: "drag" | "tap";
+}
+
+/**
+ * Draw a case of B1's box: one of the items, its key put on the mat by tapping each piece and
+ * then the mat, or by dragging each piece onto the mat.
+ *
+ * @param items The items as hosted.
+ * @returns The generator.
+ */
+const keyedOf =
+  (items: readonly HostedItem[]): Gen<Keyed> =>
+  (source) => ({
+    entry: source.draw(itemOf(items)),
+    how: source.draw(element(["tap", "drag"])),
+  });
+
+/**
+ * How many cases {@link keyedOf} draws: each of the four items by taps and by drags.
+ */
+const KEYED = 4 * 2;
+
+/**
+ * A systematic slip of a key, as B2 names them: a kind's count dropped to none or one short, or two
+ * kinds' counts swapped.
+ */
+type Slip =
+  | { readonly kind: "dropped" | "short"; readonly of: Kind }
+  | { readonly kind: "swapped"; readonly of: readonly [Kind, Kind] };
+
+/**
+ * A case of B2's box: an item, and a slip of its key.
+ */
+interface Slipped {
+  readonly entry: HostedItem;
+  readonly slip: Slip;
+}
+
+/**
+ * Draw a case of B2's box: one of the items, and any slip of its key over the kinds its supply
+ * names, the hundreds and the tens swapped, the tens and the ones, a kind alone, and one flat
+ * short among them.
+ *
+ * @param items The items as hosted.
+ * @returns The generator.
+ */
+const slippedOf =
+  (items: readonly HostedItem[]): Gen<Slipped> =>
+  (source) => {
+    const entry = source.draw(itemOf(items));
+    const named = namedIn(rowOf(entry.item).supply);
+    const kind = source.draw(element(["dropped", "short", "swapped"]));
+
+    if (kind === "swapped") {
+      const first = source.draw(int(0, named.length - 2));
+      const second = source.draw(int(first + 1, named.length - 1));
+
+      return {
+        entry,
+        slip: { kind, of: [Arr.getUnsafe(named, first), Arr.getUnsafe(named, second)] },
+      };
+    }
+
+    return {
+      entry,
+      slip: { kind, of: Arr.getUnsafe(named, source.draw(int(0, named.length - 1))) },
+    };
+  };
+
+/**
+ * How many cases {@link slippedOf} draws: for the two items with flats, each of three kinds dropped
+ * or one short and each of three pairs swapped; for the two without, each of two kinds dropped or
+ * one short and the one pair swapped.
+ */
+const SLIPPED = 2 * (3 + 3 + 3) + 2 * (2 + 2 + 1);
+
+/**
+ * Give the build a slip makes of a key.
+ *
+ * @param key The key.
+ * @param slip The slip.
+ * @returns The build.
+ */
+const slipOf = (key: Counts, slip: Slip): Counts => {
+  switch (slip.kind) {
+    case "dropped": {
+      return { ...key, [slip.of]: 0 };
+    }
+    case "short": {
+      return { ...key, [slip.of]: (key[slip.of] ?? 0) - 1 };
+    }
+    case "swapped": {
+      const [one, other] = slip.of;
+
+      return { ...key, [one]: key[other] ?? 0, [other]: key[one] ?? 0 };
+    }
+  }
+};
+
+/**
+ * Name a slip for a message.
+ *
+ * @param slip The slip.
+ * @returns Its name.
+ */
+const slipName = (slip: Slip): string => {
+  switch (slip.kind) {
+    case "dropped": {
+      return `the ${slip.of} left out`;
+    }
+    case "short": {
+      return `one of the ${slip.of} short`;
+    }
+    case "swapped": {
+      return `the ${slip.of[0]} and the ${slip.of[1]} swapped`;
+    }
+  }
+};
+
+/**
+ * The forms Appendix C writes a value in, by the cardinality it binds: `base` a single value,
+ * `list` a multiple or an ordered one, `record` a record.
+ */
+type ValueForm = "base" | "list" | "record";
+
+/**
+ * NULL written in each of Appendix C's forms.
+ */
+const nullIn: Readonly<Record<ValueForm, Bound>> = {
+  base: { base: null },
+  list: { list: null },
+  record: { record: null },
+};
+
+/**
+ * A case of B4's NULL box: an item, and the form NULL is bound in.
+ */
+interface Nulled {
+  readonly entry: HostedItem;
+  readonly form: ValueForm;
+}
+
+/**
+ * Draw a case of B4's NULL box: one of the items, bound to NULL in each of Appendix C's forms.
+ *
+ * @param items The items as hosted.
+ * @returns The generator.
+ */
+const nulledOf =
+  (items: readonly HostedItem[]): Gen<Nulled> =>
+  (source) => ({
+    entry: source.draw(itemOf(items)),
+    form: source.draw(element(["list", "base", "record"])),
+  });
+
+/**
+ * How many cases {@link nulledOf} draws: each of the four items bound to NULL in each of the three
+ * forms.
+ */
+const NULLED = 4 * 3;
+
+/**
+ * B11's property contract, as the specification gives it: the most pieces of each kind a supply
+ * may offer, and whether every supply offers it; rods and cubes from 1 to 19, each required, and
+ * flats from 1 to 9, when flats are offered.
+ */
+const contract = {
+  cubes: { most: 19, required: true },
+  flats: { most: 9, required: false },
+  rods: { most: 19, required: true },
+} as const;
+
+/**
+ * The two `data-*` properties the QTI schema declares on the element, by their dataset names: the
+ * delivery system's, passed over.
+ */
+const qtiOwn: readonly string[] = ["catalogIdref", "qtiSuppressTts"];
+
+/**
+ * Report whether a text is a count B11 admits: a whole number from 1 to the most, written in
+ * decimal digits alone, so with no sign, space or point, and with no leading zero.
+ *
+ * @param text The text.
+ * @param most The most.
+ * @returns Whether it is.
+ */
+const isCountUpTo = (text: string, most: number): boolean =>
+  Arr.every(Arr.fromIterable(text), (character) => character >= "0" && character <= "9") &&
+  !text.startsWith("0") &&
+  Number(text) >= 1 &&
+  Number(text) <= most;
+
+/**
+ * Give the supply a set of properties offers under B11's contract: none when a property is neither
+ * a kind's nor QTI's own, a required kind is missing, or a count is no count its kind admits.
+ *
+ * @param properties The properties, by dataset name.
+ * @returns The supply.
+ */
+const suppliedBy = (properties: Readonly<Record<string, string>>): Option.Option<Counts> => {
+  const names = new Set([...qtiOwn, ...kinds.map(nameOf)]);
+  const offered = kinds.flatMap((kind) => {
+    const text = properties[nameOf(kind)];
+
+    return text === undefined ? [] : [[kind, text] as const];
+  });
+
+  return Object.keys(properties).every((name) => names.has(name)) &&
+    kinds.every((kind) => !contract[kind].required || properties[nameOf(kind)] !== undefined) &&
+    offered.every(([kind, text]) => isCountUpTo(text, contract[kind].most))
+    ? Option.some(Object.fromEntries(offered.map(([kind, text]) => [kind, Number(text)] as const)))
+    : Option.none();
+};
+
+/**
+ * The texts B11's box writes a count as: every text of up to two characters of 0, 1, 2, 9, a plus
+ * sign, a space and a point, so each range's ends and the counts past them (0, 1, 9, 10, 19, 20),
+ * a leading zero, a sign, a space, a point, the empty text, and texts that are no number.
+ */
+const countTexts: Gen<string> = string(characterOf(["0", "1", "2", "9", "+", " ", "."]), {
+  max: 2,
+  min: 0,
+});
+
+/**
+ * A part of an item's properties written otherwise: a kind's property left out or written as a
+ * text, or a property beside the supply's written.
+ */
+type Variation =
+  | { readonly kind: "count"; readonly of: Kind; readonly written: Option.Option<string> }
+  | { readonly kind: "stray"; readonly name: string; readonly text: string };
+
+/**
+ * Draw a part of B11's box: each kind's property left out or written as any of {@link countTexts},
+ * or one of four properties outside the contract, or one of the two QTI's schema declares on the
+ * element, written.
+ */
+const variations: Gen<Variation> = oneOf<Variation>([
+  (source) => ({ kind: "count", of: "flats", written: source.draw(option(countTexts)) }),
+  (source) => ({ kind: "count", of: "rods", written: source.draw(option(countTexts)) }),
+  (source) => ({ kind: "count", of: "cubes", written: source.draw(option(countTexts)) }),
+  (source) => {
+    const [name, text] = source.draw(
+      element([
+        ["target", "74"],
+        ["supplyTens", "9"],
+        ["supply", "9"],
+        ["ssml", "<speak/>"],
+        ["catalogIdref", "stem"],
+        ["qtiSuppressTts", "all"],
+      ]),
+    );
+
+    return { kind: "stray", name, text };
+  },
+]);
+
+/**
+ * A case of B11's box: an item, and a part of its properties written otherwise.
+ */
+interface Varied {
+  readonly entry: HostedItem;
+  readonly variation: Variation;
+}
+
+/**
+ * Draw a case of B11's box: one of the items, and one of {@link variations}.
+ *
+ * @param items The items as hosted.
+ * @returns The generator.
+ */
+const variedOf =
+  (items: readonly HostedItem[]): Gen<Varied> =>
+  (source) => ({ entry: source.draw(itemOf(items)), variation: source.draw(variations) });
+
+/**
+ * How many cases {@link variedOf} draws: for each of the four items, each of the three kinds'
+ * properties left out or written as one of the 57 texts, and six properties beside them.
+ */
+const VARIED = 4 * (3 * (1 + 57) + 6);
+
+/**
+ * Give an item's properties with a part written otherwise.
+ *
+ * @param given The item's properties.
+ * @param variation The part.
+ * @returns The properties.
+ */
+const variedProperties = (given: Readonly<Record<string, string>>, variation: Variation) => {
+  if (variation.kind === "stray") {
+    return { ...given, [variation.name]: variation.text };
+  }
+
+  const name = nameOf(variation.of);
+
+  return Option.match(variation.written, {
+    onNone: () => Object.fromEntries(Object.entries(given).filter(([each]) => each !== name)),
+    onSome: (text) => ({ ...given, [name]: text }),
+  });
+};
+
+/**
+ * Name a variation for a message.
+ *
+ * @param variation The variation.
+ * @returns Its name.
+ */
+const variationName = (variation: Variation): string =>
+  variation.kind === "stray"
+    ? `${variation.name} written "${variation.text}"`
+    : Option.match(variation.written, {
+        onNone: () => `${nameOf(variation.of)} left out`,
+        onSome: (text) => `${nameOf(variation.of)} written "${text}"`,
+      });
+
 layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
   "the base-ten blocks' PCI on its synthetic items",
   (it) => {
@@ -355,10 +748,7 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
       /**
        * The item as hosted, and its correct response.
        */
-      const hostedItem = Effect.map(blocksHosted(item), (hosted) => ({
-        correct: { list: { integer: hosted.correct } } satisfies Response,
-        hosted,
-      }));
+      const hostedItem = hostedOf(item);
 
       it.effect(
         `${item.id}: B6, admitted, its module resolved by QTI's resolution to plate's file, which registers its type`,
@@ -389,36 +779,11 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
           ),
       );
 
-      it.effect(`${item.id}: B1, the key by taps and by drags posts the correct response`, () =>
-        Effect.scoped(
-          Effect.gen(function* key() {
-            const { correct, hosted } = yield* hostedItem;
-            const row = rowOf(item);
-            const made = kinds.reduce(
-              (sum, kind, place) => sum + (row.key[kind] ?? 0) * 10 ** (kinds.length - 1 - place),
-              0,
-            );
-
-            assert.strictEqual(made, row.number);
-            assert.deepStrictEqual(posted(row.supply, row.key), correct);
-
-            for (const how of ["tap", "drag"] as const) {
-              const frame = yield* opened(hosted, { list: null });
-
-              yield* build(frame, row.key, how);
-              yield* frame.relayed(correct);
-              assert.deepStrictEqual(yield* countsIn(frame, row.supply, "mat"), row.key);
-              assert.deepStrictEqual(yield* frame.complete, correct);
-            }
-          }),
-        ),
-      );
-
       it.effect(
-        `${item.id}: B2, cubes alone stop at the supply, and each systematic wrong build posts its own counts`,
+        `${item.id}: B2, cubes alone stop at the supply, and the build posts its own counts`,
         () =>
           Effect.scoped(
-            Effect.gen(function* wrong() {
+            Effect.gen(function* cubesAlone() {
               const { correct, hosted } = yield* hostedItem;
               const row = rowOf(item);
               const cubes = row.supply.cubes ?? 0;
@@ -432,34 +797,6 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
               assert.ok(cubes < row.number, "the supply cannot make the number from cubes alone");
               yield* alone.relayed(posted(row.supply, { cubes }));
               assert.notDeepEqual(posted(row.supply, { cubes }), correct);
-
-              const builds: readonly Counts[] = [
-                { ...row.key, cubes: row.key.rods ?? 0, rods: row.key.cubes ?? 0 },
-                { ...row.key, cubes: 0 },
-                { ...row.key, rods: 0 },
-                ...(row.key.flats === undefined
-                  ? []
-                  : [
-                      { ...row.key, flats: row.key.flats - 1 },
-                      { ...row.key, flats: row.key.rods ?? 0, rods: row.key.flats },
-                    ]),
-              ];
-
-              for (const wanted of builds) {
-                const held = heldTo(row.supply, wanted);
-                const frame = yield* opened(hosted, { list: null });
-
-                yield* build(frame, held, "tap");
-                yield* frame.relayed(posted(row.supply, held));
-                assert.notDeepEqual(posted(row.supply, held), correct);
-
-                for (const kind of kinds.filter((each) => held[each] !== wanted[each])) {
-                  assert.strictEqual(yield* frame.count(kind, "tray"), 0);
-                  yield* frame.tapMat("tray");
-                  yield* frame.tapMat("mat");
-                  assert.strictEqual(yield* frame.count(kind, "mat"), row.supply[kind]);
-                }
-              }
             }),
           ),
       );
@@ -543,10 +880,6 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
               const empty = yield* open(hosted, { list: { integer: zeros } });
 
               assert.strictEqual(empty.started, "failed");
-
-              for (const other of [{ base: null }, { record: null }] as const) {
-                assert.strictEqual((yield* open(hosted, other)).started, "failed");
-              }
 
               const none = yield* opened(hosted, { list: { integer: [] } });
 
@@ -829,51 +1162,6 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
       );
 
       it.effect(
-        `${item.id}: B11, the supply's three properties are the module's only ones, each in its range`,
-        () =>
-          Effect.scoped(
-            Effect.gen(function* contract() {
-              const { hosted } = yield* hostedItem;
-              const row = rowOf(item);
-              const open = yield* Pages;
-              const given = propertiesOf(row.supply);
-              const withoutCubes = Object.fromEntries(
-                Object.entries(given).filter(([name]) => name !== "supplyCubes"),
-              );
-              const refused: readonly Readonly<Record<string, string>>[] = [
-                { ...given, target: String(row.number) },
-                { ...given, supplyTens: "9" },
-                { ...given, ssml: "<speak/>" },
-                withoutCubes,
-                { ...given, supplyRods: "20" },
-                { ...given, supplyCubes: "0" },
-                { ...given, supplyFlats: "10" },
-                { ...given, supplyRods: "09" },
-                { ...given, supplyRods: "+9" },
-                { ...given, supplyRods: " 9" },
-                { ...given, supplyCubes: "12.0" },
-              ];
-
-              for (const properties of refused) {
-                const frame = yield* open({ ...hosted, properties }, { list: null });
-
-                assert.strictEqual(frame.started, "failed", JSON.stringify(properties));
-              }
-
-              const spoken = yield* opened(
-                {
-                  ...hosted,
-                  properties: { ...given, catalogIdref: "stem", qtiSuppressTts: "all" },
-                },
-                { list: null },
-              );
-
-              assert.deepStrictEqual(yield* countsIn(spoken, row.supply, "tray"), row.supply);
-            }),
-          ),
-      );
-
-      it.effect(
         `${item.id}: B12, one press at a time: a finger's drag during a mouse drag moves the finger's piece alone`,
         () =>
           Effect.scoped(
@@ -906,5 +1194,247 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
         ),
       );
     }
+
+    it.effect(
+      `B1: each item's key, built by taps and by drags, posts the correct response: every item each way, ${String(KEYED)}`,
+      (ctx) =>
+        Effect.gen(function* keys() {
+          const space = keyedOf(yield* hostedItems);
+
+          yield* boxHolds(space, KEYED);
+
+          return yield* searched(
+            ctx,
+            exhaust(
+              {
+                box: "each of the four items, its key put on the mat by tapping each piece and then the mat, or by dragging each piece onto the mat",
+                caseHang,
+                coverage: noCoverage,
+                generator: space,
+                literal: ({ entry, how }) => `${entry.item.id} by ${how}s`,
+                oracle: {
+                  kind: "specification",
+                  name: "B1 as the suite transcribes the form: the key is the number's standard decomposition, and built by either way it posts the count of each kind on the mat, in place order, the item's correct response",
+                },
+                suite: "alpha/blocks-keys",
+              },
+              ({ entry, how }) =>
+                Effect.scoped(
+                  Effect.gen(function* key() {
+                    const { correct, hosted, item } = entry;
+                    const row = rowOf(item);
+                    const made = kinds.reduce(
+                      (sum, kind, place) =>
+                        sum + (row.key[kind] ?? 0) * 10 ** (kinds.length - 1 - place),
+                      0,
+                    );
+
+                    assert.strictEqual(made, row.number, `${item.id}'s key makes its number`);
+                    assert.deepStrictEqual(
+                      posted(row.supply, row.key),
+                      correct,
+                      `${item.id}'s key is its correct response`,
+                    );
+
+                    const frame = yield* opened(hosted, { list: null });
+
+                    yield* build(frame, row.key, how);
+                    yield* frame.relayed(correct);
+                    assert.deepStrictEqual(
+                      yield* countsIn(frame, row.supply, "mat"),
+                      row.key,
+                      `${item.id} by ${how}s: the key is on the mat`,
+                    );
+                    assert.deepStrictEqual(
+                      yield* frame.complete,
+                      correct,
+                      `${item.id} by ${how}s: the correct response`,
+                    );
+                  }),
+                ),
+            ),
+          );
+        }),
+    );
+
+    it.effect(
+      `B2: each systematic slip of an item's key posts the build's own counts, stopped at the supply: every slip of every item, ${String(SLIPPED)}`,
+      (ctx) =>
+        Effect.gen(function* slips() {
+          const space = slippedOf(yield* hostedItems);
+
+          yield* boxHolds(space, SLIPPED);
+
+          return yield* searched(
+            ctx,
+            exhaust(
+              {
+                box: "each of the four items, its key with one slip over the kinds its supply names: a kind left out, one of a kind short, or two kinds' counts swapped",
+                caseHang,
+                concurrency: pagesAtOnce,
+                coverage: noCoverage,
+                generator: space,
+                literal: ({ entry, slip }) => `${entry.item.id} with ${slipName(slip)}`,
+                oracle: {
+                  kind: "specification",
+                  name: "B2 as the suite transcribes the form: a build posts the count of each kind on the mat, its own counts, which are the correct response exactly when the build is the key; a kind wanted past its supply stops there, the tray then empty of it and a tap on the tray and then the mat moving nothing",
+                },
+                suite: "alpha/blocks-slips",
+              },
+              ({ entry, slip }) =>
+                Effect.scoped(
+                  Effect.gen(function* slipped() {
+                    const { correct, hosted, item } = entry;
+                    const row = rowOf(item);
+                    const wanted = slipOf(row.key, slip);
+                    const held = heldTo(row.supply, wanted);
+                    const own = posted(row.supply, held);
+                    const where = `${item.id} with ${slipName(slip)}`;
+                    const frame = yield* opened(hosted, { list: null });
+
+                    yield* build(frame, held, "tap");
+                    yield* frame.relayed(own);
+                    assert.strictEqual(
+                      isDeepStrictEqual(own, correct),
+                      kinds.every((kind) => (held[kind] ?? 0) === (row.key[kind] ?? 0)),
+                      `${where}: the response is correct exactly when the build is the key`,
+                    );
+
+                    for (const kind of kinds.filter((each) => held[each] !== wanted[each])) {
+                      assert.strictEqual(
+                        yield* frame.count(kind, "tray"),
+                        0,
+                        `${where}: the ${kind} ran out at the supply`,
+                      );
+                      yield* frame.tapMat("tray");
+                      yield* frame.tapMat("mat");
+                      assert.strictEqual(
+                        yield* frame.count(kind, "mat"),
+                        row.supply[kind],
+                        `${where}: no more ${kind} go onto the mat than the supply holds`,
+                      );
+                    }
+
+                    assert.deepStrictEqual(
+                      yield* frame.complete,
+                      own,
+                      `${where}: the build's own counts`,
+                    );
+                  }),
+                ),
+            ),
+          );
+        }),
+    );
+
+    it.effect(
+      `B4: NULL bound in the ordered response's own form opens an empty mat, and in another cardinality's fails the frame: every item in each of Appendix C's forms, ${String(NULLED)}`,
+      (ctx) =>
+        Effect.gen(function* nulls() {
+          const space = nulledOf(yield* hostedItems);
+
+          yield* boxHolds(space, NULLED);
+
+          return yield* searched(
+            ctx,
+            exhaust(
+              {
+                box: "each of the four items bound to NULL in each form Appendix C writes a value in: list, base and record",
+                caseHang,
+                coverage: noCoverage,
+                generator: space,
+                literal: ({ entry, form }) => `${entry.item.id} bound to NULL as ${form}`,
+                oracle: {
+                  kind: "specification",
+                  name: "B4 as the suite transcribes the form and QTI 3.0.1's PCI Appendix C: the response is an ordered list, whose NULL is the list form's, an empty mat; NULL in the form of another cardinality (base, record), which plate refuses for an ordered response, is no value the PCI could post, and the frame fails",
+                },
+                suite: "alpha/blocks-nulls",
+              },
+              ({ entry, form }) =>
+                Effect.scoped(
+                  Effect.gen(function* nulled() {
+                    const row = rowOf(entry.item);
+                    const where = `${entry.item.id} bound to NULL as ${form}`;
+                    const open = yield* Pages;
+                    const frame = yield* open(entry.hosted, nullIn[form]);
+
+                    if (form !== "list") {
+                      assert.strictEqual(frame.started, "failed", `${where}: the frame fails`);
+
+                      return;
+                    }
+
+                    assert.strictEqual(frame.started, "ready", `${where}: the PCI runs`);
+                    assert.deepStrictEqual(
+                      yield* countsIn(frame, row.supply, "mat"),
+                      Object.fromEntries(namedIn(row.supply).map((kind) => [kind, 0])),
+                      `${where}: an empty mat`,
+                    );
+                  }),
+                ),
+            ),
+          );
+        }),
+    );
+
+    it.effect(
+      `B11: an item whose supply properties are missing, out of range or written another way, or that writes a property outside the contract, fails the frame, and one QTI's schema declares is passed over: every one-part variation of every item's properties, ${String(VARIED)}`,
+      (ctx) =>
+        Effect.gen(function* contracted() {
+          const space = variedOf(yield* hostedItems);
+
+          yield* boxHolds(space, VARIED);
+
+          return yield* searched(
+            ctx,
+            exhaust(
+              {
+                box: "each of the four items with one part of its properties written otherwise: a kind's property, flats, rods or cubes, left out or written as any text of up to two of 0, 1, 2, 9, a plus sign, a space and a point; or one of four properties outside the contract, or one of the two QTI's schema declares on the element, written",
+                caseHang,
+                concurrency: pagesAtOnce,
+                coverage: noCoverage,
+                generator: space,
+                literal: ({ entry, variation }) =>
+                  `${entry.item.id} with ${variationName(variation)}`,
+                oracle: {
+                  kind: "specification",
+                  name: "B11 as the suite transcribes the form: data-supply-rods and data-supply-cubes, each required, a whole number from 1 to 19, and data-supply-flats, when flats are offered, from 1 to 9, each in decimal digits with no sign, space, point or leading zero, are the module's only properties beside the two QTI 3.0.1's schema declares on the element; properties keeping the contract draw the supply they give, and any other fails the frame",
+                },
+                suite: "alpha/blocks-contract",
+              },
+              ({ entry, variation }) =>
+                Effect.scoped(
+                  Effect.gen(function* varied() {
+                    const properties = variedProperties(
+                      propertiesOf(rowOf(entry.item).supply),
+                      variation,
+                    );
+                    const supply = suppliedBy(properties);
+                    const where = `${entry.item.id} with ${variationName(variation)}`;
+                    const open = yield* Pages;
+                    const frame = yield* open({ ...entry.hosted, properties }, { list: null });
+
+                    if (Option.isNone(supply)) {
+                      assert.strictEqual(
+                        frame.started,
+                        "failed",
+                        `${where}: no interaction, so the frame fails`,
+                      );
+
+                      return;
+                    }
+
+                    assert.strictEqual(frame.started, "ready", `${where}: the PCI runs`);
+                    assert.deepStrictEqual(
+                      yield* countsIn(frame, supply.value, "tray"),
+                      supply.value,
+                      `${where}: the tray holds the supply its properties give`,
+                    );
+                  }),
+                ),
+            ),
+          );
+        }),
+    );
   },
 );
