@@ -62,10 +62,16 @@ export {
   presenceBeaconPeriodMillis,
   presenceIdleMillis,
   presenceInputEvents,
+  runPresenceBeacon,
   usePresenceBeacon,
 } from "#plate/ui/presence/beacon.ts";
 
-export type { PresenceBeacon, PresenceInputEvent } from "#plate/ui/presence/beacon.ts";
+export type {
+  PresenceBeacon,
+  PresenceInputEvent,
+  PresencePage,
+  RunningBeacon,
+} from "#plate/ui/presence/beacon.ts";
 
 export { Responses, useTyping } from "#plate/ui/responses.tsx";
 
