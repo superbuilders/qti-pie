@@ -631,7 +631,7 @@ export default defineConfig({
       files: [
         "packages/plate/src/alpha/**/*.test.ts",
         "packages/plate/src/alpha/**/*.test.tsx",
-        "packages/plate/src/alpha/emit-pci-modules.ts",
+        "packages/plate/src/alpha/generate-pci-modules.ts",
       ],
       rules: { "no-restricted-imports": ["error", { patterns: pathImportPatterns }] },
     },
