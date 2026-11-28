@@ -48,8 +48,16 @@ import {
 } from "@qti-pie/plate/ui/client";
 import { chromeFor } from "#specimen/ui/chrome.ts";
 import { laterMembers, reachedMembers } from "@qti-pie/plate/test/browser-floor";
-import { frameDigest, framePage, landHeight } from "@qti-pie/plate/ui/pci-frame";
+import { framePage, landHeight } from "@qti-pie/plate/ui/pci-frame";
 import type { FramePage } from "@qti-pie/plate/ui/pci-frame";
+
+/**
+ * The digest of the frame page this build writes, as `framePage` computes it, which the host's
+ * facts carry and the harness's page hands the frame as plate's island does.
+ */
+const { digest: frameDigest } = await Effect.runPromise(
+  framePage.pipe(Effect.provide(Digest.layerWebCrypto)),
+);
 
 /**
  * The machine's Google Chrome, through specimen's one launcher, a step's failure a defect.

@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 /**
  * The frame side of a Portable Custom Interaction's (Q-16) host: the one script the frame page
  * runs (`#plate/ui/portable-custom/frame-page.ts`), as one function, {@link bootFrame}, whose
@@ -55,6 +56,9 @@
  * masked where it does not. An uncaught error a module script throws as it runs is its location's
  * failure, set aside once that location's load is decided; any other is the frame's. Once
  * `getInstance` has given the PCI, an uncaught error is the PCI's own and leaves it running.
+ *
+ * It names the DOM's lib itself (`/// <reference lib="dom" />`), so a program that reaches it
+ * through `framePage` on a server, whose own libs hold no DOM, types it as the browser code it is.
  *
  * **Why one function.** The page writes `bootFrame`'s source text, `Function.prototype.toString`'s,
  * as its inline script, so the text is the code whatever compiled this module: Node's type
@@ -352,8 +356,8 @@ interface Fields {
  * It reaches nothing but the frame's globals, so its source text runs as it stands: see the
  * module doc.
  *
- * @param own The digest of the page the boot is written into (`frameDigest` in
- *   `#plate/ui/portable-custom/frame-digest.ts`), which the page writes as its argument.
+ * @param own The digest of the page the boot is written into (`FrameDigest` in
+ *   `#plate/ui/portable-custom/protocol.ts`), which `framePage` writes as its argument.
  */
 export const bootFrame = (own: string): void => {
   const nonce = decodeURIComponent(location.hash.slice(1));
@@ -851,7 +855,8 @@ export const bootFrame = (own: string): void => {
    * @param run How a factory runs: `runReporting` where the boot itself resolves the PCI's modules,
    *   so a throw is reported as uncaught and named by the frame's `error` listener; `runDirect`
    *   where the PCI's own `require` resolves one, so a throw reaches the PCI's code that called it,
-   *   which may catch it, as it would with any AMD loader.
+   *   which may catch it, as it would with any AMD loader. A factory that returns a promise which
+   *   later rejects is no throw: its rejection reaches the frame as `rejected`, with no file.
    * @returns The module's value, the first dependency no route defined, or a factory's throw.
    */
   const resolveModule = (id: string, chain: readonly string[], run: Runner): Resolution => {
@@ -2899,6 +2904,9 @@ export const bootFrame = (own: string): void => {
    *   gone, past its idle limit (RED's B3). A `scroll` is trusted whatever moved the scroller,
    *   a script's `scrollIntoView` or a ticker as well as a finger, so the frame relays none: the
    *   wheel, the touch and the keys that scroll by hand come with their own roster events.
+   *   What this does not stop: a PCI's code runs in the frame's realm, reads the nonce in the
+   *   frame's URL and can post a `touched` of its own to the island, as it can post any message;
+   *   presence relayed from a PCI rests on the PCI's good faith.
    * @see https://dom.spec.whatwg.org/#dom-event-istrusted
    */
   const touched = (event: Event): void => {

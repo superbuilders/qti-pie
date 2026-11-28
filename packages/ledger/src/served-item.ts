@@ -43,6 +43,7 @@ import type {
   HostFacts,
   ItemRecord,
   ModuleRoute,
+  PciHostFacts,
   PciModuleRoute,
   PciModules,
   Responses,
@@ -59,12 +60,13 @@ import type { Judged, StartRows } from "#ledger/served-values.ts";
  * loads a package file from, by the SHA-256 of its bytes (edullm's media CDN, metis's
  * `/media/<digest>`), the 32 raw bytes, which the host renders in its address as it writes it,
  * and the page every Portable Custom Interaction's frame loads, plate's frame page
- * (`@qti-pie/plate/ui/pci-frame`) where the application serves it. The server reads a file's bytes
+ * (`@qti-pie/plate/ui/pci-frame`): where the application serves it, and the digest `framePage` gave
+ * it in the build that serves it. The server reads a file's bytes
  * from the application's `MediaStore`, never at its address.
  */
 export interface Host {
   readonly mediaUrlOf: (digest: Sha256) => string;
-  readonly pciFrame: string;
+  readonly pciFrame: Pick<PciHostFacts, "digest" | "loader">;
 }
 
 /**
@@ -497,7 +499,9 @@ export const pciFactsOf = Effect.fnUntraced(function* pciFactsOf(
     }),
   );
 
-  return { pci: { loader: host.pciFrame, modules: new Map(routed) } } satisfies HostFacts;
+  return {
+    pci: { digest: host.pciFrame.digest, loader: host.pciFrame.loader, modules: new Map(routed) },
+  } satisfies HostFacts;
 });
 
 /**

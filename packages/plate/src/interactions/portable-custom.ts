@@ -50,6 +50,7 @@ import type {
 import { collapseXmlSpace } from "#plate/model/attributes.ts";
 import type { BodyNode, Level, ModelLevel, Nodes, RedactedLevel } from "#plate/model/item.ts";
 import type { PciHostFacts, PciModuleRoute } from "#plate/pci/host.ts";
+import type { FrameDigest } from "#plate/ui/portable-custom/protocol.ts";
 
 /**
  * Portable Custom Interaction's identifier in the QTI 3.0 conformance list, Appendix A.
@@ -194,13 +195,14 @@ interface PortableCustomConfiguration {
 /**
  * What the host told the module of this PCI through `RedactKit.host.pci` (`PciHostFacts` in
  * `#plate/pci/host.ts`), for the frame host (issue pci-04): the URL of the frame page the host
- * serves, which the PCI's frame loads, the classified routes the host resolved for the PCI's
- * response, in route order, and the entry module's id, the PCI's `module` attribute, when it
- * names one. `dropped` names each module the author wrote (`module`, and each
+ * serves, which the PCI's frame loads, and its digest, the classified routes the host resolved for
+ * the PCI's response, in route order, and the entry module's id, the PCI's `module` attribute, when
+ * it names one. `dropped` names each module the author wrote (`module`, and each
  * `qti-interaction-module`'s `id`) that no route covers, in the order written and each once, for
  * the page to name so an author sees it, not silence.
  */
 export interface PortableCustomHost {
+  readonly digest: FrameDigest;
   readonly dropped: readonly string[];
   readonly entry: Option.Option<string>;
   readonly loader: string;
@@ -412,6 +414,7 @@ const hostOf = (
         const routed = new Set(routes.map((route) => route.id));
 
         return {
+          digest: pci.digest,
           dropped: namedModules(interaction).filter((id) => !routed.has(id)),
           entry: interaction.module,
           loader: pci.loader,
