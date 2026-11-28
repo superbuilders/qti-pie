@@ -32,12 +32,22 @@
  * - EN9, every answer comes back: each value an entry of few digits can write, bound again while
  *   answering or in review, is shown as boxes writing that value and given back unchanged (a host
  *   that keeps only the response rebinds every answer the PCI gave).
+ * - EN10, the property contract: on every property set the module's record in
+ *   `@qti-pie/plate/alpha/pci-modules` (`enterNumbers.properties`) admits and the entry's rule
+ *   accepts (at most 4 digits a box for a fraction or a mixed number), the PCI runs, on markup of
+ *   its kind's marks; a property outside the record is refused naming it and every name the record
+ *   holds; a property left out is refused naming it; and a value just outside its property's
+ *   grammar is refused (`#specimen/alpha/pci-contract.ts`).
  *
  * @module
  */
 import { assert, layer } from "@effect/vitest";
+import { noCoverage } from "@bjornpagen/testing/features";
+import { exhaust } from "@bjornpagen/testing/explore";
+import { searched } from "@bjornpagen/testing/vitest";
 import { Context, Effect, Layer } from "effect";
 import { enterNumbers } from "@qti-pie/plate/alpha/pci-modules";
+import { caseName, contractOf, judge } from "#specimen/alpha/pci-contract.ts";
 import { hostedItem, hostedPage } from "#specimen/alpha/hosted-pci.ts";
 import type { HostedItem, HostedPage, Point, Start } from "#specimen/alpha/hosted-pci.ts";
 
@@ -336,6 +346,18 @@ const writtenValue = (texts: readonly string[]): readonly number[] => {
 
   return [numerator / divisor, denominator / divisor];
 };
+
+/**
+ * The module's property contract, drawn from its record, with the entry's rule: at most 4 digits a
+ * box for a fraction or a mixed number.
+ */
+const propertyContract = contractOf(
+  enterNumbers,
+  (properties) =>
+    properties["entry"] === "whole" ||
+    properties["entry"] === "decimal" ||
+    Number(properties["digits"]) <= 4,
+);
 
 /**
  * The page the rules drive, held for the whole file.
@@ -818,5 +840,58 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
       yield* Effect.orDie(page.press(["9"]));
       assert.deepStrictEqual(yield* boxTexts(page), ["5", "7"]);
     }),
+  );
+
+  it.effect(
+    `EN10: the module holds to its record of properties: every set it admits runs, and a stray or a missing property is refused naming it, ${String(propertyContract.count)} cases`,
+    (ctx) =>
+      Effect.gen(function* contracted() {
+        const page = yield* Hosted;
+        const boxes = yield* Effect.orDie(hostedItem(enterNumbers, "factor-pair"));
+        const line = yield* Effect.orDie(hostedItem(enterNumbers, "fraction-sum"));
+
+        assert.deepStrictEqual(
+          propertyContract.unwritten,
+          [],
+          "every value of the record is one a set the suite's rules accept writes",
+        );
+
+        return yield* searched(
+          ctx,
+          exhaust(
+            {
+              box: "property sets covering, in each form, each value the record writes (each enumeration value, each integer's two least and two greatest, each text at its least and its most length, each group left out and written whole), each property outside the record beside one of them, each set less a property its form or a group it writes always holds or with one of another form's, and each set writing one property just outside its grammar (below its least, above its most, a leading zero, no enumeration value, a padded text)",
+              caseHang: "5 minutes",
+              coverage: noCoverage,
+              generator: propertyContract.cases,
+              literal: caseName,
+              oracle: {
+                kind: "specification",
+                name: "plate's record of the module's properties (enterNumbers.properties) and EN10's entry's rule",
+              },
+              suite: "alpha/enter-numbers-contract",
+            },
+            (contractCase) =>
+              Effect.gen(function* refusedOrRun() {
+                const outcome = yield* Effect.orDie(
+                  page.start(
+                    {
+                      ...(contractCase.properties["entry"] === "whole" ? boxes : line),
+                      properties: contractCase.properties,
+                    },
+                    {},
+                  ),
+                );
+
+                judge(
+                  enterNumbers,
+                  contractCase,
+                  outcome.kind === "ready" ? "ready" : "failed",
+                  yield* Effect.orDie(page.thrown),
+                );
+              }),
+          ),
+        );
+      }),
   );
 });

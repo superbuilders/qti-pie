@@ -33,13 +33,23 @@
  *   or markup fail it.
  * - TP6, the keyboard: the figure is a tab stop, the arrows move, Enter or Space taps.
  * - TP7, review: a PCI not interacting takes no tap.
+ * - TP8, the property contract: on every property set the module's record in
+ *   `@qti-pie/plate/alpha/pci-modules` (`tapPoint.properties`) admits and the kind's rules accept
+ *   (a line's end past its start), the PCI runs; a property outside the record is refused naming it
+ *   and every name the record holds; and a property the kind always writes left out, one title
+ *   without the other, or one of the other kind's, is refused naming it; and a value just outside
+ *   its property's grammar is refused (`#specimen/alpha/pci-contract.ts`).
  *
  * @module
  */
 import { assert, layer } from "@effect/vitest";
+import { noCoverage } from "@bjornpagen/testing/features";
+import { exhaust } from "@bjornpagen/testing/explore";
+import { searched } from "@bjornpagen/testing/vitest";
 import { regex } from "arkregex";
 import { Context, Effect, Exit, Layer } from "effect";
 import { tapPoint } from "@qti-pie/plate/alpha/pci-modules";
+import { caseName, contractOf, judge } from "#specimen/alpha/pci-contract.ts";
 import {
   hostedItem,
   hostedPage,
@@ -343,6 +353,16 @@ const lineJson = (tick: number | null) =>
  */
 const gridJson = (point: readonly number[] | null) =>
   point === null ? { list: null } : { list: { integer: point } };
+
+/**
+ * The module's property contract, drawn from its record, with the kind's rule: a line's end past
+ * its start.
+ */
+const propertyContract = contractOf(
+  tapPoint,
+  (properties) =>
+    properties["kind"] !== "line" || Number(properties["end"]) > Number(properties["start"]),
+);
 
 /**
  * The page the rules drive, held for the whole file.
@@ -914,5 +934,51 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
         1,
       );
     }),
+  );
+
+  it.effect(
+    `TP8: the module holds to its record of properties: every set it admits runs, and a stray, a missing or the other kind's property is refused naming it, ${String(propertyContract.count)} cases`,
+    (ctx) =>
+      Effect.gen(function* contracted() {
+        const page = yield* Hosted;
+        const line = yield* Effect.orDie(hostedItem(tapPoint, "line-0-1-5"));
+
+        assert.deepStrictEqual(
+          propertyContract.unwritten,
+          [],
+          "every value of the record is one a set the suite's rules accept writes",
+        );
+
+        return yield* searched(
+          ctx,
+          exhaust(
+            {
+              box: "property sets covering, in each form, each value the record writes (each enumeration value, each integer's two least and two greatest, each text at its least and its most length, each group left out and written whole), each property outside the record beside one of them, each set less a property its form or a group it writes always holds or with one of another form's, and each set writing one property just outside its grammar (below its least, above its most, a leading zero, no enumeration value, a padded text)",
+              caseHang: "5 minutes",
+              coverage: noCoverage,
+              generator: propertyContract.cases,
+              literal: caseName,
+              oracle: {
+                kind: "specification",
+                name: "plate's record of the module's properties (tapPoint.properties) and TP8's kind's rules",
+              },
+              suite: "alpha/tap-point-contract",
+            },
+            (contractCase) =>
+              Effect.gen(function* refusedOrRun() {
+                const outcome = yield* Effect.orDie(
+                  page.start({ ...line, properties: contractCase.properties }, {}),
+                );
+
+                judge(
+                  tapPoint,
+                  contractCase,
+                  outcome.kind === "ready" ? "ready" : "failed",
+                  yield* Effect.orDie(page.thrown),
+                );
+              }),
+          ),
+        );
+      }),
   );
 });
