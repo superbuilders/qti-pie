@@ -57,7 +57,9 @@ import {
   meantFor,
   nameOf,
   pressInto,
+  probedAt,
   settledFor,
+  settledRead,
 } from "#specimen/alpha/delivered.ts";
 import type { KeyNotDelivered, TapNotDelivered, Target } from "#specimen/alpha/delivered.ts";
 
@@ -1017,6 +1019,13 @@ const swiped = (
           attempt("put a finger down", () =>
             session.send("Input.dispatchTouchEvent", { touchPoints: [point], type: "touchStart" }),
           ).pipe(Effect.asVoid),
+        (point) =>
+          attempt("probe after the finger went down", () =>
+            session.send("Input.dispatchTouchEvent", {
+              touchPoints: [probedAt(point)],
+              type: "touchMove",
+            }),
+          ).pipe(Effect.asVoid),
       );
 
       yield* Effect.forEach(
@@ -1084,12 +1093,12 @@ export const shadePage: Effect.Effect<ShadePage, ShadePartsFailure, Scope.Scope>
 
     /**
      * Read what the frame shows, once what its layout says is still to come has come
-     * ({@link settledFor}), so every read of a part measures it where the page has laid it out.
+     * ({@link settledRead}), so every read of a part measures it where the page has laid it out.
      * The frame is sandboxed, of an opaque origin, so Chrome runs it in a process of its own, and
      * under load its module runs and it posts `ready` before the browser has handed it its
      * viewport: until then its viewport is 0 by 0, `elementFromPoint` finds nothing at a part's
-     * centre, and the part would measure as no disc at all. The settle waits for the frame's own
-     * `resize` to that viewport, never for a time.
+     * centre, and the part would measure as no disc at all. The settle waits for the frame to tell
+     * the page, at its own `resize`, that it has taken that viewport, never for a time.
      *
      * Observed 2026-11-28: the frame's size waits on the page's lifecycle, which waits on Chrome's
      * compositor (its `gpu-process`), and the frame's messages do not. With the compositor stopped
@@ -1101,18 +1110,15 @@ export const shadePage: Effect.Effect<ShadePage, ShadePartsFailure, Scope.Scope>
      * @returns What the frame shows.
      */
     const read = (step: string) =>
-      Effect.gen(function* settledRead() {
-        const frame = yield* inner;
-
-        yield* settledFor(
+      Effect.flatMap(inner, (frame) =>
+        settledRead(
           frame,
           attempt,
           step,
           (why) => new ShadePartsFailure({ cause: why, step: "settle the PCI's frame" }),
-        );
-
-        return yield* attempt(step, () => frame.evaluate(readDrawn));
-      });
+          readDrawn,
+        ),
+      );
 
     /**
      * Tap elements of the frame's document, in order, each named with where inside its own box the
@@ -1128,8 +1134,13 @@ export const shadePage: Effect.Effect<ShadePage, ShadePartsFailure, Scope.Scope>
         for (const target of targets) {
           const step = `tap ${nameOf(target.meant)}`;
 
-          yield* pressInto(frame, attempt, step, target, (aim) =>
-            attempt(step, () => page.mouse.click(aim.x, aim.y)),
+          yield* pressInto(
+            frame,
+            attempt,
+            step,
+            target,
+            (aim) => attempt(step, () => page.mouse.click(aim.x, aim.y)),
+            (aim) => attempt(`probe after ${step}`, () => page.mouse.move(probedAt(aim).x, aim.y)),
           );
         }
       });

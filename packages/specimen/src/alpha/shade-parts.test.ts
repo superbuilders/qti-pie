@@ -58,7 +58,7 @@ import { assert, layer } from "@effect/vitest";
 import { noCoverage } from "@bjornpagen/testing/features";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Context, Duration, Effect, Layer } from "effect";
+import { Context, Effect, Layer } from "effect";
 import { shadeParts } from "@qti-pie/plate/alpha/pci-modules";
 import { caseName, contractOf, judge } from "#specimen/alpha/pci-contract.ts";
 import type { Written } from "#specimen/alpha/pci-contract.ts";
@@ -70,11 +70,6 @@ import type {
   ShadePage,
   Start,
 } from "#specimen/alpha/shade-parts.ts";
-
-/**
- * How long a rule may take before vitest fails it bare: a hang guard, never a budget.
- */
-const ruleHang = 600_000;
 
 /**
  * The parts' colours, as the browser computes them: a clear part's white, a shaded
@@ -581,7 +576,7 @@ const withProperties = (
  */
 const withMarkup = (item: ShadeItem, markup: string): ShadeItem => ({ ...item, markup });
 
-layer(ShadeLayer, { timeout: Duration.millis(ruleHang) })("the shade-parts PCI", (it) => {
+layer(ShadeLayer)("the shade-parts PCI", (it) => {
   for (const golden of goldens) {
     it.effect(
       `SP0, SP1: ${golden.name} shows nothing before its module runs, then its figure and nothing else`,
@@ -604,7 +599,6 @@ layer(ShadeLayer, { timeout: Duration.millis(ruleHang) })("the shade-parts PCI",
           holdsScreen(golden, drawn);
           holdsShading(golden, drawn, new Set());
         }),
-      ruleHang,
     );
 
     it.effect(
@@ -680,209 +674,202 @@ layer(ShadeLayer, { timeout: Duration.millis(ruleHang) })("the shade-parts PCI",
             }
           }
         }),
-      ruleHang,
     );
   }
 
-  it.effect(
-    "SP6: an item whose figure or partition the PCI cannot read fails to run",
-    () =>
-      Effect.gen(function* refusals() {
-        const page = yield* Shade;
-        const rectangleItem = yield* Effect.orDie(shadeItem("rectangle-vertical-4"));
-        const circleItem = yield* Effect.orDie(shadeItem("circle-3"));
-        const setItem = yield* Effect.orDie(shadeItem("set-6"));
-        const picture = setItem.markup;
-        const refused: readonly (readonly [string, ShadeItem, Start])[] = [
-          ["no figure", withProperties(rectangleItem, { whole: undefined }), {}],
-          ["an unknown figure", withProperties(rectangleItem, { whole: "triangle" }), {}],
-          ["a rectangle with no rows", withProperties(rectangleItem, { rows: undefined }), {}],
-          ["a whole with no parts", withProperties(circleItem, { parts: undefined }), {}],
-          ["a rectangle of one part", withProperties(rectangleItem, { parts: "1", rows: "1" }), {}],
-          ["a count with a leading zero", withProperties(rectangleItem, { parts: "04" }), {}],
-          ["a circle of one part", withProperties(circleItem, { parts: "1" }), {}],
-          ["a circle of five parts", withProperties(circleItem, { parts: "5" }), {}],
-          ["a circle of nine parts", withProperties(circleItem, { parts: "9" }), {}],
-          [
-            "a rectangle of twelve parts",
-            withProperties(rectangleItem, { parts: "12", rows: "3" }),
-            {},
-          ],
-          ["rows that do not divide the parts", withProperties(rectangleItem, { rows: "3" }), {}],
-          ["a circle with a rectangle's rows", withProperties(circleItem, { rows: "2" }), {}],
-          ["a set of seven", withProperties(setItem, { parts: "7" }), {}],
-          ["a set with rows", withProperties(setItem, { rows: "1" }), {}],
-          [
-            "a set with a shown model",
-            withProperties(setItem, { shownParts: "2", shownShaded: "1" }),
-            {},
-          ],
-          ["a set with no picture", withMarkup(setItem, ""), {}],
-          ["a set with two pictures", withMarkup(setItem, `${picture}${picture}`), {}],
-          [
-            "a set whose picture has no alt",
-            withMarkup(setItem, picture.replace(/ alt="[^"]*"/u, "")),
-            {},
-          ],
-          [
-            "a set whose picture has no width",
-            withMarkup(setItem, picture.replace(/ width="[^"]*"/u, "")),
-            {},
-          ],
-          ["a set whose object is a word", withMarkup(setItem, "a button"), {}],
-          ["a set whose picture comes with a word", withMarkup(setItem, `${picture} buttons`), {}],
-          ["a circle with a picture", withMarkup(circleItem, picture), {}],
-          ["a rectangle with a word", withMarkup(rectangleItem, "a box"), {}],
-          [
-            "a shown model shading every part",
-            withProperties(rectangleItem, { shownParts: "2", shownRows: "1", shownShaded: "2" }),
-            {},
-          ],
-          [
-            "a shown model partly written",
-            withProperties(rectangleItem, { shownParts: "2", shownShaded: "1" }),
-            {},
-          ],
-          [
-            "a shown model whose parts do not divide the shaded model's",
-            withProperties(rectangleItem, { shownParts: "3", shownRows: "1", shownShaded: "1" }),
-            {},
-          ],
-          [
-            "a shaded model in fewer parts than the shown model",
-            withProperties(rectangleItem, {
-              parts: "2",
-              shownParts: "4",
-              shownRows: "1",
-              shownShaded: "2",
-            }),
-            {},
-          ],
-          [
-            "a shaded model cut as the shown model is",
-            withProperties(circleItem, { shownParts: "3", shownShaded: "1" }),
-            {},
-          ],
-          [
-            "a shaded model whose rows do not align with the shown model's",
-            withProperties(rectangleItem, {
-              parts: "8",
-              rows: "1",
-              shownParts: "4",
-              shownRows: "2",
-              shownShaded: "1",
-            }),
-            {},
-          ],
-          [
-            "two upright rectangles stacked",
-            withProperties(rectangleItem, {
-              parts: "6",
-              rows: "6",
-              shownParts: "3",
-              shownRows: "3",
-              shownShaded: "1",
-            }),
-            {},
-          ],
-          [
-            "an upright shown rectangle",
-            withProperties(rectangleItem, {
-              parts: "8",
-              rows: "2",
-              shownParts: "2",
-              shownRows: "2",
-              shownShaded: "1",
-            }),
-            {},
-          ],
-          [
-            "a circle's sectors across the shown circle's",
-            withProperties(circleItem, { parts: "4", shownParts: "3", shownShaded: "1" }),
-            {},
-          ],
-          ["a misspelt property of the PCI's", withProperties(circleItem, { shownPart: "2" }), {}],
-          ["a property the schema does not declare", withProperties(circleItem, { ssml: "" }), {}],
-          ["a bound count beyond the parts", rectangleItem, { boundTo: { base: { integer: 5 } } }],
-          ["a state naming no part", rectangleItem, { state: { shaded: [4] } }],
-          ["a state naming a part twice", rectangleItem, { state: { shaded: [1, 1] } }],
-        ];
+  it.effect("SP6: an item whose figure or partition the PCI cannot read fails to run", () =>
+    Effect.gen(function* refusals() {
+      const page = yield* Shade;
+      const rectangleItem = yield* Effect.orDie(shadeItem("rectangle-vertical-4"));
+      const circleItem = yield* Effect.orDie(shadeItem("circle-3"));
+      const setItem = yield* Effect.orDie(shadeItem("set-6"));
+      const picture = setItem.markup;
+      const refused: readonly (readonly [string, ShadeItem, Start])[] = [
+        ["no figure", withProperties(rectangleItem, { whole: undefined }), {}],
+        ["an unknown figure", withProperties(rectangleItem, { whole: "triangle" }), {}],
+        ["a rectangle with no rows", withProperties(rectangleItem, { rows: undefined }), {}],
+        ["a whole with no parts", withProperties(circleItem, { parts: undefined }), {}],
+        ["a rectangle of one part", withProperties(rectangleItem, { parts: "1", rows: "1" }), {}],
+        ["a count with a leading zero", withProperties(rectangleItem, { parts: "04" }), {}],
+        ["a circle of one part", withProperties(circleItem, { parts: "1" }), {}],
+        ["a circle of five parts", withProperties(circleItem, { parts: "5" }), {}],
+        ["a circle of nine parts", withProperties(circleItem, { parts: "9" }), {}],
+        [
+          "a rectangle of twelve parts",
+          withProperties(rectangleItem, { parts: "12", rows: "3" }),
+          {},
+        ],
+        ["rows that do not divide the parts", withProperties(rectangleItem, { rows: "3" }), {}],
+        ["a circle with a rectangle's rows", withProperties(circleItem, { rows: "2" }), {}],
+        ["a set of seven", withProperties(setItem, { parts: "7" }), {}],
+        ["a set with rows", withProperties(setItem, { rows: "1" }), {}],
+        [
+          "a set with a shown model",
+          withProperties(setItem, { shownParts: "2", shownShaded: "1" }),
+          {},
+        ],
+        ["a set with no picture", withMarkup(setItem, ""), {}],
+        ["a set with two pictures", withMarkup(setItem, `${picture}${picture}`), {}],
+        [
+          "a set whose picture has no alt",
+          withMarkup(setItem, picture.replace(/ alt="[^"]*"/u, "")),
+          {},
+        ],
+        [
+          "a set whose picture has no width",
+          withMarkup(setItem, picture.replace(/ width="[^"]*"/u, "")),
+          {},
+        ],
+        ["a set whose object is a word", withMarkup(setItem, "a button"), {}],
+        ["a set whose picture comes with a word", withMarkup(setItem, `${picture} buttons`), {}],
+        ["a circle with a picture", withMarkup(circleItem, picture), {}],
+        ["a rectangle with a word", withMarkup(rectangleItem, "a box"), {}],
+        [
+          "a shown model shading every part",
+          withProperties(rectangleItem, { shownParts: "2", shownRows: "1", shownShaded: "2" }),
+          {},
+        ],
+        [
+          "a shown model partly written",
+          withProperties(rectangleItem, { shownParts: "2", shownShaded: "1" }),
+          {},
+        ],
+        [
+          "a shown model whose parts do not divide the shaded model's",
+          withProperties(rectangleItem, { shownParts: "3", shownRows: "1", shownShaded: "1" }),
+          {},
+        ],
+        [
+          "a shaded model in fewer parts than the shown model",
+          withProperties(rectangleItem, {
+            parts: "2",
+            shownParts: "4",
+            shownRows: "1",
+            shownShaded: "2",
+          }),
+          {},
+        ],
+        [
+          "a shaded model cut as the shown model is",
+          withProperties(circleItem, { shownParts: "3", shownShaded: "1" }),
+          {},
+        ],
+        [
+          "a shaded model whose rows do not align with the shown model's",
+          withProperties(rectangleItem, {
+            parts: "8",
+            rows: "1",
+            shownParts: "4",
+            shownRows: "2",
+            shownShaded: "1",
+          }),
+          {},
+        ],
+        [
+          "two upright rectangles stacked",
+          withProperties(rectangleItem, {
+            parts: "6",
+            rows: "6",
+            shownParts: "3",
+            shownRows: "3",
+            shownShaded: "1",
+          }),
+          {},
+        ],
+        [
+          "an upright shown rectangle",
+          withProperties(rectangleItem, {
+            parts: "8",
+            rows: "2",
+            shownParts: "2",
+            shownRows: "2",
+            shownShaded: "1",
+          }),
+          {},
+        ],
+        [
+          "a circle's sectors across the shown circle's",
+          withProperties(circleItem, { parts: "4", shownParts: "3", shownShaded: "1" }),
+          {},
+        ],
+        ["a misspelt property of the PCI's", withProperties(circleItem, { shownPart: "2" }), {}],
+        ["a property the schema does not declare", withProperties(circleItem, { ssml: "" }), {}],
+        ["a bound count beyond the parts", rectangleItem, { boundTo: { base: { integer: 5 } } }],
+        ["a state naming no part", rectangleItem, { state: { shaded: [4] } }],
+        ["a state naming a part twice", rectangleItem, { state: { shaded: [1, 1] } }],
+      ];
 
-        for (const [why, item, start] of refused) {
-          const settled = yield* Effect.orDie(page.start(item, start));
+      for (const [why, item, start] of refused) {
+        const settled = yield* Effect.orDie(page.start(item, start));
 
-          assert.strictEqual(settled.kind, "failed", `${why}: the PCI refuses to run`);
-        }
+        assert.strictEqual(settled.kind, "failed", `${why}: the PCI refuses to run`);
+      }
 
-        const passedOver = yield* Effect.orDie(
-          page.start(
-            withProperties(rectangleItem, {
-              catalogIdref: "stem-read-aloud",
-              qtiSuppressTts: "all",
-            }),
-            {},
+      const passedOver = yield* Effect.orDie(
+        page.start(
+          withProperties(rectangleItem, {
+            catalogIdref: "stem-read-aloud",
+            qtiSuppressTts: "all",
+          }),
+          {},
+        ),
+      );
+
+      const elsewhere = yield* Effect.orDie(
+        page.start(
+          withMarkup(
+            setItem,
+            picture.replace(/ src="[^"]*"/u, ' src="https://media.example/button.svg"'),
           ),
-        );
+          {},
+        ),
+      );
 
-        const elsewhere = yield* Effect.orDie(
-          page.start(
-            withMarkup(
-              setItem,
-              picture.replace(/ src="[^"]*"/u, ' src="https://media.example/button.svg"'),
-            ),
-            {},
-          ),
-        );
-
-        assert.strictEqual(
-          elsewhere.kind,
-          "ready",
-          `a set's picture at the delivery system's own URL starts: ${elsewhere.reason ?? ""}`,
-        );
-        assert.strictEqual(
-          passedOver.kind,
-          "ready",
-          `the properties the schema declares on the element are passed over: ${passedOver.reason ?? ""}`,
-        );
-      }),
-    ruleHang,
+      assert.strictEqual(
+        elsewhere.kind,
+        "ready",
+        `a set's picture at the delivery system's own URL starts: ${elsewhere.reason ?? ""}`,
+      );
+      assert.strictEqual(
+        passedOver.kind,
+        "ready",
+        `the properties the schema declares on the element are passed over: ${passedOver.reason ?? ""}`,
+      );
+    }),
   );
 
-  it.effect(
-    "SP8: a PCI under review takes no tap and has no tab stop",
-    () =>
-      Effect.gen(function* review() {
-        const page = yield* Shade;
-        const golden = goldens.find((each) => each.name === "rectangle-vertical-4");
-        const item = yield* Effect.orDie(shadeItem("rectangle-vertical-4"));
+  it.effect("SP8: a PCI under review takes no tap and has no tab stop", () =>
+    Effect.gen(function* review() {
+      const page = yield* Shade;
+      const golden = goldens.find((each) => each.name === "rectangle-vertical-4");
+      const item = yield* Effect.orDie(shadeItem("rectangle-vertical-4"));
 
-        yield* started(page, item, { boundTo: responseOf(2), status: "review" });
-        yield* Effect.orDie(page.tap([0, 1, 2, 3]));
+      yield* started(page, item, { boundTo: responseOf(2), status: "review" });
+      yield* Effect.orDie(page.tap([0, 1, 2, 3]));
 
-        const drawn = yield* Effect.orDie(page.drawn);
+      const drawn = yield* Effect.orDie(page.drawn);
 
-        if (golden !== undefined) {
-          holdsShading(golden, drawn, new Set([0, 1]));
-        }
+      if (golden !== undefined) {
+        holdsShading(golden, drawn, new Set([0, 1]));
+      }
 
-        for (const part of drawn.parts) {
-          assert.strictEqual(part.disabled, "true", "a part under review is disabled");
-          assert.strictEqual(part.tabIndex, "-1", "a part under review is no tab stop");
-        }
+      for (const part of drawn.parts) {
+        assert.strictEqual(part.disabled, "true", "a part under review is disabled");
+        assert.strictEqual(part.tabIndex, "-1", "a part under review is no tab stop");
+      }
 
-        const { changes, response } = yield* finished(page);
+      const { changes, response } = yield* finished(page);
 
-        for (const change of changes) {
-          assert.deepStrictEqual(
-            change,
-            responseOf(2),
-            "under review the frame relays only the response it was bound to",
-          );
-        }
+      for (const change of changes) {
+        assert.deepStrictEqual(
+          change,
+          responseOf(2),
+          "under review the frame relays only the response it was bound to",
+        );
+      }
 
-        assert.deepStrictEqual(response, responseOf(2), "the response stays the bound count");
-      }),
-    ruleHang,
+      assert.deepStrictEqual(response, responseOf(2), "the response stays the bound count");
+    }),
   );
   it.effect(
     "SP9: a swipe from a part shades nothing and takes the page nowhere: the whole, each model and every part take every touch",
@@ -938,7 +925,6 @@ layer(ShadeLayer, { timeout: Duration.millis(ruleHang) })("the shade-parts PCI",
           assert.deepStrictEqual(response, responseOf(), `in ${name}, nothing is shaded`);
         }
       }),
-    ruleHang,
   );
 
   it.effect(

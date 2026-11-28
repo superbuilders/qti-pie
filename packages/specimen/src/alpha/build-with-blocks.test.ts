@@ -99,11 +99,6 @@ import type {
 } from "#specimen/alpha/build-with-blocks.ts";
 
 /**
- * How long one case may run before vitest stops it: a hang guard, never a budget.
- */
-const caseHang = 300_000;
-
-/**
  * Pieces of each kind: a supply, a key or a build.
  */
 type Counts = Readonly<Partial<Record<Kind, number>>>;
@@ -323,6 +318,13 @@ const heldTo = (supply: Counts, counts: Counts): Counts =>
 const propertyContract = contractOf(buildWithBlocks, () => true);
 
 /**
+ * How much work one case of a search may do before the testing library stops it as hung, judged by
+ * its work, never the live clock: its process tree's CPU, and a whole window of wall time over
+ * which that CPU must move (`caseHang`).
+ */
+const caseHang = "5 minutes";
+
+/**
  * Give a box's corner, as a key two boxes at the same place share.
  *
  * @param box The box.
@@ -330,7 +332,7 @@ const propertyContract = contractOf(buildWithBlocks, () => true);
  */
 const cornerOf = (box: Box): string => `${box.x.toFixed(1)},${box.y.toFixed(1)}`;
 
-layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true, timeout: caseHang })(
+layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
   "the base-ten blocks' PCI on its synthetic items",
   (it) => {
     it.effect("the fixture folder holds exactly the specification's items", () =>
