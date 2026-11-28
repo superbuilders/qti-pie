@@ -23,7 +23,7 @@ import { nameOf } from "#pantry/test/package-name.ts";
  */
 export type Applied =
   | gRuntime.WriteOutcome<unknown>
-  | Extract<gRuntime.CallError, { readonly kind: "refused" }>;
+  | Extract<gRuntime.CallError, { readonly _tag: "refused" }>;
 
 /**
  * Build a package's ChangeSet with one edit of its inputs and apply it, logging the apply's time.
@@ -49,8 +49,8 @@ export const applyEdited = (
         })
         .pipe(
           Effect.catchIf(
-            (error): error is Extract<gRuntime.CallError, { readonly kind: "refused" }> =>
-              error.kind === "refused",
+            (error): error is Extract<gRuntime.CallError, { readonly _tag: "refused" }> =>
+              error._tag === "refused",
             (refusal): Effect.Effect<Applied> => Effect.succeed(refusal),
           ),
         ),
@@ -112,5 +112,5 @@ export const rejectedBy = (
   outcome: Applied,
   picks: readonly ((law: g.Law) => boolean)[],
 ): boolean =>
-  outcome.kind === "refused" &&
+  outcome._tag === "refused" &&
   lawsOfRefusal(outcome.refused).some(({ law }) => picks.some((pick) => pick(law)));

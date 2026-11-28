@@ -185,7 +185,7 @@ const published = Effect.gen(function* publish() {
     facts: { insert: rows.insert },
     params: { package: rows.package },
   });
-  assert.include(["accepted", "unchanged"], outcome.kind, `${PACKAGE}: published`);
+  assert.include(["accepted", "unchanged"], outcome._tag, `${PACKAGE}: published`);
 }).pipe(Effect.scoped, Effect.orDie);
 
 /**

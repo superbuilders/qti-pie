@@ -67,7 +67,7 @@ export const WrapApply = Context.Reference<
 const nameRefusal = ({
   refused,
   witness,
-}: Extract<gRuntime.CallError, { readonly kind: "refused" }>): Effect.Effect<
+}: Extract<gRuntime.CallError, { readonly _tag: "refused" }>): Effect.Effect<
   never,
   ImportRefused
 > =>
@@ -136,7 +136,7 @@ export const importPackage = Effect.fn("import.importPackage")(function* importP
     workload.insertWrite.once({ facts: { insert: rows.insert }, params: { package: name } }),
   ).pipe(
     Effect.catch((error): Effect.Effect<never, ImportRefused | gRuntime.CallError> =>
-      error.kind === "refused" ? nameRefusal(error) : Effect.fail(error),
+      error._tag === "refused" ? nameRefusal(error) : Effect.fail(error),
     ),
     Effect.timed,
   );
@@ -144,16 +144,16 @@ export const importPackage = Effect.fn("import.importPackage")(function* importP
   yield* Effect.annotateCurrentSpan({
     applyMillis: Duration.toMillis(elapsed),
     media: rows.media.length,
-    outcome: outcome.kind,
+    outcome: outcome._tag,
     package: name,
   });
 
-  if (outcome.kind === "accepted") {
+  if (outcome._tag === "accepted") {
     yield* Effect.logDebug(
       "import applied",
       Object.fromEntries(outcome.counts.map((c) => [c.relation, `+${c.added}`] as const)),
     );
   }
 
-  return { outcome: outcome.kind, package: name };
+  return { outcome: outcome._tag, package: name };
 });

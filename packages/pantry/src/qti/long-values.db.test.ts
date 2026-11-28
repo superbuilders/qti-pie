@@ -215,9 +215,7 @@ describe.skipIf(!hasLease)("qti/long-values.db.test.ts, on the lease", () => {
           );
 
           const rules: readonly string[] =
-            refused instanceof ImportRefused
-              ? refused.rules
-              : ["_tag" in refused ? refused._tag : refused.kind];
+            refused instanceof ImportRefused ? refused.rules : [refused._tag];
 
           assert.strictEqual(utf8Length(past), entryPathBytes + 1);
           assert.include(rules, "key-text-bound", "a path a byte past entryPathBytes");
@@ -256,9 +254,7 @@ describe.skipIf(!hasLease)("qti/long-values.db.test.ts, on the lease", () => {
             ),
           );
           const rules: readonly string[] =
-            refused instanceof ImportRefused
-              ? refused.rules
-              : ["_tag" in refused ? refused._tag : refused.kind];
+            refused instanceof ImportRefused ? refused.rules : [refused._tag];
 
           assert.include(
             rules,

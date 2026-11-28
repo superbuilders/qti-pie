@@ -1603,7 +1603,7 @@ const published = Effect.gen(function* publish() {
     facts: { insert: rows.insert },
     params: { package: rows.package },
   });
-  assert.include(["accepted", "unchanged"], outcome.kind, `${PACKAGE}: published`);
+  assert.include(["accepted", "unchanged"], outcome._tag, `${PACKAGE}: published`);
 });
 
 /**
@@ -1885,7 +1885,7 @@ const holdCase = (c: Case, child: string, note: (situation: Situation) => void) 
       if (want.kind === "refused") {
         assert.isTrue(
           Result.isFailure(written) &&
-            written.failure.kind === "refused" &&
+            written.failure._tag === "refused" &&
             refusedBy(written.failure.refused, want.law),
           `${label}: refused by ${want.law}, got ${Formatter.format(written)}`,
         );
@@ -1898,7 +1898,7 @@ const holdCase = (c: Case, child: string, note: (situation: Situation) => void) 
       assert.deepStrictEqual<unknown>(
         {
           awaiting: outcome.reads.awaiting.map((row) => row.rubric),
-          outcome: outcome.kind,
+          outcome: outcome._tag,
           status: Arr.fromIterable(statusRows).map((row) => row.status),
         },
         { awaiting: want.awaiting, outcome: want.outcome, status: [want.status] },
@@ -2058,7 +2058,7 @@ const holdTake = (c: TakeCase, child: string, note: (situation: TakeSituation) =
       },
       params: { child, package: PACKAGE, path: TAKE, seed: seedOf(c.seed), stage },
     });
-    assert.strictEqual(taken.kind, "accepted", `${c.name}: the take writes what its run set`);
+    assert.strictEqual(taken._tag, "accepted", `${c.name}: the take writes what its run set`);
 
     const atChild = { facts: {}, params: { child } };
     const runRows = yield* db.workload.takeRunValuesOf.once({
@@ -3115,7 +3115,7 @@ const holdResponse = (
       facts: {},
       params: { ...sitting, package: PACKAGE, path: timing.test, seed: DECISION },
     });
-    assert.strictEqual(taken.kind, "accepted", `${c.name}: the sitting, as the take writes it`);
+    assert.strictEqual(taken._tag, "accepted", `${c.name}: the sitting, as the take writes it`);
 
     const began = clockStart + oneSecond;
     if (c.when !== "unstarted") {
@@ -3134,7 +3134,7 @@ const holdResponse = (
       assert.deepStrictEqual<unknown>(
         {
           at: entryInstantsOf(entered.reads),
-          kind: entered.kind,
+          kind: entered._tag,
           standing: standingsOf(entered.reads),
         },
         { at: [began], kind: "accepted", standing: ["open"] },
@@ -3149,7 +3149,7 @@ const holdResponse = (
         db.workload.suspendTest.once({ facts: {}, params: sitting }),
       );
       assert.deepStrictEqual<unknown>(
-        { kind: suspended.kind, standing: standingsOf(suspended.reads) },
+        { kind: suspended._tag, standing: standingsOf(suspended.reads) },
         { kind: "accepted", standing: ["suspended"] },
         `${c.name}: the suspension, the sitting suspended after it`,
       );
@@ -3164,7 +3164,7 @@ const holdResponse = (
           params: { ...sitting, item: MEMBER },
         }),
       );
-      assert.strictEqual(shown.kind, "accepted", `${c.name}: the member presented`);
+      assert.strictEqual(shown._tag, "accepted", `${c.name}: the member presented`);
 
       const attempt = { child, n: 0n, package: PACKAGE, path: SHORT };
       const attempted = yield* at(
@@ -3178,14 +3178,14 @@ const holdResponse = (
           params: {},
         }),
       );
-      assert.strictEqual(attempted.kind, "accepted", `${c.name}: the member's attempt`);
+      assert.strictEqual(attempted._tag, "accepted", `${c.name}: the member's attempt`);
 
       const ended = yield* at(
         began + 3n * tenth,
         db.workload.endTest.once({ facts: {}, params: sitting }),
       );
       assert.deepStrictEqual<unknown>(
-        { kind: ended.kind, standing: standingsOf(ended.reads) },
+        { kind: ended._tag, standing: standingsOf(ended.reads) },
         { kind: "accepted", standing: ["ended"] },
         `${c.name}: the end, the sitting ended after it and waiting on its attempt`,
       );
@@ -3196,7 +3196,7 @@ const holdResponse = (
         db.workload.suspendTest.once({ facts: {}, params: sitting }),
       );
       assert.deepStrictEqual<unknown>(
-        { kind: again.kind, standing: standingsOf(again.reads) },
+        { kind: again._tag, standing: standingsOf(again.reads) },
         { kind: "unchanged", standing: ["ended"] },
         `${c.name}: a suspension of the ended sitting writes nothing and reads back its standing`,
       );
@@ -3218,7 +3218,7 @@ const holdResponse = (
     if (want.kind === "refused") {
       assert.isTrue(
         Result.isFailure(saved) &&
-          saved.failure.kind === "refused" &&
+          saved.failure._tag === "refused" &&
           refusedBy(saved.failure.refused, ...want.laws),
         `${c.name}: refused by one of ${want.laws.join(", ")}, got ${Formatter.format(saved)}`,
       );
@@ -3235,7 +3235,7 @@ const holdResponse = (
 
     const outcome = Result.getOrThrow(saved);
     assert.deepStrictEqual<unknown>(
-      { kind: outcome.kind, standing: standingsOf(outcome.reads) },
+      { kind: outcome._tag, standing: standingsOf(outcome.reads) },
       { kind: "accepted", standing: ["open"] },
       `${c.name}: the save, the sitting still open after it`,
     );
@@ -3592,13 +3592,13 @@ const holdControls = (
       facts: {},
       params: { ...sitting, package: PACKAGE, path: CONTROLS_TEST, seed: DECISION },
     });
-    assert.strictEqual(taken.kind, "accepted", `${c.name}: the sitting, as the take writes it`);
+    assert.strictEqual(taken._tag, "accepted", `${c.name}: the sitting, as the take writes it`);
 
     const entered = yield* db.workload.enterTest.once({
       facts: {},
       params: { ...sitting, item: MEMBER_REF },
     });
-    assert.strictEqual(entered.kind, "accepted", `${c.name}: the entry`);
+    assert.strictEqual(entered._tag, "accepted", `${c.name}: the entry`);
 
     const began = Option.getOrThrow(Arr.head(Arr.fromIterable(entered.reads.entered))).at;
 
@@ -3616,7 +3616,7 @@ const holdControls = (
           facts: {},
           params: { ...sitting, item: move.ref },
         });
-        assert.strictEqual(presented.kind, want, what);
+        assert.strictEqual(presented._tag, want, what);
         assert.strictEqual(yield* attemptCount, before, `${what}: submits nothing`);
       } else {
         const responses = {
@@ -3635,7 +3635,7 @@ const holdControls = (
                 facts: {},
                 params: { ...params, next: [] },
               });
-        assert.strictEqual(outcome.kind, want, what);
+        assert.strictEqual(outcome._tag, want, what);
         if (move.kind === "save" && want === "accepted") {
           const sittings = Arr.fromIterable(
             yield* db.workload.savesOf.once({ facts: {}, params: { child } }),
@@ -3656,7 +3656,7 @@ const holdControls = (
     }
 
     const ended = yield* db.workload.finishTest.once({ facts: {}, params: sitting });
-    assert.strictEqual(ended.kind, "accepted", `${c.name}: the end and its finish`);
+    assert.strictEqual(ended._tag, "accepted", `${c.name}: the end and its finish`);
 
     const attempts = Arr.fromIterable(
       yield* db.workload.attemptsOf.once({ facts: {}, params: { child } }),
@@ -3862,13 +3862,13 @@ const holdShown = (c: ShownCase, child: string, note: (situation: ShownSituation
       facts: {},
       params: { ...sitting, package: PACKAGE, path: SHOWN_TEST, seed: DECISION },
     });
-    assert.strictEqual(taken.kind, "accepted", `${c.name}: the sitting, as the take writes it`);
+    assert.strictEqual(taken._tag, "accepted", `${c.name}: the sitting, as the take writes it`);
 
     const entered = yield* db.workload.enterTest.once({
       facts: {},
       params: { ...sitting, item: MEMBER },
     });
-    assert.strictEqual(entered.kind, "accepted", `${c.name}: the entry`);
+    assert.strictEqual(entered._tag, "accepted", `${c.name}: the entry`);
 
     const began = Option.getOrThrow(Arr.head(Arr.fromIterable(entered.reads.entered))).at;
     const essaySaves = Effect.map(
@@ -3887,7 +3887,7 @@ const holdShown = (c: ShownCase, child: string, note: (situation: ShownSituation
           facts: {},
           params: { ...sitting, item: HUMAN_REF },
         });
-        assert.strictEqual(presented.kind, want, what);
+        assert.strictEqual(presented._tag, want, what);
       } else {
         const values = yield* responseParamsOf({
           RESPONSE: {
@@ -3905,7 +3905,7 @@ const holdShown = (c: ShownCase, child: string, note: (situation: ShownSituation
         if (want === "refused") {
           assert.isTrue(
             Result.isFailure(outcome) &&
-              outcome.failure.kind === "refused" &&
+              outcome.failure._tag === "refused" &&
               refusedLawsOf(outcome.failure.refused).some(
                 ({ law }) =>
                   law.kind === "contained" &&
@@ -3920,13 +3920,13 @@ const holdShown = (c: ShownCase, child: string, note: (situation: ShownSituation
             `${what}: the refused save stores nothing`,
           );
         } else {
-          assert.strictEqual(Result.getOrThrow(outcome).kind, want, what);
+          assert.strictEqual(Result.getOrThrow(outcome)._tag, want, what);
         }
       }
     }
 
     const ended = yield* db.workload.finishTest.once({ facts: {}, params: sitting });
-    assert.strictEqual(ended.kind, "accepted", `${c.name}: the end and its finish`);
+    assert.strictEqual(ended._tag, "accepted", `${c.name}: the end and its finish`);
 
     const attempts = Arr.fromIterable(
       yield* db.workload.attemptsOf.once({ facts: {}, params: { child } }),
@@ -4286,14 +4286,14 @@ const holdEntry = (c: EntryCase, child: string, note: (situation: EntrySituation
       facts: {},
       params: { ...sitting, package: PACKAGE, path: c.test, seed: DECISION },
     });
-    assert.strictEqual(taken.kind, "accepted", `${c.name}: the sitting, as the take writes it`);
+    assert.strictEqual(taken._tag, "accepted", `${c.name}: the sitting, as the take writes it`);
 
     for (const [i, want] of expected.entries.entries()) {
       const entry = Option.getOrThrow(Arr.get(c.entries, i));
       const what = `${c.name}: entry ${String(i + 1)}, ${entry.kind === "named" ? `at ${entry.item}` : "where its candidate left it"}`;
       if (i > 0) {
         const suspended = yield* db.workload.suspendTest.once({ facts: {}, params: sitting });
-        assert.strictEqual(suspended.kind, "accepted", `${what}: the suspension before it`);
+        assert.strictEqual(suspended._tag, "accepted", `${what}: the suspension before it`);
       }
 
       const entered = yield* Effect.result(
@@ -4304,7 +4304,7 @@ const holdEntry = (c: EntryCase, child: string, note: (situation: EntrySituation
       if (want.kind === "refused") {
         assert.isTrue(
           Result.isFailure(entered) &&
-            entered.failure.kind === "refused" &&
+            entered.failure._tag === "refused" &&
             refusedLawsOf(entered.failure.refused).some(({ law }) =>
               want.law.kind === "check"
                 ? law.kind === "check" && law.name === want.law.name
@@ -4315,7 +4315,7 @@ const holdEntry = (c: EntryCase, child: string, note: (situation: EntrySituation
           `${what}: refused by ${Formatter.format(want.law)}, got ${Formatter.format(entered)}`,
         );
       } else {
-        assert.strictEqual(Result.getOrThrow(entered).kind, want.kind, what);
+        assert.strictEqual(Result.getOrThrow(entered)._tag, want.kind, what);
       }
 
       if (want.kind === "accepted") {
@@ -4349,7 +4349,7 @@ const holdEntry = (c: EntryCase, child: string, note: (situation: EntrySituation
       params: { ...sitting, given: toBrowserReading(0n), item, ...values },
     });
     assert.strictEqual(
-      saved.kind,
+      saved._tag,
       "accepted",
       `${c.name}: a save of ${item}, the member entered at`,
     );
@@ -4439,7 +4439,7 @@ const holdSupersede = (
       facts: {},
       params: { ...sitting, package: PACKAGE, path: TIMED_TEST, seed: DECISION },
     });
-    assert.strictEqual(taken.kind, "accepted", `${c.name}: the sitting, as the take writes it`);
+    assert.strictEqual(taken._tag, "accepted", `${c.name}: the sitting, as the take writes it`);
 
     const began = clockStart + oneSecond;
     const entered = yield* at(
@@ -4450,7 +4450,7 @@ const holdSupersede = (
       }),
     );
     assert.deepStrictEqual<unknown>(
-      { at: entryInstantsOf(entered.reads), kind: entered.kind },
+      { at: entryInstantsOf(entered.reads), kind: entered._tag },
       { at: [began], kind: "accepted" },
       `${c.name}: the timed entry, at the instant the case states`,
     );
@@ -4474,7 +4474,7 @@ const holdSupersede = (
       });
     const first = yield* at(began + oneSecond, saveOf(supersedeTexts.first));
     assert.isTrue(
-      Result.isSuccess(first) && first.success.kind === "accepted",
+      Result.isSuccess(first) && first.success._tag === "accepted",
       `${c.name}: the in-time save, got ${Formatter.format(first)}`,
     );
 
@@ -4482,13 +4482,13 @@ const holdSupersede = (
     const later = yield* at(arrives, saveOf(supersedeTexts.later));
     if (want.later === "accepted") {
       assert.isTrue(
-        Result.isSuccess(later) && later.success.kind === "accepted",
+        Result.isSuccess(later) && later.success._tag === "accepted",
         `${c.name}: the later save admitted, got ${Formatter.format(later)}`,
       );
     } else {
       assert.isTrue(
         Result.isFailure(later) &&
-          later.failure.kind === "refused" &&
+          later.failure._tag === "refused" &&
           refusedBy(later.failure.refused, "Response in time"),
         `${c.name}: the later save refused by "Response in time", got ${Formatter.format(later)}`,
       );
@@ -4498,7 +4498,7 @@ const holdSupersede = (
       arrives + oneSecond,
       db.workload.finishTest.once({ facts: {}, params: sitting }),
     );
-    assert.strictEqual(ended.kind, "accepted", `${c.name}: the end and its finish`);
+    assert.strictEqual(ended._tag, "accepted", `${c.name}: the end and its finish`);
 
     const attempts = Arr.fromIterable(
       yield* db.workload.attemptsOf.once({ facts: {}, params: { child } }),
@@ -4636,7 +4636,7 @@ const holdPresence = (
       facts: {},
       params: { ...sitting, package: PACKAGE, path: TIMED_TEST, seed: DECISION },
     });
-    assert.strictEqual(taken.kind, "accepted", `${c.name}: the sitting, as the take writes it`);
+    assert.strictEqual(taken._tag, "accepted", `${c.name}: the sitting, as the take writes it`);
 
     const budget = presenceBudgetOf(c);
     const began = clockStart + oneSecond;
@@ -4648,7 +4648,7 @@ const holdPresence = (
       }),
     );
     assert.deepStrictEqual<unknown>(
-      { at: entryInstantsOf(entered.reads), kind: entered.kind },
+      { at: entryInstantsOf(entered.reads), kind: entered._tag },
       { at: [began], kind: "accepted" },
       `${c.name}: the timed entry, at the instant the case states`,
     );
@@ -4660,13 +4660,13 @@ const holdPresence = (
         sign,
         presence.workload.pauseTest.once({ facts: {}, params: sitting }),
       );
-      assert.strictEqual(paused.kind, "accepted", `${c.name}: the pause`);
+      assert.strictEqual(paused._tag, "accepted", `${c.name}: the pause`);
     } else {
       const beaconed = yield* at(
         sign,
         presence.workload.beaconTest.once({ facts: {}, params: sitting }),
       );
-      assert.strictEqual(beaconed.kind, "accepted", `${c.name}: the beacon`);
+      assert.strictEqual(beaconed._tag, "accepted", `${c.name}: the beacon`);
 
       const suspended = yield* Effect.result(
         at(suspension, db.workload.suspendTest.once({ facts: {}, params: sitting })),
@@ -4674,7 +4674,7 @@ const holdPresence = (
       if (want.kind === "refused") {
         assert.isTrue(
           Result.isFailure(suspended) &&
-            suspended.failure.kind === "refused" &&
+            suspended.failure._tag === "refused" &&
             refusedBy(suspended.failure.refused, want.law),
           `${c.name}: the suspension refused by ${want.law}, got ${Formatter.format(suspended)}`,
         );
@@ -4684,7 +4684,7 @@ const holdPresence = (
       }
 
       assert.isTrue(
-        Result.isSuccess(suspended) && suspended.success.kind === "accepted",
+        Result.isSuccess(suspended) && suspended.success._tag === "accepted",
         `${c.name}: the suspension, got ${Formatter.format(suspended)}`,
       );
     }
@@ -4696,7 +4696,7 @@ const holdPresence = (
         params: { ...sitting, item: MEMBER },
       }),
     );
-    assert.strictEqual(resumed.kind, "accepted", `${c.name}: the resumption`);
+    assert.strictEqual(resumed._tag, "accepted", `${c.name}: the resumption`);
 
     const budgets = Arr.fromIterable(
       yield* db.workload.budgetsOf.once({ facts: {}, params: { child } }),
@@ -5085,7 +5085,7 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
         },
         params: { child, package: PACKAGE, path: c.path, seed: SEED, stage },
       });
-      assert.strictEqual(begun.kind, "accepted", `${c.name}: the item stage, begun`);
+      assert.strictEqual(begun._tag, "accepted", `${c.name}: the item stage, begun`);
       yield* checkpoint(0);
 
       for (const [k, ending] of c.endings.entries()) {
@@ -5132,14 +5132,14 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
       facts: {},
       params: { ...sitting, package: PACKAGE, path: c.test, seed: DECISION },
     });
-    assert.strictEqual(taken.kind, "accepted", `${c.name}: the sitting, as the take writes it`);
+    assert.strictEqual(taken._tag, "accepted", `${c.name}: the sitting, as the take writes it`);
     yield* checkpoint(0);
 
     const entered = yield* db.workload.enterTest.once({
       facts: {},
       params: { ...sitting, item: MEMBER },
     });
-    assert.strictEqual(entered.kind, "accepted", `${c.name}: the entry`);
+    assert.strictEqual(entered._tag, "accepted", `${c.name}: the entry`);
 
     const began = Option.getOrThrow(Arr.head(Arr.fromIterable(entered.reads.entered))).at;
     const values = yield* responseParamsOf({
@@ -5155,7 +5155,7 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
           facts: {},
           params: { ...sitting, given: toBrowserReading(began), item, next: [], ...values },
         });
-        assert.strictEqual(outcome.kind, "accepted", `${c.name}: the answer of ${item}`);
+        assert.strictEqual(outcome._tag, "accepted", `${c.name}: the answer of ${item}`);
       });
 
     if (c.moves === "ended") {
@@ -5168,10 +5168,10 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
         },
         params: {},
       });
-      assert.strictEqual(attempted.kind, "accepted", `${c.name}: the first member's attempt`);
+      assert.strictEqual(attempted._tag, "accepted", `${c.name}: the first member's attempt`);
 
       const ended = yield* db.workload.endTest.once({ facts: {}, params: sitting });
-      assert.strictEqual(ended.kind, "accepted", `${c.name}: the end`);
+      assert.strictEqual(ended._tag, "accepted", `${c.name}: the end`);
       yield* checkpoint(1);
 
       return;
@@ -5184,7 +5184,7 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
         facts: {},
         params: { ...sitting, item: DRAFT_REF },
       });
-      assert.strictEqual(presented.kind, "accepted", `${c.name}: the presentation of ${DRAFT_REF}`);
+      assert.strictEqual(presented._tag, "accepted", `${c.name}: the presentation of ${DRAFT_REF}`);
       yield* answerMember(DRAFT_REF);
       yield* checkpoint(2);
     }
@@ -5213,7 +5213,7 @@ const enteredSitting = (name: string, child: string) =>
       facts: {},
       params: { ...sitting, package: PACKAGE, path: UNTIMED_TEST, seed: DECISION },
     });
-    assert.strictEqual(taken.kind, "accepted", `${name}: the sitting, as the take writes it`);
+    assert.strictEqual(taken._tag, "accepted", `${name}: the sitting, as the take writes it`);
 
     const began = clockStart + oneSecond;
     const entered = yield* at(
@@ -5224,7 +5224,7 @@ const enteredSitting = (name: string, child: string) =>
       }),
     );
     assert.deepStrictEqual<unknown>(
-      { at: entryInstantsOf(entered.reads), kind: entered.kind },
+      { at: entryInstantsOf(entered.reads), kind: entered._tag },
       { at: [began], kind: "accepted" },
       `${name}: the entry, at the instant the case states`,
     );
@@ -5446,19 +5446,19 @@ const windowMoveOf = (
   Effect.gen(function* windowMove() {
     switch (move) {
       case "beacon": {
-        return (yield* presence.workload.beaconTest.once({ facts: {}, params: sitting })).kind;
+        return (yield* presence.workload.beaconTest.once({ facts: {}, params: sitting }))._tag;
       }
       case "pause": {
-        return (yield* presence.workload.pauseTest.once({ facts: {}, params: sitting })).kind;
+        return (yield* presence.workload.pauseTest.once({ facts: {}, params: sitting }))._tag;
       }
       case "resume": {
         return (yield* db.workload.enterTest.once({
           facts: {},
           params: { ...sitting, item: MEMBER },
-        })).kind;
+        }))._tag;
       }
       case "suspend": {
-        return (yield* db.workload.suspendTest.once({ facts: {}, params: sitting })).kind;
+        return (yield* db.workload.suspendTest.once({ facts: {}, params: sitting }))._tag;
       }
     }
   });
@@ -5511,7 +5511,7 @@ const holdWindow = (c: WindowCase, child: string, note: (situation: WindowSituat
     const inside = yield* windowAt(want.inside);
     assert.isTrue(
       Result.isFailure(inside) &&
-        inside.failure.kind === "refused" &&
+        inside.failure._tag === "refused" &&
         refusedLawsOf(inside.failure.refused).some(
           (refusal) => refusal.law.kind === "primaryKey" && refusal.law.relation === "Presence",
         ),
@@ -5520,7 +5520,7 @@ const holdWindow = (c: WindowCase, child: string, note: (situation: WindowSituat
 
     const adjacent = yield* windowAt(want.adjacent);
     assert.isTrue(
-      Result.isSuccess(adjacent) && adjacent.success.kind === "accepted",
+      Result.isSuccess(adjacent) && adjacent.success._tag === "accepted",
       `${c.name}: the window from the other's end admitted, half-open, got ${Formatter.format(adjacent)}`,
     );
     note("an overlapping window refused, an adjacent one admitted");
@@ -5759,10 +5759,10 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
           facts: {},
           params: { ...sitting, package: PACKAGE, path: SHUFFLED_TEST, seed },
         });
-        assert.strictEqual(taken.kind, "accepted", `${seed}: the sitting, as the take writes it`);
+        assert.strictEqual(taken._tag, "accepted", `${seed}: the sitting, as the take writes it`);
 
         const started = yield* db.workload.resumeTest.once({ facts: {}, params: sitting });
-        assert.strictEqual(started.kind, "accepted", `${seed}: the start`);
+        assert.strictEqual(started._tag, "accepted", `${seed}: the start`);
 
         const at = (i: number) => Option.getOrThrow(Arr.get(order, i));
         const presentAt = (i: number) =>
@@ -5773,7 +5773,7 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
           const ahead = yield* presentAt(2);
           assert.isTrue(
             Result.isFailure(ahead) &&
-              ahead.failure.kind === "refused" &&
+              ahead.failure._tag === "refused" &&
               refusedBy(ahead.failure.refused, "Linear in order"),
             `${seed}: the third member first, refused by "Linear in order", got ${Formatter.format(ahead)}`,
           );
@@ -5781,21 +5781,21 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
         }
 
         assert.strictEqual(
-          Result.getOrThrow(yield* presentAt(1)).kind,
+          Result.getOrThrow(yield* presentAt(1))._tag,
           "accepted",
           `${seed}: the second member`,
         );
         if (probe) {
           const suspended = yield* db.workload.suspendTest.once({ facts: {}, params: sitting });
-          assert.strictEqual(suspended.kind, "accepted", `${seed}: the suspension`);
+          assert.strictEqual(suspended._tag, "accepted", `${seed}: the suspension`);
 
           const resumed = yield* db.workload.resumeTest.once({ facts: {}, params: sitting });
-          assert.strictEqual(resumed.kind, "accepted", `${seed}: the resumption`);
+          assert.strictEqual(resumed._tag, "accepted", `${seed}: the resumption`);
 
           const behind = yield* presentAt(0);
           assert.isTrue(
             Result.isFailure(behind) &&
-              behind.failure.kind === "refused" &&
+              behind.failure._tag === "refused" &&
               refusedBy(behind.failure.refused, "Linear never back"),
             `${seed}: the first member again, refused by "Linear never back", got ${Formatter.format(behind)}`,
           );
@@ -5804,7 +5804,7 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
 
         for (const i of Arr.range(2, order.length - 1)) {
           assert.strictEqual(
-            Result.getOrThrow(yield* presentAt(i)).kind,
+            Result.getOrThrow(yield* presentAt(i))._tag,
             "accepted",
             `${seed}: member ${String(i + 1)} of its order`,
           );
@@ -5863,10 +5863,10 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
           facts: {},
           params: { ...sitting, package: PACKAGE, path: test, seed },
         });
-        assert.strictEqual(taken.kind, "accepted", `${test} ${seed}: the take`);
+        assert.strictEqual(taken._tag, "accepted", `${test} ${seed}: the take`);
 
         const entered = yield* db.workload.resumeTest.once({ facts: {}, params: sitting });
-        assert.strictEqual(entered.kind, "accepted", `${test} ${seed}: the start`);
+        assert.strictEqual(entered._tag, "accepted", `${test} ${seed}: the start`);
 
         return {
           places: Arr.fromIterable(
@@ -5893,7 +5893,7 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
     const ahead = yield* linear.present(mixedAt(2).ref);
     assert.isTrue(
       Result.isFailure(ahead) &&
-        ahead.failure.kind === "refused" &&
+        ahead.failure._tag === "refused" &&
         refusedBy(ahead.failure.refused, "Linear in order"),
       `${run.first}: the first section's second-ranked first, refused by "Linear in order", got ${Formatter.format(ahead)}`,
     );
@@ -5902,13 +5902,13 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
     const past = yield* linear.present(HUMAN_REF);
     assert.isTrue(
       Result.isFailure(past) &&
-        past.failure.kind === "refused" &&
+        past.failure._tag === "refused" &&
         refusedBy(past.failure.refused, "Linear in order"),
       `${run.first}: the member after both sections, refused by "Linear in order", got ${Formatter.format(past)}`,
     );
     note("a member after a shuffling section waits for all of it");
     assert.strictEqual(
-      Result.getOrThrow(yield* linear.present(mixedAt(1).ref)).kind,
+      Result.getOrThrow(yield* linear.present(mixedAt(1).ref))._tag,
       "accepted",
       `${run.first}: the first section's first-ranked`,
     );
@@ -5916,14 +5916,14 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
     const back = yield* linear.present(MEMBER);
     assert.isTrue(
       Result.isFailure(back) &&
-        back.failure.kind === "refused" &&
+        back.failure._tag === "refused" &&
         refusedBy(back.failure.refused, "Linear never back"),
       `${run.first}: the first member again, refused by "Linear never back", got ${Formatter.format(back)}`,
     );
     note("a member before a shuffling section is never returned to");
     for (const i of Arr.range(2, mixed.length - 1)) {
       assert.strictEqual(
-        Result.getOrThrow(yield* linear.present(mixedAt(i).ref)).kind,
+        Result.getOrThrow(yield* linear.present(mixedAt(i).ref))._tag,
         "accepted",
         `${run.first}: mixed member ${String(i + 1)} of its order`,
       );
@@ -5932,7 +5932,7 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
     const farBack = yield* linear.present(mixedAt(2).ref);
     assert.isTrue(
       Result.isFailure(farBack) &&
-        farBack.failure.kind === "refused" &&
+        farBack.failure._tag === "refused" &&
         refusedBy(farBack.failure.refused, "Linear never back"),
       `${run.first}: the third member after the sixth, three places back, refused by "Linear never back", got ${Formatter.format(farBack)}`,
     );
@@ -5962,7 +5962,7 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
     );
     for (const ref of [HUMAN_REF, MEMBER, Option.getOrThrow(Arr.last(free)).ref]) {
       assert.strictEqual(
-        Result.getOrThrow(yield* nonlinear.present(ref)).kind,
+        Result.getOrThrow(yield* nonlinear.present(ref))._tag,
         "accepted",
         `${run.second}: the nonlinear sitting presents ${ref}`,
       );
@@ -6050,7 +6050,7 @@ const holdBeacons = (run: BeaconRun, child: string, note: (situation: BeaconSitu
         reading,
         presence.workload.beaconTest.once({ facts: {}, params: sitting }),
       );
-      assert.include(["accepted", "unchanged"], beaconed.kind, `the beacon at ${String(reading)}`);
+      assert.include(["accepted", "unchanged"], beaconed._tag, `the beacon at ${String(reading)}`);
       if (windowsOfReadings(sent).length < before) {
         note("a beacon joins two windows");
       }
@@ -6165,7 +6165,7 @@ const holdGuardedTake = (
     );
 
     const first = yield* take(toSittingKey(1n));
-    assert.strictEqual(first.kind, "accepted", `${c.name}: the first take`);
+    assert.strictEqual(first._tag, "accepted", `${c.name}: the first take`);
 
     const taken = yield* sessions;
     assert.deepStrictEqual<unknown>(taken, [OTHER, SHORT], `${c.name}: an item session per member`);
@@ -6184,7 +6184,7 @@ const holdGuardedTake = (
 
     if (c.again) {
       const again = yield* take(toSittingKey(2n));
-      assert.strictEqual(again.kind, "unchanged", `${c.name}: the second take, guarded`);
+      assert.strictEqual(again._tag, "unchanged", `${c.name}: the second take, guarded`);
       assert.deepStrictEqual<unknown>(yield* sessions, taken, `${c.name}: no item session added`);
       note("a take again: the child's unended sitting guards it, and it writes nothing");
     }
@@ -6431,16 +6431,16 @@ const holdOutcomeBounds = (
       facts: {},
       params: { ...sitting, package: PACKAGE, path: OUTCOME_BOUNDS_TEST, seed: DECISION },
     });
-    assert.strictEqual(taken.kind, "accepted", `${c.name}: the sitting, as the take writes it`);
+    assert.strictEqual(taken._tag, "accepted", `${c.name}: the sitting, as the take writes it`);
 
     const entered = yield* db.workload.enterTest.once({
       facts: {},
       params: { ...sitting, item: BOUNDED_A_REF },
     });
-    assert.strictEqual(entered.kind, "accepted", `${c.name}: the entry`);
+    assert.strictEqual(entered._tag, "accepted", `${c.name}: the entry`);
 
     const ended = yield* db.workload.finishTest.once({ facts: {}, params: sitting });
-    assert.strictEqual(ended.kind, "accepted", `${c.name}: the end and its finish`);
+    assert.strictEqual(ended._tag, "accepted", `${c.name}: the end and its finish`);
 
     const singles = latestOf(
       yield* db.workload.testOutcomeSinglesOf.once({ facts: {}, params: { child } }),

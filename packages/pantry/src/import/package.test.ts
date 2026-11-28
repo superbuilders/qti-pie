@@ -36,7 +36,7 @@ const fixtures = inject("fixtures");
  * grizzle: `transient`, with the server's report as its message and its reason.
  */
 const serializationFailure: gRuntime.CallError = {
-  kind: "transient",
+  _tag: "transient",
   message: "could not serialize access due to concurrent update",
   reason: "SerializationFailure",
   retry: "safe",
@@ -46,7 +46,7 @@ const serializationFailure: gRuntime.CallError = {
  * The call error of a write whose COMMIT got no answer: it may have committed.
  */
 const commitUnknown: gRuntime.CallError = {
-  kind: "commitUnknown",
+  _tag: "commitUnknown",
   message: "the COMMIT was sent and no answer came",
   retry: "never",
 };

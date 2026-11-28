@@ -179,7 +179,7 @@ const publish = Effect.scoped(
       params: { package: rows.package },
     });
 
-    assert.include(["accepted", "unchanged"], published.kind, "the package is published");
+    assert.include(["accepted", "unchanged"], published._tag, "the package is published");
   }),
 );
 
@@ -205,7 +205,7 @@ const measuredSitting = (test: string) =>
       },
     });
 
-    assert.strictEqual(taken.kind, "accepted", `${test}: taken`);
+    assert.strictEqual(taken._tag, "accepted", `${test}: taken`);
 
     const sessions = [...(yield* db.workload.sessionsOf.once({ facts: {}, params: { child } }))]
       .length;

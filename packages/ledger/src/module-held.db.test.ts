@@ -660,20 +660,20 @@ const publishCase = Effect.fn("module-held.publish")(function* publishCase(c: Ca
   if (Result.isSuccess(outcome)) {
     // A case run again (an exploration's replay of a failing case) meets the package its first run
     // published.
-    assert.include(["accepted", "unchanged"], outcome.success.kind, `${c.name}: published`);
+    assert.include(["accepted", "unchanged"], outcome.success._tag, `${c.name}: published`);
 
     return { kind: "accepted" } as const;
   }
 
   assert.strictEqual(
-    outcome.failure.kind,
+    outcome.failure._tag,
     "refused",
     `${c.name}: a refusal, got ${Formatter.format(outcome.failure)}`,
   );
 
   return {
     kind: "refused",
-    laws: outcome.failure.kind === "refused" ? lawNamesOf(outcome.failure.refused) : [],
+    laws: outcome.failure._tag === "refused" ? lawNamesOf(outcome.failure.refused) : [],
   } as const;
 });
 

@@ -63,7 +63,7 @@ import {
  * have committed.
  */
 const commitUnknown: gRuntime.CallError = {
-  kind: "commitUnknown",
+  _tag: "commitUnknown",
   message: "the COMMIT was sent and no answer came",
   retry: "never",
 };
@@ -182,7 +182,7 @@ const holdsVerdict = (
     if (verdict.verdict === "accepted") {
       const { outcome } = yield* applyEdited(dir);
 
-      assert.strictEqual(outcome.kind, "accepted", `${name}: ${Formatter.format(outcome)}`);
+      assert.strictEqual(outcome._tag, "accepted", `${name}: ${Formatter.format(outcome)}`);
 
       return;
     }
@@ -190,9 +190,7 @@ const holdsVerdict = (
     const refused = yield* Effect.flip(importDir(dir));
 
     assert.include(
-      refused instanceof ImportRefused
-        ? refused.rules
-        : ["_tag" in refused ? refused._tag : refused.kind],
+      refused instanceof ImportRefused ? refused.rules : [refused._tag],
       verdict.rule,
       name,
     );
@@ -374,7 +372,7 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
           for (const [name, dir] of Object.entries(yield* acceptedPackages)) {
             const { outcome, package: identifier } = yield* applyEdited(dir);
 
-            assert.include(["accepted", "unchanged"], outcome.kind, name);
+            assert.include(["accepted", "unchanged"], outcome._tag, name);
             assert.isTrue(yield* packageStored(identifier), name);
           }
         }),
@@ -434,7 +432,7 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
             ]);
             const { outcome } = yield* applyEdited(dir);
 
-            assert.strictEqual(outcome.kind, "accepted", Formatter.format(outcome));
+            assert.strictEqual(outcome._tag, "accepted", Formatter.format(outcome));
           }),
       );
     }
@@ -474,7 +472,7 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
               `${name}: the oracle's verdict`,
             );
             if (accepted) {
-              assert.strictEqual(outcome.kind, "accepted", `${name}: ${Formatter.format(outcome)}`);
+              assert.strictEqual(outcome._tag, "accepted", `${name}: ${Formatter.format(outcome)}`);
             } else {
               assert.isTrue(
                 judgment._tag === "Judged" &&

@@ -179,7 +179,7 @@ type KindedTag = keyof typeof kindByTag;
 const isKindedTag = (tag: string): tag is KindedTag => Object.hasOwn(kindByTag, tag);
 
 /**
- * Whether a failure is one of grizzle's call errors: a record whose `kind` is one of
+ * Whether a failure is one of grizzle's call errors: a record whose `_tag` is one of
  * {@link callErrorKinds}, with a `retry` and a `message`, read by its members, so this module
  * loads no grizzle.
  *
@@ -187,16 +187,15 @@ const isKindedTag = (tag: string): tag is KindedTag => Object.hasOwn(kindByTag, 
  * @returns Whether it is a call error.
  */
 const isCallError = (failure: unknown): failure is gRuntime.CallError =>
-  Predicate.hasProperty(failure, "kind") &&
-  Predicate.isString(failure.kind) &&
-  Object.hasOwn(callErrorKinds, failure.kind) &&
+  Predicate.hasProperty(failure, "_tag") &&
+  Predicate.isString(failure._tag) &&
+  Object.hasOwn(callErrorKinds, failure._tag) &&
   Predicate.hasProperty(failure, "retry") &&
   Predicate.hasProperty(failure, "message") &&
   Predicate.isString(failure.message);
 
 /**
- * The tags of the tagged failures among `E`: every failure but grizzle's call errors, which a run
- * names by their `kind` ({@link callErrorKinds}).
+ * The tags of the tagged failures among `E`.
  */
 type TagOf<E> = Extract<E, { readonly _tag: string }>["_tag"];
 
@@ -207,7 +206,7 @@ type TagOf<E> = Extract<E, { readonly _tag: string }>["_tag"];
  */
 export type ImportDefectTag = Exclude<
   TagOf<Effect.Error<ReturnType<typeof importPackage>> | OverlayConflict>,
-  KindedTag
+  KindedTag | gRuntime.CallErrorKind
 >;
 
 /**
@@ -416,7 +415,7 @@ interface ReadFailure {
  * @returns What {@link kindOf} and {@link helpOf} read of it.
  */
 const readOf = (failure: unknown): ReadFailure => ({
-  call: isCallError(failure) ? Option.some(failure.kind) : Option.none(),
+  call: isCallError(failure) ? Option.some(failure._tag) : Option.none(),
   refusal: Option.map(
     Option.flatMap(refusalFieldsOf(failure), databaseRefusalOf),
     ({ witness }) => witness,
