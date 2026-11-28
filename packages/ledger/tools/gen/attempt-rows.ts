@@ -5,18 +5,21 @@
  * type's name, a single's through the Delivery level's values in force.
  *
  * Its facts are the level's own relations (`#ledger/ledger.ts`), the sidecars the saved rows'
- * generator reads (`#tools/gen/saved-rows.ts` levelSidecars, valueReadsOf), never a table of this
+ * generator reads (`#tools/gen/saved-rows.ts` sidecarsOf, valueReadsOf), never a table of this
  * file's. A single's value in force is `OutcomeInForceSingle<BaseType>`
  * (`#ledger/assertion-views.ts`), whose heading is its sidecar `SnapshotSingle<BaseType>`'s, so its
  * relation's name is the sidecar's with that prefix. The shared runner, `tools/gen/main.ts`, writes
  * the target (`pnpm generate`) and refuses a committed file that differs from it (`pnpm
  * generate:check`).
  *
- * The level loads `src/grading.ts`, a generated file, so `generate` imports the level when it
- * runs, after that file's generator (`reads`), never statically.
+ * The level loads `src/grading.ts`, a generated file: so the level's program
+ * (`#tools/gen/level.ts`), a process of its own, builds the level and prints this target's text
+ * from the saved rows' sidecars and {@link attemptRowsText}, after that file's generator (`reads`),
+ * and the runner's graph never loads it.
  */
 import type { Generator } from "#tools/gen/generator.ts";
-import { cardinalities, levelSidecars, sidecarReads, valueReadsOf } from "#tools/gen/saved-rows.ts";
+import { cardinalities, sidecarReads, valueReadsOf } from "#tools/gen/saved-rows.ts";
+import type { Sidecar } from "#tools/gen/saved-rows.ts";
 
 /**
  * The relation a single's value in force is read through, by its sidecar's name.
@@ -69,8 +72,11 @@ const markReadOf = ({ columns, name }: (typeof markedValues)[number]): string =>
 
 /**
  * `src/attempt-rows.ts` as this generator prints it, before the formatter.
+ *
+ * @param sidecars The level's snapshot sidecars of a base type.
+ * @returns The text.
  */
-const attemptRowsText = (sidecars: Awaited<ReturnType<typeof levelSidecars>>): string => {
+export const attemptRowsText = (sidecars: readonly Sidecar[]): string => {
   const names = [
     ...sidecars.map(({ name }) => (name.startsWith("SnapshotSingle") ? inForceOf(name) : name)),
     "Attempt",
@@ -264,11 +270,11 @@ ${cardinalities.map(({ attachment }) => `        .attach("${attachment}", attemp
 
 /**
  * The generator of `src/attempt-rows.ts`: the Ledger level's sidecars
- * (`#tools/gen/saved-rows.ts` levelSidecars), printed and passed through the formatter's one pass,
- * whose output is its own fixed point.
+ * (`#tools/gen/saved-rows.ts` sidecarsOf), printed by the level's program and passed through the
+ * formatter's one pass, whose output is its own fixed point.
  */
 export const generator: Generator = {
-  generate: async (tools) => await tools.format(attemptRowsText(await levelSidecars())),
+  kind: "level",
   reads: sidecarReads,
   target: "src/attempt-rows.ts",
 };

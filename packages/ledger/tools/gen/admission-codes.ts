@@ -7,6 +7,7 @@ import { admissionCodesModule } from "#tools/gen/grading/machine.ts";
  */
 export const generator: Generator = {
   generate: ({ format }) => format(admissionCodesModule()),
+  kind: "process",
   reads: ["machine/admission.sql"],
   target: "../plate/src/admission-codes.ts",
 };

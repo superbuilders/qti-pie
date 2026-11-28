@@ -10,8 +10,10 @@
  * the target (`pnpm generate`) and refuses a committed file that differs from it
  * (`pnpm generate:check`).
  *
- * The level loads `src/grading.ts`, a generated file, so `generate` imports the level when it
- * runs, after that file's generator (`reads`), never statically.
+ * The level loads `src/grading.ts`, a generated file: so the level's program
+ * (`#tools/gen/level.ts`), a process of its own, builds the level and prints this target's text
+ * from {@link sidecarsOf} and {@link savedRowsText}, after that file's generator (`reads`), and the
+ * runner's graph never loads it.
  */
 import type { LedgerLevel } from "#ledger/delivery.ts";
 import type { Generator } from "#tools/gen/generator.ts";
@@ -33,7 +35,7 @@ export const cardinalities = [
  * read finds. A field that states under `writing` that PostgreSQL or grizzle writes it is no
  * column of the value.
  */
-interface Sidecar {
+export interface Sidecar {
   readonly baseType: string;
   readonly name: string;
   readonly values: readonly string[];
@@ -41,9 +43,13 @@ interface Sidecar {
 
 /**
  * The Ledger level's snapshot sidecars of a base type, in the order it declares them: a record's
- * field header (`SnapshotRecord`) holds no value, so it is none of them.
+ * field header (`SnapshotRecord`) holds no value, so it is none of them. What this generator and
+ * the attempt rows' (`#tools/gen/attempt-rows.ts`) print their reads from.
+ *
+ * @param ledger The level.
+ * @returns The sidecars.
  */
-const sidecarsOf = (ledger: LedgerLevel): readonly Sidecar[] => {
+export const sidecarsOf = (ledger: LedgerLevel): readonly Sidecar[] => {
   const snapshotKey: readonly string[] = ledger.relations.Save.primaryKey;
 
   return Object.values(ledger.relations).flatMap((relation) => {
@@ -119,8 +125,11 @@ export const valueReadsOf = (
 
 /**
  * `src/saved-rows.ts` as this generator prints it, before the formatter.
+ *
+ * @param sidecars The level's snapshot sidecars of a base type.
+ * @returns The text.
  */
-const savedRowsText = (sidecars: readonly Sidecar[]): string => {
+export const savedRowsText = (sidecars: readonly Sidecar[]): string => {
   const names = sidecars.map(({ name }) => name).toSorted();
   const valueReads = valueReadsOf(
     sidecars,
@@ -241,35 +250,8 @@ ${cardinalities.map(({ attachment, reads }) => `      .attach("${attachment}", $
 };
 
 /**
- * The Ledger level's snapshot sidecars ({@link sidecarsOf}), the level built over any roster's
- * registry, since a sidecar's fields are the same under every roster: what this generator and the
- * attempt rows' (`#tools/gen/attempt-rows.ts`) print their reads from.
- *
- * @returns The sidecars.
- */
-export const levelSidecars = async (): Promise<readonly Sidecar[]> => {
-  const [{ QtiLom }, { ledgerOf }, { registryOf }, { customOperators }] = await Promise.all([
-    import("@qti-pie/pantry/qti/lom.ts"),
-    import("#ledger/ledger.ts"),
-    import("#ledger/registry/levels.ts"),
-    import("#ledger/registry/operators.ts"),
-  ]);
-
-  return sidecarsOf(
-    ledgerOf(
-      registryOf(QtiLom, {
-        bindings: [],
-        graders: [],
-        operators: customOperators,
-        rubricUses: [],
-        tables: [],
-      }).Registry,
-    ),
-  );
-};
-
-/**
- * The files {@link levelSidecars} reads: the Ledger level's sources and what it loads.
+ * The files the level's sidecars ({@link sidecarsOf}) are read from: the Ledger level's sources and
+ * what it loads.
  */
 export const sidecarReads = [
   "../crust/src/",
@@ -286,11 +268,12 @@ export const sidecarReads = [
 ] as const;
 
 /**
- * The generator of `src/saved-rows.ts`: the Ledger level's sidecars ({@link levelSidecars}),
- * printed and passed through the formatter's one pass, whose output is its own fixed point.
+ * The generator of `src/saved-rows.ts`: the Ledger level's sidecars ({@link sidecarsOf}), printed
+ * by the level's program and passed through the formatter's one pass, whose output is its own
+ * fixed point.
  */
 export const generator: Generator = {
-  generate: async (tools) => await tools.format(savedRowsText(await levelSidecars())),
+  kind: "level",
   reads: sidecarReads,
   target: "src/saved-rows.ts",
 };
