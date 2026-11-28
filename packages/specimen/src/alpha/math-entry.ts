@@ -555,7 +555,7 @@ const twoFrames = async (): Promise<void> => {
  *   25759 to 25764.
  * @formatConstant
  */
-const focusDelay = 300;
+export const focusDelay = 300;
 
 /**
  * Wait in the page for a timer of `delay` milliseconds set now to fire.
@@ -563,7 +563,7 @@ const focusDelay = 300;
  * @param delay The timer's delay.
  * @returns The wait, in the page.
  */
-const timerFired = async (delay: number): Promise<void> => {
+export const timerFired = async (delay: number): Promise<void> => {
   const fired = Promise.withResolvers<number>();
 
   setTimeout(() => {

@@ -214,6 +214,11 @@ const layoutOf = (
  * state holding another `Typed` or value than the one last laid out or written; the same render
  * shows the new layout and stores it, so no frame shows the old text.
  *
+ * It also gives the boxes as the host last restored them (`useTypedResponse` in
+ * `#plate/ui/responses.tsx`): the same boxes across every change an island writes, and new ones at
+ * each restore only, for a box that owns its text once it shows it, as Alpha's math field does,
+ * and takes nothing else from outside.
+ *
  * A box takes a keystroke only where it leaves a text the box takes (`typedEntry` in
  * `#plate/model/typed-text.ts`): `write` refuses any other, and the box keeps its text. A box's
  * hint waits for the child to finish: it shows once the box loses focus holding text that fails the
@@ -233,8 +238,8 @@ const layoutOf = (
  *   text itself for typed text, the XHTML an `xhtml` Extended Text holds ({@link Written}). The
  *   hint judges the text the box shows.
  * @returns The boxes, in order; the setter of one box's text by its index, for its value changes,
- *   which says whether the box took the text; and the handler of one box losing focus by its index,
- *   for its `blur`.
+ *   which says whether the box took the text; the handler of one box losing focus by its index, for
+ *   its `blur`; and the boxes as the host last restored them.
  * @see https://react.dev/reference/react/useState#storing-information-from-previous-renders
  */
 export const useBoxes = (options: {
@@ -248,11 +253,16 @@ export const useBoxes = (options: {
   boxes: Boxes,
   write: (index: number, text: string) => boolean,
   leave: (index: number) => void,
+  restored: Boxes,
 ] => {
   const { counts, declared, patternMask, reading, typer, written } = options;
   const { base, baseType } = reading;
-  const [held, set] = useTypedResponse(declared, typer);
+  const [held, set, restoredHeld] = useTypedResponse(declared, typer);
   const [layout, setLayout] = useState<Laid>(() => layoutOf(held, counts, reading, written));
+  const [restoredLayout, setRestored] = useState(() => ({
+    boxes: layoutOf(restoredHeld, counts, reading, written).boxes,
+    from: restoredHeld,
+  }));
   const matcher = useMemo(
     () => Option.fromUndefinedOr(patternMask).pipe(Option.flatMap(compile)),
     [patternMask],
@@ -267,6 +277,15 @@ export const useBoxes = (options: {
   if (layout.seen !== (held.typed ?? held.value)) {
     current = layoutOf(held, counts, reading, written);
     setLayout(current);
+  }
+
+  let restored = restoredLayout;
+  if (restoredLayout.from !== restoredHeld) {
+    restored = {
+      boxes: layoutOf(restoredHeld, counts, reading, written).boxes,
+      from: restoredHeld,
+    };
+    setRestored(restored);
   }
 
   const write = (index: number, text: string): boolean => {
@@ -298,5 +317,5 @@ export const useBoxes = (options: {
     }));
   };
 
-  return [current.boxes, write, leave];
+  return [current.boxes, write, leave, restored.boxes];
 };
