@@ -125,6 +125,11 @@ export const pciFailureText = (failure: PciFailureCause): string => {
         ? "A promise in the frame was rejected."
         : `A promise in the frame was rejected: ${failure.message}`;
     }
+    case "stale": {
+      return failure.digest === undefined
+        ? "The page's island sent its frame no digest of the frame page it was built with, so it was built before the frame page it opened: reload the page."
+        : `The page's island was built with the frame page of digest ${failure.digest}, and the host serves another: reload the page.`;
+    }
     case "threw": {
       return "module" in failure
         ? routeText(failure)

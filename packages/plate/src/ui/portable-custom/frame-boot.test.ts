@@ -25,9 +25,12 @@
  *
  * @module
  */
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import type { Profiler } from "node:inspector";
 import { Session } from "node:inspector/promises";
 import { setImmediate } from "node:timers/promises";
+import { stripTypeScriptTypes } from "node:module";
 import { createContext, runInContext } from "node:vm";
 import { regex } from "arkregex";
 import { Brand, Effect, Predicate, Result } from "effect";
@@ -45,6 +48,7 @@ import type {
 import { afterEach, assert, beforeEach, describe, it, vi } from "vitest";
 import type { FrameFailure, FrameToPage, PciFrameRoute } from "#plate/pci/frame-protocol.ts";
 import { bootFrame } from "#plate/ui/portable-custom/frame-boot.ts";
+import { frameDigest } from "#plate/ui/portable-custom/frame-digest.ts";
 import { framePage } from "#plate/ui/portable-custom/frame-page.ts";
 import {
   lackedIn,
@@ -237,9 +241,10 @@ const routedFrame = (routes: readonly PciFrameRoute[], entry: string | null): Lo
   vi.stubGlobal("ResizeObserver", NotedObserver);
   vi.stubGlobal("MutationObserver", NotedObserver);
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
-  bootFrame();
+  bootFrame(frameDigest);
 
   const loaded: PageLoad = {
+    digest: frameDigest,
     dir: "ltr",
     kind: "load",
     lang: "en",
@@ -1124,7 +1129,7 @@ const booted = (
   vi.stubGlobal("requestAnimationFrame", (rendered: () => void) => {
     rendered();
   });
-  bootFrame();
+  bootFrame(frameDigest);
 
   return {
     animations,
@@ -1232,6 +1237,7 @@ const parentTaking =
  * and no markup.
  */
 const loadOfA: PageLoad = {
+  digest: frameDigest,
   dir: "ltr",
   entry: "a",
   kind: "load",
@@ -5711,6 +5717,7 @@ const atWindow = (run: Run, event: RunEvent): RunEvent => ({
  */
 const loadOf = (routes: readonly PciFrameRoute[], entry: string | null): PageMessage => {
   const load: PageLoad = {
+    digest: frameDigest,
     dir: "ltr",
     kind: "load",
     lang: "en",
@@ -6509,6 +6516,20 @@ const thrownEarly = async (run: Run): Promise<void> => {
 };
 
 /**
+ * Drive a run whose island's `load` names another frame page by its digest, and then one that
+ * names none and carries no other field the frame reads now, as an island built before the page
+ * carried a digest: an older tab's.
+ *
+ * @param run The run.
+ * @returns Once driven.
+ */
+const staleLoad = async (run: Run): Promise<void> => {
+  dispatch(run.on, "message", fromIsland(run, { ...loadOfA, digest: "another" }));
+  dispatch(run.on, "message", fromIsland(run, { kind: "load", nonce }));
+  await setImmediate();
+};
+
+/**
  * Drive a run whose entry module's factory throws as the frame runs it, after its script loaded.
  *
  * @param run The run.
@@ -6650,6 +6671,7 @@ const lives: readonly {
   { drive: missingEntry, hash: `#${nonce}`, name: "a missing entry", styled: true },
   { drive: thrownEarly, hash: `#${nonce}`, name: "errors before the PCI runs", styled: true },
   { drive: factoryThrew, hash: `#${nonce}`, name: "a factory that throws", styled: true },
+  { drive: staleLoad, hash: `#${nonce}`, name: "a stale load", styled: true },
   { drive: noInteraction, hash: `#${nonce}`, name: "no interaction", styled: true },
   { drive: async () => {}, hash: `#${nonce}`, name: "a policy refusing the pins", styled: false },
   {
@@ -6805,6 +6827,48 @@ describe("the frame's boot, run", () => {
     );
   });
 
+  it("refuses a load that names another frame page by its digest, or none, as stale, and loads no script for it", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const run = ran(scriptOf(page.html), `#${nonce}`, true);
+
+    await staleLoad(run);
+    assert.deepStrictEqual(
+      run.posted.map(postedAs),
+      ["booted", 'failed {"cause":"stale","digest":"another"}', 'failed {"cause":"stale"}'],
+      "each load is refused by the closed cause stale, with the digest it carried where it carried one",
+    );
+    assert.deepStrictEqual(
+      run.elements.filter(({ tag }) => tag === "script" || tag === "div"),
+      [],
+      "and the frame wrote no markup and loaded no module script for either",
+    );
+  });
+
+  it("names its page by frameDigest, the SHA-256 of the page's HTML as Node strips plate's source, its own digest written empty", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const source = stripTypeScriptTypes(
+      readFileSync(new URL("frame-boot.ts", import.meta.url), "utf8"),
+    );
+    const head = "export const bootFrame = ";
+    const stripped = source.slice(source.indexOf(head) + head.length, source.lastIndexOf("};") + 1);
+    const html = page.html
+      .replace(String(bootFrame), () => stripped)
+      .replace(`(${JSON.stringify(frameDigest)})`, () => '("")');
+    const digest = createHash("sha256").update(html).digest("hex");
+
+    assert.strictEqual(page.digest, frameDigest, "the page gives the digest its boot holds");
+    assert.include(
+      page.html,
+      `(${JSON.stringify(frameDigest)});`,
+      "and writes it as the boot's argument",
+    );
+    assert.strictEqual(
+      digest,
+      frameDigest,
+      `frame-digest.ts holds the page's digest, which a change to the boot or the page changes: write ${digest} there`,
+    );
+  });
+
   it("loads every module script it makes in CORS mode, crossOrigin anonymous, so no error a module throws is masked", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
     const script = scriptOf(page.html);
@@ -6856,6 +6920,7 @@ describe("the frame's boot, run", () => {
       'a missing entry: booted, failed {"cause":"undefined-entry","module":"x"}',
       'errors before the PCI runs: booted, failed {"cause":"threw","column":7,"line":3,"message":"thrown while loading","url":"modules/fallback.js","module":"a","primary":{"cause":"masked","module":"a","url":"modules/a.js"}}, failed {"cause":"masked"}, failed {"cause":"threw","column":5,"line":9,"message":"thrown in a timer","url":"https://frame.example/modules/thrower.js"}, failed {"cause":"anonymous-define"}, failed {"cause":"rejected"}',
       'a factory that throws: booted, failed {"cause":"threw","column":1,"line":1,"message":"Uncaught Error: thrown in its factory","url":"module.js"}',
+      'a stale load: booted, failed {"cause":"stale","digest":"another"}, failed {"cause":"stale"}',
       'no interaction: booted, registered, failed {"cause":"no-instance","typeIdentifier":"urn:qti-pie:test:none"}',
       'a policy refusing the pins: failed {"cause":"pins"}',
       "content toggled at each look: booted, height 300, height 320",

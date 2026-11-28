@@ -60,10 +60,13 @@ export type Checked<M extends FrameToPage> = Brand.Branded<M, "FrameChecked">;
  * PCI is handed as its `dom`; each HTML `template` of the markup as the HTML of its content, which
  * the frame writes as a `template` at the end of that element, inert until the PCI clones it; the
  * language and direction the interaction stands in, each empty when nothing names one; the frame
- * document's title, the frame's name; and the island's device pixel ratio, as a
- * {@link PageLanded} carries it, for the frame's first posts.
+ * document's title, the frame's name; the island's device pixel ratio, as a
+ * {@link PageLanded} carries it, for the frame's first posts; and the digest of the frame page the
+ * island was built with (`frameDigest` in `#plate/ui/portable-custom/frame-digest.ts`), which the
+ * boot holds to its own.
  */
 export interface PageLoad extends Omit<PciFrameBoot, "nonce"> {
+  readonly digest: string;
   readonly dir: string;
   readonly kind: "load";
   readonly lang: string;

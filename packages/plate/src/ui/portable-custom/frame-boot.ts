@@ -330,12 +330,18 @@ interface Fields {
 /**
  * Run a Portable Custom Interaction's frame: install the AMD loader and the bridge, then load,
  * instantiate, relay and complete the PCI as the island asks (the module doc). It does nothing in
- * a frame whose URL names no nonce, since no message of its could be trusted.
+ * a frame whose URL names no nonce, since no message of its could be trusted. It takes only a
+ * `load` that carries its page's digest: one with another, or none, it refuses by the closed cause
+ * `stale` and loads nothing, so an island built with another frame page, a tab opened before a
+ * deploy, fails by name.
  *
  * It reaches nothing but the frame's globals, so its source text runs as it stands: see the
  * module doc.
+ *
+ * @param own The digest of the page the boot is written into (`frameDigest` in
+ *   `#plate/ui/portable-custom/frame-digest.ts`), which the page writes as its argument.
  */
-export const bootFrame = (): void => {
+export const bootFrame = (own: string): void => {
   const nonce = decodeURIComponent(location.hash.slice(1));
 
   if (nonce === "") {
@@ -644,17 +650,13 @@ export const bootFrame = (): void => {
     Array.isArray(node) && node.every((item) => isString(item));
 
   /**
-   * Report whether a value is a message the island sends this frame, by its kind and the fields
-   * the frame reads.
+   * Report whether an object that carries this frame's nonce is a message the island sends it, by
+   * its kind and the fields the frame reads.
    *
-   * @param node The value.
+   * @param node The object.
    * @returns Whether it is.
    */
-  const isPageMessage = (node: unknown): node is PageMessage => {
-    if (!isObject(node) || !isString(node["nonce"])) {
-      return false;
-    }
-
+  const isPageMessage = (node: Fields): node is Fields & PageMessage => {
     switch (node["kind"]) {
       case "complete": {
         return true;
@@ -2731,14 +2733,28 @@ export const bootFrame = (): void => {
 
   /**
    * Act on a message from the island: only one from the parent window the frame booted under
-   * (`host`), carrying this frame's nonce.
+   * (`host`), carrying this frame's nonce; a `load` only where it carries this page's digest, which
+   * is checked before the message's shape, so a `load` of an island older than any field the frame
+   * reads now is refused as stale, not passed over.
    *
    * @param event The message event.
    */
   const onMessage = (event: MessageEvent): void => {
     const data: unknown = event.data;
 
-    if (event.source !== host || !isPageMessage(data) || data.nonce !== nonce) {
+    if (event.source !== host || !isObject(data) || data["nonce"] !== nonce) {
+      return;
+    }
+
+    if (data["kind"] === "load" && data["digest"] !== own) {
+      const carried = data["digest"];
+
+      fail(isString(carried) ? { cause: "stale", digest: carried } : { cause: "stale" });
+
+      return;
+    }
+
+    if (!isPageMessage(data)) {
       return;
     }
 
