@@ -42,10 +42,12 @@
  * reaches its own by a line through two echoes, and content sized from the viewport's own height,
  * which no height fits, stops within two posts and scrolls the rest.
  *
- * Failure travels as a `failed` message while the PCI is not yet running: a route that exhausts
- * its locations, a module that names a dependency no route defines, no factory for the identifier
+ * Failure travels as a `failed` message while the PCI is not yet running, by a closed cause
+ * (`FrameFailure` in `#plate/pci/frame-protocol.ts`), never a sentence: a route that exhausts its
+ * locations, a module that names a dependency no route defines, no interaction from the factory
  * the island chose, an anonymous `define` no module script of the frame's runs, or an uncaught
- * error in the frame. An uncaught error a module script throws as it runs is its location's
+ * error in the frame, with its message, file and line where the browser gives them, and named
+ * masked where it does not. An uncaught error a module script throws as it runs is its location's
  * failure, set aside once that location's load is decided; any other is the frame's. Once
  * `getInstance` has given the PCI, an uncaught error is the PCI's own and leaves it running.
  *
@@ -66,7 +68,12 @@
  * @see https://github.com/amdjs/amdjs-api/blob/master/AMD.md
  * @see https://www.imsglobal.org/spec/qti/v3p0/impl
  */
-import type { FrameToPage, PciFrameRoute } from "#plate/pci/frame-protocol.ts";
+import type {
+  FrameFailure,
+  FrameToPage,
+  PciFrameRoute,
+  RouteFailure,
+} from "#plate/pci/frame-protocol.ts";
 import type { BoundConfiguration, PageMessage } from "#plate/ui/portable-custom/protocol.ts";
 
 /**
@@ -179,25 +186,30 @@ interface AmdDefinition {
 }
 
 /**
- * What loading one location, or one route, came to.
+ * What loading one location, or one route, came to: loaded, or failed by its closed cause.
  */
-type Outcome = { readonly kind: "loaded" } | { readonly kind: "failed"; readonly reason: string };
+type Outcome =
+  | { readonly kind: "loaded" }
+  | { readonly kind: "failed"; readonly failure: RouteFailure };
 
 /**
- * What resolving a module id came to: its exported value, or the first dependency no route
- * defines, with the module that asked for it, none for the module asked for first.
+ * What resolving a module id came to: its exported value; the first dependency no route defines,
+ * with the module that asked for it, none for the module asked for first; or a factory that threw,
+ * whose error the frame has reported.
  */
 type Resolution =
   | { readonly kind: "missing"; readonly from: string | undefined; readonly id: string }
-  | { readonly kind: "resolved"; readonly value: unknown };
+  | { readonly kind: "resolved"; readonly value: unknown }
+  | { readonly kind: "threw" };
 
 /**
  * One location's script, as the loader made it: its route's module id, which an anonymous `define`
- * the script runs takes; how its load settles, an uncaught error the script throws as it runs
- * among the ways; and whether its load is still undecided.
+ * the script runs takes; its URL; how its load settles, an uncaught error the script throws as it
+ * runs among the ways; and whether its load is still undecided.
  */
 interface ScriptLoad {
   readonly id: string;
+  readonly url: string;
   loading: boolean;
   readonly settle: (outcome: Outcome) => void;
 }
@@ -717,13 +729,14 @@ export const bootFrame = (): void => {
   };
 
   /**
-   * Give up on the PCI before it runs: tell the island why, in one sentence for its host's log.
+   * Give up on the PCI before it runs: tell the island why, by its closed cause, which the island
+   * formats for its host's log.
    *
-   * @param reason The sentence.
+   * @param failure The cause, and what it names.
    */
-  const fail = (reason: string): void => {
+  const fail = (failure: FrameFailure): void => {
     if (instance === undefined) {
-      post({ kind: "failed", nonce, reason });
+      post({ failure, kind: "failed", nonce });
     }
   };
 
@@ -754,14 +767,42 @@ export const bootFrame = (): void => {
   };
 
   /**
+   * Run a function as a listener of an event of the frame's own, which the browser runs inside its
+   * own dispatch: what it returns, or nothing where it threw, its error reported at the window as
+   * an uncaught one, with its message, file and line, and the dispatch going on.
+   *
+   * @param run The function.
+   * @returns What it returned, alone in the list; an empty list where it threw.
+   * @constraint A factory runs after every script loaded, in the boot's own task, where an error
+   *   it throws would reject the load's promise and reach the frame as a rejection with no file or
+   *   line. DOM's dispatch "reports the exception" a listener throws and goes on, which fires the
+   *   window's `error` with the error's own location, unmasked for a module fetched with CORS.
+   * @see https://dom.spec.whatwg.org/#concept-event-listener-inner-invoke
+   * @see https://html.spec.whatwg.org/multipage/webappapis.html#report-an-exception
+   */
+  const runReporting = (run: () => unknown): readonly unknown[] => {
+    const returned: unknown[] = [];
+    const runner = new EventTarget();
+
+    runner.addEventListener("run", () => {
+      returned.push(run());
+    });
+    runner.dispatchEvent(new Event("run"));
+
+    return returned;
+  };
+
+  /**
    * Run a module and every dependency it names, once, and give its exported value.
    * `qtiCustomInteractionContext` and `require` are the loader's own; `exports` and `module` are
    * fresh per module, and a factory that returns nothing exports its `exports`. A dependency cycle
-   * resolves to `undefined`, as AMD has it.
+   * resolves to `undefined`, as AMD has it. A factory runs as `runReporting` runs it, so one that
+   * throws has its error reported as an uncaught one, which the frame's `error` listener names as
+   * the browser gives it, its message, file and line, as it names a module script's own throw.
    *
    * @param id The module id.
    * @param chain The ids being resolved above this one, outermost first.
-   * @returns The module's value, or the first dependency no route defined.
+   * @returns The module's value, the first dependency no route defined, or a factory's throw.
    */
   const resolveModule = (id: string, chain: readonly string[]): Resolution => {
     if (builtins.has(id)) {
@@ -794,7 +835,7 @@ export const bootFrame = (): void => {
       } else {
         const resolved = resolveModule(dependency, next);
 
-        if (resolved.kind === "missing") {
+        if (resolved.kind !== "resolved") {
           return resolved;
         }
 
@@ -802,9 +843,14 @@ export const bootFrame = (): void => {
       }
     }
 
-    const returned = isCallable(definition.factory)
-      ? definition.factory(...values)
-      : definition.factory;
+    const { factory } = definition;
+    const ran = isCallable(factory) ? runReporting(() => factory(...values)) : [factory];
+
+    if (ran.length === 0) {
+      return { kind: "threw" };
+    }
+
+    const [returned] = ran;
     const value = returned === undefined ? moduleRecord.exports : returned;
 
     exported.set(id, value);
@@ -890,9 +936,7 @@ export const bootFrame = (): void => {
       const id = definition.kind === "named" ? definition.id : running?.id;
 
       if (id === undefined) {
-        fail(
-          "An anonymous define() ran outside every module script this frame loaded, in a later task or in a script the PCI added itself, so it names no module and was refused. Define a module while its own script runs, and list each script that defines one anonymously among the PCI's modules.",
-        );
+        fail({ cause: "anonymous-define" });
       } else if (running?.loading !== false) {
         definitions.set(id, {
           dependencies: definition.dependencies,
@@ -975,26 +1019,27 @@ export const bootFrame = (): void => {
         clearTimeout(timer);
         resolve(outcome);
       },
+      url,
     };
     const { settle } = scriptLoad;
 
     scriptLoads.set(script, scriptLoad);
     script.addEventListener("error", () => {
-      settle({ kind: "failed", reason: `The module script at ${url} did not load.` });
+      settle({ failure: { cause: "load", module: id, url }, kind: "failed" });
     });
     script.addEventListener("load", () => {
       settle(
         definitions.has(id)
           ? { kind: "loaded" }
-          : { kind: "failed", reason: `The module script at ${url} defined no module "${id}".` },
+          : { failure: { cause: "undefined-module", module: id, url }, kind: "failed" },
       );
     });
 
     if (waitSeconds > 0 && waitSeconds * 1000 <= longestTimerMs) {
       timer = setTimeout(() => {
         settle({
+          failure: { cause: "timeout", module: id, url, waitSeconds },
           kind: "failed",
-          reason: `The module script at ${url} did not load within ${String(waitSeconds)} seconds.`,
         });
       }, waitSeconds * 1000);
     }
@@ -1011,8 +1056,9 @@ export const bootFrame = (): void => {
    * fallback when the primary fails, waited for however long it takes. A route with no location
    * loads nothing and is no failure; a route with no fallback has no second chance, so its
    * primary is waited for however long it takes too. A route whose fallback fails as well fails
-   * with both reasons, the primary's first, so an author reads why the primary was left (its wait
-   * run out, its script not loaded, or no module defined) beside why the fallback failed.
+   * with the fallback's cause and the primary's beside it, so an author reads why the primary was
+   * left (its wait run out, its script not loaded, no module defined, or a throw) beside why the
+   * fallback failed.
    *
    * @param route The route.
    * @returns How the route came out.
@@ -1031,7 +1077,7 @@ export const bootFrame = (): void => {
 
     return first === undefined || second.kind === "loaded"
       ? second
-      : { kind: "failed", reason: `${first.reason} ${second.reason}` };
+      : { failure: { ...second.failure, primary: first.failure }, kind: "failed" };
   };
 
   /**
@@ -1144,7 +1190,7 @@ export const bootFrame = (): void => {
     const outcome = await loadRoutes(entryFirst);
 
     if (outcome.kind === "failed") {
-      fail(outcome.reason);
+      fail(outcome.failure);
 
       return;
     }
@@ -1153,17 +1199,19 @@ export const bootFrame = (): void => {
       entry === undefined
         ? routes.map((route) => route.id).filter((id) => definitions.has(id))
         : [entry];
-    const missing = ids
+    const unresolved = ids
       .map((id) => resolveModule(id, []))
-      .find((resolution) => resolution.kind === "missing");
+      .find((resolution) => resolution.kind !== "resolved");
 
-    if (missing?.kind === "missing") {
+    if (unresolved?.kind === "missing") {
       fail(
-        missing.from === undefined
-          ? `The entry module "${missing.id}" was not defined by any route.`
-          : `The module "${missing.from}" depends on "${missing.id}", which no route defines.`,
+        unresolved.from === undefined
+          ? { cause: "undefined-entry", module: unresolved.id }
+          : { cause: "dependency", from: unresolved.from, module: unresolved.id },
       );
+    }
 
+    if (unresolved !== undefined) {
       return;
     }
 
@@ -1235,9 +1283,7 @@ export const bootFrame = (): void => {
     if (isInstance(made)) {
       instance = made;
     } else {
-      fail(
-        `No registered factory serves the type identifier "${message.typeIdentifier}", or its getInstance returned no interaction.`,
-      );
+      fail({ cause: "no-instance", typeIdentifier: message.typeIdentifier });
     }
   };
 
@@ -1245,13 +1291,25 @@ export const bootFrame = (): void => {
   builtins.set("require", requireModule);
   Object.assign(window, { define, qtiCustomInteractionContext: bridge });
   window.addEventListener("error", (event: ErrorEvent) => {
-    const reason = event.message === "" ? "A script in the frame threw." : event.message;
     const running = runningLoad();
+    const masked = event.filename === "";
+    const thrown = {
+      cause: "threw",
+      column: event.colno,
+      line: event.lineno,
+      message: event.message,
+      url: event.filename,
+    } as const;
 
     if (running === undefined) {
-      fail(reason);
+      fail(masked ? { cause: "masked" } : thrown);
     } else {
-      running.settle({ kind: "failed", reason });
+      running.settle({
+        failure: masked
+          ? { cause: "masked", module: running.id, url: running.url }
+          : { ...thrown, module: running.id },
+        kind: "failed",
+      });
     }
   });
   window.addEventListener("unhandledrejection", (event: PromiseRejectionEvent) => {
@@ -1259,8 +1317,8 @@ export const bootFrame = (): void => {
 
     fail(
       isObject(cause) && isString(cause["message"])
-        ? cause["message"]
-        : "A promise in the frame was rejected.",
+        ? { cause: "rejected", message: cause["message"] }
+        : { cause: "rejected" },
     );
   });
   window.addEventListener("pagehide", (event: PageTransitionEvent) => {
@@ -2709,9 +2767,7 @@ export const bootFrame = (): void => {
   };
 
   if (pins.sheet === null) {
-    fail(
-      "The frame page's content-security policy refused the boot's own stylesheet, the pins of the root's geometry, so no height the frame posts could be trusted: its style-src must allow 'unsafe-inline', with no nonce or hash in style-src (which would make it ignored), as PCIs' own inline styles need.",
-    );
+    fail({ cause: "pins" });
 
     return;
   }

@@ -47,6 +47,7 @@ import type {
   PageLoad,
   PageMessage,
 } from "#plate/ui/portable-custom/protocol.ts";
+import type { PciFailureCause } from "#plate/ui/portable-custom/failures.tsx";
 import type { PciDeclared } from "#plate/ui/portable-custom/response.ts";
 
 /**
@@ -104,10 +105,11 @@ export interface FrameEvents {
   /**
    * Hear that the frame cannot serve the PCI, and that it is gone.
    *
-   * @param reason One English sentence for the host's log, never shown to the child.
+   * @param failure Why, by its closed cause: the frame's, or the island's own choice of factory
+   *   finding none.
    * @param focused Whether the frame held the focus when it went.
    */
-  readonly failed: (reason: string, focused: boolean) => void;
+  readonly failed: (failure: PciFailureCause, focused: boolean) => void;
   /**
    * Hear that the PCI is rendered in its frame, and how its factory was chosen.
    *
@@ -190,6 +192,93 @@ const isNumber = (node: unknown): node is number =>
   typeof node === "number" && Number.isFinite(node);
 
 /**
+ * Report whether a value is an uncaught error's failure, unmasked: its message, its line and
+ * column, and the file it was thrown in, which a masked error has none of, so a `threw` with no
+ * file is refused here as the frame never posts one.
+ *
+ * @param node The value.
+ * @returns Whether it is a `ThrewFailure` of `#plate/pci/frame-protocol.ts`.
+ */
+const isThrew = (node: Fields): boolean =>
+  node["cause"] === "threw" &&
+  isString(node["message"]) &&
+  isString(node["url"]) &&
+  node["url"] !== "" &&
+  isNumber(node["line"]) &&
+  isNumber(node["column"]);
+
+/**
+ * Report whether a value is how one location of a module failed, by its cause and what that cause
+ * names.
+ *
+ * @param node The value.
+ * @returns Whether it is a `LocationFailure` of `#plate/pci/frame-protocol.ts`.
+ */
+const isLocationFailure = (node: Fields): boolean => {
+  if (!isString(node["module"])) {
+    return false;
+  }
+
+  switch (node["cause"]) {
+    case "load":
+    case "masked":
+    case "undefined-module": {
+      return isString(node["url"]);
+    }
+    case "timeout": {
+      return isString(node["url"]) && isNumber(node["waitSeconds"]);
+    }
+    case "threw": {
+      return isThrew(node);
+    }
+    default: {
+      return false;
+    }
+  }
+};
+
+/**
+ * Report whether a value is why the frame cannot serve the PCI, by its closed cause and what that
+ * cause names: a route's failure, with its primary's where one is given, or one of the frame's own.
+ *
+ * @param node The value.
+ * @returns Whether it is a `FrameFailure` of `#plate/pci/frame-protocol.ts`.
+ */
+const isFrameFailure = (node: Fields): boolean => {
+  if (isLocationFailure(node)) {
+    const before = node["primary"];
+
+    return before === undefined || (isObject(before) && isLocationFailure(before));
+  }
+
+  switch (node["cause"]) {
+    case "anonymous-define":
+    case "masked":
+    case "pins": {
+      return true;
+    }
+    case "dependency": {
+      return isString(node["from"]) && isString(node["module"]);
+    }
+    case "no-instance": {
+      return isString(node["typeIdentifier"]);
+    }
+    case "rejected": {
+      return node["message"] === undefined || isString(node["message"]);
+    }
+    case "threw": {
+      return isThrew(node);
+    }
+    case "undefined-entry": {
+      return isString(node["module"]);
+    }
+    default: {
+      return false;
+    }
+  }
+};
+
+/**
  * Report whether a value is a message the frame sends, by its kind and the fields the island
  * reads of it.
  *
@@ -212,7 +301,7 @@ const isFrameMessage = (node: unknown): node is FrameToPage => {
       return isString(node["responseIdentifier"]);
     }
     case "failed": {
-      return isString(node["reason"]);
+      return isObject(node["failure"]) && isFrameFailure(node["failure"]);
     }
     case "height": {
       return isNumber(node["pixels"]);
@@ -347,16 +436,16 @@ export const hostFrame = (
   };
 
   /**
-   * Give up on the PCI: remove its frame, and tell the island, with whether the frame held the
+   * Give up on the PCI: remove its frame, and tell the island why, with whether the frame held the
    * focus.
    *
-   * @param reason One English sentence for the host's log.
+   * @param failure Why, by its closed cause.
    */
-  const fail = (reason: string): void => {
+  const fail = (failure: PciFailureCause): void => {
     const focused = frame.ownerDocument.activeElement === frame;
 
     remove();
-    events.failed(reason, focused);
+    events.failed(failure, focused);
   };
 
   /**
@@ -369,11 +458,11 @@ export const hostFrame = (
     const choice = factoryFor(pci.typeIdentifier, typeIdentifiers);
 
     if (choice.kind === "none") {
-      fail(
-        typeIdentifiers.length === 0
-          ? "The interaction's modules registered no factory."
-          : `No registered factory serves the type identifier "${pci.typeIdentifier}", and ${String(typeIdentifiers.length)} registered, so none is the only one.`,
-      );
+      fail({
+        cause: "no-factory",
+        registered: typeIdentifiers,
+        typeIdentifier: pci.typeIdentifier,
+      });
 
       return;
     }
@@ -450,7 +539,7 @@ export const hostFrame = (
         break;
       }
       case "failed": {
-        fail(message.reason);
+        fail(message.failure);
         break;
       }
       case "done": {
