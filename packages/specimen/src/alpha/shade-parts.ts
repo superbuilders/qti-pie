@@ -781,8 +781,8 @@ const readDrawn = (): Drawn => {
 
     return { area, centre: { x: point.x, y: point.y }, radius: Math.max(0, best.distance - 0.5) };
   };
-  const modelOf = (element: Element | null | undefined): DrawnModel | undefined => {
-    if (element === null || element === undefined) {
+  const modelOf = (element: Element | undefined): DrawnModel | undefined => {
+    if (element === undefined) {
       return undefined;
     }
 

@@ -286,11 +286,11 @@ const goldens: readonly [Golden, ...Golden[]] = [
 
 /**
  * One scripted response: its name, the objects tapped in order by their place, and the count left
- * ringed, absent for none.
+ * ringed.
  */
 interface Scripted {
   readonly name: string;
-  readonly ringed?: number;
+  readonly ringed: number;
   readonly taps: readonly number[];
 }
 
@@ -319,7 +319,7 @@ const scriptsOf = (golden: Golden): readonly Scripted[] => {
   const corrected = spread(golden.correct + 1, golden.count);
 
   return [
-    { name: "nothing ringed", taps: [] },
+    { name: "nothing ringed", ringed: 0, taps: [] },
     { name: "correct", ringed: golden.correct, taps: spread(golden.correct, golden.count) },
     {
       name: "correct after one ring taken away",
@@ -342,19 +342,19 @@ const scriptsOf = (golden: Golden): readonly Scripted[] => {
             taps: spread(golden.leave, golden.count),
           },
         ]),
-    { name: "one object ringed and unringed", taps: [0, 0] },
-    { name: "every object ringed then unringed", taps: [...every, ...every] },
+    { name: "one object ringed and unringed", ringed: 0, taps: [0, 0] },
+    { name: "every object ringed then unringed", ringed: 0, taps: [...every, ...every] },
   ];
 };
 
 /**
  * The Appendix C JSON of a count left ringed, NULL for none (MO3).
  *
- * @param ringed The count, absent for none.
+ * @param ringed The count.
  * @returns The JSON.
  */
-const responseOf = (ringed?: number) =>
-  ringed === undefined ? { base: null } : { base: { integer: ringed } };
+const responseOf = (ringed: number) =>
+  ringed === 0 ? { base: null } : { base: { integer: ringed } };
 
 /**
  * Give the top of an object's box, in whole CSS pixels, which the objects of one row share.
@@ -1340,8 +1340,7 @@ const boundRingsOf = ({ count, writing }: HandedBound, objects: number): Readonl
  * @param ringed The objects ringed.
  * @returns The JSON.
  */
-const responseOfRings = (ringed: ReadonlySet<number>) =>
-  ringed.size === 0 ? responseOf() : responseOf(ringed.size);
+const responseOfRings = (ringed: ReadonlySet<number>) => responseOf(ringed.size);
 
 /**
  * A case of MO11's box: an item, every object of which a finger swipes from in turn, and how far
@@ -1388,7 +1387,7 @@ const frameStateOf = Effect.fnUntraced(function* frameStateOf(page: RingPage) {
 
   return {
     changes: messages.flatMap((message) =>
-      message.kind === "changed" && !isDeepStrictEqual(message.value, responseOf())
+      message.kind === "changed" && !isDeepStrictEqual(message.value, responseOf(0))
         ? [message.value]
         : [],
     ),
@@ -1519,15 +1518,15 @@ layer(RingLayer)("the mark-objects PCI", (it) => {
           `${golden.id}: bound to ${String(golden.correct)}, one ring taken away`,
         );
 
-        yield* started(page, item, { boundTo: responseOf() });
+        yield* started(page, item, { boundTo: responseOf(0) });
         holdsRings(golden, yield* Effect.orDie(page.drawn), new Set());
-        assert.deepStrictEqual((yield* finished(page)).response, responseOf());
+        assert.deepStrictEqual((yield* finished(page)).response, responseOf(0));
 
         yield* started(page, item, { boundTo: { base: { integer: 0 } } });
         holdsRings(golden, yield* Effect.orDie(page.drawn), new Set());
         assert.deepStrictEqual(
           (yield* finished(page)).response,
-          responseOf(),
+          responseOf(0),
           `${golden.id}: bound to the integer 0, none ringed, and NULL given back`,
         );
 
@@ -2023,7 +2022,7 @@ layer(RingLayer)("the mark-objects PCI", (it) => {
                       )) {
                         assert.deepStrictEqual(
                           change.value,
-                          responseOf(),
+                          responseOf(0),
                           `${named} changes no response: the frame relays the PCI's response after any input it sees when it differs from the last it relayed, the first time included, so a swipe may relay the empty response, never another`,
                         );
                       }
@@ -2043,10 +2042,10 @@ layer(RingLayer)("the mark-objects PCI", (it) => {
                 const { changed, response } = yield* finished(page);
                 const all = `in ${golden.id}, ${String(golden.count)} swipes by ${String(by)}`;
 
-                assert.deepStrictEqual(response, responseOf(), `${all}: nothing is ringed`);
+                assert.deepStrictEqual(response, responseOf(0), `${all}: nothing is ringed`);
                 assert.deepStrictEqual(
-                  changed ?? responseOf(),
-                  responseOf(),
+                  changed ?? responseOf(0),
+                  responseOf(0),
                   `${all}: the last change relayed is none or the empty response`,
                 );
               }),

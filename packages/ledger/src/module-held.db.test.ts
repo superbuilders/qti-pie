@@ -203,19 +203,35 @@ const configurationOf = (...modules: readonly ReturnType<typeof moduleOf>[]) =>
   ] as const;
 
 /**
- * A listed module located at its file in the package, as its primary path.
+ * A listed module located by a path in the package, as its primary path.
+ *
+ * @param module The module.
+ * @param path Its primary path, as the PCI writes it.
+ * @returns The listed module.
  */
-const atPrimary = (module: ReturnType<typeof moduleOf>, path = module.file): Listed => ({
+const atPrimary = (module: ReturnType<typeof moduleOf>, path: string): Listed => ({
   fallback: Option.none(),
   id: module.id,
   primary: Option.some(path),
 });
 
 /**
- * A PCI that names and lists one module, routed to its file, its fallback, where it lists one,
- * holding the default wait.
+ * A listed module located at its own file in the package, as its primary path.
+ *
+ * @param module The module.
+ * @returns The listed module.
  */
-const heldPci = (module: ReturnType<typeof moduleOf>, listed: Listed = atPrimary(module)): Pci => ({
+const atItsFile = (module: ReturnType<typeof moduleOf>): Listed => atPrimary(module, module.file);
+
+/**
+ * A PCI that names one module and lists it, located as `listed` writes, routed to its file, its
+ * fallback, where it lists one, holding the default wait.
+ *
+ * @param module The module.
+ * @param listed Its listing.
+ * @returns The PCI.
+ */
+const heldPci = (module: ReturnType<typeof moduleOf>, listed: Listed): Pci => ({
   configuration: Option.none(),
   listed: [listed],
   module: Option.some(module.id),
@@ -252,7 +268,7 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     expected: accepted,
     files: [fileOf(counter)],
     name: "held at its primary path",
-    pcis: [heldPci(counter)],
+    pcis: [heldPci(counter, atItsFile(counter))],
     stimulus: Option.none(),
   },
   {
@@ -304,8 +320,8 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     name: "its module and id written with outer whitespace",
     pcis: [
       {
-        ...heldPci(counter, atPrimary(counter)),
-        listed: [{ ...atPrimary(counter), id: ` ${counter.id}  ` }],
+        ...heldPci(counter, atItsFile(counter)),
+        listed: [{ ...atItsFile(counter), id: ` ${counter.id}  ` }],
         module: Option.some(`  ${counter.id} `),
       },
     ],
@@ -351,7 +367,7 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     expected: accepted,
     files: [fileOf(counter), fileOf(marks)],
     name: "two PCIs, each held",
-    pcis: [heldPci(counter), heldPci(marks)],
+    pcis: [heldPci(counter, atItsFile(counter)), heldPci(marks, atItsFile(marks))],
     stimulus: Option.none(),
   },
   {
@@ -373,11 +389,11 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     name: "a configuration mapping the module to another module's file",
     pcis: [
       {
-        ...heldPci(counter),
+        ...heldPci(counter, atItsFile(counter)),
         configuration: Option.some("modules/cfg.js"),
         listed: [
           { fallback: Option.some(counter.file), id: counter.id, primary: Option.none() },
-          atPrimary(marks),
+          atItsFile(marks),
         ],
         routed: Option.some({
           file: counter.file,
@@ -399,9 +415,9 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     name: "a configuration stating a wait longer than a timer holds",
     pcis: [
       {
-        ...heldPci(counter),
+        ...heldPci(counter, atItsFile(counter)),
         configuration: Option.some("modules/cfg.js"),
-        listed: [{ ...atPrimary(counter), fallback: Option.some(counter.file) }],
+        listed: [{ ...atItsFile(counter), fallback: Option.some(counter.file) }],
         routed: Option.some({
           file: counter.file,
           id: counter.id,
@@ -418,7 +434,7 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     expected: accepted,
     files: [fileOf(counter)],
     name: "a stimulus whose PCI is located only outside the package",
-    pcis: [heldPci(counter)],
+    pcis: [heldPci(counter, atItsFile(counter))],
     stimulus: Option.some(
       refusedPci(blocks, Option.some(blocks.id), [
         { fallback: Option.none(), id: blocks.id, primary: Option.some(remote(blocks.id)) },
@@ -433,7 +449,7 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     expected: refused("Module held"),
     files: [fileOf(counter)],
     name: "a configuration it writes outside the package",
-    pcis: [{ ...heldPci(counter), configuration: Option.some(remote("cfg")) }],
+    pcis: [{ ...heldPci(counter, atItsFile(counter)), configuration: Option.some(remote("cfg")) }],
     stimulus: Option.none(),
   },
   {
@@ -444,21 +460,33 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     expected: refused("Module held"),
     files: [fileOf(counter), ["modules/cfg.json", JSON.stringify({ waitSeconds: 30 })]],
     name: "a configuration it writes of an extension the media policy withholds",
-    pcis: [{ ...heldPci(counter), configuration: Option.some("modules/cfg.json") }],
+    pcis: [
+      { ...heldPci(counter, atItsFile(counter)), configuration: Option.some("modules/cfg.json") },
+    ],
     stimulus: Option.none(),
   },
   {
     expected: accepted,
     files: [fileOf(counter), ["modules/fallback_cfg.js", JSON.stringify({ waitSeconds: 1 })]],
     name: "a secondary configuration it writes that the delivery serves, which times nothing and is read for its validity",
-    pcis: [{ ...heldPci(counter), secondary: Option.some("modules/fallback_cfg.js") }],
+    pcis: [
+      {
+        ...heldPci(counter, atItsFile(counter)),
+        secondary: Option.some("modules/fallback_cfg.js"),
+      },
+    ],
     stimulus: Option.none(),
   },
   {
     expected: refused("Module held"),
     files: [fileOf(counter), ["modules/fallback_cfg.json", JSON.stringify({ waitSeconds: 1 })]],
     name: "a secondary configuration it writes of an extension the media policy withholds",
-    pcis: [{ ...heldPci(counter), secondary: Option.some("modules/fallback_cfg.json") }],
+    pcis: [
+      {
+        ...heldPci(counter, atItsFile(counter)),
+        secondary: Option.some("modules/fallback_cfg.json"),
+      },
+    ],
     stimulus: Option.none(),
   },
   {
@@ -469,7 +497,7 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     expected: refused("Module held"),
     files: [fileOf(counter)],
     name: "an empty configuration",
-    pcis: [{ ...heldPci(counter), configuration: Option.some("") }],
+    pcis: [{ ...heldPci(counter, atItsFile(counter)), configuration: Option.some("") }],
     stimulus: Option.none(),
   },
   {
@@ -479,7 +507,9 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     expected: refused("File exists", "Module held"),
     files: [fileOf(counter)],
     name: "a configuration it writes that the package lacks",
-    pcis: [{ ...heldPci(counter), configuration: Option.some("modules/cfg.js") }],
+    pcis: [
+      { ...heldPci(counter, atItsFile(counter)), configuration: Option.some("modules/cfg.js") },
+    ],
     stimulus: Option.none(),
   },
   {
@@ -490,14 +520,14 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     expected: refused("Module held"),
     files: [fileOf(counter)],
     name: "no module attribute",
-    pcis: [refusedPci(counter, Option.none(), [atPrimary(counter)])],
+    pcis: [refusedPci(counter, Option.none(), [atItsFile(counter)])],
     stimulus: Option.none(),
   },
   {
     expected: refused("Module held"),
     files: [fileOf(marks)],
     name: "its module named by no listed module",
-    pcis: [refusedPci(counter, Option.some(counter.id), [atPrimary(marks)])],
+    pcis: [refusedPci(counter, Option.some(counter.id), [atItsFile(marks)])],
     stimulus: Option.none(),
   },
   {
@@ -530,7 +560,7 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     name: "a listed library module located by a configuration file alone",
     pcis: [
       refusedPci(counter, Option.some(counter.id), [
-        atPrimary(counter),
+        atItsFile(counter),
         { fallback: Option.none(), id: blocks.id, primary: Option.none() },
       ]),
     ],
@@ -542,7 +572,7 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     name: "a listed library module located only outside the package",
     pcis: [
       refusedPci(counter, Option.some(counter.id), [
-        atPrimary(counter),
+        atItsFile(counter),
         { fallback: Option.none(), id: blocks.id, primary: Option.some(remote(blocks.id)) },
       ]),
     ],
@@ -555,7 +585,10 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     expected: refused("Module held"),
     files: [fileOf(counter), fileOf(marks)],
     name: "a PCI whose module only another PCI of the item lists",
-    pcis: [heldPci(counter), refusedPci(marks, Option.some(counter.id), [atPrimary(marks)])],
+    pcis: [
+      heldPci(counter, atItsFile(counter)),
+      refusedPci(marks, Option.some(counter.id), [atItsFile(marks)]),
+    ],
     stimulus: Option.none(),
   },
   {
@@ -566,7 +599,7 @@ const cases: Arr.NonEmptyReadonlyArray<Case> = [
     expected: refused("File exists", "Module held"),
     files: [],
     name: "its module's file not in the package",
-    pcis: [refusedPci(counter, Option.some(counter.id), [atPrimary(counter)])],
+    pcis: [refusedPci(counter, Option.some(counter.id), [atItsFile(counter)])],
     stimulus: Option.none(),
   },
 ];

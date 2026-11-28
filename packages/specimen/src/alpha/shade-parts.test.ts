@@ -181,7 +181,7 @@ const partsOf = (figure: Figure): number =>
 
 /**
  * One scripted response: its name, the parts tapped in order by their place, and the count left
- * shaded, absent for none.
+ * shaded.
  */
 interface Scripted {
   readonly name: string;
@@ -189,7 +189,7 @@ interface Scripted {
    * Whether the response is right: the correct count, in any parts.
    */
   readonly right: boolean;
-  readonly shaded?: number;
+  readonly shaded: number;
   readonly taps: readonly number[];
 }
 
@@ -205,7 +205,7 @@ const scriptsOf = (golden: Golden): readonly Scripted[] => {
   const over = all.slice(0, Math.min(golden.correct + 1, parts));
 
   return [
-    { name: "nothing tapped", right: false, taps: [] },
+    { name: "nothing tapped", right: false, shaded: 0, taps: [] },
     {
       name: "the correct count, the first parts",
       right: true,
@@ -239,18 +239,18 @@ const scriptsOf = (golden: Golden): readonly Scripted[] => {
           },
         ]
       : []),
-    { name: "every part shaded then cleared", right: false, taps: [...all, ...all] },
+    { name: "every part shaded then cleared", right: false, shaded: 0, taps: [...all, ...all] },
   ];
 };
 
 /**
  * The Appendix C JSON of a count left shaded, NULL for none (SP3).
  *
- * @param shaded The count, absent for none.
+ * @param shaded The count.
  * @returns The JSON.
  */
-const responseOf = (shaded?: number) =>
-  shaded === undefined ? { base: null } : { base: { integer: shaded } };
+const responseOf = (shaded: number) =>
+  shaded === 0 ? { base: null } : { base: { integer: shaded } };
 
 /**
  * Give the parts a tap sequence leaves shaded: each tap shades a part or clears it.
@@ -645,7 +645,7 @@ layer(ShadeLayer)("the shade-parts PCI", (it) => {
 
             const held = new Set(
               [[], ...scripted.taps.map((_tap, index) => scripted.taps.slice(0, index + 1))].map(
-                (taps) => JSON.stringify(responseOf(shadedBy(taps).size || undefined)),
+                (taps) => JSON.stringify(responseOf(shadedBy(taps).size)),
               ),
             );
 
@@ -920,12 +920,12 @@ layer(ShadeLayer)("the shade-parts PCI", (it) => {
           for (const change of changes) {
             assert.deepStrictEqual(
               change,
-              responseOf(),
+              responseOf(0),
               `in ${name}, a swipe changes no response: the frame relays the PCI's response after any input it sees, when it differs from the last it relayed, the first time included, so a swipe may relay the empty response, never another`,
             );
           }
 
-          assert.deepStrictEqual(response, responseOf(), `in ${name}, nothing is shaded`);
+          assert.deepStrictEqual(response, responseOf(0), `in ${name}, nothing is shaded`);
         }
       }),
   );

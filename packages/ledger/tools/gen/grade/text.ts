@@ -25,7 +25,7 @@ export const must: (holds: boolean, what: string) => asserts holds = (holds, wha
  * @param from Where the search starts.
  * @returns The index.
  */
-export const indexOf = (text: string, part: string, from = 0): number => {
+export const indexOf = (text: string, part: string, from: number): number => {
   const at = text.indexOf(part, from);
   must(at !== -1, `no ${JSON.stringify(part.slice(0, 80))} after ${String(from)}`);
 
@@ -269,7 +269,7 @@ export const arrows = (text: string): string[] => {
  * @returns The reader's text.
  */
 export const readerOf = (block: string, head: string): string => {
-  const at = indexOf(block, head);
+  const at = indexOf(block, head, 0);
   const stops = ["\n  /**\n", "\n  const ", "\n  return "]
     .map((member) => block.indexOf(member, at + 1))
     .filter((stop) => stop >= 0);
