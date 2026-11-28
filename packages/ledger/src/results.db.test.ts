@@ -1611,6 +1611,62 @@ const drawSituationsOf = (
 ];
 
 /**
+ * Every file of the one package beside its folders, by path, with its text: its manifest, the
+ * essay, the wave's and the templated item, the operators item, the patterns items and their
+ * template, the draw item adaptive and not, the text entries and the controls test's members, the
+ * human-scored essay, and every test.
+ */
+const packageFiles: readonly (readonly [string, string])[] = [
+  ["imsmanifest.xml", manifest],
+  [ESSAY, essayXml],
+  [WAVE, waveXml],
+  [TAKE, takeXml],
+  [OPERATORS, operatorsXml],
+  [PATTERNS, patternsXml],
+  [PATTERNS_LOCATED, patternsLocatedXml],
+  [PATTERNS_TEMPLATE, patternsTemplateXml],
+  [drawPathOf(true), drawXmlOf(true)],
+  [drawPathOf(false), drawXmlOf(false)],
+  [SHORT, textEntryXml(MEMBER)],
+  [OTHER, textEntryXml(SAVED)],
+  ...controlsMembers
+    .filter((member) => member.path !== OTHER)
+    .map(({ path, ref }) => [path, minimumXml(ref)] as const),
+  [HUMAN, humanXml],
+  ...tests,
+  ...controlTests,
+  [SHOWING_TEST, showingTestXml],
+  [SHOWN_TEST, shownTestXml],
+  [LINEAR_TEST, linearTestXmlOf("linear", "individual")],
+  [LINEAR_TOGETHER_TEST, linearTestXmlOf("linear-together", "simultaneous")],
+  [SHUFFLED_TEST, shuffledTestXml],
+  [SHUFFLED_INDIVIDUAL_TEST, shuffledIndividualTestXml],
+  [SHUFFLED_MIXED_TEST, mixedTestXmlOf("shuffled-mixed", "linear")],
+  [SHUFFLED_FREE_TEST, mixedTestXmlOf("shuffled-free", "nonlinear")],
+  [SHUFFLED_LOOSE_TEST, shuffledLooseTestXml],
+  [SHUFFLED_NESTED_TEST, shuffledNestedTestXml],
+  [SHUFFLED_FIXED_TEST, shuffledFixedTestXml],
+  [SHUFFLED_EXTENDED_TEST, shuffledExtendedTestXml],
+  [SHUFFLED_MARKUP_TEST, shuffledMarkupTestXml],
+];
+
+/**
+ * Write a package's files into its folder, whose subfolders exist.
+ *
+ * @param dir - The package's folder.
+ * @param files - Its files, by path, with their texts.
+ */
+const writeFiles = Effect.fn("results.package.write")(function* writeFiles(
+  dir: string,
+  files: readonly (readonly [string, string])[],
+) {
+  const fs = yield* FileSystem.FileSystem;
+  for (const [file, text] of files) {
+    yield* fs.writeFileString(`${dir}/${file}`, text);
+  }
+});
+
+/**
  * The one package, the essay, the templated item, the operators item, the draw item adaptive and
  * not, the tests of the text entries, the tests of item-session controls with their items, and the
  * test of shown members with its human-scored essay, published through the suite's login.
@@ -1619,44 +1675,8 @@ const published = Effect.gen(function* publish() {
   const { suite } = yield* SuiteLogin;
   const fs = yield* FileSystem.FileSystem;
   const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${PACKAGE}-` });
-  yield* fs.makeDirectory(`${dir}/items`, { recursive: true });
-  yield* fs.writeFileString(`${dir}/imsmanifest.xml`, manifest);
-  yield* fs.writeFileString(`${dir}/${ESSAY}`, essayXml);
-  yield* fs.writeFileString(`${dir}/${WAVE}`, waveXml);
-  yield* fs.writeFileString(`${dir}/${TAKE}`, takeXml);
-  yield* fs.writeFileString(`${dir}/${OPERATORS}`, operatorsXml);
   yield* fs.makeDirectory(`${dir}/items/rptemplates`, { recursive: true });
-  yield* fs.writeFileString(`${dir}/${PATTERNS}`, patternsXml);
-  yield* fs.writeFileString(`${dir}/${PATTERNS_LOCATED}`, patternsLocatedXml);
-  yield* fs.writeFileString(`${dir}/${PATTERNS_TEMPLATE}`, patternsTemplateXml);
-  for (const adaptive of [true, false]) {
-    yield* fs.writeFileString(`${dir}/${drawPathOf(adaptive)}`, drawXmlOf(adaptive));
-  }
-  yield* fs.writeFileString(`${dir}/${SHORT}`, textEntryXml(MEMBER));
-  yield* fs.writeFileString(`${dir}/${OTHER}`, textEntryXml(SAVED));
-  for (const { path, ref } of controlsMembers.filter((member) => member.path !== OTHER)) {
-    yield* fs.writeFileString(`${dir}/${path}`, minimumXml(ref));
-  }
-  yield* fs.writeFileString(`${dir}/${HUMAN}`, humanXml);
-  for (const [path, xml] of [
-    ...tests,
-    ...controlTests,
-    [SHOWING_TEST, showingTestXml],
-    [SHOWN_TEST, shownTestXml],
-    [LINEAR_TEST, linearTestXmlOf("linear", "individual")],
-    [LINEAR_TOGETHER_TEST, linearTestXmlOf("linear-together", "simultaneous")],
-    [SHUFFLED_TEST, shuffledTestXml],
-    [SHUFFLED_INDIVIDUAL_TEST, shuffledIndividualTestXml],
-    [SHUFFLED_MIXED_TEST, mixedTestXmlOf("shuffled-mixed", "linear")],
-    [SHUFFLED_FREE_TEST, mixedTestXmlOf("shuffled-free", "nonlinear")],
-    [SHUFFLED_LOOSE_TEST, shuffledLooseTestXml],
-    [SHUFFLED_NESTED_TEST, shuffledNestedTestXml],
-    [SHUFFLED_FIXED_TEST, shuffledFixedTestXml],
-    [SHUFFLED_EXTENDED_TEST, shuffledExtendedTestXml],
-    [SHUFFLED_MARKUP_TEST, shuffledMarkupTestXml],
-  ]) {
-    yield* fs.writeFileString(`${dir}/${path}`, xml);
-  }
+  yield* writeFiles(dir, packageFiles);
 
   const read = yield* readPackage(dir, PACKAGE);
   const rows = yield* importRowsOf(read);
@@ -2492,7 +2512,7 @@ const holdDrawCase = (c: DrawCase, child: string, note: (situation: DrawSituatio
         completions.map(({ at, completionStatus }) => ({
           feedback: bags
             .filter((row) => row.at === at && row.variable === "FEEDBACK")
-            .flatMap((row) => Arr.replicate(row.value, Number(row.count))),
+            .flatMap((row) => Array.from({ length: Number(row.count) }, () => row.value)),
           hint: valuesAt(identifiers, at, "HINT"),
           hintNull: valuesAt(booleans, at, "HINT_NULL"),
           maxScore: valuesAt(floats, at, "MAXSCORE"),
@@ -6684,7 +6704,7 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
           note("a member behind the one presented is refused");
         }
 
-        for (const i of Arr.range(2, order.length - 1)) {
+        for (const i of [...order.keys()].slice(2)) {
           assert.strictEqual(
             Result.getOrThrow(yield* presentAt(i)).kind,
             "accepted",
@@ -6801,7 +6821,7 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
       `${run.first}: the first member again, refused by "Linear never back", got ${Formatter.format(back)}`,
     );
     note("a member before a shuffling section is never returned to");
-    for (const i of Arr.range(2, mixed.length - 1)) {
+    for (const i of [...mixed.keys()].slice(2)) {
       assert.strictEqual(
         Result.getOrThrow(yield* linear.present(mixedAt(i).ref)).kind,
         "accepted",
@@ -6872,7 +6892,7 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
  */
 const beaconRuns: Gen<BeaconRun> = (source) => {
   const gaps = array(gapOf, { max: 11, min: 0 })(source);
-  const places = Arr.makeBy(gaps.length + 1, (place) => place);
+  const places = Array.from({ length: gaps.length + 1 }, (_, place) => place);
   const order = boolean(source)
     ? shuffled(places, { max: places.length, min: places.length })(source)
     : places;

@@ -16,7 +16,8 @@ import { regex } from "arkregex";
 import { assert, describe, it } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
-import { array, element } from "@bjornpagen/testing/gen";
+import { array, constant, element, oneOf } from "@bjornpagen/testing/gen";
+import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Duration, Effect, Formatter, Option } from "effect";
 import { contextsOf } from "#pantry/import/context.ts";
@@ -35,6 +36,7 @@ import type {
   XdmDocument,
 } from "#pantry/model/xdm.ts";
 import { comparedPath, oracleValueOf, resolveAttribute } from "#pantry/test/resolution.ts";
+import { boxHolds } from "#pantry/test/box.ts";
 import { searchWidth, searchTimeout } from "#pantry/test/settings.ts";
 
 /**
@@ -173,105 +175,277 @@ const includeRowsOf = (include: XdmDocument<Composed>): TestRows | undefined =>
     ["s.xml", documentOf(el("qti-assessment-section", [["identifier", "S"]], []))],
   ])[0];
 
+/**
+ * The prefixes an include's href of the include box is written with: none, `./` and `a/../`, which
+ * keep it in the package, and a leading slash, a climb above the package root and a scheme with an
+ * authority, which take it out (readings `absolute-hrefs` and `href-resolution`).
+ */
+const includePrefixes = ["", "./", "a/../", "/", "../", "https://example.org/"] as const;
+
+/**
+ * The paths an include's href of the include box names: the listed section document, `s.xml`, and
+ * an entry the package does not hold.
+ */
+const includePaths = ["s.xml", "gone/s.xml"] as const;
+
+/**
+ * Draw an include's href of the include box: none, or a prefix of {@link includePrefixes} before a
+ * path of {@link includePaths}.
+ */
+const includeHrefs: Gen<Option.Option<string>> = oneOf([
+  constant(Option.none()),
+  (source) =>
+    Option.some(`${source.draw(element(includePrefixes))}${source.draw(element(includePaths))}`),
+]);
+
+/**
+ * How many hrefs {@link includeHrefs} draws: none, and each of the 6 prefixes before each of the 2
+ * paths.
+ */
+const INCLUDE_HREFS = 1 + 6 * 2;
+
+/**
+ * What the include box's oracle reads an include in an item's body to be, the item at `t.xml`
+ * beside the listed section document `s.xml`: an href that resolves outside the package, by the law
+ * oracle's own RFC 3986 resolver, is a site marked external with no target (reading
+ * `include-target`); one that resolves in the package names its target where the manifest lists the
+ * document, and none where the entry is missing, as an absent href names none.
+ *
+ * @param href - The include's href, none where it writes none.
+ * @returns Whether its site is external, and how many targets, and so placements, it has.
+ */
+const includeReading = (
+  href: Option.Option<string>,
+): { readonly external: boolean; readonly targets: number } =>
+  Option.match(href, {
+    onNone: () => ({ external: false, targets: 0 }),
+    onSome: (written) => {
+      const resolution = resolveAttribute({
+        bases: [],
+        document: "t.xml",
+        lexical: written,
+        whiteSpace: "collapse",
+      });
+
+      return {
+        external: resolution.scope === "external",
+        targets: resolution.scope === "entry" && resolution.path === "s.xml" ? 1 : 0,
+      };
+    },
+  });
+
+/**
+ * The parents an include of the placement box stands under in an item's body: the body itself and
+ * a `div`, whose content is flow content, and a `p`, whose content is phrasing content alone.
+ */
+const includeHolders = ["qti-item-body", "div", "p"] as const;
+
+/**
+ * Draw a parent of the placement box ({@link includeHolders}).
+ */
+const includeHolder: Gen<(typeof includeHolders)[number]> = (source) =>
+  source.draw(element(includeHolders));
+
+/**
+ * How many parents {@link includeHolder} draws: the item's body, a div and a p.
+ */
+const INCLUDE_HOLDERS = 3;
+
 describe("import/overlays/tests.ts, includes", () => {
-  it("writes an include whose href resolves outside the package a site marked external, with no target and no Inclusion, so nothing fetches it", () => {
-    // Oracle: reading `include-target` and the href scopes of readings `absolute-hrefs` and `href-resolution`: a scheme, a leading `/` and
-    // a path that climbs above the package root are outside the package; such an include is
-    // stored as written and never resolved, so it names no document of the package.
-    for (const href of ["https://example.org/f.xml", "/s.xml", "../s.xml"]) {
-      const rows = includeRowsOf(itemWithInclude([["href", href]]));
-      const sites = [...(rows?.Site.values() ?? [])];
+  it.effect(
+    `writes an include in an item's body a site, external exactly where its href resolves outside the package, so nothing fetches it, and with its target and Inclusion exactly where its href names a listed document, which Include target refuses otherwise: ${String(INCLUDE_HREFS)} hrefs`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(includeHrefs, INCLUDE_HREFS),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: `an include in an item's body writing no href, or one of 6 prefixes, none, ./, a/../, /, ../ and a scheme with an authority, before s.xml, the listed document, or gone/s.xml, a missing entry, ${String(INCLUDE_HREFS)}`,
+              caseHang: Duration.seconds(10),
+              concurrency: searchWidth,
+              coverage: requiredInSpace<"absent" | "external" | "listed" | "missing">([
+                "absent",
+                "external",
+                "listed",
+                "missing",
+              ]),
+              generator: includeHrefs,
+              literal: Formatter.format,
+              oracle: {
+                kind: "second-implementation",
+                name: "the law oracle's RFC 3986 resolver (#pantry/test/resolution.ts) with reading `include-target` and the href scopes of readings `absolute-hrefs` and `href-resolution`: a scheme, a leading / and a path that climbs above the package root are outside the package, and such an include is stored as written and never resolved; an in-package include names a document the manifest lists, or the package is refused under Include target, and an include with no href names none",
+              },
+              suite: "import/overlays-tests-include-hrefs",
+            },
+            (href, c) =>
+              Effect.sync(() => {
+                const expected = includeReading(href);
+                if (Option.isNone(href)) {
+                  c.note("absent");
+                } else if (expected.external) {
+                  c.note("external");
+                } else {
+                  c.note(expected.targets === 1 ? "listed" : "missing");
+                }
 
-      assert.deepStrictEqual(
-        sites.map(({ external, kind }) => [kind, external]),
-        [["xi:include", true]],
-        href,
-      );
-      assert.strictEqual(rows?.SiteTarget.size, 0, href);
-      assert.strictEqual(rows?.Inclusion.size, 0, href);
-    }
-  });
+                const rows = includeRowsOf(
+                  itemWithInclude(
+                    Option.toArray(Option.map(href, (written) => ["href", written] as const)),
+                  ),
+                );
 
-  it("marks an include whose href stays in the package not external: a listed document is its target, and a missing entry and an absent href leave it none, which Include target refuses", () => {
-    // Oracle: reading `include-target`: an in-package include names a document the manifest lists, or the
-    // package is refused under "Include target"; an include with no href names none.
-    const cases: readonly (readonly [string, Attributes, number])[] = [
-      ["listed document", [["href", "s.xml"]], 1],
-      ["missing entry", [["href", "gone/s.xml"]], 0],
-      ["absent href", [], 0],
-    ];
-
-    for (const [label, attributes, targets] of cases) {
-      const rows = includeRowsOf(itemWithInclude(attributes));
-      const sites = [...(rows?.Site.values() ?? [])];
-
-      assert.deepStrictEqual(
-        sites.map(({ external, kind }) => [kind, external]),
-        [["xi:include", false]],
-        label,
-      );
-      assert.strictEqual(rows?.SiteTarget.size, targets, label);
-      assert.strictEqual(rows?.Inclusion.size, targets, label);
-    }
-  });
-
-  it("writes no site for an include under a parent whose model gives no Include, as under qti-custom-operator", () => {
-    // Oracle: reading `include-as-information-model`: only a parent whose content model holds an explicit include particle
-    // reads an include as Include; `qti-custom-operator`'s lax content (operator-foreign-content's
-    // shape) holds the include as written, so it is no site and needs no target.
-    for (const href of ["part.xml", "https://example.org/f.xml"]) {
-      const operator = el("qti-custom-operator", [], [el("xi:include", [["href", href]], [])]);
-      const rows = includeRowsOf(
-        documentOf(
-          el(
-            "qti-assessment-item",
-            [["identifier", "I"]],
-            [
-              el(
-                "qti-response-processing",
-                [],
-                [el("qti-response-condition", [], [el("qti-response-if", [], [operator])])],
-              ),
-            ],
+                assert.deepStrictEqual(
+                  {
+                    inclusions: rows?.Inclusion.size,
+                    sites: [...(rows?.Site.values() ?? [])].map(({ external, kind }) => [
+                      kind,
+                      external,
+                    ]),
+                    targets: rows?.SiteTarget.size,
+                  },
+                  {
+                    inclusions: expected.targets,
+                    sites: [["xi:include", expected.external]],
+                    targets: expected.targets,
+                  },
+                );
+              }),
           ),
         ),
-      );
+      ),
+  );
 
-      assert.strictEqual(rows?.Site.size, 0, href);
-      assert.strictEqual(rows?.SiteTarget.size, 0, href);
-      assert.strictEqual(rows?.Inclusion.size, 0, href);
-    }
-  });
+  it.effect(
+    `writes no site for an include under a parent whose model gives no Include, as under qti-custom-operator, whatever its href: ${String(INCLUDE_HREFS)} hrefs`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(includeHrefs, INCLUDE_HREFS),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: `an include under qti-custom-operator writing no href or each of the include box's 12, ${String(INCLUDE_HREFS)}`,
+              caseHang: Duration.seconds(10),
+              concurrency: searchWidth,
+              coverage: requiredInSpace<"absent" | "written">(["absent", "written"]),
+              generator: includeHrefs,
+              literal: Formatter.format,
+              oracle: {
+                kind: "specification",
+                name: "reading `include-as-information-model`: only a parent whose content model holds an explicit include particle reads an include as Include; qti-custom-operator's lax content (operator-foreign-content's shape) holds the include as written, so it is no site and needs no target",
+              },
+              suite: "import/overlays-tests-include-lax",
+            },
+            (href, c) =>
+              Effect.sync(() => {
+                c.note(Option.isSome(href) ? "written" : "absent");
 
-  it("places a child instance for an include only where it may stand for its target's root: one under the item's body, none under a paragraph, which Include root refuses", () => {
-    // Oracle: readings `include-as-information-model` and `fragment-placement`: an include places its target only where `IncludeRoot` gives its
-    // parent that target's root; under `p` a `div` fragment may not stand, so "Include root" refuses
-    // the include, the fragment places nowhere in the item, and is judged as its own document.
-    const fragment = documentOf(
-      el("div", [], [el("qti-hottext-interaction", [["response-identifier", "RESPONSE"]], [])]),
-    );
-    const cases: readonly (readonly [string, XdmClosedElement<Composed>, number])[] = [
-      ["include in the body", el("xi:include", [["href", "f.xml"]], []), 1],
-      ["include in a paragraph", el("p", [], [el("xi:include", [["href", "f.xml"]], [])]), 0],
-    ];
+                const operator = el(
+                  "qti-custom-operator",
+                  [],
+                  [
+                    el(
+                      "xi:include",
+                      Option.toArray(Option.map(href, (written) => ["href", written] as const)),
+                      [],
+                    ),
+                  ],
+                );
+                const rows = includeRowsOf(
+                  documentOf(
+                    el(
+                      "qti-assessment-item",
+                      [["identifier", "I"]],
+                      [
+                        el(
+                          "qti-response-processing",
+                          [],
+                          [
+                            el(
+                              "qti-response-condition",
+                              [],
+                              [el("qti-response-if", [], [operator])],
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
 
-    for (const [label, holder, children] of cases) {
-      const item = documentOf(
-        el("qti-assessment-item", [["identifier", "I"]], [el("qti-item-body", [], [holder])]),
-      );
-      const documents = assemblyInputsOf([
-        ["i.xml", item],
-        ["f.xml", fragment],
-      ]);
-      const assembled = assembledRowsOf(documents);
-      const itemRoot = [...assembled.Instance.values()].find(
-        ({ rootKind }) => rootKind === "qti-assessment-item",
-      );
+                assert.deepStrictEqual(
+                  {
+                    inclusions: rows?.Inclusion.size,
+                    sites: rows?.Site.size,
+                    targets: rows?.SiteTarget.size,
+                  },
+                  { inclusions: 0, sites: 0, targets: 0 },
+                );
+              }),
+          ),
+        ),
+      ),
+  );
 
-      assert.strictEqual(documents[0]?.rows.SiteTarget.size, 1, label);
-      assert.strictEqual(itemRoot?.children.length, children, label);
-    }
-  });
+  it.effect(
+    `places a child instance for an include only where it may stand for its target's root, a div fragment: under the item's body and a div, none under a paragraph, which Include root refuses: ${String(INCLUDE_HOLDERS)} parents`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(includeHolder, INCLUDE_HOLDERS),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: `an include of a div fragment under the item's body, a div in it or a p in it, ${String(INCLUDE_HOLDERS)}`,
+              caseHang: Duration.seconds(10),
+              concurrency: searchWidth,
+              coverage: requiredInSpace<"placed" | "refused">(["placed", "refused"]),
+              generator: includeHolder,
+              literal: Formatter.format,
+              oracle: {
+                kind: "specification",
+                name: "readings `include-as-information-model` and `fragment-placement`: an include places its target only where IncludeRoot gives its parent the target's root; a div, flow content, may stand under the item's body and under a div, and never under a p, whose content is phrasing content, so there Include root refuses the include, the fragment places nowhere in the item, and is judged as its own document",
+              },
+              suite: "import/overlays-tests-include-placement",
+            },
+            (holder, c) =>
+              Effect.sync(() => {
+                const children = holder === "p" ? 0 : 1;
+                c.note(children === 1 ? "placed" : "refused");
+
+                const include = el("xi:include", [["href", "f.xml"]], []);
+                const fragment = documentOf(
+                  el(
+                    "div",
+                    [],
+                    [el("qti-hottext-interaction", [["response-identifier", "RESPONSE"]], [])],
+                  ),
+                );
+                const body =
+                  holder === "qti-item-body"
+                    ? el("qti-item-body", [], [include])
+                    : el("qti-item-body", [], [el(holder, [], [include])]);
+                const documents = assemblyInputsOf([
+                  ["i.xml", documentOf(el("qti-assessment-item", [["identifier", "I"]], [body]))],
+                  ["f.xml", fragment],
+                ]);
+                const itemRoot = [...assembledRowsOf(documents).Instance.values()].find(
+                  ({ rootKind }) => rootKind === "qti-assessment-item",
+                );
+
+                assert.deepStrictEqual(
+                  {
+                    children: itemRoot?.children.length,
+                    targets: documents[0]?.rows.SiteTarget.size,
+                  },
+                  { children, targets: 1 },
+                );
+              }),
+          ),
+        ),
+      ),
+  );
 });
 
 /**
@@ -324,7 +498,15 @@ describe("import/overlays/tests.ts, pieces", () => {
                 c.note(lexical === value ? "bare" : "padded");
               }
 
-              assert.strictEqual(`${lead}${value}${trail}`, lexical);
+              assert.deepStrictEqual(
+                [lead, value, trail],
+                [
+                  lexical.slice(0, lead.length),
+                  lexical.slice(lead.length, lead.length + value.length),
+                  lexical.slice(lead.length + value.length),
+                ],
+                "the pieces are the spans of the lexical form their lengths cut, in order",
+              );
               assert.match(lead, whitespaceOnly);
               assert.match(trail, whitespaceOnly);
               assert.isTrue(value === "" || nonSpaceEnds.test(value), JSON.stringify(value));
