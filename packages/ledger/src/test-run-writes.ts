@@ -7,7 +7,7 @@
  * apart (-0 and 0 two values, as plate's multiple holds them); an ordered's are at their places; a
  * record's at its fields. No row is NULL.
  */
-import { ChangeSet, query, v } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 import { sittingHeading } from "#ledger/sitting-queries.ts";
 import { dueOf, runOf } from "#ledger/test-run-call.ts";
@@ -53,12 +53,12 @@ export const testRunWritesOf = (delivery: DeliveryLevel) => {
     TestOutcomeRun,
     TestOutcomeSingle,
   } = delivery.relations;
-  const header = ChangeSet.empty(delivery).insert(
+  const header = g.ChangeSet.empty(delivery).insert(
     TestOutcomeRun,
-    query(delivery).rule((r) => {
+    g.query(delivery).rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
       const sittingAt = sitting.bind({ sittings });
-      const { child, stage } = v(sittingAt, "runSitting");
+      const { child, stage } = g.v(sittingAt, "runSitting");
 
       return r.match(sittingAt, { child, stage }).find({ child, stage });
     }),
@@ -67,13 +67,13 @@ export const testRunWritesOf = (delivery: DeliveryLevel) => {
    * Each multiple outcome's singles, each a copy at its own place, which its insert counts by
    * value.
    */
-  const bag = query(delivery).rule((r) => {
+  const bag = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
     const sittingAt = sitting.bind({ sittings });
     const run = runAt(r);
-    const { child, stage } = v(sittingAt, "bagSitting");
-    const { identifier } = v(run.vars, "multipleVar");
-    const { place, value } = v(run.values, "multipleValue");
+    const { child, stage } = g.v(sittingAt, "bagSitting");
+    const { identifier } = g.v(run.vars, "multipleVar");
+    const { place, value } = g.v(run.values, "multipleValue");
 
     return r
       .match(sittingAt, { child, stage })
@@ -88,16 +88,16 @@ export const testRunWritesOf = (delivery: DeliveryLevel) => {
       .match(run.values, { child, identifier, place, stage, value })
       .find({ child, identifier, place, stage, value });
   });
-  const values = ChangeSet.empty(delivery)
+  const values = g.ChangeSet.empty(delivery)
     .insert(
       TestOutcomeSingle,
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const sittings = r.relation("sittings", sittingHeading);
         const sittingAt = sitting.bind({ sittings });
         const run = runAt(r);
-        const { child, stage } = v(sittingAt, "singleSitting");
-        const { identifier } = v(run.vars, "singleVar");
-        const { place, value } = v(run.values, "singleValue");
+        const { child, stage } = g.v(sittingAt, "singleSitting");
+        const { identifier } = g.v(run.vars, "singleVar");
+        const { place, value } = g.v(run.values, "singleValue");
 
         return r
           .match(sittingAt, { child, stage })
@@ -116,10 +116,10 @@ export const testRunWritesOf = (delivery: DeliveryLevel) => {
     )
     .insert(
       TestOutcomeMultiple,
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const sittings = r.relation("sittings", sittingHeading);
         const bagAt = bag.bind({ sittings });
-        const { child, stage, identifier, place, value } = v(bagAt, "multiple");
+        const { child, stage, identifier, place, value } = g.v(bagAt, "multiple");
 
         return r
           .match(bagAt, { child, identifier, place, stage, value })
@@ -128,13 +128,13 @@ export const testRunWritesOf = (delivery: DeliveryLevel) => {
     )
     .insert(
       TestOutcomeOrdered,
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const sittings = r.relation("sittings", sittingHeading);
         const sittingAt = sitting.bind({ sittings });
         const run = runAt(r);
-        const { child, stage } = v(sittingAt, "orderedSitting");
-        const { identifier } = v(run.vars, "orderedVar");
-        const { place, value } = v(run.values, "orderedValue");
+        const { child, stage } = g.v(sittingAt, "orderedSitting");
+        const { identifier } = g.v(run.vars, "orderedVar");
+        const { place, value } = g.v(run.values, "orderedValue");
 
         return r
           .match(sittingAt, { child, stage })
@@ -152,13 +152,13 @@ export const testRunWritesOf = (delivery: DeliveryLevel) => {
     )
     .insert(
       TestOutcomeRecord,
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const sittings = r.relation("sittings", sittingHeading);
         const sittingAt = sitting.bind({ sittings });
         const run = runAt(r);
-        const { child, stage } = v(sittingAt, "recordSitting");
-        const { identifier } = v(run.vars, "recordVar");
-        const { field, value } = v(run.fields, "recordValue");
+        const { child, stage } = g.v(sittingAt, "recordSitting");
+        const { identifier } = g.v(run.vars, "recordVar");
+        const { field, value } = g.v(run.fields, "recordValue");
 
         return r
           .match(sittingAt, { child, stage })
@@ -175,5 +175,5 @@ export const testRunWritesOf = (delivery: DeliveryLevel) => {
       }),
     );
 
-  return ChangeSet.union(header, values);
+  return g.ChangeSet.union(header, values);
 };

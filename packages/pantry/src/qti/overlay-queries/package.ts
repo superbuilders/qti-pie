@@ -9,7 +9,7 @@
  * form its
  * attribute's `lexical`, read beside its split ({@link SrcsetForm}).
  */
-import { check, contained, derived, on, query, select, Text, Type, v } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { ReferenceAttribute } from "#pantry/grammar/install.ts";
 import { Attribute } from "#pantry/qti/attributes.ts";
 import { QtiBase } from "#pantry/qti/base.ts";
@@ -63,8 +63,8 @@ const manifestIdTexts = {
  * @returns The query.
  */
 const manifestValuesOf = (attributes: (typeof manifestIdTexts)[keyof typeof manifestIdTexts]) =>
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, value } = v(attributes, "attribute");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start, value } = g.v(attributes, "attribute");
 
     return r
       .match(attributes, { package: pkg, path, start, value })
@@ -113,16 +113,16 @@ const dependencyRefs = manifestValuesOf(manifestIdTexts.dependency);
  * {@link dependencyRefs} as a relation of `Qti`, every one of which "Dependency target" holds to
  * name a resource.
  */
-export const Dependency = derived("Dependency", dependencyRefs);
+export const Dependency = g.derived("Dependency", dependencyRefs);
 
 /**
  * The paths a package's files name in the package, by package and path: each file whose href
  * resolved to an entry ({@link FilePath}).
  */
-const EntryFileTarget = derived(
+const EntryFileTarget = g.derived(
   "EntryFileTarget",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, target } = v(FilePath, "file");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, target } = g.v(FilePath, "file");
 
     return r.match(FilePath, { package: pkg, target }).find({ package: pkg, target });
   }),
@@ -132,11 +132,11 @@ const EntryFileTarget = derived(
  * The entry paths each resource's files name, by the resource's place: a file's resource is its
  * node's parent.
  */
-const ResourceFilePath = derived(
+const ResourceFilePath = g.derived(
   "ResourceFilePath",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, target } = v(FilePath, "file");
-    const { parent: resource } = v(Node, "node");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start, target } = g.v(FilePath, "file");
+    const { parent: resource } = g.v(Node, "node");
 
     return r
       .match(FilePath, { package: pkg, path, start, target })
@@ -149,11 +149,11 @@ const ResourceFilePath = derived(
  * The paths outside the package each resource's files name, by the resource's place, each by its
  * SHA-256 (`FileOutside.targetDigest`), since a URL has no bound, by which "Href listed" finds one.
  */
-const ResourceFileOutside = derived(
+const ResourceFileOutside = g.derived(
   "ResourceFileOutside",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, targetDigest } = v(FileOutside, "file");
-    const { parent: resource } = v(Node, "node");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start, targetDigest } = g.v(FileOutside, "file");
+    const { parent: resource } = g.v(Node, "node");
 
     return r
       .match(FileOutside, { package: pkg, path, start, targetDigest })
@@ -165,11 +165,11 @@ const ResourceFileOutside = derived(
 /**
  * The resources that list a file naming its own document, the manifest, by the resource's place.
  */
-const ResourceFileDocument = derived(
+const ResourceFileDocument = g.derived(
   "ResourceFileDocument",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, start } = v(File, "file");
-    const { parent: resource } = v(Node, "node");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start } = g.v(File, "file");
+    const { parent: resource } = g.v(Node, "node");
 
     return r
       .match(File, { package: pkg, path, scope: "document", start })
@@ -184,12 +184,12 @@ const ResourceFileDocument = derived(
  * ({@link resourceIdentifiers}, whose identifiers "DocumentId key" holds distinct per package), and
  * its own resource, its node's parent.
  */
-const DependencyResolved = derived(
+const DependencyResolved = g.derived(
   "DependencyResolved",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, start, value } = v(dependencyRefs, "dependency");
-    const { parent: resource } = v(Node, "node");
-    const { start: target } = v(resourceIdentifiers, "target");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, start, value } = g.v(dependencyRefs, "dependency");
+    const { parent: resource } = g.v(Node, "node");
+    const { start: target } = g.v(resourceIdentifiers, "target");
 
     return r
       .match(dependencyRefs, { package: pkg, start, value })
@@ -208,11 +208,11 @@ const DependencyResolved = derived(
  * `srcset`'s domain replaces each tab, line feed and carriage return, and its candidates' pieces
  * hold them.
  */
-export const SrcsetForm = derived(
+export const SrcsetForm = g.derived(
   "SrcsetForm",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, tokenText, trail } = v(Srcset, "srcset");
-    const { kind, lexical, name } = v(Attribute, "attribute");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start, tokenText, trail } = g.v(Srcset, "srcset");
+    const { kind, lexical, name } = g.v(Attribute, "attribute");
 
     return r
       .match(Srcset, { package: pkg, path, start, tokenText, trail })
@@ -236,37 +236,37 @@ export const SrcsetForm = derived(
  */
 export const packageOverlayLawsByName = {
   "Dependency target": declared("Dependency target", [
-    contained(on(Dependency, "package", "start"), on(DependencyResolved, "package", "start")),
+    g.contained(g.on(Dependency, "package", "start"), g.on(DependencyResolved, "package", "start")),
   ]),
   "E1 derived": declared("E1 derived", [
-    check("E1_derived", SrcsetForm, (s) =>
-      s.eq(s.lexical, Text.concat(Type.base(s.tokenText), Type.base(s.trail))),
+    g.check("E1_derived", SrcsetForm, (s) =>
+      s.eq(s.lexical, g.Text.concat(g.Type.base(s.tokenText), g.Type.base(s.trail))),
     ),
   ]),
   "File listed": declared("File listed", [
-    contained(on(listedEntries, "package", "path"), on(EntryFileTarget, "package", "target")),
+    g.contained(g.on(listedEntries, "package", "path"), g.on(EntryFileTarget, "package", "target")),
   ]),
   "Href listed": declared("Href listed", [
-    contained(
-      on(ResourceHrefPath, "package", "path", "start", "target"),
-      on(ResourceFilePath, "package", "path", "resource", "target"),
+    g.contained(
+      g.on(ResourceHrefPath, "package", "path", "start", "target"),
+      g.on(ResourceFilePath, "package", "path", "resource", "target"),
     ),
-    contained(
-      on(ResourceHrefOutside, "package", "path", "start", "targetDigest"),
-      on(ResourceFileOutside, "package", "path", "resource", "targetDigest"),
+    g.contained(
+      g.on(ResourceHrefOutside, "package", "path", "start", "targetDigest"),
+      g.on(ResourceFileOutside, "package", "path", "resource", "targetDigest"),
     ),
-    contained(
-      on(
-        select(ResourceHref, (h) => h.eq(h.scope, "document")),
+    g.contained(
+      g.on(
+        g.select(ResourceHref, (h) => h.eq(h.scope, "document")),
         "package",
         "path",
         "start",
       ),
-      on(ResourceFileDocument, "package", "path", "resource"),
+      g.on(ResourceFileDocument, "package", "path", "resource"),
     ),
   ]),
   "Self dependency": declared("Self dependency", [
-    check("Self_dependency", DependencyResolved, (d) => d.ne(d.target, d.resource)),
+    g.check("Self_dependency", DependencyResolved, (d) => d.ne(d.target, d.resource)),
   ]),
 } as const;
 

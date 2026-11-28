@@ -58,21 +58,7 @@
  * @see {@link https://www.imsglobal.org/spec/qti/v3p0/conf | QTI 3.0 Conformance and Certification, §2.2, §3, §4.4}
  * @see {@link https://nodejs.org/api/path.html#pathextnamepath | Node.js, path.extname}
  */
-import {
-  closed,
-  closedId,
-  derived,
-  login,
-  query,
-  role,
-  schema,
-  str,
-  Text,
-  Type,
-  v,
-  wholeEntriesOf,
-  workload,
-} from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { Array as Arr, Record as Rec } from "effect";
 import { authorReads, authorWrites, insertWrite } from "#pantry/qti/logins.ts";
 import { CandidatePath, Media, ReferencePath, TextReferencePath } from "#pantry/qti/package.ts";
@@ -83,7 +69,7 @@ import { Qti } from "#pantry/qti/schema.ts";
  * dot, as an entry's path writes it after its last `.` (`photo.jpg` is `jpg`). An entry's extension
  * is matched against it in ASCII lower case, so one row serves `photo.jpg` and `photo.JPG`.
  */
-const MediaExtensionText = str.regex("^[a-z0-9]{1,127}$");
+const MediaExtensionText = g.str.regex("^[a-z0-9]{1,127}$");
 
 /**
  * The most bytes a media type holds, a type and a subtype a `/` apart, each a restricted name of at
@@ -108,7 +94,7 @@ export const mediaTypeBytes = 127 + 1 + 127;
  *
  * @see {@link https://www.rfc-editor.org/rfc/rfc6838#section-4.2 | RFC 6838, §4.2 Naming Requirements}
  */
-const MediaTypeName = str.regex(
+const MediaTypeName = g.str.regex(
   "^[a-z0-9][a-z0-9!#$&^_.+-]{0,126}/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}$",
 );
 
@@ -143,7 +129,7 @@ export const mediaPolicy = {
  * The `MediaExtension` roster, whose order means nothing: the extensions of {@link mediaPolicy}, the
  * key of {@link MediaType}.
  */
-const MediaExtension = closed.unordered(
+const MediaExtension = g.closed.unordered(
   "MediaExtension",
   Arr.map(Rec.keys(mediaPolicy), (extension) => extension),
 );
@@ -155,9 +141,9 @@ const MediaExtension = closed.unordered(
  * every package's served files again, and what a player is served is a function of its package's
  * own rows and the policy alone.
  */
-export const MediaType = closed.relation(
+export const MediaType = g.closed.relation(
   "MediaType",
-  { extension: closedId(MediaExtension), name: MediaExtensionText, type: MediaTypeName },
+  { extension: g.closedId(MediaExtension), name: MediaExtensionText, type: MediaTypeName },
   ["extension"],
   Arr.map(Rec.toEntries(mediaPolicy), ([extension, type]) => ({
     extension,
@@ -171,7 +157,7 @@ export const MediaType = closed.relation(
  * the level's derived relations read, a level of its own since a derived relation reads only the
  * levels below its own. It states no law.
  */
-export const QtiMediaPolicy = schema.extend(
+export const QtiMediaPolicy = g.schema.extend(
   [Qti],
   "QtiMediaPolicy",
   [MediaExtension, MediaType],
@@ -185,10 +171,11 @@ export const QtiMediaPolicy = schema.extend(
  * is a `Media` entry. A target that is a document (an item ref's item, an include's target) is no
  * media file and names none here.
  */
-const namedMedia = query(QtiMediaPolicy)
+const namedMedia = g
+  .query(QtiMediaPolicy)
   .rule((r) => {
-    const { package: pkg, path, target } = v(ReferencePath, "reference");
-    const { digest } = v(Media, "media");
+    const { package: pkg, path, target } = g.v(ReferencePath, "reference");
+    const { digest } = g.v(Media, "media");
 
     return r
       .match(ReferencePath, { package: pkg, path, target })
@@ -196,8 +183,8 @@ const namedMedia = query(QtiMediaPolicy)
       .find({ digest, package: pkg, path, target });
   })
   .rule((r) => {
-    const { package: pkg, path, target } = v(CandidatePath, "candidate");
-    const { digest } = v(Media, "media");
+    const { package: pkg, path, target } = g.v(CandidatePath, "candidate");
+    const { digest } = g.v(Media, "media");
 
     return r
       .match(CandidatePath, { package: pkg, path, target })
@@ -205,8 +192,8 @@ const namedMedia = query(QtiMediaPolicy)
       .find({ digest, package: pkg, path, target });
   })
   .rule((r) => {
-    const { package: pkg, path, target } = v(TextReferencePath, "text");
-    const { digest } = v(Media, "media");
+    const { package: pkg, path, target } = g.v(TextReferencePath, "text");
+    const { digest } = g.v(Media, "media");
 
     return r
       .match(TextReferencePath, { package: pkg, path, target })
@@ -217,7 +204,7 @@ const namedMedia = query(QtiMediaPolicy)
 /**
  * The one slash written ahead of an entry's path, so its last segment follows a slash.
  */
-const Slash = str.regex("^/$");
+const Slash = g.str.regex("^/$");
 
 /**
  * Every media entry of a package whose extension a {@link MediaType} row lists, with the media
@@ -229,13 +216,13 @@ const Slash = str.regex("^/$");
  *
  * @see {@link https://nodejs.org/api/path.html#pathextnamepath | Node.js, path.extname}
  */
-const listedMedia = query(QtiMediaPolicy).rule((r) => {
-  const { package: pkg, path } = v(Media, "media");
-  const lastSlash = r.splitLast(Text.concat(Type.literal(Slash, "/"), path), "/");
-  const { after: segment } = v(lastSlash, "segment");
+const listedMedia = g.query(QtiMediaPolicy).rule((r) => {
+  const { package: pkg, path } = g.v(Media, "media");
+  const lastSlash = r.splitLast(g.Text.concat(g.Type.literal(Slash, "/"), path), "/");
+  const { after: segment } = g.v(lastSlash, "segment");
   const lastDot = r.splitLast(segment, ".");
-  const { after: extension, before: stem } = v(lastDot, "dot");
-  const { name, type } = v(MediaType, "policy");
+  const { after: extension, before: stem } = g.v(lastDot, "dot");
+  const { name, type } = g.v(MediaType, "policy");
 
   return r
     .match(Media, { package: pkg, path })
@@ -243,7 +230,7 @@ const listedMedia = query(QtiMediaPolicy).rule((r) => {
     .match(lastDot, { after: extension, before: stem })
     .where(r.ne(stem, ""))
     .match(MediaType, { name, type })
-    .where(r.eq(name, Text.lowerAscii(extension)))
+    .where(r.eq(name, g.Text.lowerAscii(extension)))
     .find({ package: pkg, path, type });
 });
 
@@ -253,11 +240,11 @@ const listedMedia = query(QtiMediaPolicy).rule((r) => {
  * ({@link namedMedia}) of an extension the policy lists ({@link listedMedia}). A player is given
  * these files' addresses and no other.
  */
-export const ServedFile = derived(
+export const ServedFile = g.derived(
   "ServedFile",
-  query(QtiMediaPolicy).rule((r) => {
-    const { digest, package: pkg, path, target } = v(namedMedia, "named");
-    const { type } = v(listedMedia, "listed");
+  g.query(QtiMediaPolicy).rule((r) => {
+    const { digest, package: pkg, path, target } = g.v(namedMedia, "named");
+    const { type } = g.v(listedMedia, "listed");
 
     return r
       .match(namedMedia, { digest, package: pkg, path, target })
@@ -273,10 +260,10 @@ export const ServedFile = derived(
  * Conformance §3 asks of a feature an application does not support ("ignore or remove the
  * unsupported data").
  */
-export const WithheldFile = derived(
+export const WithheldFile = g.derived(
   "WithheldFile",
-  query(QtiMediaPolicy).rule((r) => {
-    const { package: pkg, path, target } = v(namedMedia, "named");
+  g.query(QtiMediaPolicy).rule((r) => {
+    const { package: pkg, path, target } = g.v(namedMedia, "named");
 
     return r
       .match(namedMedia, { package: pkg, path, target })
@@ -290,7 +277,12 @@ export const WithheldFile = derived(
  * {@link WithheldFile}, and no law. An application lists it, or a level of its own over it, in its
  * grizzle config's `schemas`, so the installation holds `Qti`, the policy and these relations.
  */
-export const QtiMedia = schema.extend([QtiMediaPolicy], "QtiMedia", [ServedFile, WithheldFile], []);
+export const QtiMedia = g.schema.extend(
+  [QtiMediaPolicy],
+  "QtiMedia",
+  [ServedFile, WithheldFile],
+  [],
+);
 
 /**
  * The author role over {@link QtiMedia}, for an application whose author login is over the media
@@ -301,7 +293,7 @@ export const QtiMedia = schema.extend([QtiMediaPolicy], "QtiMedia", [ServedFile,
  * Every relation of `Qti` is closed, so each is under `insert`, which grants SELECT and INSERT and
  * no UPDATE or DELETE: a package is published whole (`insertWrite`) and never changed or removed.
  */
-export const MediaAuthor = role(QtiMedia, "author", wholeEntriesOf(QtiMedia), authorWrites);
+export const MediaAuthor = g.role(QtiMedia, "author", g.wholeEntriesOf(QtiMedia), authorWrites);
 
 /**
  * The author application's login over {@link QtiMedia}, over {@link MediaAuthor}, with the
@@ -314,8 +306,8 @@ export const MediaAuthor = role(QtiMedia, "author", wholeEntriesOf(QtiMedia), au
  * inserting `authorWrites` beside its relations, and composes `insertWrite` with its own writes
  * (`ChangeSet.union`, `ChangeSet.sequence`) into its one ChangeSet.
  */
-export const MediaAuthorApp = login(QtiMedia, "author_app", [MediaAuthor], {
-  workload: [workload(MediaAuthor, authorReads), workload(MediaAuthor, { insertWrite })],
+export const MediaAuthorApp = g.login(QtiMedia, "author_app", [MediaAuthor], {
+  workload: [g.workload(MediaAuthor, authorReads), g.workload(MediaAuthor, { insertWrite })],
 });
 
 /**

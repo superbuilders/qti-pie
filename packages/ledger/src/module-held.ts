@@ -65,7 +65,7 @@
  *
  * @module
  */
-import { contained, derived, on, query, v } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import type { LedgerLevel } from "#ledger/delivery.ts";
 import { named } from "#ledger/laws.ts";
 
@@ -111,8 +111,8 @@ export const moduleHeldOf = (ledger: LedgerLevel) => {
    * @returns The query.
    */
   const inItemsOf = (kind: typeof pciKind | typeof moduleKind) =>
-    query(ledger).rule((r) => {
-      const { package: pkg, path, start } = v(Node, "element");
+    g.query(ledger).rule((r) => {
+      const { package: pkg, path, start } = g.v(Node, "element");
 
       return r
         .match(Node, { kind, package: pkg, path, start })
@@ -123,12 +123,12 @@ export const moduleHeldOf = (ledger: LedgerLevel) => {
   /**
    * Each PCI of an item document, by its place.
    */
-  const ItemPci = derived("ItemPci", inItemsOf(pciKind));
+  const ItemPci = g.derived("ItemPci", inItemsOf(pciKind));
 
   /**
    * Each module a PCI of an item document lists, by its place.
    */
-  const ItemModule = derived("ItemModule", inItemsOf(moduleKind));
+  const ItemModule = g.derived("ItemModule", inItemsOf(moduleKind));
 
   /**
    * Each PCI whose `module` names a module it lists, by its place: a `qti-interaction-module` of
@@ -137,13 +137,13 @@ export const moduleHeldOf = (ledger: LedgerLevel) => {
    * model §5.106.2: `module` "may be used to provide the Module Id which would be passed at runtime
    * to the PCI API to dynamically load the Javascript module").
    */
-  const PciEntryModule = derived(
+  const PciEntryModule = g.derived(
     "PciEntryModule",
-    query(ledger).rule((r) => {
-      const { package: pkg, path, start } = v(Node, "pci");
-      const { valueDigest } = v(Attribute, "module");
-      const { start: modules } = v(Node, "modules");
-      const { start: listed } = v(Node, "listed");
+    g.query(ledger).rule((r) => {
+      const { package: pkg, path, start } = g.v(Node, "pci");
+      const { valueDigest } = g.v(Attribute, "module");
+      const { start: modules } = g.v(Node, "modules");
+      const { start: listed } = g.v(Node, "listed");
 
       return r
         .match(Node, { kind: pciKind, package: pkg, path, start })
@@ -170,11 +170,12 @@ export const moduleHeldOf = (ledger: LedgerLevel) => {
    * (pantry's `ReferencePath`, reading `pci-module-locations`), whose target is one of the
    * document's `ServedFile`s.
    */
-  const LocatedModule = derived(
+  const LocatedModule = g.derived(
     "LocatedModule",
-    query(ledger)
+    g
+      .query(ledger)
       .rule((r) => {
-        const { package: pkg, path, start, target } = v(ReferencePath, "primary");
+        const { package: pkg, path, start, target } = g.v(ReferencePath, "primary");
 
         return r
           .match(ReferencePath, {
@@ -189,7 +190,7 @@ export const moduleHeldOf = (ledger: LedgerLevel) => {
           .find({ package: pkg, path, start });
       })
       .rule((r) => {
-        const { package: pkg, path, start, target } = v(ReferencePath, "fallback");
+        const { package: pkg, path, start, target } = g.v(ReferencePath, "fallback");
 
         return r
           .match(ReferencePath, {
@@ -210,10 +211,10 @@ export const moduleHeldOf = (ledger: LedgerLevel) => {
    * name: a file the delivery reads, the primary one for the wait before a module's fallback
    * (readings `pci-configuration-waits` and `pci-wait-before-fallback`).
    */
-  const ItemConfiguration = derived(
+  const ItemConfiguration = g.derived(
     "ItemConfiguration",
-    query(ledger).rule((r) => {
-      const { name, package: pkg, path, start } = v(Attribute, "configuration");
+    g.query(ledger).rule((r) => {
+      const { name, package: pkg, path, start } = g.v(Attribute, "configuration");
 
       return r
         .match(Attribute, { kind: modulesKind, name, package: pkg, path, start })
@@ -228,10 +229,10 @@ export const moduleHeldOf = (ledger: LedgerLevel) => {
    * `pci-module-locations`) whose target is one of its document's `ServedFile`s, by its modules
    * child's place and its name.
    */
-  const ServedConfiguration = derived(
+  const ServedConfiguration = g.derived(
     "ServedConfiguration",
-    query(ledger).rule((r) => {
-      const { name, package: pkg, path, start, target } = v(ReferencePath, "configuration");
+    g.query(ledger).rule((r) => {
+      const { name, package: pkg, path, start, target } = g.v(ReferencePath, "configuration");
 
       return r
         .match(ReferencePath, { kind: modulesKind, name, package: pkg, path, start, target })
@@ -250,23 +251,23 @@ export const moduleHeldOf = (ledger: LedgerLevel) => {
   const moduleHeld = [
     named(
       "Module held",
-      contained(
-        on(ItemPci, "package", "path", "start"),
-        on(PciEntryModule, "package", "path", "start"),
+      g.contained(
+        g.on(ItemPci, "package", "path", "start"),
+        g.on(PciEntryModule, "package", "path", "start"),
       ),
     ),
     named(
       "Module held",
-      contained(
-        on(ItemModule, "package", "path", "start"),
-        on(LocatedModule, "package", "path", "start"),
+      g.contained(
+        g.on(ItemModule, "package", "path", "start"),
+        g.on(LocatedModule, "package", "path", "start"),
       ),
     ),
     named(
       "Module held",
-      contained(
-        on(ItemConfiguration, "package", "path", "start", "name"),
-        on(ServedConfiguration, "package", "path", "start", "name"),
+      g.contained(
+        g.on(ItemConfiguration, "package", "path", "start", "name"),
+        g.on(ServedConfiguration, "package", "path", "start", "name"),
       ),
     ),
   ] as const;

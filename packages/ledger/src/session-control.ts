@@ -36,8 +36,7 @@
  *
  * @module
  */
-import type { Facts, NaturalDomain, Term } from "@bjornpagen/grizzle";
-import { check, contained, derived, Num, on, pg, query, Type, v } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import type { deliveryOf, LedgerLevel } from "#ledger/delivery.ts";
 import { named } from "#ledger/laws.ts";
 import { completedSessionsOf, countedAttemptsOf } from "#ledger/session-attempts.ts";
@@ -56,11 +55,12 @@ export const sessionControlsOf = (ledger: LedgerLevel) => {
   /**
    * Each item session's control: a member's from its test, an item stage's from its stage.
    */
-  const controls = query(ledger)
+  const controls = g
+    .query(ledger)
     .rule((r) => {
-      const { child, package: pkg, path, n, stage } = v(ItemSession, "memberSession");
-      const { path: test } = v(TestSession, "memberSitting");
-      const { maxAttempts, showFeedback, showSolution } = v(MemberControl, "memberControl");
+      const { child, package: pkg, path, n, stage } = g.v(ItemSession, "memberSession");
+      const { path: test } = g.v(TestSession, "memberSitting");
+      const { maxAttempts, showFeedback, showSolution } = g.v(MemberControl, "memberControl");
 
       return r
         .match(ItemSession, { child, n, package: pkg, path, stage })
@@ -76,15 +76,15 @@ export const sessionControlsOf = (ledger: LedgerLevel) => {
         .find({ child, maxAttempts, n, package: pkg, path, showFeedback, showSolution });
     })
     .rule((r) => {
-      const { child, package: pkg, path, n, stage } = v(ItemSession, "stageSession");
-      const { maxAttempts, showFeedback, showSolution } = v(StageControl, "stageControl");
+      const { child, package: pkg, path, n, stage } = g.v(ItemSession, "stageSession");
+      const { maxAttempts, showFeedback, showSolution } = g.v(StageControl, "stageControl");
 
       return r
         .match(ItemSession, { child, n, package: pkg, path, stage })
         .match(StageControl, { child, maxAttempts, showFeedback, showSolution, stage })
         .find({
           child,
-          maxAttempts: Type.base(maxAttempts),
+          maxAttempts: g.Type.base(maxAttempts),
           n,
           package: pkg,
           path,
@@ -93,7 +93,7 @@ export const sessionControlsOf = (ledger: LedgerLevel) => {
         });
     });
 
-  const ItemSessionControl = derived("ItemSessionControl", controls);
+  const ItemSessionControl = g.derived("ItemSessionControl", controls);
 
   const counted = countedAttemptsOf(ledger);
   const completed = completedSessionsOf(ledger);
@@ -101,19 +101,20 @@ export const sessionControlsOf = (ledger: LedgerLevel) => {
   /**
    * Each item session's counted attempts, `numAttempts` after its last, where it has one.
    */
-  const counts = query(ledger).rule((r) => {
-    const { child, package: pkg, path, n, at } = v(counted, "countedAttempt");
+  const counts = g.query(ledger).rule((r) => {
+    const { child, package: pkg, path, n, at } = g.v(counted, "countedAttempt");
 
     return r
       .match(counted, { at, child, n, package: pkg, path })
       .find({ child, counted: r.count(), n, package: pkg, path });
   });
 
-  const ItemSessionOpen = derived(
+  const ItemSessionOpen = g.derived(
     "ItemSessionOpen",
-    query(ledger)
+    g
+      .query(ledger)
       .rule((r) => {
-        const { child, package: pkg, path, n, stage } = v(ItemSession, "adaptiveSession");
+        const { child, package: pkg, path, n, stage } = g.v(ItemSession, "adaptiveSession");
 
         return r
           .match(ItemSession, { child, n, package: pkg, path, stage })
@@ -125,8 +126,8 @@ export const sessionControlsOf = (ledger: LedgerLevel) => {
           .find({ child, n, package: pkg, path });
       })
       .rule((r) => {
-        const { child, package: pkg, path, n, stage } = v(ItemSession, "unlimitedSession");
-        const { maxAttempts } = v(controls, "noLimit");
+        const { child, package: pkg, path, n, stage } = g.v(ItemSession, "unlimitedSession");
+        const { maxAttempts } = g.v(controls, "noLimit");
 
         return r
           .match(ItemSession, { child, n, package: pkg, path, stage })
@@ -139,7 +140,7 @@ export const sessionControlsOf = (ledger: LedgerLevel) => {
           .find({ child, n, package: pkg, path });
       })
       .rule((r) => {
-        const { child, package: pkg, path, n, stage } = v(ItemSession, "untriedSession");
+        const { child, package: pkg, path, n, stage } = g.v(ItemSession, "untriedSession");
 
         return r
           .match(ItemSession, { child, n, package: pkg, path, stage })
@@ -151,9 +152,9 @@ export const sessionControlsOf = (ledger: LedgerLevel) => {
           .find({ child, n, package: pkg, path });
       })
       .rule((r) => {
-        const { child, package: pkg, path, n, stage } = v(ItemSession, "triedSession");
-        const { counted: made } = v(counts, "tried");
-        const { maxAttempts } = v(controls, "limit");
+        const { child, package: pkg, path, n, stage } = g.v(ItemSession, "triedSession");
+        const { counted: made } = g.v(counts, "tried");
+        const { maxAttempts } = g.v(controls, "limit");
 
         return r
           .match(ItemSession, { child, n, package: pkg, path, stage })
@@ -162,16 +163,16 @@ export const sessionControlsOf = (ledger: LedgerLevel) => {
           .where(
             r.not(ItemMode, { adaptive: true, package: pkg, path }),
             r.not(TestEnd, { child, stage }),
-            r.lt(Type.base(made), maxAttempts),
+            r.lt(g.Type.base(made), maxAttempts),
           )
           .find({ child, n, package: pkg, path });
       }),
   );
 
-  const ItemStageSession = derived(
+  const ItemStageSession = g.derived(
     "ItemStageSession",
-    query(ledger).rule((r) => {
-      const { child, stage } = v(ItemSession, "stageSession");
+    g.query(ledger).rule((r) => {
+      const { child, stage } = g.v(ItemSession, "stageSession");
 
       return r
         .match(ItemSession, { child, stage })
@@ -180,15 +181,15 @@ export const sessionControlsOf = (ledger: LedgerLevel) => {
     }),
   );
 
-  const SittingStageControl = derived(
+  const SittingStageControl = g.derived(
     "SittingStageControl",
-    query(ledger).rule((r) => {
-      const { child, stage } = v(TestSession, "controlledSitting");
+    g.query(ledger).rule((r) => {
+      const { child, stage } = g.v(TestSession, "controlledSitting");
 
       return r
         .match(TestSession, { child, stage })
         .match(StageControl, { child, stage })
-        .find({ child, held: Type.literal(pg.boolean, false), stage });
+        .find({ child, held: g.Type.literal(g.bool, false), stage });
     }),
   );
 
@@ -202,11 +203,11 @@ export const sessionControlsOf = (ledger: LedgerLevel) => {
   const laws = [
     named(
       "Item stage control",
-      contained(on(ItemStageSession, "child", "stage"), on(StageControl, "child", "stage")),
+      g.contained(g.on(ItemStageSession, "child", "stage"), g.on(StageControl, "child", "stage")),
     ),
     named(
       "Sitting control from its test",
-      check("Sitting_control_from_its_test", SittingStageControl, (c) => c.eq(c.held, true)),
+      g.check("Sitting_control_from_its_test", SittingStageControl, (c) => c.eq(c.held, true)),
     ),
   ] as const;
 
@@ -221,12 +222,12 @@ type DeliveryLevel = ReturnType<typeof deliveryOf>;
 /**
  * A text field as a parent row carries it to the reads attached to it.
  */
-type TextTerm = Term<string, unknown, unknown, "text", unknown, Facts, unknown>;
+type TextTerm = g.Term<string, unknown, unknown, "text", unknown, g.Facts, unknown>;
 
 /**
  * An item session's place as a parent row carries it.
  */
-type NaturalTerm = Term<NaturalDomain, unknown, unknown, "bigint", unknown, Facts, unknown>;
+type NaturalTerm = g.Term<g.NaturalDomain, unknown, unknown, "int8", unknown, g.Facts, unknown>;
 
 /**
  * An item session's key as a parent row carries it: its child, its item and its place.
@@ -270,8 +271,8 @@ export const sessionControlOf = (delivery: DeliveryLevel) => {
   /**
    * Each item session's counted attempts, where it has one.
    */
-  const counts = query(delivery).rule((r) => {
-    const { child, package: pkg, path, n, at } = v(CountedAttempt, "countedAttempt");
+  const counts = g.query(delivery).rule((r) => {
+    const { child, package: pkg, path, n, at } = g.v(CountedAttempt, "countedAttempt");
 
     return r
       .match(CountedAttempt, { at, child, n, package: pkg, path })
@@ -282,8 +283,8 @@ export const sessionControlOf = (delivery: DeliveryLevel) => {
    * The session's counted attempts, where it has one.
    */
   const countedOf = (session: SessionKey) =>
-    query(delivery).rule((r) => {
-      const { attempts } = v(counts, "sessionCount");
+    g.query(delivery).rule((r) => {
+      const { attempts } = g.v(counts, "sessionCount");
 
       return r.match(counts, { ...keyOf(session), attempts }).find({ attempts });
     });
@@ -293,9 +294,10 @@ export const sessionControlOf = (delivery: DeliveryLevel) => {
    * before its first: none for an adaptive item or under 0.
    */
   const leftOf = (session: SessionKey) =>
-    query(delivery)
+    g
+      .query(delivery)
       .rule((r) => {
-        const { maxAttempts } = v(ItemSessionControl, "untriedLimit");
+        const { maxAttempts } = g.v(ItemSessionControl, "untriedLimit");
 
         return r
           .match(ItemSessionControl, { ...keyOf(session), maxAttempts })
@@ -304,11 +306,11 @@ export const sessionControlOf = (delivery: DeliveryLevel) => {
             r.not(ItemMode, { adaptive: true, package: session.package, path: session.path }),
             r.not(CountedAttempt, keyOf(session)),
           )
-          .find({ left: Num.sub(maxAttempts, 0n) });
+          .find({ left: g.Num.sub(maxAttempts, 0n) });
       })
       .rule((r) => {
-        const { maxAttempts } = v(ItemSessionControl, "triedLimit");
-        const { attempts } = v(counts, "triedCount");
+        const { maxAttempts } = g.v(ItemSessionControl, "triedLimit");
+        const { attempts } = g.v(counts, "triedCount");
 
         return r
           .match(ItemSessionControl, { ...keyOf(session), maxAttempts })
@@ -317,13 +319,14 @@ export const sessionControlOf = (delivery: DeliveryLevel) => {
             r.gt(maxAttempts, 0n),
             r.not(ItemMode, { adaptive: true, package: session.package, path: session.path }),
           )
-          .find({ left: Num.sub(maxAttempts, Type.base(attempts)) });
+          .find({ left: g.Num.sub(maxAttempts, g.Type.base(attempts)) });
       });
 
   return (session: SessionKey) =>
-    query(delivery)
+    g
+      .query(delivery)
       .rule((r) => {
-        const { maxAttempts, showFeedback, showSolution } = v(ItemSessionControl, "control");
+        const { maxAttempts, showFeedback, showSolution } = g.v(ItemSessionControl, "control");
 
         return r
           .match(ItemSessionControl, {
@@ -336,7 +339,8 @@ export const sessionControlOf = (delivery: DeliveryLevel) => {
       })
       .attach(
         "open",
-        (control) => query(delivery).rule((r) => r.match(ItemSessionOpen, keyOf(control)).find({})),
+        (control) =>
+          g.query(delivery).rule((r) => r.match(ItemSessionOpen, keyOf(control)).find({})),
         "option",
       )
       .attach("counted", (control) => countedOf(control), "array")

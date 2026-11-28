@@ -18,8 +18,8 @@
  * once by `grizzle generate` into the login's served file, applied to the package's facts.
  */
 import { regex } from "arkregex";
-import type { Law } from "@bjornpagen/grizzle";
-import type { CallError } from "@bjornpagen/grizzle/runtime";
+import type * as g from "@bjornpagen/grizzle";
+import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
@@ -70,8 +70,8 @@ import {
  * The call error of a write whose COMMIT got no answer, as grizzle's call ends with it: it may
  * have committed.
  */
-const commitUnknown: CallError = {
-  kind: "commitUnknown",
+const commitUnknown: gRuntime.CallError = {
+  _tag: "commitUnknown",
   message: "the COMMIT was sent and no answer came",
   retry: "never",
 };
@@ -221,7 +221,7 @@ const resourceBefore = (markup: string): TextEdit => ({
  */
 const containedIn =
   (from: string, to: string) =>
-  (law: Law): boolean =>
+  (law: g.Law): boolean =>
     law.kind === "contained" && law.from.relation === from && law.to.relation === to;
 
 /**
@@ -244,7 +244,7 @@ const holdsVerdict = (
     if (verdict.verdict === "accepted") {
       const { outcome } = yield* applyEdited(dir, asRead);
 
-      assert.strictEqual(outcome.kind, "accepted", `${name}: ${Formatter.format(outcome)}`);
+      assert.strictEqual(outcome._tag, "accepted", `${name}: ${Formatter.format(outcome)}`);
 
       return;
     }
@@ -252,9 +252,7 @@ const holdsVerdict = (
     const refused = yield* Effect.flip(importDir(dir, nameOf(dir)));
 
     assert.include(
-      refused instanceof ImportRefused
-        ? refused.rules
-        : ["_tag" in refused ? refused._tag : refused.kind],
+      refused instanceof ImportRefused ? refused.rules : [refused._tag],
       verdict.rule,
       name,
     );
@@ -445,7 +443,7 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
 
             assert.include(
               ["accepted", "unchanged"],
-              outcome.kind,
+              outcome._tag,
               `${name}: PostgreSQL holds every law of the schema over the package (Q5.03's "accepted through grizzle", for the whole package)`,
             );
             assert.isTrue(
@@ -516,7 +514,7 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
             const { outcome } = yield* applyEdited(dir, asRead);
 
             assert.strictEqual(
-              outcome.kind,
+              outcome._tag,
               "accepted",
               `${Formatter.format(outcome)}: QTI's XSD holds no xs:unique or xs:key over a mapping's entries, and the first entry that matches a value gives it (reading \`string-map-key-case\`), so a repeated key is a lawful entry, written twice, in another case, or as another spelling of one integer, float, pair or point`,
             );
@@ -572,7 +570,7 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
                   );
                   if (accepted) {
                     assert.strictEqual(
-                      outcome.kind,
+                      outcome._tag,
                       "accepted",
                       `${name}: ${Formatter.format(outcome)}`,
                     );

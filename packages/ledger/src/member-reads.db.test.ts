@@ -36,7 +36,7 @@
  */
 import { randomBytes } from "node:crypto";
 import path from "node:path";
-import { Db } from "@bjornpagen/grizzle/runtime";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { assert, describe, layer } from "@effect/vitest";
 import { importRowsOf } from "@qti-pie/pantry/import/program.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
@@ -58,7 +58,7 @@ import {
   resultMigrations,
   resultSettingsOf,
 } from "#ledger/test/result-database.ts";
-import { SittingKey } from "#ledger/keys.ts";
+import { toSittingKey } from "#ledger/keys.ts";
 import { lease, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 
 /**
@@ -182,13 +182,13 @@ const publish = Effect.scoped(
     writeChoicePackage(dir);
 
     const rows = yield* importRowsOf(yield* readPackage(dir, choicePackage));
-    const db = yield* Db.open(suite.roles.result_runner, {});
+    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
     const published = yield* db.workload.publish.once({
       facts: { insert: rows.insert },
       params: { package: rows.package },
     });
 
-    assert.include(["accepted", "unchanged"], published.kind, "the package is published");
+    assert.include(["accepted", "unchanged"], published._tag, "the package is published");
   }),
 );
 
@@ -201,14 +201,20 @@ const publish = Effect.scoped(
 const measuredSitting = (test: string) =>
   Effect.gen(function* measure() {
     const { suite } = yield* SuiteLogin;
-    const db = yield* Db.open(suite.roles.result_runner, {});
+    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
     const child = `member-reads-${run}-${test}`;
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
-      params: { child, package: choicePackage, path: test, seed: DECISION, stage: SittingKey(1n) },
+      params: {
+        child,
+        package: choicePackage,
+        path: test,
+        seed: DECISION,
+        stage: toSittingKey(1n),
+      },
     });
 
-    assert.strictEqual(taken.kind, "accepted", `${test}: taken`);
+    assert.strictEqual(taken._tag, "accepted", `${test}: taken`);
 
     const sessions = [...(yield* db.workload.sessionsOf.once({ facts: {}, params: { child } }))]
       .length;
@@ -225,22 +231,22 @@ const measuredSitting = (test: string) =>
 const endedSitting = (child: string) =>
   Effect.gen(function* end() {
     const { suite } = yield* SuiteLogin;
-    const db = yield* Db.open(suite.roles.result_runner, {});
-    const sitting = { child, stage: 1n };
+    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
+    const sitting = { child, stage: toSittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
       params: { ...sitting, package: choicePackage, path: stdTest, seed: DECISION },
     });
-    assert.strictEqual(taken.kind, "accepted", `${child}: taken`);
+    assert.strictEqual(taken._tag, "accepted", `${child}: taken`);
 
     const entered = yield* db.workload.startTest.once({
       facts: {},
       params: { ...sitting, item: choiceItems[0] ?? "" },
     });
-    assert.strictEqual(entered.kind, "accepted", `${child}: entered`);
+    assert.strictEqual(entered._tag, "accepted", `${child}: entered`);
 
     const ended = yield* db.workload.finishTest.once({ facts: {}, params: sitting });
-    assert.strictEqual(ended.kind, "accepted", `${child}: ended and finished`);
+    assert.strictEqual(ended._tag, "accepted", `${child}: ended and finished`);
   });
 
 describe.skipIf(Option.isNone(lease))("a sitting's reads, by key", () => {

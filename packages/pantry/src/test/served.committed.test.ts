@@ -24,8 +24,8 @@
  * @see https://github.com/bjornpagen/grizzle/blob/698880ac5644ea918b7ca5c56b0d800da2cf43e9/packages/grizzle/src/cli/check.ts#L274-L320
  */
 import path from "node:path";
-import type { AnyLogin } from "@bjornpagen/grizzle";
-import { compileServed } from "@bjornpagen/grizzle/compile";
+import type * as g from "@bjornpagen/grizzle";
+import * as gCompile from "@bjornpagen/grizzle/compile";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it, layer } from "@effect/vitest";
 import { Effect, FileSystem, Schema } from "effect";
@@ -44,7 +44,7 @@ const migrationsDirectory = path.resolve(import.meta.dirname, "..", "..", "migra
  * here, since loading it reads the cluster's CA, so this list mirrors its `logins`, and the folder
  * scan holds the committed served files to it.
  */
-const configured: readonly { readonly login: AnyLogin; readonly schema: string }[] = [
+const configured: readonly { readonly login: g.AnyLogin; readonly schema: string }[] = [
   { login: AuthorApp, schema: "qti" },
 ];
 
@@ -164,7 +164,9 @@ layer(NodeServices.layer)("the committed served files", (live) => {
           const committed = JSON.stringify(
             yield* readCommitted(path.join(migrationsDirectory, file)),
           );
-          const compiled = JSON.stringify(yield* compileServed(login, snapshot, login.workload));
+          const compiled = JSON.stringify(
+            yield* gCompile.compileServed(login, snapshot, login.workload),
+          );
           const at = partingOffset(compiled, committed);
 
           assert.isUndefined(

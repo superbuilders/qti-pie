@@ -9,8 +9,8 @@
  */
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it, layer } from "@effect/vitest";
-import { CredentialError } from "@bjornpagen/grizzle";
-import { OpenError, TokenRefused } from "@bjornpagen/grizzle/runtime";
+import * as g from "@bjornpagen/grizzle";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Cause, Effect, Exit, Option, PlatformError } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import { NotADirectory } from "#pantry/cli/args.ts";
@@ -34,10 +34,12 @@ import { captureCli, spawnCli } from "#pantry/test/cli.ts";
  * read from the prototype's name without constructing an error. A tag grizzle renames fails the
  * roster test below instead of silently mapping to `internal`.
  */
-const grizzleErrors = [CredentialError, OpenError, TokenRefused].map((error) => ({
-  name: error.name,
-  tag: error.prototype.name,
-}));
+const grizzleErrors = [g.CredentialError, gRuntime.OpenError, gRuntime.TokenRefused].map(
+  (error) => ({
+    name: error.name,
+    tag: error.prototype.name,
+  }),
+);
 
 /**
  * A `PlatformError` of the kind a failed file read raises.

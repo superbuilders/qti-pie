@@ -43,7 +43,7 @@
  * finished: its every submitted member has its attempt (no save is taken after the end), and its
  * run is stamped at or after the end.
  */
-import { ChangeSet, query, v } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { gradeAttemptOf } from "#ledger/grade.ts";
 import { SnapshotKind } from "#ledger/ledger.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
@@ -57,12 +57,12 @@ import { testRunWritesOf } from "#ledger/test-run-writes.ts";
  * source every copy reads.
  */
 const closingSavesOf = (delivery: DeliveryLevel, { closing, saves }: CloseReads) =>
-  query(delivery).rule((r) => {
+  g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
     const closingAt = closing.bind({ sittings });
     const savesAt = saves.bind({ sittings });
-    const { child, package: pkg, path, n } = v(closingAt, "closing");
-    const { at } = v(savesAt, "save");
+    const { child, package: pkg, path, n } = g.v(closingAt, "closing");
+    const { at } = g.v(savesAt, "save");
 
     return r
       .match(closingAt, { child, n, package: pkg, path })
@@ -83,13 +83,13 @@ const savedCopiesOf = (delivery: DeliveryLevel, reads: CloseReads) => {
   const closingSaves = closingSavesOf(delivery, reads);
   const { SnapshotMultiple, SnapshotOrdered, SnapshotRecord, SnapshotSingle } = delivery.relations;
 
-  return ChangeSet.empty(delivery)
+  return g.ChangeSet.empty(delivery)
     .insert(
       SnapshotSingle,
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const savedAt = closingSaves.bind({ sittings: r.relation("sittings", sittingHeading) });
-        const { at, child, package: pkg, path, n } = v(savedAt, "closingSave");
-        const { value, variable } = v(SnapshotSingle, "saved");
+        const { at, child, package: pkg, path, n } = g.v(savedAt, "closingSave");
+        const { value, variable } = g.v(SnapshotSingle, "saved");
 
         return r
           .match(savedAt, { at, child, n, package: pkg, path })
@@ -99,10 +99,10 @@ const savedCopiesOf = (delivery: DeliveryLevel, reads: CloseReads) => {
     )
     .insert(
       SnapshotMultiple,
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const savedAt = closingSaves.bind({ sittings: r.relation("sittings", sittingHeading) });
-        const { at, child, package: pkg, path, n } = v(savedAt, "closingSave");
-        const { count, value, variable } = v(SnapshotMultiple, "saved");
+        const { at, child, package: pkg, path, n } = g.v(savedAt, "closingSave");
+        const { count, value, variable } = g.v(SnapshotMultiple, "saved");
 
         return r
           .match(savedAt, { at, child, n, package: pkg, path })
@@ -112,10 +112,10 @@ const savedCopiesOf = (delivery: DeliveryLevel, reads: CloseReads) => {
     )
     .insert(
       SnapshotOrdered,
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const savedAt = closingSaves.bind({ sittings: r.relation("sittings", sittingHeading) });
-        const { at, child, package: pkg, path, n } = v(savedAt, "closingSave");
-        const { place, value, variable } = v(SnapshotOrdered, "saved");
+        const { at, child, package: pkg, path, n } = g.v(savedAt, "closingSave");
+        const { place, value, variable } = g.v(SnapshotOrdered, "saved");
 
         return r
           .match(savedAt, { at, child, n, package: pkg, path })
@@ -125,10 +125,10 @@ const savedCopiesOf = (delivery: DeliveryLevel, reads: CloseReads) => {
     )
     .insert(
       SnapshotRecord,
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const savedAt = closingSaves.bind({ sittings: r.relation("sittings", sittingHeading) });
-        const { at, child, package: pkg, path, n } = v(savedAt, "closingSave");
-        const { field, value, variable } = v(SnapshotRecord, "saved");
+        const { at, child, package: pkg, path, n } = g.v(savedAt, "closingSave");
+        const { field, value, variable } = g.v(SnapshotRecord, "saved");
 
         return r
           .match(savedAt, { at, child, n, package: pkg, path })
@@ -149,12 +149,12 @@ const closeOf = (delivery: DeliveryLevel) => {
   const { DefaultSubmission, ResponseSnapshot } = delivery.relations;
   const reads = closeReadsOf(delivery);
   const { closing } = reads;
-  const submitted = ChangeSet.empty(delivery)
+  const submitted = g.ChangeSet.empty(delivery)
     .insert(
       ResponseSnapshot,
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const closingAt = closing.bind({ sittings: r.relation("sittings", sittingHeading) });
-        const { child, package: pkg, path, n } = v(closingAt, "submitted");
+        const { child, package: pkg, path, n } = g.v(closingAt, "submitted");
 
         return r
           .match(closingAt, { child, n, package: pkg, path })
@@ -163,9 +163,9 @@ const closeOf = (delivery: DeliveryLevel) => {
     )
     .insert(
       DefaultSubmission,
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const closingAt = closing.bind({ sittings: r.relation("sittings", sittingHeading) });
-        const { child, package: pkg, path, n } = v(closingAt, "defaulted");
+        const { child, package: pkg, path, n } = g.v(closingAt, "defaulted");
 
         return r
           .match(closingAt, { child, n, package: pkg, path })
@@ -174,7 +174,7 @@ const closeOf = (delivery: DeliveryLevel) => {
       }),
     );
 
-  return ChangeSet.union(submitted, savedCopiesOf(delivery, reads));
+  return g.ChangeSet.union(submitted, savedCopiesOf(delivery, reads));
 };
 
 /**
@@ -187,11 +187,11 @@ const closeOf = (delivery: DeliveryLevel) => {
 const finalizeSittingOf = (delivery: DeliveryLevel) => {
   const { SettledSitting, SittingFinal } = delivery.relations;
 
-  return ChangeSet.empty(delivery).insert(
+  return g.ChangeSet.empty(delivery).insert(
     SittingFinal,
-    query(delivery).rule((r) => {
+    g.query(delivery).rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const { child, stage } = v(sittings, "finalSitting");
+      const { child, stage } = g.v(sittings, "finalSitting");
 
       return r
         .match(sittings, { child, stage })
@@ -213,7 +213,7 @@ const finalizeSittingOf = (delivery: DeliveryLevel) => {
  * (`#ledger/sitting-queries.ts`'s sittingOfSessionOf).
  */
 export const settleSittingOf = (delivery: DeliveryLevel) =>
-  ChangeSet.union(testRunWritesOf(delivery), finalizeSittingOf(delivery));
+  g.ChangeSet.union(testRunWritesOf(delivery), finalizeSittingOf(delivery));
 
 /**
  * The end of the call's sittings, whole, in one transaction of three strata after the
@@ -222,7 +222,7 @@ export const settleSittingOf = (delivery: DeliveryLevel) =>
  * and the settle ({@link settleSittingOf}).
  */
 export const finishTestOf = (delivery: DeliveryLevel) =>
-  ChangeSet.sequence(
-    ChangeSet.sequence(closeOf(delivery), gradeAttemptOf(delivery)),
+  g.ChangeSet.sequence(
+    g.ChangeSet.sequence(closeOf(delivery), gradeAttemptOf(delivery)),
     settleSittingOf(delivery),
   );

@@ -22,7 +22,7 @@ import { regex as arkregex } from "arkregex";
 import { globSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { assert, describe, it } from "@effect/vitest";
-import { regexMaxRepeat } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { drawn, exhaust, explore } from "@bjornpagen/testing/explore";
 import { required, requiredInSpace } from "@bjornpagen/testing/features";
 import { element, int, weighted } from "@bjornpagen/testing/gen";
@@ -528,8 +528,8 @@ const outsideSharedSyntax = (pattern: string): readonly string[] => {
         .split(",")
         .filter((count) => count !== "")
         .map(Number);
-      if (counts.some((count) => count > regexMaxRepeat)) {
-        problems.push(`a repetition count above ${regexMaxRepeat} at ${at}`);
+      if (counts.some((count) => count > g.regexMaxRepeat)) {
+        problems.push(`a repetition count above ${g.regexMaxRepeat} at ${at}`);
       }
     }
   }

@@ -82,18 +82,7 @@
  * @see {@link https://www.imsglobal.org/spec/qti/v3p0/conf | QTI 3.0 Conformance and Certification, §2.2 and §3}
  * @see {@link https://www.rfc-editor.org/rfc/rfc2426 | RFC 2426, vCard MIME Directory Profile}
  */
-import {
-  check,
-  closed,
-  closedId,
-  derived,
-  key,
-  on,
-  query,
-  schema,
-  Text,
-  v,
-} from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import type { NodeKind } from "#pantry/grammar/install.ts";
 import { QtiMedia } from "#pantry/qti/media.ts";
 import { lomVocabularySources } from "#pantry/qti/metadata.ts";
@@ -107,7 +96,7 @@ import { declared } from "#pantry/qti/law-entries.ts";
 /**
  * LOM 2.2's status vocabulary: "draft", "final", "revised", "unavailable".
  */
-export const LifeCycleStatus = closed.ordered("LifeCycleStatus", [
+export const LifeCycleStatus = g.closed.ordered("LifeCycleStatus", [
   "draft",
   "final",
   "revised",
@@ -118,7 +107,7 @@ export const LifeCycleStatus = closed.ordered("LifeCycleStatus", [
  * LOM 2.3.1's role vocabulary, a lifeCycle contribute's: a producer may credit itself as the
  * `author` and the school as the `publisher` (decision 12).
  */
-export const ContributeRole = closed.ordered("ContributeRole", [
+export const ContributeRole = g.closed.ordered("ContributeRole", [
   "author",
   "publisher",
   "unknown",
@@ -149,7 +138,7 @@ export const metaMetadataRoles = ["creator", "validator"] as const;
  * is NOT a part of LOM"). A package names an earlier revision of its lesson by `isversionof`
  * (decision 3), and may name its sources by `isbasedon` (decision 7).
  */
-export const RelationKind = closed.ordered("RelationKind", [
+export const RelationKind = g.closed.ordered("RelationKind", [
   "ispartof",
   "haspart",
   "isversionof",
@@ -169,7 +158,7 @@ export const RelationKind = closed.ordered("RelationKind", [
  * LOM 9.1's classification purposes. A package may state grades as `educational level`, subjects as
  * `discipline` and topics or families as `idea` (decisions 1, 9 and 17), zero or more of each.
  */
-export const ClassificationPurpose = closed.ordered("ClassificationPurpose", [
+export const ClassificationPurpose = g.closed.ordered("ClassificationPurpose", [
   "discipline",
   "idea",
   "prerequisite",
@@ -185,9 +174,9 @@ export const ClassificationPurpose = closed.ordered("ClassificationPurpose", [
  * Each {@link LifeCycleStatus} by its token, the handle's name as LOM writes it: a view types a
  * status by matching its folded text here.
  */
-export const LifeCycleStatusText = closed.relation(
+export const LifeCycleStatusText = g.closed.relation(
   "LifeCycleStatusText",
-  { term: closedId(LifeCycleStatus), text: matchedText },
+  { term: g.closedId(LifeCycleStatus), text: matchedText },
   ["term"],
   LifeCycleStatus.handles.map((term) => ({ term, text: term })),
 );
@@ -195,9 +184,9 @@ export const LifeCycleStatusText = closed.relation(
 /**
  * Each {@link ContributeRole} by its token, as {@link LifeCycleStatusText} is.
  */
-export const ContributeRoleText = closed.relation(
+export const ContributeRoleText = g.closed.relation(
   "ContributeRoleText",
-  { term: closedId(ContributeRole), text: matchedText },
+  { term: g.closedId(ContributeRole), text: matchedText },
   ["term"],
   ContributeRole.handles.map((term) => ({ term, text: term })),
 );
@@ -205,9 +194,9 @@ export const ContributeRoleText = closed.relation(
 /**
  * Each {@link RelationKind} by its token, as {@link LifeCycleStatusText} is.
  */
-export const RelationKindText = closed.relation(
+export const RelationKindText = g.closed.relation(
   "RelationKindText",
-  { term: closedId(RelationKind), text: matchedText },
+  { term: g.closedId(RelationKind), text: matchedText },
   ["term"],
   RelationKind.handles.map((term) => ({ term, text: term })),
 );
@@ -215,9 +204,9 @@ export const RelationKindText = closed.relation(
 /**
  * Each {@link ClassificationPurpose} by its token, as {@link LifeCycleStatusText} is.
  */
-export const ClassificationPurposeText = closed.relation(
+export const ClassificationPurposeText = g.closed.relation(
   "ClassificationPurposeText",
-  { term: closedId(ClassificationPurpose), text: matchedText },
+  { term: g.closedId(ClassificationPurpose), text: matchedText },
   ["term"],
   ClassificationPurpose.handles.map((term) => ({ term, text: term })),
 );
@@ -227,7 +216,7 @@ export const ClassificationPurposeText = closed.relation(
  * level of their own below them, since a derived relation reads only the levels below its own
  * (grizzle's README, "Derived tables").
  */
-export const QtiLomVocabulary = schema.extend(
+export const QtiLomVocabulary = g.schema.extend(
   [QtiMedia],
   "QtiLomVocabulary",
   [
@@ -267,12 +256,12 @@ const lomVocabularies = [
  * enforce any of the default enumerated vocabularies" (QTI 3.0 Metadata §3.6), so neither LOM
  * vocabulary nor a view reads the term's value. A term that writes no source is LOM's.
  */
-const otherVocabularies = query(QtiLomVocabulary).rule((r) => {
-  const { package: pkg, parent, path, stringValue } = v(RecordNode, "source");
+const otherVocabularies = g.query(QtiLomVocabulary).rule((r) => {
+  const { package: pkg, parent, path, stringValue } = g.v(RecordNode, "source");
 
   return r
     .match(RecordNode, { kind: "lom:source", package: pkg, parent, path, stringValue })
-    .where(r.and(...lomVocabularySources.map((source) => r.ne(Text.collapse(stringValue), source))))
+    .where(r.and(lomVocabularySources.map((source) => r.ne(g.Text.collapse(stringValue), source))))
     .find({ package: pkg, parent, path });
 });
 
@@ -282,10 +271,10 @@ const otherVocabularies = query(QtiLomVocabulary).rule((r) => {
  * no other vocabulary ({@link otherVocabularies}). "LOM vocabulary" holds each to its vocabulary's
  * tokens.
  */
-export const LomTerm = derived(
+export const LomTerm = g.derived(
   "LomTerm",
-  query(QtiLomVocabulary).rule((r) => {
-    const { package: pkg, parent, parentKind, path, start, stringValue } = v(RecordNode, "value");
+  g.query(QtiLomVocabulary).rule((r) => {
+    const { package: pkg, parent, parentKind, path, start, stringValue } = g.v(RecordNode, "value");
 
     return r
       .match(RecordNode, {
@@ -336,7 +325,7 @@ const linesAfter = `(?:${lineBreak}${lineText})*$`;
  * break after it admitted. Each name is matched without regard to case (RFC 2425 §5.8.2, "Names are
  * case insensitive"), each ASCII letter the class of its two cases, as every pattern here is.
  */
-const vcardFrame = Text.pattern(
+const vcardFrame = g.Text.pattern(
   `^[Bb][Ee][Gg][Ii][Nn]:[Vv][Cc][Aa][Rr][Dd]${lineBreak}(?:${lineText}${lineBreak})*[Ee][Nn][Dd]:[Vv][Cc][Aa][Rr][Dd][\\r\\n]*$`,
 );
 
@@ -344,21 +333,21 @@ const vcardFrame = Text.pattern(
  * A vCard 3.0's version line (RFC 2426 §3.6.9, "The value MUST be "3.0" if the vCard corresponds to
  * this specification").
  */
-const versionLine = Text.pattern(
+const versionLine = g.Text.pattern(
   `${linesBefore}[Vv][Ee][Rr][Ss][Ii][Oo][Nn]${parameters}3\\.0${linesAfter}`,
 );
 
 /**
  * A vCard's structured name, `N` (RFC 2426 §3.1.2), of any value: an organization's is `N:;;;;`.
  */
-const nameLine = Text.pattern(`${linesBefore}[Nn]${parameters}${lineText}${linesAfter}`);
+const nameLine = g.Text.pattern(`${linesBefore}[Nn]${parameters}${lineText}${linesAfter}`);
 
 /**
  * A vCard's formatted name, `FN` (RFC 2426 §3.1.1, "The type MUST be present in the vCard
  * object"), of any value: its `fn-value` is a `text-value`, `*(SAFE-CHAR / ":" / DQUOTE /
  * ESCAPED-CHAR)` (§4), which the empty text is.
  */
-const formattedNameLine = Text.pattern(
+const formattedNameLine = g.Text.pattern(
   `${linesBefore}[Ff][Nn]${parameters}${lineText}${linesAfter}`,
 );
 
@@ -366,11 +355,11 @@ const formattedNameLine = Text.pattern(
  * The identifiers the manifest's record lists in its general category, each its `catalog` and its
  * `entry`, with their nodes: an identifier that writes no catalog or no entry names nothing here.
  */
-const generalIdentifiers = query(QtiLomVocabulary).rule((r) => {
-  const general = v(Node, "general");
-  const identifier = v(Node, "identifier");
-  const catalog = v(Node, "catalog");
-  const entry = v(Node, "entry");
+const generalIdentifiers = g.query(QtiLomVocabulary).rule((r) => {
+  const general = g.v(Node, "general");
+  const identifier = g.v(Node, "identifier");
+  const catalog = g.v(Node, "catalog");
+  const entry = g.v(Node, "entry");
 
   return r
     .match(Node, {
@@ -417,14 +406,14 @@ const generalIdentifiers = query(QtiLomVocabulary).rule((r) => {
  * Each package's lesson identifier: the general identifier whose entry is its manifest's
  * `identifier`, its catalog and entry as written, by their nodes, which key it.
  */
-const lessonIdentifiers = query(QtiLomVocabulary).rule((r) => {
+const lessonIdentifiers = g.query(QtiLomVocabulary).rule((r) => {
   const {
     catalog,
     catalogNode,
     entry,
     entryNode,
     package: pkg,
-  } = v(generalIdentifiers, "identifier");
+  } = g.v(generalIdentifiers, "identifier");
 
   return r
     .match(generalIdentifiers, { catalog, catalogNode, entry, entryNode, package: pkg })
@@ -437,8 +426,8 @@ const lessonIdentifiers = query(QtiLomVocabulary).rule((r) => {
  * grizzle's byte guard, whose other arm, the empty text, never stands in a committed state ("Key
  * text bound" refuses a longer one at import over {@link LomKeyTextBytes}).
  */
-const lessons = query(QtiLomVocabulary).rule((r) => {
-  const { catalog, entry, package: pkg } = v(lessonIdentifiers, "identifier");
+const lessons = g.query(QtiLomVocabulary).rule((r) => {
+  const { catalog, entry, package: pkg } = g.v(lessonIdentifiers, "identifier");
 
   return r
     .match(lessonIdentifiers, { catalog, entry, package: pkg })
@@ -452,14 +441,14 @@ const lessons = query(QtiLomVocabulary).rule((r) => {
  * identifier of both parts, or whose kind is another vocabulary's ({@link otherVocabularies}),
  * names nothing here.
  */
-const relations = query(QtiLomVocabulary).rule((r) => {
-  const relation = v(Node, "relation");
-  const kind = v(Node, "kind");
-  const value = v(Node, "value");
-  const resource = v(Node, "resource");
-  const identifier = v(Node, "identifier");
-  const catalog = v(Node, "catalog");
-  const entry = v(Node, "entry");
+const relations = g.query(QtiLomVocabulary).rule((r) => {
+  const relation = g.v(Node, "relation");
+  const kind = g.v(Node, "kind");
+  const value = g.v(Node, "value");
+  const resource = g.v(Node, "resource");
+  const identifier = g.v(Node, "identifier");
+  const catalog = g.v(Node, "catalog");
+  const entry = g.v(Node, "entry");
 
   return r
     .match(Node, {
@@ -538,7 +527,7 @@ const relations = query(QtiLomVocabulary).rule((r) => {
  * The `isversionof` relations of the manifest's record, each with its target's catalog and entry,
  * by their nodes, which key it.
  */
-const versionsOf = query(QtiLomVocabulary).rule((r) => {
+const versionsOf = g.query(QtiLomVocabulary).rule((r) => {
   const {
     catalog,
     catalogNode,
@@ -546,7 +535,7 @@ const versionsOf = query(QtiLomVocabulary).rule((r) => {
     entryNode,
     package: pkg,
     relation,
-  } = v(relations, "relation");
+  } = g.v(relations, "relation");
 
   return r
     .match(relations, {
@@ -565,8 +554,8 @@ const versionsOf = query(QtiLomVocabulary).rule((r) => {
  * Each package with each package it names an earlier revision of its lesson: an `isversionof` in
  * {@link packageScheme}, its entry the earlier package's name.
  */
-const supersessions = query(QtiLomVocabulary).rule((r) => {
-  const { entry: earlier, package: pkg } = v(versionsOf, "version");
+const supersessions = g.query(QtiLomVocabulary).rule((r) => {
+  const { entry: earlier, package: pkg } = g.v(versionsOf, "version");
 
   return r
     .match(versionsOf, { catalog: packageScheme, entry: earlier, package: pkg })
@@ -576,8 +565,8 @@ const supersessions = query(QtiLomVocabulary).rule((r) => {
 /**
  * The lifeCycle category of the manifest's record, by its node.
  */
-const lifeCycles = query(QtiLomVocabulary).rule((r) => {
-  const { package: pkg, start: lifeCycle } = v(Node, "lifeCycle");
+const lifeCycles = g.query(QtiLomVocabulary).rule((r) => {
+  const { package: pkg, start: lifeCycle } = g.v(Node, "lifeCycle");
 
   return r
     .match(Node, {
@@ -596,10 +585,10 @@ const lifeCycles = query(QtiLomVocabulary).rule((r) => {
  * ({@link otherVocabularies}), by the `lom:value` it is the string value of, `textNode`, which keys
  * it.
  */
-const statuses = query(QtiLomVocabulary).rule((r) => {
-  const { lifeCycle, package: pkg } = v(lifeCycles, "lifeCycle");
-  const status = v(Node, "status");
-  const value = v(Node, "value");
+const statuses = g.query(QtiLomVocabulary).rule((r) => {
+  const { lifeCycle, package: pkg } = g.v(lifeCycles, "lifeCycle");
+  const status = g.v(Node, "status");
+  const value = g.v(Node, "value");
 
   return r
     .match(lifeCycles, { lifeCycle, package: pkg })
@@ -628,12 +617,12 @@ const statuses = query(QtiLomVocabulary).rule((r) => {
  * contribute that states no role, or a role of another vocabulary ({@link otherVocabularies}),
  * credits nothing here.
  */
-const credits = query(QtiLomVocabulary).rule((r) => {
-  const { lifeCycle, package: pkg } = v(lifeCycles, "lifeCycle");
-  const contribute = v(Node, "contribute");
-  const role = v(Node, "role");
-  const value = v(Node, "value");
-  const entity = v(Node, "entity");
+const credits = g.query(QtiLomVocabulary).rule((r) => {
+  const { lifeCycle, package: pkg } = g.v(lifeCycles, "lifeCycle");
+  const contribute = g.v(Node, "contribute");
+  const role = g.v(Node, "role");
+  const value = g.v(Node, "value");
+  const entity = g.v(Node, "entity");
 
   return r
     .match(lifeCycles, { lifeCycle, package: pkg })
@@ -683,15 +672,15 @@ const credits = query(QtiLomVocabulary).rule((r) => {
  * several strings gives a row for each. A classification whose purpose is another vocabulary's
  * ({@link otherVocabularies}) gives none.
  */
-const taxa = query(QtiLomVocabulary).rule((r) => {
-  const classification = v(Node, "classification");
-  const purpose = v(Node, "purpose");
-  const value = v(Node, "value");
-  const taxonPath = v(Node, "taxonPath");
-  const source = v(Node, "source");
-  const sourceString = v(Node, "sourceString");
-  const taxon = v(Node, "taxon");
-  const id = v(Node, "id");
+const taxa = g.query(QtiLomVocabulary).rule((r) => {
+  const classification = g.v(Node, "classification");
+  const purpose = g.v(Node, "purpose");
+  const value = g.v(Node, "value");
+  const taxonPath = g.v(Node, "taxonPath");
+  const source = g.v(Node, "source");
+  const sourceString = g.v(Node, "sourceString");
+  const taxon = g.v(Node, "taxon");
+  const id = g.v(Node, "id");
 
   return r
     .match(Node, {
@@ -779,22 +768,22 @@ const taxa = query(QtiLomVocabulary).rule((r) => {
  * identifiers "[0..*]" and QTI 3.0 Metadata §2.7.1.1 asks only that "One of the values given"
  * name the associated object, of a record that gives one.
  */
-export const Lesson = derived("Lesson", lessons);
+export const Lesson = g.derived("Lesson", lessons);
 
 /**
  * Each package with each package it names as an earlier revision (decision 3), an `isversionof` in
  * {@link packageScheme}, whatever that package's lesson, and whether or not it is stored: the
  * direct edges of a history.
  */
-export const Supersedes = derived("Supersedes", supersessions);
+export const Supersedes = g.derived("Supersedes", supersessions);
 
 /**
  * Each earlier package a package of a lesson names, by that lesson and the package that claims it
  * within the lesson, `package`.
  */
-const lessonClaims = query(QtiLomVocabulary).rule((r) => {
-  const { earlier, package: pkg } = v(supersessions, "supersession");
-  const { catalog, entry } = v(lessons, "lesson");
+const lessonClaims = g.query(QtiLomVocabulary).rule((r) => {
+  const { earlier, package: pkg } = g.v(supersessions, "supersession");
+  const { catalog, entry } = g.v(lessons, "lesson");
 
   return r
     .match(supersessions, { earlier, package: pkg })
@@ -807,10 +796,10 @@ const lessonClaims = query(QtiLomVocabulary).rule((r) => {
  * earlier revision (decision 2). A lesson whose versions fork has several, and one whose every
  * version a version names has none.
  */
-export const Head = derived(
+export const Head = g.derived(
   "Head",
-  query(QtiLomVocabulary).rule((r) => {
-    const { catalog, entry, package: pkg } = v(lessons, "lesson");
+  g.query(QtiLomVocabulary).rule((r) => {
+    const { catalog, entry, package: pkg } = g.v(lessons, "lesson");
 
     return r
       .match(lessons, { catalog, entry, package: pkg })
@@ -823,11 +812,11 @@ export const Head = derived(
  * The status each package's record states, of {@link LifeCycleStatus}: at most one, the loose
  * binding's Schematron caps holding a lifeCycle to one status and a status to one value.
  */
-export const PackageStatus = derived(
+export const PackageStatus = g.derived(
   "PackageStatus",
-  query(QtiLomVocabulary).rule((r) => {
-    const { package: pkg, text } = v(statuses, "status");
-    const { term: status } = v(LifeCycleStatusText, "term");
+  g.query(QtiLomVocabulary).rule((r) => {
+    const { package: pkg, text } = g.v(statuses, "status");
+    const { term: status } = g.v(LifeCycleStatusText, "term");
 
     return r
       .match(statuses, { package: pkg, text })
@@ -840,11 +829,11 @@ export const PackageStatus = derived(
  * Each entity each package's record credits, zero or more, its role of {@link ContributeRole} and
  * its vCard.
  */
-export const PackageCredit = derived(
+export const PackageCredit = g.derived(
   "PackageCredit",
-  query(QtiLomVocabulary).rule((r) => {
-    const { entity, package: pkg, role: text, vcard } = v(credits, "credit");
-    const { term: role } = v(ContributeRoleText, "term");
+  g.query(QtiLomVocabulary).rule((r) => {
+    const { entity, package: pkg, role: text, vcard } = g.v(credits, "credit");
+    const { term: role } = g.v(ContributeRoleText, "term");
 
     return r
       .match(credits, { entity, package: pkg, role: text, vcard })
@@ -857,11 +846,11 @@ export const PackageCredit = derived(
  * Each relation each package's record states, its kind of {@link RelationKind}, and its target's
  * catalog and entry.
  */
-export const PackageRelation = derived(
+export const PackageRelation = g.derived(
   "PackageRelation",
-  query(QtiLomVocabulary).rule((r) => {
-    const { catalog, entry, kind: text, package: pkg, relation } = v(relations, "relation");
-    const { term: kind } = v(RelationKindText, "term");
+  g.query(QtiLomVocabulary).rule((r) => {
+    const { catalog, entry, kind: text, package: pkg, relation } = g.v(relations, "relation");
+    const { term: kind } = g.v(RelationKindText, "term");
 
     return r
       .match(relations, { catalog, entry, kind: text, package: pkg, relation })
@@ -882,10 +871,10 @@ export const PackageRelation = derived(
  * string value of (`sourceNode`, `idNode`, `entryNode`), which key it, beside its classification's
  * purpose node (`purposeNode`), which keys a taxon of {@link taxa} with them.
  */
-const taxonEntries = query(QtiLomVocabulary).rule((r) => {
-  const { id, idNode, package: pkg, purposeNode, source, sourceNode, taxon } = v(taxa, "taxon");
-  const name = v(Node, "name");
-  const string = v(Node, "string");
+const taxonEntries = g.query(QtiLomVocabulary).rule((r) => {
+  const { id, idNode, package: pkg, purposeNode, source, sourceNode, taxon } = g.v(taxa, "taxon");
+  const name = g.v(Node, "name");
+  const string = g.v(Node, "string");
 
   return r
     .match(taxa, { id, idNode, package: pkg, purposeNode, source, sourceNode, taxon })
@@ -925,57 +914,58 @@ const taxonEntries = query(QtiLomVocabulary).rule((r) => {
  * `lomTextBytes`. It holds each text's length, the one fact its law reads, never the text, so no
  * key holds a text of no byte bound: two texts of one length in a package are one row.
  */
-export const LomKeyTextBytes = derived(
+export const LomKeyTextBytes = g.derived(
   "LomKeyTextBytes",
-  query(QtiLomVocabulary)
+  g
+    .query(QtiLomVocabulary)
     .rule((r) => {
-      const { catalog, package: pkg } = v(lessonIdentifiers, "identifier");
+      const { catalog, package: pkg } = g.v(lessonIdentifiers, "identifier");
 
       return r
         .match(lessonIdentifiers, { catalog, package: pkg })
-        .find({ bytes: Text.octetLength(catalog), package: pkg });
+        .find({ bytes: g.Text.octetLength(catalog), package: pkg });
     })
     .rule((r) => {
-      const { entry, package: pkg } = v(lessonIdentifiers, "identifier");
+      const { entry, package: pkg } = g.v(lessonIdentifiers, "identifier");
 
       return r
         .match(lessonIdentifiers, { entry, package: pkg })
-        .find({ bytes: Text.octetLength(entry), package: pkg });
+        .find({ bytes: g.Text.octetLength(entry), package: pkg });
     })
     .rule((r) => {
-      const { catalog, package: pkg } = v(relations, "relation");
+      const { catalog, package: pkg } = g.v(relations, "relation");
 
       return r
         .match(relations, { catalog, package: pkg })
-        .find({ bytes: Text.octetLength(catalog), package: pkg });
+        .find({ bytes: g.Text.octetLength(catalog), package: pkg });
     })
     .rule((r) => {
-      const { entry, package: pkg } = v(relations, "relation");
+      const { entry, package: pkg } = g.v(relations, "relation");
 
       return r
         .match(relations, { entry, package: pkg })
-        .find({ bytes: Text.octetLength(entry), package: pkg });
+        .find({ bytes: g.Text.octetLength(entry), package: pkg });
     })
     .rule((r) => {
-      const { id, package: pkg } = v(taxa, "taxon");
+      const { id, package: pkg } = g.v(taxa, "taxon");
 
       return r
         .match(taxa, { id, package: pkg })
-        .find({ bytes: Text.octetLength(id), package: pkg });
+        .find({ bytes: g.Text.octetLength(id), package: pkg });
     })
     .rule((r) => {
-      const { package: pkg, source } = v(taxa, "taxon");
+      const { package: pkg, source } = g.v(taxa, "taxon");
 
       return r
         .match(taxa, { package: pkg, source })
-        .find({ bytes: Text.octetLength(source), package: pkg });
+        .find({ bytes: g.Text.octetLength(source), package: pkg });
     })
     .rule((r) => {
-      const { entry, package: pkg } = v(taxonEntries, "entry");
+      const { entry, package: pkg } = g.v(taxonEntries, "entry");
 
       return r
         .match(taxonEntries, { entry, package: pkg })
-        .find({ bytes: Text.octetLength(entry), package: pkg });
+        .find({ bytes: g.Text.octetLength(entry), package: pkg });
     }),
 );
 
@@ -986,11 +976,11 @@ export const LomKeyTextBytes = derived(
  * in a committed state ("Key text bound" refuses a longer one at import over
  * {@link LomKeyTextBytes}). An item set is a selection over these, never a table.
  */
-export const PackageClassification = derived(
+export const PackageClassification = g.derived(
   "PackageClassification",
-  query(QtiLomVocabulary).rule((r) => {
-    const { id, package: pkg, purpose: text, source } = v(taxa, "taxon");
-    const { term: purpose } = v(ClassificationPurposeText, "term");
+  g.query(QtiLomVocabulary).rule((r) => {
+    const { id, package: pkg, purpose: text, source } = g.v(taxa, "taxon");
+    const { term: purpose } = g.v(ClassificationPurposeText, "term");
 
     return r
       .match(taxa, { id, package: pkg, purpose: text, source })
@@ -1008,10 +998,10 @@ export const PackageClassification = derived(
  * Each name each package's record gives a taxon, by the taxon's source and id: its entry's strings,
  * one per language a producer writes, each text a `LomText` as {@link PackageClassification}'s.
  */
-export const TaxonEntry = derived(
+export const TaxonEntry = g.derived(
   "TaxonEntry",
-  query(QtiLomVocabulary).rule((r) => {
-    const { entry, id, package: pkg, source } = v(taxonEntries, "entry");
+  g.query(QtiLomVocabulary).rule((r) => {
+    const { entry, id, package: pkg, source } = g.v(taxonEntries, "entry");
 
     return r.match(taxonEntries, { entry, id, package: pkg, source }).find({
       entry: keyedLomText(entry),
@@ -1029,16 +1019,16 @@ export const TaxonEntry = derived(
  * folded text, since one may pass `matchedText`'s bound, so each row is one of its string's text
  * nodes, by the string and the text node's place: a string written as one run of text is one row.
  */
-export const ResourceDescription = derived(
+export const ResourceDescription = g.derived(
   "ResourceDescription",
-  query(QtiLomVocabulary).rule((r) => {
-    const record = v(Node, "record");
-    const metadata = v(Node, "metadata");
-    const { value: resource } = v(resourceIdentifiers, "resource");
-    const educational = v(Node, "educational");
-    const description = v(Node, "description");
-    const string = v(Node, "string");
-    const text = v(Node, "text");
+  g.query(QtiLomVocabulary).rule((r) => {
+    const record = g.v(Node, "record");
+    const metadata = g.v(Node, "metadata");
+    const { value: resource } = g.v(resourceIdentifiers, "resource");
+    const educational = g.v(Node, "educational");
+    const description = g.v(Node, "description");
+    const string = g.v(Node, "string");
+    const text = g.v(Node, "text");
 
     return r
       .match(Node, {
@@ -1105,39 +1095,39 @@ export const ResourceDescription = derived(
  */
 export const lomLawsByName = {
   "E1 derived": declared("E1 derived", [
-    key(on(PackageClassification, "purpose", "source", "id", "package")),
-    key(on(TaxonEntry, "source", "id", "package", "entry")),
+    g.key(g.on(PackageClassification, "purpose", "source", "id", "package")),
+    g.key(g.on(TaxonEntry, "source", "id", "package", "entry")),
   ]),
   "Key text bound": declared("Key text bound", [
-    check("Key_text_bound", LomKeyTextBytes, (t) => t.le(t.bytes, lomTextBytes)),
+    g.check("Key_text_bound", LomKeyTextBytes, (t) => t.le(t.bytes, lomTextBytes)),
   ]),
   "LOM vCard": declared("LOM vCard", [
-    check("LOM_vCard", RecordNode, (n) =>
-      n.or(
+    g.check("LOM_vCard", RecordNode, (n) =>
+      n.or([
         n.ne(n.kind, "lom:entity"),
-        n.and(
-          Text.matches(n.stringValue, vcardFrame),
-          Text.matches(n.stringValue, versionLine),
-          Text.matches(n.stringValue, nameLine),
-          Text.matches(n.stringValue, formattedNameLine),
-        ),
-      ),
+        n.and([
+          g.Text.matches(n.stringValue, vcardFrame),
+          g.Text.matches(n.stringValue, versionLine),
+          g.Text.matches(n.stringValue, nameLine),
+          g.Text.matches(n.stringValue, formattedNameLine),
+        ]),
+      ]),
     ),
   ]),
   "LOM vocabulary": declared("LOM vocabulary", [
-    check("LOM_vocabulary", LomTerm, (t) =>
-      t.or(
-        t.and(t.eq(t.parentKind, "lom:status"), t.in(t.stringValue, LifeCycleStatus.handles)),
-        t.and(
+    g.check("LOM_vocabulary", LomTerm, (t) =>
+      t.or([
+        t.and([t.eq(t.parentKind, "lom:status"), t.in(t.stringValue, LifeCycleStatus.handles)]),
+        t.and([
           t.eq(t.parentKind, "lom:role"),
           t.in(t.stringValue, [...ContributeRole.handles, ...metaMetadataRoles]),
-        ),
-        t.and(t.eq(t.parentKind, "lom:kind"), t.in(t.stringValue, RelationKind.handles)),
-        t.and(
+        ]),
+        t.and([t.eq(t.parentKind, "lom:kind"), t.in(t.stringValue, RelationKind.handles)]),
+        t.and([
           t.eq(t.parentKind, "lom:purpose"),
           t.in(t.stringValue, ClassificationPurpose.handles),
-        ),
-      ),
+        ]),
+      ]),
     ),
   ]),
 } as const;
@@ -1163,7 +1153,7 @@ export const lomRelations = [
  * The LOM level: `QtiMedia` and the LOM vocabularies, with the typed LOM of each package and the
  * laws over it.
  */
-export const QtiLom = schema.extend(
+export const QtiLom = g.schema.extend(
   [QtiLomVocabulary],
   "QtiLom",
   lomRelations,

@@ -8,7 +8,7 @@
  */
 import { readFileSync } from "node:fs";
 import net from "node:net";
-import type { MigrationConnectionConfig } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import { Effect, Redacted } from "effect";
 import pg from "pg";
 
@@ -35,7 +35,7 @@ const setting = (name: string): string => {
  *
  * @returns The connection.
  */
-export const scratchMigrationConnection = (): MigrationConnectionConfig => ({
+export const scratchMigrationConnection = (): g.MigrationConnectionConfig => ({
   database: setting("PLAN_BUDGET_DATABASE"),
   driver: pg,
   password: Effect.succeed(Redacted.make(setting("PLAN_BUDGET_PASSWORD"))),

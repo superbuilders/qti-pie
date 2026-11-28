@@ -40,8 +40,7 @@
  * - The test's content per item ref: its members in document order, the sections that hold each at
  *   any depth, its categories, weights and variable mappings, and its outcomes' normal bounds.
  */
-import { Fn, Num, pg, query, Type, v } from "@bjornpagen/grizzle";
-import type { Rule } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { sittingHeading } from "#ledger/sitting-queries.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 import { memberValuesOf, testTreeOf } from "#ledger/grade.ts";
@@ -70,10 +69,11 @@ const changesOf = (delivery: DeliveryLevel) => {
   const { HumanOperatorValue, ItemSession, OperatorEvaluation, OutcomeAssertion, TestEnd } =
     delivery.relations;
 
-  return query(delivery)
+  return g
+    .query(delivery)
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const { child, stage, at } = v(TestEnd, "endChange");
+      const { child, stage, at } = g.v(TestEnd, "endChange");
 
       return r
         .match(sittings, { child, stage })
@@ -82,8 +82,8 @@ const changesOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const { child, stage, package: pkg, path, n } = v(ItemSession, "assertedSession");
-      const { at: attempted, variable, asserted } = v(OutcomeAssertion, "assertionChange");
+      const { child, stage, package: pkg, path, n } = g.v(ItemSession, "assertedSession");
+      const { at: attempted, variable, asserted } = g.v(OutcomeAssertion, "assertionChange");
 
       return r
         .match(sittings, { child, stage })
@@ -101,8 +101,8 @@ const changesOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const { child, stage, package: pkg, path, n } = v(ItemSession, "evaluatedSession");
-      const { at: attempted, operator, evaluated } = v(OperatorEvaluation, "evaluationChange");
+      const { child, stage, package: pkg, path, n } = g.v(ItemSession, "evaluatedSession");
+      const { at: attempted, operator, evaluated } = g.v(OperatorEvaluation, "evaluationChange");
 
       return r
         .match(sittings, { child, stage })
@@ -120,8 +120,8 @@ const changesOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const { child, stage, package: pkg, path, n } = v(ItemSession, "scoredSession");
-      const { at: attempted, rubric, asserted } = v(HumanOperatorValue, "humanChange");
+      const { child, stage, package: pkg, path, n } = g.v(ItemSession, "scoredSession");
+      const { at: attempted, rubric, asserted } = g.v(HumanOperatorValue, "humanChange");
 
       return r
         .match(sittings, { child, stage })
@@ -148,18 +148,18 @@ const changesOf = (delivery: DeliveryLevel) => {
 export const dueOf = (delivery: DeliveryLevel) => {
   const { TestOutcomeRun, TestSession } = delivery.relations;
   const changes = changesOf(delivery);
-  const latest = query(delivery).rule((r) => {
+  const latest = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
     const changesAt = changes.bind({ sittings });
-    const { child, stage, at } = v(changesAt, "change");
+    const { child, stage, at } = g.v(changesAt, "change");
 
     return r.match(changesAt, { at, child, stage }).find({ at: r.max(at), child, stage });
   });
-  const ranSince = query(delivery).rule((r) => {
+  const ranSince = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
     const latestAt = latest.bind({ sittings });
-    const { child, stage, at: lastChange } = v(latestAt, "changedAt");
-    const { at } = v(TestOutcomeRun, "ranAt");
+    const { child, stage, at: lastChange } = g.v(latestAt, "changedAt");
+    const { at } = g.v(TestOutcomeRun, "ranAt");
 
     return r
       .match(latestAt, { at: lastChange, child, stage })
@@ -168,12 +168,12 @@ export const dueOf = (delivery: DeliveryLevel) => {
       .find({ child, stage });
   });
 
-  return query(delivery).rule((r) => {
+  return g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
     const latestAt = latest.bind({ sittings });
     const ranSinceAt = ranSince.bind({ sittings });
-    const { child, stage } = v(latestAt, "due");
-    const { package: pkg, path } = v(TestSession, "dueSitting");
+    const { child, stage } = g.v(latestAt, "due");
+    const { package: pkg, path } = g.v(TestSession, "dueSitting");
 
     return r
       .match(latestAt, { child, stage })
@@ -211,11 +211,11 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
    * Each member of the sitting's test: its place in document order, its item ref's identifier and
    * its item.
    */
-  const members = query(delivery).rule((r) => {
+  const members = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
     const sittingAt = sitting.bind({ sittings });
-    const { package: pkg, path } = v(sittingAt, "memberSitting");
-    const { start, item, document } = v(TestMember, "member");
+    const { package: pkg, path } = g.v(sittingAt, "memberSitting");
+    const { start, item, document } = g.v(TestMember, "member");
 
     return r
       .match(sittingAt, { package: pkg, path })
@@ -226,12 +226,12 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
   /**
    * Each section that holds a member, at any depth, by its identifier.
    */
-  const refSections = query(delivery).rule((r) => {
+  const refSections = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
     const sittingAt = sitting.bind({ sittings });
-    const { package: pkg, path } = v(sittingAt, "sectionSitting");
-    const { start, item } = v(TestMember, "sectionMember");
-    const { identifier } = v(ItemRefSection, "section");
+    const { package: pkg, path } = g.v(sittingAt, "sectionSitting");
+    const { start, item } = g.v(TestMember, "sectionMember");
+    const { identifier } = g.v(ItemRefSection, "section");
 
     return r
       .match(sittingAt, { package: pkg, path })
@@ -243,12 +243,12 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
   /**
    * Each category a member's item ref is assigned to.
    */
-  const refCategories = query(delivery).rule((r) => {
+  const refCategories = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
     const sittingAt = sitting.bind({ sittings });
-    const { package: pkg, path } = v(sittingAt, "categorySitting");
-    const { start, item } = v(TestMember, "categoryMember");
-    const { category } = v(ItemRefCategory, "category");
+    const { package: pkg, path } = g.v(sittingAt, "categorySitting");
+    const { start, item } = g.v(TestMember, "categoryMember");
+    const { category } = g.v(ItemRefCategory, "category");
 
     return r
       .match(sittingAt, { package: pkg, path })
@@ -261,12 +261,12 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
    * Each weight of a member's item ref, its value a double (WeightValue reads it as XML Schema
    * reads an xs:double).
    */
-  const refWeights = query(delivery).rule((r) => {
+  const refWeights = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
     const sittingAt = sitting.bind({ sittings });
-    const { package: pkg, path } = v(sittingAt, "weightSitting");
-    const { start, item } = v(TestMember, "weightMember");
-    const { identifier, value } = v(WeightValue, "weight");
+    const { package: pkg, path } = g.v(sittingAt, "weightSitting");
+    const { start, item } = g.v(TestMember, "weightMember");
+    const { identifier, value } = g.v(WeightValue, "weight");
 
     return r
       .match(sittingAt, { package: pkg, path })
@@ -284,12 +284,12 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
   /**
    * Each variable mapping of a member's item ref.
    */
-  const refMappings = query(delivery).rule((r) => {
+  const refMappings = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
     const sittingAt = sitting.bind({ sittings });
-    const { package: pkg, path } = v(sittingAt, "mappingSitting");
-    const { start, item } = v(TestMember, "mappingMember");
-    const { source, target } = v(VariableMapping, "mapping");
+    const { package: pkg, path } = g.v(sittingAt, "mappingSitting");
+    const { start, item } = g.v(TestMember, "mappingMember");
+    const { source, target } = g.v(VariableMapping, "mapping");
 
     return r
       .match(sittingAt, { package: pkg, path })
@@ -302,14 +302,15 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
    * Each member's outcomes' normal bounds: every outcome's minimum, written or its default 0, and
    * its maximum where written (Tables 4.5.7 and 4.5.8).
    */
-  const memberBounds = query(delivery)
+  const memberBounds = g
+    .query(delivery)
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
       const sittingAt = sitting.bind({ sittings });
-      const { package: pkg, path } = v(sittingAt, "minimumSitting");
-      const { item, document } = v(TestMember, "minimumMember");
-      const { start, identifier } = v(NamedDeclaration, "minimumDeclaration");
-      const { value } = v(NormalMinimum, "minimum");
+      const { package: pkg, path } = g.v(sittingAt, "minimumSitting");
+      const { item, document } = g.v(TestMember, "minimumMember");
+      const { start, identifier } = g.v(NamedDeclaration, "minimumDeclaration");
+      const { value } = g.v(NormalMinimum, "minimum");
 
       return r
         .match(sittingAt, { package: pkg, path })
@@ -323,7 +324,7 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
         })
         .match(NormalMinimum, { package: pkg, path: document, start, value })
         .find({
-          bound: Type.literal(TestMemberBound.fields.bound, "minimum"),
+          bound: g.Type.literal(TestMemberBound.fields.bound, "minimum"),
           identifier,
           package: pkg,
           path,
@@ -334,10 +335,10 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
       const sittingAt = sitting.bind({ sittings });
-      const { package: pkg, path } = v(sittingAt, "maximumSitting");
-      const { item, document } = v(TestMember, "maximumMember");
-      const { start, identifier } = v(NamedDeclaration, "maximumDeclaration");
-      const { value } = v(NormalMaximum, "maximum");
+      const { package: pkg, path } = g.v(sittingAt, "maximumSitting");
+      const { item, document } = g.v(TestMember, "maximumMember");
+      const { start, identifier } = g.v(NamedDeclaration, "maximumDeclaration");
+      const { value } = g.v(NormalMaximum, "maximum");
 
       return r
         .match(sittingAt, { package: pkg, path })
@@ -351,7 +352,7 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
         })
         .match(NormalMaximum, { package: pkg, path: document, start, value })
         .find({
-          bound: Type.literal(TestMemberBound.fields.bound, "maximum"),
+          bound: g.Type.literal(TestMemberBound.fields.bound, "maximum"),
           identifier,
           package: pkg,
           path,
@@ -364,18 +365,18 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
    * The run: its key, the test session's (child, package, path, stage), and the draw stream's key,
    * the sitting's own (child and stage), and its label.
    */
-  const runs = query(delivery).rule((r) => {
+  const runs = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
     const sittingAt = sitting.bind({ sittings });
-    const { child, stage, package: pkg, path } = v(sittingAt, "runOfSitting");
+    const { child, stage, package: pkg, path } = g.v(sittingAt, "runOfSitting");
 
     return r.match(sittingAt, { child, package: pkg, path, stage }).find({
       child,
-      defaulted: Type.literal(DocumentRun.fields.defaulted, false),
-      label: Type.literal(DocumentRun.fields.label, "test"),
+      defaulted: g.Type.literal(DocumentRun.fields.defaulted, false),
+      label: g.Type.literal(DocumentRun.fields.label, "test"),
       package: pkg,
       path,
-      seed: Fn.call(sittingSeed, { child, stage }),
+      seed: g.Fn.call(sittingSeed, { child, stage }),
       stage,
     });
   });
@@ -384,11 +385,11 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
    * Each member's presentation state, by its item session in the sitting: presented once a
    * TestPresented names it, its numAttempts 1, else 0.
    */
-  const presented = query(delivery).rule((r) => {
+  const presented = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
     const sittingAt = sitting.bind({ sittings });
-    const { child, stage } = v(sittingAt, "presentedSitting");
-    const { package: pkg, path } = v(TestPresented, "shown");
+    const { child, stage } = g.v(sittingAt, "presentedSitting");
+    const { package: pkg, path } = g.v(TestPresented, "shown");
 
     return r
       .match(sittingAt, { child, stage })
@@ -404,13 +405,14 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
   /**
    * The test's own time: each candidate session's span, to its suspension or to the end, summed.
    */
-  const spans = query(delivery)
+  const spans = g
+    .query(delivery)
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
       const sittingAt = sitting.bind({ sittings });
-      const { child, stage } = v(sittingAt, "suspendedSitting");
-      const { k, at } = v(TestVisit, "suspendedVisit");
-      const { at: until } = v(TestSuspension, "suspension");
+      const { child, stage } = g.v(sittingAt, "suspendedSitting");
+      const { k, at } = g.v(TestVisit, "suspendedVisit");
+      const { at: until } = g.v(TestSuspension, "suspension");
 
       return r
         .match(sittingAt, { child, stage })
@@ -419,16 +421,16 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
         .find({
           child,
           k,
-          micros: Num.numeric(Num.sub(Type.base(until), Type.base(at))),
+          micros: g.Num.numeric(g.Num.sub(g.Type.base(until), g.Type.base(at))),
           stage,
         });
     })
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
       const sittingAt = sitting.bind({ sittings });
-      const { child, stage } = v(sittingAt, "endedSitting");
-      const { k, at } = v(TestVisit, "endedVisit");
-      const { at: until } = v(TestEnd, "end");
+      const { child, stage } = g.v(sittingAt, "endedSitting");
+      const { k, at } = g.v(TestVisit, "endedVisit");
+      const { at: until } = g.v(TestEnd, "end");
 
       return r
         .match(sittingAt, { child, stage })
@@ -437,14 +439,14 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
         .find({
           child,
           k,
-          micros: Num.numeric(Num.sub(Type.base(until), Type.base(at))),
+          micros: g.Num.numeric(g.Num.sub(g.Type.base(until), g.Type.base(at))),
           stage,
         });
     });
-  const testTime = query(delivery).rule((r) => {
+  const testTime = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
     const spansAt = spans.bind({ sittings });
-    const { child, stage, k, micros } = v(spansAt, "span");
+    const { child, stage, k, micros } = g.v(spansAt, "span");
 
     return r
       .match(spansAt, { child, k, micros, stage })
@@ -456,14 +458,15 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
    * the nearest double), 0 for a member never presented; and the test's own, its candidate
    * sessions' time: each a float single.
    */
-  const durations = query(delivery)
+  const durations = g
+    .query(delivery)
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
       const sittingAt = sitting.bind({ sittings });
       const membersAt = members.bind({ sittings });
-      const { child, stage, package: pkg, path: test } = v(sittingAt, "durationSitting");
-      const { item } = v(membersAt, "durationMember");
-      const { micros } = v(ItemDuration, "itemDuration");
+      const { child, stage, package: pkg, path: test } = g.v(sittingAt, "durationSitting");
+      const { item } = g.v(membersAt, "durationMember");
+      const { micros } = g.v(ItemDuration, "itemDuration");
 
       return r
         .match(sittingAt, { child, package: pkg, path: test, stage })
@@ -471,13 +474,13 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
         .match(ItemDuration, { child, micros, package: pkg, path: item, stage })
         .find({
           child,
-          holds: Type.literal(DocSingle.fields.holds, "value"),
-          identifier: Type.literal(DocSingle.fields.identifier, "duration"),
+          holds: g.Type.literal(DocSingle.fields.holds, "value"),
+          identifier: g.Type.literal(DocSingle.fields.identifier, "duration"),
           package: pkg,
           path: item,
           stage,
           value: QtiValue.make("float", {
-            value: Type.cast(Num.div(micros, second), pg["double precision"]),
+            value: g.Type.cast(g.Num.div(micros, second), g.float8),
           }),
         });
     })
@@ -485,8 +488,8 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
       const sittings = r.relation("sittings", sittingHeading);
       const sittingAt = sitting.bind({ sittings });
       const membersAt = members.bind({ sittings });
-      const { child, stage, package: pkg, path: test } = v(sittingAt, "idleSitting");
-      const { item } = v(membersAt, "idleMember");
+      const { child, stage, package: pkg, path: test } = g.v(sittingAt, "idleSitting");
+      const { item } = g.v(membersAt, "idleMember");
 
       return r
         .match(sittingAt, { child, package: pkg, path: test, stage })
@@ -494,8 +497,8 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
         .where(r.not(ItemDuration, { child, package: pkg, path: item, stage }))
         .find({
           child,
-          holds: Type.literal(DocSingle.fields.holds, "value"),
-          identifier: Type.literal(DocSingle.fields.identifier, "duration"),
+          holds: g.Type.literal(DocSingle.fields.holds, "value"),
+          identifier: g.Type.literal(DocSingle.fields.identifier, "duration"),
           package: pkg,
           path: item,
           stage,
@@ -506,21 +509,21 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
       const sittings = r.relation("sittings", sittingHeading);
       const sittingAt = sitting.bind({ sittings });
       const testTimeAt = testTime.bind({ sittings });
-      const { child, stage, package: pkg, path } = v(sittingAt, "timeSitting");
-      const { micros } = v(testTimeAt, "time");
+      const { child, stage, package: pkg, path } = g.v(sittingAt, "timeSitting");
+      const { micros } = g.v(testTimeAt, "time");
 
       return r
         .match(sittingAt, { child, package: pkg, path, stage })
         .match(testTimeAt, { child, micros, stage })
         .find({
           child,
-          holds: Type.literal(DocSingle.fields.holds, "value"),
-          identifier: Type.literal(DocSingle.fields.identifier, "duration"),
+          holds: g.Type.literal(DocSingle.fields.holds, "value"),
+          identifier: g.Type.literal(DocSingle.fields.identifier, "duration"),
           package: pkg,
           path,
           stage,
           value: QtiValue.make("float", {
-            value: Type.cast(Num.div(micros, second), pg["double precision"]),
+            value: g.Type.cast(g.Num.div(micros, second), g.float8),
           }),
         });
     });
@@ -528,13 +531,13 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
   /**
    * Each member the sitting never presented: its completionStatus `not_attempted` (§2.2.2.3).
    */
-  const unpresentedStatus = query(delivery).rule((r) => {
+  const unpresentedStatus = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
     const sittingAt = sitting.bind({ sittings });
     const membersAt = members.bind({ sittings });
     const presentedAt = presented.bind({ sittings });
-    const { child, stage, package: pkg, path: test } = v(sittingAt, "unpresentedSitting");
-    const { item } = v(membersAt, "unpresentedMember");
+    const { child, stage, package: pkg, path: test } = g.v(sittingAt, "unpresentedSitting");
+    const { item } = g.v(membersAt, "unpresentedMember");
 
     return r
       .match(sittingAt, { child, package: pkg, path: test, stage })
@@ -542,8 +545,8 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
       .where(r.not(presentedAt, { child, package: pkg, path: item, stage }))
       .find({
         child,
-        holds: Type.literal(DocSingle.fields.holds, "value"),
-        identifier: Type.literal(DocSingle.fields.identifier, "completionStatus"),
+        holds: g.Type.literal(DocSingle.fields.holds, "value"),
+        identifier: g.Type.literal(DocSingle.fields.identifier, "completionStatus"),
         package: pkg,
         path: item,
         stage,
@@ -555,11 +558,11 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
    * Each context the application binds for the sitting (`SessionContext`), where the test declares
    * it single and of the base type its cell's tag is, by the test's document.
    */
-  const bound = query(delivery).rule((r) => {
+  const bound = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
     const sittingAt = sitting.bind({ sittings });
-    const { child, stage, package: pkg, path } = v(sittingAt, "contextSitting");
-    const { baseType, identifier, value } = v(SessionContext, "boundContext");
+    const { child, stage, package: pkg, path } = g.v(sittingAt, "contextSitting");
+    const { baseType, identifier, value } = g.v(SessionContext, "boundContext");
 
     return r
       .match(sittingAt, { child, package: pkg, path, stage })
@@ -580,7 +583,7 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
       })
       .find({
         child,
-        holds: Type.literal(DocSingle.fields.holds, "value"),
+        holds: g.Type.literal(DocSingle.fields.holds, "value"),
         identifier,
         package: pkg,
         path,
@@ -600,14 +603,15 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
   /**
    * Each member's built-in `numAttempts`: 1 once presented, else 0.
    */
-  const attemptsStarted = query(delivery)
+  const attemptsStarted = g
+    .query(delivery)
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
       const sittingAt = sitting.bind({ sittings });
       const membersAt = members.bind({ sittings });
       const presentedAt = presented.bind({ sittings });
-      const { child, stage, package: pkg, path: test } = v(sittingAt, "startedSitting");
-      const { item } = v(membersAt, "startedMember");
+      const { child, stage, package: pkg, path: test } = g.v(sittingAt, "startedSitting");
+      const { item } = g.v(membersAt, "startedMember");
 
       return r
         .match(sittingAt, { child, package: pkg, path: test, stage })
@@ -615,12 +619,14 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
         .match(presentedAt, { child, package: pkg, path: item, stage })
         .find({
           child,
-          holds: Type.literal(DocSingle.fields.holds, "value"),
-          identifier: Type.literal(DocSingle.fields.identifier, "numAttempts"),
+          holds: g.Type.literal(DocSingle.fields.holds, "value"),
+          identifier: g.Type.literal(DocSingle.fields.identifier, "numAttempts"),
           package: pkg,
           path: item,
           stage,
-          value: QtiValue.make("integer", { value: 1n }),
+          value: QtiValue.make("integer", {
+            value: g.Type.cast(g.Type.literal(g.int8, 1n), QtiValue.arms.integer.value),
+          }),
         });
     })
     .rule((r) => {
@@ -628,8 +634,8 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
       const sittingAt = sitting.bind({ sittings });
       const membersAt = members.bind({ sittings });
       const presentedAt = presented.bind({ sittings });
-      const { child, stage, package: pkg, path: test } = v(sittingAt, "unstartedSitting");
-      const { item } = v(membersAt, "unstartedMember");
+      const { child, stage, package: pkg, path: test } = g.v(sittingAt, "unstartedSitting");
+      const { item } = g.v(membersAt, "unstartedMember");
 
       return r
         .match(sittingAt, { child, package: pkg, path: test, stage })
@@ -637,12 +643,14 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
         .where(r.not(presentedAt, { child, package: pkg, path: item, stage }))
         .find({
           child,
-          holds: Type.literal(DocSingle.fields.holds, "value"),
-          identifier: Type.literal(DocSingle.fields.identifier, "numAttempts"),
+          holds: g.Type.literal(DocSingle.fields.holds, "value"),
+          identifier: g.Type.literal(DocSingle.fields.identifier, "numAttempts"),
           package: pkg,
           path: item,
           stage,
-          value: QtiValue.make("integer", { value: 0n }),
+          value: QtiValue.make("integer", {
+            value: g.Type.cast(g.Type.literal(g.int8, 0n), QtiValue.arms.integer.value),
+          }),
         });
     });
 
@@ -650,7 +658,8 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
    * Each single value: each member's snapshot's, each built-in duration, each unpresented member's
    * completionStatus, each member's numAttempts, and each bound context's.
    */
-  const singles = query(delivery)
+  const singles = g
+    .query(delivery)
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
       const sourceAt = snapshots.singles.bind({ sittings });
@@ -662,7 +671,7 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
         path,
         stage,
         value,
-      } = v(sourceAt, "snapshotSingle");
+      } = g.v(sourceAt, "snapshotSingle");
 
       return r
         .match(sourceAt, { child, holds, identifier, package: pkg, path, stage, value })
@@ -679,7 +688,7 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
         path,
         stage,
         value,
-      } = v(sourceAt, "durationSingle");
+      } = g.v(sourceAt, "durationSingle");
 
       return r
         .match(sourceAt, { child, holds, identifier, package: pkg, path, stage, value })
@@ -696,7 +705,7 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
         path,
         stage,
         value,
-      } = v(sourceAt, "statusSingle");
+      } = g.v(sourceAt, "statusSingle");
 
       return r
         .match(sourceAt, { child, holds, identifier, package: pkg, path, stage, value })
@@ -713,7 +722,7 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
         path,
         stage,
         value,
-      } = v(sourceAt, "startedSingle");
+      } = g.v(sourceAt, "startedSingle");
 
       return r
         .match(sourceAt, { child, holds, identifier, package: pkg, path, stage, value })
@@ -730,7 +739,7 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
         path,
         stage,
         value,
-      } = v(sourceAt, "contextSingle");
+      } = g.v(sourceAt, "contextSingle");
 
       return r
         .match(sourceAt, { child, holds, identifier, package: pkg, path, stage, value })
@@ -743,7 +752,8 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
    * each bound context. The machine gives every declared response and numAttempts a header itself,
    * and reads each variable's kind, cardinality and base type from the declarations (`values_of`).
    */
-  const vars = query(delivery)
+  const vars = g
+    .query(delivery)
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
       const snapshotsVarsAt = snapshots.vars.bind({ sittings });
@@ -754,7 +764,7 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
         holds,
         identifier,
         stage,
-      } = v(snapshotsVarsAt, "snapshotVar");
+      } = g.v(snapshotsVarsAt, "snapshotVar");
 
       return r
         .match(snapshotsVarsAt, { child, holds, identifier, package: pkg, path, stage })
@@ -763,11 +773,11 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
       const sourceAt = durations.bind({ sittings });
-      const { child, package: pkg, path, identifier, stage } = v(sourceAt, "durationVar");
+      const { child, package: pkg, path, identifier, stage } = g.v(sourceAt, "durationVar");
 
       return r.match(sourceAt, { child, identifier, package: pkg, path, stage }).find({
         child,
-        holds: Type.literal(DocGiven.fields.holds, "value"),
+        holds: g.Type.literal(DocGiven.fields.holds, "value"),
         identifier,
         package: pkg,
         path,
@@ -777,11 +787,11 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
       const sourceAt = unpresentedStatus.bind({ sittings });
-      const { child, package: pkg, path, identifier, stage } = v(sourceAt, "statusVar");
+      const { child, package: pkg, path, identifier, stage } = g.v(sourceAt, "statusVar");
 
       return r.match(sourceAt, { child, identifier, package: pkg, path, stage }).find({
         child,
-        holds: Type.literal(DocGiven.fields.holds, "value"),
+        holds: g.Type.literal(DocGiven.fields.holds, "value"),
         identifier,
         package: pkg,
         path,
@@ -791,11 +801,11 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
       const sourceAt = bound.bind({ sittings });
-      const { child, package: pkg, path, identifier, stage } = v(sourceAt, "contextVar");
+      const { child, package: pkg, path, identifier, stage } = g.v(sourceAt, "contextVar");
 
       return r.match(sourceAt, { child, identifier, package: pkg, path, stage }).find({
         child,
-        holds: Type.literal(DocGiven.fields.holds, "value"),
+        holds: g.Type.literal(DocGiven.fields.holds, "value"),
         identifier,
         package: pkg,
         path,
@@ -803,10 +813,10 @@ export const runOf = (delivery: DeliveryLevel, sitting: ReturnType<typeof dueOf>
       });
     });
 
-  return (r: Rule<DeliveryLevel>) => {
+  return (r: g.Rule<DeliveryLevel>) => {
     const sittings = r.relation("sittings", sittingHeading);
 
-    return Fn.row(testOutcomeProcessingOf, {
+    return g.Fn.row(testOutcomeProcessingOf, {
       area_coords: tree.area_coords.bind({ sittings }),
       area_entries: tree.area_entries.bind({ sittings }),
       area_mappings: tree.area_mappings.bind({ sittings }),

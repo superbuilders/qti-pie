@@ -14,7 +14,7 @@
  * document's tree, `Node`, with its nodes nested; the document layer's relations, which
  * `documentRowsOf` writes; and every overlay's.
  */
-import type { InsertAllRowsOf } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import { Struct } from "effect";
 import type { Qti } from "#pantry/qti/schema.ts";
 
@@ -24,7 +24,7 @@ import type { Qti } from "#pantry/qti/schema.ts";
  * the like), which is written nested at its owner's count field. A counted family's member, an
  * attribute or a namespace declaration, is a row of its own relation, written directly.
  */
-export type WrittenName = keyof InsertAllRowsOf<typeof Qti>;
+export type WrittenName = keyof g.InsertAllRowsOf<typeof Qti>;
 
 /**
  * Every relation an import writes directly, by its name, each as the name the merge reads

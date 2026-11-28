@@ -31,7 +31,7 @@
  * GRIZZLE-PENDING: Q10. The key copies are read from the statements' kept predicates; the
  * installation map would list which fields of `matchedText` type each law writes.
  */
-import type { Law, LawSide, StatedLaw, Statement } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import { Array as Arr, Option, Predicate, Result, Schema } from "effect";
 import {
   closedOf,
@@ -235,7 +235,7 @@ const closed = closedOf(Qti.relations);
  * @param term - The term.
  * @returns Its text.
  */
-const termText = (term: LawSide["terms"][number]): string =>
+const termText = (term: g.LawSide["terms"][number]): string =>
   term.kind === "pred" ? `pred(${term.field})` : term.field;
 
 /**
@@ -245,7 +245,7 @@ const termText = (term: LawSide["terms"][number]): string =>
  * @param side - The side.
  * @returns Its text.
  */
-const sideText = (side: LawSide): string =>
+const sideText = (side: g.LawSide): string =>
   `${side.relation}(${side.terms.map(termText).join(", ")})`;
 
 /**
@@ -257,7 +257,7 @@ const sideText = (side: LawSide): string =>
  * @param law - The law, as the schema states it or as a statement's sides spell it.
  * @returns Its identity.
  */
-export const identityOf = (law: Law | StatedLaw): string => {
+export const identityOf = (law: g.Law | g.StatedLaw): string => {
   if (law.kind === "contained") {
     return `contained ${sideText(law.from)} in ${sideText(law.to)}`;
   }
@@ -610,7 +610,7 @@ const statementCopies = (statement: StoredStatement, at: number): readonly Draft
  * @returns Each copy, or why it cannot be counted.
  */
 export const copiesOf = (
-  statements: readonly Statement[],
+  statements: readonly g.Statement[],
 ): readonly Result.Result<KeyCopy, UnreadCopy>[] =>
   statements.flatMap((statement, at) => {
     const kind = Option.getOrElse(

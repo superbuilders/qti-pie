@@ -5,7 +5,7 @@
  *
  * @module
  */
-import type { RelationCounts, WriteOutcome } from "@bjornpagen/grizzle/client";
+import type * as gClient from "@bjornpagen/grizzle/client";
 import { Cause, Effect } from "effect";
 import { CallWatch, StudentCallFailed } from "#plan-budget/actions.ts";
 
@@ -43,14 +43,14 @@ export const read = <A, E, R>(call: string, effect: Effect.Effect<A, E, R>) =>
  * @param effect - The call.
  * @returns The write's outcome.
  */
-export const accepted = <A extends { readonly kind: string }, E, R>(
+export const accepted = <A extends { readonly _tag: string }, E, R>(
   call: string,
   effect: Effect.Effect<A, E, R>,
 ) =>
   Effect.filterOrFail(
     read(call, effect),
-    (outcome) => outcome.kind === "accepted",
-    (outcome) => StudentCallFailed.make({ call, outcome: outcome.kind }),
+    (outcome) => outcome._tag === "accepted",
+    (outcome) => StudentCallFailed.make({ call, outcome: outcome._tag }),
   );
 
 /**
@@ -61,14 +61,14 @@ export const accepted = <A extends { readonly kind: string }, E, R>(
  * @param effect - The call.
  * @returns The write's outcome.
  */
-export const acceptedOrHeld = <A extends { readonly kind: string }, E, R>(
+export const acceptedOrHeld = <A extends { readonly _tag: string }, E, R>(
   call: string,
   effect: Effect.Effect<A, E, R>,
 ) =>
   Effect.filterOrFail(
     read(call, effect),
-    (outcome) => outcome.kind === "accepted" || outcome.kind === "unchanged",
-    (outcome) => StudentCallFailed.make({ call, outcome: outcome.kind }),
+    (outcome) => outcome._tag === "accepted" || outcome._tag === "unchanged",
+    (outcome) => StudentCallFailed.make({ call, outcome: outcome._tag }),
   );
 
 /**
@@ -77,7 +77,7 @@ export const acceptedOrHeld = <A extends { readonly kind: string }, E, R>(
  * @param counts - The outcome's counts.
  * @returns Each relation's added, put and deleted rows.
  */
-const countsText = (counts: readonly RelationCounts[]): string =>
+const countsText = (counts: readonly gClient.RelationCounts[]): string =>
   counts.length === 0
     ? "none"
     : counts
@@ -101,19 +101,19 @@ const countsText = (counts: readonly RelationCounts[]): string =>
 export const wrote = <Reads, E, R>(
   call: string,
   relation: string,
-  effect: Effect.Effect<WriteOutcome<Reads>, E, R>,
+  effect: Effect.Effect<gClient.WriteOutcome<Reads>, E, R>,
 ) =>
   Effect.flatMap(read(call, effect), (outcome) =>
-    outcome.kind === "accepted" &&
+    outcome._tag === "accepted" &&
     outcome.counts.some((count) => count.relation === relation && count.added + count.put > 0n)
       ? Effect.succeed(outcome)
       : Effect.fail(
           StudentCallFailed.make({
             call,
             outcome:
-              outcome.kind === "accepted"
+              outcome._tag === "accepted"
                 ? `accepted with no row of ${relation} (counts ${countsText(outcome.counts)})`
-                : outcome.kind,
+                : outcome._tag,
           }),
         ),
   );

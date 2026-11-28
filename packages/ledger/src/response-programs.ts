@@ -26,7 +26,7 @@
  * item's own package's rows and the closed facts alone; "Template held", below, holds the document
  * it names to the store.
  */
-import { contained, derived, on, query, v } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import type { LedgerLevel } from "#ledger/delivery.ts";
 import { named } from "#ledger/laws.ts";
 
@@ -46,10 +46,10 @@ const processingKind = "qti-response-processing";
 export const templatedProgramsOf = (ledger: LedgerLevel) => {
   const { PublishedTemplateDocument, PublishedTemplateUri, TemplateProcessing } = ledger.relations;
 
-  return query(ledger).rule((r) => {
-    const { package: pkg, path, value } = v(TemplateProcessing, "processing");
-    const { template } = v(PublishedTemplateUri, "named");
-    const { package: source, path: document } = v(PublishedTemplateDocument, "published");
+  return g.query(ledger).rule((r) => {
+    const { package: pkg, path, value } = g.v(TemplateProcessing, "processing");
+    const { template } = g.v(PublishedTemplateUri, "named");
+    const { package: source, path: document } = g.v(PublishedTemplateDocument, "published");
 
     return r
       .match(TemplateProcessing, { package: pkg, path, value })
@@ -68,11 +68,12 @@ export const templatedProgramsOf = (ledger: LedgerLevel) => {
 export const responseProgramsOf = (ledger: LedgerLevel) => {
   const { Document, LocatedTemplate, Node } = ledger.relations;
 
-  const ResponseProgram = derived(
+  const ResponseProgram = g.derived(
     "ResponseProgram",
-    query(ledger)
+    g
+      .query(ledger)
       .rule((r) => {
-        const { package: pkg, path, elementChildren } = v(Node, "processing");
+        const { package: pkg, path, elementChildren } = g.v(Node, "processing");
 
         return r
           .match(Node, {
@@ -87,14 +88,14 @@ export const responseProgramsOf = (ledger: LedgerLevel) => {
       })
       .rule((r) => {
         const templated = templatedProgramsOf(ledger);
-        const { document, package: pkg, path, source } = v(templated, "templated");
+        const { document, package: pkg, path, source } = g.v(templated, "templated");
 
         return r
           .match(templated, { document, package: pkg, path, source })
           .find({ document, package: pkg, path, source });
       })
       .rule((r) => {
-        const { package: pkg, path, template } = v(LocatedTemplate, "located");
+        const { package: pkg, path, template } = g.v(LocatedTemplate, "located");
 
         return r
           .match(LocatedTemplate, { package: pkg, path, template })
@@ -118,7 +119,7 @@ export const responseProgramsOf = (ledger: LedgerLevel) => {
    */
   const templateHeld = named(
     "Template held",
-    contained(on(ResponseProgram, "source", "document"), on(Document, "package", "path")),
+    g.contained(g.on(ResponseProgram, "source", "document"), g.on(Document, "package", "path")),
   );
 
   return { laws: [templateHeld], relations: [ResponseProgram] } as const;

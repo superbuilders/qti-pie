@@ -1,4 +1,4 @@
-import { closed, closedId, contract, Logic, pg, str, variant } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { named } from "#ledger/laws.ts";
 
 /**
@@ -9,7 +9,7 @@ import { named } from "#ledger/laws.ts";
  * duration) is no fact: the evaluator retries it until it completes (spec/custom-operators.md
  * §5.5).
  */
-export const EvaluationResult = closed.ordered("EvaluationResult", ["replied", "declined"]);
+export const EvaluationResult = g.closed.ordered("EvaluationResult", ["replied", "declined"]);
 
 /**
  * Why a completed reply holds no value: the model refused, or its reply failed the class's contract
@@ -19,12 +19,12 @@ export const EvaluationResult = closed.ordered("EvaluationResult", ["replied", "
  * essay its item's own rule finds empty is no reason: the processing never reaches its draws, so it
  * is never requested (`ApplicationDemand`). Appended, since codes are history.
  */
-export const DeclineReason = closed.ordered("DeclineReason", ["refused", "unreadable"]);
+export const DeclineReason = g.closed.ordered("DeclineReason", ["refused", "unreadable"]);
 
 /**
  * A reply's feedback: some text, since an empty string is QTI's NULL (ASI §2.11) and is no row.
  */
-export const Feedback = named("Nonempty text", str.regex("^.+$", "su"));
+export const Feedback = named("Nonempty text", g.str.regex("^.+$", "su"));
 
 /**
  * A replied evaluation's score, `rubric-score`'s `score`: a finite float of zero or more, which the
@@ -32,10 +32,18 @@ export const Feedback = named("Nonempty text", str.regex("^.+$", "su"));
  * custom-operators.md §5.3: "A reply outside that range is a decline, never clamped"). NaN is no
  * score: PostgreSQL orders it above every number, so it is no float below infinity.
  */
+const replyScoreKey = Symbol("ReplyScore");
+
+/**
+ * A reply's score as the evaluator records it: the model's score, which its class's contract
+ * admitted.
+ */
+export const toReplyScore = g.mintOf(replyScoreKey);
+
 const ReplyScore = named(
   "Reply score",
-  contract("ReplyScore", pg["double precision"], (score) =>
-    Logic.and(Logic.ge(score, 0), Logic.lt(score, Number.POSITIVE_INFINITY)),
+  g.domain<typeof replyScoreKey>()("ReplyScore", g.float8, (score) =>
+    g.Logic.and([g.Logic.ge(score, 0), g.Logic.lt(score, Number.POSITIVE_INFINITY)]),
   ),
 );
 
@@ -45,7 +53,7 @@ const ReplyScore = named(
  * evaluation's feedback may be missing, so it is no field of the arm: it is the ledger's
  * `OperatorFeedback`, a row of its own.
  */
-export const EvaluationOutcome = variant("EvaluationOutcome", EvaluationResult, {
-  declined: { reason: closedId(DeclineReason) },
+export const EvaluationOutcome = g.variant("EvaluationOutcome", EvaluationResult, {
+  declined: { reason: g.closedId(DeclineReason) },
   replied: { score: ReplyScore },
 });

@@ -23,7 +23,7 @@
  * @see {@link https://www.rfc-editor.org/rfc/rfc3986#section-5.2 | RFC 3986, §5.2}
  */
 import { regex } from "arkregex";
-import type { Addition } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import { resolveWithin } from "@bjornpagen/grizzle-text/uri";
 import { Option, Result } from "effect";
 import { normalizedIn } from "#pantry/grammar/domains.ts";
@@ -65,7 +65,7 @@ import { manifestPath } from "#pantry/vocab/terms/package.ts";
  * the part of the importer's `DocumentPlace` (Q5.15) it needs.
  */
 export interface ManifestIds {
-  readonly package: Addition<typeof Package>["package"];
+  readonly package: g.Addition<typeof Package>["package"];
 }
 
 /**
@@ -73,12 +73,12 @@ export interface ManifestIds {
  * to the row as its writer writes it, the key's values in key order as a JSON array.
  */
 export interface PackageRows {
-  readonly File: ReadonlyMap<string, Addition<typeof File>>;
-  readonly FileOutside: ReadonlyMap<string, Addition<typeof FileOutside>>;
-  readonly FilePath: ReadonlyMap<string, Addition<typeof FilePath>>;
-  readonly ResourceHref: ReadonlyMap<string, Addition<typeof ResourceHref>>;
-  readonly ResourceHrefOutside: ReadonlyMap<string, Addition<typeof ResourceHrefOutside>>;
-  readonly ResourceHrefPath: ReadonlyMap<string, Addition<typeof ResourceHrefPath>>;
+  readonly File: ReadonlyMap<string, g.Addition<typeof File>>;
+  readonly FileOutside: ReadonlyMap<string, g.Addition<typeof FileOutside>>;
+  readonly FilePath: ReadonlyMap<string, g.Addition<typeof FilePath>>;
+  readonly ResourceHref: ReadonlyMap<string, g.Addition<typeof ResourceHref>>;
+  readonly ResourceHrefOutside: ReadonlyMap<string, g.Addition<typeof ResourceHrefOutside>>;
+  readonly ResourceHrefPath: ReadonlyMap<string, g.Addition<typeof ResourceHrefPath>>;
 }
 
 /**
@@ -580,12 +580,12 @@ export const rowsOf = (view: DocumentView, ids: ManifestIds): PackageRows => {
   const at = { package: ids.package, path: manifestPath };
   const keyAt = (node: NodeRow<Composed>): string =>
     keyTextOf(ids.package, manifestPath, node.start);
-  const files = new Map<string, Addition<typeof File>>();
-  const filePaths = new Map<string, Addition<typeof FilePath>>();
-  const filesOutside = new Map<string, Addition<typeof FileOutside>>();
-  const resourceHrefs = new Map<string, Addition<typeof ResourceHref>>();
-  const resourcePaths = new Map<string, Addition<typeof ResourceHrefPath>>();
-  const resourcesOutside = new Map<string, Addition<typeof ResourceHrefOutside>>();
+  const files = new Map<string, g.Addition<typeof File>>();
+  const filePaths = new Map<string, g.Addition<typeof FilePath>>();
+  const filesOutside = new Map<string, g.Addition<typeof FileOutside>>();
+  const resourceHrefs = new Map<string, g.Addition<typeof ResourceHref>>();
+  const resourcePaths = new Map<string, g.Addition<typeof ResourceHrefPath>>();
+  const resourcesOutside = new Map<string, g.Addition<typeof ResourceHrefOutside>>();
 
   for (const node of rows.nodes) {
     const key = keyAt(node);
@@ -656,7 +656,7 @@ export const resourceTypesOf = (manifest: FlatDocument): ReadonlyMap<bigint, Res
  * `target` the entry path its href names.
  */
 export type TypedPathRow = Pick<
-  Addition<typeof ResourceHrefPath>,
+  g.Addition<typeof ResourceHrefPath>,
   "package" | "path" | "start" | "target"
 > & { readonly type: ResourceTypeHandle };
 
@@ -826,12 +826,12 @@ export const referenceCensus: ReferenceCensus = (kind, name) =>
  * One image candidate of a `srcset` as its `Srcset`'s family nests it: without the element's
  * `package`, `path` and `start` the nesting supplies, nor the `at` the family draws.
  */
-type SrcsetCandidateInsert = Omit<Addition<typeof SrcsetCandidate>, "package" | "path" | "start">;
+type SrcsetCandidateInsert = Omit<g.Addition<typeof SrcsetCandidate>, "package" | "path" | "start">;
 
 /**
  * A `srcset`'s row, with its image candidates nested at its count field.
  */
-type SrcsetRow = Addition<typeof Srcset> & {
+type SrcsetRow = g.Addition<typeof Srcset> & {
   readonly tokens: readonly SrcsetCandidateInsert[];
 };
 
@@ -842,12 +842,12 @@ type SrcsetRow = Addition<typeof Srcset> & {
  * and its index.
  */
 export interface ReferenceRows {
-  readonly CandidatePath: ReadonlyMap<string, Addition<typeof CandidatePath>>;
-  readonly Reference: ReadonlyMap<string, Addition<typeof Reference>>;
-  readonly ReferencePath: ReadonlyMap<string, Addition<typeof ReferencePath>>;
+  readonly CandidatePath: ReadonlyMap<string, g.Addition<typeof CandidatePath>>;
+  readonly Reference: ReadonlyMap<string, g.Addition<typeof Reference>>;
+  readonly ReferencePath: ReadonlyMap<string, g.Addition<typeof ReferencePath>>;
   readonly Srcset: ReadonlyMap<string, SrcsetRow>;
-  readonly TextReference: ReadonlyMap<string, Addition<typeof TextReference>>;
-  readonly TextReferencePath: ReadonlyMap<string, Addition<typeof TextReferencePath>>;
+  readonly TextReference: ReadonlyMap<string, g.Addition<typeof TextReference>>;
+  readonly TextReferencePath: ReadonlyMap<string, g.Addition<typeof TextReferencePath>>;
 }
 
 /**
@@ -886,12 +886,12 @@ export const referenceRowsOf = (
   const at = { package: ids.package, path: ids.path };
   const resolve = hrefResolverOf(view, ids.path);
   const nodes = new Map(rows.nodes.map((node) => [node.start, node] as const));
-  const references = new Map<string, Addition<typeof Reference>>();
-  const paths = new Map<string, Addition<typeof ReferencePath>>();
-  const textReferences = new Map<string, Addition<typeof TextReference>>();
-  const textPaths = new Map<string, Addition<typeof TextReferencePath>>();
+  const references = new Map<string, g.Addition<typeof Reference>>();
+  const paths = new Map<string, g.Addition<typeof ReferencePath>>();
+  const textReferences = new Map<string, g.Addition<typeof TextReference>>();
+  const textPaths = new Map<string, g.Addition<typeof TextReferencePath>>();
   const srcsets = new Map<string, SrcsetRow>();
-  const candidatePaths = new Map<string, Addition<typeof CandidatePath>>();
+  const candidatePaths = new Map<string, g.Addition<typeof CandidatePath>>();
   const values = stringValuesOf(rows);
 
   for (const element of rows.nodes) {

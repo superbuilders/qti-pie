@@ -7,12 +7,12 @@
  * name (pantry's `migrationConnectionNow`). It is the suite's alone and never deployed, so nothing
  * commits it.
  */
-import { defineConfig } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { leaseNameBytes, migrationConnectionNow } from "@qti-pie/pantry/db/connection.ts";
 import { resultMigrations, resultSuffix } from "#ledger/test/result-database.ts";
 import { ResultLevel, ResultSuite } from "#ledger/test/result-level.ts";
 
-export default defineConfig({
+export default g.defineConfig({
   connection: migrationConnectionNow,
   logins: [ResultSuite],
   migrations: resultMigrations,

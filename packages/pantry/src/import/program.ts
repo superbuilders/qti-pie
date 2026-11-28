@@ -17,7 +17,7 @@
  * (`#pantry/qti/schema.ts`, `#pantry/qti/logins.ts`), which are built when their modules are
  * evaluated.
  */
-import { Sha256 } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { Effect } from "effect";
 import type { FileSystem, PlatformError } from "effect";
 import { keyTextOf } from "#pantry/import/key-text.ts";
@@ -78,7 +78,7 @@ export const programOf = Effect.fn("import.programOf")(function* programOf(
           Effect.promise(() => file.bytes()),
           (bytes) => ({
             bytes,
-            digest: Sha256.ofBytes(bytes),
+            digest: g.Sha256.ofBytes(bytes),
             path,
           }),
         ),

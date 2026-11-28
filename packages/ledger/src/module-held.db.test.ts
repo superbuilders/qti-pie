@@ -34,9 +34,8 @@
  * `mediaPolicy`, which lists `js` and no `json`, so a configuration in a `.json` file is withheld.
  */
 import { createHash, randomBytes } from "node:crypto";
-import { Sha256 } from "@bjornpagen/grizzle";
-import type { BrokenLaws } from "@bjornpagen/grizzle";
-import { Db } from "@bjornpagen/grizzle/runtime";
+import * as g from "@bjornpagen/grizzle";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { element } from "@bjornpagen/testing/gen";
@@ -647,7 +646,7 @@ const addressOf = (text: string) =>
  * @param broken The refusal.
  * @returns The names.
  */
-const lawNamesOf = (broken: BrokenLaws): readonly string[] =>
+const lawNamesOf = (broken: g.BrokenLaws): readonly string[] =>
   broken.kind === "above"
     ? assert.fail(`a refusal by a level above the suite's: ${Formatter.format(broken)}`)
     : Arr.dedupe(broken.laws.map(({ law }) => law.entry.name));
@@ -676,7 +675,7 @@ const publishCase = Effect.fn("module-held.publish")(function* publishCase(c: Ca
 
   const read = yield* readPackage(dir, name);
   const rows = yield* importRowsOf(read);
-  const db = yield* Db.open(suite.roles.result_runner, {});
+  const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
   const outcome = yield* Effect.result(
     db.workload.publish.once({ facts: { insert: rows.insert }, params: { package: rows.package } }),
   );
@@ -684,20 +683,20 @@ const publishCase = Effect.fn("module-held.publish")(function* publishCase(c: Ca
   if (Result.isSuccess(outcome)) {
     // A case run again (an exploration's replay of a failing case) meets the package its first run
     // published.
-    assert.include(["accepted", "unchanged"], outcome.success.kind, `${c.name}: published`);
+    assert.include(["accepted", "unchanged"], outcome.success._tag, `${c.name}: published`);
 
     return { kind: "accepted" } as const;
   }
 
   assert.strictEqual(
-    outcome.failure.kind,
+    outcome.failure._tag,
     "refused",
     `${c.name}: a refusal, got ${Formatter.format(outcome.failure)}`,
   );
 
   return {
     kind: "refused",
-    laws: outcome.failure.kind === "refused" ? lawNamesOf(outcome.failure.refused) : [],
+    laws: outcome.failure._tag === "refused" ? lawNamesOf(outcome.failure.refused) : [],
   } as const;
 });
 
@@ -715,7 +714,7 @@ const publishCase = Effect.fn("module-held.publish")(function* publishCase(c: Ca
  */
 const routedCase = Effect.fn("module-held.routed")(function* routedCase(c: Case, name: string) {
   const { suite } = yield* SuiteLogin;
-  const db = yield* Db.open(suite.roles.result_runner, {});
+  const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
   const found = yield* db.workload.servedItemOf.once({
     facts: {},
     params: { package: name, path: ITEM },
@@ -727,7 +726,7 @@ const routedCase = Effect.fn("module-held.routed")(function* routedCase(c: Case,
   const store = yield* MediaStore;
   for (const [, text] of c.files) {
     const bytes = new TextEncoder().encode(text);
-    yield* store.put(Sha256.ofBytes(bytes), bytes);
+    yield* store.put(g.Sha256.ofBytes(bytes), bytes);
   }
   const served = yield* openServedItem(rows, "seed", { readAloud: false }, host);
   const facts = yield* pciFactsOf(host, served.item, rows);

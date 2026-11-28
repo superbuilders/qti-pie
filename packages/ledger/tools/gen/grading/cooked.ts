@@ -153,7 +153,7 @@ export const uncookedBodies = (module: string, bodies: ReadonlyMap<string, strin
   const generated = new Map(
     [
       ...module.matchAll(
-        /export const (?<name>\w+) = fn\("\w+", \{[\s\S]*?\n\s*body: fn\.body`(?<source>(?:[^`\\]|\\[\s\S])*)`/gu,
+        /export const (?<name>\w+) = fn\(\s*"\w+",\s*\{[\s\S]*?\n\s*body: fn\.body`(?<source>(?:[^`\\]|\\[\s\S])*)`/gu,
       ),
     ].map(
       (m) => [camelToSnake(m.groups?.["name"] ?? ""), cooked(m.groups?.["source"] ?? "")] as const,

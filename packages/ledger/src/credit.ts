@@ -7,6 +7,6 @@
  * (`#ledger.ts`) lists it: the function's body writes each handle's code, which grizzle numbers
  * from 0 in this order and never renumbers, so the order here and the codes there are one fact.
  */
-import { closed } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 
-export const CreditKind = closed.ordered("CreditKind", ["none", "partial", "full"]);
+export const CreditKind = g.closed.ordered("CreditKind", ["none", "partial", "full"]);

@@ -65,8 +65,7 @@
  * wrote: `pnpm generate` in packages/ledger regenerates this file byte for byte, and its
  * `generate:check`, which edullm's gate runs, fails on any edit made here by hand.
  */
-import { ChangeSet, Fn, param, query, Text, Type, v } from "@bjornpagen/grizzle";
-import type { Rule } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import type { deliveryOf } from "#ledger/delivery.ts";
 import { EvaluationOutcome } from "#ledger/evaluations.ts";
 import {
@@ -102,9 +101,9 @@ import {
   templateLabel,
   templateProcessingOf,
 } from "#ledger/grading.ts";
-import { LearnerId } from "#ledger/keys.ts";
+import { LearnerId, toSittingKey } from "#ledger/keys.ts";
 import { SessionValueKind } from "#ledger/ledger.ts";
-import { QtiInteger, QtiValue } from "#ledger/scalars.ts";
+import { QtiValue, toQtiInteger } from "#ledger/scalars.ts";
 import { sittingHeading } from "#ledger/sitting-queries.ts";
 
 /**
@@ -133,10 +132,10 @@ const valuesInForceOf = (delivery: DeliveryLevel) => {
     path: ItemSession.fields.path,
   } as const;
 
-  const inForceAssertions = query(delivery).rule((r) => {
+  const inForceAssertions = g.query(delivery).rule((r) => {
     const sessions = r.relation("sessions", sessionHeading);
-    const { child, n, package: pkg, path } = v(sessions, "assertedSession");
-    const { asserted, at, variable } = v(OutcomeAssertion, "assertion");
+    const { child, n, package: pkg, path } = g.v(sessions, "assertedSession");
+    const { asserted, at, variable } = g.v(OutcomeAssertion, "assertion");
 
     return r
       .match(sessions, { child, n, package: pkg, path })
@@ -144,7 +143,8 @@ const valuesInForceOf = (delivery: DeliveryLevel) => {
       .find({ asserted: r.max(asserted), at, child, n, package: pkg, path, variable });
   });
 
-  const singleInForce = query(delivery)
+  const singleInForce = g
+    .query(delivery)
     .rule((r) => {
       const sessions = r.relation("sessions", sessionHeading);
       const {
@@ -156,7 +156,7 @@ const valuesInForceOf = (delivery: DeliveryLevel) => {
         path,
         value,
         variable,
-      } = v(SnapshotSingle, "processed");
+      } = g.v(SnapshotSingle, "processed");
 
       return r
         .match(sessions, { child, n, package: pkg, path })
@@ -169,8 +169,8 @@ const valuesInForceOf = (delivery: DeliveryLevel) => {
       const inForce = inForceAssertions.bind({
         sessions: r.relation("sessions", sessionHeading),
       });
-      const { child, package: pkg, path, n, at, variable, asserted } = v(inForce, "inForce");
-      const { baseType, value } = v(AssertedSingle, "asserted");
+      const { child, package: pkg, path, n, at, variable, asserted } = g.v(inForce, "inForce");
+      const { baseType, value } = g.v(AssertedSingle, "asserted");
 
       return r
         .match(inForce, { asserted, at, child, n, package: pkg, path, variable })
@@ -214,7 +214,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * A query over the graded sittings, bound in the rule that reads it to the call's own `sittings`.
    */
-  const bySession = (r: Rule<DeliveryLevel>) => ({
+  const bySession = (r: g.Rule<DeliveryLevel>) => ({
     sittings: r.relation("sittings", gradedSitting),
   });
 
@@ -224,11 +224,11 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
    * processed in the order they were recorded. Each with its sitting's stage: the session's run key
    * (child, package, path, stage), which keys every value row of its run.
    */
-  const unprocessedOf = query(delivery).rule((r) => {
+  const unprocessedOf = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
-    const { child: sittingChild, stage: sittingStage } = v(sittings, "subjectSitting");
-    const { package: pkg, path, n } = v(fields.ItemSession, "session");
-    const { at } = v(fields.ResponseSnapshot, "attempt");
+    const { child: sittingChild, stage: sittingStage } = g.v(sittings, "subjectSitting");
+    const { package: pkg, path, n } = g.v(fields.ItemSession, "session");
+    const { at } = g.v(fields.ResponseSnapshot, "attempt");
 
     return r
       .match(sittings, { child: sittingChild, stage: sittingStage })
@@ -257,7 +257,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         stage: sittingStage,
       });
   });
-  const boundUnprocessedIn = (r: Rule<DeliveryLevel>) => unprocessedOf.bind(bySession(r));
+  const boundUnprocessedIn = (r: g.Rule<DeliveryLevel>) => unprocessedOf.bind(bySession(r));
 
   /**
    * The attempts the write grades: each session's earliest unprocessed one, once nothing it reads
@@ -269,10 +269,10 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
    * graded by no write until it stops waiting, so its attempts are processed in the order they were
    * recorded.
    */
-  const gradableOf = query(delivery).rule((r) => {
+  const gradableOf = g.query(delivery).rule((r) => {
     const boundUnprocessed = boundUnprocessedIn(r);
     const unprocessed = boundUnprocessed;
-    const { child, package: pkg, path, n, stage, first: at } = v(unprocessed, "unprocessed");
+    const { child, package: pkg, path, n, stage, first: at } = g.v(unprocessed, "unprocessed");
 
     return r
       .match(unprocessed, { child, first: at, n, package: pkg, path, stage })
@@ -282,7 +282,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       )
       .find({ at, child, n, package: pkg, path, stage });
   });
-  const boundGradableIn = (r: Rule<DeliveryLevel>) => gradableOf.bind(bySession(r));
+  const boundGradableIn = (r: g.Rule<DeliveryLevel>) => gradableOf.bind(bySession(r));
 
   /**
    * The subtree the item's response processing runs, by the document it is in (the delivery level's
@@ -292,12 +292,12 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
    * ignored"), else the template document its `template-location` locates (pantry's
    * LocatedTemplate).
    */
-  const responseRootsOf = query(delivery).rule((r) => {
+  const responseRootsOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { source, document } = v(fields.ResponseProgram, "program");
-    const { start, end } = v(fields.Node, "root");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { source, document } = g.v(fields.ResponseProgram, "program");
+    const { start, end } = g.v(fields.Node, "root");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -311,13 +311,13 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       })
       .find({ document, end, package: pkg, path: item, source, start });
   });
-  const boundResponseRootsIn = (r: Rule<DeliveryLevel>) => responseRootsOf.bind(bySession(r));
+  const boundResponseRootsIn = (r: g.Rule<DeliveryLevel>) => responseRootsOf.bind(bySession(r));
 
   /**
    * The program's elements, each of a processing kind, by the machine's token: its document's
    * stored walk (WalkNode).
    */
-  const programNodesOf = query(delivery).rule((r) => {
+  const programNodesOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -327,8 +327,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, end, kind, parent } = v(fields.WalkNode, "walk");
+    } = g.v(roots, "root");
+    const { start, end, kind, parent } = g.v(fields.WalkNode, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -340,7 +340,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_areas of each run's program (WalkArea), by the run's document.
    */
-  const walkAreasOf = query(delivery).rule((r) => {
+  const walkAreasOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -350,8 +350,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, kind } = v(fields.WalkArea, "walk");
+    } = g.v(roots, "root");
+    const { start, kind } = g.v(fields.WalkArea, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -363,7 +363,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_categories of each run's program (WalkCategory), by the run's document.
    */
-  const walkCategoriesOf = query(delivery).rule((r) => {
+  const walkCategoriesOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -373,8 +373,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, category, filter, at: place } = v(fields.WalkCategory, "walk");
+    } = g.v(roots, "root");
+    const { start, category, filter, at: place } = g.v(fields.WalkCategory, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -393,7 +393,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_coords of each run's program (WalkAreaCoord), by the run's document.
    */
-  const walkCoordsOf = query(delivery).rule((r) => {
+  const walkCoordsOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -403,8 +403,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, c, place } = v(fields.WalkAreaCoord, "walk");
+    } = g.v(roots, "root");
+    const { start, c, place } = g.v(fields.WalkAreaCoord, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -416,7 +416,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_customs of each run's program (BoundOperator), by the run's document.
    */
-  const walkCustomsOf = query(delivery).rule((r) => {
+  const walkCustomsOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -426,9 +426,9 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, class: operatorClass } = v(fields.BoundOperator, "walk");
-    const { token } = v(fields.OperatorClassToken, "token");
+    } = g.v(roots, "root");
+    const { start, class: operatorClass } = g.v(fields.BoundOperator, "walk");
+    const { token } = g.v(fields.OperatorClassToken, "token");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -446,7 +446,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_equals of each run's program (WalkEqual), by the run's document.
    */
-  const walkEqualsOf = query(delivery).rule((r) => {
+  const walkEqualsOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -456,8 +456,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, lowerIn, mode, upperIn } = v(fields.WalkEqual, "walk");
+    } = g.v(roots, "root");
+    const { start, lowerIn, mode, upperIn } = g.v(fields.WalkEqual, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -469,7 +469,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_filters of each run's program (WalkFilter), by the run's document.
    */
-  const walkFiltersOf = query(delivery).rule((r) => {
+  const walkFiltersOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -479,8 +479,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, filter } = v(fields.WalkFilter, "walk");
+    } = g.v(roots, "root");
+    const { start, filter } = g.v(fields.WalkFilter, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -492,7 +492,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_floats of each run's program (WalkFloat), by the run's document.
    */
-  const walkFloatsOf = query(delivery).rule((r) => {
+  const walkFloatsOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -502,8 +502,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, field, value } = v(fields.WalkFloat, "walk");
+    } = g.v(roots, "root");
+    const { start, field, value } = g.v(fields.WalkFloat, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -515,7 +515,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_idents of each run's program (WalkIdent), by the run's document.
    */
-  const walkIdentsOf = query(delivery).rule((r) => {
+  const walkIdentsOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -525,8 +525,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, identifier } = v(fields.WalkIdent, "walk");
+    } = g.v(roots, "root");
+    const { start, identifier } = g.v(fields.WalkIdent, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -538,7 +538,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_integers of each run's program (WalkInteger), by the run's document.
    */
-  const walkIntegersOf = query(delivery).rule((r) => {
+  const walkIntegersOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -548,8 +548,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, field, value } = v(fields.WalkInteger, "walk");
+    } = g.v(roots, "root");
+    const { start, field, value } = g.v(fields.WalkInteger, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -561,7 +561,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_literals of each run's program (WalkLiteral), by the run's document.
    */
-  const walkLiteralsOf = query(delivery).rule((r) => {
+  const walkLiteralsOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -571,8 +571,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, value } = v(fields.WalkLiteral, "walk");
+    } = g.v(roots, "root");
+    const { start, value } = g.v(fields.WalkLiteral, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -584,7 +584,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_names of each run's program (WalkName), by the run's document.
    */
-  const walkNamesOf = query(delivery).rule((r) => {
+  const walkNamesOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -594,8 +594,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, field, value } = v(fields.WalkName, "walk");
+    } = g.v(roots, "root");
+    const { start, field, value } = g.v(fields.WalkName, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -607,7 +607,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_patterns of each run's program (WalkPattern), by the run's document.
    */
-  const walkPatternsOf = query(delivery).rule((r) => {
+  const walkPatternsOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -617,8 +617,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, program } = v(fields.WalkPattern, "walk");
+    } = g.v(roots, "root");
+    const { start, program } = g.v(fields.WalkPattern, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -630,7 +630,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_refs of each run's program (WalkRef), by the run's document.
    */
-  const walkRefsOf = query(delivery)
+  const walkRefsOf = g
+    .query(delivery)
     .rule((r) => {
       const boundResponseRoots = boundResponseRootsIn(r);
       const roots = boundResponseRoots;
@@ -641,8 +642,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         document,
         start: first,
         end: last,
-      } = v(roots, "root");
-      const { start, field, ref } = v(fields.WalkRef, "walk");
+      } = g.v(roots, "root");
+      const { start, field, ref } = g.v(fields.WalkRef, "walk");
 
       return r
         .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -660,10 +661,10 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         document,
         start: first,
         end: last,
-      } = v(roots, "root");
-      const { start } = v(fields.WalkNode, "match");
-      const { value } = v(fields.Attribute, "pattern");
-      const { identifier } = v(fields.ItemVariable, "declared");
+      } = g.v(roots, "root");
+      const { start } = g.v(fields.WalkNode, "match");
+      const { value } = g.v(fields.Attribute, "pattern");
+      const { identifier } = g.v(fields.ItemVariable, "declared");
 
       return r
         .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -686,14 +687,14 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
           r.lt(start, last),
           r.eq(
             value,
-            Text.concat(
-              Text.concat(Type.literal(DocWalkIdent.fields.identifier, "{"), identifier),
+            g.Text.concat(
+              g.Text.concat(g.Type.literal(DocWalkIdent.fields.identifier, "{"), identifier),
               "}",
             ),
           ),
         )
         .find({
-          field: Type.literal(DocWalkRef.fields.field, "pattern"),
+          field: g.Type.literal(DocWalkRef.fields.field, "pattern"),
           package: pkg,
           path: item,
           ref: identifier,
@@ -710,10 +711,10 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         document,
         start: first,
         end: last,
-      } = v(roots, "root");
-      const { start } = v(fields.WalkNode, "match");
-      const { value } = v(fields.Attribute, "pattern");
-      const { identifier } = v(fields.ItemRecordVariable, "declared");
+      } = g.v(roots, "root");
+      const { start } = g.v(fields.WalkNode, "match");
+      const { value } = g.v(fields.Attribute, "pattern");
+      const { identifier } = g.v(fields.ItemRecordVariable, "declared");
 
       return r
         .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -736,14 +737,14 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
           r.lt(start, last),
           r.eq(
             value,
-            Text.concat(
-              Text.concat(Type.literal(DocWalkIdent.fields.identifier, "{"), identifier),
+            g.Text.concat(
+              g.Text.concat(g.Type.literal(DocWalkIdent.fields.identifier, "{"), identifier),
               "}",
             ),
           ),
         )
         .find({
-          field: Type.literal(DocWalkRef.fields.field, "pattern"),
+          field: g.Type.literal(DocWalkRef.fields.field, "pattern"),
           package: pkg,
           path: item,
           ref: identifier,
@@ -754,7 +755,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_rounds of each run's program (WalkRound), by the run's document.
    */
-  const walkRoundsOf = query(delivery).rule((r) => {
+  const walkRoundsOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -764,8 +765,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, mode } = v(fields.WalkRound, "walk");
+    } = g.v(roots, "root");
+    const { start, mode } = g.v(fields.WalkRound, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -777,7 +778,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_texts of each run's program (WalkText), by the run's document.
    */
-  const walkTextsOf = query(delivery).rule((r) => {
+  const walkTextsOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -787,8 +788,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, caseSensitive, substring } = v(fields.WalkText, "walk");
+    } = g.v(roots, "root");
+    const { start, caseSensitive, substring } = g.v(fields.WalkText, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -807,11 +808,11 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
    * The graded items' declarations' nodes of the kinds the machine reads, as the package's
    * publication stores them (DeclarationElement).
    */
-  const declarationNodesOf = query(delivery).rule((r) => {
+  const declarationNodesOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, end, parent, kind } = v(fields.DeclarationElement, "node");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, end, parent, kind } = g.v(fields.DeclarationElement, "node");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -822,11 +823,11 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * Their attributes the machine reads (DeclarationAttribute).
    */
-  const declarationAttributesOf = query(delivery).rule((r) => {
+  const declarationAttributesOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, name, value } = v(fields.DeclarationAttribute, "attribute");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, name, value } = g.v(fields.DeclarationAttribute, "attribute");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -837,11 +838,11 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * Each qti-value's string value (DeclarationValueText).
    */
-  const declarationTextsOf = query(delivery).rule((r) => {
+  const declarationTextsOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, text } = v(fields.DeclarationValueText, "value");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, text } = g.v(fields.DeclarationValueText, "value");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -853,11 +854,11 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
    * The graded items' mappings, by their responses, their defaults and bounds parsed
    * (DeclaredMapping).
    */
-  const mappingsOf = query(delivery).rule((r) => {
+  const mappingsOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { identifier, dflt, lower, upper } = v(fields.DeclaredMapping, "mapping");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { identifier, dflt, lower, upper } = g.v(fields.DeclaredMapping, "mapping");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -868,11 +869,11 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * Their area mappings (DeclaredAreaMapping).
    */
-  const areaMappingsOf = query(delivery).rule((r) => {
+  const areaMappingsOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { identifier, dflt, lower, upper } = v(fields.DeclaredAreaMapping, "mapping");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { identifier, dflt, lower, upper } = g.v(fields.DeclaredAreaMapping, "mapping");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -891,11 +892,11 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
    * Their map entries, each by its element's start, its case sensitivity and mapped value parsed
    * (DeclaredMapEntry).
    */
-  const mapEntriesOf = query(delivery).rule((r) => {
+  const mapEntriesOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, identifier, caseSensitive, value } = v(fields.DeclaredMapEntry, "entry");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, identifier, caseSensitive, value } = g.v(fields.DeclaredMapEntry, "entry");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -920,11 +921,11 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * Their area map entries, each its area's kind and mapped value (DeclaredAreaEntry).
    */
-  const areaMapEntriesOf = query(delivery).rule((r) => {
+  const areaMapEntriesOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, identifier, kind, value } = v(fields.DeclaredAreaEntry, "entry");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, identifier, kind, value } = g.v(fields.DeclaredAreaEntry, "entry");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -942,11 +943,11 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * Each area map entry's coordinates, by its place (DeclaredAreaCoord).
    */
-  const areaCoordsOf = query(delivery).rule((r) => {
+  const areaCoordsOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, place, c } = v(fields.DeclaredAreaCoord, "coordinate");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, place, c } = g.v(fields.DeclaredAreaCoord, "coordinate");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -957,11 +958,11 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * Their lookup tables, by their outcomes, each its kind (DeclaredLookup).
    */
-  const lookupsOf = query(delivery).rule((r) => {
+  const lookupsOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, identifier, kind } = v(fields.DeclaredLookup, "table");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, identifier, kind } = g.v(fields.DeclaredLookup, "table");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -972,11 +973,11 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * Their match table entries, each its source (DeclaredMatchEntry).
    */
-  const matchEntriesOf = query(delivery).rule((r) => {
+  const matchEntriesOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, identifier, source } = v(fields.DeclaredMatchEntry, "entry");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, identifier, source } = g.v(fields.DeclaredMatchEntry, "entry");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -988,11 +989,11 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
    * Their interpolation table entries, each its source and whether it includes the boundary
    * (DeclaredInterpolationEntry).
    */
-  const interpolationEntriesOf = query(delivery).rule((r) => {
+  const interpolationEntriesOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, identifier, source, boundary } = v(fields.DeclaredInterpolationEntry, "entry");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, identifier, source, boundary } = g.v(fields.DeclaredInterpolationEntry, "entry");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -1011,11 +1012,11 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
    * Each map key, table entry's target and table's default, its cell of its base type
    * (DeclaredValue).
    */
-  const declaredValuesOf = query(delivery).rule((r) => {
+  const declaredValuesOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, value } = v(fields.DeclaredValue, "value");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, value } = g.v(fields.DeclaredValue, "value");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -1028,12 +1029,12 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
    * variables and its built-ins, as the ledger stores them (SessionVariableName), each kind by the
    * machine's token (VariableKindToken).
    */
-  const variableKindsOf = query(delivery).rule((r) => {
+  const variableKindsOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { identifier, declarationKind } = v(fields.SessionVariableName, "variable");
-    const { token: kind } = v(fields.VariableKindToken, "kind");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { identifier, declarationKind } = g.v(fields.SessionVariableName, "variable");
+    const { token: kind } = g.v(fields.VariableKindToken, "kind");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -1052,11 +1053,11 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
    * this one starts from ("It remains with this value for the duration of the item session unless
    * set to a different value", info §2.2.2.3).
    */
-  const previousOf = query(delivery).rule((r) => {
+  const previousOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const attempt = boundGradable;
-    const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-    const { at: earlier } = v(fields.ProcessedAttempt, "earlier");
+    const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+    const { at: earlier } = g.v(fields.ProcessedAttempt, "earlier");
 
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -1064,7 +1065,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       .where(r.lt(earlier, at))
       .find({ child, n, package: pkg, path, previous: r.max(earlier), stage });
   });
-  const boundPreviousIn = (r: Rule<DeliveryLevel>) => previousOf.bind(bySession(r));
+  const boundPreviousIn = (r: g.Rule<DeliveryLevel>) => previousOf.bind(bySession(r));
 
   /**
    * The session's last attempt processed before this one, where its item is adaptive (pantry's
@@ -1073,27 +1074,27 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
    * values that were assigned to them during the previous invocation of response processing", info
    * §2.2.2.3). A non-adaptive item's outcomes start at their defaults.
    */
-  const retainedOf = query(delivery).rule((r) => {
+  const retainedOf = g.query(delivery).rule((r) => {
     const boundPrevious = boundPreviousIn(r);
     const previous = boundPrevious;
-    const { child, package: pkg, path, n, stage, previous: at } = v(previous, "previous");
+    const { child, package: pkg, path, n, stage, previous: at } = g.v(previous, "previous");
 
     return r
       .match(previous, { child, n, package: pkg, path, previous: at, stage })
       .match(fields.ItemMode, { adaptive: true, package: pkg, path })
       .find({ child, n, package: pkg, path, previous: at, stage });
   });
-  const boundRetainedIn = (r: Rule<DeliveryLevel>) => retainedOf.bind(bySession(r));
+  const boundRetainedIn = (r: g.Rule<DeliveryLevel>) => retainedOf.bind(bySession(r));
 
   /**
    * The attempt's ordinal among its session's attempts, from 1: its numAttempts (§2.2.2.2: "the
    * number of attempts ... increases by 1 at the start of each attempt").
    */
-  const ordinalsOf = query(delivery).rule((r) => {
+  const ordinalsOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const attempt = boundGradable;
-    const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-    const { at: earlier } = v(fields.ResponseSnapshot, "earlier");
+    const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+    const { at: earlier } = g.v(fields.ResponseSnapshot, "earlier");
 
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -1108,7 +1109,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       .where(r.le(earlier, at))
       .find({ attempts: r.count(), child, package: pkg, path, stage });
   });
-  const boundOrdinalsIn = (r: Rule<DeliveryLevel>) => ordinalsOf.bind(bySession(r));
+  const boundOrdinalsIn = (r: g.Rule<DeliveryLevel>) => ordinalsOf.bind(bySession(r));
 
   /**
    * The run of the attempt: its key (child, package, path, stage), the seed its session draws under
@@ -1117,15 +1118,16 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
    * is `defaulted` where its attempt submitted every response at its default (DefaultSubmission,
    * Table 7.19.6), so the run starts each at its default in force.
    */
-  const runsOf = query(delivery)
+  const runsOf = g
+    .query(delivery)
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const boundOrdinals = boundOrdinalsIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
       const ordinal = boundOrdinals;
-      const { attempts } = v(ordinal, "ordinal");
-      const { seed } = v(fields.SessionSeed, "seed");
+      const { attempts } = g.v(ordinal, "ordinal");
+      const { seed } = g.v(fields.SessionSeed, "seed");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -1134,11 +1136,11 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         .match(fields.SessionSeed, { child, package: pkg, path, seed, stage })
         .find({
           child,
-          defaulted: Type.literal(DocumentRun.fields.defaulted, false),
-          label: Fn.call(responseLabel, { attempts }),
+          defaulted: g.Type.literal(DocumentRun.fields.defaulted, false),
+          label: g.Fn.call(responseLabel, { attempts }),
           package: pkg,
           path,
-          seed: Fn.call(seedStreamKey, { seed }),
+          seed: g.Fn.call(seedStreamKey, { seed }),
           stage,
         });
     })
@@ -1146,10 +1148,10 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       const boundGradable = boundGradableIn(r);
       const boundOrdinals = boundOrdinalsIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
       const ordinal = boundOrdinals;
-      const { attempts } = v(ordinal, "ordinal");
-      const { seed } = v(fields.SessionSeed, "seed");
+      const { attempts } = g.v(ordinal, "ordinal");
+      const { seed } = g.v(fields.SessionSeed, "seed");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -1158,11 +1160,11 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         .match(fields.SessionSeed, { child, package: pkg, path, seed, stage })
         .find({
           child,
-          defaulted: Type.literal(DocumentRun.fields.defaulted, true),
-          label: Fn.call(responseLabel, { attempts }),
+          defaulted: g.Type.literal(DocumentRun.fields.defaulted, true),
+          label: g.Fn.call(responseLabel, { attempts }),
           package: pkg,
           path,
-          seed: Fn.call(seedStreamKey, { seed }),
+          seed: g.Fn.call(seedStreamKey, { seed }),
           stage,
         });
     });
@@ -1174,16 +1176,17 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
    * and numAttempts a header itself, and reads each variable's kind, cardinality and base type from
    * the run's declarations (`values_of`).
    */
-  const varsOf = query(delivery)
+  const varsOf = g
+    .query(delivery)
     .rule((r) => {
       const boundPrevious = boundPreviousIn(r);
       const previous = boundPrevious;
-      const { child, package: pkg, path, stage } = v(previous, "previous");
+      const { child, package: pkg, path, stage } = g.v(previous, "previous");
 
       return r.match(previous, { child, package: pkg, path, stage }).find({
         child,
-        holds: Type.literal(DocGiven.fields.holds, "value"),
-        identifier: Type.literal(DocGiven.fields.identifier, "completionStatus"),
+        holds: g.Type.literal(DocGiven.fields.holds, "value"),
+        identifier: g.Type.literal(DocGiven.fields.identifier, "completionStatus"),
         package: pkg,
         path,
         stage,
@@ -1192,8 +1195,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundRetained = boundRetainedIn(r);
       const retained = boundRetained;
-      const { child, package: pkg, path, stage } = v(retained, "retained");
-      const { identifier } = v(fields.ItemVariable, "outcome");
+      const { child, package: pkg, path, stage } = g.v(retained, "retained");
+      const { identifier } = g.v(fields.ItemVariable, "outcome");
 
       return r
         .match(retained, { child, package: pkg, path, stage })
@@ -1205,7 +1208,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier,
           package: pkg,
           path,
@@ -1215,8 +1218,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundRetained = boundRetainedIn(r);
       const retained = boundRetained;
-      const { child, package: pkg, path, stage } = v(retained, "retained");
-      const { identifier } = v(fields.ItemRecordVariable, "outcome");
+      const { child, package: pkg, path, stage } = g.v(retained, "retained");
+      const { identifier } = g.v(fields.ItemRecordVariable, "outcome");
 
       return r
         .match(retained, { child, package: pkg, path, stage })
@@ -1228,7 +1231,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier,
           package: pkg,
           path,
@@ -1238,8 +1241,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable } = v(fields.ItemSessionValue, "set");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable } = g.v(fields.ItemSessionValue, "set");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -1253,7 +1256,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -1263,8 +1266,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable } = v(fields.ItemSessionValue, "set");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable } = g.v(fields.ItemSessionValue, "set");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -1278,7 +1281,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "correct"),
+          holds: g.Type.literal(DocGiven.fields.holds, "correct"),
           identifier: variable,
           package: pkg,
           path,
@@ -1288,8 +1291,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable } = v(fields.ItemSessionValue, "set");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable } = g.v(fields.ItemSessionValue, "set");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -1303,7 +1306,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "default"),
+          holds: g.Type.literal(DocGiven.fields.holds, "default"),
           identifier: variable,
           package: pkg,
           path,
@@ -1316,11 +1319,11 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
    * declined, by the run key, at the start of the application's operator: what the machine reads as
    * evaluated, so it demands no application twice and a declined one's value is NULL.
    */
-  const evaluationsOf = query(delivery).rule((r) => {
+  const evaluationsOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const attempt = boundGradable;
-    const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-    const { operator } = v(fields.OperatorEvaluation, "evaluation");
+    const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+    const { operator } = g.v(fields.OperatorEvaluation, "evaluation");
 
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -1333,25 +1336,25 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
    * (HumanOperatorValue, append-only, "the latest the one in force"), by the run key and the
    * group's rubric.
    */
-  const humanLatestOf = query(delivery).rule((r) => {
+  const humanLatestOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const attempt = boundGradable;
-    const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-    const { rubric, asserted } = v(fields.HumanOperatorValue, "person");
+    const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+    const { rubric, asserted } = g.v(fields.HumanOperatorValue, "person");
 
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.HumanOperatorValue, { asserted, at, child, n, package: pkg, path, rubric })
       .find({ at, child, latest: r.max(asserted), n, package: pkg, path, rubric, stage });
   });
-  const boundHumanLatestIn = (r: Rule<DeliveryLevel>) => humanLatestOf.bind(bySession(r));
+  const boundHumanLatestIn = (r: g.Rule<DeliveryLevel>) => humanLatestOf.bind(bySession(r));
 
   /**
    * Each person's value in force of a rubric group of the graded attempt, by the run key and the
    * group's rubric: what the grader reads in place of each of the group's draws, where the
    * attempt's run asked a person for it (HumanDemand).
    */
-  const humansOf = query(delivery).rule((r) => {
+  const humansOf = g.query(delivery).rule((r) => {
     const boundHumanLatest = boundHumanLatestIn(r);
     const latest = boundHumanLatest;
     const {
@@ -1363,8 +1366,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       at,
       rubric,
       latest: asserted,
-    } = v(latest, "latest");
-    const { score } = v(fields.HumanOperatorValue, "inForce");
+    } = g.v(latest, "latest");
+    const { score } = g.v(fields.HumanOperatorValue, "inForce");
 
     return r
       .match(latest, { at, child, latest: asserted, n, package: pkg, path, rubric, stage })
@@ -1387,7 +1390,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
    * rubric: the `feedback` field of the record the grader reads in place of the group's draws, as a
    * reply's feedback is.
    */
-  const humanFeedbacksOf = query(delivery).rule((r) => {
+  const humanFeedbacksOf = g.query(delivery).rule((r) => {
     const boundHumanLatest = boundHumanLatestIn(r);
     const latest = boundHumanLatest;
     const {
@@ -1399,8 +1402,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
       at,
       rubric,
       latest: asserted,
-    } = v(latest, "latestFeedback");
-    const { feedback } = v(fields.HumanOperatorFeedback, "feedbackInForce");
+    } = g.v(latest, "latestFeedback");
+    const { feedback } = g.v(fields.HumanOperatorFeedback, "feedbackInForce");
 
     return r
       .match(latest, { at, child, latest: asserted, n, package: pkg, path, rubric, stage })
@@ -1425,14 +1428,15 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
    * decline, or a request with no reply yet, gives none, and the gradable gate holds a pending one
    * back.
    */
-  const repliesOf = query(delivery)
+  const repliesOf = g
+    .query(delivery)
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-      const { operator, outcome } = v(fields.OperatorEvaluation, "reply");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+      const { operator, outcome } = g.v(fields.OperatorEvaluation, "reply");
       const replied = EvaluationOutcome.arm(outcome, "replied");
-      const { score } = v(replied, "replied");
+      const { score } = g.v(replied, "replied");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -1440,26 +1444,26 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         .match(replied, { score })
         .find({
           child,
-          field: Type.literal(DocReply.fields.field, "score"),
+          field: g.Type.literal(DocReply.fields.field, "score"),
           package: pkg,
           path,
           stage,
           start: operator,
-          value: QtiValue.make("float", { value: Type.base(score) }),
+          value: QtiValue.make("float", { value: g.Type.base(score) }),
         });
     })
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-      const { operator, feedback } = v(fields.OperatorFeedback, "feedback");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+      const { operator, feedback } = g.v(fields.OperatorFeedback, "feedback");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.OperatorFeedback, { at, child, feedback, n, operator, package: pkg, path })
         .find({
           child,
-          field: Type.literal(DocReply.fields.field, "feedback"),
+          field: g.Type.literal(DocReply.fields.field, "feedback"),
           package: pkg,
           path,
           stage,
@@ -1472,11 +1476,11 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
    * The registry's table bindings (RegistryBinding): content, the same rows for every run, each
    * closed id by its name (OperatorClassToken, TableRoleToken, RegistryTableName).
    */
-  const tableBindingsOf = query(delivery).rule((r) => {
-    const { class: operatorClass, place, role, table } = v(fields.RegistryBinding, "binding");
-    const { token: classToken } = v(fields.OperatorClassToken, "bindingClass");
-    const { token: roleToken } = v(fields.TableRoleToken, "bindingRole");
-    const { name: identifier } = v(fields.RegistryTableName, "bindingTable");
+  const tableBindingsOf = g.query(delivery).rule((r) => {
+    const { class: operatorClass, place, role, table } = g.v(fields.RegistryBinding, "binding");
+    const { token: classToken } = g.v(fields.OperatorClassToken, "bindingClass");
+    const { token: roleToken } = g.v(fields.TableRoleToken, "bindingRole");
+    const { name: identifier } = g.v(fields.RegistryTableName, "bindingTable");
 
     return r
       .match(fields.RegistryBinding, { class: operatorClass, place, role, table })
@@ -1490,10 +1494,10 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
    * Every entry of the registry's tables (RegistryEntry), maps' and lists' alike, by its table's
    * name and its key's text.
    */
-  const tableEntriesOf = query(delivery).rule((r) => {
-    const { key, place, table } = v(fields.RegistryEntry, "entry");
-    const { name: identifier } = v(fields.RegistryTableName, "entryTable");
-    const { text } = v(fields.RegistryWordText, "entryKey");
+  const tableEntriesOf = g.query(delivery).rule((r) => {
+    const { key, place, table } = g.v(fields.RegistryEntry, "entry");
+    const { name: identifier } = g.v(fields.RegistryTableName, "entryTable");
+    const { text } = g.v(fields.RegistryWordText, "entryKey");
 
     return r
       .match(fields.RegistryEntry, { key, place, table })
@@ -1506,10 +1510,10 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
    * Each map table's value of each of its keys (RegistryValue), by its table's name and its key's
    * text.
    */
-  const tableValuesOf = query(delivery).rule((r) => {
-    const { key, table, value } = v(fields.RegistryValue, "value");
-    const { name: identifier } = v(fields.RegistryTableName, "valueTable");
-    const { text } = v(fields.RegistryWordText, "valueKey");
+  const tableValuesOf = g.query(delivery).rule((r) => {
+    const { key, table, value } = g.v(fields.RegistryValue, "value");
+    const { name: identifier } = g.v(fields.RegistryTableName, "valueTable");
+    const { text } = g.v(fields.RegistryWordText, "valueKey");
 
     return r
       .match(fields.RegistryValue, { key, table, value })
@@ -1522,19 +1526,20 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
    * The attempt's values that cross as `doc_singles` rows: its snapshot's, its session's template
    * values and an adaptive item's outcomes after its previous attempt.
    */
-  const singlesOf = query(delivery)
+  const singlesOf = g
+    .query(delivery)
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-      const { variable, value } = v(fields.SnapshotSingle, "value");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+      const { variable, value } = g.v(fields.SnapshotSingle, "value");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingle, { at, child, n, package: pkg, path, value, variable })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -1545,8 +1550,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable, value } = v(fields.ItemSessionValueSingle, "value");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable, value } = g.v(fields.ItemSessionValueSingle, "value");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -1561,7 +1566,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -1572,8 +1577,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable, value } = v(fields.ItemSessionValueSingle, "value");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable, value } = g.v(fields.ItemSessionValueSingle, "value");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -1588,7 +1593,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "correct"),
+          holds: g.Type.literal(DocGiven.fields.holds, "correct"),
           identifier: variable,
           package: pkg,
           path,
@@ -1599,8 +1604,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable, value } = v(fields.ItemSessionValueSingle, "value");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable, value } = g.v(fields.ItemSessionValueSingle, "value");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -1615,7 +1620,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "default"),
+          holds: g.Type.literal(DocGiven.fields.holds, "default"),
           identifier: variable,
           package: pkg,
           path,
@@ -1626,24 +1631,26 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundOrdinals = boundOrdinalsIn(r);
       const ordinal = boundOrdinals;
-      const { child, package: pkg, path, stage, attempts } = v(ordinal, "ordinal");
+      const { child, package: pkg, path, stage, attempts } = g.v(ordinal, "ordinal");
 
       return r.match(ordinal, { attempts, child, package: pkg, path, stage }).find({
         child,
-        holds: Type.literal(DocGiven.fields.holds, "value"),
-        identifier: Type.literal(DocGiven.fields.identifier, "numAttempts"),
+        holds: g.Type.literal(DocGiven.fields.holds, "value"),
+        identifier: g.Type.literal(DocGiven.fields.identifier, "numAttempts"),
         package: pkg,
         path,
         stage,
-        value: QtiValue.make("integer", { value: Type.cast(attempts, QtiInteger) }),
+        value: QtiValue.make("integer", {
+          value: g.Type.cast(attempts, QtiValue.arms.integer.value),
+        }),
       });
     })
     .rule((r) => {
       const boundPrevious = boundPreviousIn(r);
       const previous = boundPrevious;
-      const { child, package: pkg, path, n, stage, previous: at } = v(previous, "previous");
-      const { completionStatus } = v(fields.ProcessedAttempt, "previousStatus");
-      const { token } = v(fields.CompletionStatusToken, "previousToken");
+      const { child, package: pkg, path, n, stage, previous: at } = g.v(previous, "previous");
+      const { completionStatus } = g.v(fields.ProcessedAttempt, "previousStatus");
+      const { token } = g.v(fields.CompletionStatusToken, "previousToken");
 
       return r
         .match(previous, { child, n, package: pkg, path, previous: at, stage })
@@ -1651,8 +1658,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         .match(fields.CompletionStatusToken, { status: completionStatus, token })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
-          identifier: Type.literal(DocGiven.fields.identifier, "completionStatus"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
+          identifier: g.Type.literal(DocGiven.fields.identifier, "completionStatus"),
           package: pkg,
           path,
           stage,
@@ -1662,8 +1669,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundRetained = boundRetainedIn(r);
       const retained = boundRetained;
-      const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
-      const { variable, value } = v(fields.SnapshotSingle, "value");
+      const { child, package: pkg, path, n, stage, previous: at } = g.v(retained, "retained");
+      const { variable, value } = g.v(fields.SnapshotSingle, "value");
 
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
@@ -1676,7 +1683,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         .match(fields.SnapshotSingle, { at, child, n, package: pkg, path, value, variable })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -1689,12 +1696,13 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
    * The attempt's values that cross as `doc_multiples` rows: its snapshot's, its session's template
    * values and an adaptive item's outcomes after its previous attempt.
    */
-  const multiplesOf = query(delivery)
+  const multiplesOf = g
+    .query(delivery)
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-      const { variable, value, count } = v(fields.SnapshotMultiple, "value");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+      const { variable, value, count } = g.v(fields.SnapshotMultiple, "value");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -1711,7 +1719,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           count,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -1722,8 +1730,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable, value, count } = v(fields.ItemSessionValueMultiple, "value");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable, value, count } = g.v(fields.ItemSessionValueMultiple, "value");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -1740,7 +1748,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           count,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -1751,8 +1759,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable, value, count } = v(fields.ItemSessionValueMultiple, "value");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable, value, count } = g.v(fields.ItemSessionValueMultiple, "value");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -1769,7 +1777,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           count,
-          holds: Type.literal(DocGiven.fields.holds, "correct"),
+          holds: g.Type.literal(DocGiven.fields.holds, "correct"),
           identifier: variable,
           package: pkg,
           path,
@@ -1780,8 +1788,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable, value, count } = v(fields.ItemSessionValueMultiple, "value");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable, value, count } = g.v(fields.ItemSessionValueMultiple, "value");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -1798,7 +1806,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           count,
-          holds: Type.literal(DocGiven.fields.holds, "default"),
+          holds: g.Type.literal(DocGiven.fields.holds, "default"),
           identifier: variable,
           package: pkg,
           path,
@@ -1809,8 +1817,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundRetained = boundRetainedIn(r);
       const retained = boundRetained;
-      const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
-      const { variable, value, count } = v(fields.SnapshotMultiple, "value");
+      const { child, package: pkg, path, n, stage, previous: at } = g.v(retained, "retained");
+      const { variable, value, count } = g.v(fields.SnapshotMultiple, "value");
 
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
@@ -1833,7 +1841,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           count,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -1846,12 +1854,13 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
    * The attempt's values that cross as `doc_ordereds` rows: its snapshot's, its session's template
    * values and an adaptive item's outcomes after its previous attempt.
    */
-  const orderedsOf = query(delivery)
+  const orderedsOf = g
+    .query(delivery)
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-      const { variable, value, place } = v(fields.SnapshotOrdered, "value");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+      const { variable, value, place } = g.v(fields.SnapshotOrdered, "value");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -1867,7 +1876,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -1879,8 +1888,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable, value, place } = v(fields.ItemSessionValueOrdered, "value");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable, value, place } = g.v(fields.ItemSessionValueOrdered, "value");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -1896,7 +1905,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -1908,8 +1917,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable, value, place } = v(fields.ItemSessionValueOrdered, "value");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable, value, place } = g.v(fields.ItemSessionValueOrdered, "value");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -1925,7 +1934,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "correct"),
+          holds: g.Type.literal(DocGiven.fields.holds, "correct"),
           identifier: variable,
           package: pkg,
           path,
@@ -1937,8 +1946,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable, value, place } = v(fields.ItemSessionValueOrdered, "value");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable, value, place } = g.v(fields.ItemSessionValueOrdered, "value");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -1954,7 +1963,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "default"),
+          holds: g.Type.literal(DocGiven.fields.holds, "default"),
           identifier: variable,
           package: pkg,
           path,
@@ -1966,8 +1975,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundRetained = boundRetainedIn(r);
       const retained = boundRetained;
-      const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
-      const { variable, value, place } = v(fields.SnapshotOrdered, "value");
+      const { child, package: pkg, path, n, stage, previous: at } = g.v(retained, "retained");
+      const { variable, value, place } = g.v(fields.SnapshotOrdered, "value");
 
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
@@ -1989,7 +1998,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -2003,12 +2012,13 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
    * The attempt's values that cross as `doc_fields` rows: its snapshot's, its session's template
    * values and an adaptive item's outcomes after its previous attempt.
    */
-  const recordsOf = query(delivery)
+  const recordsOf = g
+    .query(delivery)
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-      const { variable, value, field } = v(fields.SnapshotRecord, "value");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+      const { variable, value, field } = g.v(fields.SnapshotRecord, "value");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -2025,7 +2035,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           field,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -2036,8 +2046,8 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundRetained = boundRetainedIn(r);
       const retained = boundRetained;
-      const { child, package: pkg, path, n, stage, previous: at } = v(retained, "retained");
-      const { variable, value, field } = v(fields.SnapshotRecord, "value");
+      const { child, package: pkg, path, n, stage, previous: at } = g.v(retained, "retained");
+      const { variable, value, field } = g.v(fields.SnapshotRecord, "value");
 
       return r
         .match(retained, { child, n, package: pkg, path, previous: at, stage })
@@ -2060,7 +2070,7 @@ export const gradeArgumentsOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           field,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -2137,18 +2147,18 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
    * The call's parameters that name the answered item session.
    */
   const answeredKey = {
-    child: param("child", LearnerId),
-    n: param("n", fields.ResponseSnapshot.fields.n),
-    package: param("package", fields.ItemSession.fields.package),
-    path: param("path", fields.ItemSession.fields.path),
+    child: g.param("child", LearnerId),
+    n: g.param("n", fields.ResponseSnapshot.fields.n),
+    package: g.param("package", fields.ItemSession.fields.package),
+    path: g.param("path", fields.ItemSession.fields.path),
   } as const;
 
   /**
    * The item session the call answers: the child's, at the place the call names, with the stage
    * that holds it.
    */
-  const answeredOf = query(delivery).rule((r) => {
-    const { stage } = v(fields.ItemSession, "answered");
+  const answeredOf = g.query(delivery).rule((r) => {
+    const { stage } = g.v(fields.ItemSession, "answered");
 
     return r
       .match(fields.ItemSession, {
@@ -2172,9 +2182,9 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
    * The answered session's latest attempt before the call, whose outcomes and completion status are
    * the values in force, once its response processing ran.
    */
-  const latestAtOf = query(delivery).rule((r) => {
-    const { child, package: pkg, path, n, stage } = v(answered, "answered");
-    const { at } = v(fields.ResponseSnapshot, "attempt");
+  const latestAtOf = g.query(delivery).rule((r) => {
+    const { child, package: pkg, path, n, stage } = g.v(answered, "answered");
+    const { at } = g.v(fields.ResponseSnapshot, "attempt");
 
     return r
       .match(answered, { child, n, package: pkg, path, stage })
@@ -2182,8 +2192,8 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       .find({ child, latest: r.max(at), n, package: pkg, path, stage });
   });
   const latestAt = latestAtOf.bind(answeredKey);
-  const latestOf = query(delivery).rule((r) => {
-    const { child, package: pkg, path, n, stage, latest: at } = v(latestAt, "latest");
+  const latestOf = g.query(delivery).rule((r) => {
+    const { child, package: pkg, path, n, stage, latest: at } = g.v(latestAt, "latest");
 
     return r
       .match(latestAt, { child, latest: at, n, package: pkg, path, stage })
@@ -2195,8 +2205,8 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
    * The answered session, by its key: the one item session the values in force are read over
    * (`valuesInForce`, each bound to it alone).
    */
-  const latestSessionOf = query(delivery).rule((r) => {
-    const { child, package: pkg, path, n } = v(boundLatest, "latestSession");
+  const latestSessionOf = g.query(delivery).rule((r) => {
+    const { child, package: pkg, path, n } = g.v(boundLatest, "latestSession");
 
     return r
       .match(boundLatest, { child, n, package: pkg, path })
@@ -2204,8 +2214,8 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
   });
   const latestSession = latestSessionOf.bind(answeredKey);
   const valuesInForce = valuesInForceOf(delivery);
-  const processedOf = query(delivery).rule((r) => {
-    const { child, package: pkg, path, n, stage, at } = v(boundLatest, "attempt");
+  const processedOf = g.query(delivery).rule((r) => {
+    const { child, package: pkg, path, n, stage, at } = g.v(boundLatest, "attempt");
 
     return r
       .match(boundLatest, { at, child, n, package: pkg, path, stage })
@@ -2218,9 +2228,9 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
    * The item body's element nodes, its `qti-item-body` among them, each kind by its name, as the
    * package's publication stores them (`ItemBodyElement`).
    */
-  const body = query(delivery).rule((r) => {
-    const { package: pkg, path } = v(answered, "answered");
-    const { start, end, parent, kind } = v(fields.ItemBodyElement, "bodyNode");
+  const body = g.query(delivery).rule((r) => {
+    const { package: pkg, path } = g.v(answered, "answered");
+    const { start, end, parent, kind } = g.v(fields.ItemBodyElement, "bodyNode");
 
     return r
       .match(answered, { package: pkg, path })
@@ -2232,9 +2242,9 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
    * The attributes of the body's elements admission reads, as the package's publication stores
    * them (`ItemBodyAttribute`).
    */
-  const bodyAttributes = query(delivery).rule((r) => {
-    const { package: pkg, path } = v(answered, "answered");
-    const { start, name, value } = v(fields.ItemBodyAttribute, "attribute");
+  const bodyAttributes = g.query(delivery).rule((r) => {
+    const { package: pkg, path } = g.v(answered, "answered");
+    const { start, name, value } = g.v(fields.ItemBodyAttribute, "attribute");
 
     return r
       .match(answered, { package: pkg, path })
@@ -2248,15 +2258,15 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
    * the caller's to state, one evaluation per statement for each setting.
    */
   const runsOf = (validate: boolean) =>
-    query(delivery).rule((r) => {
-      const { child, package: pkg, path, stage } = v(answered, "answered");
+    g.query(delivery).rule((r) => {
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
 
       return r.match(answered, { child, package: pkg, path, stage }).find({
         child,
         package: pkg,
         path,
         stage,
-        validate: Type.literal(AdmissionRun.fields.validate, validate),
+        validate: g.Type.literal(AdmissionRun.fields.validate, validate),
       });
     });
 
@@ -2264,9 +2274,9 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
    * The item's declarations, their attributes the machine reads, each `qti-value`'s string
    * value and its variables' kinds, as the grading statement reads them.
    */
-  const declarations = query(delivery).rule((r) => {
-    const { package: pkg, path: item } = v(answered, "answered");
-    const { start, end, parent, kind } = v(fields.DeclarationElement, "node");
+  const declarations = g.query(delivery).rule((r) => {
+    const { package: pkg, path: item } = g.v(answered, "answered");
+    const { start, end, parent, kind } = g.v(fields.DeclarationElement, "node");
 
     return r
       .match(answered, { package: pkg, path: item })
@@ -2274,9 +2284,9 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       .find({ end, kind, package: pkg, parent, path: item, start });
   });
 
-  const declarationAttributes = query(delivery).rule((r) => {
-    const { package: pkg, path: item } = v(answered, "answered");
-    const { start, name, value } = v(fields.DeclarationAttribute, "attribute");
+  const declarationAttributes = g.query(delivery).rule((r) => {
+    const { package: pkg, path: item } = g.v(answered, "answered");
+    const { start, name, value } = g.v(fields.DeclarationAttribute, "attribute");
 
     return r
       .match(answered, { package: pkg, path: item })
@@ -2284,9 +2294,9 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       .find({ name, package: pkg, path: item, start, value });
   });
 
-  const declarationTexts = query(delivery).rule((r) => {
-    const { package: pkg, path: item } = v(answered, "answered");
-    const { start, text } = v(fields.DeclarationValueText, "value");
+  const declarationTexts = g.query(delivery).rule((r) => {
+    const { package: pkg, path: item } = g.v(answered, "answered");
+    const { start, text } = g.v(fields.DeclarationValueText, "value");
 
     return r
       .match(answered, { package: pkg, path: item })
@@ -2294,10 +2304,10 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
       .find({ package: pkg, path: item, start, text });
   });
 
-  const kinds = query(delivery).rule((r) => {
-    const { package: pkg, path: item } = v(answered, "answered");
-    const { identifier, declarationKind } = v(fields.SessionVariableName, "variable");
-    const { token: kind } = v(fields.VariableKindToken, "kind");
+  const kinds = g.query(delivery).rule((r) => {
+    const { package: pkg, path: item } = g.v(answered, "answered");
+    const { identifier, declarationKind } = g.v(fields.SessionVariableName, "variable");
+    const { token: kind } = g.v(fields.VariableKindToken, "kind");
 
     return r
       .match(answered, { package: pkg, path: item })
@@ -2317,10 +2327,11 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
    * each value the session's template processing set. The machine gives every declared response a
    * header itself (`values_of`).
    */
-  const vars = query(delivery)
+  const vars = g
+    .query(delivery)
     .rule((r) => {
-      const { child, package: pkg, path, stage } = v(processed, "processed");
-      const { identifier } = v(fields.ItemVariable, "outcome");
+      const { child, package: pkg, path, stage } = g.v(processed, "processed");
+      const { identifier } = g.v(fields.ItemVariable, "outcome");
 
       return r
         .match(processed, { child, package: pkg, path, stage })
@@ -2332,7 +2343,7 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier,
           package: pkg,
           path,
@@ -2340,8 +2351,8 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         });
     })
     .rule((r) => {
-      const { child, package: pkg, path, stage } = v(processed, "processed");
-      const { identifier } = v(fields.ItemRecordVariable, "outcome");
+      const { child, package: pkg, path, stage } = g.v(processed, "processed");
+      const { identifier } = g.v(fields.ItemRecordVariable, "outcome");
 
       return r
         .match(processed, { child, package: pkg, path, stage })
@@ -2353,7 +2364,7 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier,
           package: pkg,
           path,
@@ -2361,20 +2372,20 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         });
     })
     .rule((r) => {
-      const { child, package: pkg, path, stage } = v(processed, "processed");
+      const { child, package: pkg, path, stage } = g.v(processed, "processed");
 
       return r.match(processed, { child, package: pkg, path, stage }).find({
         child,
-        holds: Type.literal(DocGiven.fields.holds, "value"),
-        identifier: Type.literal(DocGiven.fields.identifier, "completionStatus"),
+        holds: g.Type.literal(DocGiven.fields.holds, "value"),
+        identifier: g.Type.literal(DocGiven.fields.identifier, "completionStatus"),
         package: pkg,
         path,
         stage,
       });
     })
     .rule((r) => {
-      const { child, package: pkg, path, stage } = v(answered, "answered");
-      const { variable } = v(fields.ItemSessionValue, "set");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
+      const { variable } = g.v(fields.ItemSessionValue, "set");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
@@ -2388,7 +2399,7 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -2396,8 +2407,8 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         });
     })
     .rule((r) => {
-      const { child, package: pkg, path, stage } = v(answered, "answered");
-      const { variable } = v(fields.ItemSessionValue, "set");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
+      const { variable } = g.v(fields.ItemSessionValue, "set");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
@@ -2411,7 +2422,7 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "correct"),
+          holds: g.Type.literal(DocGiven.fields.holds, "correct"),
           identifier: variable,
           package: pkg,
           path,
@@ -2419,8 +2430,8 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         });
     })
     .rule((r) => {
-      const { child, package: pkg, path, stage } = v(answered, "answered");
-      const { variable } = v(fields.ItemSessionValue, "set");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
+      const { variable } = g.v(fields.ItemSessionValue, "set");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
@@ -2434,7 +2445,7 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "default"),
+          holds: g.Type.literal(DocGiven.fields.holds, "default"),
           identifier: variable,
           package: pkg,
           path,
@@ -2446,21 +2457,22 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
    * The values that cross as `doc_singles` rows: the posted responses, the latest attempt's
    * outcomes in force and the session's template values.
    */
-  const singles = query(delivery)
+  const singles = g
+    .query(delivery)
     .rule((r) => {
-      const { child, package: pkg, path, stage } = v(answered, "answered");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
       const given = r.relation("singles", {
         value: fields.SnapshotSingle.fields.value,
         variable: fields.SnapshotSingle.fields.variable,
       });
-      const { variable, value } = v(given, "value");
+      const { variable, value } = g.v(given, "value");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { value, variable })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -2470,9 +2482,9 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const attempt = boundLatest;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
       const inForce = valuesInForce.Single.bind({ sessions: latestSession });
-      const { variable, value } = v(inForce, "value");
+      const { variable, value } = g.v(inForce, "value");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -2485,7 +2497,7 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -2495,9 +2507,9 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const attempt = boundLatest;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-      const { completionStatus } = v(fields.ProcessedAttempt, "latestStatus");
-      const { token } = v(fields.CompletionStatusToken, "latestToken");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+      const { completionStatus } = g.v(fields.ProcessedAttempt, "latestStatus");
+      const { token } = g.v(fields.CompletionStatusToken, "latestToken");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -2505,8 +2517,8 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         .match(fields.CompletionStatusToken, { status: completionStatus, token })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
-          identifier: Type.literal(DocGiven.fields.identifier, "completionStatus"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
+          identifier: g.Type.literal(DocGiven.fields.identifier, "completionStatus"),
           package: pkg,
           path,
           stage,
@@ -2514,8 +2526,8 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         });
     })
     .rule((r) => {
-      const { child, package: pkg, path, stage } = v(answered, "answered");
-      const { variable, value } = v(fields.ItemSessionValueSingle, "value");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
+      const { variable, value } = g.v(fields.ItemSessionValueSingle, "value");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
@@ -2530,7 +2542,7 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -2539,8 +2551,8 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         });
     })
     .rule((r) => {
-      const { child, package: pkg, path, stage } = v(answered, "answered");
-      const { variable, value } = v(fields.ItemSessionValueSingle, "value");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
+      const { variable, value } = g.v(fields.ItemSessionValueSingle, "value");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
@@ -2555,7 +2567,7 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "correct"),
+          holds: g.Type.literal(DocGiven.fields.holds, "correct"),
           identifier: variable,
           package: pkg,
           path,
@@ -2564,8 +2576,8 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         });
     })
     .rule((r) => {
-      const { child, package: pkg, path, stage } = v(answered, "answered");
-      const { variable, value } = v(fields.ItemSessionValueSingle, "value");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
+      const { variable, value } = g.v(fields.ItemSessionValueSingle, "value");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
@@ -2580,7 +2592,7 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "default"),
+          holds: g.Type.literal(DocGiven.fields.holds, "default"),
           identifier: variable,
           package: pkg,
           path,
@@ -2593,15 +2605,16 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
    * The values that cross as `doc_multiples` rows: the posted responses, the latest attempt's
    * outcomes in force and the session's template values.
    */
-  const multiples = query(delivery)
+  const multiples = g
+    .query(delivery)
     .rule((r) => {
-      const { child, package: pkg, path, stage } = v(answered, "answered");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
       const given = r.relation("multiples", {
         count: fields.SnapshotMultiple.fields.count,
         value: fields.SnapshotMultiple.fields.value,
         variable: fields.SnapshotMultiple.fields.variable,
       });
-      const { variable, value, count } = v(given, "value");
+      const { variable, value, count } = g.v(given, "value");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
@@ -2609,7 +2622,7 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           count,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -2619,8 +2632,8 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const attempt = boundLatest;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-      const { variable, value, count } = v(fields.SnapshotMultiple, "value");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+      const { variable, value, count } = g.v(fields.SnapshotMultiple, "value");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -2643,7 +2656,7 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           count,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -2652,8 +2665,8 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         });
     })
     .rule((r) => {
-      const { child, package: pkg, path, stage } = v(answered, "answered");
-      const { variable, value, count } = v(fields.ItemSessionValueMultiple, "value");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
+      const { variable, value, count } = g.v(fields.ItemSessionValueMultiple, "value");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
@@ -2670,7 +2683,7 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           count,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -2679,8 +2692,8 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         });
     })
     .rule((r) => {
-      const { child, package: pkg, path, stage } = v(answered, "answered");
-      const { variable, value, count } = v(fields.ItemSessionValueMultiple, "value");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
+      const { variable, value, count } = g.v(fields.ItemSessionValueMultiple, "value");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
@@ -2697,7 +2710,7 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           count,
-          holds: Type.literal(DocGiven.fields.holds, "correct"),
+          holds: g.Type.literal(DocGiven.fields.holds, "correct"),
           identifier: variable,
           package: pkg,
           path,
@@ -2706,8 +2719,8 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         });
     })
     .rule((r) => {
-      const { child, package: pkg, path, stage } = v(answered, "answered");
-      const { variable, value, count } = v(fields.ItemSessionValueMultiple, "value");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
+      const { variable, value, count } = g.v(fields.ItemSessionValueMultiple, "value");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
@@ -2724,7 +2737,7 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           count,
-          holds: Type.literal(DocGiven.fields.holds, "default"),
+          holds: g.Type.literal(DocGiven.fields.holds, "default"),
           identifier: variable,
           package: pkg,
           path,
@@ -2737,22 +2750,23 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
    * The values that cross as `doc_ordereds` rows: the posted responses, the latest attempt's
    * outcomes in force and the session's template values.
    */
-  const ordereds = query(delivery)
+  const ordereds = g
+    .query(delivery)
     .rule((r) => {
-      const { child, package: pkg, path, stage } = v(answered, "answered");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
       const given = r.relation("ordereds", {
         place: fields.SnapshotOrdered.fields.place,
         value: fields.SnapshotOrdered.fields.value,
         variable: fields.SnapshotOrdered.fields.variable,
       });
-      const { variable, value, place } = v(given, "value");
+      const { variable, value, place } = g.v(given, "value");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { place, value, variable })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -2763,8 +2777,8 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const attempt = boundLatest;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-      const { variable, value, place } = v(fields.SnapshotOrdered, "value");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+      const { variable, value, place } = g.v(fields.SnapshotOrdered, "value");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -2786,7 +2800,7 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -2796,8 +2810,8 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         });
     })
     .rule((r) => {
-      const { child, package: pkg, path, stage } = v(answered, "answered");
-      const { variable, value, place } = v(fields.ItemSessionValueOrdered, "value");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
+      const { variable, value, place } = g.v(fields.ItemSessionValueOrdered, "value");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
@@ -2813,7 +2827,7 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -2823,8 +2837,8 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         });
     })
     .rule((r) => {
-      const { child, package: pkg, path, stage } = v(answered, "answered");
-      const { variable, value, place } = v(fields.ItemSessionValueOrdered, "value");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
+      const { variable, value, place } = g.v(fields.ItemSessionValueOrdered, "value");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
@@ -2840,7 +2854,7 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "correct"),
+          holds: g.Type.literal(DocGiven.fields.holds, "correct"),
           identifier: variable,
           package: pkg,
           path,
@@ -2850,8 +2864,8 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         });
     })
     .rule((r) => {
-      const { child, package: pkg, path, stage } = v(answered, "answered");
-      const { variable, value, place } = v(fields.ItemSessionValueOrdered, "value");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
+      const { variable, value, place } = g.v(fields.ItemSessionValueOrdered, "value");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
@@ -2867,7 +2881,7 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "default"),
+          holds: g.Type.literal(DocGiven.fields.holds, "default"),
           identifier: variable,
           package: pkg,
           path,
@@ -2881,15 +2895,16 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
    * The values that cross as `doc_fields` rows: the posted responses, the latest attempt's
    * outcomes in force and the session's template values.
    */
-  const records = query(delivery)
+  const records = g
+    .query(delivery)
     .rule((r) => {
-      const { child, package: pkg, path, stage } = v(answered, "answered");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
       const given = r.relation("fields", {
         field: fields.SnapshotRecord.fields.field,
         value: fields.SnapshotRecord.fields.value,
         variable: fields.SnapshotRecord.fields.variable,
       });
-      const { variable, value, field } = v(given, "value");
+      const { variable, value, field } = g.v(given, "value");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
@@ -2897,7 +2912,7 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           field,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -2907,8 +2922,8 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const attempt = boundLatest;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-      const { variable, value, field } = v(fields.SnapshotRecord, "value");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+      const { variable, value, field } = g.v(fields.SnapshotRecord, "value");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -2922,7 +2937,7 @@ export const admissionArgumentsOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           field,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -2967,7 +2982,7 @@ export const answerAdmissionOf = (delivery: DeliveryLevel) => {
   /**
    * The call's parameters that name the answered item session, as a rule reads them.
    */
-  const keyIn = <S>(r: Rule<S>) => ({
+  const keyIn = <S>(r: g.Rule<S>) => ({
     child: r.param("child", LearnerId),
     n: r.param("n", fields.ResponseSnapshot.fields.n),
     package: r.param("package", fields.ItemSession.fields.package),
@@ -2977,7 +2992,7 @@ export const answerAdmissionOf = (delivery: DeliveryLevel) => {
   /**
    * The posted values, one parameter list per cardinality, as the answer's write names them.
    */
-  const postedIn = <S>(r: Rule<S>) => ({
+  const postedIn = <S>(r: g.Rule<S>) => ({
     fields: r.relation("fields", {
       field: fields.SnapshotRecord.fields.field,
       value: fields.SnapshotRecord.fields.value,
@@ -3002,11 +3017,11 @@ export const answerAdmissionOf = (delivery: DeliveryLevel) => {
   /**
    * Admission_of at the call's answer.
    */
-  const runIn = <S>(r: Rule<S>, validate: boolean) => {
+  const runIn = <S>(r: g.Rule<S>, validate: boolean) => {
     const key = keyIn(r);
     const posted = postedIn(r);
 
-    return Fn.row(admissionOf, {
+    return g.Fn.row(admissionOf, {
       body: args.body.bind(key),
       body_attributes: args.body_attributes.bind(key),
       declaration_attributes: args.declaration_attributes.bind(key),
@@ -3027,9 +3042,9 @@ export const answerAdmissionOf = (delivery: DeliveryLevel) => {
    * value, and its posted value is not written (admission_of's `hidden`, which no setting of
    * validate-responses moves).
    */
-  const hiddenOf = query(delivery).rule((r) => {
+  const hiddenOf = g.query(delivery).rule((r) => {
     const { hidden } = runIn(r, false);
-    const { response } = v(hidden, "hidden");
+    const { response } = g.v(hidden, "hidden");
 
     return r.match(hidden, { response }).find({
       variable: response,
@@ -3037,10 +3052,10 @@ export const answerAdmissionOf = (delivery: DeliveryLevel) => {
   });
 
   return {
-    answeredIn: <S>(r: Rule<S>) => args.answered.bind(keyIn(r)),
-    hiddenIn: <S>(r: Rule<S>) => hiddenOf.bind({ ...keyIn(r), ...postedIn(r) }),
+    answeredIn: <S>(r: g.Rule<S>) => args.answered.bind(keyIn(r)),
+    hiddenIn: <S>(r: g.Rule<S>) => hiddenOf.bind({ ...keyIn(r), ...postedIn(r) }),
     keyIn,
-    latestIn: <S>(r: Rule<S>) => args.latest.bind(keyIn(r)),
+    latestIn: <S>(r: g.Rule<S>) => args.latest.bind(keyIn(r)),
     postedIn,
     runIn,
   } as const;
@@ -3065,7 +3080,7 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The call's parameters that name the answered item session.
    */
-  const memberKeyIn = (r: Rule<DeliveryLevel>) => ({
+  const memberKeyIn = (r: g.Rule<DeliveryLevel>) => ({
     item: r.param("item", fields.Named.fields.identifier),
     sittings: r.relation("sittings", sittingHeading),
   });
@@ -3074,12 +3089,12 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
    * The item session the call answers: the sitting's member that the call's item ref names, by its
    * item document.
    */
-  const answeredOf = query(delivery).rule((r) => {
+  const answeredOf = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
-    const { child: sittingChild, stage: sittingStage } = v(sittings, "subjectSitting");
-    const { package: pkg, path: test } = v(fields.TestSession, "answeredSitting");
-    const { document } = v(fields.TestMember, "answeredMember");
-    const { n } = v(fields.ItemSession, "answeredSession");
+    const { child: sittingChild, stage: sittingStage } = g.v(sittings, "subjectSitting");
+    const { package: pkg, path: test } = g.v(fields.TestSession, "answeredSitting");
+    const { document } = g.v(fields.TestMember, "answeredMember");
+    const { n } = g.v(fields.ItemSession, "answeredSession");
 
     return r
       .match(sittings, { child: sittingChild, stage: sittingStage })
@@ -3110,66 +3125,66 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         stage: sittingStage,
       });
   });
-  const answeredIn = (r: Rule<DeliveryLevel>) => answeredOf.bind(memberKeyIn(r));
+  const answeredIn = (r: g.Rule<DeliveryLevel>) => answeredOf.bind(memberKeyIn(r));
 
   /**
    * The answered session's latest attempt before the call, whose outcomes and completion status are
    * the values in force, once its response processing ran.
    */
-  const latestAtOf = query(delivery).rule((r) => {
+  const latestAtOf = g.query(delivery).rule((r) => {
     const answered = answeredIn(r);
-    const { child, package: pkg, path, n, stage } = v(answered, "answered");
-    const { at } = v(fields.ResponseSnapshot, "attempt");
+    const { child, package: pkg, path, n, stage } = g.v(answered, "answered");
+    const { at } = g.v(fields.ResponseSnapshot, "attempt");
 
     return r
       .match(answered, { child, n, package: pkg, path, stage })
       .match(fields.ResponseSnapshot, { at, child, kind: "attempt", n, package: pkg, path })
       .find({ child, latest: r.max(at), n, package: pkg, path, stage });
   });
-  const latestAtIn = (r: Rule<DeliveryLevel>) => latestAtOf.bind(memberKeyIn(r));
-  const latestOf = query(delivery).rule((r) => {
+  const latestAtIn = (r: g.Rule<DeliveryLevel>) => latestAtOf.bind(memberKeyIn(r));
+  const latestOf = g.query(delivery).rule((r) => {
     const latestAt = latestAtIn(r);
-    const { child, package: pkg, path, n, stage, latest: at } = v(latestAt, "latest");
+    const { child, package: pkg, path, n, stage, latest: at } = g.v(latestAt, "latest");
 
     return r
       .match(latestAt, { child, latest: at, n, package: pkg, path, stage })
       .find({ at, child, n, package: pkg, path, stage });
   });
-  const boundLatestIn = (r: Rule<DeliveryLevel>) => latestOf.bind(memberKeyIn(r));
+  const boundLatestIn = (r: g.Rule<DeliveryLevel>) => latestOf.bind(memberKeyIn(r));
 
   /**
    * The answered session, by its key: the one item session the values in force are read over
    * (`valuesInForce`, each bound to it alone).
    */
-  const latestSessionOf = query(delivery).rule((r) => {
+  const latestSessionOf = g.query(delivery).rule((r) => {
     const boundLatest = boundLatestIn(r);
-    const { child, package: pkg, path, n } = v(boundLatest, "latestSession");
+    const { child, package: pkg, path, n } = g.v(boundLatest, "latestSession");
 
     return r
       .match(boundLatest, { child, n, package: pkg, path })
       .find({ child, n, package: pkg, path });
   });
-  const latestSessionIn = (r: Rule<DeliveryLevel>) => latestSessionOf.bind(memberKeyIn(r));
+  const latestSessionIn = (r: g.Rule<DeliveryLevel>) => latestSessionOf.bind(memberKeyIn(r));
   const valuesInForce = valuesInForceOf(delivery);
-  const processedOf = query(delivery).rule((r) => {
+  const processedOf = g.query(delivery).rule((r) => {
     const boundLatest = boundLatestIn(r);
-    const { child, package: pkg, path, n, stage, at } = v(boundLatest, "attempt");
+    const { child, package: pkg, path, n, stage, at } = g.v(boundLatest, "attempt");
 
     return r
       .match(boundLatest, { at, child, n, package: pkg, path, stage })
       .match(fields.ProcessedAttempt, { at, child, n, package: pkg, path })
       .find({ child, package: pkg, path, stage });
   });
-  const processedIn = (r: Rule<DeliveryLevel>) => processedOf.bind(memberKeyIn(r));
+  const processedIn = (r: g.Rule<DeliveryLevel>) => processedOf.bind(memberKeyIn(r));
 
   /**
    * The item body's element nodes, its `qti-item-body` among them, each kind by its name, as the
    * package's publication stores them (`ItemBodyElement`).
    */
-  const body = query(delivery).rule((r) => {
+  const body = g.query(delivery).rule((r) => {
     const answered = answeredIn(r);
-    const { package: pkg, path } = v(answered, "answered");
-    const { start, end, parent, kind } = v(fields.ItemBodyElement, "bodyNode");
+    const { package: pkg, path } = g.v(answered, "answered");
+    const { start, end, parent, kind } = g.v(fields.ItemBodyElement, "bodyNode");
 
     return r
       .match(answered, { package: pkg, path })
@@ -3181,10 +3196,10 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
    * The attributes of the body's elements admission reads, as the package's publication stores
    * them (`ItemBodyAttribute`).
    */
-  const bodyAttributes = query(delivery).rule((r) => {
+  const bodyAttributes = g.query(delivery).rule((r) => {
     const answered = answeredIn(r);
-    const { package: pkg, path } = v(answered, "answered");
-    const { start, name, value } = v(fields.ItemBodyAttribute, "attribute");
+    const { package: pkg, path } = g.v(answered, "answered");
+    const { start, name, value } = g.v(fields.ItemBodyAttribute, "attribute");
 
     return r
       .match(answered, { package: pkg, path })
@@ -3199,13 +3214,14 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
    * control sets it), false for every other, QTI's default (Table 7.19.7); each read by the
    * member's test and the item ref the call names.
    */
-  const runsOf = query(delivery)
+  const runsOf = g
+    .query(delivery)
     .rule((r) => {
       const answered = answeredIn(r);
       const sittings = r.relation("sittings", sittingHeading);
-      const { child: sittingChild, stage: sittingStage } = v(sittings, "subjectSitting");
-      const { child, package: pkg, path, stage } = v(answered, "validatedAnswered");
-      const { path: test } = v(fields.TestSession, "validatedTest");
+      const { child: sittingChild, stage: sittingStage } = g.v(sittings, "subjectSitting");
+      const { child, package: pkg, path, stage } = g.v(answered, "validatedAnswered");
+      const { path: test } = g.v(fields.TestSession, "validatedTest");
 
       return r
         .match(sittings, { child: sittingChild, stage: sittingStage })
@@ -3221,15 +3237,15 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
           package: pkg,
           path,
           stage,
-          validate: Type.literal(AdmissionRun.fields.validate, true),
+          validate: g.Type.literal(AdmissionRun.fields.validate, true),
         });
     })
     .rule((r) => {
       const answered = answeredIn(r);
       const sittings = r.relation("sittings", sittingHeading);
-      const { child: sittingChild, stage: sittingStage } = v(sittings, "subjectSitting");
-      const { child, package: pkg, path, stage } = v(answered, "unvalidatedAnswered");
-      const { path: test } = v(fields.TestSession, "unvalidatedTest");
+      const { child: sittingChild, stage: sittingStage } = g.v(sittings, "subjectSitting");
+      const { child, package: pkg, path, stage } = g.v(answered, "unvalidatedAnswered");
+      const { path: test } = g.v(fields.TestSession, "unvalidatedTest");
 
       return r
         .match(sittings, { child: sittingChild, stage: sittingStage })
@@ -3247,7 +3263,7 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
           package: pkg,
           path,
           stage,
-          validate: Type.literal(AdmissionRun.fields.validate, false),
+          validate: g.Type.literal(AdmissionRun.fields.validate, false),
         });
     });
 
@@ -3255,10 +3271,10 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
    * The item's declarations, their attributes the machine reads, each `qti-value`'s string
    * value and its variables' kinds, as the grading statement reads them.
    */
-  const declarations = query(delivery).rule((r) => {
+  const declarations = g.query(delivery).rule((r) => {
     const answered = answeredIn(r);
-    const { package: pkg, path: item } = v(answered, "answered");
-    const { start, end, parent, kind } = v(fields.DeclarationElement, "node");
+    const { package: pkg, path: item } = g.v(answered, "answered");
+    const { start, end, parent, kind } = g.v(fields.DeclarationElement, "node");
 
     return r
       .match(answered, { package: pkg, path: item })
@@ -3266,10 +3282,10 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       .find({ end, kind, package: pkg, parent, path: item, start });
   });
 
-  const declarationAttributes = query(delivery).rule((r) => {
+  const declarationAttributes = g.query(delivery).rule((r) => {
     const answered = answeredIn(r);
-    const { package: pkg, path: item } = v(answered, "answered");
-    const { start, name, value } = v(fields.DeclarationAttribute, "attribute");
+    const { package: pkg, path: item } = g.v(answered, "answered");
+    const { start, name, value } = g.v(fields.DeclarationAttribute, "attribute");
 
     return r
       .match(answered, { package: pkg, path: item })
@@ -3277,10 +3293,10 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       .find({ name, package: pkg, path: item, start, value });
   });
 
-  const declarationTexts = query(delivery).rule((r) => {
+  const declarationTexts = g.query(delivery).rule((r) => {
     const answered = answeredIn(r);
-    const { package: pkg, path: item } = v(answered, "answered");
-    const { start, text } = v(fields.DeclarationValueText, "value");
+    const { package: pkg, path: item } = g.v(answered, "answered");
+    const { start, text } = g.v(fields.DeclarationValueText, "value");
 
     return r
       .match(answered, { package: pkg, path: item })
@@ -3288,11 +3304,11 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       .find({ package: pkg, path: item, start, text });
   });
 
-  const kinds = query(delivery).rule((r) => {
+  const kinds = g.query(delivery).rule((r) => {
     const answered = answeredIn(r);
-    const { package: pkg, path: item } = v(answered, "answered");
-    const { identifier, declarationKind } = v(fields.SessionVariableName, "variable");
-    const { token: kind } = v(fields.VariableKindToken, "kind");
+    const { package: pkg, path: item } = g.v(answered, "answered");
+    const { identifier, declarationKind } = g.v(fields.SessionVariableName, "variable");
+    const { token: kind } = g.v(fields.VariableKindToken, "kind");
 
     return r
       .match(answered, { package: pkg, path: item })
@@ -3312,11 +3328,12 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
    * each value the session's template processing set. The machine gives every declared response a
    * header itself (`values_of`).
    */
-  const vars = query(delivery)
+  const vars = g
+    .query(delivery)
     .rule((r) => {
       const processed = processedIn(r);
-      const { child, package: pkg, path, stage } = v(processed, "processed");
-      const { identifier } = v(fields.ItemVariable, "outcome");
+      const { child, package: pkg, path, stage } = g.v(processed, "processed");
+      const { identifier } = g.v(fields.ItemVariable, "outcome");
 
       return r
         .match(processed, { child, package: pkg, path, stage })
@@ -3328,7 +3345,7 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier,
           package: pkg,
           path,
@@ -3337,8 +3354,8 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const processed = processedIn(r);
-      const { child, package: pkg, path, stage } = v(processed, "processed");
-      const { identifier } = v(fields.ItemRecordVariable, "outcome");
+      const { child, package: pkg, path, stage } = g.v(processed, "processed");
+      const { identifier } = g.v(fields.ItemRecordVariable, "outcome");
 
       return r
         .match(processed, { child, package: pkg, path, stage })
@@ -3350,7 +3367,7 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier,
           package: pkg,
           path,
@@ -3359,12 +3376,12 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const processed = processedIn(r);
-      const { child, package: pkg, path, stage } = v(processed, "processed");
+      const { child, package: pkg, path, stage } = g.v(processed, "processed");
 
       return r.match(processed, { child, package: pkg, path, stage }).find({
         child,
-        holds: Type.literal(DocGiven.fields.holds, "value"),
-        identifier: Type.literal(DocGiven.fields.identifier, "completionStatus"),
+        holds: g.Type.literal(DocGiven.fields.holds, "value"),
+        identifier: g.Type.literal(DocGiven.fields.identifier, "completionStatus"),
         package: pkg,
         path,
         stage,
@@ -3372,8 +3389,8 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const answered = answeredIn(r);
-      const { child, package: pkg, path, stage } = v(answered, "answered");
-      const { variable } = v(fields.ItemSessionValue, "set");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
+      const { variable } = g.v(fields.ItemSessionValue, "set");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
@@ -3387,7 +3404,7 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -3396,8 +3413,8 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const answered = answeredIn(r);
-      const { child, package: pkg, path, stage } = v(answered, "answered");
-      const { variable } = v(fields.ItemSessionValue, "set");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
+      const { variable } = g.v(fields.ItemSessionValue, "set");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
@@ -3411,7 +3428,7 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "correct"),
+          holds: g.Type.literal(DocGiven.fields.holds, "correct"),
           identifier: variable,
           package: pkg,
           path,
@@ -3420,8 +3437,8 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const answered = answeredIn(r);
-      const { child, package: pkg, path, stage } = v(answered, "answered");
-      const { variable } = v(fields.ItemSessionValue, "set");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
+      const { variable } = g.v(fields.ItemSessionValue, "set");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
@@ -3435,7 +3452,7 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "default"),
+          holds: g.Type.literal(DocGiven.fields.holds, "default"),
           identifier: variable,
           package: pkg,
           path,
@@ -3447,22 +3464,23 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
    * The values that cross as `doc_singles` rows: the posted responses, the latest attempt's
    * outcomes in force and the session's template values.
    */
-  const singles = query(delivery)
+  const singles = g
+    .query(delivery)
     .rule((r) => {
       const answered = answeredIn(r);
-      const { child, package: pkg, path, stage } = v(answered, "answered");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
       const given = r.relation("singles", {
         value: fields.SnapshotSingle.fields.value,
         variable: fields.SnapshotSingle.fields.variable,
       });
-      const { variable, value } = v(given, "value");
+      const { variable, value } = g.v(given, "value");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { value, variable })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -3474,9 +3492,9 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
       const boundLatest = boundLatestIn(r);
       const latestSession = latestSessionIn(r);
       const attempt = boundLatest;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
       const inForce = valuesInForce.Single.bind({ sessions: latestSession });
-      const { variable, value } = v(inForce, "value");
+      const { variable, value } = g.v(inForce, "value");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -3489,7 +3507,7 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -3500,9 +3518,9 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundLatest = boundLatestIn(r);
       const attempt = boundLatest;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-      const { completionStatus } = v(fields.ProcessedAttempt, "latestStatus");
-      const { token } = v(fields.CompletionStatusToken, "latestToken");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+      const { completionStatus } = g.v(fields.ProcessedAttempt, "latestStatus");
+      const { token } = g.v(fields.CompletionStatusToken, "latestToken");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -3510,8 +3528,8 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         .match(fields.CompletionStatusToken, { status: completionStatus, token })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
-          identifier: Type.literal(DocGiven.fields.identifier, "completionStatus"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
+          identifier: g.Type.literal(DocGiven.fields.identifier, "completionStatus"),
           package: pkg,
           path,
           stage,
@@ -3520,8 +3538,8 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const answered = answeredIn(r);
-      const { child, package: pkg, path, stage } = v(answered, "answered");
-      const { variable, value } = v(fields.ItemSessionValueSingle, "value");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
+      const { variable, value } = g.v(fields.ItemSessionValueSingle, "value");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
@@ -3536,7 +3554,7 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -3546,8 +3564,8 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const answered = answeredIn(r);
-      const { child, package: pkg, path, stage } = v(answered, "answered");
-      const { variable, value } = v(fields.ItemSessionValueSingle, "value");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
+      const { variable, value } = g.v(fields.ItemSessionValueSingle, "value");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
@@ -3562,7 +3580,7 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "correct"),
+          holds: g.Type.literal(DocGiven.fields.holds, "correct"),
           identifier: variable,
           package: pkg,
           path,
@@ -3572,8 +3590,8 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const answered = answeredIn(r);
-      const { child, package: pkg, path, stage } = v(answered, "answered");
-      const { variable, value } = v(fields.ItemSessionValueSingle, "value");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
+      const { variable, value } = g.v(fields.ItemSessionValueSingle, "value");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
@@ -3588,7 +3606,7 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "default"),
+          holds: g.Type.literal(DocGiven.fields.holds, "default"),
           identifier: variable,
           package: pkg,
           path,
@@ -3601,16 +3619,17 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
    * The values that cross as `doc_multiples` rows: the posted responses, the latest attempt's
    * outcomes in force and the session's template values.
    */
-  const multiples = query(delivery)
+  const multiples = g
+    .query(delivery)
     .rule((r) => {
       const answered = answeredIn(r);
-      const { child, package: pkg, path, stage } = v(answered, "answered");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
       const given = r.relation("multiples", {
         count: fields.SnapshotMultiple.fields.count,
         value: fields.SnapshotMultiple.fields.value,
         variable: fields.SnapshotMultiple.fields.variable,
       });
-      const { variable, value, count } = v(given, "value");
+      const { variable, value, count } = g.v(given, "value");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
@@ -3618,7 +3637,7 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           count,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -3629,8 +3648,8 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundLatest = boundLatestIn(r);
       const attempt = boundLatest;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-      const { variable, value, count } = v(fields.SnapshotMultiple, "value");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+      const { variable, value, count } = g.v(fields.SnapshotMultiple, "value");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -3653,7 +3672,7 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           count,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -3663,8 +3682,8 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const answered = answeredIn(r);
-      const { child, package: pkg, path, stage } = v(answered, "answered");
-      const { variable, value, count } = v(fields.ItemSessionValueMultiple, "value");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
+      const { variable, value, count } = g.v(fields.ItemSessionValueMultiple, "value");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
@@ -3681,7 +3700,7 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           count,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -3691,8 +3710,8 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const answered = answeredIn(r);
-      const { child, package: pkg, path, stage } = v(answered, "answered");
-      const { variable, value, count } = v(fields.ItemSessionValueMultiple, "value");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
+      const { variable, value, count } = g.v(fields.ItemSessionValueMultiple, "value");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
@@ -3709,7 +3728,7 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           count,
-          holds: Type.literal(DocGiven.fields.holds, "correct"),
+          holds: g.Type.literal(DocGiven.fields.holds, "correct"),
           identifier: variable,
           package: pkg,
           path,
@@ -3719,8 +3738,8 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const answered = answeredIn(r);
-      const { child, package: pkg, path, stage } = v(answered, "answered");
-      const { variable, value, count } = v(fields.ItemSessionValueMultiple, "value");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
+      const { variable, value, count } = g.v(fields.ItemSessionValueMultiple, "value");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
@@ -3737,7 +3756,7 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           count,
-          holds: Type.literal(DocGiven.fields.holds, "default"),
+          holds: g.Type.literal(DocGiven.fields.holds, "default"),
           identifier: variable,
           package: pkg,
           path,
@@ -3750,23 +3769,24 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
    * The values that cross as `doc_ordereds` rows: the posted responses, the latest attempt's
    * outcomes in force and the session's template values.
    */
-  const ordereds = query(delivery)
+  const ordereds = g
+    .query(delivery)
     .rule((r) => {
       const answered = answeredIn(r);
-      const { child, package: pkg, path, stage } = v(answered, "answered");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
       const given = r.relation("ordereds", {
         place: fields.SnapshotOrdered.fields.place,
         value: fields.SnapshotOrdered.fields.value,
         variable: fields.SnapshotOrdered.fields.variable,
       });
-      const { variable, value, place } = v(given, "value");
+      const { variable, value, place } = g.v(given, "value");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
         .match(given, { place, value, variable })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -3778,8 +3798,8 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundLatest = boundLatestIn(r);
       const attempt = boundLatest;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-      const { variable, value, place } = v(fields.SnapshotOrdered, "value");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+      const { variable, value, place } = g.v(fields.SnapshotOrdered, "value");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -3801,7 +3821,7 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -3812,8 +3832,8 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const answered = answeredIn(r);
-      const { child, package: pkg, path, stage } = v(answered, "answered");
-      const { variable, value, place } = v(fields.ItemSessionValueOrdered, "value");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
+      const { variable, value, place } = g.v(fields.ItemSessionValueOrdered, "value");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
@@ -3829,7 +3849,7 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -3840,8 +3860,8 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const answered = answeredIn(r);
-      const { child, package: pkg, path, stage } = v(answered, "answered");
-      const { variable, value, place } = v(fields.ItemSessionValueOrdered, "value");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
+      const { variable, value, place } = g.v(fields.ItemSessionValueOrdered, "value");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
@@ -3857,7 +3877,7 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "correct"),
+          holds: g.Type.literal(DocGiven.fields.holds, "correct"),
           identifier: variable,
           package: pkg,
           path,
@@ -3868,8 +3888,8 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const answered = answeredIn(r);
-      const { child, package: pkg, path, stage } = v(answered, "answered");
-      const { variable, value, place } = v(fields.ItemSessionValueOrdered, "value");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
+      const { variable, value, place } = g.v(fields.ItemSessionValueOrdered, "value");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
@@ -3885,7 +3905,7 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "default"),
+          holds: g.Type.literal(DocGiven.fields.holds, "default"),
           identifier: variable,
           package: pkg,
           path,
@@ -3899,16 +3919,17 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
    * The values that cross as `doc_fields` rows: the posted responses, the latest attempt's
    * outcomes in force and the session's template values.
    */
-  const records = query(delivery)
+  const records = g
+    .query(delivery)
     .rule((r) => {
       const answered = answeredIn(r);
-      const { child, package: pkg, path, stage } = v(answered, "answered");
+      const { child, package: pkg, path, stage } = g.v(answered, "answered");
       const given = r.relation("fields", {
         field: fields.SnapshotRecord.fields.field,
         value: fields.SnapshotRecord.fields.value,
         variable: fields.SnapshotRecord.fields.variable,
       });
-      const { variable, value, field } = v(given, "value");
+      const { variable, value, field } = g.v(given, "value");
 
       return r
         .match(answered, { child, package: pkg, path, stage })
@@ -3916,7 +3937,7 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           field,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -3927,8 +3948,8 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundLatest = boundLatestIn(r);
       const attempt = boundLatest;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-      const { variable, value, field } = v(fields.SnapshotRecord, "value");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+      const { variable, value, field } = g.v(fields.SnapshotRecord, "value");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -3942,7 +3963,7 @@ export const memberAdmissionArgumentsOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           field,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -3987,7 +4008,7 @@ export const memberAnswerAdmissionOf = (delivery: DeliveryLevel) => {
   /**
    * The call's parameters that name the answered item session, as a rule reads them.
    */
-  const keyIn = <S>(r: Rule<S>) => ({
+  const keyIn = <S>(r: g.Rule<S>) => ({
     item: r.param("item", fields.Named.fields.identifier),
     sittings: r.relation("sittings", sittingHeading),
   });
@@ -3995,7 +4016,7 @@ export const memberAnswerAdmissionOf = (delivery: DeliveryLevel) => {
   /**
    * The posted values, one parameter list per cardinality, as the answer's write names them.
    */
-  const postedIn = <S>(r: Rule<S>) => ({
+  const postedIn = <S>(r: g.Rule<S>) => ({
     fields: r.relation("fields", {
       field: fields.SnapshotRecord.fields.field,
       value: fields.SnapshotRecord.fields.value,
@@ -4020,11 +4041,11 @@ export const memberAnswerAdmissionOf = (delivery: DeliveryLevel) => {
   /**
    * Admission_of at the call's answer.
    */
-  const runIn = <S>(r: Rule<S>) => {
+  const runIn = <S>(r: g.Rule<S>) => {
     const key = keyIn(r);
     const posted = postedIn(r);
 
-    return Fn.row(admissionOf, {
+    return g.Fn.row(admissionOf, {
       body: args.body.bind(key),
       body_attributes: args.body_attributes.bind(key),
       declaration_attributes: args.declaration_attributes.bind(key),
@@ -4045,9 +4066,9 @@ export const memberAnswerAdmissionOf = (delivery: DeliveryLevel) => {
    * value, and its posted value is not written (admission_of's `hidden`, which no setting of
    * validate-responses moves).
    */
-  const hiddenOf = query(delivery).rule((r) => {
+  const hiddenOf = g.query(delivery).rule((r) => {
     const { hidden } = runIn(r);
-    const { response } = v(hidden, "hidden");
+    const { response } = g.v(hidden, "hidden");
 
     return r.match(hidden, { response }).find({
       variable: response,
@@ -4057,7 +4078,7 @@ export const memberAnswerAdmissionOf = (delivery: DeliveryLevel) => {
   /**
    * The reasons admission refuses the answer for: none, or the answer writes nothing.
    */
-  const reasonsOf = query(delivery).rule((r) => {
+  const reasonsOf = g.query(delivery).rule((r) => {
     const { reasons } = runIn(r);
     const {
       child,
@@ -4068,7 +4089,7 @@ export const memberAnswerAdmissionOf = (delivery: DeliveryLevel) => {
       path,
       response,
       stage,
-    } = v(reasons, "reason");
+    } = g.v(reasons, "reason");
 
     return r
       .match(reasons, { child, code, interaction, ord, package: pkg, path, response, stage })
@@ -4076,12 +4097,12 @@ export const memberAnswerAdmissionOf = (delivery: DeliveryLevel) => {
   });
 
   return {
-    answeredIn: <S>(r: Rule<S>) => args.answered.bind(keyIn(r)),
-    hiddenIn: <S>(r: Rule<S>) => hiddenOf.bind({ ...keyIn(r), ...postedIn(r) }),
+    answeredIn: <S>(r: g.Rule<S>) => args.answered.bind(keyIn(r)),
+    hiddenIn: <S>(r: g.Rule<S>) => hiddenOf.bind({ ...keyIn(r), ...postedIn(r) }),
     keyIn,
-    latestIn: <S>(r: Rule<S>) => args.latest.bind(keyIn(r)),
+    latestIn: <S>(r: g.Rule<S>) => args.latest.bind(keyIn(r)),
     postedIn,
-    reasonsIn: <S>(r: Rule<S>) => reasonsOf.bind({ ...keyIn(r), ...postedIn(r) }),
+    reasonsIn: <S>(r: g.Rule<S>) => reasonsOf.bind({ ...keyIn(r), ...postedIn(r) }),
     runIn,
   } as const;
 };
@@ -4106,7 +4127,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * A query over the graded sittings, bound in the rule that reads it to the call's own `sittings`.
    */
-  const bySession = (r: Rule<DeliveryLevel>) => ({
+  const bySession = (r: g.Rule<DeliveryLevel>) => ({
     sittings: r.relation("sittings", gradedSitting),
   });
 
@@ -4115,10 +4136,10 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
    * or not (the Delivery level's LatestAttempt), with its sitting's stage, the run key's: the one
    * its review shows.
    */
-  const gradableOf = query(delivery).rule((r) => {
+  const gradableOf = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
-    const { child: sittingChild, stage: sittingStage } = v(sittings, "subjectSitting");
-    const { package: pkg, path, n, at } = v(fields.LatestAttempt, "latest");
+    const { child: sittingChild, stage: sittingStage } = g.v(sittings, "subjectSitting");
+    const { package: pkg, path, n, at } = g.v(fields.LatestAttempt, "latest");
 
     return r
       .match(sittings, { child: sittingChild, stage: sittingStage })
@@ -4132,7 +4153,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       })
       .find({ at, child: sittingChild, n, package: pkg, path, stage: sittingStage });
   });
-  const boundGradableIn = (r: Rule<DeliveryLevel>) => gradableOf.bind(bySession(r));
+  const boundGradableIn = (r: g.Rule<DeliveryLevel>) => gradableOf.bind(bySession(r));
 
   /**
    * The subtree the item's response processing runs, by the document it is in (the delivery level's
@@ -4142,12 +4163,12 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
    * ignored"), else the template document its `template-location` locates (pantry's
    * LocatedTemplate).
    */
-  const responseRootsOf = query(delivery).rule((r) => {
+  const responseRootsOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { source, document } = v(fields.ResponseProgram, "program");
-    const { start, end } = v(fields.Node, "root");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { source, document } = g.v(fields.ResponseProgram, "program");
+    const { start, end } = g.v(fields.Node, "root");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -4161,13 +4182,13 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       })
       .find({ document, end, package: pkg, path: item, source, start });
   });
-  const boundResponseRootsIn = (r: Rule<DeliveryLevel>) => responseRootsOf.bind(bySession(r));
+  const boundResponseRootsIn = (r: g.Rule<DeliveryLevel>) => responseRootsOf.bind(bySession(r));
 
   /**
    * The program's elements, each of a processing kind, by the machine's token: its document's
    * stored walk (WalkNode).
    */
-  const programNodesOf = query(delivery).rule((r) => {
+  const programNodesOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -4177,8 +4198,8 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, end, kind, parent } = v(fields.WalkNode, "walk");
+    } = g.v(roots, "root");
+    const { start, end, kind, parent } = g.v(fields.WalkNode, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -4190,7 +4211,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_areas of each run's program (WalkArea), by the run's document.
    */
-  const walkAreasOf = query(delivery).rule((r) => {
+  const walkAreasOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -4200,8 +4221,8 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, kind } = v(fields.WalkArea, "walk");
+    } = g.v(roots, "root");
+    const { start, kind } = g.v(fields.WalkArea, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -4213,7 +4234,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_categories of each run's program (WalkCategory), by the run's document.
    */
-  const walkCategoriesOf = query(delivery).rule((r) => {
+  const walkCategoriesOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -4223,8 +4244,8 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, category, filter, at: place } = v(fields.WalkCategory, "walk");
+    } = g.v(roots, "root");
+    const { start, category, filter, at: place } = g.v(fields.WalkCategory, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -4243,7 +4264,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_coords of each run's program (WalkAreaCoord), by the run's document.
    */
-  const walkCoordsOf = query(delivery).rule((r) => {
+  const walkCoordsOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -4253,8 +4274,8 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, c, place } = v(fields.WalkAreaCoord, "walk");
+    } = g.v(roots, "root");
+    const { start, c, place } = g.v(fields.WalkAreaCoord, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -4266,7 +4287,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_customs of each run's program (BoundOperator), by the run's document.
    */
-  const walkCustomsOf = query(delivery).rule((r) => {
+  const walkCustomsOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -4276,9 +4297,9 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, class: operatorClass } = v(fields.BoundOperator, "walk");
-    const { token } = v(fields.OperatorClassToken, "token");
+    } = g.v(roots, "root");
+    const { start, class: operatorClass } = g.v(fields.BoundOperator, "walk");
+    const { token } = g.v(fields.OperatorClassToken, "token");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -4296,7 +4317,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_equals of each run's program (WalkEqual), by the run's document.
    */
-  const walkEqualsOf = query(delivery).rule((r) => {
+  const walkEqualsOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -4306,8 +4327,8 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, lowerIn, mode, upperIn } = v(fields.WalkEqual, "walk");
+    } = g.v(roots, "root");
+    const { start, lowerIn, mode, upperIn } = g.v(fields.WalkEqual, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -4319,7 +4340,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_filters of each run's program (WalkFilter), by the run's document.
    */
-  const walkFiltersOf = query(delivery).rule((r) => {
+  const walkFiltersOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -4329,8 +4350,8 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, filter } = v(fields.WalkFilter, "walk");
+    } = g.v(roots, "root");
+    const { start, filter } = g.v(fields.WalkFilter, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -4342,7 +4363,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_floats of each run's program (WalkFloat), by the run's document.
    */
-  const walkFloatsOf = query(delivery).rule((r) => {
+  const walkFloatsOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -4352,8 +4373,8 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, field, value } = v(fields.WalkFloat, "walk");
+    } = g.v(roots, "root");
+    const { start, field, value } = g.v(fields.WalkFloat, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -4365,7 +4386,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_idents of each run's program (WalkIdent), by the run's document.
    */
-  const walkIdentsOf = query(delivery).rule((r) => {
+  const walkIdentsOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -4375,8 +4396,8 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, identifier } = v(fields.WalkIdent, "walk");
+    } = g.v(roots, "root");
+    const { start, identifier } = g.v(fields.WalkIdent, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -4388,7 +4409,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_integers of each run's program (WalkInteger), by the run's document.
    */
-  const walkIntegersOf = query(delivery).rule((r) => {
+  const walkIntegersOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -4398,8 +4419,8 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, field, value } = v(fields.WalkInteger, "walk");
+    } = g.v(roots, "root");
+    const { start, field, value } = g.v(fields.WalkInteger, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -4411,7 +4432,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_literals of each run's program (WalkLiteral), by the run's document.
    */
-  const walkLiteralsOf = query(delivery).rule((r) => {
+  const walkLiteralsOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -4421,8 +4442,8 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, value } = v(fields.WalkLiteral, "walk");
+    } = g.v(roots, "root");
+    const { start, value } = g.v(fields.WalkLiteral, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -4434,7 +4455,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_names of each run's program (WalkName), by the run's document.
    */
-  const walkNamesOf = query(delivery).rule((r) => {
+  const walkNamesOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -4444,8 +4465,8 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, field, value } = v(fields.WalkName, "walk");
+    } = g.v(roots, "root");
+    const { start, field, value } = g.v(fields.WalkName, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -4457,7 +4478,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_patterns of each run's program (WalkPattern), by the run's document.
    */
-  const walkPatternsOf = query(delivery).rule((r) => {
+  const walkPatternsOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -4467,8 +4488,8 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, program } = v(fields.WalkPattern, "walk");
+    } = g.v(roots, "root");
+    const { start, program } = g.v(fields.WalkPattern, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -4480,7 +4501,8 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_refs of each run's program (WalkRef), by the run's document.
    */
-  const walkRefsOf = query(delivery)
+  const walkRefsOf = g
+    .query(delivery)
     .rule((r) => {
       const boundResponseRoots = boundResponseRootsIn(r);
       const roots = boundResponseRoots;
@@ -4491,8 +4513,8 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         document,
         start: first,
         end: last,
-      } = v(roots, "root");
-      const { start, field, ref } = v(fields.WalkRef, "walk");
+      } = g.v(roots, "root");
+      const { start, field, ref } = g.v(fields.WalkRef, "walk");
 
       return r
         .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -4510,10 +4532,10 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         document,
         start: first,
         end: last,
-      } = v(roots, "root");
-      const { start } = v(fields.WalkNode, "match");
-      const { value } = v(fields.Attribute, "pattern");
-      const { identifier } = v(fields.ItemVariable, "declared");
+      } = g.v(roots, "root");
+      const { start } = g.v(fields.WalkNode, "match");
+      const { value } = g.v(fields.Attribute, "pattern");
+      const { identifier } = g.v(fields.ItemVariable, "declared");
 
       return r
         .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -4536,14 +4558,14 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
           r.lt(start, last),
           r.eq(
             value,
-            Text.concat(
-              Text.concat(Type.literal(DocWalkIdent.fields.identifier, "{"), identifier),
+            g.Text.concat(
+              g.Text.concat(g.Type.literal(DocWalkIdent.fields.identifier, "{"), identifier),
               "}",
             ),
           ),
         )
         .find({
-          field: Type.literal(DocWalkRef.fields.field, "pattern"),
+          field: g.Type.literal(DocWalkRef.fields.field, "pattern"),
           package: pkg,
           path: item,
           ref: identifier,
@@ -4560,10 +4582,10 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         document,
         start: first,
         end: last,
-      } = v(roots, "root");
-      const { start } = v(fields.WalkNode, "match");
-      const { value } = v(fields.Attribute, "pattern");
-      const { identifier } = v(fields.ItemRecordVariable, "declared");
+      } = g.v(roots, "root");
+      const { start } = g.v(fields.WalkNode, "match");
+      const { value } = g.v(fields.Attribute, "pattern");
+      const { identifier } = g.v(fields.ItemRecordVariable, "declared");
 
       return r
         .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -4586,14 +4608,14 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
           r.lt(start, last),
           r.eq(
             value,
-            Text.concat(
-              Text.concat(Type.literal(DocWalkIdent.fields.identifier, "{"), identifier),
+            g.Text.concat(
+              g.Text.concat(g.Type.literal(DocWalkIdent.fields.identifier, "{"), identifier),
               "}",
             ),
           ),
         )
         .find({
-          field: Type.literal(DocWalkRef.fields.field, "pattern"),
+          field: g.Type.literal(DocWalkRef.fields.field, "pattern"),
           package: pkg,
           path: item,
           ref: identifier,
@@ -4604,7 +4626,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_rounds of each run's program (WalkRound), by the run's document.
    */
-  const walkRoundsOf = query(delivery).rule((r) => {
+  const walkRoundsOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -4614,8 +4636,8 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, mode } = v(fields.WalkRound, "walk");
+    } = g.v(roots, "root");
+    const { start, mode } = g.v(fields.WalkRound, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -4627,7 +4649,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_texts of each run's program (WalkText), by the run's document.
    */
-  const walkTextsOf = query(delivery).rule((r) => {
+  const walkTextsOf = g.query(delivery).rule((r) => {
     const boundResponseRoots = boundResponseRootsIn(r);
     const roots = boundResponseRoots;
     const {
@@ -4637,8 +4659,8 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, caseSensitive, substring } = v(fields.WalkText, "walk");
+    } = g.v(roots, "root");
+    const { start, caseSensitive, substring } = g.v(fields.WalkText, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -4657,11 +4679,11 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
    * The graded items' declarations' nodes of the kinds the machine reads, as the package's
    * publication stores them (DeclarationElement).
    */
-  const declarationNodesOf = query(delivery).rule((r) => {
+  const declarationNodesOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, end, parent, kind } = v(fields.DeclarationElement, "node");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, end, parent, kind } = g.v(fields.DeclarationElement, "node");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -4672,11 +4694,11 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * Their attributes the machine reads (DeclarationAttribute).
    */
-  const declarationAttributesOf = query(delivery).rule((r) => {
+  const declarationAttributesOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, name, value } = v(fields.DeclarationAttribute, "attribute");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, name, value } = g.v(fields.DeclarationAttribute, "attribute");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -4687,11 +4709,11 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * Each qti-value's string value (DeclarationValueText).
    */
-  const declarationTextsOf = query(delivery).rule((r) => {
+  const declarationTextsOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, text } = v(fields.DeclarationValueText, "value");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, text } = g.v(fields.DeclarationValueText, "value");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -4703,11 +4725,11 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
    * The graded items' mappings, by their responses, their defaults and bounds parsed
    * (DeclaredMapping).
    */
-  const mappingsOf = query(delivery).rule((r) => {
+  const mappingsOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { identifier, dflt, lower, upper } = v(fields.DeclaredMapping, "mapping");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { identifier, dflt, lower, upper } = g.v(fields.DeclaredMapping, "mapping");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -4718,11 +4740,11 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * Their area mappings (DeclaredAreaMapping).
    */
-  const areaMappingsOf = query(delivery).rule((r) => {
+  const areaMappingsOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { identifier, dflt, lower, upper } = v(fields.DeclaredAreaMapping, "mapping");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { identifier, dflt, lower, upper } = g.v(fields.DeclaredAreaMapping, "mapping");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -4741,11 +4763,11 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
    * Their map entries, each by its element's start, its case sensitivity and mapped value parsed
    * (DeclaredMapEntry).
    */
-  const mapEntriesOf = query(delivery).rule((r) => {
+  const mapEntriesOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, identifier, caseSensitive, value } = v(fields.DeclaredMapEntry, "entry");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, identifier, caseSensitive, value } = g.v(fields.DeclaredMapEntry, "entry");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -4770,11 +4792,11 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * Their area map entries, each its area's kind and mapped value (DeclaredAreaEntry).
    */
-  const areaMapEntriesOf = query(delivery).rule((r) => {
+  const areaMapEntriesOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, identifier, kind, value } = v(fields.DeclaredAreaEntry, "entry");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, identifier, kind, value } = g.v(fields.DeclaredAreaEntry, "entry");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -4792,11 +4814,11 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * Each area map entry's coordinates, by its place (DeclaredAreaCoord).
    */
-  const areaCoordsOf = query(delivery).rule((r) => {
+  const areaCoordsOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, place, c } = v(fields.DeclaredAreaCoord, "coordinate");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, place, c } = g.v(fields.DeclaredAreaCoord, "coordinate");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -4807,11 +4829,11 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * Their lookup tables, by their outcomes, each its kind (DeclaredLookup).
    */
-  const lookupsOf = query(delivery).rule((r) => {
+  const lookupsOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, identifier, kind } = v(fields.DeclaredLookup, "table");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, identifier, kind } = g.v(fields.DeclaredLookup, "table");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -4822,11 +4844,11 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * Their match table entries, each its source (DeclaredMatchEntry).
    */
-  const matchEntriesOf = query(delivery).rule((r) => {
+  const matchEntriesOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, identifier, source } = v(fields.DeclaredMatchEntry, "entry");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, identifier, source } = g.v(fields.DeclaredMatchEntry, "entry");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -4838,11 +4860,11 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
    * Their interpolation table entries, each its source and whether it includes the boundary
    * (DeclaredInterpolationEntry).
    */
-  const interpolationEntriesOf = query(delivery).rule((r) => {
+  const interpolationEntriesOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, identifier, source, boundary } = v(fields.DeclaredInterpolationEntry, "entry");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, identifier, source, boundary } = g.v(fields.DeclaredInterpolationEntry, "entry");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -4861,11 +4883,11 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
    * Each map key, table entry's target and table's default, its cell of its base type
    * (DeclaredValue).
    */
-  const declaredValuesOf = query(delivery).rule((r) => {
+  const declaredValuesOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, value } = v(fields.DeclaredValue, "value");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, value } = g.v(fields.DeclaredValue, "value");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -4878,12 +4900,12 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
    * variables and its built-ins, as the ledger stores them (SessionVariableName), each kind by the
    * machine's token (VariableKindToken).
    */
-  const variableKindsOf = query(delivery).rule((r) => {
+  const variableKindsOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const graded = boundGradable;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { identifier, declarationKind } = v(fields.SessionVariableName, "variable");
-    const { token: kind } = v(fields.VariableKindToken, "kind");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { identifier, declarationKind } = g.v(fields.SessionVariableName, "variable");
+    const { token: kind } = g.v(fields.VariableKindToken, "kind");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -4902,11 +4924,11 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
    * this one starts from ("It remains with this value for the duration of the item session unless
    * set to a different value", info §2.2.2.3).
    */
-  const previousOf = query(delivery).rule((r) => {
+  const previousOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const attempt = boundGradable;
-    const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-    const { at: earlier } = v(fields.ProcessedAttempt, "earlier");
+    const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+    const { at: earlier } = g.v(fields.ProcessedAttempt, "earlier");
 
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -4914,17 +4936,17 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       .where(r.lt(earlier, at))
       .find({ child, n, package: pkg, path, previous: r.max(earlier), stage });
   });
-  const boundPreviousIn = (r: Rule<DeliveryLevel>) => previousOf.bind(bySession(r));
+  const boundPreviousIn = (r: g.Rule<DeliveryLevel>) => previousOf.bind(bySession(r));
 
   /**
    * The attempt's ordinal among its session's attempts, from 1: its numAttempts (§2.2.2.2: "the
    * number of attempts ... increases by 1 at the start of each attempt").
    */
-  const ordinalsOf = query(delivery).rule((r) => {
+  const ordinalsOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const attempt = boundGradable;
-    const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-    const { at: earlier } = v(fields.ResponseSnapshot, "earlier");
+    const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+    const { at: earlier } = g.v(fields.ResponseSnapshot, "earlier");
 
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -4939,21 +4961,21 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       .where(r.le(earlier, at))
       .find({ attempts: r.count(), child, package: pkg, path, stage });
   });
-  const boundOrdinalsIn = (r: Rule<DeliveryLevel>) => ordinalsOf.bind(bySession(r));
+  const boundOrdinalsIn = (r: g.Rule<DeliveryLevel>) => ordinalsOf.bind(bySession(r));
 
   /**
    * The run of the attempt: its key (child, package, path, stage), the seed its session draws under
    * (SessionSeed, its take's), the label of its ordinal, and whether it submitted every response at
    * its default (`defaulted`, which the machine reads to give no declared response a header).
    */
-  const runsOf = query(delivery).rule((r) => {
+  const runsOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const boundOrdinals = boundOrdinalsIn(r);
     const attempt = boundGradable;
-    const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
+    const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
     const ordinal = boundOrdinals;
-    const { attempts } = v(ordinal, "ordinal");
-    const { seed } = v(fields.SessionSeed, "seed");
+    const { attempts } = g.v(ordinal, "ordinal");
+    const { seed } = g.v(fields.SessionSeed, "seed");
 
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -4961,11 +4983,11 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       .match(fields.SessionSeed, { child, package: pkg, path, seed, stage })
       .find({
         child,
-        defaulted: Type.literal(DocumentRun.fields.defaulted, false),
-        label: Fn.call(responseLabel, { attempts }),
+        defaulted: g.Type.literal(DocumentRun.fields.defaulted, false),
+        label: g.Fn.call(responseLabel, { attempts }),
         package: pkg,
         path,
-        seed: Fn.call(seedStreamKey, { seed }),
+        seed: g.Fn.call(seedStreamKey, { seed }),
         stage,
       });
   });
@@ -4977,16 +4999,17 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
    * and numAttempts a header itself, and reads each variable's kind, cardinality and base type from
    * the run's declarations (`values_of`).
    */
-  const varsOf = query(delivery)
+  const varsOf = g
+    .query(delivery)
     .rule((r) => {
       const boundPrevious = boundPreviousIn(r);
       const previous = boundPrevious;
-      const { child, package: pkg, path, stage } = v(previous, "previous");
+      const { child, package: pkg, path, stage } = g.v(previous, "previous");
 
       return r.match(previous, { child, package: pkg, path, stage }).find({
         child,
-        holds: Type.literal(DocGiven.fields.holds, "value"),
-        identifier: Type.literal(DocGiven.fields.identifier, "completionStatus"),
+        holds: g.Type.literal(DocGiven.fields.holds, "value"),
+        identifier: g.Type.literal(DocGiven.fields.identifier, "completionStatus"),
         package: pkg,
         path,
         stage,
@@ -4995,8 +5018,8 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable } = v(fields.ItemSessionValue, "set");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable } = g.v(fields.ItemSessionValue, "set");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -5010,7 +5033,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -5020,8 +5043,8 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable } = v(fields.ItemSessionValue, "set");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable } = g.v(fields.ItemSessionValue, "set");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -5035,7 +5058,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "correct"),
+          holds: g.Type.literal(DocGiven.fields.holds, "correct"),
           identifier: variable,
           package: pkg,
           path,
@@ -5045,8 +5068,8 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable } = v(fields.ItemSessionValue, "set");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable } = g.v(fields.ItemSessionValue, "set");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -5060,7 +5083,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "default"),
+          holds: g.Type.literal(DocGiven.fields.holds, "default"),
           identifier: variable,
           package: pkg,
           path,
@@ -5072,19 +5095,20 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
    * The attempt's values that cross as `doc_singles` rows: its snapshot's and its session's
    * template values.
    */
-  const singlesOf = query(delivery)
+  const singlesOf = g
+    .query(delivery)
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-      const { variable, value } = v(fields.SnapshotSingle, "value");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+      const { variable, value } = g.v(fields.SnapshotSingle, "value");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingle, { at, child, n, package: pkg, path, value, variable })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -5095,8 +5119,8 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable, value } = v(fields.ItemSessionValueSingle, "value");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable, value } = g.v(fields.ItemSessionValueSingle, "value");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -5111,7 +5135,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -5122,8 +5146,8 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable, value } = v(fields.ItemSessionValueSingle, "value");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable, value } = g.v(fields.ItemSessionValueSingle, "value");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -5138,7 +5162,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "correct"),
+          holds: g.Type.literal(DocGiven.fields.holds, "correct"),
           identifier: variable,
           package: pkg,
           path,
@@ -5149,8 +5173,8 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable, value } = v(fields.ItemSessionValueSingle, "value");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable, value } = g.v(fields.ItemSessionValueSingle, "value");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -5165,7 +5189,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "default"),
+          holds: g.Type.literal(DocGiven.fields.holds, "default"),
           identifier: variable,
           package: pkg,
           path,
@@ -5176,24 +5200,26 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundOrdinals = boundOrdinalsIn(r);
       const ordinal = boundOrdinals;
-      const { child, package: pkg, path, stage, attempts } = v(ordinal, "ordinal");
+      const { child, package: pkg, path, stage, attempts } = g.v(ordinal, "ordinal");
 
       return r.match(ordinal, { attempts, child, package: pkg, path, stage }).find({
         child,
-        holds: Type.literal(DocGiven.fields.holds, "value"),
-        identifier: Type.literal(DocGiven.fields.identifier, "numAttempts"),
+        holds: g.Type.literal(DocGiven.fields.holds, "value"),
+        identifier: g.Type.literal(DocGiven.fields.identifier, "numAttempts"),
         package: pkg,
         path,
         stage,
-        value: QtiValue.make("integer", { value: Type.cast(attempts, QtiInteger) }),
+        value: QtiValue.make("integer", {
+          value: g.Type.cast(attempts, QtiValue.arms.integer.value),
+        }),
       });
     })
     .rule((r) => {
       const boundPrevious = boundPreviousIn(r);
       const previous = boundPrevious;
-      const { child, package: pkg, path, n, stage, previous: at } = v(previous, "previous");
-      const { completionStatus } = v(fields.ProcessedAttempt, "previousStatus");
-      const { token } = v(fields.CompletionStatusToken, "previousToken");
+      const { child, package: pkg, path, n, stage, previous: at } = g.v(previous, "previous");
+      const { completionStatus } = g.v(fields.ProcessedAttempt, "previousStatus");
+      const { token } = g.v(fields.CompletionStatusToken, "previousToken");
 
       return r
         .match(previous, { child, n, package: pkg, path, previous: at, stage })
@@ -5201,8 +5227,8 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         .match(fields.CompletionStatusToken, { status: completionStatus, token })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
-          identifier: Type.literal(DocGiven.fields.identifier, "completionStatus"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
+          identifier: g.Type.literal(DocGiven.fields.identifier, "completionStatus"),
           package: pkg,
           path,
           stage,
@@ -5214,12 +5240,13 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
    * The attempt's values that cross as `doc_multiples` rows: its snapshot's and its session's
    * template values.
    */
-  const multiplesOf = query(delivery)
+  const multiplesOf = g
+    .query(delivery)
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-      const { variable, value, count } = v(fields.SnapshotMultiple, "value");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+      const { variable, value, count } = g.v(fields.SnapshotMultiple, "value");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -5236,7 +5263,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           count,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -5247,8 +5274,8 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable, value, count } = v(fields.ItemSessionValueMultiple, "value");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable, value, count } = g.v(fields.ItemSessionValueMultiple, "value");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -5265,7 +5292,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           count,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -5276,8 +5303,8 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable, value, count } = v(fields.ItemSessionValueMultiple, "value");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable, value, count } = g.v(fields.ItemSessionValueMultiple, "value");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -5294,7 +5321,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           count,
-          holds: Type.literal(DocGiven.fields.holds, "correct"),
+          holds: g.Type.literal(DocGiven.fields.holds, "correct"),
           identifier: variable,
           package: pkg,
           path,
@@ -5305,8 +5332,8 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable, value, count } = v(fields.ItemSessionValueMultiple, "value");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable, value, count } = g.v(fields.ItemSessionValueMultiple, "value");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -5323,7 +5350,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           count,
-          holds: Type.literal(DocGiven.fields.holds, "default"),
+          holds: g.Type.literal(DocGiven.fields.holds, "default"),
           identifier: variable,
           package: pkg,
           path,
@@ -5336,12 +5363,13 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
    * The attempt's values that cross as `doc_ordereds` rows: its snapshot's and its session's
    * template values.
    */
-  const orderedsOf = query(delivery)
+  const orderedsOf = g
+    .query(delivery)
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-      const { variable, value, place } = v(fields.SnapshotOrdered, "value");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+      const { variable, value, place } = g.v(fields.SnapshotOrdered, "value");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -5357,7 +5385,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -5369,8 +5397,8 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable, value, place } = v(fields.ItemSessionValueOrdered, "value");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable, value, place } = g.v(fields.ItemSessionValueOrdered, "value");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -5386,7 +5414,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -5398,8 +5426,8 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable, value, place } = v(fields.ItemSessionValueOrdered, "value");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable, value, place } = g.v(fields.ItemSessionValueOrdered, "value");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -5415,7 +5443,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "correct"),
+          holds: g.Type.literal(DocGiven.fields.holds, "correct"),
           identifier: variable,
           package: pkg,
           path,
@@ -5427,8 +5455,8 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable, value, place } = v(fields.ItemSessionValueOrdered, "value");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable, value, place } = g.v(fields.ItemSessionValueOrdered, "value");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -5444,7 +5472,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "default"),
+          holds: g.Type.literal(DocGiven.fields.holds, "default"),
           identifier: variable,
           package: pkg,
           path,
@@ -5458,11 +5486,11 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
    * The attempt's values that cross as `doc_fields` rows: its snapshot's and its session's template
    * values.
    */
-  const recordsOf = query(delivery).rule((r) => {
+  const recordsOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const attempt = boundGradable;
-    const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-    const { variable, value, field } = v(fields.SnapshotRecord, "value");
+    const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+    const { variable, value, field } = g.v(fields.SnapshotRecord, "value");
 
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -5470,7 +5498,7 @@ export const attemptArgumentsOf = (delivery: DeliveryLevel) => {
       .find({
         child,
         field,
-        holds: Type.literal(DocGiven.fields.holds, "value"),
+        holds: g.Type.literal(DocGiven.fields.holds, "value"),
         identifier: variable,
         package: pkg,
         path,
@@ -5560,7 +5588,7 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
   /**
    * A query over the graded sittings, bound in the rule that reads it to the call's own `sittings`.
    */
-  const bySession = (r: Rule<DeliveryLevel>) => ({
+  const bySession = (r: g.Rule<DeliveryLevel>) => ({
     sittings: r.relation("sittings", gradedSitting),
   });
 
@@ -5569,21 +5597,22 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
    */
   const args = gradeArgumentsOf(delivery);
   const gradableOf = args.gradable;
-  const boundGradableIn = (r: Rule<DeliveryLevel>) => gradableOf.bind(bySession(r));
+  const boundGradableIn = (r: g.Rule<DeliveryLevel>) => gradableOf.bind(bySession(r));
 
   /**
    * The kinds of the run's variables each graded attempt writes, by its run key: its outcomes; and,
    * where the attempt submitted every response at its default (DefaultSubmission, QTI 3.0.1 Table
    * 7.19.6), its responses as the run began them, so the stored attempt reads as it was submitted.
    */
-  const writtenOf = query(delivery)
+  const writtenOf = g
+    .query(delivery)
     .rule((r) => {
       const attempt = boundGradableIn(r);
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
 
       return r.match(attempt, { child, package: pkg, path, stage }).find({
         child,
-        kind: Type.literal(DocVar.fields.kind, "outcome"),
+        kind: g.Type.literal(DocVar.fields.kind, "outcome"),
         package: pkg,
         path,
         stage,
@@ -5591,26 +5620,26 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const attempt = boundGradableIn(r);
-      const { at, child, n, package: pkg, path, stage } = v(attempt, "attempt");
+      const { at, child, n, package: pkg, path, stage } = g.v(attempt, "attempt");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.DefaultSubmission, { at, child, n, package: pkg, path })
         .find({
           child,
-          kind: Type.literal(DocVar.fields.kind, "response"),
+          kind: g.Type.literal(DocVar.fields.kind, "response"),
           package: pkg,
           path,
           stage,
         });
     });
-  const boundWrittenIn = (r: Rule<DeliveryLevel>) => writtenOf.bind(bySession(r));
+  const boundWrittenIn = (r: g.Rule<DeliveryLevel>) => writtenOf.bind(bySession(r));
   /**
    * The machine's run of the sitting's attempts: one call, every argument a query over the
    * sitting's key, so every insert below reads one evaluation of it.
    */
-  const runIn = (r: Rule<DeliveryLevel>) =>
-    Fn.row(responseProcessingOf, {
+  const runIn = (r: g.Rule<DeliveryLevel>) =>
+    g.Fn.row(responseProcessingOf, {
       area_coords: args.area_coords.bind(bySession(r)),
       area_entries: args.area_entries.bind(bySession(r)),
       area_mappings: args.area_mappings.bind(bySession(r)),
@@ -5658,18 +5687,18 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
   /**
    * The run's single outcomes.
    */
-  const gradedSingles = ChangeSet.empty(delivery).insert(
+  const gradedSingles = g.ChangeSet.empty(delivery).insert(
     fields.SnapshotSingle,
-    query(delivery).rule((r) => {
+    g.query(delivery).rule((r) => {
       const boundGradable = boundGradableIn(r);
       const run = runIn(r);
       const out = run;
       const written = boundWrittenIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-      const { identifier } = v(out.vars, "outcome");
-      const { kind } = v(written, "written");
-      const { value } = v(out.values, "value");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+      const { identifier } = g.v(out.vars, "outcome");
+      const { kind } = g.v(written, "written");
+      const { value } = g.v(out.values, "value");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -5706,20 +5735,21 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
   /**
    * The run's multiple outcomes.
    */
-  const gradedMultiples = ChangeSet.empty(delivery).insert(
+  const gradedMultiples = g.ChangeSet.empty(delivery).insert(
     fields.SnapshotMultiple,
-    query(delivery).rule((r) => {
-      const bag = query(delivery)
+    g.query(delivery).rule((r) => {
+      const bag = g
+        .query(delivery)
         .rule((q) => {
           const boundGradable = boundGradableIn(q);
           const run = runIn(q);
           const out = run;
           const written = boundWrittenIn(r);
           const attempt = boundGradable;
-          const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-          const { identifier } = v(out.vars, "outcome");
-          const { kind } = v(written, "written");
-          const { value, place } = v(out.values, "value");
+          const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+          const { identifier } = g.v(out.vars, "outcome");
+          const { kind } = g.v(written, "written");
+          const { value, place } = g.v(out.values, "value");
 
           return q
             .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -5748,7 +5778,7 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
             .find({ at, child, identifier, n, package: pkg, path, place, value });
         })
         .bind(bySession(r));
-      const { child, package: pkg, path, n, at, identifier, place, value } = v(bag, "copy");
+      const { child, package: pkg, path, n, at, identifier, place, value } = g.v(bag, "copy");
 
       return r.match(bag, { at, child, identifier, n, package: pkg, path, place, value }).find({
         at,
@@ -5766,18 +5796,18 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
   /**
    * The run's ordered outcomes.
    */
-  const gradedOrdereds = ChangeSet.empty(delivery).insert(
+  const gradedOrdereds = g.ChangeSet.empty(delivery).insert(
     fields.SnapshotOrdered,
-    query(delivery).rule((r) => {
+    g.query(delivery).rule((r) => {
       const boundGradable = boundGradableIn(r);
       const run = runIn(r);
       const out = run;
       const written = boundWrittenIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-      const { identifier } = v(out.vars, "outcome");
-      const { kind } = v(written, "written");
-      const { value, place } = v(out.values, "value");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+      const { identifier } = g.v(out.vars, "outcome");
+      const { kind } = g.v(written, "written");
+      const { value, place } = g.v(out.values, "value");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -5814,18 +5844,18 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
   /**
    * The run's record outcomes.
    */
-  const gradedRecords = ChangeSet.empty(delivery).insert(
+  const gradedRecords = g.ChangeSet.empty(delivery).insert(
     fields.SnapshotRecord,
-    query(delivery).rule((r) => {
+    g.query(delivery).rule((r) => {
       const boundGradable = boundGradableIn(r);
       const run = runIn(r);
       const out = run;
       const written = boundWrittenIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-      const { identifier } = v(out.vars, "outcome");
-      const { kind } = v(written, "written");
-      const { value, field } = v(out.fields, "value");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+      const { identifier } = g.v(out.vars, "outcome");
+      const { kind } = g.v(written, "written");
+      const { value, field } = g.v(out.fields, "value");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -5862,15 +5892,15 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
    * The attempt processed: its completion status after the run, a handle of QTI's four (§2.2.2.3),
    * read by its token, one query for all four, so the run is one value it reads.
    */
-  const statusesOf = query(delivery).rule((r) => {
+  const statusesOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const run = runIn(r);
     const out = run;
     const attempt = boundGradable;
-    const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-    const { value } = v(out.values, "status");
-    const { value: token } = v(QtiValue.arm(value, "identifier"), "statusText");
-    const { status } = v(fields.CompletionStatusToken, "statusToken");
+    const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+    const { value } = g.v(out.values, "status");
+    const { value: token } = g.v(QtiValue.arm(value, "identifier"), "statusText");
+    const { status } = g.v(fields.CompletionStatusToken, "statusToken");
 
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -5896,13 +5926,13 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
    * evaluations; a later run, once they are recorded, grades it or demands what only their values
    * let the processing reach.
    */
-  const demandedOf = query(delivery).rule((r) => {
+  const demandedOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const run = runIn(r);
     const out = run;
     const attempt = boundGradable;
-    const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-    const { start } = v(out.demands, "demand");
+    const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+    const { start } = g.v(out.demands, "demand");
 
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -5917,13 +5947,13 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
    * attempt waits for the person's value, which the run after it reads in place of the group's
    * draws.
    */
-  const humanDemandedOf = query(delivery).rule((r) => {
+  const humanDemandedOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const run = runIn(r);
     const out = run;
     const attempt = boundGradable;
-    const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-    const { rubric } = v(out.human_demands, "humanDemand");
+    const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+    const { rubric } = g.v(out.human_demands, "humanDemand");
 
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -5936,13 +5966,13 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
    * the run evaluated it, the default in force, which the evaluator's request carries and a reply
    * is bounded by. A NULL one has no row.
    */
-  const demandMaximaOf = query(delivery).rule((r) => {
+  const demandMaximaOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const run = runIn(r);
     const out = run;
     const attempt = boundGradable;
-    const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-    const { start, maximum } = v(out.demand_maxima, "demandMaximum");
+    const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+    const { start, maximum } = g.v(out.demand_maxima, "demandMaximum");
 
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -5955,13 +5985,13 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
    * (HumanDemandMaximum): the least of its reached applications' maxima. A group whose every one is
    * NULL has no row.
    */
-  const humanDemandMaximaOf = query(delivery).rule((r) => {
+  const humanDemandMaximaOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const run = runIn(r);
     const out = run;
     const attempt = boundGradable;
-    const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-    const { rubric, maximum } = v(out.human_demand_maxima, "humanDemandMaximum");
+    const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+    const { rubric, maximum } = g.v(out.human_demand_maxima, "humanDemandMaximum");
 
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -5969,16 +5999,16 @@ export const gradeAttemptOf = (delivery: DeliveryLevel) => {
       .find({ at, child, maximum, n, package: pkg, path, rubric });
   });
 
-  const processed = ChangeSet.empty(delivery)
+  const processed = g.ChangeSet.empty(delivery)
     .insert(fields.ApplicationDemand, demandedOf)
     .insert(fields.HumanDemand, humanDemandedOf)
     .insert(fields.ApplicationMaximum, demandMaximaOf)
     .insert(fields.HumanDemandMaximum, humanDemandMaximaOf)
     .insert(fields.ProcessedAttempt, statusesOf);
 
-  return ChangeSet.union(
-    ChangeSet.union(processed, gradedSingles),
-    ChangeSet.union(ChangeSet.union(gradedMultiples, gradedOrdereds), gradedRecords),
+  return g.ChangeSet.union(
+    g.ChangeSet.union(processed, gradedSingles),
+    g.ChangeSet.union(g.ChangeSet.union(gradedMultiples, gradedOrdereds), gradedRecords),
   );
 };
 
@@ -6000,18 +6030,18 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
    * (`#ledger/sitting-queries.ts` sittingHeading), bound in the rule that reads it to the call's
    * own.
    */
-  const sittingsIn = (r: Rule<DeliveryLevel>) => ({
+  const sittingsIn = (r: g.Rule<DeliveryLevel>) => ({
     sittings: r.relation("sittings", sittingHeading),
   });
 
   /**
    * The sitting's test outcome processing root, by the test's document.
    */
-  const rootsOf = query(delivery).rule((r) => {
+  const rootsOf = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
-    const { child: sittingChild, stage: sittingStage } = v(sittings, "subjectSitting");
-    const { package: pkg, path } = v(fields.TestSession, "sitting");
-    const { start, end } = v(fields.Node, "root");
+    const { child: sittingChild, stage: sittingStage } = g.v(sittings, "subjectSitting");
+    const { package: pkg, path } = g.v(fields.TestSession, "sitting");
+    const { start, end } = g.v(fields.Node, "root");
 
     return r
       .match(sittings, { child: sittingChild, stage: sittingStage })
@@ -6026,16 +6056,17 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
       })
       .find({ end, package: pkg, path, start });
   });
-  const rootsIn = (r: Rule<DeliveryLevel>) => rootsOf.bind(sittingsIn(r));
+  const rootsIn = (r: g.Rule<DeliveryLevel>) => rootsOf.bind(sittingsIn(r));
 
   /**
    * The documents whose declarations the run reads: the test's, and each member item's.
    */
-  const documentsOf = query(delivery)
+  const documentsOf = g
+    .query(delivery)
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const { child: sittingChild, stage: sittingStage } = v(sittings, "subjectSitting");
-      const { package: pkg, path } = v(fields.TestSession, "test");
+      const { child: sittingChild, stage: sittingStage } = g.v(sittings, "subjectSitting");
+      const { package: pkg, path } = g.v(fields.TestSession, "test");
 
       return r
         .match(sittings, { child: sittingChild, stage: sittingStage })
@@ -6049,8 +6080,8 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
-      const { child: sittingChild, stage: sittingStage } = v(sittings, "subjectSitting");
-      const { package: pkg, path } = v(fields.ItemSession, "member");
+      const { child: sittingChild, stage: sittingStage } = g.v(sittings, "subjectSitting");
+      const { package: pkg, path } = g.v(fields.ItemSession, "member");
 
       return r
         .match(sittings, { child: sittingChild, stage: sittingStage })
@@ -6062,15 +6093,15 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
         })
         .find({ package: pkg, path });
     });
-  const documentsIn = (r: Rule<DeliveryLevel>) => documentsOf.bind(sittingsIn(r));
+  const documentsIn = (r: g.Rule<DeliveryLevel>) => documentsOf.bind(sittingsIn(r));
 
   /**
    * The walk's programs of the test's outcome processing (WalkNode).
    */
-  const programNodes = query(delivery).rule((r) => {
+  const programNodes = g.query(delivery).rule((r) => {
     const roots = rootsIn(r);
-    const { package: pkg, path, start: first, end: last } = v(roots, "root");
-    const { start, end, kind, parent } = v(fields.WalkNode, "walk");
+    const { package: pkg, path, start: first, end: last } = g.v(roots, "root");
+    const { start, end, kind, parent } = g.v(fields.WalkNode, "walk");
 
     return r
       .match(roots, { end: last, package: pkg, path, start: first })
@@ -6082,10 +6113,10 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_areas of the test's outcome processing (WalkArea).
    */
-  const walkAreas = query(delivery).rule((r) => {
+  const walkAreas = g.query(delivery).rule((r) => {
     const roots = rootsIn(r);
-    const { package: pkg, path, start: first, end: last } = v(roots, "root");
-    const { start, kind } = v(fields.WalkArea, "walk");
+    const { package: pkg, path, start: first, end: last } = g.v(roots, "root");
+    const { start, kind } = g.v(fields.WalkArea, "walk");
 
     return r
       .match(roots, { end: last, package: pkg, path, start: first })
@@ -6097,10 +6128,10 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_categories of the test's outcome processing (WalkCategory).
    */
-  const walkCategories = query(delivery).rule((r) => {
+  const walkCategories = g.query(delivery).rule((r) => {
     const roots = rootsIn(r);
-    const { package: pkg, path, start: first, end: last } = v(roots, "root");
-    const { start, category, filter, at: place } = v(fields.WalkCategory, "walk");
+    const { package: pkg, path, start: first, end: last } = g.v(roots, "root");
+    const { start, category, filter, at: place } = g.v(fields.WalkCategory, "walk");
 
     return r
       .match(roots, { end: last, package: pkg, path, start: first })
@@ -6112,10 +6143,10 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_coords of the test's outcome processing (WalkAreaCoord).
    */
-  const walkCoords = query(delivery).rule((r) => {
+  const walkCoords = g.query(delivery).rule((r) => {
     const roots = rootsIn(r);
-    const { package: pkg, path, start: first, end: last } = v(roots, "root");
-    const { start, c, place } = v(fields.WalkAreaCoord, "walk");
+    const { package: pkg, path, start: first, end: last } = g.v(roots, "root");
+    const { start, c, place } = g.v(fields.WalkAreaCoord, "walk");
 
     return r
       .match(roots, { end: last, package: pkg, path, start: first })
@@ -6127,11 +6158,11 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_customs of the test's outcome processing (BoundOperator).
    */
-  const walkCustoms = query(delivery).rule((r) => {
+  const walkCustoms = g.query(delivery).rule((r) => {
     const roots = rootsIn(r);
-    const { package: pkg, path, start: first, end: last } = v(roots, "root");
-    const { start, class: operatorClass } = v(fields.BoundOperator, "walk");
-    const { token } = v(fields.OperatorClassToken, "token");
+    const { package: pkg, path, start: first, end: last } = g.v(roots, "root");
+    const { start, class: operatorClass } = g.v(fields.BoundOperator, "walk");
+    const { token } = g.v(fields.OperatorClassToken, "token");
 
     return r
       .match(roots, { end: last, package: pkg, path, start: first })
@@ -6144,10 +6175,10 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_equals of the test's outcome processing (WalkEqual).
    */
-  const walkEquals = query(delivery).rule((r) => {
+  const walkEquals = g.query(delivery).rule((r) => {
     const roots = rootsIn(r);
-    const { package: pkg, path, start: first, end: last } = v(roots, "root");
-    const { start, lowerIn, mode, upperIn } = v(fields.WalkEqual, "walk");
+    const { package: pkg, path, start: first, end: last } = g.v(roots, "root");
+    const { start, lowerIn, mode, upperIn } = g.v(fields.WalkEqual, "walk");
 
     return r
       .match(roots, { end: last, package: pkg, path, start: first })
@@ -6159,10 +6190,10 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_filters of the test's outcome processing (WalkFilter).
    */
-  const walkFilters = query(delivery).rule((r) => {
+  const walkFilters = g.query(delivery).rule((r) => {
     const roots = rootsIn(r);
-    const { package: pkg, path, start: first, end: last } = v(roots, "root");
-    const { start, filter } = v(fields.WalkFilter, "walk");
+    const { package: pkg, path, start: first, end: last } = g.v(roots, "root");
+    const { start, filter } = g.v(fields.WalkFilter, "walk");
 
     return r
       .match(roots, { end: last, package: pkg, path, start: first })
@@ -6174,10 +6205,10 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_floats of the test's outcome processing (WalkFloat).
    */
-  const walkFloats = query(delivery).rule((r) => {
+  const walkFloats = g.query(delivery).rule((r) => {
     const roots = rootsIn(r);
-    const { package: pkg, path, start: first, end: last } = v(roots, "root");
-    const { start, field, value } = v(fields.WalkFloat, "walk");
+    const { package: pkg, path, start: first, end: last } = g.v(roots, "root");
+    const { start, field, value } = g.v(fields.WalkFloat, "walk");
 
     return r
       .match(roots, { end: last, package: pkg, path, start: first })
@@ -6189,10 +6220,10 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_idents of the test's outcome processing (WalkIdent).
    */
-  const walkIdents = query(delivery).rule((r) => {
+  const walkIdents = g.query(delivery).rule((r) => {
     const roots = rootsIn(r);
-    const { package: pkg, path, start: first, end: last } = v(roots, "root");
-    const { start, identifier } = v(fields.WalkIdent, "walk");
+    const { package: pkg, path, start: first, end: last } = g.v(roots, "root");
+    const { start, identifier } = g.v(fields.WalkIdent, "walk");
 
     return r
       .match(roots, { end: last, package: pkg, path, start: first })
@@ -6204,10 +6235,10 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_integers of the test's outcome processing (WalkInteger).
    */
-  const walkIntegers = query(delivery).rule((r) => {
+  const walkIntegers = g.query(delivery).rule((r) => {
     const roots = rootsIn(r);
-    const { package: pkg, path, start: first, end: last } = v(roots, "root");
-    const { start, field, value } = v(fields.WalkInteger, "walk");
+    const { package: pkg, path, start: first, end: last } = g.v(roots, "root");
+    const { start, field, value } = g.v(fields.WalkInteger, "walk");
 
     return r
       .match(roots, { end: last, package: pkg, path, start: first })
@@ -6219,10 +6250,10 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_literals of the test's outcome processing (WalkLiteral).
    */
-  const walkLiterals = query(delivery).rule((r) => {
+  const walkLiterals = g.query(delivery).rule((r) => {
     const roots = rootsIn(r);
-    const { package: pkg, path, start: first, end: last } = v(roots, "root");
-    const { start, value } = v(fields.WalkLiteral, "walk");
+    const { package: pkg, path, start: first, end: last } = g.v(roots, "root");
+    const { start, value } = g.v(fields.WalkLiteral, "walk");
 
     return r
       .match(roots, { end: last, package: pkg, path, start: first })
@@ -6234,10 +6265,10 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_names of the test's outcome processing (WalkName).
    */
-  const walkNames = query(delivery).rule((r) => {
+  const walkNames = g.query(delivery).rule((r) => {
     const roots = rootsIn(r);
-    const { package: pkg, path, start: first, end: last } = v(roots, "root");
-    const { start, field, value } = v(fields.WalkName, "walk");
+    const { package: pkg, path, start: first, end: last } = g.v(roots, "root");
+    const { start, field, value } = g.v(fields.WalkName, "walk");
 
     return r
       .match(roots, { end: last, package: pkg, path, start: first })
@@ -6249,10 +6280,10 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_patterns of the test's outcome processing (WalkPattern).
    */
-  const walkPatterns = query(delivery).rule((r) => {
+  const walkPatterns = g.query(delivery).rule((r) => {
     const roots = rootsIn(r);
-    const { package: pkg, path, start: first, end: last } = v(roots, "root");
-    const { start, program } = v(fields.WalkPattern, "walk");
+    const { package: pkg, path, start: first, end: last } = g.v(roots, "root");
+    const { start, program } = g.v(fields.WalkPattern, "walk");
 
     return r
       .match(roots, { end: last, package: pkg, path, start: first })
@@ -6264,11 +6295,12 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_refs of the test's outcome processing (WalkRef).
    */
-  const walkRefs = query(delivery)
+  const walkRefs = g
+    .query(delivery)
     .rule((r) => {
       const roots = rootsIn(r);
-      const { package: pkg, path, start: first, end: last } = v(roots, "root");
-      const { start, field, ref } = v(fields.WalkRef, "walk");
+      const { package: pkg, path, start: first, end: last } = g.v(roots, "root");
+      const { start, field, ref } = g.v(fields.WalkRef, "walk");
 
       return r
         .match(roots, { end: last, package: pkg, path, start: first })
@@ -6278,10 +6310,10 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const roots = rootsIn(r);
-      const { package: pkg, path, start: first, end: last } = v(roots, "root");
-      const { start } = v(fields.WalkNode, "match");
-      const { value } = v(fields.Attribute, "pattern");
-      const { identifier } = v(fields.ItemVariable, "declared");
+      const { package: pkg, path, start: first, end: last } = g.v(roots, "root");
+      const { start } = g.v(fields.WalkNode, "match");
+      const { value } = g.v(fields.Attribute, "pattern");
+      const { identifier } = g.v(fields.ItemVariable, "declared");
 
       return r
         .match(roots, { end: last, package: pkg, path, start: first })
@@ -6293,14 +6325,14 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
           r.lt(start, last),
           r.eq(
             value,
-            Text.concat(
-              Text.concat(Type.literal(DocWalkIdent.fields.identifier, "{"), identifier),
+            g.Text.concat(
+              g.Text.concat(g.Type.literal(DocWalkIdent.fields.identifier, "{"), identifier),
               "}",
             ),
           ),
         )
         .find({
-          field: Type.literal(DocWalkRef.fields.field, "pattern"),
+          field: g.Type.literal(DocWalkRef.fields.field, "pattern"),
           package: pkg,
           path,
           ref: identifier,
@@ -6309,10 +6341,10 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const roots = rootsIn(r);
-      const { package: pkg, path, start: first, end: last } = v(roots, "root");
-      const { start } = v(fields.WalkNode, "match");
-      const { value } = v(fields.Attribute, "pattern");
-      const { identifier } = v(fields.ItemRecordVariable, "declared");
+      const { package: pkg, path, start: first, end: last } = g.v(roots, "root");
+      const { start } = g.v(fields.WalkNode, "match");
+      const { value } = g.v(fields.Attribute, "pattern");
+      const { identifier } = g.v(fields.ItemRecordVariable, "declared");
 
       return r
         .match(roots, { end: last, package: pkg, path, start: first })
@@ -6324,14 +6356,14 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
           r.lt(start, last),
           r.eq(
             value,
-            Text.concat(
-              Text.concat(Type.literal(DocWalkIdent.fields.identifier, "{"), identifier),
+            g.Text.concat(
+              g.Text.concat(g.Type.literal(DocWalkIdent.fields.identifier, "{"), identifier),
               "}",
             ),
           ),
         )
         .find({
-          field: Type.literal(DocWalkRef.fields.field, "pattern"),
+          field: g.Type.literal(DocWalkRef.fields.field, "pattern"),
           package: pkg,
           path,
           ref: identifier,
@@ -6342,10 +6374,10 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_rounds of the test's outcome processing (WalkRound).
    */
-  const walkRounds = query(delivery).rule((r) => {
+  const walkRounds = g.query(delivery).rule((r) => {
     const roots = rootsIn(r);
-    const { package: pkg, path, start: first, end: last } = v(roots, "root");
-    const { start, mode } = v(fields.WalkRound, "walk");
+    const { package: pkg, path, start: first, end: last } = g.v(roots, "root");
+    const { start, mode } = g.v(fields.WalkRound, "walk");
 
     return r
       .match(roots, { end: last, package: pkg, path, start: first })
@@ -6357,10 +6389,10 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_texts of the test's outcome processing (WalkText).
    */
-  const walkTexts = query(delivery).rule((r) => {
+  const walkTexts = g.query(delivery).rule((r) => {
     const roots = rootsIn(r);
-    const { package: pkg, path, start: first, end: last } = v(roots, "root");
-    const { start, caseSensitive, substring } = v(fields.WalkText, "walk");
+    const { package: pkg, path, start: first, end: last } = g.v(roots, "root");
+    const { start, caseSensitive, substring } = g.v(fields.WalkText, "walk");
 
     return r
       .match(roots, { end: last, package: pkg, path, start: first })
@@ -6373,10 +6405,10 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
    * Each document's declarations' nodes of the kinds the machine reads. Each is read as its
    * package's publication stores it (DeclarationElement).
    */
-  const declarations = query(delivery).rule((r) => {
+  const declarations = g.query(delivery).rule((r) => {
     const documents = documentsIn(r);
-    const { package: pkg, path } = v(documents, "document");
-    const { end, kind, parent, start } = v(fields.DeclarationElement, "node");
+    const { package: pkg, path } = g.v(documents, "document");
+    const { end, kind, parent, start } = g.v(fields.DeclarationElement, "node");
 
     return r
       .match(documents, { package: pkg, path })
@@ -6387,10 +6419,10 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
   /**
    * Their attributes the machine reads (DeclarationAttribute).
    */
-  const declarationAttributes = query(delivery).rule((r) => {
+  const declarationAttributes = g.query(delivery).rule((r) => {
     const documents = documentsIn(r);
-    const { package: pkg, path } = v(documents, "document");
-    const { name, start, value } = v(fields.DeclarationAttribute, "attribute");
+    const { package: pkg, path } = g.v(documents, "document");
+    const { name, start, value } = g.v(fields.DeclarationAttribute, "attribute");
 
     return r
       .match(documents, { package: pkg, path })
@@ -6401,10 +6433,10 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
   /**
    * Each qti-value's string value (DeclarationValueText).
    */
-  const declarationTexts = query(delivery).rule((r) => {
+  const declarationTexts = g.query(delivery).rule((r) => {
     const documents = documentsIn(r);
-    const { package: pkg, path } = v(documents, "document");
-    const { start, text } = v(fields.DeclarationValueText, "value");
+    const { package: pkg, path } = g.v(documents, "document");
+    const { start, text } = g.v(fields.DeclarationValueText, "value");
 
     return r
       .match(documents, { package: pkg, path })
@@ -6415,10 +6447,10 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
   /**
    * Each document's mappings, parsed (DeclaredMapping): an item's, of which a test has none.
    */
-  const mappings = query(delivery).rule((r) => {
+  const mappings = g.query(delivery).rule((r) => {
     const documents = documentsIn(r);
-    const { package: pkg, path } = v(documents, "document");
-    const { dflt, identifier, lower, upper } = v(fields.DeclaredMapping, "mapping");
+    const { package: pkg, path } = g.v(documents, "document");
+    const { dflt, identifier, lower, upper } = g.v(fields.DeclaredMapping, "mapping");
 
     return r
       .match(documents, { package: pkg, path })
@@ -6429,10 +6461,10 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
   /**
    * Their area mappings (DeclaredAreaMapping).
    */
-  const areaMappings = query(delivery).rule((r) => {
+  const areaMappings = g.query(delivery).rule((r) => {
     const documents = documentsIn(r);
-    const { package: pkg, path } = v(documents, "document");
-    const { dflt, identifier, lower, upper } = v(fields.DeclaredAreaMapping, "mapping");
+    const { package: pkg, path } = g.v(documents, "document");
+    const { dflt, identifier, lower, upper } = g.v(fields.DeclaredAreaMapping, "mapping");
 
     return r
       .match(documents, { package: pkg, path })
@@ -6443,10 +6475,10 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
   /**
    * Their map entries (DeclaredMapEntry).
    */
-  const mapEntries = query(delivery).rule((r) => {
+  const mapEntries = g.query(delivery).rule((r) => {
     const documents = documentsIn(r);
-    const { package: pkg, path } = v(documents, "document");
-    const { caseSensitive, identifier, start, value } = v(fields.DeclaredMapEntry, "entry");
+    const { package: pkg, path } = g.v(documents, "document");
+    const { caseSensitive, identifier, start, value } = g.v(fields.DeclaredMapEntry, "entry");
 
     return r
       .match(documents, { package: pkg, path })
@@ -6464,10 +6496,10 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
   /**
    * Their area map entries (DeclaredAreaEntry).
    */
-  const areaEntries = query(delivery).rule((r) => {
+  const areaEntries = g.query(delivery).rule((r) => {
     const documents = documentsIn(r);
-    const { package: pkg, path } = v(documents, "document");
-    const { identifier, kind, start, value } = v(fields.DeclaredAreaEntry, "entry");
+    const { package: pkg, path } = g.v(documents, "document");
+    const { identifier, kind, start, value } = g.v(fields.DeclaredAreaEntry, "entry");
 
     return r
       .match(documents, { package: pkg, path })
@@ -6478,10 +6510,10 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
   /**
    * Each area map entry's coordinates (DeclaredAreaCoord).
    */
-  const areaCoords = query(delivery).rule((r) => {
+  const areaCoords = g.query(delivery).rule((r) => {
     const documents = documentsIn(r);
-    const { package: pkg, path } = v(documents, "document");
-    const { c, place, start } = v(fields.DeclaredAreaCoord, "coordinate");
+    const { package: pkg, path } = g.v(documents, "document");
+    const { c, place, start } = g.v(fields.DeclaredAreaCoord, "coordinate");
 
     return r
       .match(documents, { package: pkg, path })
@@ -6492,10 +6524,10 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
   /**
    * Each document's lookup tables, the test's own among them (DeclaredLookup).
    */
-  const lookups = query(delivery).rule((r) => {
+  const lookups = g.query(delivery).rule((r) => {
     const documents = documentsIn(r);
-    const { package: pkg, path } = v(documents, "document");
-    const { identifier, kind, start } = v(fields.DeclaredLookup, "table");
+    const { package: pkg, path } = g.v(documents, "document");
+    const { identifier, kind, start } = g.v(fields.DeclaredLookup, "table");
 
     return r
       .match(documents, { package: pkg, path })
@@ -6506,10 +6538,10 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
   /**
    * Their match table entries (DeclaredMatchEntry).
    */
-  const matchEntries = query(delivery).rule((r) => {
+  const matchEntries = g.query(delivery).rule((r) => {
     const documents = documentsIn(r);
-    const { package: pkg, path } = v(documents, "document");
-    const { identifier, source, start } = v(fields.DeclaredMatchEntry, "entry");
+    const { package: pkg, path } = g.v(documents, "document");
+    const { identifier, source, start } = g.v(fields.DeclaredMatchEntry, "entry");
 
     return r
       .match(documents, { package: pkg, path })
@@ -6520,10 +6552,10 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
   /**
    * Their interpolation table entries (DeclaredInterpolationEntry).
    */
-  const interpolationEntries = query(delivery).rule((r) => {
+  const interpolationEntries = g.query(delivery).rule((r) => {
     const documents = documentsIn(r);
-    const { package: pkg, path } = v(documents, "document");
-    const { boundary, identifier, source, start } = v(fields.DeclaredInterpolationEntry, "entry");
+    const { package: pkg, path } = g.v(documents, "document");
+    const { boundary, identifier, source, start } = g.v(fields.DeclaredInterpolationEntry, "entry");
 
     return r
       .match(documents, { package: pkg, path })
@@ -6542,10 +6574,10 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
    * Each base-typed value of their map entries and lookup tables, its cell of its base type
    * (DeclaredValue).
    */
-  const declaredValues = query(delivery).rule((r) => {
+  const declaredValues = g.query(delivery).rule((r) => {
     const documents = documentsIn(r);
-    const { package: pkg, path } = v(documents, "document");
-    const { start, value } = v(fields.DeclaredValue, "value");
+    const { package: pkg, path } = g.v(documents, "document");
+    const { start, value } = g.v(fields.DeclaredValue, "value");
 
     return r
       .match(documents, { package: pkg, path })
@@ -6561,12 +6593,13 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
    * holds as a response (BuiltInVariable: "The time spent on the test is recorded as if it were a
    * built-in response variable called 'duration' declared at the test-level").
    */
-  const kinds = query(delivery)
+  const kinds = g
+    .query(delivery)
     .rule((r) => {
       const documents = documentsIn(r);
-      const { package: pkg, path } = v(documents, "document");
-      const { declarationKind, identifier } = v(fields.SessionVariableName, "variable");
-      const { token: kind } = v(fields.VariableKindToken, "kind");
+      const { package: pkg, path } = g.v(documents, "document");
+      const { declarationKind, identifier } = g.v(fields.SessionVariableName, "variable");
+      const { token: kind } = g.v(fields.VariableKindToken, "kind");
 
       return r
         .match(documents, { package: pkg, path })
@@ -6576,9 +6609,9 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const documents = documentsIn(r);
-      const { package: pkg, path } = v(documents, "declaringTest");
-      const { declarationKind, identifier } = v(fields.DeclarationName, "testVariable");
-      const { token: kind } = v(fields.VariableKindToken, "testKind");
+      const { package: pkg, path } = g.v(documents, "declaringTest");
+      const { declarationKind, identifier } = g.v(fields.DeclarationName, "testVariable");
+      const { token: kind } = g.v(fields.VariableKindToken, "testKind");
 
       return r
         .match(documents, { package: pkg, path })
@@ -6589,9 +6622,9 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const documents = documentsIn(r);
-      const { package: pkg, path } = v(documents, "timedTest");
-      const { declaration } = v(fields.BuiltInVariable, "testBuiltIn");
-      const { token: kind } = v(fields.VariableKindToken, "builtInKind");
+      const { package: pkg, path } = g.v(documents, "timedTest");
+      const { declaration } = g.v(fields.BuiltInVariable, "testBuiltIn");
+      const { token: kind } = g.v(fields.VariableKindToken, "builtInKind");
 
       return r
         .match(documents, { package: pkg, path })
@@ -6603,7 +6636,7 @@ export const testTreeOf = (delivery: DeliveryLevel) => {
         })
         .match(fields.VariableKindToken, { declarationKind: declaration, token: kind })
         .find({
-          identifier: Type.literal(DocVarKind.fields.identifier, "duration"),
+          identifier: g.Type.literal(DocVarKind.fields.identifier, "duration"),
           kind,
           package: pkg,
           path,
@@ -6663,18 +6696,18 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
    * (`#ledger/sitting-queries.ts` sittingHeading), bound in the rule that reads it to the call's
    * own.
    */
-  const sittingsIn = (r: Rule<DeliveryLevel>) => ({
+  const sittingsIn = (r: g.Rule<DeliveryLevel>) => ({
     sittings: r.relation("sittings", sittingHeading),
   });
 
   /**
    * Each item session of the sitting and the instant of its latest attempt.
    */
-  const latestAtOf = query(delivery).rule((r) => {
+  const latestAtOf = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
-    const { child: sittingChild, stage: sittingStage } = v(sittings, "subjectSitting");
-    const { package: pkg, path, n } = v(fields.ItemSession, "session");
-    const { at } = v(fields.ResponseSnapshot, "attempt");
+    const { child: sittingChild, stage: sittingStage } = g.v(sittings, "subjectSitting");
+    const { package: pkg, path, n } = g.v(fields.ItemSession, "session");
+    const { at } = g.v(fields.ResponseSnapshot, "attempt");
 
     return r
       .match(sittings, { child: sittingChild, stage: sittingStage })
@@ -6702,49 +6735,49 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
         stage: sittingStage,
       });
   });
-  const latestAtIn = (r: Rule<DeliveryLevel>) => latestAtOf.bind(sittingsIn(r));
+  const latestAtIn = (r: g.Rule<DeliveryLevel>) => latestAtOf.bind(sittingsIn(r));
 
   /**
    * Each item session's latest attempt, by its key, with its sitting's stage: the run key's.
    */
-  const latestOf = query(delivery).rule((r) => {
+  const latestOf = g.query(delivery).rule((r) => {
     const latestAt = latestAtIn(r);
-    const { child, package: pkg, path, n, stage, latest: at } = v(latestAt, "latest");
+    const { child, package: pkg, path, n, stage, latest: at } = g.v(latestAt, "latest");
 
     return r
       .match(latestAt, { child, latest: at, n, package: pkg, path, stage })
       .find({ at, child, n, package: pkg, path, stage });
   });
-  const boundLatestIn = (r: Rule<DeliveryLevel>) => latestOf.bind(sittingsIn(r));
+  const boundLatestIn = (r: g.Rule<DeliveryLevel>) => latestOf.bind(sittingsIn(r));
 
   /**
    * Each item session of the sitting with an attempt, by its key: the item sessions the values in
    * force are read over (`valuesInForce`, each bound to them alone).
    */
-  const latestSessionOf = query(delivery).rule((r) => {
+  const latestSessionOf = g.query(delivery).rule((r) => {
     const boundLatest = boundLatestIn(r);
-    const { child, package: pkg, path, n } = v(boundLatest, "latestSession");
+    const { child, package: pkg, path, n } = g.v(boundLatest, "latestSession");
 
     return r
       .match(boundLatest, { child, n, package: pkg, path })
       .find({ child, n, package: pkg, path });
   });
-  const latestSessionIn = (r: Rule<DeliveryLevel>) => latestSessionOf.bind(sittingsIn(r));
+  const latestSessionIn = (r: g.Rule<DeliveryLevel>) => latestSessionOf.bind(sittingsIn(r));
   const valuesInForce = valuesInForceOf(delivery);
 
   /**
    * Each latest attempt whose response processing ran.
    */
-  const processedOf = query(delivery).rule((r) => {
+  const processedOf = g.query(delivery).rule((r) => {
     const boundLatest = boundLatestIn(r);
-    const { child, package: pkg, path, n, stage, at } = v(boundLatest, "attempt");
+    const { child, package: pkg, path, n, stage, at } = g.v(boundLatest, "attempt");
 
     return r
       .match(boundLatest, { at, child, n, package: pkg, path, stage })
       .match(fields.ProcessedAttempt, { at, child, n, package: pkg, path })
       .find({ child, package: pkg, path, stage });
   });
-  const processedIn = (r: Rule<DeliveryLevel>) => processedOf.bind(sittingsIn(r));
+  const processedIn = (r: g.Rule<DeliveryLevel>) => processedOf.bind(sittingsIn(r));
 
   /**
    * The variables given by the members' own record, each a header that may hold no value: each
@@ -6752,11 +6785,12 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
    * declared response a header itself, and reads each variable's kind, cardinality and base type
    * from the members' declarations (`values_of`).
    */
-  const vars = query(delivery)
+  const vars = g
+    .query(delivery)
     .rule((r) => {
       const processed = processedIn(r);
-      const { child, package: pkg, path, stage } = v(processed, "processed");
-      const { identifier } = v(fields.ItemVariable, "outcome");
+      const { child, package: pkg, path, stage } = g.v(processed, "processed");
+      const { identifier } = g.v(fields.ItemVariable, "outcome");
 
       return r
         .match(processed, { child, package: pkg, path, stage })
@@ -6768,7 +6802,7 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier,
           package: pkg,
           path,
@@ -6777,8 +6811,8 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const processed = processedIn(r);
-      const { child, package: pkg, path, stage } = v(processed, "processed");
-      const { identifier } = v(fields.ItemRecordVariable, "outcome");
+      const { child, package: pkg, path, stage } = g.v(processed, "processed");
+      const { identifier } = g.v(fields.ItemRecordVariable, "outcome");
 
       return r
         .match(processed, { child, package: pkg, path, stage })
@@ -6790,7 +6824,7 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier,
           package: pkg,
           path,
@@ -6799,12 +6833,12 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const processed = processedIn(r);
-      const { child, package: pkg, path, stage } = v(processed, "processed");
+      const { child, package: pkg, path, stage } = g.v(processed, "processed");
 
       return r.match(processed, { child, package: pkg, path, stage }).find({
         child,
-        holds: Type.literal(DocGiven.fields.holds, "value"),
-        identifier: Type.literal(DocGiven.fields.identifier, "completionStatus"),
+        holds: g.Type.literal(DocGiven.fields.holds, "value"),
+        identifier: g.Type.literal(DocGiven.fields.identifier, "completionStatus"),
         package: pkg,
         path,
         stage,
@@ -6814,21 +6848,22 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
   /**
    * The attempt's values that cross as `doc_singles` rows.
    */
-  const singles = query(delivery)
+  const singles = g
+    .query(delivery)
     .rule((r) => {
       const boundLatest = boundLatestIn(r);
       const latestSession = latestSessionIn(r);
       const attempt = boundLatest;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
       const inForce = valuesInForce.Single.bind({ sessions: latestSession });
-      const { variable, value } = v(inForce, "value");
+      const { variable, value } = g.v(inForce, "value");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(inForce, { at, child, n, package: pkg, path, value, variable })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -6839,9 +6874,9 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundLatest = boundLatestIn(r);
       const attempt = boundLatest;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-      const { completionStatus } = v(fields.ProcessedAttempt, "latestStatus");
-      const { token } = v(fields.CompletionStatusToken, "latestToken");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+      const { completionStatus } = g.v(fields.ProcessedAttempt, "latestStatus");
+      const { token } = g.v(fields.CompletionStatusToken, "latestToken");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -6849,8 +6884,8 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
         .match(fields.CompletionStatusToken, { status: completionStatus, token })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
-          identifier: Type.literal(DocGiven.fields.identifier, "completionStatus"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
+          identifier: g.Type.literal(DocGiven.fields.identifier, "completionStatus"),
           package: pkg,
           path,
           stage,
@@ -6861,11 +6896,11 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
   /**
    * The attempt's values that cross as `doc_multiples` rows.
    */
-  const multiples = query(delivery).rule((r) => {
+  const multiples = g.query(delivery).rule((r) => {
     const boundLatest = boundLatestIn(r);
     const attempt = boundLatest;
-    const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-    const { variable, value, count } = v(fields.SnapshotMultiple, "value");
+    const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+    const { variable, value, count } = g.v(fields.SnapshotMultiple, "value");
 
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -6882,7 +6917,7 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       .find({
         child,
         count,
-        holds: Type.literal(DocGiven.fields.holds, "value"),
+        holds: g.Type.literal(DocGiven.fields.holds, "value"),
         identifier: variable,
         package: pkg,
         path,
@@ -6894,11 +6929,11 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
   /**
    * The attempt's values that cross as `doc_ordereds` rows.
    */
-  const ordereds = query(delivery).rule((r) => {
+  const ordereds = g.query(delivery).rule((r) => {
     const boundLatest = boundLatestIn(r);
     const attempt = boundLatest;
-    const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-    const { variable, value, place } = v(fields.SnapshotOrdered, "value");
+    const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+    const { variable, value, place } = g.v(fields.SnapshotOrdered, "value");
 
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -6914,7 +6949,7 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       })
       .find({
         child,
-        holds: Type.literal(DocGiven.fields.holds, "value"),
+        holds: g.Type.literal(DocGiven.fields.holds, "value"),
         identifier: variable,
         package: pkg,
         path,
@@ -6927,11 +6962,11 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
   /**
    * The attempt's values that cross as `doc_fields` rows.
    */
-  const records = query(delivery).rule((r) => {
+  const records = g.query(delivery).rule((r) => {
     const boundLatest = boundLatestIn(r);
     const attempt = boundLatest;
-    const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-    const { variable, value, field } = v(fields.SnapshotRecord, "value");
+    const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+    const { variable, value, field } = g.v(fields.SnapshotRecord, "value");
 
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -6939,7 +6974,7 @@ export const memberValuesOf = (delivery: DeliveryLevel) => {
       .find({
         child,
         field,
-        holds: Type.literal(DocGiven.fields.holds, "value"),
+        holds: g.Type.literal(DocGiven.fields.holds, "value"),
         identifier: variable,
         package: pkg,
         path,
@@ -6976,7 +7011,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
    * A query over the taken sessions, bound in the rule that reads it to the call's own
    * `takenSessions`.
    */
-  const bySession = (r: Rule<DeliveryLevel>) => ({
+  const bySession = (r: g.Rule<DeliveryLevel>) => ({
     takenSessions: r.relation("takenSessions", gradedSitting),
   });
 
@@ -6985,27 +7020,27 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
    * and response processing draw under, the item sessions the take writes in this stratum (an item
    * stage's one session, the app's decideStage; a test's one per member, qti-pie's take).
    */
-  const takenOf = query(delivery).rule((r) => {
+  const takenOf = g.query(delivery).rule((r) => {
     const sessions = r.relation("takenSessions", gradedSitting);
-    const { child, package: pkg, path, seed, stage } = v(sessions, "taken");
+    const { child, package: pkg, path, seed, stage } = g.v(sessions, "taken");
 
     return r
       .match(sessions, { child, package: pkg, path, seed, stage })
       .find({ child, package: pkg, path, seed, stage });
   });
-  const boundTakenIn = (r: Rule<DeliveryLevel>) => takenOf.bind(bySession(r));
+  const boundTakenIn = (r: g.Rule<DeliveryLevel>) => takenOf.bind(bySession(r));
 
   /**
    * The taken sessions' attempts, whose values gradeArgumentsOf's readers give a run, each with its
    * session's stage, the run key's: every read of the take's stratum sees the state before it,
    * which holds no session the take writes, so none.
    */
-  const gradableOf = query(delivery).rule((r) => {
+  const gradableOf = g.query(delivery).rule((r) => {
     const boundTaken = boundTakenIn(r);
     const taken = boundTaken;
-    const { child, package: pkg, path, stage } = v(taken, "taken");
-    const { n } = v(fields.ItemSession, "session");
-    const { at } = v(fields.ResponseSnapshot, "attempt");
+    const { child, package: pkg, path, stage } = g.v(taken, "taken");
+    const { n } = g.v(fields.ItemSession, "session");
+    const { at } = g.v(fields.ResponseSnapshot, "attempt");
 
     return r
       .match(taken, { child, package: pkg, path, stage })
@@ -7013,7 +7048,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       .match(fields.ResponseSnapshot, { at, child, kind: "attempt", n, package: pkg, path })
       .find({ at, child, n, package: pkg, path, stage });
   });
-  const boundGradableIn = (r: Rule<DeliveryLevel>) => gradableOf.bind(bySession(r));
+  const boundGradableIn = (r: g.Rule<DeliveryLevel>) => gradableOf.bind(bySession(r));
 
   /**
    * The subtree each taken item's template processing runs: its own `qti-template-processing`,
@@ -7021,17 +7056,17 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
    * processing's). An item with none is run with no program, so its every variable starts at its
    * declared value.
    */
-  const templateRootsOf = query(delivery).rule((r) => {
+  const templateRootsOf = g.query(delivery).rule((r) => {
     const boundTaken = boundTakenIn(r);
     const taken = boundTaken;
-    const { package: pkg, path: item } = v(taken, "taken");
+    const { package: pkg, path: item } = g.v(taken, "taken");
     const {
       package: source,
       path: document,
       start,
       end,
       elementChildren,
-    } = v(fields.Node, "inline");
+    } = g.v(fields.Node, "inline");
 
     return r
       .match(taken, { package: pkg, path: item })
@@ -7047,13 +7082,13 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       .where(r.eq(source, pkg), r.eq(document, item), r.gt(elementChildren, 0n))
       .find({ document, end, package: pkg, path: item, source, start });
   });
-  const boundTemplateRootsIn = (r: Rule<DeliveryLevel>) => templateRootsOf.bind(bySession(r));
+  const boundTemplateRootsIn = (r: g.Rule<DeliveryLevel>) => templateRootsOf.bind(bySession(r));
 
   /**
    * The program's elements, each of a processing kind, by the machine's token: its document's
    * stored walk (WalkNode).
    */
-  const programNodesOf = query(delivery).rule((r) => {
+  const programNodesOf = g.query(delivery).rule((r) => {
     const boundTemplateRoots = boundTemplateRootsIn(r);
     const roots = boundTemplateRoots;
     const {
@@ -7063,8 +7098,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, end, kind, parent } = v(fields.WalkNode, "walk");
+    } = g.v(roots, "root");
+    const { start, end, kind, parent } = g.v(fields.WalkNode, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -7076,7 +7111,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_areas of each run's program (WalkArea), by the run's document.
    */
-  const walkAreasOf = query(delivery).rule((r) => {
+  const walkAreasOf = g.query(delivery).rule((r) => {
     const boundTemplateRoots = boundTemplateRootsIn(r);
     const roots = boundTemplateRoots;
     const {
@@ -7086,8 +7121,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, kind } = v(fields.WalkArea, "walk");
+    } = g.v(roots, "root");
+    const { start, kind } = g.v(fields.WalkArea, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -7099,7 +7134,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_categories of each run's program (WalkCategory), by the run's document.
    */
-  const walkCategoriesOf = query(delivery).rule((r) => {
+  const walkCategoriesOf = g.query(delivery).rule((r) => {
     const boundTemplateRoots = boundTemplateRootsIn(r);
     const roots = boundTemplateRoots;
     const {
@@ -7109,8 +7144,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, category, filter, at: place } = v(fields.WalkCategory, "walk");
+    } = g.v(roots, "root");
+    const { start, category, filter, at: place } = g.v(fields.WalkCategory, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -7129,7 +7164,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_coords of each run's program (WalkAreaCoord), by the run's document.
    */
-  const walkCoordsOf = query(delivery).rule((r) => {
+  const walkCoordsOf = g.query(delivery).rule((r) => {
     const boundTemplateRoots = boundTemplateRootsIn(r);
     const roots = boundTemplateRoots;
     const {
@@ -7139,8 +7174,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, c, place } = v(fields.WalkAreaCoord, "walk");
+    } = g.v(roots, "root");
+    const { start, c, place } = g.v(fields.WalkAreaCoord, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -7152,7 +7187,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_customs of each run's program (BoundOperator), by the run's document.
    */
-  const walkCustomsOf = query(delivery).rule((r) => {
+  const walkCustomsOf = g.query(delivery).rule((r) => {
     const boundTemplateRoots = boundTemplateRootsIn(r);
     const roots = boundTemplateRoots;
     const {
@@ -7162,9 +7197,9 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, class: operatorClass } = v(fields.BoundOperator, "walk");
-    const { token } = v(fields.OperatorClassToken, "token");
+    } = g.v(roots, "root");
+    const { start, class: operatorClass } = g.v(fields.BoundOperator, "walk");
+    const { token } = g.v(fields.OperatorClassToken, "token");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -7182,7 +7217,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_equals of each run's program (WalkEqual), by the run's document.
    */
-  const walkEqualsOf = query(delivery).rule((r) => {
+  const walkEqualsOf = g.query(delivery).rule((r) => {
     const boundTemplateRoots = boundTemplateRootsIn(r);
     const roots = boundTemplateRoots;
     const {
@@ -7192,8 +7227,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, lowerIn, mode, upperIn } = v(fields.WalkEqual, "walk");
+    } = g.v(roots, "root");
+    const { start, lowerIn, mode, upperIn } = g.v(fields.WalkEqual, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -7205,7 +7240,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_filters of each run's program (WalkFilter), by the run's document.
    */
-  const walkFiltersOf = query(delivery).rule((r) => {
+  const walkFiltersOf = g.query(delivery).rule((r) => {
     const boundTemplateRoots = boundTemplateRootsIn(r);
     const roots = boundTemplateRoots;
     const {
@@ -7215,8 +7250,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, filter } = v(fields.WalkFilter, "walk");
+    } = g.v(roots, "root");
+    const { start, filter } = g.v(fields.WalkFilter, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -7228,7 +7263,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_floats of each run's program (WalkFloat), by the run's document.
    */
-  const walkFloatsOf = query(delivery).rule((r) => {
+  const walkFloatsOf = g.query(delivery).rule((r) => {
     const boundTemplateRoots = boundTemplateRootsIn(r);
     const roots = boundTemplateRoots;
     const {
@@ -7238,8 +7273,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, field, value } = v(fields.WalkFloat, "walk");
+    } = g.v(roots, "root");
+    const { start, field, value } = g.v(fields.WalkFloat, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -7251,7 +7286,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_idents of each run's program (WalkIdent), by the run's document.
    */
-  const walkIdentsOf = query(delivery).rule((r) => {
+  const walkIdentsOf = g.query(delivery).rule((r) => {
     const boundTemplateRoots = boundTemplateRootsIn(r);
     const roots = boundTemplateRoots;
     const {
@@ -7261,8 +7296,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, identifier } = v(fields.WalkIdent, "walk");
+    } = g.v(roots, "root");
+    const { start, identifier } = g.v(fields.WalkIdent, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -7274,7 +7309,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_integers of each run's program (WalkInteger), by the run's document.
    */
-  const walkIntegersOf = query(delivery).rule((r) => {
+  const walkIntegersOf = g.query(delivery).rule((r) => {
     const boundTemplateRoots = boundTemplateRootsIn(r);
     const roots = boundTemplateRoots;
     const {
@@ -7284,8 +7319,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, field, value } = v(fields.WalkInteger, "walk");
+    } = g.v(roots, "root");
+    const { start, field, value } = g.v(fields.WalkInteger, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -7297,7 +7332,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_literals of each run's program (WalkLiteral), by the run's document.
    */
-  const walkLiteralsOf = query(delivery).rule((r) => {
+  const walkLiteralsOf = g.query(delivery).rule((r) => {
     const boundTemplateRoots = boundTemplateRootsIn(r);
     const roots = boundTemplateRoots;
     const {
@@ -7307,8 +7342,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, value } = v(fields.WalkLiteral, "walk");
+    } = g.v(roots, "root");
+    const { start, value } = g.v(fields.WalkLiteral, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -7320,7 +7355,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_names of each run's program (WalkName), by the run's document.
    */
-  const walkNamesOf = query(delivery).rule((r) => {
+  const walkNamesOf = g.query(delivery).rule((r) => {
     const boundTemplateRoots = boundTemplateRootsIn(r);
     const roots = boundTemplateRoots;
     const {
@@ -7330,8 +7365,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, field, value } = v(fields.WalkName, "walk");
+    } = g.v(roots, "root");
+    const { start, field, value } = g.v(fields.WalkName, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -7343,7 +7378,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_patterns of each run's program (WalkPattern), by the run's document.
    */
-  const walkPatternsOf = query(delivery).rule((r) => {
+  const walkPatternsOf = g.query(delivery).rule((r) => {
     const boundTemplateRoots = boundTemplateRootsIn(r);
     const roots = boundTemplateRoots;
     const {
@@ -7353,8 +7388,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, program } = v(fields.WalkPattern, "walk");
+    } = g.v(roots, "root");
+    const { start, program } = g.v(fields.WalkPattern, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -7366,7 +7401,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_refs of each run's program (WalkRef), by the run's document.
    */
-  const walkRefsOf = query(delivery)
+  const walkRefsOf = g
+    .query(delivery)
     .rule((r) => {
       const boundTemplateRoots = boundTemplateRootsIn(r);
       const roots = boundTemplateRoots;
@@ -7377,8 +7413,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         document,
         start: first,
         end: last,
-      } = v(roots, "root");
-      const { start, field, ref } = v(fields.WalkRef, "walk");
+      } = g.v(roots, "root");
+      const { start, field, ref } = g.v(fields.WalkRef, "walk");
 
       return r
         .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -7396,10 +7432,10 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         document,
         start: first,
         end: last,
-      } = v(roots, "root");
-      const { start } = v(fields.WalkNode, "match");
-      const { value } = v(fields.Attribute, "pattern");
-      const { identifier } = v(fields.ItemVariable, "declared");
+      } = g.v(roots, "root");
+      const { start } = g.v(fields.WalkNode, "match");
+      const { value } = g.v(fields.Attribute, "pattern");
+      const { identifier } = g.v(fields.ItemVariable, "declared");
 
       return r
         .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -7422,14 +7458,14 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
           r.lt(start, last),
           r.eq(
             value,
-            Text.concat(
-              Text.concat(Type.literal(DocWalkIdent.fields.identifier, "{"), identifier),
+            g.Text.concat(
+              g.Text.concat(g.Type.literal(DocWalkIdent.fields.identifier, "{"), identifier),
               "}",
             ),
           ),
         )
         .find({
-          field: Type.literal(DocWalkRef.fields.field, "pattern"),
+          field: g.Type.literal(DocWalkRef.fields.field, "pattern"),
           package: pkg,
           path: item,
           ref: identifier,
@@ -7446,10 +7482,10 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         document,
         start: first,
         end: last,
-      } = v(roots, "root");
-      const { start } = v(fields.WalkNode, "match");
-      const { value } = v(fields.Attribute, "pattern");
-      const { identifier } = v(fields.ItemRecordVariable, "declared");
+      } = g.v(roots, "root");
+      const { start } = g.v(fields.WalkNode, "match");
+      const { value } = g.v(fields.Attribute, "pattern");
+      const { identifier } = g.v(fields.ItemRecordVariable, "declared");
 
       return r
         .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -7472,14 +7508,14 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
           r.lt(start, last),
           r.eq(
             value,
-            Text.concat(
-              Text.concat(Type.literal(DocWalkIdent.fields.identifier, "{"), identifier),
+            g.Text.concat(
+              g.Text.concat(g.Type.literal(DocWalkIdent.fields.identifier, "{"), identifier),
               "}",
             ),
           ),
         )
         .find({
-          field: Type.literal(DocWalkRef.fields.field, "pattern"),
+          field: g.Type.literal(DocWalkRef.fields.field, "pattern"),
           package: pkg,
           path: item,
           ref: identifier,
@@ -7490,7 +7526,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_rounds of each run's program (WalkRound), by the run's document.
    */
-  const walkRoundsOf = query(delivery).rule((r) => {
+  const walkRoundsOf = g.query(delivery).rule((r) => {
     const boundTemplateRoots = boundTemplateRootsIn(r);
     const roots = boundTemplateRoots;
     const {
@@ -7500,8 +7536,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, mode } = v(fields.WalkRound, "walk");
+    } = g.v(roots, "root");
+    const { start, mode } = g.v(fields.WalkRound, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -7513,7 +7549,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The walk's walk_texts of each run's program (WalkText), by the run's document.
    */
-  const walkTextsOf = query(delivery).rule((r) => {
+  const walkTextsOf = g.query(delivery).rule((r) => {
     const boundTemplateRoots = boundTemplateRootsIn(r);
     const roots = boundTemplateRoots;
     const {
@@ -7523,8 +7559,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       document,
       start: first,
       end: last,
-    } = v(roots, "root");
-    const { start, caseSensitive, substring } = v(fields.WalkText, "walk");
+    } = g.v(roots, "root");
+    const { start, caseSensitive, substring } = g.v(fields.WalkText, "walk");
 
     return r
       .match(roots, { document, end: last, package: pkg, path: item, source, start: first })
@@ -7543,11 +7579,11 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
    * The taken items' declarations' nodes of the kinds the machine reads, as the package's
    * publication stores them (DeclarationElement).
    */
-  const declarationNodesOf = query(delivery).rule((r) => {
+  const declarationNodesOf = g.query(delivery).rule((r) => {
     const boundTaken = boundTakenIn(r);
     const graded = boundTaken;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, end, parent, kind } = v(fields.DeclarationElement, "node");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, end, parent, kind } = g.v(fields.DeclarationElement, "node");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -7558,11 +7594,11 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * Their attributes the machine reads (DeclarationAttribute).
    */
-  const declarationAttributesOf = query(delivery).rule((r) => {
+  const declarationAttributesOf = g.query(delivery).rule((r) => {
     const boundTaken = boundTakenIn(r);
     const graded = boundTaken;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, name, value } = v(fields.DeclarationAttribute, "attribute");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, name, value } = g.v(fields.DeclarationAttribute, "attribute");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -7573,11 +7609,11 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * Each qti-value's string value (DeclarationValueText).
    */
-  const declarationTextsOf = query(delivery).rule((r) => {
+  const declarationTextsOf = g.query(delivery).rule((r) => {
     const boundTaken = boundTakenIn(r);
     const graded = boundTaken;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, text } = v(fields.DeclarationValueText, "value");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, text } = g.v(fields.DeclarationValueText, "value");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -7589,11 +7625,11 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
    * The graded items' mappings, by their responses, their defaults and bounds parsed
    * (DeclaredMapping).
    */
-  const mappingsOf = query(delivery).rule((r) => {
+  const mappingsOf = g.query(delivery).rule((r) => {
     const boundTaken = boundTakenIn(r);
     const graded = boundTaken;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { identifier, dflt, lower, upper } = v(fields.DeclaredMapping, "mapping");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { identifier, dflt, lower, upper } = g.v(fields.DeclaredMapping, "mapping");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -7604,11 +7640,11 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * Their area mappings (DeclaredAreaMapping).
    */
-  const areaMappingsOf = query(delivery).rule((r) => {
+  const areaMappingsOf = g.query(delivery).rule((r) => {
     const boundTaken = boundTakenIn(r);
     const graded = boundTaken;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { identifier, dflt, lower, upper } = v(fields.DeclaredAreaMapping, "mapping");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { identifier, dflt, lower, upper } = g.v(fields.DeclaredAreaMapping, "mapping");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -7627,11 +7663,11 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
    * Their map entries, each by its element's start, its case sensitivity and mapped value parsed
    * (DeclaredMapEntry).
    */
-  const mapEntriesOf = query(delivery).rule((r) => {
+  const mapEntriesOf = g.query(delivery).rule((r) => {
     const boundTaken = boundTakenIn(r);
     const graded = boundTaken;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, identifier, caseSensitive, value } = v(fields.DeclaredMapEntry, "entry");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, identifier, caseSensitive, value } = g.v(fields.DeclaredMapEntry, "entry");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -7656,11 +7692,11 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * Their area map entries, each its area's kind and mapped value (DeclaredAreaEntry).
    */
-  const areaMapEntriesOf = query(delivery).rule((r) => {
+  const areaMapEntriesOf = g.query(delivery).rule((r) => {
     const boundTaken = boundTakenIn(r);
     const graded = boundTaken;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, identifier, kind, value } = v(fields.DeclaredAreaEntry, "entry");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, identifier, kind, value } = g.v(fields.DeclaredAreaEntry, "entry");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -7678,11 +7714,11 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * Each area map entry's coordinates, by its place (DeclaredAreaCoord).
    */
-  const areaCoordsOf = query(delivery).rule((r) => {
+  const areaCoordsOf = g.query(delivery).rule((r) => {
     const boundTaken = boundTakenIn(r);
     const graded = boundTaken;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, place, c } = v(fields.DeclaredAreaCoord, "coordinate");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, place, c } = g.v(fields.DeclaredAreaCoord, "coordinate");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -7693,11 +7729,11 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * Their lookup tables, by their outcomes, each its kind (DeclaredLookup).
    */
-  const lookupsOf = query(delivery).rule((r) => {
+  const lookupsOf = g.query(delivery).rule((r) => {
     const boundTaken = boundTakenIn(r);
     const graded = boundTaken;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, identifier, kind } = v(fields.DeclaredLookup, "table");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, identifier, kind } = g.v(fields.DeclaredLookup, "table");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -7708,11 +7744,11 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * Their match table entries, each its source (DeclaredMatchEntry).
    */
-  const matchEntriesOf = query(delivery).rule((r) => {
+  const matchEntriesOf = g.query(delivery).rule((r) => {
     const boundTaken = boundTakenIn(r);
     const graded = boundTaken;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, identifier, source } = v(fields.DeclaredMatchEntry, "entry");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, identifier, source } = g.v(fields.DeclaredMatchEntry, "entry");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -7724,11 +7760,11 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
    * Their interpolation table entries, each its source and whether it includes the boundary
    * (DeclaredInterpolationEntry).
    */
-  const interpolationEntriesOf = query(delivery).rule((r) => {
+  const interpolationEntriesOf = g.query(delivery).rule((r) => {
     const boundTaken = boundTakenIn(r);
     const graded = boundTaken;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, identifier, source, boundary } = v(fields.DeclaredInterpolationEntry, "entry");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, identifier, source, boundary } = g.v(fields.DeclaredInterpolationEntry, "entry");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -7747,11 +7783,11 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
    * Each map key, table entry's target and table's default, its cell of its base type
    * (DeclaredValue).
    */
-  const declaredValuesOf = query(delivery).rule((r) => {
+  const declaredValuesOf = g.query(delivery).rule((r) => {
     const boundTaken = boundTakenIn(r);
     const graded = boundTaken;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { start, value } = v(fields.DeclaredValue, "value");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { start, value } = g.v(fields.DeclaredValue, "value");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -7764,12 +7800,12 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
    * variables and its built-ins, as the ledger stores them (SessionVariableName), each kind by the
    * machine's token (VariableKindToken).
    */
-  const variableKindsOf = query(delivery).rule((r) => {
+  const variableKindsOf = g.query(delivery).rule((r) => {
     const boundTaken = boundTakenIn(r);
     const graded = boundTaken;
-    const { package: pkg, path: item } = v(graded, "graded");
-    const { identifier, declarationKind } = v(fields.SessionVariableName, "variable");
-    const { token: kind } = v(fields.VariableKindToken, "kind");
+    const { package: pkg, path: item } = g.v(graded, "graded");
+    const { identifier, declarationKind } = g.v(fields.SessionVariableName, "variable");
+    const { token: kind } = g.v(fields.VariableKindToken, "kind");
 
     return r
       .match(graded, { package: pkg, path: item })
@@ -7788,11 +7824,11 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
    * this one starts from ("It remains with this value for the duration of the item session unless
    * set to a different value", info §2.2.2.3).
    */
-  const previousOf = query(delivery).rule((r) => {
+  const previousOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const attempt = boundGradable;
-    const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-    const { at: earlier } = v(fields.ProcessedAttempt, "earlier");
+    const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+    const { at: earlier } = g.v(fields.ProcessedAttempt, "earlier");
 
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -7800,17 +7836,17 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       .where(r.lt(earlier, at))
       .find({ child, n, package: pkg, path, previous: r.max(earlier), stage });
   });
-  const boundPreviousIn = (r: Rule<DeliveryLevel>) => previousOf.bind(bySession(r));
+  const boundPreviousIn = (r: g.Rule<DeliveryLevel>) => previousOf.bind(bySession(r));
 
   /**
    * The attempt's ordinal among its session's attempts, from 1: its numAttempts (§2.2.2.2: "the
    * number of attempts ... increases by 1 at the start of each attempt").
    */
-  const ordinalsOf = query(delivery).rule((r) => {
+  const ordinalsOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const attempt = boundGradable;
-    const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-    const { at: earlier } = v(fields.ResponseSnapshot, "earlier");
+    const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+    const { at: earlier } = g.v(fields.ResponseSnapshot, "earlier");
 
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -7825,7 +7861,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       .where(r.le(earlier, at))
       .find({ attempts: r.count(), child, package: pkg, path, stage });
   });
-  const boundOrdinalsIn = (r: Rule<DeliveryLevel>) => ordinalsOf.bind(bySession(r));
+  const boundOrdinalsIn = (r: g.Rule<DeliveryLevel>) => ordinalsOf.bind(bySession(r));
 
   /**
    * Each taken session's run: its key (child, package, path, stage), the seed its template and
@@ -7833,22 +7869,22 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
    * the label template processing's draws are made under, by the item's identifier
    * (templateLabel).
    */
-  const runsOf = query(delivery).rule((r) => {
+  const runsOf = g.query(delivery).rule((r) => {
     const boundTaken = boundTakenIn(r);
     const taken = boundTaken;
-    const { child, package: pkg, path, seed, stage } = v(taken, "taken");
-    const { value: identifier } = v(fields.ObjectIdentifier, "item");
+    const { child, package: pkg, path, seed, stage } = g.v(taken, "taken");
+    const { value: identifier } = g.v(fields.ObjectIdentifier, "item");
 
     return r
       .match(taken, { child, package: pkg, path, seed, stage })
       .match(fields.ObjectIdentifier, { package: pkg, path, value: identifier })
       .find({
         child,
-        defaulted: Type.literal(DocumentRun.fields.defaulted, false),
-        label: Fn.call(templateLabel, { identifier }),
+        defaulted: g.Type.literal(DocumentRun.fields.defaulted, false),
+        label: g.Fn.call(templateLabel, { identifier }),
         package: pkg,
         path,
-        seed: Fn.call(seedStreamKey, { seed }),
+        seed: g.Fn.call(seedStreamKey, { seed }),
         stage,
       });
   });
@@ -7860,16 +7896,17 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
    * and numAttempts a header itself, and reads each variable's kind, cardinality and base type from
    * the run's declarations (`values_of`).
    */
-  const varsOf = query(delivery)
+  const varsOf = g
+    .query(delivery)
     .rule((r) => {
       const boundPrevious = boundPreviousIn(r);
       const previous = boundPrevious;
-      const { child, package: pkg, path, stage } = v(previous, "previous");
+      const { child, package: pkg, path, stage } = g.v(previous, "previous");
 
       return r.match(previous, { child, package: pkg, path, stage }).find({
         child,
-        holds: Type.literal(DocGiven.fields.holds, "value"),
-        identifier: Type.literal(DocGiven.fields.identifier, "completionStatus"),
+        holds: g.Type.literal(DocGiven.fields.holds, "value"),
+        identifier: g.Type.literal(DocGiven.fields.identifier, "completionStatus"),
         package: pkg,
         path,
         stage,
@@ -7878,8 +7915,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable } = v(fields.ItemSessionValue, "set");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable } = g.v(fields.ItemSessionValue, "set");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -7893,7 +7930,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -7903,8 +7940,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable } = v(fields.ItemSessionValue, "set");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable } = g.v(fields.ItemSessionValue, "set");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -7918,7 +7955,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "correct"),
+          holds: g.Type.literal(DocGiven.fields.holds, "correct"),
           identifier: variable,
           package: pkg,
           path,
@@ -7928,8 +7965,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable } = v(fields.ItemSessionValue, "set");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable } = g.v(fields.ItemSessionValue, "set");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -7943,7 +7980,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "default"),
+          holds: g.Type.literal(DocGiven.fields.holds, "default"),
           identifier: variable,
           package: pkg,
           path,
@@ -7956,11 +7993,11 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
    * declined, by the run key, at the start of the application's operator: what the machine reads as
    * evaluated, so it demands no application twice and a declined one's value is NULL.
    */
-  const evaluationsOf = query(delivery).rule((r) => {
+  const evaluationsOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const attempt = boundGradable;
-    const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-    const { operator } = v(fields.OperatorEvaluation, "evaluation");
+    const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+    const { operator } = g.v(fields.OperatorEvaluation, "evaluation");
 
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -7973,25 +8010,25 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
    * (HumanOperatorValue, append-only, "the latest the one in force"), by the run key and the
    * group's rubric.
    */
-  const humanLatestOf = query(delivery).rule((r) => {
+  const humanLatestOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const attempt = boundGradable;
-    const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-    const { rubric, asserted } = v(fields.HumanOperatorValue, "person");
+    const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+    const { rubric, asserted } = g.v(fields.HumanOperatorValue, "person");
 
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
       .match(fields.HumanOperatorValue, { asserted, at, child, n, package: pkg, path, rubric })
       .find({ at, child, latest: r.max(asserted), n, package: pkg, path, rubric, stage });
   });
-  const boundHumanLatestIn = (r: Rule<DeliveryLevel>) => humanLatestOf.bind(bySession(r));
+  const boundHumanLatestIn = (r: g.Rule<DeliveryLevel>) => humanLatestOf.bind(bySession(r));
 
   /**
    * Each person's value in force of a rubric group of the graded attempt, by the run key and the
    * group's rubric: what the grader reads in place of each of the group's draws, where the
    * attempt's run asked a person for it (HumanDemand).
    */
-  const humansOf = query(delivery).rule((r) => {
+  const humansOf = g.query(delivery).rule((r) => {
     const boundHumanLatest = boundHumanLatestIn(r);
     const latest = boundHumanLatest;
     const {
@@ -8003,8 +8040,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       at,
       rubric,
       latest: asserted,
-    } = v(latest, "latest");
-    const { score } = v(fields.HumanOperatorValue, "inForce");
+    } = g.v(latest, "latest");
+    const { score } = g.v(fields.HumanOperatorValue, "inForce");
 
     return r
       .match(latest, { at, child, latest: asserted, n, package: pkg, path, rubric, stage })
@@ -8027,7 +8064,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
    * rubric: the `feedback` field of the record the grader reads in place of the group's draws, as a
    * reply's feedback is.
    */
-  const humanFeedbacksOf = query(delivery).rule((r) => {
+  const humanFeedbacksOf = g.query(delivery).rule((r) => {
     const boundHumanLatest = boundHumanLatestIn(r);
     const latest = boundHumanLatest;
     const {
@@ -8039,8 +8076,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       at,
       rubric,
       latest: asserted,
-    } = v(latest, "latestFeedback");
-    const { feedback } = v(fields.HumanOperatorFeedback, "feedbackInForce");
+    } = g.v(latest, "latestFeedback");
+    const { feedback } = g.v(fields.HumanOperatorFeedback, "feedbackInForce");
 
     return r
       .match(latest, { at, child, latest: asserted, n, package: pkg, path, rubric, stage })
@@ -8065,14 +8102,15 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
    * decline, or a request with no reply yet, gives none, and the gradable gate holds a pending one
    * back.
    */
-  const repliesOf = query(delivery)
+  const repliesOf = g
+    .query(delivery)
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-      const { operator, outcome } = v(fields.OperatorEvaluation, "reply");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+      const { operator, outcome } = g.v(fields.OperatorEvaluation, "reply");
       const replied = EvaluationOutcome.arm(outcome, "replied");
-      const { score } = v(replied, "replied");
+      const { score } = g.v(replied, "replied");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -8080,26 +8118,26 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         .match(replied, { score })
         .find({
           child,
-          field: Type.literal(DocReply.fields.field, "score"),
+          field: g.Type.literal(DocReply.fields.field, "score"),
           package: pkg,
           path,
           stage,
           start: operator,
-          value: QtiValue.make("float", { value: Type.base(score) }),
+          value: QtiValue.make("float", { value: g.Type.base(score) }),
         });
     })
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-      const { operator, feedback } = v(fields.OperatorFeedback, "feedback");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+      const { operator, feedback } = g.v(fields.OperatorFeedback, "feedback");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.OperatorFeedback, { at, child, feedback, n, operator, package: pkg, path })
         .find({
           child,
-          field: Type.literal(DocReply.fields.field, "feedback"),
+          field: g.Type.literal(DocReply.fields.field, "feedback"),
           package: pkg,
           path,
           stage,
@@ -8112,11 +8150,11 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
    * The registry's table bindings (RegistryBinding): content, the same rows for every run, each
    * closed id by its name (OperatorClassToken, TableRoleToken, RegistryTableName).
    */
-  const tableBindingsOf = query(delivery).rule((r) => {
-    const { class: operatorClass, place, role, table } = v(fields.RegistryBinding, "binding");
-    const { token: classToken } = v(fields.OperatorClassToken, "bindingClass");
-    const { token: roleToken } = v(fields.TableRoleToken, "bindingRole");
-    const { name: identifier } = v(fields.RegistryTableName, "bindingTable");
+  const tableBindingsOf = g.query(delivery).rule((r) => {
+    const { class: operatorClass, place, role, table } = g.v(fields.RegistryBinding, "binding");
+    const { token: classToken } = g.v(fields.OperatorClassToken, "bindingClass");
+    const { token: roleToken } = g.v(fields.TableRoleToken, "bindingRole");
+    const { name: identifier } = g.v(fields.RegistryTableName, "bindingTable");
 
     return r
       .match(fields.RegistryBinding, { class: operatorClass, place, role, table })
@@ -8130,10 +8168,10 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
    * Every entry of the registry's tables (RegistryEntry), maps' and lists' alike, by its table's
    * name and its key's text.
    */
-  const tableEntriesOf = query(delivery).rule((r) => {
-    const { key, place, table } = v(fields.RegistryEntry, "entry");
-    const { name: identifier } = v(fields.RegistryTableName, "entryTable");
-    const { text } = v(fields.RegistryWordText, "entryKey");
+  const tableEntriesOf = g.query(delivery).rule((r) => {
+    const { key, place, table } = g.v(fields.RegistryEntry, "entry");
+    const { name: identifier } = g.v(fields.RegistryTableName, "entryTable");
+    const { text } = g.v(fields.RegistryWordText, "entryKey");
 
     return r
       .match(fields.RegistryEntry, { key, place, table })
@@ -8146,10 +8184,10 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
    * Each map table's value of each of its keys (RegistryValue), by its table's name and its key's
    * text.
    */
-  const tableValuesOf = query(delivery).rule((r) => {
-    const { key, table, value } = v(fields.RegistryValue, "value");
-    const { name: identifier } = v(fields.RegistryTableName, "valueTable");
-    const { text } = v(fields.RegistryWordText, "valueKey");
+  const tableValuesOf = g.query(delivery).rule((r) => {
+    const { key, table, value } = g.v(fields.RegistryValue, "value");
+    const { name: identifier } = g.v(fields.RegistryTableName, "valueTable");
+    const { text } = g.v(fields.RegistryWordText, "valueKey");
 
     return r
       .match(fields.RegistryValue, { key, table, value })
@@ -8161,19 +8199,20 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The values the run is given that cross as `doc_singles` rows: the session's, none at its take.
    */
-  const singlesOf = query(delivery)
+  const singlesOf = g
+    .query(delivery)
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-      const { variable, value } = v(fields.SnapshotSingle, "value");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+      const { variable, value } = g.v(fields.SnapshotSingle, "value");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
         .match(fields.SnapshotSingle, { at, child, n, package: pkg, path, value, variable })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -8184,8 +8223,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable, value } = v(fields.ItemSessionValueSingle, "value");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable, value } = g.v(fields.ItemSessionValueSingle, "value");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -8200,7 +8239,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -8211,8 +8250,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable, value } = v(fields.ItemSessionValueSingle, "value");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable, value } = g.v(fields.ItemSessionValueSingle, "value");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -8227,7 +8266,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "correct"),
+          holds: g.Type.literal(DocGiven.fields.holds, "correct"),
           identifier: variable,
           package: pkg,
           path,
@@ -8238,8 +8277,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable, value } = v(fields.ItemSessionValueSingle, "value");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable, value } = g.v(fields.ItemSessionValueSingle, "value");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -8254,7 +8293,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "default"),
+          holds: g.Type.literal(DocGiven.fields.holds, "default"),
           identifier: variable,
           package: pkg,
           path,
@@ -8265,24 +8304,26 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundOrdinals = boundOrdinalsIn(r);
       const ordinal = boundOrdinals;
-      const { child, package: pkg, path, stage, attempts } = v(ordinal, "ordinal");
+      const { child, package: pkg, path, stage, attempts } = g.v(ordinal, "ordinal");
 
       return r.match(ordinal, { attempts, child, package: pkg, path, stage }).find({
         child,
-        holds: Type.literal(DocGiven.fields.holds, "value"),
-        identifier: Type.literal(DocGiven.fields.identifier, "numAttempts"),
+        holds: g.Type.literal(DocGiven.fields.holds, "value"),
+        identifier: g.Type.literal(DocGiven.fields.identifier, "numAttempts"),
         package: pkg,
         path,
         stage,
-        value: QtiValue.make("integer", { value: Type.cast(attempts, QtiInteger) }),
+        value: QtiValue.make("integer", {
+          value: g.Type.cast(attempts, QtiValue.arms.integer.value),
+        }),
       });
     })
     .rule((r) => {
       const boundPrevious = boundPreviousIn(r);
       const previous = boundPrevious;
-      const { child, package: pkg, path, n, stage, previous: at } = v(previous, "previous");
-      const { completionStatus } = v(fields.ProcessedAttempt, "previousStatus");
-      const { token } = v(fields.CompletionStatusToken, "previousToken");
+      const { child, package: pkg, path, n, stage, previous: at } = g.v(previous, "previous");
+      const { completionStatus } = g.v(fields.ProcessedAttempt, "previousStatus");
+      const { token } = g.v(fields.CompletionStatusToken, "previousToken");
 
       return r
         .match(previous, { child, n, package: pkg, path, previous: at, stage })
@@ -8290,8 +8331,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         .match(fields.CompletionStatusToken, { status: completionStatus, token })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
-          identifier: Type.literal(DocGiven.fields.identifier, "completionStatus"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
+          identifier: g.Type.literal(DocGiven.fields.identifier, "completionStatus"),
           package: pkg,
           path,
           stage,
@@ -8303,12 +8344,13 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
    * The values the run is given that cross as `doc_multiples` rows: the session's, none at its
    * take.
    */
-  const multiplesOf = query(delivery)
+  const multiplesOf = g
+    .query(delivery)
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-      const { variable, value, count } = v(fields.SnapshotMultiple, "value");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+      const { variable, value, count } = g.v(fields.SnapshotMultiple, "value");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -8325,7 +8367,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           count,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -8336,8 +8378,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable, value, count } = v(fields.ItemSessionValueMultiple, "value");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable, value, count } = g.v(fields.ItemSessionValueMultiple, "value");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -8354,7 +8396,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           count,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -8365,8 +8407,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable, value, count } = v(fields.ItemSessionValueMultiple, "value");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable, value, count } = g.v(fields.ItemSessionValueMultiple, "value");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -8383,7 +8425,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           count,
-          holds: Type.literal(DocGiven.fields.holds, "correct"),
+          holds: g.Type.literal(DocGiven.fields.holds, "correct"),
           identifier: variable,
           package: pkg,
           path,
@@ -8394,8 +8436,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable, value, count } = v(fields.ItemSessionValueMultiple, "value");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable, value, count } = g.v(fields.ItemSessionValueMultiple, "value");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -8412,7 +8454,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           count,
-          holds: Type.literal(DocGiven.fields.holds, "default"),
+          holds: g.Type.literal(DocGiven.fields.holds, "default"),
           identifier: variable,
           package: pkg,
           path,
@@ -8424,12 +8466,13 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The values the run is given that cross as `doc_ordereds` rows: the session's, none at its take.
    */
-  const orderedsOf = query(delivery)
+  const orderedsOf = g
+    .query(delivery)
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-      const { variable, value, place } = v(fields.SnapshotOrdered, "value");
+      const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+      const { variable, value, place } = g.v(fields.SnapshotOrdered, "value");
 
       return r
         .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -8445,7 +8488,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -8457,8 +8500,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable, value, place } = v(fields.ItemSessionValueOrdered, "value");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable, value, place } = g.v(fields.ItemSessionValueOrdered, "value");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -8474,7 +8517,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "value"),
+          holds: g.Type.literal(DocGiven.fields.holds, "value"),
           identifier: variable,
           package: pkg,
           path,
@@ -8486,8 +8529,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable, value, place } = v(fields.ItemSessionValueOrdered, "value");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable, value, place } = g.v(fields.ItemSessionValueOrdered, "value");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -8503,7 +8546,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "correct"),
+          holds: g.Type.literal(DocGiven.fields.holds, "correct"),
           identifier: variable,
           package: pkg,
           path,
@@ -8515,8 +8558,8 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const boundGradable = boundGradableIn(r);
       const attempt = boundGradable;
-      const { child, package: pkg, path, stage } = v(attempt, "attempt");
-      const { variable, value, place } = v(fields.ItemSessionValueOrdered, "value");
+      const { child, package: pkg, path, stage } = g.v(attempt, "attempt");
+      const { variable, value, place } = g.v(fields.ItemSessionValueOrdered, "value");
 
       return r
         .match(attempt, { child, package: pkg, path, stage })
@@ -8532,7 +8575,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
         })
         .find({
           child,
-          holds: Type.literal(DocGiven.fields.holds, "default"),
+          holds: g.Type.literal(DocGiven.fields.holds, "default"),
           identifier: variable,
           package: pkg,
           path,
@@ -8545,11 +8588,11 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
   /**
    * The values the run is given that cross as `doc_fields` rows: the session's, none at its take.
    */
-  const recordsOf = query(delivery).rule((r) => {
+  const recordsOf = g.query(delivery).rule((r) => {
     const boundGradable = boundGradableIn(r);
     const attempt = boundGradable;
-    const { child, package: pkg, path, n, stage, at } = v(attempt, "attempt");
-    const { variable, value, field } = v(fields.SnapshotRecord, "value");
+    const { child, package: pkg, path, n, stage, at } = g.v(attempt, "attempt");
+    const { variable, value, field } = g.v(fields.SnapshotRecord, "value");
 
     return r
       .match(attempt, { at, child, n, package: pkg, path, stage })
@@ -8557,7 +8600,7 @@ export const takeArgumentsOf = (delivery: DeliveryLevel) => {
       .find({
         child,
         field,
-        holds: Type.literal(DocGiven.fields.holds, "value"),
+        holds: g.Type.literal(DocGiven.fields.holds, "value"),
         identifier: variable,
         package: pkg,
         path,
@@ -8645,7 +8688,7 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
    * A query over the taken sessions, bound in the rule that reads it to the call's own
    * `takenSessions`.
    */
-  const bySession = (r: Rule<DeliveryLevel>) => ({
+  const bySession = (r: g.Rule<DeliveryLevel>) => ({
     takenSessions: r.relation("takenSessions", gradedSitting),
   });
 
@@ -8653,15 +8696,15 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
    * The arguments of the take's run, bound to the call's taken sessions.
    */
   const args = takeArgumentsOf(delivery);
-  const boundTakenIn = (r: Rule<DeliveryLevel>) => args.taken.bind(bySession(r));
+  const boundTakenIn = (r: g.Rule<DeliveryLevel>) => args.taken.bind(bySession(r));
 
   /**
    * The machine's run of the taken sessions' template processing: one call, every argument a query
    * over the taken sessions, so every insert below and the start's readers read one evaluation of
    * it.
    */
-  const runIn = (r: Rule<DeliveryLevel>) =>
-    Fn.row(templateProcessingOf, {
+  const runIn = (r: g.Rule<DeliveryLevel>) =>
+    g.Fn.row(templateProcessingOf, {
       area_coords: args.area_coords.bind(bySession(r)),
       area_entries: args.area_entries.bind(bySession(r)),
       area_mappings: args.area_mappings.bind(bySession(r)),
@@ -8706,16 +8749,17 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
   /**
    * What the run set of each variable, by item and kind, whose value rows its relations hold.
    */
-  const set = ChangeSet.empty(delivery).insert(
+  const set = g.ChangeSet.empty(delivery).insert(
     fields.ItemSessionValue,
-    query(delivery)
+    g
+      .query(delivery)
       .rule((r) => {
         const boundTaken = boundTakenIn(r);
         const run = runIn(r);
         const out = run;
         const taken = boundTaken;
-        const { child, package: pkg, path, stage } = v(taken, "taken");
-        const { identifier, card } = v(out.vars, "set");
+        const { child, package: pkg, path, stage } = g.v(taken, "taken");
+        const { identifier, card } = g.v(out.vars, "set");
 
         return r
           .match(taken, { child, package: pkg, path, stage })
@@ -8744,8 +8788,8 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const run = runIn(r);
         const out = run;
         const taken = boundTaken;
-        const { child, package: pkg, path, stage } = v(taken, "taken");
-        const { identifier, card } = v(out.vars, "set");
+        const { child, package: pkg, path, stage } = g.v(taken, "taken");
+        const { identifier, card } = g.v(out.vars, "set");
 
         return r
           .match(taken, { child, package: pkg, path, stage })
@@ -8774,8 +8818,8 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         const run = runIn(r);
         const out = run;
         const taken = boundTaken;
-        const { child, package: pkg, path, stage } = v(taken, "taken");
-        const { identifier, card, kind } = v(out.vars, "set");
+        const { child, package: pkg, path, stage } = g.v(taken, "taken");
+        const { identifier, card, kind } = g.v(out.vars, "set");
 
         return r
           .match(taken, { child, package: pkg, path, stage })
@@ -8804,16 +8848,16 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
   /**
    * The run's single values of kind `template`.
    */
-  const templateSingles = ChangeSet.empty(delivery).insert(
+  const templateSingles = g.ChangeSet.empty(delivery).insert(
     fields.ItemSessionValueSingle,
-    query(delivery).rule((r) => {
+    g.query(delivery).rule((r) => {
       const boundTaken = boundTakenIn(r);
       const run = runIn(r);
       const out = run;
       const taken = boundTaken;
-      const { child, package: pkg, path, stage } = v(taken, "taken");
-      const { identifier } = v(out.vars, "set");
-      const { value } = v(out.values, "value");
+      const { child, package: pkg, path, stage } = g.v(taken, "taken");
+      const { identifier } = g.v(out.vars, "set");
+      const { value } = g.v(out.values, "value");
 
       return r
         .match(taken, { child, package: pkg, path, stage })
@@ -8852,16 +8896,16 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
   /**
    * The run's single values of kind `correct`.
    */
-  const correctSingles = ChangeSet.empty(delivery).insert(
+  const correctSingles = g.ChangeSet.empty(delivery).insert(
     fields.ItemSessionValueSingle,
-    query(delivery).rule((r) => {
+    g.query(delivery).rule((r) => {
       const boundTaken = boundTakenIn(r);
       const run = runIn(r);
       const out = run;
       const taken = boundTaken;
-      const { child, package: pkg, path, stage } = v(taken, "taken");
-      const { identifier } = v(out.vars, "set");
-      const { value } = v(out.values, "value");
+      const { child, package: pkg, path, stage } = g.v(taken, "taken");
+      const { identifier } = g.v(out.vars, "set");
+      const { value } = g.v(out.values, "value");
 
       return r
         .match(taken, { child, package: pkg, path, stage })
@@ -8900,16 +8944,16 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
   /**
    * The run's single values of kind `default`.
    */
-  const defaultSingles = ChangeSet.empty(delivery).insert(
+  const defaultSingles = g.ChangeSet.empty(delivery).insert(
     fields.ItemSessionValueSingle,
-    query(delivery).rule((r) => {
+    g.query(delivery).rule((r) => {
       const boundTaken = boundTakenIn(r);
       const run = runIn(r);
       const out = run;
       const taken = boundTaken;
-      const { child, package: pkg, path, stage } = v(taken, "taken");
-      const { identifier, kind } = v(out.vars, "set");
-      const { value } = v(out.values, "value");
+      const { child, package: pkg, path, stage } = g.v(taken, "taken");
+      const { identifier, kind } = g.v(out.vars, "set");
+      const { value } = g.v(out.values, "value");
 
       return r
         .match(taken, { child, package: pkg, path, stage })
@@ -8949,18 +8993,19 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
   /**
    * The run's multiple values of kind `template`.
    */
-  const templateMultiples = ChangeSet.empty(delivery).insert(
+  const templateMultiples = g.ChangeSet.empty(delivery).insert(
     fields.ItemSessionValueMultiple,
-    query(delivery).rule((r) => {
-      const bag = query(delivery)
+    g.query(delivery).rule((r) => {
+      const bag = g
+        .query(delivery)
         .rule((q) => {
           const boundTaken = boundTakenIn(q);
           const run = runIn(q);
           const out = run;
           const taken = boundTaken;
-          const { child, package: pkg, path, stage } = v(taken, "taken");
-          const { identifier } = v(out.vars, "set");
-          const { value, place } = v(out.values, "value");
+          const { child, package: pkg, path, stage } = g.v(taken, "taken");
+          const { identifier } = g.v(out.vars, "set");
+          const { value, place } = g.v(out.values, "value");
 
           return q
             .match(taken, { child, package: pkg, path, stage })
@@ -8987,7 +9032,7 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             .find({ child, identifier, package: pkg, path, place, stage, value });
         })
         .bind(bySession(r));
-      const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
+      const { child, stage, package: pkg, path, identifier, place, value } = g.v(bag, "copy");
 
       return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
         child,
@@ -9005,18 +9050,19 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
   /**
    * The run's multiple values of kind `correct`.
    */
-  const correctMultiples = ChangeSet.empty(delivery).insert(
+  const correctMultiples = g.ChangeSet.empty(delivery).insert(
     fields.ItemSessionValueMultiple,
-    query(delivery).rule((r) => {
-      const bag = query(delivery)
+    g.query(delivery).rule((r) => {
+      const bag = g
+        .query(delivery)
         .rule((q) => {
           const boundTaken = boundTakenIn(q);
           const run = runIn(q);
           const out = run;
           const taken = boundTaken;
-          const { child, package: pkg, path, stage } = v(taken, "taken");
-          const { identifier } = v(out.vars, "set");
-          const { value, place } = v(out.values, "value");
+          const { child, package: pkg, path, stage } = g.v(taken, "taken");
+          const { identifier } = g.v(out.vars, "set");
+          const { value, place } = g.v(out.values, "value");
 
           return q
             .match(taken, { child, package: pkg, path, stage })
@@ -9043,7 +9089,7 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             .find({ child, identifier, package: pkg, path, place, stage, value });
         })
         .bind(bySession(r));
-      const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
+      const { child, stage, package: pkg, path, identifier, place, value } = g.v(bag, "copy");
 
       return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
         child,
@@ -9061,18 +9107,19 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
   /**
    * The run's multiple values of kind `default`.
    */
-  const defaultMultiples = ChangeSet.empty(delivery).insert(
+  const defaultMultiples = g.ChangeSet.empty(delivery).insert(
     fields.ItemSessionValueMultiple,
-    query(delivery).rule((r) => {
-      const bag = query(delivery)
+    g.query(delivery).rule((r) => {
+      const bag = g
+        .query(delivery)
         .rule((q) => {
           const boundTaken = boundTakenIn(q);
           const run = runIn(q);
           const out = run;
           const taken = boundTaken;
-          const { child, package: pkg, path, stage } = v(taken, "taken");
-          const { identifier, kind } = v(out.vars, "set");
-          const { value, place } = v(out.values, "value");
+          const { child, package: pkg, path, stage } = g.v(taken, "taken");
+          const { identifier, kind } = g.v(out.vars, "set");
+          const { value, place } = g.v(out.values, "value");
 
           return q
             .match(taken, { child, package: pkg, path, stage })
@@ -9100,7 +9147,7 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             .find({ child, identifier, package: pkg, path, place, stage, value });
         })
         .bind(bySession(r));
-      const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
+      const { child, stage, package: pkg, path, identifier, place, value } = g.v(bag, "copy");
 
       return r.match(bag, { child, identifier, package: pkg, path, place, stage, value }).find({
         child,
@@ -9118,16 +9165,16 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
   /**
    * The run's ordered values of kind `template`.
    */
-  const templateOrdereds = ChangeSet.empty(delivery).insert(
+  const templateOrdereds = g.ChangeSet.empty(delivery).insert(
     fields.ItemSessionValueOrdered,
-    query(delivery).rule((r) => {
+    g.query(delivery).rule((r) => {
       const boundTaken = boundTakenIn(r);
       const run = runIn(r);
       const out = run;
       const taken = boundTaken;
-      const { child, package: pkg, path, stage } = v(taken, "taken");
-      const { identifier } = v(out.vars, "set");
-      const { value, place } = v(out.values, "value");
+      const { child, package: pkg, path, stage } = g.v(taken, "taken");
+      const { identifier } = g.v(out.vars, "set");
+      const { value, place } = g.v(out.values, "value");
 
       return r
         .match(taken, { child, package: pkg, path, stage })
@@ -9167,16 +9214,16 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
   /**
    * The run's ordered values of kind `correct`.
    */
-  const correctOrdereds = ChangeSet.empty(delivery).insert(
+  const correctOrdereds = g.ChangeSet.empty(delivery).insert(
     fields.ItemSessionValueOrdered,
-    query(delivery).rule((r) => {
+    g.query(delivery).rule((r) => {
       const boundTaken = boundTakenIn(r);
       const run = runIn(r);
       const out = run;
       const taken = boundTaken;
-      const { child, package: pkg, path, stage } = v(taken, "taken");
-      const { identifier } = v(out.vars, "set");
-      const { value, place } = v(out.values, "value");
+      const { child, package: pkg, path, stage } = g.v(taken, "taken");
+      const { identifier } = g.v(out.vars, "set");
+      const { value, place } = g.v(out.values, "value");
 
       return r
         .match(taken, { child, package: pkg, path, stage })
@@ -9216,16 +9263,16 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
   /**
    * The run's ordered values of kind `default`.
    */
-  const defaultOrdereds = ChangeSet.empty(delivery).insert(
+  const defaultOrdereds = g.ChangeSet.empty(delivery).insert(
     fields.ItemSessionValueOrdered,
-    query(delivery).rule((r) => {
+    g.query(delivery).rule((r) => {
       const boundTaken = boundTakenIn(r);
       const run = runIn(r);
       const out = run;
       const taken = boundTaken;
-      const { child, package: pkg, path, stage } = v(taken, "taken");
-      const { identifier, kind } = v(out.vars, "set");
-      const { value, place } = v(out.values, "value");
+      const { child, package: pkg, path, stage } = g.v(taken, "taken");
+      const { identifier, kind } = g.v(out.vars, "set");
+      const { value, place } = g.v(out.values, "value");
 
       return r
         .match(taken, { child, package: pkg, path, stage })
@@ -9266,173 +9313,173 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
   /**
    * The start run's arguments that hold no rows.
    */
-  const noEvaluations = query(delivery).rule((r) =>
-    r.where(r.or()).find({
-      child: Type.literal(DocEvaluation.fields.child, "x"),
-      package: Type.literal(DocEvaluation.fields.package, ""),
-      path: Type.literal(DocEvaluation.fields.path, ""),
-      stage: Type.literal(DocEvaluation.fields.stage, 0n),
-      start: Type.literal(DocEvaluation.fields.start, 0n),
+  const noEvaluations = g.query(delivery).rule((r) =>
+    r.where(r.or([])).find({
+      child: g.Type.literal(DocEvaluation.fields.child, "x"),
+      package: g.Type.literal(DocEvaluation.fields.package, ""),
+      path: g.Type.literal(DocEvaluation.fields.path, ""),
+      stage: g.Type.literal(DocEvaluation.fields.stage, toSittingKey(0n)),
+      start: g.Type.literal(DocEvaluation.fields.start, 0n),
     }),
   );
-  const noHumanFeedbacks = query(delivery).rule((r) =>
-    r.where(r.or()).find({
-      child: Type.literal(DocHumanFeedback.fields.child, "x"),
-      feedback: Type.literal(DocHumanFeedback.fields.feedback, ""),
-      package: Type.literal(DocHumanFeedback.fields.package, ""),
-      path: Type.literal(DocHumanFeedback.fields.path, ""),
-      rubric: Type.literal(DocHumanFeedback.fields.rubric, ""),
-      stage: Type.literal(DocHumanFeedback.fields.stage, 0n),
+  const noHumanFeedbacks = g.query(delivery).rule((r) =>
+    r.where(r.or([])).find({
+      child: g.Type.literal(DocHumanFeedback.fields.child, "x"),
+      feedback: g.Type.literal(DocHumanFeedback.fields.feedback, ""),
+      package: g.Type.literal(DocHumanFeedback.fields.package, ""),
+      path: g.Type.literal(DocHumanFeedback.fields.path, ""),
+      rubric: g.Type.literal(DocHumanFeedback.fields.rubric, ""),
+      stage: g.Type.literal(DocHumanFeedback.fields.stage, toSittingKey(0n)),
     }),
   );
-  const noHumans = query(delivery).rule((r) =>
-    r.where(r.or()).find({
-      child: Type.literal(DocHuman.fields.child, "x"),
-      package: Type.literal(DocHuman.fields.package, ""),
-      path: Type.literal(DocHuman.fields.path, ""),
-      rubric: Type.literal(DocHuman.fields.rubric, ""),
-      score: Type.literal(DocHuman.fields.score, 0),
-      stage: Type.literal(DocHuman.fields.stage, 0n),
+  const noHumans = g.query(delivery).rule((r) =>
+    r.where(r.or([])).find({
+      child: g.Type.literal(DocHuman.fields.child, "x"),
+      package: g.Type.literal(DocHuman.fields.package, ""),
+      path: g.Type.literal(DocHuman.fields.path, ""),
+      rubric: g.Type.literal(DocHuman.fields.rubric, ""),
+      score: g.Type.literal(DocHuman.fields.score, 0),
+      stage: g.Type.literal(DocHuman.fields.stage, toSittingKey(0n)),
     }),
   );
-  const noPrograms = query(delivery).rule((r) =>
-    r.where(r.or()).find({
-      end: Type.literal(ProgramNode.fields.end, 0n),
-      kind: Type.literal(ProgramNode.fields.kind, "qti-response-processing"),
-      package: Type.literal(ProgramNode.fields.package, ""),
-      parent: Type.literal(ProgramNode.fields.parent, 0n),
-      path: Type.literal(ProgramNode.fields.path, ""),
-      start: Type.literal(ProgramNode.fields.start, 0n),
+  const noPrograms = g.query(delivery).rule((r) =>
+    r.where(r.or([])).find({
+      end: g.Type.literal(ProgramNode.fields.end, 0n),
+      kind: g.Type.literal(ProgramNode.fields.kind, "qti-response-processing"),
+      package: g.Type.literal(ProgramNode.fields.package, ""),
+      parent: g.Type.literal(ProgramNode.fields.parent, 0n),
+      path: g.Type.literal(ProgramNode.fields.path, ""),
+      start: g.Type.literal(ProgramNode.fields.start, 0n),
     }),
   );
-  const noWalkAreas = query(delivery).rule((r) =>
-    r.where(r.or()).find({
-      kind: Type.literal(DocWalkArea.fields.kind, "everywhere"),
-      package: Type.literal(DocWalkArea.fields.package, ""),
-      path: Type.literal(DocWalkArea.fields.path, ""),
-      start: Type.literal(DocWalkArea.fields.start, 0n),
+  const noWalkAreas = g.query(delivery).rule((r) =>
+    r.where(r.or([])).find({
+      kind: g.Type.literal(DocWalkArea.fields.kind, "everywhere"),
+      package: g.Type.literal(DocWalkArea.fields.package, ""),
+      path: g.Type.literal(DocWalkArea.fields.path, ""),
+      start: g.Type.literal(DocWalkArea.fields.start, 0n),
     }),
   );
-  const noWalkCategories = query(delivery).rule((r) =>
-    r.where(r.or()).find({
-      category: Type.literal(DocWalkCategory.fields.category, ""),
-      filter: Type.literal(DocWalkCategory.fields.filter, "include"),
-      package: Type.literal(DocWalkCategory.fields.package, ""),
-      path: Type.literal(DocWalkCategory.fields.path, ""),
-      place: Type.literal(DocWalkCategory.fields.place, 0n),
-      start: Type.literal(DocWalkCategory.fields.start, 0n),
+  const noWalkCategories = g.query(delivery).rule((r) =>
+    r.where(r.or([])).find({
+      category: g.Type.literal(DocWalkCategory.fields.category, ""),
+      filter: g.Type.literal(DocWalkCategory.fields.filter, "include"),
+      package: g.Type.literal(DocWalkCategory.fields.package, ""),
+      path: g.Type.literal(DocWalkCategory.fields.path, ""),
+      place: g.Type.literal(DocWalkCategory.fields.place, 0n),
+      start: g.Type.literal(DocWalkCategory.fields.start, 0n),
     }),
   );
-  const noWalkCoords = query(delivery).rule((r) =>
-    r.where(r.or()).find({
-      c: Type.literal(DocWalkCoord.fields.c, 0),
-      package: Type.literal(DocWalkCoord.fields.package, ""),
-      path: Type.literal(DocWalkCoord.fields.path, ""),
-      place: Type.literal(DocWalkCoord.fields.place, 0),
-      start: Type.literal(DocWalkCoord.fields.start, 0n),
+  const noWalkCoords = g.query(delivery).rule((r) =>
+    r.where(r.or([])).find({
+      c: g.Type.literal(DocWalkCoord.fields.c, 0),
+      package: g.Type.literal(DocWalkCoord.fields.package, ""),
+      path: g.Type.literal(DocWalkCoord.fields.path, ""),
+      place: g.Type.literal(DocWalkCoord.fields.place, 0),
+      start: g.Type.literal(DocWalkCoord.fields.start, 0n),
     }),
   );
-  const noWalkCustoms = query(delivery).rule((r) =>
-    r.where(r.or()).find({
-      class: Type.literal(DocWalkCustom.fields.class, "rubric-score"),
-      package: Type.literal(DocWalkCustom.fields.package, ""),
-      path: Type.literal(DocWalkCustom.fields.path, ""),
-      start: Type.literal(DocWalkCustom.fields.start, 0n),
+  const noWalkCustoms = g.query(delivery).rule((r) =>
+    r.where(r.or([])).find({
+      class: g.Type.literal(DocWalkCustom.fields.class, "rubric-score"),
+      package: g.Type.literal(DocWalkCustom.fields.package, ""),
+      path: g.Type.literal(DocWalkCustom.fields.path, ""),
+      start: g.Type.literal(DocWalkCustom.fields.start, 0n),
     }),
   );
-  const noWalkEquals = query(delivery).rule((r) =>
-    r.where(r.or()).find({
-      lower_in: Type.literal(DocWalkEqual.fields.lower_in, true),
-      mode: Type.literal(DocWalkEqual.fields.mode, "exact"),
-      package: Type.literal(DocWalkEqual.fields.package, ""),
-      path: Type.literal(DocWalkEqual.fields.path, ""),
-      start: Type.literal(DocWalkEqual.fields.start, 0n),
-      upper_in: Type.literal(DocWalkEqual.fields.upper_in, true),
+  const noWalkEquals = g.query(delivery).rule((r) =>
+    r.where(r.or([])).find({
+      lower_in: g.Type.literal(DocWalkEqual.fields.lower_in, true),
+      mode: g.Type.literal(DocWalkEqual.fields.mode, "exact"),
+      package: g.Type.literal(DocWalkEqual.fields.package, ""),
+      path: g.Type.literal(DocWalkEqual.fields.path, ""),
+      start: g.Type.literal(DocWalkEqual.fields.start, 0n),
+      upper_in: g.Type.literal(DocWalkEqual.fields.upper_in, true),
     }),
   );
-  const noWalkFilters = query(delivery).rule((r) =>
-    r.where(r.or()).find({
-      filter: Type.literal(DocWalkFilter.fields.filter, "include"),
-      package: Type.literal(DocWalkFilter.fields.package, ""),
-      path: Type.literal(DocWalkFilter.fields.path, ""),
-      start: Type.literal(DocWalkFilter.fields.start, 0n),
+  const noWalkFilters = g.query(delivery).rule((r) =>
+    r.where(r.or([])).find({
+      filter: g.Type.literal(DocWalkFilter.fields.filter, "include"),
+      package: g.Type.literal(DocWalkFilter.fields.package, ""),
+      path: g.Type.literal(DocWalkFilter.fields.path, ""),
+      start: g.Type.literal(DocWalkFilter.fields.start, 0n),
     }),
   );
-  const noWalkFloats = query(delivery).rule((r) =>
-    r.where(r.or()).find({
-      field: Type.literal(DocWalkFloat.fields.field, "frange.lo"),
-      package: Type.literal(DocWalkFloat.fields.package, ""),
-      path: Type.literal(DocWalkFloat.fields.path, ""),
-      start: Type.literal(DocWalkFloat.fields.start, 0n),
-      value: Type.literal(DocWalkFloat.fields.value, 0),
+  const noWalkFloats = g.query(delivery).rule((r) =>
+    r.where(r.or([])).find({
+      field: g.Type.literal(DocWalkFloat.fields.field, "frange.lo"),
+      package: g.Type.literal(DocWalkFloat.fields.package, ""),
+      path: g.Type.literal(DocWalkFloat.fields.path, ""),
+      start: g.Type.literal(DocWalkFloat.fields.start, 0n),
+      value: g.Type.literal(DocWalkFloat.fields.value, 0),
     }),
   );
-  const noWalkIdents = query(delivery).rule((r) =>
-    r.where(r.or()).find({
-      identifier: Type.literal(DocWalkIdent.fields.identifier, ""),
-      package: Type.literal(DocWalkIdent.fields.package, ""),
-      path: Type.literal(DocWalkIdent.fields.path, ""),
-      start: Type.literal(DocWalkIdent.fields.start, 0n),
+  const noWalkIdents = g.query(delivery).rule((r) =>
+    r.where(r.or([])).find({
+      identifier: g.Type.literal(DocWalkIdent.fields.identifier, ""),
+      package: g.Type.literal(DocWalkIdent.fields.package, ""),
+      path: g.Type.literal(DocWalkIdent.fields.path, ""),
+      start: g.Type.literal(DocWalkIdent.fields.start, 0n),
     }),
   );
-  const noWalkIntegers = query(delivery).rule((r) =>
-    r.where(r.or()).find({
-      field: Type.literal(DocWalkInteger.fields.field, "range.lo"),
-      package: Type.literal(DocWalkInteger.fields.package, ""),
-      path: Type.literal(DocWalkInteger.fields.path, ""),
-      start: Type.literal(DocWalkInteger.fields.start, 0n),
-      value: Type.literal(DocWalkInteger.fields.value, 0n),
+  const noWalkIntegers = g.query(delivery).rule((r) =>
+    r.where(r.or([])).find({
+      field: g.Type.literal(DocWalkInteger.fields.field, "range.lo"),
+      package: g.Type.literal(DocWalkInteger.fields.package, ""),
+      path: g.Type.literal(DocWalkInteger.fields.path, ""),
+      start: g.Type.literal(DocWalkInteger.fields.start, 0n),
+      value: g.Type.literal(DocWalkInteger.fields.value, toQtiInteger(0n)),
     }),
   );
-  const noWalkLiterals = query(delivery).rule((r) =>
-    r.where(r.or()).find({
-      package: Type.literal(DocWalkLiteral.fields.package, ""),
-      path: Type.literal(DocWalkLiteral.fields.path, ""),
-      start: Type.literal(DocWalkLiteral.fields.start, 0n),
+  const noWalkLiterals = g.query(delivery).rule((r) =>
+    r.where(r.or([])).find({
+      package: g.Type.literal(DocWalkLiteral.fields.package, ""),
+      path: g.Type.literal(DocWalkLiteral.fields.path, ""),
+      start: g.Type.literal(DocWalkLiteral.fields.start, 0n),
       value: QtiValue.make("boolean", { value: false }),
     }),
   );
-  const noWalkNames = query(delivery).rule((r) =>
-    r.where(r.or()).find({
-      field: Type.literal(DocWalkName.fields.field, "base"),
-      package: Type.literal(DocWalkName.fields.package, ""),
-      path: Type.literal(DocWalkName.fields.path, ""),
-      start: Type.literal(DocWalkName.fields.start, 0n),
-      value: Type.literal(DocWalkName.fields.value, ""),
+  const noWalkNames = g.query(delivery).rule((r) =>
+    r.where(r.or([])).find({
+      field: g.Type.literal(DocWalkName.fields.field, "base"),
+      package: g.Type.literal(DocWalkName.fields.package, ""),
+      path: g.Type.literal(DocWalkName.fields.path, ""),
+      start: g.Type.literal(DocWalkName.fields.start, 0n),
+      value: g.Type.literal(DocWalkName.fields.value, ""),
     }),
   );
-  const noWalkPatterns = query(delivery).rule((r) =>
-    r.where(r.or()).find({
-      package: Type.literal(DocWalkPattern.fields.package, ""),
-      path: Type.literal(DocWalkPattern.fields.path, ""),
-      program: Type.literal(DocWalkPattern.fields.program, ""),
-      start: Type.literal(DocWalkPattern.fields.start, 0n),
+  const noWalkPatterns = g.query(delivery).rule((r) =>
+    r.where(r.or([])).find({
+      package: g.Type.literal(DocWalkPattern.fields.package, ""),
+      path: g.Type.literal(DocWalkPattern.fields.path, ""),
+      program: g.Type.literal(DocWalkPattern.fields.program, ""),
+      start: g.Type.literal(DocWalkPattern.fields.start, 0n),
     }),
   );
-  const noWalkRefs = query(delivery).rule((r) =>
-    r.where(r.or()).find({
-      field: Type.literal(DocWalkRef.fields.field, "pattern"),
-      package: Type.literal(DocWalkRef.fields.package, ""),
-      path: Type.literal(DocWalkRef.fields.path, ""),
-      ref: Type.literal(DocWalkRef.fields.ref, ""),
-      start: Type.literal(DocWalkRef.fields.start, 0n),
+  const noWalkRefs = g.query(delivery).rule((r) =>
+    r.where(r.or([])).find({
+      field: g.Type.literal(DocWalkRef.fields.field, "pattern"),
+      package: g.Type.literal(DocWalkRef.fields.package, ""),
+      path: g.Type.literal(DocWalkRef.fields.path, ""),
+      ref: g.Type.literal(DocWalkRef.fields.ref, ""),
+      start: g.Type.literal(DocWalkRef.fields.start, 0n),
     }),
   );
-  const noWalkRounds = query(delivery).rule((r) =>
-    r.where(r.or()).find({
-      mode: Type.literal(DocWalkRound.fields.mode, "significantFigures"),
-      package: Type.literal(DocWalkRound.fields.package, ""),
-      path: Type.literal(DocWalkRound.fields.path, ""),
-      start: Type.literal(DocWalkRound.fields.start, 0n),
+  const noWalkRounds = g.query(delivery).rule((r) =>
+    r.where(r.or([])).find({
+      mode: g.Type.literal(DocWalkRound.fields.mode, "significantFigures"),
+      package: g.Type.literal(DocWalkRound.fields.package, ""),
+      path: g.Type.literal(DocWalkRound.fields.path, ""),
+      start: g.Type.literal(DocWalkRound.fields.start, 0n),
     }),
   );
-  const noWalkTexts = query(delivery).rule((r) =>
-    r.where(r.or()).find({
-      case_sensitive: Type.literal(DocWalkText.fields.case_sensitive, true),
-      package: Type.literal(DocWalkText.fields.package, ""),
-      path: Type.literal(DocWalkText.fields.path, ""),
-      start: Type.literal(DocWalkText.fields.start, 0n),
-      substring: Type.literal(DocWalkText.fields.substring, false),
+  const noWalkTexts = g.query(delivery).rule((r) =>
+    r.where(r.or([])).find({
+      case_sensitive: g.Type.literal(DocWalkText.fields.case_sensitive, true),
+      package: g.Type.literal(DocWalkText.fields.package, ""),
+      path: g.Type.literal(DocWalkText.fields.path, ""),
+      start: g.Type.literal(DocWalkText.fields.start, 0n),
+      substring: g.Type.literal(DocWalkText.fields.substring, false),
     }),
   );
 
@@ -9440,7 +9487,8 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
    * Each value the template run set, a header held as the rule that set it says: the machine reads
    * its kind and cardinality from the run's declarations (`values_of`).
    */
-  const startVarsOf = query(delivery)
+  const startVarsOf = g
+    .query(delivery)
     .rule((r) => {
       const run = runIn(r);
       const {
@@ -9452,7 +9500,7 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         package: pkg,
         path,
         stage,
-      } = v(run.vars, "startSet");
+      } = g.v(run.vars, "startSet");
 
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
@@ -9460,7 +9508,7 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           holds,
-          identifier: Type.cast(identifier, DocGiven.fields.identifier),
+          identifier: g.Type.cast(identifier, DocGiven.fields.identifier),
           package: pkg,
           path,
           stage,
@@ -9477,7 +9525,7 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         package: pkg,
         path,
         stage,
-      } = v(run.vars, "startSet");
+      } = g.v(run.vars, "startSet");
 
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
@@ -9485,7 +9533,7 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           holds,
-          identifier: Type.cast(identifier, DocGiven.fields.identifier),
+          identifier: g.Type.cast(identifier, DocGiven.fields.identifier),
           package: pkg,
           path,
           stage,
@@ -9502,7 +9550,7 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         package: pkg,
         path,
         stage,
-      } = v(run.vars, "startSet");
+      } = g.v(run.vars, "startSet");
 
       return r
         .match(run.vars, { card, child, holds, identifier, kind, package: pkg, path, stage })
@@ -9510,7 +9558,7 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         .find({
           child,
           holds,
-          identifier: Type.cast(identifier, DocGiven.fields.identifier),
+          identifier: g.Type.cast(identifier, DocGiven.fields.identifier),
           package: pkg,
           path,
           stage,
@@ -9520,11 +9568,20 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
   /**
    * The template run's single values, of what it set.
    */
-  const startSinglesOf = query(delivery)
+  const startSinglesOf = g
+    .query(delivery)
     .rule((r) => {
       const run = runIn(r);
-      const { child, holds, identifier, kind, package: pkg, path, stage } = v(run.vars, "startSet");
-      const { value } = v(run.values, "startSetValue");
+      const {
+        child,
+        holds,
+        identifier,
+        kind,
+        package: pkg,
+        path,
+        stage,
+      } = g.v(run.vars, "startSet");
+      const { value } = g.v(run.values, "startSetValue");
 
       return r
         .match(run.vars, {
@@ -9552,8 +9609,16 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const run = runIn(r);
-      const { child, holds, identifier, kind, package: pkg, path, stage } = v(run.vars, "startSet");
-      const { value } = v(run.values, "startSetValue");
+      const {
+        child,
+        holds,
+        identifier,
+        kind,
+        package: pkg,
+        path,
+        stage,
+      } = g.v(run.vars, "startSet");
+      const { value } = g.v(run.values, "startSetValue");
 
       return r
         .match(run.vars, {
@@ -9581,8 +9646,16 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const run = runIn(r);
-      const { child, holds, identifier, kind, package: pkg, path, stage } = v(run.vars, "startSet");
-      const { value } = v(run.values, "startSetValue");
+      const {
+        child,
+        holds,
+        identifier,
+        kind,
+        package: pkg,
+        path,
+        stage,
+      } = g.v(run.vars, "startSet");
+      const { value } = g.v(run.values, "startSetValue");
 
       return r
         .match(run.vars, {
@@ -9612,11 +9685,20 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
   /**
    * The template run's ordered values, of what it set.
    */
-  const startOrderedsOf = query(delivery)
+  const startOrderedsOf = g
+    .query(delivery)
     .rule((r) => {
       const run = runIn(r);
-      const { child, holds, identifier, kind, package: pkg, path, stage } = v(run.vars, "startSet");
-      const { place, value } = v(run.values, "startSetValue");
+      const {
+        child,
+        holds,
+        identifier,
+        kind,
+        package: pkg,
+        path,
+        stage,
+      } = g.v(run.vars, "startSet");
+      const { place, value } = g.v(run.values, "startSetValue");
 
       return r
         .match(run.vars, {
@@ -9635,8 +9717,16 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const run = runIn(r);
-      const { child, holds, identifier, kind, package: pkg, path, stage } = v(run.vars, "startSet");
-      const { place, value } = v(run.values, "startSetValue");
+      const {
+        child,
+        holds,
+        identifier,
+        kind,
+        package: pkg,
+        path,
+        stage,
+      } = g.v(run.vars, "startSet");
+      const { place, value } = g.v(run.values, "startSetValue");
 
       return r
         .match(run.vars, {
@@ -9655,8 +9745,16 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const run = runIn(r);
-      const { child, holds, identifier, kind, package: pkg, path, stage } = v(run.vars, "startSet");
-      const { place, value } = v(run.values, "startSetValue");
+      const {
+        child,
+        holds,
+        identifier,
+        kind,
+        package: pkg,
+        path,
+        stage,
+      } = g.v(run.vars, "startSet");
+      const { place, value } = g.v(run.values, "startSetValue");
 
       return r
         .match(run.vars, {
@@ -9678,9 +9776,11 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
    * The template run's multiple values, of what it set: each distinct value with how many copies it
    * holds.
    */
-  const startMultiplesOf = query(delivery)
+  const startMultiplesOf = g
+    .query(delivery)
     .rule((r) => {
-      const copies = query(delivery)
+      const copies = g
+        .query(delivery)
         .rule((q) => {
           const run = runIn(q);
           const {
@@ -9691,8 +9791,8 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             package: pkg,
             path,
             stage,
-          } = v(run.vars, "startSet");
-          const { place, value } = v(run.values, "startSetValue");
+          } = g.v(run.vars, "startSet");
+          const { place, value } = g.v(run.values, "startSetValue");
 
           return q
             .match(run.vars, {
@@ -9728,14 +9828,15 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         place,
         stage,
         value,
-      } = v(copies, "startCopy");
+      } = g.v(copies, "startCopy");
 
       return r
         .match(copies, { child, holds, identifier, package: pkg, path, place, stage, value })
         .find({ child, count: r.count(), holds, identifier, package: pkg, path, stage, value });
     })
     .rule((r) => {
-      const copies = query(delivery)
+      const copies = g
+        .query(delivery)
         .rule((q) => {
           const run = runIn(q);
           const {
@@ -9746,8 +9847,8 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             package: pkg,
             path,
             stage,
-          } = v(run.vars, "startSet");
-          const { place, value } = v(run.values, "startSetValue");
+          } = g.v(run.vars, "startSet");
+          const { place, value } = g.v(run.values, "startSetValue");
 
           return q
             .match(run.vars, {
@@ -9783,14 +9884,15 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         place,
         stage,
         value,
-      } = v(copies, "startCopy");
+      } = g.v(copies, "startCopy");
 
       return r
         .match(copies, { child, holds, identifier, package: pkg, path, place, stage, value })
         .find({ child, count: r.count(), holds, identifier, package: pkg, path, stage, value });
     })
     .rule((r) => {
-      const copies = query(delivery)
+      const copies = g
+        .query(delivery)
         .rule((q) => {
           const run = runIn(q);
           const {
@@ -9801,8 +9903,8 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             package: pkg,
             path,
             stage,
-          } = v(run.vars, "startSet");
-          const { place, value } = v(run.values, "startSetValue");
+          } = g.v(run.vars, "startSet");
+          const { place, value } = g.v(run.values, "startSetValue");
 
           return q
             .match(run.vars, {
@@ -9838,7 +9940,7 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
         place,
         stage,
         value,
-      } = v(copies, "startCopy");
+      } = g.v(copies, "startCopy");
 
       return r
         .match(copies, { child, holds, identifier, package: pkg, path, place, stage, value })
@@ -9853,8 +9955,8 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
    * call, every argument a query over the taken sessions, so every insert below reads one
    * evaluation of it.
    */
-  const startRunIn = (r: Rule<DeliveryLevel>) =>
-    Fn.row(responseProcessingOf, {
+  const startRunIn = (r: g.Rule<DeliveryLevel>) =>
+    g.Fn.row(responseProcessingOf, {
       area_coords: args.area_coords.bind(bySession(r)),
       area_entries: args.area_entries.bind(bySession(r)),
       area_mappings: args.area_mappings.bind(bySession(r)),
@@ -9903,15 +10005,15 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
    * Each variable of the start that is no context, a NULL one's among them, whose value rows its
    * relations hold.
    */
-  const startHeaders = ChangeSet.empty(delivery).insert(
+  const startHeaders = g.ChangeSet.empty(delivery).insert(
     fields.StartVariable,
-    query(delivery).rule((r) => {
+    g.query(delivery).rule((r) => {
       const boundTaken = boundTakenIn(r);
       const startRun = startRunIn(r);
       const out = startRun;
       const taken = boundTaken;
-      const { child, package: pkg, path, stage } = v(taken, "taken");
-      const { identifier, kind } = v(out.vars, "start");
+      const { child, package: pkg, path, stage } = g.v(taken, "taken");
+      const { identifier, kind } = g.v(out.vars, "start");
 
       return r
         .match(taken, { child, package: pkg, path, stage })
@@ -9924,16 +10026,16 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
   /**
    * The start's single values.
    */
-  const startSingles = ChangeSet.empty(delivery).insert(
+  const startSingles = g.ChangeSet.empty(delivery).insert(
     fields.StartSingle,
-    query(delivery).rule((r) => {
+    g.query(delivery).rule((r) => {
       const boundTaken = boundTakenIn(r);
       const startRun = startRunIn(r);
       const out = startRun;
       const taken = boundTaken;
-      const { child, package: pkg, path, stage } = v(taken, "taken");
-      const { identifier, kind } = v(out.vars, "start");
-      const { value } = v(out.values, "value");
+      const { child, package: pkg, path, stage } = g.v(taken, "taken");
+      const { identifier, kind } = g.v(out.vars, "start");
+      const { value } = g.v(out.values, "value");
 
       return r
         .match(taken, { child, package: pkg, path, stage })
@@ -9965,18 +10067,19 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
   /**
    * The start's multiple values.
    */
-  const startMultiples = ChangeSet.empty(delivery).insert(
+  const startMultiples = g.ChangeSet.empty(delivery).insert(
     fields.StartMultiple,
-    query(delivery).rule((r) => {
-      const bag = query(delivery)
+    g.query(delivery).rule((r) => {
+      const bag = g
+        .query(delivery)
         .rule((q) => {
           const boundTaken = boundTakenIn(q);
           const startRun = startRunIn(q);
           const out = startRun;
           const taken = boundTaken;
-          const { child, package: pkg, path, stage } = v(taken, "taken");
-          const { identifier, kind } = v(out.vars, "start");
-          const { value, place } = v(out.values, "value");
+          const { child, package: pkg, path, stage } = g.v(taken, "taken");
+          const { identifier, kind } = g.v(out.vars, "start");
+          const { value, place } = g.v(out.values, "value");
 
           return q
             .match(taken, { child, package: pkg, path, stage })
@@ -10004,7 +10107,7 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
             .find({ child, identifier, package: pkg, path, place, stage, value });
         })
         .bind(bySession(r));
-      const { child, stage, package: pkg, path, identifier, place, value } = v(bag, "copy");
+      const { child, stage, package: pkg, path, identifier, place, value } = g.v(bag, "copy");
 
       return r
         .match(bag, { child, identifier, package: pkg, path, place, stage, value })
@@ -10015,16 +10118,16 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
   /**
    * The start's ordered values.
    */
-  const startOrdereds = ChangeSet.empty(delivery).insert(
+  const startOrdereds = g.ChangeSet.empty(delivery).insert(
     fields.StartOrdered,
-    query(delivery).rule((r) => {
+    g.query(delivery).rule((r) => {
       const boundTaken = boundTakenIn(r);
       const startRun = startRunIn(r);
       const out = startRun;
       const taken = boundTaken;
-      const { child, package: pkg, path, stage } = v(taken, "taken");
-      const { identifier, kind } = v(out.vars, "start");
-      const { value, place } = v(out.values, "value");
+      const { child, package: pkg, path, stage } = g.v(taken, "taken");
+      const { identifier, kind } = g.v(out.vars, "start");
+      const { value, place } = g.v(out.values, "value");
 
       return r
         .match(taken, { child, package: pkg, path, stage })
@@ -10056,16 +10159,16 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
   /**
    * The start's record values.
    */
-  const startRecords = ChangeSet.empty(delivery).insert(
+  const startRecords = g.ChangeSet.empty(delivery).insert(
     fields.StartRecord,
-    query(delivery).rule((r) => {
+    g.query(delivery).rule((r) => {
       const boundTaken = boundTakenIn(r);
       const startRun = startRunIn(r);
       const out = startRun;
       const taken = boundTaken;
-      const { child, package: pkg, path, stage } = v(taken, "taken");
-      const { identifier, kind } = v(out.vars, "start");
-      const { value, field } = v(out.fields, "value");
+      const { child, package: pkg, path, stage } = g.v(taken, "taken");
+      const { identifier, kind } = g.v(out.vars, "start");
+      const { value, field } = g.v(out.fields, "value");
 
       return r
         .match(taken, { child, package: pkg, path, stage })
@@ -10094,22 +10197,22 @@ export const takeValuesOf = (delivery: DeliveryLevel) => {
     }),
   );
 
-  return ChangeSet.union(
-    ChangeSet.union(
-      ChangeSet.union(set, ChangeSet.union(templateSingles, correctSingles)),
-      ChangeSet.union(
-        ChangeSet.union(defaultSingles, templateMultiples),
-        ChangeSet.union(correctMultiples, defaultMultiples),
+  return g.ChangeSet.union(
+    g.ChangeSet.union(
+      g.ChangeSet.union(set, g.ChangeSet.union(templateSingles, correctSingles)),
+      g.ChangeSet.union(
+        g.ChangeSet.union(defaultSingles, templateMultiples),
+        g.ChangeSet.union(correctMultiples, defaultMultiples),
       ),
     ),
-    ChangeSet.union(
-      ChangeSet.union(
-        ChangeSet.union(templateOrdereds, correctOrdereds),
-        ChangeSet.union(defaultOrdereds, startHeaders),
+    g.ChangeSet.union(
+      g.ChangeSet.union(
+        g.ChangeSet.union(templateOrdereds, correctOrdereds),
+        g.ChangeSet.union(defaultOrdereds, startHeaders),
       ),
-      ChangeSet.union(
-        ChangeSet.union(startSingles, startMultiples),
-        ChangeSet.union(startOrdereds, startRecords),
+      g.ChangeSet.union(
+        g.ChangeSet.union(startSingles, startMultiples),
+        g.ChangeSet.union(startOrdereds, startRecords),
       ),
     ),
   );

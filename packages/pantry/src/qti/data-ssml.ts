@@ -28,18 +28,7 @@
  *
  * @see {@link https://www.imsglobal.org/sites/default/files/spec/qti/v3/data-ssml_infobind/imsqtiv3p0_datassml_v1p0_InfoBind.html#JSOND | IMS Data-SSML 1.0, 3.4 Description of the JSON Schema}
  */
-import {
-  check,
-  contained,
-  Crypto,
-  generated,
-  law,
-  on,
-  relation,
-  select,
-  sha256,
-  Text,
-} from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { Attribute } from "#pantry/qti/attributes.ts";
 import { EntryPath, PackageName } from "#pantry/qti/limits.ts";
 import { dataSsmlMembers } from "#pantry/vocab/data-ssml.ts";
@@ -50,15 +39,15 @@ import { entryOf } from "#pantry/vocab/laws.ts";
 /**
  * A text with no tab, line feed or carriage return: an `xs:normalizedString`'s value.
  */
-const normalizedValue = Text.pattern("^[^\\t\\n\\r]*$");
+const normalizedValue = g.Text.pattern("^[^\\t\\n\\r]*$");
 
 /**
  * An element whose closed `data-ssml` is one JSON object of objects of strings, keyed by the
  * element, `(package, path, start)`.
  */
-export const DataSsml = law(
+export const DataSsml = g.law(
   entryOf("E1 derived"),
-  relation("DataSsml", { package: PackageName, path: EntryPath, start: natural }, [
+  g.relation("DataSsml", { package: PackageName, path: EntryPath, start: natural }, [
     "package",
     "path",
     "start",
@@ -70,14 +59,14 @@ export const DataSsml = law(
  * from 0: its decoded name, of any length (Data-SSML and RFC 8259 bound none), and `memberDigest`,
  * its SHA-256, which a property's reference to its member compares, so no key holds the name.
  */
-export const DataSsmlMember = law(
+export const DataSsmlMember = g.law(
   entryOf("E1 derived"),
-  relation.generated(
+  g.relation.generated(
     "DataSsmlMember",
     { at: natural, member: Chars, package: PackageName, path: EntryPath, start: natural },
     ["package", "path", "start", "at"],
     (m) => ({
-      memberDigest: law(entryOf("E1 derived"), generated(sha256, Crypto.sha256(m.member))),
+      memberDigest: g.law(entryOf("E1 derived"), g.generated(g.sha256, g.Crypto.sha256(m.member))),
     }),
   ),
 );
@@ -88,9 +77,9 @@ export const DataSsmlMember = law(
  * there by `memberNameDigest`, its SHA-256), its decoded name (`nameDigest` its SHA-256, by which a
  * required property is held to it) and its decoded value, each name of any length.
  */
-export const DataSsmlProperty = law(
+export const DataSsmlProperty = g.law(
   entryOf("E1 derived"),
-  relation.generated(
+  g.relation.generated(
     "DataSsmlProperty",
     {
       at: natural,
@@ -104,8 +93,11 @@ export const DataSsmlProperty = law(
     },
     ["package", "path", "start", "member", "at"],
     (p) => ({
-      memberNameDigest: law(entryOf("E1 derived"), generated(sha256, Crypto.sha256(p.memberName))),
-      nameDigest: law(entryOf("E1 derived"), generated(sha256, Crypto.sha256(p.name))),
+      memberNameDigest: g.law(
+        entryOf("E1 derived"),
+        g.generated(g.sha256, g.Crypto.sha256(p.memberName)),
+      ),
+      nameDigest: g.law(entryOf("E1 derived"), g.generated(g.sha256, g.Crypto.sha256(p.name))),
     }),
   ),
 );
@@ -118,7 +110,7 @@ export const dataSsmlRelations = [DataSsml, DataSsmlMember, DataSsmlProperty] as
 /**
  * Every closed `data-ssml` attribute, by its element: an element holds one.
  */
-const dataSsmlAttributes = select(Attribute, (a) => a.eq(a.name, "data-ssml"));
+const dataSsmlAttributes = g.select(Attribute, (a) => a.eq(a.name, "data-ssml"));
 
 /**
  * Every member Data-SSML 1.0 lists.
@@ -157,43 +149,43 @@ const { enumeratedProperties, normalizedProperties } = (() => {
  */
 export const dataSsmlLawsByName = {
   "Data SSML": declared("Data SSML", [
-    contained(
-      on(dataSsmlAttributes, "package", "path", "start"),
-      on(DataSsml, "package", "path", "start"),
+    g.contained(
+      g.on(dataSsmlAttributes, "package", "path", "start"),
+      g.on(DataSsml, "package", "path", "start"),
     ),
-    check("Data_SSML", DataSsmlMember, (m) => m.in(m.member, memberNames)),
-    check("Data_SSML", DataSsmlProperty, (p) =>
-      p.and(
+    g.check("Data_SSML", DataSsmlMember, (m) => m.in(m.member, memberNames)),
+    g.check("Data_SSML", DataSsmlProperty, (p) =>
+      p.and([
         p.or(
-          ...listedProperties.map(({ member, name }) =>
-            p.and(p.eq(p.memberName, member), p.eq(p.name, name)),
+          listedProperties.map(({ member, name }) =>
+            p.and([p.eq(p.memberName, member), p.eq(p.name, name)]),
           ),
         ),
         ...enumeratedProperties.map(({ member, name, values }) =>
-          p.or(p.ne(p.memberName, member), p.ne(p.name, name), p.in(p.value, values)),
+          p.or([p.ne(p.memberName, member), p.ne(p.name, name), p.in(p.value, values)]),
         ),
         ...normalizedProperties.map(({ member, name }) =>
-          p.or(
+          p.or([
             p.ne(p.memberName, member),
             p.ne(p.name, name),
-            Text.matches(p.value, normalizedValue),
-          ),
+            g.Text.matches(p.value, normalizedValue),
+          ]),
         ),
-      ),
+      ]),
     ),
   ]),
   "E1 derived": declared("E1 derived", [
-    contained(
-      on(DataSsml, "package", "path", "start"),
-      on(dataSsmlAttributes, "package", "path", "start"),
+    g.contained(
+      g.on(DataSsml, "package", "path", "start"),
+      g.on(dataSsmlAttributes, "package", "path", "start"),
     ),
-    contained(
-      on(DataSsmlMember, "package", "path", "start"),
-      on(DataSsml, "package", "path", "start"),
+    g.contained(
+      g.on(DataSsmlMember, "package", "path", "start"),
+      g.on(DataSsml, "package", "path", "start"),
     ),
-    contained(
-      on(DataSsmlProperty, "package", "path", "start", "member", "memberNameDigest"),
-      on(DataSsmlMember, "package", "path", "start", "at", "memberDigest"),
+    g.contained(
+      g.on(DataSsmlProperty, "package", "path", "start", "member", "memberNameDigest"),
+      g.on(DataSsmlMember, "package", "path", "start", "at", "memberDigest"),
     ),
   ]),
 } as const;

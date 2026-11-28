@@ -3,18 +3,7 @@
  * build `Node`'s declarations and type its writes (`#pantry/qti/node.oracle.test.ts`) and for the
  * module of refused writes that suite types with the compiler.
  */
-import {
-  bits,
-  Bits,
-  counted,
-  fin,
-  fold,
-  Monoid,
-  natural,
-  on,
-  relation,
-  schema,
-} from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import * as install from "#pantry/grammar/install.ts";
 import { EntryPath, PackageName } from "#pantry/qti/limits.ts";
 import { ElementType, Node, nodeLaws } from "#pantry/qti/node.ts";
@@ -23,10 +12,10 @@ import { ElementType, Node, nodeLaws } from "#pantry/qti/node.ts";
  * The key fields of a stand-in member: its element's `(package, path, start)` and its own `name`.
  */
 const standInKey = {
-  name: natural,
+  name: g.natural,
   package: PackageName,
   path: EntryPath,
-  start: natural,
+  start: g.natural,
 } as const;
 
 /**
@@ -34,16 +23,16 @@ const standInKey = {
  * named by a family and a fold as the composed schema names them: a counted family under `Node`,
  * its or fold ending at `attrs`.
  */
-export const StandInAttribute = relation(
+export const StandInAttribute = g.relation(
   "StandInAttribute",
-  { ...standInKey, slot: bits(install.AttributeSlot) },
+  { ...standInKey, slot: g.bit(install.AttributeSlot) },
   ["package", "path", "start", "name"],
 );
 
 /**
  * A stand-in for the open attribute family, so `Node`'s `openAttributes` is named by a family.
  */
-const StandInOpenAttribute = relation("StandInOpenAttribute", standInKey, [
+const StandInOpenAttribute = g.relation("StandInOpenAttribute", standInKey, [
   "package",
   "path",
   "start",
@@ -53,9 +42,9 @@ const StandInOpenAttribute = relation("StandInOpenAttribute", standInKey, [
 /**
  * The stand-in attribute family.
  */
-const standInAttributes = counted(
-  on(StandInAttribute, "package", "path", "start"),
-  fin(Node, "attributes"),
+const standInAttributes = g.counted(
+  g.on(StandInAttribute, "package", "path", "start"),
+  g.fin(Node, "attributes"),
 );
 
 /**
@@ -65,7 +54,7 @@ const standInAttributes = counted(
  * @returns The schema; building it throws grizzle's `CompileError` for a statement it refuses.
  */
 export const scratchSchema = () =>
-  schema(
+  g.schema(
     "NodeScratch",
     [
       install.AdmissionIn,
@@ -107,13 +96,16 @@ export const scratchSchema = () =>
     [
       ...nodeLaws,
       standInAttributes,
-      fold(
+      g.fold(
         standInAttributes,
-        Monoid.or,
-        on(StandInAttribute, "package", "path", "start", "slot"),
-        on(Node, "package", "path", "start", "attrs"),
+        g.Monoid.or,
+        g.on(StandInAttribute, "package", "path", "start", "slot"),
+        g.on(Node, "package", "path", "start", "attrs"),
       ),
-      counted(on(StandInOpenAttribute, "package", "path", "start"), fin(Node, "openAttributes")),
+      g.counted(
+        g.on(StandInOpenAttribute, "package", "path", "start"),
+        g.fin(Node, "openAttributes"),
+      ),
     ],
   );
 
@@ -127,7 +119,7 @@ export const Scratch = scratchSchema();
  * to type a row.
  */
 export const written = {
-  ancestry: Bits.of(install.Flag, []),
+  ancestry: g.Bit.of(install.Flag, []),
   chars: "",
   first: "",
   governor: "qti-assessment-item",

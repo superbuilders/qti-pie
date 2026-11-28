@@ -25,8 +25,7 @@
  * PostgreSQL.
  */
 import { Formatter, Option, Predicate, Result, Schema } from "effect";
-import { sameLaw } from "@bjornpagen/grizzle";
-import type { Law } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { lawNameOf } from "#pantry/import/refusal.ts";
 import type { LawName } from "#pantry/import/refusal.ts";
 import type { PackageInputs } from "#pantry/import/write.ts";
@@ -57,12 +56,12 @@ const judged = hostJudgedLaws(Qti);
  * The law of every statement of `Qti` the host judge judges, as grizzle's `lawsOf` names it, so a
  * test can hold it to the laws `Qti` states (`src/test/host-judge.relations.test.ts`).
  */
-export const evaluatedLaws: readonly Law[] = judged.map(({ law }) => law);
+export const evaluatedLaws: readonly g.Law[] = judged.map(({ law }) => law);
 
 /**
  * Each check's law name, by the check's law.
  */
-const checkLaws: ReadonlyMap<Law, LawName> = new Map(
+const checkLaws: ReadonlyMap<g.Law, LawName> = new Map(
   evaluatedLaws.flatMap((law) =>
     law.kind === "check"
       ? Option.toArray(Option.map(lawNameOf(law), (name) => [law, name] as const))
@@ -102,7 +101,7 @@ const writtenLaws = statedLaws().filter(
  * Each law the schema states that is no check, with its name: every law of a statement of `Qti`,
  * as {@link statementLaws} names it, and every law of {@link writtenLaws}.
  */
-const namedLaws: readonly (readonly [Law, LawName])[] = [
+const namedLaws: readonly (readonly [g.Law, LawName])[] = [
   ...statementLaws.flatMap(({ laws }) =>
     laws.flatMap((law) =>
       law.kind === "check"
@@ -122,7 +121,7 @@ const namedLaws: readonly (readonly [Law, LawName])[] = [
  * @param law - The law.
  * @returns Its text.
  */
-const shownOf = (law: Law): string => {
+const shownOf = (law: g.Law): string => {
   if (law.kind === "check") {
     return `check ${law.name} on ${law.relation}`;
   }
@@ -133,12 +132,12 @@ const shownOf = (law: Law): string => {
 /**
  * Each law's name, by the law: every law of {@link namedLaws}.
  */
-const namesOf: ReadonlyMap<Law, LawName> = new Map(namedLaws);
+const namesOf: ReadonlyMap<g.Law, LawName> = new Map(namedLaws);
 
 /**
  * Each law the schema states that is no check, by name, with the laws of its statements.
  */
-const lawsNamed: ReadonlyMap<LawName, readonly Law[]> = new Map(
+const lawsNamed: ReadonlyMap<LawName, readonly g.Law[]> = new Map(
   [...new Set(namedLaws.map(([, name]) => name))].map((name) => [
     name,
     namedLaws.flatMap(([law, held]) => (held === name ? [law] : [])),
@@ -182,7 +181,7 @@ const relations: ReadonlyMap<string, typeof StoredRelation.Type> = new Map(
 /**
  * A pattern law: its field's relation and name, and its source and flags.
  */
-type PatternLaw = Extract<Law, { readonly kind: "pattern" }>;
+type PatternLaw = Extract<g.Law, { readonly kind: "pattern" }>;
 
 /**
  * The pattern laws of {@link writtenLaws}.
@@ -204,7 +203,7 @@ const patternFields: ReadonlyMap<PatternLaw, readonly (readonly [string, string]
       const law =
         kind === "relation" && patterns !== undefined
           ? patternLaws.find((stated) =>
-              sameLaw(stated, {
+              g.sameLaw(stated, {
                 entry: stated.entry,
                 field,
                 kind: "pattern",
@@ -282,9 +281,8 @@ const boundFields: ReadonlyMap<string, readonly BoundField[]> = new Map(
 /**
  * Each generated field's law, with its relation and field.
  */
-const generatedLaws: readonly Extract<Law, { readonly kind: "generated" }>[] = writtenLaws.flatMap(
-  ([law]) => (law.kind === "generated" ? [law] : []),
-);
+const generatedLaws: readonly Extract<g.Law, { readonly kind: "generated" }>[] =
+  writtenLaws.flatMap(([law]) => (law.kind === "generated" ? [law] : []));
 
 /**
  * The verdict of one law over a program's rows.
@@ -335,7 +333,7 @@ const patternVerdictOf = (
  */
 const generatedVerdictOf = (
   readings: ReadonlyMap<string, readonly RowReading[]>,
-  law: Extract<Law, { readonly kind: "generated" }>,
+  law: Extract<g.Law, { readonly kind: "generated" }>,
 ): Verdict => {
   let unknown = false;
   for (const { refused, values } of readings.get(law.relation) ?? []) {
@@ -355,7 +353,7 @@ const generatedVerdictOf = (
  * and the witness, the law as {@link shownOf} writes it and the row that breaks it.
  */
 export interface Broken {
-  readonly law: Law;
+  readonly law: g.Law;
   readonly witness: string;
 }
 
@@ -364,7 +362,7 @@ export interface Broken {
  * pattern law and each generated field's law, that has a name. A law outside it the host never
  * finds broken.
  */
-export const judgedLaws: readonly Law[] = [
+export const judgedLaws: readonly g.Law[] = [
   ...new Set([...evaluatedLaws, ...patternFields.keys(), ...generatedLaws]),
 ].filter((law) => namesOf.has(law) || checkLaws.has(law));
 
@@ -385,7 +383,7 @@ export interface HostVerdict {
    * Each statement the rows break, as an `invariant-rejected` outcome would name its law, a key
    * text past its bound as its field type's pattern law, which the refusal names it by.
    */
-  readonly brokenLaws: readonly Law[];
+  readonly brokenLaws: readonly g.Law[];
   readonly held: ReadonlySet<LawName>;
   readonly overLong: ReadonlyMap<string, PatternLaw>;
   readonly written: ReadonlySet<string>;
@@ -401,7 +399,7 @@ export interface HostVerdict {
 const verdictsOver = (rows: Parameters<typeof judge>[0]) => {
   const judgment = judge(rows, judged);
   const readings = readingsOf(rows);
-  const verdicts = new Map<Law, Verdict>([
+  const verdicts = new Map<g.Law, Verdict>([
     ...judgment.judged.map((law) => [law, { kind: "held" }] as const),
     ...judgment.skipped.map(({ law }) => [law, { kind: "unknown" }] as const),
     ...judgment.broken.map(
@@ -429,7 +427,7 @@ const verdictsOver = (rows: Parameters<typeof judge>[0]) => {
  */
 const refusedVerdicts = (
   refusal: Extract<ReturnType<typeof previewOf>, { readonly _tag: "Failure" }>["failure"],
-): ReadonlyMap<Law, Verdict> => {
+): ReadonlyMap<g.Law, Verdict> => {
   switch (refusal._tag) {
     case "InputRefused": {
       return new Map();
@@ -437,7 +435,7 @@ const refusedVerdicts = (
     case "GeneratedNull":
     case "KeyConflict":
     case "OwnerAbsent": {
-      const law = statedLaws().find(([stated]) => sameLaw(stated, refusal.law))?.[0];
+      const law = statedLaws().find(([stated]) => g.sameLaw(stated, refusal.law))?.[0];
 
       return new Map(
         Option.toArray(Option.fromUndefinedOr(law)).map(
@@ -498,7 +496,7 @@ export const hostVerdictOf = (inputs: PackageInputs): HostVerdict => {
     }
   }
 
-  const checksNamed = new Map<LawName, Law[]>();
+  const checksNamed = new Map<LawName, g.Law[]>();
   for (const [law, name] of checkLaws) {
     checksNamed.set(name, [...(checksNamed.get(name) ?? []), law]);
   }

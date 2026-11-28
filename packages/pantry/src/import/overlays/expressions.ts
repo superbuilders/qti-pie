@@ -13,7 +13,7 @@
  * row this builder gets wrong is refused, never accepted.
  */
 import { regex } from "arkregex";
-import type { Addition } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import { isNcName } from "@bjornpagen/grizzle-text/regex/xml";
 import { Array as Arr, Option } from "effect";
 import { integerMathOperators, valueBases } from "#pantry/grammar/expression.ts";
@@ -68,11 +68,11 @@ import {
  * holds one ({@link pairKey}); a document's own row by `(package, path)`.
  */
 export interface ExpressionRows {
-  readonly Expression: ReadonlyMap<string, Addition<typeof Expression>>;
-  readonly Literal: ReadonlyMap<string, Addition<typeof Literal>>;
-  readonly LiteralTyped: ReadonlyMap<string, Addition<typeof LiteralTyped>>;
-  readonly Processing: ReadonlyMap<string, Addition<typeof Processing>>;
-  readonly VariableRef: ReadonlyMap<string, Addition<typeof VariableRef>>;
+  readonly Expression: ReadonlyMap<string, g.Addition<typeof Expression>>;
+  readonly Literal: ReadonlyMap<string, g.Addition<typeof Literal>>;
+  readonly LiteralTyped: ReadonlyMap<string, g.Addition<typeof LiteralTyped>>;
+  readonly Processing: ReadonlyMap<string, g.Addition<typeof Processing>>;
+  readonly VariableRef: ReadonlyMap<string, g.Addition<typeof VariableRef>>;
 }
 
 /**
@@ -165,7 +165,7 @@ const spellingOf: ReadonlyMap<string, "bare" | "braced"> = new Map(
 /**
  * What a reference's lexical form holds around its name, as `VariableRef` types it.
  */
-type Affix = Addition<typeof VariableRef>["before"];
+type Affix = g.Addition<typeof VariableRef>["before"];
 
 /**
  * A float literal that is also a name, which a float-or-reference attribute reads as the literal.
@@ -742,7 +742,7 @@ const referenceOf = (
   doc: Document,
   node: NodeRow<Composed>,
   attribute: AttributeRow<Composed>,
-): Addition<typeof VariableRef> | undefined => {
+): g.Addition<typeof VariableRef> | undefined => {
   const spelled = spelledBy(node, attribute);
   if (spelled === undefined) {
     return undefined;
@@ -837,7 +837,7 @@ const placeOf = (doc: Document, node: NodeRow<Composed>) => ({
 const processingRowsOf = (
   doc: Document,
   node: NodeRow<Composed>,
-  built: { readonly Processing: Map<string, Addition<typeof Processing>> },
+  built: { readonly Processing: Map<string, g.Addition<typeof Processing>> },
 ): void => {
   const key = keyTextOf(doc.place.package, doc.place.path, node.start);
   built.Processing.set(key, { ...placeOf(doc, node), language: doc.languageOf(node.start) });
@@ -857,9 +857,9 @@ const expressionRowsOf = (
   node: NodeRow<Composed>,
   type: Typed,
   built: {
-    readonly Expression: Map<string, Addition<typeof Expression>>;
-    readonly Literal: Map<string, Addition<typeof Literal>>;
-    readonly LiteralTyped: Map<string, Addition<typeof LiteralTyped>>;
+    readonly Expression: Map<string, g.Addition<typeof Expression>>;
+    readonly Literal: Map<string, g.Addition<typeof Literal>>;
+    readonly LiteralTyped: Map<string, g.Addition<typeof LiteralTyped>>;
   },
 ): void => {
   const key = keyTextOf(doc.place.package, doc.place.path, node.start);
@@ -893,11 +893,11 @@ const expressionRowsOf = (
 export const rowsOf = (view: DocumentView, place: Place): ExpressionRows => {
   const doc = documentOf(view, place);
   const built = {
-    Expression: new Map<string, Addition<typeof Expression>>(),
-    Literal: new Map<string, Addition<typeof Literal>>(),
-    LiteralTyped: new Map<string, Addition<typeof LiteralTyped>>(),
-    Processing: new Map<string, Addition<typeof Processing>>(),
-    VariableRef: new Map<string, Addition<typeof VariableRef>>(),
+    Expression: new Map<string, g.Addition<typeof Expression>>(),
+    Literal: new Map<string, g.Addition<typeof Literal>>(),
+    LiteralTyped: new Map<string, g.Addition<typeof LiteralTyped>>(),
+    Processing: new Map<string, g.Addition<typeof Processing>>(),
+    VariableRef: new Map<string, g.Addition<typeof VariableRef>>(),
   };
   for (const attribute of doc.rows.attributes) {
     const reference = referenceOf(doc, doc.nodeOf(attribute.start), attribute);
@@ -947,8 +947,8 @@ export type NamedResource = Pick<TypedPathRow, "target" | "type">;
  * names.
  */
 export interface AssembledExpressionRows {
-  readonly ItemRefDocument: ReadonlyMap<string, Addition<typeof ItemRefDocument>>;
-  readonly ItemRefHref: ReadonlyMap<string, Addition<typeof ItemRefHref>>;
+  readonly ItemRefDocument: ReadonlyMap<string, g.Addition<typeof ItemRefDocument>>;
+  readonly ItemRefHref: ReadonlyMap<string, g.Addition<typeof ItemRefHref>>;
 }
 
 /**
@@ -1000,8 +1000,8 @@ export const assembledExpressionRowsOf = (
 ): AssembledExpressionRows => {
   const typesAt = Map.groupBy(resources, ({ target }) => target);
   const preferred = [itemResourceType, ...linkResourceTypes];
-  const itemRefHrefs = new Map<string, Addition<typeof ItemRefHref>>();
-  const itemRefDocuments = new Map<string, Addition<typeof ItemRefDocument>>();
+  const itemRefHrefs = new Map<string, g.Addition<typeof ItemRefHref>>();
+  const itemRefDocuments = new Map<string, g.Addition<typeof ItemRefDocument>>();
   for (const { ids, view } of documents) {
     for (const href of itemRefPathsOf(view, ids)) {
       const key = keyTextOf(href.path, href.start);
@@ -1033,8 +1033,8 @@ export const assembledExpressionRowsOf = (
  * and each reference resolved and typed there.
  */
 export interface PlacedRows {
-  readonly PlacedExpression: ReadonlyMap<string, Addition<typeof PlacedExpression>>;
-  readonly PlacedVariableRef: ReadonlyMap<string, Addition<typeof PlacedVariableRef>>;
+  readonly PlacedExpression: ReadonlyMap<string, g.Addition<typeof PlacedExpression>>;
+  readonly PlacedVariableRef: ReadonlyMap<string, g.Addition<typeof PlacedVariableRef>>;
 }
 
 /**
@@ -1048,7 +1048,7 @@ export interface PlacingInput {
   readonly paths: Iterable<
     ReferenceRows["ReferencePath"] extends ReadonlyMap<string, infer Row> ? Row : never
   >;
-  readonly references: Iterable<Addition<typeof VariableRef>>;
+  readonly references: Iterable<g.Addition<typeof VariableRef>>;
   readonly view: DocumentView;
 }
 
@@ -1060,7 +1060,7 @@ interface Placing {
   readonly assembled: boolean;
   readonly doc: Document;
   readonly located: readonly string[];
-  readonly references: readonly Addition<typeof VariableRef>[];
+  readonly references: readonly g.Addition<typeof VariableRef>[];
 }
 
 /**
@@ -1226,7 +1226,7 @@ const placementsOf = (
  * What a placement's reference names: its resolution and the type it gives.
  */
 interface Resolved {
-  readonly resolution: Addition<typeof PlacedVariableRef>["resolution"];
+  readonly resolution: g.Addition<typeof PlacedVariableRef>["resolution"];
   readonly type: Typed;
 }
 
@@ -1246,7 +1246,7 @@ interface Resolved {
  */
 const resolvedIn = (
   placement: Placement,
-  reference: Addition<typeof VariableRef>,
+  reference: g.Addition<typeof VariableRef>,
   readingsOf: PlacedTypingInput["readingsOf"],
 ): Resolved => {
   const { doc } = placement.root;
@@ -1278,7 +1278,7 @@ export interface PlacedTypingInput {
   readonly placing: PlacingPackage;
   readonly readingsOf: (
     assembly: string,
-    reference: Addition<typeof VariableRef>,
+    reference: g.Addition<typeof VariableRef>,
   ) => readonly (Typed | undefined)[];
 }
 
@@ -1292,8 +1292,8 @@ export interface PlacedTypingInput {
  * @returns The rows.
  */
 export const placedRowsOf = (input: PlacedTypingInput): PlacedRows => {
-  const expressionsAt = new Map<string, Addition<typeof PlacedExpression>>();
-  const referencesAt = new Map<string, Addition<typeof PlacedVariableRef>>();
+  const expressionsAt = new Map<string, g.Addition<typeof PlacedExpression>>();
+  const referencesAt = new Map<string, g.Addition<typeof PlacedVariableRef>>();
   for (const placement of placementsOf(input.placing, input.instances)) {
     const { assembly, instance } = placement;
     for (const placing of placement.documents.flatMap((path) =>

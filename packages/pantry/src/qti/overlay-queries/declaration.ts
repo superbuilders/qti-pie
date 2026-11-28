@@ -9,8 +9,7 @@
  * Each law that pairs an overlay row or a node with one of them reads `Node` through a query here,
  * under the law's own name.
  */
-import { check, contained, derived, key, on, query, select, Text, v } from "@bjornpagen/grizzle";
-import type { RowScalars } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { referencedTables, tableReaders } from "#pantry/grammar/expression.ts";
 import { BaseTypeLexical, MappableBaseType } from "#pantry/grammar/install.ts";
 import { QtiBase } from "#pantry/qti/base.ts";
@@ -84,9 +83,9 @@ const valueBaseTypes = attributeCodes("base-type", ["qti-value"], BaseTypeLexica
  * where the declaration has one (spec reading `unspelled-declaration`). `Value_cardinality` holds a
  * single variable's set to one value.
  */
-const SetCardinality = derived(
+const SetCardinality = g.derived(
   "SetCardinality",
-  query(QtiViews).rule((r) => {
+  g.query(QtiViews).rule((r) => {
     const {
       elementChildren,
       kind,
@@ -94,8 +93,8 @@ const SetCardinality = derived(
       parent: declaration,
       path,
       start,
-    } = v(Node, "set");
-    const { code: cardinality } = v(DeclarationCardinality, "declared");
+    } = g.v(Node, "set");
+    const { code: cardinality } = g.v(DeclarationCardinality, "declared");
 
     return r
       .match(Node, { elementChildren, kind, package: pkg, parent: declaration, path, start })
@@ -113,13 +112,13 @@ const SetCardinality = derived(
  * ({@link FieldValueText}). A declaration with no base type gives its values none to be read in,
  * and one with no cardinality none to tell a record's from another's.
  */
-const TypedValueText = derived(
+const TypedValueText = g.derived(
   "TypedValueText",
-  query(QtiViews).rule((r) => {
-    const { package: pkg, parent: set, path, start, stringValue: text } = v(Node, "value");
-    const { kind, parent: declaration } = v(Node, "setNode");
-    const { code: baseType } = v(DeclarationBaseType, "base");
-    const { code: cardinality } = v(DeclarationCardinality, "declared");
+  g.query(QtiViews).rule((r) => {
+    const { package: pkg, parent: set, path, start, stringValue: text } = g.v(Node, "value");
+    const { kind, parent: declaration } = g.v(Node, "setNode");
+    const { code: baseType } = g.v(DeclarationBaseType, "base");
+    const { code: cardinality } = g.v(DeclarationCardinality, "declared");
 
     return r
       .match(Node, { kind: "qti-value", package: pkg, parent: set, path, start, stringValue: text })
@@ -137,13 +136,13 @@ const TypedValueText = derived(
  * cardinality. `Typed_value` reads a record's field's text in its own base type; any other value's
  * is read in its declaration's ({@link TypedValueText}).
  */
-const FieldValueText = derived(
+const FieldValueText = g.derived(
   "FieldValueText",
-  query(QtiViews).rule((r) => {
-    const { package: pkg, parent: set, path, start, stringValue: text } = v(Node, "value");
-    const { code: baseType } = v(valueBaseTypes, "own");
-    const { kind, parent: declaration } = v(Node, "setNode");
-    const { code: cardinality } = v(DeclarationCardinality, "declared");
+  g.query(QtiViews).rule((r) => {
+    const { package: pkg, parent: set, path, start, stringValue: text } = g.v(Node, "value");
+    const { code: baseType } = g.v(valueBaseTypes, "own");
+    const { kind, parent: declaration } = g.v(Node, "setNode");
+    const { code: cardinality } = g.v(DeclarationCardinality, "declared");
 
     return r
       .match(Node, { package: pkg, parent: set, path, start, stringValue: text })
@@ -163,12 +162,12 @@ const FieldValueText = derived(
  * used for specifying the field identifier for a value that forms part of a record"), so no law
  * reads it.
  */
-const SetFieldName = derived(
+const SetFieldName = g.derived(
   "SetFieldName",
-  query(QtiViews).rule((r) => {
-    const { package: pkg, path, start, value: identifier } = v(recordFields, "field");
-    const { parent: set } = v(Node, "node");
-    const { kind, parent: declaration } = v(Node, "setNode");
+  g.query(QtiViews).rule((r) => {
+    const { package: pkg, path, start, value: identifier } = g.v(recordFields, "field");
+    const { parent: set } = g.v(Node, "node");
+    const { kind, parent: declaration } = g.v(Node, "setNode");
 
     return r
       .match(recordFields, { package: pkg, path, start, value: identifier })
@@ -187,11 +186,11 @@ const SetFieldName = derived(
  * independent values each identified by its own identifier and having its own base-type"
  * (information model §8.17, CardinalityEnum).
  */
-const RecordSetValue = derived(
+const RecordSetValue = g.derived(
   "RecordSetValue",
-  query(QtiViews).rule((r) => {
-    const { package: pkg, parent: set, path, start } = v(Node, "value");
-    const { kind, parent: declaration } = v(Node, "setNode");
+  g.query(QtiViews).rule((r) => {
+    const { package: pkg, parent: set, path, start } = g.v(Node, "value");
+    const { kind, parent: declaration } = g.v(Node, "setNode");
 
     return r
       .match(Node, { kind: "qti-value", package: pkg, parent: set, path, start })
@@ -209,11 +208,11 @@ const RecordSetValue = derived(
  * declaration with no cardinality has no row, and no law reads a cardinality it does not have
  * (spec reading `unspelled-declaration`).
  */
-const MappingCardinality = derived(
+const MappingCardinality = g.derived(
   "MappingCardinality",
-  query(QtiViews).rule((r) => {
-    const { package: pkg, parent: declaration, path, start } = v(Node, "mapping");
-    const { code: cardinality } = v(DeclarationCardinality, "declared");
+  g.query(QtiViews).rule((r) => {
+    const { package: pkg, parent: declaration, path, start } = g.v(Node, "mapping");
+    const { code: cardinality } = g.v(DeclarationCardinality, "declared");
 
     return r
       .match(Node, { kind: "qti-mapping", package: pkg, parent: declaration, path, start })
@@ -227,11 +226,11 @@ const MappingCardinality = derived(
  * where the declaration has one, as {@link MappingCardinality} holds a mapping's: "AreaMapping base
  * type" holds it to no record.
  */
-const AreaMappingCardinality = derived(
+const AreaMappingCardinality = g.derived(
   "AreaMappingCardinality",
-  query(QtiViews).rule((r) => {
-    const { package: pkg, parent: declaration, path, start } = v(Node, "mapping");
-    const { code: cardinality } = v(DeclarationCardinality, "declared");
+  g.query(QtiViews).rule((r) => {
+    const { package: pkg, parent: declaration, path, start } = g.v(Node, "mapping");
+    const { code: cardinality } = g.v(DeclarationCardinality, "declared");
 
     return r
       .match(Node, { kind: "qti-area-mapping", package: pkg, parent: declaration, path, start })
@@ -245,11 +244,11 @@ const AreaMappingCardinality = derived(
  * `qti-interpolation-table` node's place, where the declaration has one, as
  * {@link MappingCardinality} holds a mapping's: "Lookup table cardinality" holds it to single.
  */
-const LookupTableCardinality = derived(
+const LookupTableCardinality = g.derived(
   "LookupTableCardinality",
-  query(QtiViews).rule((r) => {
-    const { kind, package: pkg, parent: declaration, path, start } = v(Node, "table");
-    const { code: cardinality } = v(DeclarationCardinality, "declared");
+  g.query(QtiViews).rule((r) => {
+    const { kind, package: pkg, parent: declaration, path, start } = g.v(Node, "table");
+    const { code: cardinality } = g.v(DeclarationCardinality, "declared");
 
     return r
       .match(Node, { kind, package: pkg, parent: declaration, path, start })
@@ -265,11 +264,11 @@ const LookupTableCardinality = derived(
  * its node's parent. "MappableBaseType" holds it to a mappable type. A record has none, and its
  * mapping no row (lane NIL's audit, B12).
  */
-const MappingBaseType = derived(
+const MappingBaseType = g.derived(
   "MappingBaseType",
-  query(QtiViews).rule((r) => {
-    const { package: pkg, parent: declaration, path, start } = v(Node, "mapping");
-    const { code: baseType } = v(DeclarationBaseType, "base");
+  g.query(QtiViews).rule((r) => {
+    const { package: pkg, parent: declaration, path, start } = g.v(Node, "mapping");
+    const { code: baseType } = g.v(DeclarationBaseType, "base");
 
     return r
       .match(Node, { kind: "qti-mapping", package: pkg, parent: declaration, path, start })
@@ -283,11 +282,11 @@ const MappingBaseType = derived(
  * where the declaration has one, as {@link MappingBaseType} holds a mapping's: "AreaMapping base
  * type" holds it to `point`.
  */
-const AreaMappingBaseType = derived(
+const AreaMappingBaseType = g.derived(
   "AreaMappingBaseType",
-  query(QtiViews).rule((r) => {
-    const { package: pkg, parent: declaration, path, start } = v(Node, "mapping");
-    const { code: baseType } = v(DeclarationBaseType, "base");
+  g.query(QtiViews).rule((r) => {
+    const { package: pkg, parent: declaration, path, start } = g.v(Node, "mapping");
+    const { code: baseType } = g.v(DeclarationBaseType, "base");
 
     return r
       .match(Node, { kind: "qti-area-mapping", package: pkg, parent: declaration, path, start })
@@ -303,13 +302,13 @@ const AreaMappingBaseType = derived(
  * "Typed attribute value" holds the key to the type's lexical forms. A record's mapping reads its
  * keys in no base type, and they have no row.
  */
-const MapKeyType = derived(
+const MapKeyType = g.derived(
   "MapKeyType",
-  query(QtiViews).rule((r) => {
-    const { key: text, package: pkg, path, start } = v(MapKey, "key");
-    const { parent: mapping } = v(Node, "entry");
-    const { parent: declaration } = v(Node, "mapping");
-    const { code: baseType } = v(DeclarationBaseType, "base");
+  g.query(QtiViews).rule((r) => {
+    const { key: text, package: pkg, path, start } = g.v(MapKey, "key");
+    const { parent: mapping } = g.v(Node, "entry");
+    const { parent: declaration } = g.v(Node, "mapping");
+    const { code: baseType } = g.v(DeclarationBaseType, "base");
 
     return r
       .match(MapKey, { key: text, package: pkg, path, start })
@@ -333,14 +332,15 @@ const MapKeyType = derived(
  * its node's parent, and a table's default value's table its own node; the declaration is the
  * table's node's parent. "Typed attribute value" holds the value to the type's lexical forms.
  */
-const LookupValueType = derived(
+const LookupValueType = g.derived(
   "LookupValueType",
-  query(QtiViews)
+  g
+    .query(QtiViews)
     .rule((r) => {
-      const { package: pkg, path, start, value } = v(LookupValue, "value");
-      const { kind, parent: table } = v(Node, "entry");
-      const { kind: tableKind, parent: declaration } = v(Node, "table");
-      const { code: baseType } = v(DeclarationBaseType, "base");
+      const { package: pkg, path, start, value } = g.v(LookupValue, "value");
+      const { kind, parent: table } = g.v(Node, "entry");
+      const { kind: tableKind, parent: declaration } = g.v(Node, "table");
+      const { code: baseType } = g.v(DeclarationBaseType, "base");
 
       return r
         .match(LookupValue, { package: pkg, path, start, value })
@@ -352,9 +352,9 @@ const LookupValueType = derived(
         .find({ baseType, package: pkg, path, start, value });
     })
     .rule((r) => {
-      const { package: pkg, path, start, value } = v(LookupValue, "value");
-      const { kind, parent: declaration } = v(Node, "table");
-      const { code: baseType } = v(DeclarationBaseType, "base");
+      const { package: pkg, path, start, value } = g.v(LookupValue, "value");
+      const { kind, parent: declaration } = g.v(Node, "table");
+      const { code: baseType } = g.v(DeclarationBaseType, "base");
 
       return r
         .match(LookupValue, { package: pkg, path, start, value })
@@ -372,10 +372,10 @@ const LookupValueType = derived(
  * is held to one of these. The content model holds a declaration to at most one table of each slot
  * (N7).
  */
-const DeclarationTable = derived(
+const DeclarationTable = g.derived(
   "DeclarationTable",
-  query(QtiBase).rule((r) => {
-    const { kind, package: pkg, parent: declaration, path } = v(Node, "table");
+  g.query(QtiBase).rule((r) => {
+    const { kind, package: pkg, parent: declaration, path } = g.v(Node, "table");
 
     return r
       .match(Node, { kind, package: pkg, parent: declaration, path })
@@ -392,7 +392,7 @@ const DeclarationTable = derived(
  * @returns The selection of {@link DeclarationTable}.
  */
 export const declarationTables = (kind: (typeof referencedTables)[number]) =>
-  select(DeclarationTable, (t) => t.eq(t.kind, kind));
+  g.select(DeclarationTable, (t) => t.eq(t.kind, kind));
 
 /**
  * State that each declared placed reference of a reader's kind by `identifier` reads a table its
@@ -405,10 +405,10 @@ export const declarationTables = (kind: (typeof referencedTables)[number]) =>
 const readsItsTable = (kind: (typeof tableReaders)[number]["kind"]) => {
   const tables = tableReaders.flatMap((reader) => (reader.kind === kind ? [reader.table] : []));
 
-  return contained(
-    on(placedTableReaders(kind), "package", "assembly", "declaration"),
-    on(
-      select(DeclarationTable, (t) => t.in(t.kind, tables)),
+  return g.contained(
+    g.on(placedTableReaders(kind), "package", "assembly", "declaration"),
+    g.on(
+      g.select(DeclarationTable, (t) => t.in(t.kind, tables)),
       "package",
       "path",
       "declaration",
@@ -421,11 +421,11 @@ const readsItsTable = (kind: (typeof tableReaders)[number]["kind"]) => {
  * both: `cardinality`, its {@link DeclarationCardinality}'s code. "Declaration base type" holds it
  * to no record, since a record has no base type.
  */
-const BaseTypeCardinality = derived(
+const BaseTypeCardinality = g.derived(
   "BaseTypeCardinality",
-  query(QtiViews).rule((r) => {
-    const { package: pkg, path, start } = v(DeclarationBaseType, "base");
-    const { code: cardinality } = v(DeclarationCardinality, "declared");
+  g.query(QtiViews).rule((r) => {
+    const { package: pkg, path, start } = g.v(DeclarationBaseType, "base");
+    const { code: cardinality } = g.v(DeclarationCardinality, "declared");
 
     return r
       .match(DeclarationBaseType, { package: pkg, path, start })
@@ -438,7 +438,7 @@ const BaseTypeCardinality = derived(
  * The declarations whose cardinality is other than a record's: each's
  * {@link DeclarationCardinality} that is not `record`, every one of which writes a base type.
  */
-const nonRecordDeclarations = select(DeclarationCardinality, (c) => c.ne(c.code, "record"));
+const nonRecordDeclarations = g.select(DeclarationCardinality, (c) => c.ne(c.code, "record"));
 
 /**
  * The `base-type` of each declaration that writes one, whether or not it spells a code.
@@ -451,11 +451,11 @@ const baseTypeAttributes = attributesOf("base-type", declarationKinds);
  * {@link MasteryValue}'s, which `Mastery_range` orders (spec readings `schematron-intent` and
  * `normal-minimum-default`: each pair judged where both have a value).
  */
-export const MasteryFloor = derived(
+export const MasteryFloor = g.derived(
   "MasteryFloor",
-  query(QtiViews).rule((r) => {
-    const { package: pkg, path, start, value: normalMinimum } = v(NormalMinimum, "minimum");
-    const { value: masteryValue } = v(MasteryValue, "mastery");
+  g.query(QtiViews).rule((r) => {
+    const { package: pkg, path, start, value: normalMinimum } = g.v(NormalMinimum, "minimum");
+    const { value: masteryValue } = g.v(MasteryValue, "mastery");
 
     return r
       .match(NormalMinimum, { package: pkg, path, start, value: normalMinimum })
@@ -469,11 +469,11 @@ export const MasteryFloor = derived(
  * declaration's place, as {@link MasteryFloor} holds the other pair: its {@link MasteryValue}'s and
  * its {@link NormalMaximum}'s doubles.
  */
-export const MasteryCeiling = derived(
+export const MasteryCeiling = g.derived(
   "MasteryCeiling",
-  query(QtiViews).rule((r) => {
-    const { package: pkg, path, start, value: masteryValue } = v(MasteryValue, "mastery");
-    const { value: normalMaximum } = v(NormalMaximum, "maximum");
+  g.query(QtiViews).rule((r) => {
+    const { package: pkg, path, start, value: masteryValue } = g.v(MasteryValue, "mastery");
+    const { value: normalMaximum } = g.v(NormalMaximum, "maximum");
 
     return r
       .match(MasteryValue, { package: pkg, path, start, value: masteryValue })
@@ -485,12 +485,12 @@ export const MasteryCeiling = derived(
 /**
  * A `MasteryFloor` row as a check reads it.
  */
-type MasteryFloorRow = RowScalars<typeof MasteryFloor>;
+type MasteryFloorRow = g.RowScalars<typeof MasteryFloor>;
 
 /**
  * A `MasteryCeiling` row as a check reads it.
  */
-type MasteryCeilingRow = RowScalars<typeof MasteryCeiling>;
+type MasteryCeilingRow = g.RowScalars<typeof MasteryCeiling>;
 
 /**
  * State `Mastery_range` over a mastery value and a normal minimum, written or the XSD's default
@@ -503,11 +503,11 @@ type MasteryCeilingRow = RowScalars<typeof MasteryCeiling>;
  * @returns The predicate.
  */
 const floorCheck = (r: MasteryFloorRow) =>
-  r.or(
+  r.or([
     r.eq(r.normalMinimum, Number.NaN),
     r.eq(r.masteryValue, Number.NaN),
     r.le(r.normalMinimum, r.masteryValue),
-  );
+  ]);
 
 /**
  * State `Mastery_range` over a mastery value and a normal maximum, each read as {@link floorCheck}
@@ -517,22 +517,28 @@ const floorCheck = (r: MasteryFloorRow) =>
  * @returns The predicate.
  */
 const ceilingCheck = (r: MasteryCeilingRow) =>
-  r.or(
+  r.or([
     r.eq(r.masteryValue, Number.NaN),
     r.eq(r.normalMaximum, Number.NaN),
     r.le(r.masteryValue, r.normalMaximum),
-  );
+  ]);
 
 /**
  * Each named declaration beside its document's root kind, by the declaration's place: what the
  * reserved names' laws read, an item's and a test's apart (spec readings `score-rules` and
  * `test-reserved-names`).
  */
-const RootedDeclaration = derived(
+const RootedDeclaration = g.derived(
   "RootedDeclaration",
-  query(QtiViews).rule((r) => {
-    const { declarationKind, identifier, package: pkg, path, start } = v(NamedDeclaration, "name");
-    const { rootKind } = v(Document, "document");
+  g.query(QtiViews).rule((r) => {
+    const {
+      declarationKind,
+      identifier,
+      package: pkg,
+      path,
+      start,
+    } = g.v(NamedDeclaration, "name");
+    const { rootKind } = g.v(Document, "document");
 
     return r
       .match(NamedDeclaration, { declarationKind, identifier, package: pkg, path, start })
@@ -587,119 +593,123 @@ const RootedDeclaration = derived(
  */
 export const declarationOverlayLawsByName = {
   "AreaMapping base type": declared("AreaMapping base type", [
-    check("AreaMapping_base_type", AreaMappingCardinality, (a) => a.ne(a.cardinality, "record")),
-    check("AreaMapping_base_type", AreaMappingBaseType, (a) => a.eq(a.baseType, "point")),
+    g.check("AreaMapping_base_type", AreaMappingCardinality, (a) => a.ne(a.cardinality, "record")),
+    g.check("AreaMapping_base_type", AreaMappingBaseType, (a) => a.eq(a.baseType, "point")),
   ]),
   "Declaration base type": declared("Declaration base type", [
-    check("Declaration_base_type", BaseTypeCardinality, (c) => c.ne(c.cardinality, "record")),
-    contained(
-      on(nonRecordDeclarations, "package", "path", "start"),
-      on(baseTypeAttributes, "package", "path", "start"),
+    g.check("Declaration_base_type", BaseTypeCardinality, (c) => c.ne(c.cardinality, "record")),
+    g.contained(
+      g.on(nonRecordDeclarations, "package", "path", "start"),
+      g.on(baseTypeAttributes, "package", "path", "start"),
     ),
   ]),
   "Declaration key": declared("Declaration key", [
-    key(on(NamedDeclaration, "package", "path", "identifier")),
+    g.key(g.on(NamedDeclaration, "package", "path", "identifier")),
   ]),
   "Declaration not reserved": declared("Declaration not reserved", [
-    check("Declaration_not_reserved", RootedDeclaration, (d) =>
-      d.or(
-        d.and(d.eq(d.rootKind, testKind), d.not(d.in(d.identifier, testSessionVariables))),
-        d.and(d.ne(d.rootKind, testKind), d.not(d.in(d.identifier, itemSessionVariables))),
-      ),
+    g.check("Declaration_not_reserved", RootedDeclaration, (d) =>
+      d.or([
+        d.and([d.eq(d.rootKind, testKind), d.not(d.in(d.identifier, testSessionVariables))]),
+        d.and([d.ne(d.rootKind, testKind), d.not(d.in(d.identifier, itemSessionVariables))]),
+      ]),
     ),
   ]),
   "Key text bound": declared("Key text bound", [
-    check("Key_text_bound", DeclaredIdentifierText, (t) =>
-      t.le(Text.octetLength(t.text), identifierBytes),
+    g.check("Key_text_bound", DeclaredIdentifierText, (t) =>
+      t.le(g.Text.octetLength(t.text), identifierBytes),
     ),
-    check("Key_text_bound", TableKeyText, (t) => t.le(Text.octetLength(t.text), literalTextBytes)),
+    g.check("Key_text_bound", TableKeyText, (t) =>
+      t.le(g.Text.octetLength(t.text), literalTextBytes),
+    ),
   ]),
   "Lookup table cardinality": declared("Lookup table cardinality", [
-    check("Lookup_table_cardinality", LookupTableCardinality, (t) => t.eq(t.cardinality, "single")),
+    g.check("Lookup_table_cardinality", LookupTableCardinality, (t) =>
+      t.eq(t.cardinality, "single"),
+    ),
   ]),
   "Lookup type": declared("Lookup type", [readsItsTable("qti-lookup-outcome-value")]),
   MappableBaseType: declared("MappableBaseType", [
-    check("MappableBaseType", MappingCardinality, (m) => m.ne(m.cardinality, "record")),
-    contained(on(MappingBaseType, "baseType"), on(MappableBaseType, "baseType")),
+    g.check("MappableBaseType", MappingCardinality, (m) => m.ne(m.cardinality, "record")),
+    g.contained(g.on(MappingBaseType, "baseType"), g.on(MappableBaseType, "baseType")),
   ]),
   "Mapped response": declared("Mapped response", [
     readsItsTable("qti-map-response"),
     readsItsTable("qti-map-response-point"),
   ]),
   "Mastery range": declared("Mastery range", [
-    check("Mastery_range", MasteryFloor, floorCheck),
-    check("Mastery_range", MasteryCeiling, ceilingCheck),
+    g.check("Mastery_range", MasteryFloor, floorCheck),
+    g.check("Mastery_range", MasteryCeiling, ceilingCheck),
   ]),
   "Record field key": declared("Record field key", [
-    key(on(SetFieldName, "package", "path", "set", "identifier")),
+    g.key(g.on(SetFieldName, "package", "path", "set", "identifier")),
   ]),
   "Reserved type": declared("Reserved type", [
-    check("Reserved_type", NamedDeclaration, (d) =>
-      d.or(
+    g.check("Reserved_type", NamedDeclaration, (d) =>
+      d.or([
         d.ne(d.identifier, contextVariable.identifier),
         d.eq(d.declarationKind, contextVariable.kind),
-      ),
+      ]),
     ),
-    check("Reserved_type", DeclarationName, (d) =>
-      d.or(
+    g.check("Reserved_type", DeclarationName, (d) =>
+      d.or([
         d.ne(d.identifier, contextVariable.identifier),
         d.eq(d.cardinality, contextVariable.cardinality),
-      ),
+      ]),
     ),
   ]),
   "Typed attribute value": declared("Typed attribute value", [
-    check("Typed_attribute_value", MapKeyType, (k) =>
-      k.or(
-        k.and(
+    g.check("Typed_attribute_value", MapKeyType, (k) =>
+      k.or([
+        k.and([
           k.eq(k.baseType, "string"),
-          Text.matches(k.key, BaseTypePattern.at("pattern", k.baseType)),
-        ),
-        k.and(
+          g.Text.matches(k.key, BaseTypePattern.at("pattern", k.baseType)),
+        ]),
+        k.and([
           k.ne(k.baseType, "string"),
-          Text.matches(Text.collapse(k.key), BaseTypePattern.at("pattern", k.baseType)),
-        ),
-      ),
+          g.Text.matches(g.Text.collapse(k.key), BaseTypePattern.at("pattern", k.baseType)),
+        ]),
+      ]),
     ),
-    check("Typed_attribute_value", LookupValueType, (l) =>
-      l.or(
-        l.and(
+    g.check("Typed_attribute_value", LookupValueType, (l) =>
+      l.or([
+        l.and([
           l.eq(l.baseType, "string"),
-          Text.matches(l.value, BaseTypePattern.at("pattern", l.baseType)),
-        ),
-        l.and(
+          g.Text.matches(l.value, BaseTypePattern.at("pattern", l.baseType)),
+        ]),
+        l.and([
           l.ne(l.baseType, "string"),
-          Text.matches(Text.collapse(l.value), BaseTypePattern.at("pattern", l.baseType)),
-        ),
-      ),
+          g.Text.matches(g.Text.collapse(l.value), BaseTypePattern.at("pattern", l.baseType)),
+        ]),
+      ]),
     ),
   ]),
   "Typed value": declared("Typed value", [
-    check("Typed_value", TypedValueText, (t) =>
-      t.or(
+    g.check("Typed_value", TypedValueText, (t) =>
+      t.or([
         t.eq(t.cardinality, "record"),
         t.in(t.baseType, unjudgedBaseTypes),
-        Text.matches(t.text, BaseTypePattern.at("pattern", t.baseType)),
-      ),
+        g.Text.matches(t.text, BaseTypePattern.at("pattern", t.baseType)),
+      ]),
     ),
-    check("Typed_value", FieldValueText, (f) =>
-      f.or(
+    g.check("Typed_value", FieldValueText, (f) =>
+      f.or([
         f.ne(f.cardinality, "record"),
         f.in(f.baseType, unjudgedBaseTypes),
-        Text.matches(f.text, BaseTypePattern.at("pattern", f.baseType)),
-      ),
+        g.Text.matches(f.text, BaseTypePattern.at("pattern", f.baseType)),
+      ]),
     ),
   ]),
   "Value cardinality": declared("Value cardinality", [
-    check("Value_cardinality", SetCardinality, (c) =>
-      c.or(c.ne(c.cardinality, "single"), c.eq(c.elementChildren, 1n)),
+    g.check("Value_cardinality", SetCardinality, (c) =>
+      c.or([c.ne(c.cardinality, "single"), c.eq(c.elementChildren, 1n)]),
     ),
-    contained(
-      on(RecordSetValue, "package", "path", "start"),
-      on(fieldIdentifiers, "package", "path", "start"),
+    g.contained(
+      g.on(RecordSetValue, "package", "path", "start"),
+      g.on(fieldIdentifiers, "package", "path", "start"),
     ),
-    contained(
-      on(RecordSetValue, "package", "path", "start"),
-      on(fieldBaseTypes, "package", "path", "start"),
+    g.contained(
+      g.on(RecordSetValue, "package", "path", "start"),
+      g.on(fieldBaseTypes, "package", "path", "start"),
     ),
   ]),
 } as const;

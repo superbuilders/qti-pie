@@ -7,10 +7,10 @@
  * - **The schema's check**, `Aria_value_range` (`#pantry/qti/interactions.ts`), as `Qti` states it,
  *   evaluated over the case's `AriaBounds` row by grizzle's own host evaluator as PostgreSQL
  *   evaluates its rule (`rowEvaluator`, `#pantry/test/row-evaluation.ts`): a `Text.matches` guard
- *   as a regular expression under `u`, `Text.parseDecimal` as the decimal the text names exactly,
+ *   as a regular expression under `u`, `Text.parseNumeric` as the decimal the text names exactly,
  *   and numeric's exact order. The row is the case's two values collapsed, as
  *   `InteractionAttribute` holds them and the query reads them, at one element's place. A decimal
- *   past the bytes the parse reads (`parsedDecimalBytes`) holds the check by its own arm, and
+ *   past the bytes the parse reads (`parsedNumericBytes`) holds the check by its own arm, and
  *   `Key_text_bound` over the same row refuses it, a stated limit of the representation.
  * - **The law oracle** (`documentBreaches` of `#pantry/test/oracle.ts`) names `Aria value range` over
  *   the item that writes the case's values.
@@ -27,8 +27,8 @@
  * empty text as zero. The search must catch each.
  */
 import { regex } from "arkregex";
-import { check, Decimal, lexicalForm, Logic, pg, schema, Text, Type } from "@bjornpagen/grizzle";
-import type { EvaluatedRow } from "@bjornpagen/grizzle/compile";
+import * as g from "@bjornpagen/grizzle";
+import type * as gCompile from "@bjornpagen/grizzle/compile";
 import { assert, describe, it } from "@effect/vitest";
 import { drawn, explore } from "@bjornpagen/testing/explore";
 import { required } from "@bjornpagen/testing/features";
@@ -43,7 +43,7 @@ import { grammar } from "#pantry/grammar/install.ts";
 import { foldGrammarOf, shredGrammarOf } from "#pantry/model/composed.ts";
 import { fold } from "#pantry/model/folds.ts";
 import { shred } from "#pantry/model/shred.ts";
-import { parsedDecimalBytes, utf8Length } from "#pantry/qti/limits.ts";
+import { parsedNumericBytes, utf8Length } from "#pantry/qti/limits.ts";
 import { AriaBounds } from "#pantry/qti/overlay-queries/interaction.ts";
 import { documentBreaches, judgedAlone, lawsOf } from "#pantry/test/oracle.ts";
 import { Qti } from "#pantry/qti/schema.ts";
@@ -57,7 +57,7 @@ const evaluateQti = evaluatorOf(Qti);
 /**
  * Grizzle's former widest numeric with a lexical form, the one the deleted check cast through.
  */
-const formerDecimal = pg.numeric(511, 255);
+const formerDecimal = g.numeric(511, 255);
 
 /**
  * The deleted check, restated over a level above `Qti`, under a name of its own: each value cast
@@ -67,22 +67,22 @@ const formerDecimal = pg.numeric(511, 255);
  * numeric of no typmod, `pg.numeric`, which holds both infinities and every value the bounded cast
  * gives, as it is: the order the deleted check compared in.
  */
-const formerLevel = schema.extend(
+const formerLevel = g.schema.extend(
   [Qti],
   "FormerAriaValueRange",
   [],
   [
-    check("Former_aria_value_range", AriaBounds, (r) =>
+    g.check("Former_aria_value_range", AriaBounds, (r) =>
       r.le(
-        Logic.when(
-          Text.matches(r.min, lexicalForm(formerDecimal)),
-          (min) => Type.cast(Type.cast(min, formerDecimal), pg.numeric),
-          Decimal.negativeInfinity,
+        g.Logic.when(
+          g.Text.matches(r.min, g.lexicalForm(formerDecimal)),
+          (min) => g.Type.cast(g.Type.cast(min, formerDecimal), g.numeric),
+          g.Numeric.negativeInfinity,
         ),
-        Logic.when(
-          Text.matches(r.max, lexicalForm(formerDecimal)),
-          (max) => Type.cast(Type.cast(max, formerDecimal), pg.numeric),
-          Decimal.infinity,
+        g.Logic.when(
+          g.Text.matches(r.max, g.lexicalForm(formerDecimal)),
+          (max) => g.Type.cast(g.Type.cast(max, formerDecimal), g.numeric),
+          g.Numeric.infinity,
         ),
       ),
     ),
@@ -101,7 +101,9 @@ const evaluateFormer = evaluatorOf(formerLevel);
  * @param pair - The values, `aria-valuemin`'s first.
  * @returns The row.
  */
-const boundsRow = ([min, max]: readonly [string, string]): EvaluatedRow<typeof AriaBounds> => ({
+const boundsRow = ([min, max]: readonly [string, string]): gCompile.EvaluatedRow<
+  typeof AriaBounds
+> => ({
   max,
   min,
   package: "item",
@@ -295,7 +297,7 @@ const spell = ({ fraction, negative, whole }: Value, spelling: Spelling): string
 /**
  * The digit counts a part is drawn at: none, a few, each side of the former form's bounds of 256
  * integer and 255 fraction digits, far past them, and at and one past the bytes the parse reads,
- * `parsedDecimalBytes`, so a value is past them by a digit or a sign.
+ * `parsedNumericBytes`, so a value is past them by a digit or a sign.
  */
 const partLengths = [
   0,
@@ -307,8 +309,8 @@ const partLengths = [
   257,
   258,
   600,
-  parsedDecimalBytes,
-  parsedDecimalBytes + 1,
+  parsedNumericBytes,
+  parsedNumericBytes + 1,
 ] as const;
 
 /**
@@ -709,15 +711,15 @@ const caughtOf = (
 };
 
 /**
- * Whether a collapsed form is an `xs:decimal` past the bytes `Text.parseDecimal` reads,
- * `parsedDecimalBytes`: a value "Aria value range" holds by its own arm and "Key text bound"
+ * Whether a collapsed form is an `xs:decimal` past the bytes `Text.parseNumeric` reads,
+ * `parsedNumericBytes`: a value "Aria value range" holds by its own arm and "Key text bound"
  * refuses, a stated limit of the representation.
  *
  * @param form - The form, collapsed.
  * @returns Whether it is.
  */
 const pastParsedBytes = (form: string): boolean =>
-  xsDecimal.test(form) && utf8Length(form) > parsedDecimalBytes;
+  xsDecimal.test(form) && utf8Length(form) > parsedNumericBytes;
 
 /**
  * Judge a case: the schema's checks, the oracle and the reference agree on whether its order is

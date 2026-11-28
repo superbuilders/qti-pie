@@ -148,7 +148,7 @@ an XML name 793, a LOM term's text and a reading's number 777, a base value's te
 valid QTI the store cannot hold: the import is refused under `key-text-bound`, which names the field. A text a query
 reads by a pattern keeps PostgreSQL's regex limit (`matchedTextBytes`, grizzle's `regexTextMaxBytes`): a node's string
 value, a map key, a lookup value. A decimal a query parses keeps the parse's
-(`parsedDecimalBytes`, grizzle's `decimalTextMaxBytes`): an ARIA bound of a pair, which "Aria value range" parses under
+(`parsedDecimalBytes`, grizzle's `numericTextMaxBytes`): an ARIA bound of a pair, which "Aria value range" parses under
 its own byte guard and "Key text bound" refuses past it. No ordered read orders by a name, a prefix or a path: the host
 orders them.
 

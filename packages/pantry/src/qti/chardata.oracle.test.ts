@@ -1,4 +1,4 @@
-import { schema } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { assert, describe, it } from "@effect/vitest";
 import {
   AttributeSlot,
@@ -37,7 +37,7 @@ describe("qti/chardata.ts", () => {
   it("builds a scratch schema of Node and the document layer, and names every check by an oracle law, once on each relation it holds of", () => {
     // Oracle: the specification as a checker, the oracle's law names (`src/test/oracle.ts`), each
     // spelled with underscores for its spaces, since a check's name is an identifier.
-    const scratch = schema(
+    const scratch = g.schema(
       "QtiChardataProbe",
       [
         AttributeSlot,

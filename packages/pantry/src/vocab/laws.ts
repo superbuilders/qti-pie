@@ -233,7 +233,7 @@ export const lawTable = {
   "Aria value range": {
     rule: "aria-value-range",
     source:
-      "https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_ARIABase.Attr_aria-valuemax (§5.2.31, and §7.1.31 of ARIABaseEmpty: 'Authors MUST ensure the value of 'aria-valuemax' is greater than or equal to the value of 'aria-valuemin''), both read as xs:decimal, as the XSD types them, each collapsed value in xs:decimal's lexical space read as the decimal XML Schema 1.1's decimalLexicalMap maps it to (Part 2 §3.3.3.1; grizzle's Text.parseDecimal), exactly and of any digits, a pair with a value outside it not judged, since its value domain alone refuses it (interactions.ts AriaRange); reading `no-advisory-reading` makes the MUST a law",
+      "https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_ARIABase.Attr_aria-valuemax (§5.2.31, and §7.1.31 of ARIABaseEmpty: 'Authors MUST ensure the value of 'aria-valuemax' is greater than or equal to the value of 'aria-valuemin''), both read as xs:decimal, as the XSD types them, each collapsed value in xs:decimal's lexical space read as the decimal XML Schema 1.1's decimalLexicalMap maps it to (Part 2 §3.3.3.1; grizzle's Text.parseNumeric), exactly and of any digits, a pair with a value outside it not judged, since its value domain alone refuses it (interactions.ts AriaRange); reading `no-advisory-reading` makes the MUST a law",
   },
   Arity: {
     rule: "P2",
@@ -482,7 +482,7 @@ export const lawTable = {
   "Key text bound": {
     rule: "key-text-bound",
     source:
-      "src/qti/limits.ts: no index orders by a name, a prefix or a path (the host orders them), and each bound on a text a query reads is PostgreSQL's: a text a query reads by a pattern (matchedText) at most matchedTextBytes UTF-8 bytes, the regex engine's (regexTextMaxBytes); a foreign element's namespace name and local name at most foreignNameBytes each, half of what that engine reads of the expanded name a query matches them as (OpenElementName.expanded), since XML puts no bound on a name (reading `ncname-characters`); and an ARIA bound of a pair that is an xs:decimal at most parsedDecimalBytes, what Text.parseDecimal reads (decimalTextMaxBytes), past which a decimal may name a value numeric does not hold (overlay-queries/interaction.ts Key_text_bound over AriaBounds); a stated limit of the representation, not a law of the specification",
+      "src/qti/limits.ts: no index orders by a name, a prefix or a path (the host orders them), and each bound on a text a query reads is PostgreSQL's: a text a query reads by a pattern (matchedText) at most matchedTextBytes UTF-8 bytes, the regex engine's (regexTextMaxBytes); a foreign element's namespace name and local name at most foreignNameBytes each, half of what that engine reads of the expanded name a query matches them as (OpenElementName.expanded), since XML puts no bound on a name (reading `ncname-characters`); and an ARIA bound of a pair that is an xs:decimal at most parsedNumericBytes, what Text.parseNumeric reads (numericTextMaxBytes), past which a decimal may name a value numeric does not hold (overlay-queries/interaction.ts Key_text_bound over AriaBounds); a stated limit of the representation, not a law of the specification",
   },
   "LOM learning resource type": {
     rule: "lom-learning-resource-type",
@@ -547,7 +547,7 @@ export const lawTable = {
   "Mastery range": {
     rule: "mastery-range",
     source:
-      "reading `schematron-intent`: the Schematron's RULE SPECIFIC CLASS OUTCOMEDEC 1 (ASI 3.0.1 XSD, on qti-outcome-declaration: 'not(@mastery-value < @normal-minimum)', 'The mastery-value attribute value must not be less than the normal-minimum value'; 'not(@mastery-value > @normal-maximum)', 'The mastery-value attribute value must not be greater than the normal-maximum value'), read by its intent: each pair judged where both have a value, a normal-minimum an outcome declaration does not write being its XSD default 0.0 (reading `normal-minimum-default`), as xs:double values, each form collapsed as xs:double's whiteSpace collapses it (XML Schema Part 2 §4.3.6; reading `typed-value-whitespace`) and, where it is in xs:double's lexical space (XML Schema 1.0's, reading `anyuri-lexical`'s edition, operators.ts doublePattern), read as the double XML Schema 1.1's doubleLexicalMap maps it to (Part 2 §3.3.5.2, reading `bounded-double`; grizzle's Text.parseDouble), of any digits and any exponent, NaN ordered against nothing (declarations.ts doublesInOrder)",
+      "reading `schematron-intent`: the Schematron's RULE SPECIFIC CLASS OUTCOMEDEC 1 (ASI 3.0.1 XSD, on qti-outcome-declaration: 'not(@mastery-value < @normal-minimum)', 'The mastery-value attribute value must not be less than the normal-minimum value'; 'not(@mastery-value > @normal-maximum)', 'The mastery-value attribute value must not be greater than the normal-maximum value'), read by its intent: each pair judged where both have a value, a normal-minimum an outcome declaration does not write being its XSD default 0.0 (reading `normal-minimum-default`), as xs:double values, each form collapsed as xs:double's whiteSpace collapses it (XML Schema Part 2 §4.3.6; reading `typed-value-whitespace`) and, where it is in xs:double's lexical space (XML Schema 1.0's, reading `anyuri-lexical`'s edition, operators.ts doublePattern), read as the double XML Schema 1.1's doubleLexicalMap maps it to (Part 2 §3.3.5.2, reading `bounded-double`; grizzle's Text.parseFloat8), of any digits and any exponent, NaN ordered against nothing (declarations.ts doublesInOrder)",
   },
   "MathML align first": {
     rule: "ordering",
@@ -836,7 +836,7 @@ export const lawTable = {
   "Slider bounds": {
     rule: "slider-bounds",
     source:
-      "reading `schematron-intent`, the Schematron's rule 14Ba (RULE_SET_INTERACTION_14B, ASI 3.0.1 XSD, on qti-slider-interaction: 'not(@upper-bound < @lower-bound)', 'The upper-bound attribute value must not be less than the lower-bound value'), its values collapsed and read as xs:double, each in xs:double's lexical space (XML Schema 1.0's, reading `anyuri-lexical`'s edition, operators.ts doublePattern) as the double XML Schema 1.1's doubleLexicalMap maps it to (Part 2 §3.3.5.2, reading `bounded-double`; grizzle's Text.parseDouble), of any digits and any exponent, NaN ordered against nothing; the information model (§5.134.1-2) states no order",
+      "reading `schematron-intent`, the Schematron's rule 14Ba (RULE_SET_INTERACTION_14B, ASI 3.0.1 XSD, on qti-slider-interaction: 'not(@upper-bound < @lower-bound)', 'The upper-bound attribute value must not be less than the lower-bound value'), its values collapsed and read as xs:double, each in xs:double's lexical space (XML Schema 1.0's, reading `anyuri-lexical`'s edition, operators.ts doublePattern) as the double XML Schema 1.1's doubleLexicalMap maps it to (Part 2 §3.3.5.2, reading `bounded-double`; grizzle's Text.parseFloat8), of any digits and any exponent, NaN ordered against nothing; the information model (§5.134.1-2) states no order",
   },
   "Stimulus ref key": {
     rule: "stimulus-ref-key",

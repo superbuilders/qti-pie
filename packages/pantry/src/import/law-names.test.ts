@@ -5,7 +5,7 @@
  * named by its group, by the entry the group's declaration gives it, so no statement of `Qti` is
  * undeclared, the law table reads each name from the statement's site and restates none.
  */
-import type { Statement } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import { assert, describe, it } from "@effect/vitest";
 import { Array as Arr, Formatter, Option, Result } from "effect";
 import { lawNameOf, lawNames } from "#pantry/import/refusal.ts";
@@ -21,7 +21,7 @@ describe("the laws each module names where it states them", () => {
      * Qti.
      */
     const known: ReadonlySet<string> = new Set(lawNames);
-    const groups = new Map<Statement, readonly LawName[]>();
+    const groups = new Map<g.Statement, readonly LawName[]>();
     for (const byName of namedLaws) {
       for (const name of Object.keys(byName)) {
         assert.isTrue(known.has(name), `${name}: no law of the table`);
