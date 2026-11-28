@@ -121,8 +121,10 @@ import { regex } from "arkregex";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { element } from "@bjornpagen/testing/gen";
+import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Context, Duration, Effect, Exit, Layer, Option } from "effect";
+import type { Array as Arr } from "effect";
 import { counterTrays, numberWords } from "#specimen/alpha/counter-tray.ts";
 import type {
   Bound,
@@ -139,6 +141,7 @@ import type {
   Way,
   Zone,
 } from "#specimen/alpha/counter-tray.ts";
+import { boxHolds } from "#specimen/test/box.ts";
 
 /**
  * How long one rule may run before vitest stops it: a hang guard, never a budget. Each rule drives
@@ -182,13 +185,21 @@ const playedOf = (trays: Trays, item: TrayItem, module: string): Effect.Effect<P
 /**
  * Every way a child moves a counter.
  */
-const ways: readonly Way[] = [
+const ways: Arr.NonEmptyReadonlyArray<Way> = [
   { by: "mouse", kind: "drag" },
   { by: "mouse", kind: "taps" },
   { by: "touch", kind: "drag" },
   { by: "touch", kind: "taps" },
   { by: "keyboard", kind: "taps" },
 ];
+
+/**
+ * A case of CT1, CT2 and CT3's box: an item as played, and a way a child moves its counters.
+ */
+interface PlayedWay {
+  readonly played: Played;
+  readonly way: Way;
+}
 
 /**
  * A way, named for a message.
@@ -1138,12 +1149,20 @@ layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (i
         const played = yield* Effect.all(
           trays.items.map((item) => playedOf(trays, item, trays.module)),
         );
-        const [first, ...rest] = played.flatMap((each) =>
-          ways.map((way) => ({ played: each, way })),
-        );
+        const [first, ...rest] = played;
 
         assert.strictEqual(played.length, 3, "the fixtures hold the three counter-tray items");
-        assert.isDefined(first, "the three items have ways to move");
+        assert.isDefined(first, "the fixtures hold an item");
+
+        /**
+         * Draw a case: one of the items as played, and one of the ways a child moves a counter.
+         */
+        const playedWays: Gen<PlayedWay> = (source) => ({
+          played: source.draw(element([first, ...rest])),
+          way: source.draw(element(ways)),
+        });
+
+        yield* boxHolds(playedWays, played.length * ways.length);
 
         return yield* searched(
           ctx,
@@ -1153,7 +1172,7 @@ layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (i
               caseHang: Duration.minutes(5),
               concurrency: trayCount,
               coverage: requiredInSpace<"over" | "emptied">(["over", "emptied"]),
-              generator: element([first, ...rest]),
+              generator: playedWays,
               literal: ({ played: each, way }) => `${each.item.id} by ${nameOf(way)}`,
               oracle: {
                 kind: "specification",

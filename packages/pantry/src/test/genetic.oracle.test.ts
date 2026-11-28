@@ -20,10 +20,10 @@
  *   (grizzle's `sameLaw` holds it one of them, its selections included, and an oracle-only law is
  *   one some judged law bears the name of), since a law no statement states or a law the host never
  *   judges can never show, and a fixed entry keyed by it guards nothing;
- * - Each planted value-domain case (`#pantry/test/gen/genetic/planted.ts`) lies inside its domain's
- *   lexical space and outside its facets, which the oracle refuses and today's database does not,
- *   so the two disagree on it while it waits on its owner's fix, and must agree on it once the fix
- *   lands.
+ * - Each planted value-domain case (`#pantry/test/gen/genetic/planted.dictionary.ts`) lies inside its
+ *   domain's lexical space and outside its facets, which the oracle refuses and today's database
+ *   does not, so the two disagree on it while it waits on its owner's fix, and must agree on it
+ *   once the fix lands.
  *
  * The exploration is the genetic loop, one case per run: its swarm over the edit operators and its
  * seed are the case's draw, so its replay token replays the run. A run judges seeds drawn from the
@@ -40,6 +40,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { afterAll, assert, layer } from "@effect/vitest";
 import { exhaust, explore, steered } from "@bjornpagen/testing/explore";
 import { noCoverage } from "@bjornpagen/testing/features";
+import { word } from "@bjornpagen/testing/dictionary";
 import { boolean, int } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { boundedShrink } from "@bjornpagen/testing/shrink";
@@ -67,7 +68,8 @@ import {
 } from "#pantry/test/gen/genetic/judge.ts";
 import type { Disagreement, Feature, Signature } from "#pantry/test/gen/genetic/judge.ts";
 import { fixed, known, knownEntries } from "#pantry/test/gen/genetic/known.ts";
-import { plantedCases } from "#pantry/test/gen/genetic/planted.ts";
+import { plantedCases } from "#pantry/test/gen/genetic/planted.dictionary.ts";
+import type { Planted } from "#pantry/test/gen/genetic/planted.dictionary.ts";
 import {
   hunt,
   runLiteral,
@@ -234,6 +236,11 @@ interface Filled {
   readonly bytes: number;
   readonly dependency: boolean;
 }
+
+/**
+ * Draw a planted case, a word of the planted dictionary.
+ */
+const plantedOf: Gen<Planted> = word(plantedCases);
 
 /**
  * Draw a filled case: a cp:variant's or a cp:dependency's identifierref, of a length within
@@ -693,8 +700,8 @@ layer(NodeServices.layer, { excludeTestServices: true })(
                 box: "the three planted values outside their domain's facets",
                 caseHang: Duration.minutes(5),
                 coverage: noCoverage,
-                generator: int(0, plantedCases.length - 1),
-                literal: (at) => plantedCases[at]?.name ?? String(at),
+                generator: plantedOf,
+                literal: ({ name }) => name,
                 /**
                  * A second implementation, the law oracle, against the laws the import's rows hold
                  * on the host.
@@ -705,12 +712,13 @@ layer(NodeServices.layer, { excludeTestServices: true })(
                 },
                 suite: "pantry/genetic-planted-domains",
               },
-              (at) =>
+              (planted) =>
                 Effect.gen(function* plantedCase() {
-                  const planted = plantedCases[at];
-                  assert.isDefined(planted, `no planted case ${String(at)}`);
-
-                  const judged = yield* judgeOne(yield* genomeOf(planted.entries), bench, at);
+                  const judged = yield* judgeOne(
+                    yield* genomeOf(planted.entries),
+                    bench,
+                    plantedCases.indexOf(planted),
+                  );
                   const domains = judged.disagreements.filter(
                     (disagreement) =>
                       (disagreement.kind === "oracle-only-law" ||
@@ -722,7 +730,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
                     const { fix, owner } = planted.waits.value;
                     assert.isNotEmpty(
                       domains,
-                      `stale: ${planted.name} no longer disagrees, which waits on ${owner}'s fix (${fix}); drop its wait in #pantry/test/gen/genetic/planted.ts in the fix's commit (${sides})`,
+                      `stale: ${planted.name} no longer disagrees, which waits on ${owner}'s fix (${fix}); drop its wait in #pantry/test/gen/genetic/planted.dictionary.ts in the fix's commit (${sides})`,
                     );
                   } else {
                     assert.deepStrictEqual(
