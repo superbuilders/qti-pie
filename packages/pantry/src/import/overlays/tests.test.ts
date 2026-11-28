@@ -37,7 +37,7 @@ import type {
 } from "#pantry/model/xdm.ts";
 import { comparedPath, oracleValueOf, resolveAttribute } from "#pantry/test/resolution.ts";
 import { boxHolds } from "#pantry/test/box.ts";
-import { searchWidth, searchTimeout } from "#pantry/test/settings.ts";
+import { searchWidth } from "#pantry/test/settings.ts";
 
 /**
  * An element's attributes, as (name, lexical) pairs in order.
@@ -469,52 +469,49 @@ const whitespaceOnly = regex("^[\t\n\r ]*$", "u");
 const nonSpaceEnds = regex("^\\S(?:.*\\S)?$", "su");
 
 describe("import/overlays/tests.ts, pieces", () => {
-  it.effect(
-    "splits a lexical form into whitespace, its collapsed value and whitespace",
-    (ctx) =>
-      searched(
-        ctx,
-        exhaust(
-          {
-            box: "every text of at most 5 characters over space, tab, line feed, a and b, 3,906",
-            caseHang: Duration.seconds(10),
-            concurrency: searchWidth,
-            coverage: requiredInSpace<"empty" | "padded" | "bare">(["empty", "padded", "bare"]),
-            generator: piecesTexts,
-            literal: (characters) => JSON.stringify(characters.join("")),
-            oracle: {
-              kind: "universal",
-              name: "the split's round trip, lead ‖ value ‖ trail = lexical, with XML Schema Part 2 §4.3.6's collapse as the specification of the value's ends",
-            },
-            suite: "import/overlays-tests-pieces",
+  it.effect("splits a lexical form into whitespace, its collapsed value and whitespace", (ctx) =>
+    searched(
+      ctx,
+      exhaust(
+        {
+          box: "every text of at most 5 characters over space, tab, line feed, a and b, 3,906",
+          caseHang: Duration.seconds(10),
+          concurrency: searchWidth,
+          coverage: requiredInSpace<"empty" | "padded" | "bare">(["empty", "padded", "bare"]),
+          generator: piecesTexts,
+          literal: (characters) => JSON.stringify(characters.join("")),
+          oracle: {
+            kind: "universal",
+            name: "the split's round trip, lead ‖ value ‖ trail = lexical, with XML Schema Part 2 §4.3.6's collapse as the specification of the value's ends",
           },
-          (characters: readonly string[], c) =>
-            Effect.sync(() => {
-              const lexical = characters.join("");
-              const { lead, trail, value } = piecesOf(lexical);
-              if (value === "") {
-                c.note("empty");
-              } else {
-                c.note(lexical === value ? "bare" : "padded");
-              }
+          suite: "import/overlays-tests-pieces",
+        },
+        (characters: readonly string[], c) =>
+          Effect.sync(() => {
+            const lexical = characters.join("");
+            const { lead, trail, value } = piecesOf(lexical);
+            if (value === "") {
+              c.note("empty");
+            } else {
+              c.note(lexical === value ? "bare" : "padded");
+            }
 
-              assert.deepStrictEqual(
-                [lead, value, trail],
-                [
-                  lexical.slice(0, lead.length),
-                  lexical.slice(lead.length, lead.length + value.length),
-                  lexical.slice(lead.length + value.length),
-                ],
-                "the pieces are the spans of the lexical form their lengths cut, in order",
-              );
-              assert.match(lead, whitespaceOnly);
-              assert.match(trail, whitespaceOnly);
-              assert.isTrue(value === "" || nonSpaceEnds.test(value), JSON.stringify(value));
-              assert.strictEqual(value === "", whitespaceOnly.test(lexical));
-            }),
-        ),
+            assert.deepStrictEqual(
+              [lead, value, trail],
+              [
+                lexical.slice(0, lead.length),
+                lexical.slice(lead.length, lead.length + value.length),
+                lexical.slice(lead.length + value.length),
+              ],
+              "the pieces are the spans of the lexical form their lengths cut, in order",
+            );
+            assert.match(lead, whitespaceOnly);
+            assert.match(trail, whitespaceOnly);
+            assert.isTrue(value === "" || nonSpaceEnds.test(value), JSON.stringify(value));
+            assert.strictEqual(value === "", whitespaceOnly.test(lexical));
+          }),
       ),
-    searchTimeout,
+    ),
   );
 });
 
@@ -703,7 +700,6 @@ describe("import/overlays/tests.ts, names", () => {
             }),
         ),
       ),
-    searchTimeout,
   );
 
   it.effect(
@@ -876,6 +872,5 @@ describe("import/overlays/tests.ts, hrefs", () => {
             }),
         ),
       ),
-    searchTimeout,
   );
 });

@@ -361,12 +361,6 @@ const runs = 400;
  */
 const caseHang = Duration.seconds(30);
 
-/**
- * The test's own timeout, which no run of its work can reach: every case and the session's setup at
- * their guard, so a loaded machine finishes the search, and only a hung case stops it.
- */
-const searchTimeout = Duration.toMillis(Duration.times(caseHang, runs + 1));
-
 describe.skipIf(Option.isNone(lease))("a word minimum, as the database judges it", () => {
   it.effect(
     "accepts every drawn answer under each word minimum exactly when plate counts enough words, and catches each plant",
@@ -440,6 +434,5 @@ describe.skipIf(Option.isNone(lease))("a word minimum, as the database judges it
           );
         }),
       ).pipe(Effect.provide(NodeServices.layer)),
-    searchTimeout,
   );
 });
