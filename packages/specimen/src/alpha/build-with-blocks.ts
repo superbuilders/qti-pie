@@ -615,7 +615,11 @@ const serveWith =
       response.writeHead(404).end();
     } else {
       response
-        .writeHead(200, { "content-type": typeOf(pathname), "x-content-type-options": "nosniff" })
+        .writeHead(200, {
+          "access-control-allow-origin": "*",
+          "content-type": typeOf(pathname),
+          "x-content-type-options": "nosniff",
+        })
         .end(file);
     }
   };

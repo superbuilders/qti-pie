@@ -316,6 +316,7 @@ const serveWith =
     } else {
       response
         .writeHead(200, {
+          "access-control-allow-origin": "*",
           "content-type": "text/javascript; charset=utf-8",
           "x-content-type-options": "nosniff",
         })

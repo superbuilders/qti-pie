@@ -411,7 +411,12 @@ const harnessServer = (
       } else if (pathname === "/frame.html") {
         response.writeHead(200, frame.headers).end(frame.html);
       } else if (pathname === `/${module.path}`) {
-        response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" }).end(script);
+        response
+          .writeHead(200, {
+            "access-control-allow-origin": "*",
+            "content-type": "text/javascript; charset=utf-8",
+          })
+          .end(script);
       } else {
         response.writeHead(404).end();
       }
