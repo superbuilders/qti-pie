@@ -38,9 +38,70 @@
  */
 
 /**
+ * The text a property's value may be, as the module reading it accepts it alone: one of an
+ * enumeration's values; an integer from `least` to `most` in decimal digits, with no sign, no
+ * leading zero and no grouping; or a text of `least` to `most` characters with no space at either
+ * end. A value outside it refuses the item, naming the property.
+ */
+export type AlphaPciGrammar =
+  | {
+      readonly kind: "enumeration";
+      readonly values: readonly [string, ...string[]];
+    }
+  | { readonly kind: "integer"; readonly least: number; readonly most: number }
+  | { readonly kind: "text"; readonly least: number; readonly most: number };
+
+/**
+ * Whether an item writes a property: always (`required`); as it likes, with the rest of its
+ * `group` (`optional`); or, decided by the value of another property (`property`, an enumeration
+ * of the same record that is always written), always when that value is one of `values`
+ * (`required-when`) or as it likes then, with the rest of its group (`optional-when`), and never
+ * otherwise. The properties of one group a form writes are written all together or not at all, so
+ * a property alone in its group is written as the item likes. A property written where it is never
+ * written, left out where it is always written, or left out of a group the item writes refuses the
+ * item. At most one property of a record decides the others' presence.
+ */
+export type AlphaPciPresence =
+  | { readonly kind: "optional"; readonly group: string }
+  | { readonly kind: "required" }
+  | {
+      readonly kind: "optional-when";
+      readonly group: string;
+      readonly property: string;
+      readonly values: readonly [string, ...string[]];
+    }
+  | {
+      readonly kind: "required-when";
+      readonly property: string;
+      readonly values: readonly [string, ...string[]];
+    };
+
+/**
+ * One property a module reads: its value's grammar and whether an item writes it.
+ */
+export interface AlphaPciProperty {
+  readonly grammar: AlphaPciGrammar;
+  readonly presence: AlphaPciPresence;
+}
+
+/**
+ * A module's properties: every `data-*` attribute of its `qti-portable-custom-interaction` it
+ * reads, by the name HTML's `dataset` gives it (`supplyRods` for `data-supply-rods`). The record is
+ * closed: a module refuses any property outside it, naming it, but the two QTI 3.0.1's schema
+ * itself declares on the element (`data-catalog-idref`, `data-qti-suppress-tts`), the delivery
+ * system's, which every module passes over. A rule that ties one property's value to another's
+ * (a row length no longer than the count, an end past the start) is the module's own, refused by
+ * it, and stated in its source.
+ */
+export type AlphaPciProperties = Readonly<Record<string, AlphaPciProperty>>;
+
+/**
  * One of Alpha's PCI modules, as its loader writes it into an item's package and a host serves it.
  */
-export interface AlphaPciModule<Id extends string> {
+export interface AlphaPciModule<
+  Id extends string,
+  Properties extends AlphaPciProperties = AlphaPciProperties,
+> {
   /**
    * The module's id, a kebab-case name: the PCI's `module` attribute, its
    * `qti-interaction-module`'s `id`, and the name of its file.
@@ -51,6 +112,11 @@ export interface AlphaPciModule<Id extends string> {
    * with `.js` appended.
    */
   readonly path: `modules/${Id}.js`;
+  /**
+   * Every property the module reads ({@link AlphaPciProperties}). The module file cannot import
+   * this record, so its source holds the same names, and its suite holds the module to the record.
+   */
+  readonly properties: Properties;
   /**
    * The module's file beside this module, `pci-modules/<id>.js`, emitted from its typed source, as
    * a URL: Node reads it with `readFile`, and a bundler that follows `new URL(…, import.meta.url)`
@@ -66,26 +132,43 @@ export interface AlphaPciModule<Id extends string> {
 }
 
 /**
- * Write one of Alpha's PCI modules' entries from its id and its file's URL, the one part written
- * out, since a bundler finds a module's asset only by a literal `new URL(…, import.meta.url)`:
+ * Write one of Alpha's PCI modules' entries from its id, its file's URL and its properties, the
+ * URL written out, since a bundler finds a module's asset only by a literal
+ * `new URL(…, import.meta.url)`:
  *
  * ```ts
- * export const countPlacements: AlphaPciModule<"count-placements"> = alphaPciModule(
+ * export const countPlacements = alphaPciModule(
  *   "count-placements",
  *   new URL("pci-modules/count-placements.js", import.meta.url),
+ *   {
+ *     mat: {
+ *       grammar: { kind: "enumeration", values: ["double-ten-frame", "open"] },
+ *       presence: { kind: "required" },
+ *     },
+ *     supply: {
+ *       grammar: { kind: "integer", least: 1, most: 20 },
+ *       presence: { kind: "required" },
+ *     },
+ *   },
  * );
  * ```
  *
  * @param id The module's id.
  * @param script The URL of `pci-modules/<id>.js` beside this module.
+ * @param properties Every property the module reads.
  * @returns The module.
  */
-export const alphaPciModule = <const Id extends string>(
+export const alphaPciModule = <
+  const Id extends string,
+  const Properties extends AlphaPciProperties,
+>(
   id: Id,
   script: URL,
-): AlphaPciModule<Id> => ({
+  properties: Properties,
+): AlphaPciModule<Id, Properties> => ({
   id,
   path: `modules/${id}.js`,
+  properties,
   script,
   typeIdentifier: `urn:fdc:alpha.school:2026:${id}`,
 });
@@ -93,58 +176,182 @@ export const alphaPciModule = <const Id extends string>(
 /**
  * Base-ten blocks: a number built from flats, rods and cubes, its response the count of each kind
  * on the mat (`#plate/alpha/pci-modules/build-with-blocks.ts`).
+ *
+ * Its properties: the cubes and the rods the supply offers, each always written, and the flats,
+ * written exactly when it offers flats.
  */
-export const buildWithBlocks: AlphaPciModule<"build-with-blocks"> = alphaPciModule(
+export const buildWithBlocks = alphaPciModule(
   "build-with-blocks",
   new URL("pci-modules/build-with-blocks.js", import.meta.url),
+  {
+    supplyCubes: {
+      grammar: { kind: "integer", least: 1, most: 19 },
+      presence: { kind: "required" },
+    },
+    supplyFlats: {
+      grammar: { kind: "integer", least: 1, most: 9 },
+      presence: { group: "flats", kind: "optional" },
+    },
+    supplyRods: {
+      grammar: { kind: "integer", least: 1, most: 19 },
+      presence: { kind: "required" },
+    },
+  },
 );
 
 /**
  * The counter tray: a set built from a tray of identical counters, its response the count on the
  * mat (`#plate/alpha/pci-modules/count-placements.ts`).
+ *
+ * Its properties: the mat, and the counters in the tray, the double ten frame's cells at most.
  */
-export const countPlacements: AlphaPciModule<"count-placements"> = alphaPciModule(
+export const countPlacements = alphaPciModule(
   "count-placements",
   new URL("pci-modules/count-placements.js", import.meta.url),
+  {
+    mat: {
+      grammar: { kind: "enumeration", values: ["open", "double-ten-frame"] },
+      presence: { kind: "required" },
+    },
+    supply: { grammar: { kind: "integer", least: 1, most: 20 }, presence: { kind: "required" } },
+  },
 );
 
 /**
  * Type numbers into the boxes of a line: a fraction, a mixed number or a decimal scored on its
  * value as its numerator and denominator in lowest terms, or two to four whole-number boxes scored
  * as one answer (`#plate/alpha/pci-modules/enter-numbers.ts`).
+ *
+ * Its properties: the entry's kind, and the most digits a box holds, at most 4 for a fraction or
+ * a mixed number (the module's own rule).
  */
-export const enterNumbers: AlphaPciModule<"enter-numbers"> = alphaPciModule(
+export const enterNumbers = alphaPciModule(
   "enter-numbers",
   new URL("pci-modules/enter-numbers.js", import.meta.url),
+  {
+    digits: { grammar: { kind: "integer", least: 1, most: 9 }, presence: { kind: "required" } },
+    entry: {
+      grammar: { kind: "enumeration", values: ["whole", "fraction", "mixed", "decimal"] },
+      presence: { kind: "required" },
+    },
+  },
 );
 
 /**
  * Mark objects: identical objects a tap rings and a second tap unrings, its response the count
  * ringed (`#plate/alpha/pci-modules/mark-objects.ts`).
+ *
+ * Its properties: the layout, the objects, at most 10 scattered, and for rows the row's length,
+ * at most the objects (the module's own rules).
  */
-export const markObjects: AlphaPciModule<"mark-objects"> = alphaPciModule(
+export const markObjects = alphaPciModule(
   "mark-objects",
   new URL("pci-modules/mark-objects.js", import.meta.url),
+  {
+    layout: {
+      grammar: { kind: "enumeration", values: ["rows", "scatter"] },
+      presence: { kind: "required" },
+    },
+    objects: { grammar: { kind: "integer", least: 1, most: 20 }, presence: { kind: "required" } },
+    perRow: {
+      grammar: { kind: "integer", least: 1, most: 10 },
+      presence: { kind: "required-when", property: "layout", values: ["rows"] },
+    },
+  },
 );
 
 /**
  * Tap to shade the parts of a partitioned shape or of a set of one pictured object, the Grade 3
  * fraction items' PCI (`#plate/alpha/pci-modules/shade-parts.ts`): the response is the number of
  * parts shaded.
+ *
+ * Its properties: the figure and its parts, a rectangle's rows dividing them, and for the
+ * equivalence form the shown model's parts, a proper divisor of the parts, and its shaded parts,
+ * fewer than its parts, with a rectangle's shown rows, written all together or not at all, a
+ * rectangle's two models aligned and cut along their length (the module's own rules).
  */
-export const shadeParts: AlphaPciModule<"shade-parts"> = alphaPciModule(
+export const shadeParts = alphaPciModule(
   "shade-parts",
   new URL("pci-modules/shade-parts.js", import.meta.url),
+  {
+    parts: {
+      grammar: { kind: "enumeration", values: ["2", "3", "4", "6", "8"] },
+      presence: { kind: "required" },
+    },
+    rows: {
+      grammar: { kind: "enumeration", values: ["1", "2", "3", "4", "6", "8"] },
+      presence: { kind: "required-when", property: "whole", values: ["rectangle"] },
+    },
+    shownParts: {
+      grammar: { kind: "enumeration", values: ["2", "3", "4"] },
+      presence: {
+        group: "shown",
+        kind: "optional-when",
+        property: "whole",
+        values: ["circle", "rectangle"],
+      },
+    },
+    shownRows: {
+      grammar: { kind: "integer", least: 1, most: 2 },
+      presence: { group: "shown", kind: "optional-when", property: "whole", values: ["rectangle"] },
+    },
+    shownShaded: {
+      grammar: { kind: "integer", least: 1, most: 3 },
+      presence: {
+        group: "shown",
+        kind: "optional-when",
+        property: "whole",
+        values: ["circle", "rectangle"],
+      },
+    },
+    whole: {
+      grammar: { kind: "enumeration", values: ["rectangle", "circle", "set"] },
+      presence: { kind: "required" },
+    },
+  },
 );
 
 /**
  * Tap a point: a tick of a number line labelled only at its ends, or an intersection of a
  * first-quadrant grid, its response the tick's place or the point's coordinates
  * (`#plate/alpha/pci-modules/tap-point.ts`).
+ *
+ * Its properties: the kind; for a line its start, its end past the start and its parts; for a
+ * grid its size, and its two axes' titles, both or neither (the module's own rules).
  */
-export const tapPoint: AlphaPciModule<"tap-point"> = alphaPciModule(
+export const tapPoint = alphaPciModule(
   "tap-point",
   new URL("pci-modules/tap-point.js", import.meta.url),
+  {
+    end: {
+      grammar: { kind: "integer", least: 1, most: 1_000_000 },
+      presence: { kind: "required-when", property: "kind", values: ["line"] },
+    },
+    kind: {
+      grammar: { kind: "enumeration", values: ["line", "grid"] },
+      presence: { kind: "required" },
+    },
+    parts: {
+      grammar: { kind: "integer", least: 2, most: 12 },
+      presence: { kind: "required-when", property: "kind", values: ["line"] },
+    },
+    size: {
+      grammar: { kind: "integer", least: 1, most: 10 },
+      presence: { kind: "required-when", property: "kind", values: ["grid"] },
+    },
+    start: {
+      grammar: { kind: "integer", least: 0, most: 999_999 },
+      presence: { kind: "required-when", property: "kind", values: ["line"] },
+    },
+    xTitle: {
+      grammar: { kind: "text", least: 1, most: 40 },
+      presence: { group: "titles", kind: "optional-when", property: "kind", values: ["grid"] },
+    },
+    yTitle: {
+      grammar: { kind: "text", least: 1, most: 40 },
+      presence: { group: "titles", kind: "optional-when", property: "kind", values: ["grid"] },
+    },
+  },
 );
 
 /**
@@ -175,3 +382,161 @@ export type AlphaPciModuleId = (typeof alphaPciModules)[number]["id"];
  */
 export const alphaPciBoardStyle =
   "user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent";
+
+/**
+ * The record of properties of one of Alpha's PCI modules, by its id.
+ */
+export type PropertiesRecordOf<Id extends AlphaPciModuleId> = Extract<
+  (typeof alphaPciModules)[number],
+  { readonly id: Id }
+>["properties"];
+
+/**
+ * The text an item writes for a property of a grammar: one of an enumeration's values, an
+ * integer's digits, or a text.
+ */
+type ValueOf<Grammar extends AlphaPciGrammar> = Grammar extends {
+  readonly kind: "enumeration";
+  readonly values: readonly (infer Value)[];
+}
+  ? Value
+  : Grammar extends { readonly kind: "integer" }
+    ? `${bigint}`
+    : string;
+
+/**
+ * The property that decides another's presence in a record, none when no property does.
+ */
+type DeciderOf<Record extends AlphaPciProperties> = {
+  readonly [Name in keyof Record]: Record[Name]["presence"] extends {
+    readonly property: infer Decider;
+  }
+    ? Decider
+    : never;
+}[keyof Record];
+
+/**
+ * Whether a property is written, given the deciding property's value: `required`, `optional` or
+ * `absent`.
+ */
+type WrittenOf<Presence extends AlphaPciPresence, Decided> = Presence extends {
+  readonly kind: "optional" | "required";
+}
+  ? Presence["kind"]
+  : Presence extends { readonly values: readonly (infer Value)[] }
+    ? Decided extends Value
+      ? Presence["kind"] extends "required-when"
+        ? "required"
+        : "optional"
+      : "absent"
+    : never;
+
+/**
+ * Flatten an intersection of structs into one struct.
+ */
+type Struct<Fields> = { readonly [Name in keyof Fields]: Fields[Name] };
+
+/**
+ * The struct with no member: what a form writes for a group it leaves out.
+ */
+type Nothing = { readonly [Name in never]: never };
+
+/**
+ * The properties of a record a form always writes, where the deciding property `Decider`, if any,
+ * has the value `Decided`.
+ */
+type RequiredOf<Record extends AlphaPciProperties, Decider, Decided> = {
+  readonly [
+    Name in keyof Record as WrittenOf<Record[Name]["presence"], Decided> extends "required"
+      ? Name
+      : never
+  ]: Name extends Decider ? Decided : ValueOf<Record[Name]["grammar"]>;
+};
+
+/**
+ * The groups of a record's properties a form writes as the item likes.
+ */
+type GroupsOf<Record extends AlphaPciProperties, Decided> = {
+  readonly [Name in keyof Record]: WrittenOf<Record[Name]["presence"], Decided> extends "optional"
+    ? Record[Name]["presence"] extends { readonly group: infer Group }
+      ? Group
+      : never
+    : never;
+}[keyof Record];
+
+/**
+ * The properties of one group a form writes, each a member, written together.
+ */
+type GroupOf<Record extends AlphaPciProperties, Decided, Group> = {
+  readonly [
+    Name in keyof Record as WrittenOf<Record[Name]["presence"], Decided> extends "optional"
+      ? Record[Name]["presence"] extends { readonly group: Group }
+        ? Name
+        : never
+      : never
+  ]: ValueOf<Record[Name]["grammar"]>;
+};
+
+/**
+ * What a form writes of its groups: for each, none of its properties or all of them, the choices
+ * of every group together, as a union of intersections.
+ */
+type ChoicesOf<Record extends AlphaPciProperties, Decided> = [GroupsOf<Record, Decided>] extends [
+  never,
+]
+  ? Nothing
+  : {
+        readonly [Group in GroupsOf<Record, Decided> & string]: (
+          choice: GroupOf<Record, Decided, Group> | Nothing,
+        ) => void;
+      }[GroupsOf<Record, Decided> & string] extends (choice: infer Chosen) => void
+    ? Chosen
+    : never;
+
+/**
+ * Close each member of a union of intersections over a record: one struct of its own members,
+ * with every other property of the record a member that holds no value (`?: never`), so an object
+ * literal that writes a property the member leaves out (a group written in part, another form's
+ * property) is assignable to no member, as an object of the member's keys alone would be under
+ * excess-property checking, which TypeScript runs against the keys of every member a literal's
+ * discriminant selects together, never one member alone.
+ */
+type Closed<Record extends AlphaPciProperties, Fields> = Fields extends unknown
+  ? Struct<Fields & { readonly [Name in Exclude<keyof Record, keyof Fields>]?: never }>
+  : never;
+
+/**
+ * The property sets of a record an item writes, where the deciding property `Decider`, if any,
+ * has the value `Decided`: each property always written a member, each group written as the item
+ * likes either wholly members or wholly absent, and every other property of the record absent.
+ */
+type FormOf<Record extends AlphaPciProperties, Decider, Decided> = Closed<
+  Record,
+  RequiredOf<Record, Decider, Decided> & ChoicesOf<Record, Decided>
+>;
+
+/**
+ * Every property set a record admits, as exact structs: one struct where no property decides
+ * another's presence, and otherwise one for each value of the deciding property.
+ */
+type FormsOf<Record extends AlphaPciProperties> = [DeciderOf<Record>] extends [never]
+  ? FormOf<Record, never, never>
+  : DeciderOf<Record> extends infer Decider extends keyof Record & string
+    ? ValueOf<Record[Decider]["grammar"]> extends infer Decided
+      ? Decided extends unknown
+        ? FormOf<Record, Decider, Decided>
+        : never
+      : never
+    : never;
+
+/**
+ * The properties an item writes for one of Alpha's PCI modules, by the module's id, as a union of
+ * closed structs by the names HTML's `dataset` gives them, one for each form and each choice of its
+ * groups: `PropertiesOf<"count-placements">` is `{ readonly mat: "open" | "double-ten-frame";
+ * readonly supply: `${bigint}` }`, and in a struct every property of the record it leaves out is
+ * `?: never`. So an object literal with a stray property, another form's, or a group written in
+ * part is refused, as is a typed object holding another form's property or part of a group. A
+ * host's union of every module with its properties is `{ [Id in AlphaPciModuleId]: { module: Id;
+ * properties: PropertiesOf<Id> } }[AlphaPciModuleId]`.
+ */
+export type PropertiesOf<Id extends AlphaPciModuleId> = FormsOf<PropertiesRecordOf<Id>>;

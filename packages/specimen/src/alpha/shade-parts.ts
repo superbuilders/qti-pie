@@ -606,6 +606,15 @@ export interface ShadePage {
   readonly tapShown: (
     spots: readonly Point[],
   ) => Effect.Effect<void, ShadePartsFailure | TapNotDelivered>;
+  /**
+   * Every uncaught error the page and its frame threw since {@link ShadePage.start} last started a
+   * frame, its name and message as Chrome reports them: a refusal's own message, which the frame's
+   * `failed` withholds as "Script error.". It is read once the frame has answered one plain
+   * evaluation, which Chrome answers on the frame's own session only after every error that frame
+   * reported before it, and once two of the page's own frames have come, after the page's: so the
+   * count is ordered after every throw, never timed.
+   */
+  readonly thrown: Effect.Effect<readonly string[], ShadePartsFailure>;
 }
 
 /**
@@ -1073,6 +1082,13 @@ export const shadePage: Effect.Effect<ShadePage, ShadePartsFailure, Scope.Scope>
     page.setDefaultTimeout(0);
     page.setDefaultNavigationTimeout(0);
     yield* attempt("listen in every document of the page", () => page.addInitScript(listening));
+
+    const thrown: string[] = [];
+
+    page.on("pageerror", (error) => {
+      thrown.push(`${error.name}: ${error.message}`);
+    });
+
     yield* attempt("load the host page", () => page.goto(`${origin}/`));
 
     /**
@@ -1166,9 +1182,11 @@ export const shadePage: Effect.Effect<ShadePage, ShadePartsFailure, Scope.Scope>
         }),
       start: (item, start) =>
         Effect.gen(function* started() {
-          const message = yield* attempt("start the PCI", () =>
-            page.evaluate<FrameMessage>(startScript(origin, item, start)),
-          );
+          const message = yield* attempt("start the PCI", () => {
+            thrown.length = 0;
+
+            return page.evaluate<FrameMessage>(startScript(origin, item, start));
+          });
 
           if (message.kind === "ready") {
             yield* settledFor(
@@ -1228,6 +1246,16 @@ export const shadePage: Effect.Effect<ShadePage, ShadePartsFailure, Scope.Scope>
             meant: meantFor(shownSelector, 0),
           })),
         ),
+      thrown: inner.pipe(
+        Effect.flatMap((frame) =>
+          attempt("read what the page threw", async () => {
+            await frame.evaluate(() => null);
+            await page.evaluate(framesIn);
+
+            return [...thrown];
+          }),
+        ),
+      ),
     } satisfies ShadePage;
   },
 );
