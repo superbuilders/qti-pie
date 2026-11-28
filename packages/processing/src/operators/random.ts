@@ -17,7 +17,7 @@ import { floatOrVariable, integerOrVariable } from "#processing/operators/attrib
 import { membersOf, ofBase } from "#processing/operators/containers.ts";
 import {
   checked,
-  dynamic,
+  dynamicOf,
   noAttributes,
   noOperand,
   oneOperand,
@@ -164,7 +164,7 @@ export const randomOperators: OperatorTable<"random" | "random-float" | "random-
         place,
         operand.type.kind === "typed" && operand.type.type.cardinality !== "record"
           ? typed({ base: operand.type.type.base, cardinality: "single" })
-          : dynamic,
+          : dynamicOf("operand"),
       ),
   },
   "random-float": {

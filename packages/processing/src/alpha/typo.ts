@@ -48,7 +48,7 @@ export const editDistance = (a: string, b: string, bound: number): number => {
     previous = current;
   }
 
-  return previous[bs.length] ?? 0;
+  return Math.min(previous[bs.length] ?? 0, bound + 1);
 };
 
 /**

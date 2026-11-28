@@ -256,7 +256,7 @@ describe("the containers family's stated values", () => {
               "field-value",
               [read("info", { cardinality: "record" })],
               { field: "count" },
-              { kind: "dynamic" },
+              { cause: "field", kind: "dynamic" },
             ),
           ],
           {},
@@ -335,7 +335,7 @@ describe("the containers family's stated values", () => {
 
   it("field-value gives the field's value, NULL for a missing field or a non-record (reading `null-results`, item 10)", () => {
     const info = read("info", { cardinality: "record" });
-    const dynamic: StaticType = { kind: "dynamic" };
+    const dynamic: StaticType = { cause: "field", kind: "dynamic" };
 
     assert.deepStrictEqual(
       run.evaluate(nodeOf("field-value", [info], { field: "count" }, dynamic)),
