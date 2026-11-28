@@ -1,3 +1,4 @@
+import { regex } from "arkregex";
 import type { Fragments } from "#tools/gen/grade/fragments.ts";
 import {
   byCodeUnits,
@@ -643,7 +644,7 @@ const valuesText = (retained: boolean, fragment: Fragments): string =>
     const rules = [
       ...valueRules(head),
       ...(head === "integers" ? [fragment("base/num-attempts")] : []),
-      ...(head === "texts" ? [STATUS.replace(/^\n+/u, "")] : []),
+      ...(head === "texts" ? [STATUS.replace(regex("^\n+", "u"), "")] : []),
       ...(retained ? retainedRules(head) : []),
     ];
     const what = retained
@@ -658,18 +659,6 @@ const valuesText = (retained: boolean, fragment: Fragments): string =>
   }).join("\n");
 
 /**
- * What a definition ends at: the next statement of the closure, a line at most one tab deep (the
- * pieces indent the closure's own statements by none or one) that starts one, or the closure's
- * closing brace.
- */
-const NEXT_STATEMENT = /\n(?<tabs>\t*)(?=(?<next>\/\*\*|const |export |return |type |\}))/gu;
-
-/**
- * The blank line before a reader's next statement, where its bound reader stands.
- */
-const BLANK_BEFORE_STATEMENT = /\n\n(?=\t*(?:\/\*\*|const |export |return |type ))/gu;
-
-/**
  * A reader or writer that now reads its key only through bound readers names its parameter
  * unread.
  *
@@ -677,11 +666,20 @@ const BLANK_BEFORE_STATEMENT = /\n\n(?=\t*(?:\/\*\*|const |export |return |type 
  * @returns The text with each unread parameter named so.
  */
 const unreadSessions = (region: string): string => {
+  /**
+   * What a definition ends at: the next statement of the closure, a line at most one tab deep (the
+   * pieces indent the closure's own statements by none or one) that starts one, or the closure's
+   * closing brace.
+   */
+  const nextStatement = regex(
+    "\n(?<tabs>\t*)(?=(?<next>/\\*\\*|const |export |return |type |\\}))",
+    "gu",
+  );
   const definitionEnd = (start: number): number => {
     const lineStart = lastIndexBefore(region, "\n", start) + 1;
-    const indent = /^\t*/u.exec(region.slice(lineStart, start))?.[0].length ?? 0;
+    const indent = regex("^\t*", "u").exec(region.slice(lineStart, start))?.[0].length ?? 0;
     const after = region.slice(start + 1);
-    const next = matchesOf(after, NEXT_STATEMENT).find((match) => {
+    const next = matchesOf(after, nextStatement).find((match) => {
       const tabs = groupOf(match, "tabs").length;
 
       return tabs <= Math.max(indent, 1) && (groupOf(match, "next") !== "}" || tabs === 0);
@@ -691,11 +689,14 @@ const unreadSessions = (region: string): string => {
   };
   const pieces: string[] = [];
   let last = 0;
-  for (const match of matchesOf(region, /const (?<reader>\w+) = \(session: GradedSession/gu)) {
+  for (const match of matchesOf(
+    region,
+    regex("const (?<reader>\\w+) = \\(session: GradedSession", "gu"),
+  )) {
     const reader = groupOf(match, "reader");
     if (reader !== "runOf") {
       const body = region.slice(endOf(match), definitionEnd(match.index));
-      if (!/(?<!["\w])session(?!["\w])/u.test(body)) {
+      if (!regex('(?<!["\\w])session(?!["\\w])', "u").test(body)) {
         pieces.push(`${region.slice(last, match.index)}const ${reader} = (_session: GradedSession`);
         last = endOf(match);
       }
@@ -714,22 +715,24 @@ const unreadSessions = (region: string): string => {
  * @returns The text hoisted.
  */
 const hoistRegion = (text: string): string => {
-  const name = groupOf(matchOf(text, /^export const (?<name>\w+)/u), "name");
+  const name = groupOf(matchOf(text, regex("^export const (?<name>\\w+)", "u")), "name");
   const session = "gradedSitting";
   const used = [
     ...new Set(
-      matchesOf(text, /(?<reader>\w+)Of\(session\)\.bind\(bySession\(session\)\)/gu).map((match) =>
-        groupOf(match, "reader"),
-      ),
+      matchesOf(
+        text,
+        regex("(?<reader>\\w+)Of\\(session\\)\\.bind\\(bySession\\(session\\)\\)", "gu"),
+      ).map((match) => groupOf(match, "reader")),
     ),
   ].toSorted(byCodeUnits);
   if (used.length === 0) {
     return text;
   }
 
-  const defs = matchesOf(text, /const (?<reader>\w+)Of = \(_?session: GradedSession\) =>/gu).map(
-    (match) => [groupOf(match, "reader"), match.index] as const,
-  );
+  const defs = matchesOf(
+    text,
+    regex("const (?<reader>\\w+)Of = \\(_?session: GradedSession\\) =>", "gu"),
+  ).map((match) => [groupOf(match, "reader"), match.index] as const);
   const gradableLine = "\tconst gradableOf = (_session: GradedSession) => args.gradable\n";
   const at =
     name === "gradeAttemptOf"
@@ -740,7 +743,10 @@ const hoistRegion = (text: string): string => {
     ends.set("gradable", at);
   } else {
     for (const [reader, start] of defs.filter(([defined]) => used.includes(defined))) {
-      const blank = new RegExp(BLANK_BEFORE_STATEMENT.source, "gu");
+      /**
+       * The blank line before a reader's next statement, where its bound reader stands.
+       */
+      const blank = regex("\n\n(?=\t*(?:/\\*\\*|const |export |return |type ))", "gu");
       blank.lastIndex = start;
       const match = blank.exec(text);
       ends.set(reader, match !== null && match.index < at ? match.index + 1 : at);
@@ -793,9 +799,10 @@ const hoistRegion = (text: string): string => {
  * @returns The text with its readers hoisted.
  */
 export const hoist = (text: string): string => {
-  const starts = matchesOf(text, /^export const \w+ = \(delivery: DeliveryLevel\) => \{$/gmu).map(
-    (match) => match.index,
-  );
+  const starts = matchesOf(
+    text,
+    regex.as("^export const \\w+ = \\(delivery: DeliveryLevel\\) => \\{$", "gmu"),
+  ).map((match) => match.index);
   const [first] = starts;
   must(first !== undefined, "an exported builder");
 

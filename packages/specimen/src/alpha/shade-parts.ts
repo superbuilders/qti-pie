@@ -30,6 +30,7 @@
  * @see https://www.imsglobal.org/spec/qti/v3p0/impl
  * @see https://html.spec.whatwg.org/multipage/dom.html#dom-dataset
  */
+import { regex } from "arkregex";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
@@ -123,7 +124,7 @@ export interface ShadeItem {
 const datasetName = (name: string): string =>
   name
     .slice("data-".length)
-    .replaceAll(/-(?<letter>[a-z])/gu, (_match, letter: string) => letter.toUpperCase());
+    .replaceAll(regex("-(?<letter>[a-z])", "gu"), (_match, letter: string) => letter.toUpperCase());
 
 /**
  * The DOM's `DOMParser`, as linkedom's window gives it, typed as the DOM's own.
@@ -147,7 +148,7 @@ const { DOMParser: XmlParser } = parseHTML("<!doctype html><html></html>");
 const deliveredMarkup = Effect.fn("deliveredMarkup")(function* deliveredMarkup(markup: string) {
   const sources = [
     ...new Set(
-      [...markup.matchAll(/src="(?<source>\.\.\/media\/[0-9a-f]{64}\.svg)"/gu)].map(
+      [...markup.matchAll(regex('src="(?<source>\\.\\./media/[0-9a-f]{64}\\.svg)"', "gu"))].map(
         (each) => each.groups?.["source"] ?? "",
       ),
     ),

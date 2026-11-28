@@ -1,3 +1,4 @@
+import { regex } from "arkregex";
 import { assert, beforeAll, describe, it } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
@@ -69,7 +70,7 @@ const resourceTypeDomain: ValueDomain = Option.getOrThrowWith(
  * @returns Whether its pattern matches.
  */
 const admits = (type: string): boolean =>
-  new RegExp(resourceTypeDomain.pattern, patternFlags).test(type);
+  regex.as(resourceTypeDomain.pattern, patternFlags).test(type);
 
 /**
  * Collect the enumeration values of a type's `type` attribute in a schema node's subtree, following

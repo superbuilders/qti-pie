@@ -9,6 +9,7 @@
  * attribute's class cannot live there, since that module is the grammar's compiler, which the
  * installed grammar imports.
  */
+import { regex } from "arkregex";
 import { isNcName } from "@bjornpagen/grizzle-text/regex/xml";
 import { Option } from "effect";
 import { normalizedIn, patternFlags } from "#pantry/grammar/domains.ts";
@@ -47,7 +48,7 @@ const leadingAt: ReadonlyMap<
 > = new Map(
   grammar.attributes.leadingMembers.rows.map(
     ({ domain, pattern, whiteSpace }) =>
-      [domain, { holds: new RegExp(pattern, patternFlags), whiteSpace }] as const,
+      [domain, { holds: regex.as(pattern, patternFlags), whiteSpace }] as const,
   ),
 );
 

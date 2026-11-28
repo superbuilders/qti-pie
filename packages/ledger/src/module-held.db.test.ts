@@ -33,6 +33,7 @@
  * package is closed and never published twice. The media policy is the player's, pantry's closed
  * `mediaPolicy`, which lists `js` and no `json`, so a configuration in a `.json` file is withheld.
  */
+import { regex } from "arkregex";
 import { createHash, randomBytes } from "node:crypto";
 import { Sha256 } from "@bjornpagen/grizzle";
 import type { BrokenLaws } from "@bjornpagen/grizzle";
@@ -193,7 +194,9 @@ const configurationOf = (...modules: readonly ReturnType<typeof moduleOf>[]) =>
   [
     "modules/module_resolution.js",
     JSON.stringify({
-      paths: Object.fromEntries(modules.map(({ file, id }) => [id, file.replace(/\.js$/u, "")])),
+      paths: Object.fromEntries(
+        modules.map(({ file, id }) => [id, file.replace(regex("\\.js$", "u"), "")]),
+      ),
       waitSeconds: 7,
     }),
   ] as const;

@@ -7,6 +7,7 @@
  * row as an argument or result) are the functions in `spelling` below. The generators of
  * `#tools/gen/grading.ts` and `#tools/gen/admission-codes.ts` format these texts.
  */
+import { regex } from "arkregex";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { customOperators } from "#ledger/registry/operators.ts";
@@ -133,7 +134,7 @@ const pascal = (snake: string): string =>
  * @returns Its camelCase spelling.
  */
 const camel = (snake: string): string =>
-  snake.replaceAll(/_(?<letter>[a-z0-9])/gu, (_all: string, letter: string) =>
+  snake.replaceAll(regex("_(?<letter>[a-z0-9])", "gu"), (_all: string, letter: string) =>
     letter.toUpperCase(),
   );
 
@@ -251,7 +252,7 @@ const tokens = new Map([
  * @returns Its quoted words, in order.
  */
 const quoted = (text: string): string[] =>
-  [...text.matchAll(/'(?<word>[\w-]+)'/gu)].map((m) => m.groups?.["word"] ?? "");
+  [...text.matchAll(regex("'(?<word>[\\w-]+)'", "gu"))].map((m) => m.groups?.["word"] ?? "");
 
 /**
  * Admission's rosters, as admission.sql's admission_one states them: the closed roster
@@ -294,10 +295,10 @@ const admissionRosters = (admissionSql: string): AdmissionRosters => {
     oneBody.indexOf("  reasons(istart, rank, sub, code,"),
     oneBody.indexOf("  codes as ("),
   );
-  const tierLists = [...codesCte.matchAll(/array\[(?<list>[^\]]*)\]::text\[\]/gu)];
+  const tierLists = [...codesCte.matchAll(regex("array\\[(?<list>[^\\]]*)\\]::text\\[\\]", "gu"))];
   const admissionCodes = tierLists.flatMap((m) => quoted(m.groups?.["list"] ?? ""));
   const reasonCodes = new Set(
-    [...reasonsCte.matchAll(/'(?<code>[A-Za-z]*[A-Z][A-Za-z]*)'/gu)].map(
+    [...reasonsCte.matchAll(regex("'(?<code>[A-Za-z]*[A-Z][A-Za-z]*)'", "gu"))].map(
       (m) => m.groups?.["code"] ?? "",
     ),
   );
@@ -313,7 +314,10 @@ const admissionRosters = (admissionSql: string): AdmissionRosters => {
   const formNames = new Map(
     [
       ...oneBody.matchAll(
-        /::admission_(?<form>count|number|word)\s+from judged j where j\.name in \((?<names>[^)]*)\)/gu,
+        regex.as(
+          "::admission_(?<form>count|number|word)\\s+from judged j where j\\.name in \\((?<names>[^)]*)\\)",
+          "gu",
+        ),
       ),
     ].map((m) => [m.groups?.["form"] ?? "", quoted(m.groups?.["names"] ?? "")] as const),
   );
@@ -339,7 +343,9 @@ const admissionRosters = (admissionSql: string): AdmissionRosters => {
     admissionWords,
     admittedAttributes: [
       ...new Set(
-        [...oneBody.matchAll(/a\.name = '(?<name>[\w-]+)'/gu)].map((m) => m.groups?.["name"] ?? ""),
+        [...oneBody.matchAll(regex("a\\.name = '(?<name>[\\w-]+)'", "gu"))].map(
+          (m) => m.groups?.["name"] ?? "",
+        ),
       ),
     ],
   };
@@ -421,7 +427,7 @@ const codePointOrder = (a: string, b: string): number => {
 const gradedAttributesOf = (documentSql: string): readonly string[] => {
   const names = [
     ...new Set(
-      [...documentSql.matchAll(/\by\.name = '(?<name>[\w-]+)'/gu)].map(
+      [...documentSql.matchAll(regex("\\by\\.name = '(?<name>[\\w-]+)'", "gu"))].map(
         (m) => m.groups?.["name"] ?? "",
       ),
     ),
@@ -468,9 +474,9 @@ const processingKindsOf = (evalSql: string): readonly string[] => {
 
     const body = evalSql.slice(at, evalSql.indexOf("end $$;", at));
 
-    return [...body.matchAll(/\bwhen\s+(?<kinds>(?:'[^']*'\s*,\s*)*'[^']*')\s+then\b/gu)].flatMap(
-      (m) => quoted(m.groups?.["kinds"] ?? "").filter((kind) => kind.startsWith("qti-")),
-    );
+    return [
+      ...body.matchAll(regex("\\bwhen\\s+(?<kinds>(?:'[^']*'\\s*,\\s*)*'[^']*')\\s+then\\b", "gu")),
+    ].flatMap((m) => quoted(m.groups?.["kinds"] ?? "").filter((kind) => kind.startsWith("qti-")));
   });
   if (dispatched.length === 0) {
     throw new Error(
@@ -574,14 +580,14 @@ const fieldTexts = (list: string): string[] => {
  * @returns The field.
  */
 const fieldOfText = (text: string): Field => {
-  const m = /^(?<name>"?\w+"?)\s+(?<sql>.*)$/su.exec(text);
+  const m = regex('^(?<name>"?\\w+"?)\\s+(?<sql>.*)$', "su").exec(text);
   if (m === null) {
     throw new Error(`no field in ${text}`);
   }
 
   return {
-    name: (m.groups?.["name"] ?? "").replaceAll('"', ""),
-    sql: (m.groups?.["sql"] ?? "").replaceAll(/\s+/gu, " "),
+    name: m.groups.name.replaceAll('"', ""),
+    sql: m.groups.sql.replaceAll(regex("\\s+", "gu"), " "),
   };
 };
 
@@ -593,7 +599,11 @@ const fieldOfText = (text: string): Field => {
  * @returns The row types.
  */
 const rowTypes = (typesSql: string): RowType[] =>
-  [...typesSql.matchAll(/create type p3\.(?<name>\w+) as \((?<fields>[\s\S]*?)\);/gu)].map((m) => {
+  [
+    ...typesSql.matchAll(
+      regex("create type p3\\.(?<name>\\w+) as \\((?<fields>[\\s\\S]*?)\\);", "gu"),
+    ),
+  ].map((m) => {
     const type = {
       fields: fieldTexts(m.groups?.["fields"] ?? "").map(fieldOfText),
       name: m.groups?.["name"] ?? "",
@@ -626,7 +636,7 @@ const spelling = {
  * @returns Its field's spelling.
  */
 const scalar = (t: string): string => {
-  if (/^numeric\(\d+, 0\)$/u.test(t)) {
+  if (regex("^numeric\\(\\d+, 0\\)$", "u").test(t)) {
     return "QtiInteger";
   }
 
@@ -659,15 +669,15 @@ const scalar = (t: string): string => {
  * @returns Its spelling.
  */
 const fieldOf = (heading: string, field: string, sql: string): string => {
-  const t = sql.replace(/ collate pg_catalog\.pg_c_utf8/u, "").trim();
-  const arr = /^p3\.(?<heading>\w+)\[\]$/u.exec(t);
+  const t = sql.replace(regex(" collate pg_catalog\\.pg_c_utf8", "u"), "").trim();
+  const arr = regex("^p3\\.(?<heading>\\w+)\\[\\]$", "u").exec(t);
   if (arr !== null) {
-    return spelling.rowsField(pascal(arr.groups?.["heading"] ?? ""));
+    return spelling.rowsField(pascal(arr.groups.heading));
   }
 
-  const nested = /^p3\.(?<heading>\w+)$/u.exec(t);
+  const nested = regex("^p3\\.(?<heading>\\w+)$", "u").exec(t);
   if (nested !== null) {
-    return spelling.oneField(pascal(nested.groups?.["heading"] ?? ""));
+    return spelling.oneField(pascal(nested.groups.heading));
   }
 
   const keyed = sittingKey.get(`${field}.${t}`);
@@ -761,25 +771,25 @@ const sigType = (sql: string, at: string): string => {
     return token;
   }
 
-  if (!at.includes(".") && /^p3\.\w+\[\]$/u.test(t)) {
+  if (!at.includes(".") && regex("^p3\\.\\w+\\[\\]$", "u").test(t)) {
     throw new Error(
       `p3.${at} returns an array of rows, which grizzle installs as a set (SETOF): return one row whose field holds them`,
     );
   }
 
-  const set = /^setof p3\.(?<heading>\w+)$/u.exec(t);
+  const set = regex("^setof p3\\.(?<heading>\\w+)$", "u").exec(t);
   if (set !== null) {
-    return spelling.many(pascal(set.groups?.["heading"] ?? ""));
+    return spelling.many(pascal(set.groups.heading));
   }
 
-  const arr = /^p3\.(?<heading>\w+)\[\]$/u.exec(t);
+  const arr = regex("^p3\\.(?<heading>\\w+)\\[\\]$", "u").exec(t);
   if (arr !== null) {
-    return spelling.many(pascal(arr.groups?.["heading"] ?? ""));
+    return spelling.many(pascal(arr.groups.heading));
   }
 
-  const one = /^p3\.(?<heading>\w+)$/u.exec(t);
+  const one = regex("^p3\\.(?<heading>\\w+)$", "u").exec(t);
   if (one !== null) {
-    return spelling.one(pascal(one.groups?.["heading"] ?? ""));
+    return spelling.one(pascal(one.groups.heading));
   }
 
   return scalar(t);
@@ -792,12 +802,12 @@ const sigType = (sql: string, at: string): string => {
  * @returns The argument.
  */
 const argumentOf = (text: string): Argument => {
-  const m = /^(?<name>\w+)\s+(?<type>.*)$/u.exec(text.trim());
+  const m = regex("^(?<name>\\w+)\\s+(?<type>.*)$", "u").exec(text.trim());
   if (m === null) {
     throw new Error(`no argument in ${text}`);
   }
 
-  return { name: m.groups?.["name"] ?? "", type: m.groups?.["type"] ?? "" };
+  return { name: m.groups.name, type: m.groups.type };
 };
 
 /**
@@ -810,7 +820,10 @@ const argumentOf = (text: string): Argument => {
 const declaredFunctions = (fnSql: string): Declared[] =>
   [
     ...fnSql.matchAll(
-      /create function p3\.(?<name>\w+)\((?<args>[^)]*)\)\s*returns\s+(?<returns>[\w.[\] ]+?)\s+language (?<language>sql|plpgsql) immutable(?<strict> strict)? as\s*(?<quote>\$\w*\$)(?<body>[\s\S]*?)\k<quote>;/gu,
+      regex.as(
+        "create function p3\\.(?<name>\\w+)\\((?<args>[^)]*)\\)\\s*returns\\s+(?<returns>[\\w.[\\] ]+?)\\s+language (?<language>sql|plpgsql) immutable(?<strict> strict)? as\\s*(?<quote>\\$\\w*\\$)(?<body>[\\s\\S]*?)\\k<quote>;",
+        "gu",
+      ),
     ),
   ].map((m) => {
     const args = m.groups?.["args"] ?? "";
@@ -840,17 +853,20 @@ const declaredFunctions = (fnSql: string): Declared[] =>
  */
 const typed = (body: string, typeNames: ReadonlySet<string>): string => {
   const cast = body.replaceAll(
-    /::(?<heading>\w+)(?<arr>\[\])?/gu,
+    regex("::(?<heading>\\w+)(?<arr>\\[\\])?", "gu"),
     (all: string, n: string, arr: string | undefined) =>
       typeNames.has(n) ? `::${spelling.typeName(pascal(n))}${arr ?? ""}` : all,
   );
 
   return cast.replace(
-    /(?<declare>\bdeclare\b)(?<decls>[\s\S]*?)(?<begin>\bbegin\b)/u,
+    regex("(?<declare>\\bdeclare\\b)(?<decls>[\\s\\S]*?)(?<begin>\\bbegin\\b)", "u"),
     (_all: string, d: string, decls: string, b: string) =>
       d +
       decls.replaceAll(
-        /(?<pre>^|;|\n)(?<lead>\s*\w+\s+)(?<heading>\w+)(?<arr>\[\])?(?=\s*(?:;|:=))/gu,
+        regex(
+          "(?<pre>^|;|\n)(?<lead>\\s*\\w+\\s+)(?<heading>\\w+)(?<arr>\\[\\])?(?=\\s*(?:;|:=))",
+          "gu",
+        ),
         (x: string, pre: string, lead: string, n: string, arr: string | undefined) =>
           typeNames.has(n) ? `${pre}${lead}${spelling.typeName(pascal(n))}${arr ?? ""}` : x,
       ) +
@@ -869,15 +885,10 @@ const typed = (body: string, typeNames: ReadonlySet<string>): string => {
 const schemaNamed = (body: string): string[] =>
   [
     ...body
-      .replaceAll(/--[^\n]*/gu, "")
-      .replaceAll(/'(?:[^']|'')*'/gu, "''")
-      .matchAll(/\bp3\.(?<name>\w+)/gu),
+      .replaceAll(regex("--[^\n]*", "gu"), "")
+      .replaceAll(regex("'(?:[^']|'')*'", "gu"), "''")
+      .matchAll(regex("\\bp3\\.(?<name>\\w+)", "gu")),
   ].map((x) => x.groups?.["name"] ?? "");
-
-/**
- * A placeholder of a row type in a typed body.
- */
-const placeholder = /\$\{(?<heading>\w+)\}/gu;
 
 /**
  * A body as the text of an fn.body template, which grizzle reads cooked: every backslash, backtick
@@ -887,8 +898,13 @@ const placeholder = /\$\{(?<heading>\w+)\}/gu;
  * @param body A typed body.
  * @returns The template's text.
  */
-const raw = (body: string): string =>
-  body
+const raw = (body: string): string => {
+  /**
+   * A placeholder of a row type in a typed body.
+   */
+  const placeholder = regex("\\$\\{(?<heading>\\w+)\\}", "gu");
+
+  return body
     .split(placeholder)
     .map((part, i) =>
       i % 2 === 1
@@ -896,6 +912,7 @@ const raw = (body: string): string =>
         : part.replaceAll("\\", "\\\\").replaceAll("`", "\\`").replaceAll("${", "\\${"),
     )
     .join("");
+};
 
 /**
  * The machine's module, read from its SQL when it is asked for, never at load: a generator that
@@ -1078,7 +1095,7 @@ const AdmissionNumberName = str.regex("^(${admissionNumbers.join("|")})$")`,
         [
           f.name,
           [...fnNames].filter(
-            (n) => n !== f.name && new RegExp(`(?<![\\w.])${n}\\s*\\(`, "u").test(f.body),
+            (n) => n !== f.name && regex.as(`(?<![\\w.])${n}\\s*\\(`, "u").test(f.body),
           ),
         ] as const,
     ),
