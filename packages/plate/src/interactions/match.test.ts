@@ -9,9 +9,15 @@
  * @module
  */
 import { assert, describe, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { exhaust } from "@bjornpagen/testing/explore";
+import { requiredInSpace } from "@bjornpagen/testing/features";
+import { element } from "@bjornpagen/testing/gen";
+import type { Gen } from "@bjornpagen/testing/gen";
+import { searched } from "@bjornpagen/testing/vitest";
+import { Duration, Effect, Formatter } from "effect";
 import { readSource } from "#plate/document/read.ts";
 import { admittedItem } from "#plate/test/admitted.ts";
+import { boxHolds } from "#plate/test/box.ts";
 
 /**
  * Write an item whose one interaction is bound to `RESPONSE`, declared with a base type and a
@@ -50,27 +56,83 @@ const gapMatch = [
   "</qti-gap-match-interaction>",
 ].join("");
 
+/**
+ * The interactions the binding is held over, by the kind plate builds each as.
+ */
+const interactions = { "gap-match": gapMatch, match } as const;
+
+/**
+ * The kinds of {@link interactions}, every one of which the box reaches.
+ */
+const kinds = ["match", "gap-match"] as const;
+
+/**
+ * A case of the binding box: an interaction, by its kind, and the cardinality of the `directedPair`
+ * declaration it is bound to.
+ */
+interface BindingCase {
+  readonly cardinality: "multiple" | "single";
+  readonly kind: (typeof kinds)[number];
+}
+
+/**
+ * Draw a case of the binding box: each interaction, under each cardinality its class names.
+ */
+const bindingCase: Gen<BindingCase> = (source) => ({
+  cardinality: source.draw(element(["single", "multiple"] as const)),
+  kind: source.draw(element(kinds)),
+});
+
+/**
+ * How many cases {@link bindingCase} draws: two interactions, each under two cardinalities.
+ */
+const BINDING_CASES = 2 * 2;
+
+/**
+ * A case of the binding box may run this long before it is stopped and reported.
+ */
+const caseHang = Duration.seconds(30);
+
 describe("the binding of Match and Gap Match", () => {
-  it.effect("builds a binding of directedPair, single or multiple", () =>
-    Effect.gen(function* everyBinding() {
-      const wrong: string[] = [];
+  it.effect(
+    `builds each bound to directedPair, single or multiple: ${String(BINDING_CASES)} items`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(bindingCase, BINDING_CASES),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "a Match of one source and one target and a Gap Match of one gap text and one gap, each bound to directedPair of single or of multiple cardinality",
+              caseHang,
+              coverage: requiredInSpace<BindingCase["kind"]>(kinds),
+              generator: bindingCase,
+              literal: Formatter.format,
+              oracle: {
+                kind: "specification",
+                name: "the class descriptions: a Match is bound to directedPair of single or multiple cardinality (section 5.89), and a Gap Match the same depending on the number of gaps (section 5.57), either cardinality for one gap (reading `gap-match-cardinality`), so each is built as its interaction",
+              },
+              suite: "plate/interactions/match-binding",
+            },
+            (drawn, c) =>
+              Effect.gen(function* builtAsBound() {
+                c.note(drawn.kind);
 
-      for (const [kind, interaction] of [
-        ["match", match],
-        ["gap-match", gapMatch],
-      ] as const) {
-        for (const cardinality of ["single", "multiple"] as const) {
-          const source = yield* readSource(
-            "items/item.xml",
-            new TextEncoder().encode(itemXml(interaction, "directedPair", cardinality)),
-          );
-          if (admittedItem(source).body[0]?.kind !== kind) {
-            wrong.push(`${kind} directedPair ${cardinality}`);
-          }
-        }
-      }
+                const source = yield* readSource(
+                  "items/item.xml",
+                  new TextEncoder().encode(
+                    itemXml(interactions[drawn.kind], "directedPair", drawn.cardinality),
+                  ),
+                );
 
-      assert.deepStrictEqual(wrong, []);
-    }),
+                assert.strictEqual(
+                  admittedItem(source).body[0]?.kind,
+                  drawn.kind,
+                  Formatter.format(drawn),
+                );
+              }),
+          ),
+        ),
+      ),
   );
 });

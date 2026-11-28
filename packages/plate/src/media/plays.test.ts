@@ -19,20 +19,25 @@
  * - **every sound is counted:** under the limit, a playback begun at rest that sounds is counted;
  * - **a failure ends at rest:** a media that cannot play is at rest, its count as it was.
  *
- * And reading `media-play-under-one-voice`'s cases, as one sequence each. Kills, each failing the
- * rule its words name: a step that counts as a playback begins (only what sounded), one that leaves
- * a playback paused before its sound paused rather than at rest (a pause before the sound), one
- * that makes a resumed playback a new play (a resume), one that refuses nothing at the limit (never
- * past it), one that refuses a resume at the limit (a refusal only where a play begins), one that
- * counts an end, one that takes a looping media's wrap for no play (every sound counted), and one
- * that leaves a failed playback pending (a failure ends at rest).
+ * And the count, at the end of every sequence of up to six reports a media element can make (HTML's
+ * media element: `play` only while paused, `playing` and `pause` only while not) under every limit,
+ * is the count the two readings give it, counted by {@link playsRead} apart from the step, so
+ * reading `media-play-under-one-voice`'s cases (a pause mid-play and a resume, a pause before the
+ * sound, a second play at the limit, a loop's wrap, a playback that never sounds) are among them.
  *
  * @module
  */
 import { assert, describe, it } from "@effect/vitest";
+import { exhaust } from "@bjornpagen/testing/explore";
+import { requiredInSpace } from "@bjornpagen/testing/features";
+import { boolean, element, int } from "@bjornpagen/testing/gen";
+import type { Gen } from "@bjornpagen/testing/gen";
+import { searched } from "@bjornpagen/testing/vitest";
+import { Duration, Effect, Formatter } from "effect";
 import { step } from "#plate/media/plays.ts";
 import type { Plays, Seen, Stepped } from "#plate/media/plays.ts";
 import type { Limit } from "#plate/placement/limit.ts";
+import { boxHolds } from "#plate/test/box.ts";
 
 /**
  * What a media element reports, every one of them.
@@ -42,7 +47,7 @@ const reports: readonly Seen[] = ["play", "playing", "pause", "ended", "failed",
 /**
  * The limits the rules run under: none, and `max-plays` 1, 2 and 3.
  */
-const limits: readonly Limit[] = [
+const limits: readonly [Limit, ...Limit[]] = [
   { kind: "none" },
   { kind: "at-most", n: 1 },
   { kind: "at-most", n: 2 },
@@ -249,6 +254,236 @@ const run = (sequence: readonly Seen[], limit: Limit, pauses: boolean): Ran => {
 const limitName = (limit: Limit): string =>
   limit.kind === "none" ? "no limit" : `max-plays ${String(limit.n)}`;
 
+/**
+ * What a media element can report, by whether it is paused (HTML's `paused`): paused, a playback
+ * begins (`play`), or the media ends, fails or comes back to its start; playing, it sounds, pauses,
+ * ends, fails or comes back to its start.
+ */
+const madeWhile = {
+  paused: ["play", "ended", "failed", "rewound"],
+  playing: ["playing", "pause", "ended", "failed", "rewound"],
+} as const;
+
+/**
+ * Tell whether a media element is paused after a report: a `play` unpauses it, a `pause` or an end
+ * pauses it, and a failure or a return to the start changes neither.
+ *
+ * @param seen The report.
+ * @param paused Whether it was paused before the report.
+ * @returns Whether it is paused after it.
+ */
+const pausedAfter = (seen: Seen, paused: boolean): boolean => {
+  if (seen === "play") {
+    return false;
+  }
+
+  return seen === "pause" || seen === "ended" || paused;
+};
+
+/**
+ * The most reports a sequence of the count box holds: six, as many as the longest of reading
+ * `media-play-under-one-voice`'s cases.
+ */
+const mostReports = 6;
+
+/**
+ * Draw a sequence of reports a media element can make, from rest, paused: each report one
+ * {@link madeWhile} lets it make in the state the reports before it left it in.
+ *
+ * @param length How many reports.
+ * @returns The sequences of that length.
+ */
+const madeSequence =
+  (length: number): Gen<readonly Seen[]> =>
+  (source) => {
+    const sequence: Seen[] = [];
+    let paused = true;
+
+    for (let at = 0; at < length; at += 1) {
+      const seen: Seen = source.draw(element(paused ? madeWhile.paused : madeWhile.playing));
+
+      sequence.push(seen);
+      paused = pausedAfter(seen, paused);
+    }
+
+    return sequence;
+  };
+
+/**
+ * A case of the count box: a sequence of reports, the limit it runs under, and whether the island's
+ * pause of a refused play is heard after it.
+ */
+interface CountCase {
+  readonly limit: Limit;
+  readonly pauses: boolean;
+  readonly sequence: readonly Seen[];
+}
+
+/**
+ * Draw a case of the count box: every limit, the island's pause heard or not, and every sequence of
+ * up to {@link mostReports} reports a media element can make.
+ */
+const countCase: Gen<CountCase> = (source) => ({
+  limit: source.draw(element(limits)),
+  pauses: source.draw(boolean),
+  sequence: source.draw(madeSequence(source.draw(int(0, mostReports)))),
+});
+
+/**
+ * How many sequences {@link madeSequence} draws of each length from 0 to {@link mostReports}: a
+ * paused element makes 3 reports that leave it paused and 1 that unpauses it, and a playing one 2
+ * that pause it and 3 that leave it playing, so the lengths hold 1, 4, 17, 74, 325, 1,432 and
+ * 6,317 sequences.
+ */
+const SEQUENCES = 1 + 4 + 17 + 74 + 325 + 1432 + 6317;
+
+/**
+ * How many cases {@link countCase} draws: each sequence under each of the four limits, the island's
+ * pause heard or not.
+ */
+const COUNT_CASES = SEQUENCES * 4 * 2;
+
+/**
+ * Where the readings leave a media: at rest, a playback begun at rest that has not sounded, one
+ * sounding, or one paused within a play that sounded.
+ */
+type Heard = "loading" | "paused" | "rest" | "sounding";
+
+/**
+ * What a sequence passes through that reading `media-play-under-one-voice`'s cases name: a paused
+ * play resumed, a playback paused before it sounded, a play refused at the limit, and a return to
+ * the start while sounding counted as a play.
+ */
+type Passed = "a pause before the sound" | "a refusal" | "a resume" | "a wrap";
+
+/**
+ * The passages {@link Passed} names, every one of which the count box reaches.
+ */
+const passages = ["a resume", "a pause before the sound", "a refusal", "a wrap"] as const;
+
+/**
+ * Tell whether a report begins a play, as the readings say: a playback begun at rest, or the
+ * position coming back to the start while the media sounds.
+ *
+ * @param seen The report.
+ * @param heard Where the media stood before it.
+ * @returns Whether a play begins there.
+ */
+const beginsAPlay = (seen: Seen, heard: Heard): boolean =>
+  (seen === "play" && heard === "rest") || (seen === "rewound" && heard === "sounding");
+
+/**
+ * Tell whether a report the limit lets through sounds a play, as the readings say: the first sound
+ * of a playback begun at rest, or a return to the start while the media sounds, which sounds at
+ * once.
+ *
+ * @param seen The report.
+ * @param heard Where the media stood before it.
+ * @returns Whether a play sounds there.
+ */
+const soundsAPlay = (seen: Seen, heard: Heard): boolean =>
+  (seen === "playing" && heard === "loading") || (seen === "rewound" && heard === "sounding");
+
+/**
+ * Give where a report the limit lets through leaves the media, as the readings say: an end, a
+ * failure, a pause before the sound or a return to the start while paused leaves it at rest; a
+ * playback begun at rest is loading; its first sound, or a paused play resumed, sounds; a pause
+ * while it sounds pauses it within its play; and anything else leaves it where it stood.
+ *
+ * @param seen The report.
+ * @param heard Where the media stood before it.
+ * @returns Where it stands after it.
+ */
+const heardAfter = (seen: Seen, heard: Heard): Heard => {
+  if (
+    seen === "ended" ||
+    seen === "failed" ||
+    (seen === "pause" && heard === "loading") ||
+    (seen === "rewound" && heard === "paused")
+  ) {
+    return "rest";
+  }
+
+  if (seen === "play" && heard === "rest") {
+    return "loading";
+  }
+
+  if ((seen === "play" && heard === "paused") || (seen === "playing" && heard === "loading")) {
+    return "sounding";
+  }
+
+  return seen === "pause" && heard === "sounding" ? "paused" : heard;
+};
+
+/**
+ * Give what a report the limit lets through passes through that reading
+ * `media-play-under-one-voice`'s cases name.
+ *
+ * @param seen The report.
+ * @param heard Where the media stood before it.
+ * @returns The passages, none or one.
+ */
+const passagesAt = (seen: Seen, heard: Heard): readonly Passed[] => {
+  if (seen === "play" && heard === "paused") {
+    return ["a resume"];
+  }
+
+  if (seen === "pause" && heard === "loading") {
+    return ["a pause before the sound"];
+  }
+
+  return seen === "rewound" && heard === "sounding" ? ["a wrap"] : [];
+};
+
+/**
+ * The plays the readings count of a sequence of reports, and what the sequence passed through.
+ */
+interface Read {
+  readonly count: number;
+  readonly passed: ReadonlySet<Passed>;
+}
+
+/**
+ * Count the plays of a sequence of reports a media element made, as readings
+ * `media-play-counting` and `media-play-under-one-voice` say and never from plate's step: a
+ * playback begun at rest is a play once it first sounds, and one paused before it sounds is none,
+ * the media at rest; a playback paused after it sounded is paused within its play, and its
+ * resumption is that play; the position coming back to the start while the media sounds is a new
+ * play at once, and while it is paused leaves it at rest; a play past `max-plays` is refused as it
+ * begins, the media at rest; and an end or a failure leaves the media at rest.
+ *
+ * @param sequence The reports, in order.
+ * @param limit `max-plays`.
+ * @returns The plays counted, and what the sequence passed through.
+ */
+const playsRead = (sequence: readonly Seen[], limit: Limit): Read => {
+  const passed = new Set<Passed>();
+  let count = 0;
+  let heard: Heard = "rest";
+
+  for (const seen of sequence) {
+    if (beginsAPlay(seen, heard) && limit.kind === "at-most" && count >= limit.n) {
+      passed.add("a refusal");
+      heard = "rest";
+      continue;
+    }
+
+    for (const passage of passagesAt(seen, heard)) {
+      passed.add(passage);
+    }
+
+    count += soundsAPlay(seen, heard) ? 1 : 0;
+    heard = heardAfter(seen, heard);
+  }
+
+  return { count, passed };
+};
+
+/**
+ * A case of the count box may run this long before it is stopped and reported.
+ */
+const caseHang = Duration.seconds(30);
+
 describe("a Media's plays", () => {
   it("keep every rule at every report of every sequence of up to seven reports, under every limit", () => {
     const wrong = limits.flatMap((limit) =>
@@ -277,43 +512,44 @@ describe("a Media's plays", () => {
     );
   });
 
-  it.each([
-    [
-      "a pause mid-play by another press, then a resume, is one play",
-      { kind: "at-most", n: 1 },
-      ["play", "playing", "pause", "play", "playing", "ended"],
-      1,
-    ],
-    [
-      "a pause before it sounded, then a play, is one play under max-plays 1",
-      { kind: "at-most", n: 1 },
-      ["play", "pause", "play", "playing", "ended"],
-      1,
-    ],
-    [
-      "a second play under max-plays 1 is refused",
-      { kind: "at-most", n: 1 },
-      ["play", "playing", "ended", "play", "playing"],
-      1,
-    ],
-    [
-      "a looping media's wrap is a play of its own",
-      { kind: "none" },
-      ["play", "playing", "rewound", "rewound"],
-      3,
-    ],
-    [
-      "a playback that never sounds is no play",
-      { kind: "none" },
-      ["play", "pause", "play", "ended"],
-      0,
-    ],
-  ] as const)(
-    "count reading `media-play-under-one-voice`'s case: %s",
-    (_name, limit, sequence, count) => {
-      const { faults, plays } = run(sequence, limit, true);
+  it.effect(
+    `count as readings \`media-play-counting\` and \`media-play-under-one-voice\` count, at the end of every sequence of up to six reports a media element can make, under every limit: ${String(COUNT_CASES)} runs`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(countCase, COUNT_CASES),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "every sequence of up to six reports a media element can make from rest (play only while paused; playing and pause only while playing; an end, a failure and a return to the start at any time), under no limit and max-plays 1, 2 and 3, the island's pause of a refused play heard or not",
+              caseHang,
+              coverage: requiredInSpace<Passed>(passages),
+              generator: countCase,
+              literal: Formatter.format,
+              oracle: {
+                kind: "specification",
+                name: "readings `media-play-counting` and `media-play-under-one-voice`: a play is a playback begun at rest, counted when it first sounds, or a return to the start while it sounds; a pause before the sound is no play and a resume is the same play; a play past max-plays is refused as it begins; an end or a failure leaves the media at rest, as playsRead transcribes them",
+              },
+              suite: "plate/media/plays-count",
+            },
+            (drawn, c) =>
+              Effect.sync(() => {
+                const read = playsRead(drawn.sequence, drawn.limit);
 
-      assert.deepStrictEqual({ count: plays.count, faults }, { count, faults: [] });
-    },
+                for (const passage of read.passed) {
+                  c.note(passage);
+                }
+
+                const { faults, plays } = run(drawn.sequence, drawn.limit, drawn.pauses);
+
+                assert.deepStrictEqual(
+                  { count: plays.count, faults },
+                  { count: read.count, faults: [] },
+                  Formatter.format(drawn),
+                );
+              }),
+          ),
+        ),
+      ),
   );
 });
