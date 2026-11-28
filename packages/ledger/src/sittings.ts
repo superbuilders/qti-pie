@@ -352,6 +352,24 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
     TestVisit,
   } as const;
 
+  /**
+   * Placed from the first: each prior of a place after a sitting's first is a member's place, so
+   * with the check that a place follows its prior by one, a sitting's places are 1 to its count of
+   * members.
+   */
+  const placedPriors = named(
+    "Placed from the first",
+    contained(
+      on(
+        select(MemberPlace, (p) => p.gt(p.place, 1n)),
+        "child",
+        "stage",
+        "prior",
+      ),
+      on(MemberPlace, "child", "stage", "place"),
+    ),
+  );
+
   const laws = [
     named(
       "Moment of its test session",
@@ -419,20 +437,7 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
         p.and(p.ge(p.place, 1n), p.eq(Num.sub(Type.base(p.place), Type.base(p.prior)), 1n)),
       ),
     ),
-    // Each prior of a place after a sitting's first is a member's place, so with the check above a
-    // sitting's places are 1 to its count of members.
-    named(
-      "Placed from the first",
-      contained(
-        on(
-          select(MemberPlace, (p) => p.gt(p.place, 1n)),
-          "child",
-          "stage",
-          "prior",
-        ),
-        on(MemberPlace, "child", "stage", "place"),
-      ),
-    ),
+    placedPriors,
     named(
       "Final after the end",
       contained(on(SittingFinal, "child", "stage"), on(TestEnd, "child", "stage")),

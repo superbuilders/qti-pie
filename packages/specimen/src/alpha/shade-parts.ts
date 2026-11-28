@@ -210,8 +210,10 @@ export const shadeItem = Effect.fn("shadeItem")(function* shadeItem(name: string
       secondaryConfiguration:
         modules?.getAttribute("secondary-configuration") ?? "modules/fallback_module_resolution.js",
     },
-    // The stem: the paragraph of the body before the interaction (the shade form writes no
-    // qti-prompt).
+    /**
+     * The stem: the paragraph of the body before the interaction (the shade form writes no
+     * qti-prompt).
+     */
     prompt: pci.previousElementSibling?.textContent.trim() ?? "",
     properties: Object.fromEntries(
       [...pci.attributes]

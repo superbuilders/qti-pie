@@ -67,9 +67,11 @@ const installed = (bin: string): string => `${bin}/xmllint`;
 
 describe("the one way to xmllint", () => {
   it("is XMLLINT or PATH: no source of pantry or crust names an install path", () => {
-    // Search: every TypeScript source of pantry and crust, exhausted, for the oracle's rule that no
-    // machine's install path is the default (`#pantry/xml/oracle.ts` `xmllintPath`). A suite gated
-    // on a path skips silently wherever xmllint is installed elsewhere.
+    /**
+     * Search: every TypeScript source of pantry and crust, exhausted, for the oracle's rule that no
+     * machine's install path is the default (`#pantry/xml/oracle.ts` `xmllintPath`). A suite gated
+     * on a path skips silently wherever xmllint is installed elsewhere.
+     */
     const packages = [
       ["pantry", `${import.meta.dirname}/../..`],
       ["crust", `${import.meta.dirname}/../../../crust`],
@@ -90,8 +92,10 @@ describe("the one way to xmllint", () => {
       [],
     );
 
-    // Planted: the gate the translation suite of `#pantry/grammar/domains.test.ts` had, built here
-    // so this file names no path of its own, is found; the oracle's comment is not.
+    /**
+     * Planted: the gate the translation suite of `#pantry/grammar/domains.test.ts` had, built here
+     * so this file names no path of its own, is found; the oracle's comment is not.
+     */
     const gate = `      (yield* fs.exists("${installed("/usr/bin")}")) || (yield* fs.exists("${installed("/opt/homebrew/bin")}"))`;
     const note = ` * 1,023 corpus and fixture files, libxml2 2.9.13 (macOS's \`${installed("/usr/bin")}\`)`;
 

@@ -36,8 +36,6 @@ describe("validate/admitted.ts", () => {
       ],
     );
 
-    // The plant: tables in which the type qti-custom-operator is declared with, CustomOperatorDType,
-    // declares onclick keep it, where the tables as they are remove it.
     const operator = tables.types["CustomOperatorDType"];
     assert.isDefined(operator, "the tables hold CustomOperatorDType");
 
@@ -51,7 +49,11 @@ describe("validate/admitted.ts", () => {
         },
       },
     };
-    assert.notDeepEqual(checkAdmitted(source, planted), checked);
+    assert.notDeepEqual(
+      checkAdmitted(source, planted),
+      checked,
+      "the plant: tables in which CustomOperatorDType, the type qti-custom-operator is declared with, declares onclick keep it, where the tables as they are remove it",
+    );
   });
 
   it.effect(

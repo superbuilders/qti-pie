@@ -36,7 +36,7 @@ import { createServer } from "node:http";
 import path from "node:path";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { inspect } from "node:util";
-import { Data, Effect, Option, Schema } from "effect";
+import { Data, Effect, Function, Option, Schema } from "effect";
 import type { Scope } from "effect";
 import { Digest } from "effect/crypto";
 import { parseHTML } from "linkedom";
@@ -466,11 +466,10 @@ const svgAddress = (bytes: Uint8Array): string =>
   `data:image/svg+xml;base64,${Buffer.from(bytes).toString("base64")}`;
 
 /**
- * Keep no change: the `onChange` a server render's `<Responses>` is given, which it never calls.
+ * Keep no change: the `onChange` a server render's `<Responses>` is given, which it never calls,
+ * since a server render runs no event handler.
  */
-const keepNothing = (): void => {
-  // A server render runs no event handler.
-};
+const keepNothing: () => void = Function.constVoid;
 
 /**
  * Give the value of an attribute on the nearest element that writes it, as the island reads its
@@ -2098,8 +2097,10 @@ const startIn = (
                 ({ aim }) => ({ id, x: aim.x, y: aim.y }),
               );
 
-            // Chrome's touchEnd releases the points it lists: each tap lifts the tapping finger
-            // alone, and the resting finger is lifted last.
+            /**
+             * The resting finger, put down first and lifted last: Chrome's touchEnd releases the
+             * points it lists, so each tap lifts the tapping finger alone.
+             */
             const lying = yield* fingerDown([], 0, resting);
 
             for (const spot of taps) {

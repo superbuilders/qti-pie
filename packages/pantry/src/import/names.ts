@@ -166,9 +166,11 @@ export const valueAt = (
  * the decision stays here: a counted family counts each relation, and a family reads stored tables
  * only (Q18), and a query collapses no unbounded text (Q19).
  *
+ * GRIZZLE-PENDING: Q18, Q19: each relation above becomes a query over `Attribute` that matches its
+ * value, and this gate goes.
+ *
  * @param value - The attribute's value.
  * @returns The name, none where the value names nothing.
  */
-// GRIZZLE-PENDING: Q18, Q19: each relation above becomes a query over `Attribute` that matches its value, and this gate goes.
 export const namedBy = (value: string): Option.Option<string> =>
   Option.liftPredicate(value, isNcName);
