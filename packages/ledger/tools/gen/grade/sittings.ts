@@ -688,15 +688,17 @@ export const sittingsStage = (src: string, fragment: Fragments): string => {
   let last = 0;
   for (const [i, start] of starts.entries()) {
     const builder = groupOf(start, "builder");
-    if (TARGET_NAMES.has(builder)) {
-      const end = starts[i + 1]?.index ?? src.length;
-      parts.push(
-        src.slice(last, start.index),
-        transform(src.slice(start.index, end), builder, fragment),
-      );
-      seen.add(builder);
-      last = end;
+    if (!TARGET_NAMES.has(builder)) {
+      continue;
     }
+
+    const end = starts[i + 1]?.index ?? src.length;
+    parts.push(
+      src.slice(last, start.index),
+      transform(src.slice(start.index, end), builder, fragment),
+    );
+    seen.add(builder);
+    last = end;
   }
   parts.push(src.slice(last));
   must(

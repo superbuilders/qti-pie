@@ -276,11 +276,13 @@ const statedReadings: ReadonlyMap<string, ReadonlySet<string>> = (() => {
     for (const edit of facets.content.edits) {
       const cited = regex("^spec reading `(?<reading>[a-z][a-z0-9-]*)`", "u").exec(edit.source)
         ?.groups.reading;
-      if (cited !== undefined) {
-        const readings = stated.get(edit.parent) ?? new Set<string>();
-        readings.add(cited);
-        stated.set(edit.parent, readings);
+      if (cited === undefined) {
+        continue;
       }
+
+      const readings = stated.get(edit.parent) ?? new Set<string>();
+      readings.add(cited);
+      stated.set(edit.parent, readings);
     }
   }
 
@@ -408,73 +410,75 @@ layer(SchemaReadings.layer)("the pinned schema sets' content models", (it) => {
             for (const [parent, readings] of contents) {
               const [reading, ...others] = readings;
               skipped += others.length > 0 ? 1 : 0;
-              if (reading !== undefined && others.length === 0) {
-                const resolve = (
-                  members: readonly {
-                    readonly name: { readonly local: string; readonly namespace: string };
-                  }[],
-                ) =>
-                  members.flatMap((member) =>
-                    Option.toArray(
-                      resolverOf(kinds)(member.name.namespace, member.name.local, parent),
-                    ),
-                  );
-                const named: readonly string[] = Option.match(reading.particle, {
-                  onNone: (): readonly string[] => [],
-                  onSome: (particle) => [
-                    ...new Set(elementsOf(particle).flatMap((held) => resolve(held.members))),
-                  ],
-                });
-                const admitted = admission
-                  .filter((row) => row.parent === parent && isElement(row.child))
-                  .map(({ child }) => child);
-                const byWildcard: readonly string[] = admitted.filter(
-                  (child) => !named.includes(child),
+              if (reading === undefined || others.length > 0) {
+                continue;
+              }
+
+              const resolve = (
+                members: readonly {
+                  readonly name: { readonly local: string; readonly namespace: string };
+                }[],
+              ) =>
+                members.flatMap((member) =>
+                  Option.toArray(
+                    resolverOf(kinds)(member.name.namespace, member.name.local, parent),
+                  ),
                 );
-                const unadmitted = kinds.nodeKind.handles.filter(
-                  (kind) => isElement(kind) && !admitted.includes(kind),
-                );
-                const oracle = Option.match(reading.particle, {
-                  onNone: () => (children: readonly string[]) => children.length === 0,
-                  onSome: (particle) => acceptorOf(particle, resolve, byWildcard),
-                });
-                const alphabet = draw(
-                  `grammar/content/alphabet ${root} ${parent}`,
-                  alphabetOf(named, byWildcard, unadmitted),
-                );
-                models += 1;
-                drawnFrom += named.length > namedBound ? 1 : 0;
-                for (const children of sequencesOf(alphabet, alphabet.length <= 4 ? 3 : 2)) {
-                  compared += 1;
-                  const installed = accepts(composedGrammar, parent, children);
-                  const xsd = oracle(children);
-                  const narrowed = xsd && !installed && narrowedByReading(parent, children);
-                  /**
-                   * Spec reading `mathml-validity`: under the models it restates or edits, the
-                   * MathML 3 RelaxNG decides, in both directions, and where the XSD differs it is
-                   * the reading's.
-                   */
-                  const rng = exempts("mathml-validity", parent)
-                    ? relaxNgModels.get(parent)
-                    : undefined;
-                  if (rng !== undefined) {
-                    if (
-                      installed !==
-                      rng(children, { ...classes, anyElement: (kind) => byWildcard.includes(kind) })
-                    ) {
-                      disagreements.push(
-                        `${root} ${parent} [${children.join(", ")}]: installed ${installed ? "accepts" : "refuses"} against the RelaxNG`,
-                      );
-                    } else if (installed !== xsd) {
-                      ruled += 1;
-                    }
-                  } else if (narrowed) {
-                    ruled += 1;
-                  } else if (installed !== xsd) {
+              const named: readonly string[] = Option.match(reading.particle, {
+                onNone: (): readonly string[] => [],
+                onSome: (particle) => [
+                  ...new Set(elementsOf(particle).flatMap((held) => resolve(held.members))),
+                ],
+              });
+              const admitted = admission
+                .filter((row) => row.parent === parent && isElement(row.child))
+                .map(({ child }) => child);
+              const byWildcard: readonly string[] = admitted.filter(
+                (child) => !named.includes(child),
+              );
+              const unadmitted = kinds.nodeKind.handles.filter(
+                (kind) => isElement(kind) && !admitted.includes(kind),
+              );
+              const oracle = Option.match(reading.particle, {
+                onNone: () => (children: readonly string[]) => children.length === 0,
+                onSome: (particle) => acceptorOf(particle, resolve, byWildcard),
+              });
+              const alphabet = draw(
+                `grammar/content/alphabet ${root} ${parent}`,
+                alphabetOf(named, byWildcard, unadmitted),
+              );
+              models += 1;
+              drawnFrom += named.length > namedBound ? 1 : 0;
+              for (const children of sequencesOf(alphabet, alphabet.length <= 4 ? 3 : 2)) {
+                compared += 1;
+                const installed = accepts(composedGrammar, parent, children);
+                const xsd = oracle(children);
+                const narrowed = xsd && !installed && narrowedByReading(parent, children);
+                /**
+                 * Spec reading `mathml-validity`: under the models it restates or edits, the
+                 * MathML 3 RelaxNG decides, in both directions, and where the XSD differs it is
+                 * the reading's.
+                 */
+                const rng = exempts("mathml-validity", parent)
+                  ? relaxNgModels.get(parent)
+                  : undefined;
+                if (rng !== undefined) {
+                  if (
+                    installed !==
+                    rng(children, { ...classes, anyElement: (kind) => byWildcard.includes(kind) })
+                  ) {
                     disagreements.push(
-                      `${root} ${parent} [${children.join(", ")}]: installed ${installed ? "accepts" : "refuses"}`,
+                      `${root} ${parent} [${children.join(", ")}]: installed ${installed ? "accepts" : "refuses"} against the RelaxNG`,
                     );
+                  } else if (installed !== xsd) {
+                    ruled += 1;
                   }
+                } else if (narrowed) {
+                  ruled += 1;
+                } else if (installed !== xsd) {
+                  disagreements.push(
+                    `${root} ${parent} [${children.join(", ")}]: installed ${installed ? "accepts" : "refuses"}`,
+                  );
                 }
               }
             }

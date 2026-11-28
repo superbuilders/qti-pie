@@ -1340,14 +1340,16 @@ define(["qtiCustomInteractionContext"], (context) => {
           }
         },
         onLift: ({ grab, target }, at) => {
-          if (target.kind === "piece") {
-            hand = { kind: "empty" };
-            dragged = target.piece;
-            drawPiece(target.piece.kind, svgElement("g", {}, overlay));
-            drawCopy(at, grab);
-            target.piece.element.dataset["lifted"] = "";
-            layout();
+          if (target.kind !== "piece") {
+            return;
           }
+
+          hand = { kind: "empty" };
+          dragged = target.piece;
+          drawPiece(target.piece.kind, svgElement("g", {}, overlay));
+          drawCopy(at, grab);
+          target.piece.element.dataset["lifted"] = "";
+          layout();
         },
         onTap: ({ target }) => {
           tap(target);

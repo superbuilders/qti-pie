@@ -1347,13 +1347,15 @@ define(["qtiCustomInteractionContext"], (context) => {
           }
         },
         onLift: (pressed, at) => {
-          if (pressed.kind === "counter") {
-            lifted = pressed.element;
-            pressed.element.setAttribute("visibility", "hidden");
-            pressed.element.dataset["dragged"] = "";
-            ghost.setAttribute("transform", `translate(${String(at.x)} ${String(at.y)})`);
-            ghost.setAttribute("visibility", "visible");
+          if (pressed.kind !== "counter") {
+            return;
           }
+
+          lifted = pressed.element;
+          pressed.element.setAttribute("visibility", "hidden");
+          pressed.element.dataset["dragged"] = "";
+          ghost.setAttribute("transform", `translate(${String(at.x)} ${String(at.y)})`);
+          ghost.setAttribute("visibility", "visible");
         },
         onTap: (pressed) => {
           if (pressed.kind === "zone") {
