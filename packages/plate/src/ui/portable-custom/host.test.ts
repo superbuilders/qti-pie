@@ -324,7 +324,7 @@ describe("plate's island, as it answers its frame", () => {
     vi.unstubAllGlobals();
   });
 
-  it("hears each failure the frame posts by its closed cause, and none whose cause it does not know, a free sentence, or a throw with no file, which only a masked error has", () => {
+  it("hears each failure the frame posts by its closed cause, and none whose cause it does not know, a free sentence, or a throw with no file, which only a masked error has, or with a file that is no absolute URL", () => {
     const page = hosted(null, plainly, Function.constVoid);
     const failure: PciFailureCause = {
       cause: "threw",
@@ -338,6 +338,16 @@ describe("plate's island, as it answers its frame", () => {
 
     page.fromAny({
       failure: { cause: "threw", column: 0, line: 0, message: "Script error.", url: "" },
+      kind: "failed",
+      nonce: page.nonce,
+    });
+    page.fromAny({
+      failure: { cause: "threw", column: 1, line: 1, message: "thrown", url: "x.js" },
+      kind: "failed",
+      nonce: page.nonce,
+    });
+    page.fromAny({
+      failure: { cause: "threw", column: 1, line: 1, message: "thrown", url: "/modules/a.js" },
       kind: "failed",
       nonce: page.nonce,
     });
