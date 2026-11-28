@@ -61,7 +61,9 @@
  * - MO9, fitting: each object is drawn at its picture's `width` and `height`; in a frame narrower
  *   than the set, the whole set is scaled down to the frame's width, no object moving to another
  *   row, but never so far that a picture is less than 44 pixels wide; widened again, it comes back
- *   to its own size, never larger.
+ *   to its own size, never larger. And the harness's own: a frame its host lays out at a width only
+ *   once the frame is asked to settle is read at that width, so no read of the set is made before
+ *   the frame's own layout has settled.
  * - MO10, forgiving: a saved state the PCI cannot use (no such text, a place outside the set or named
  *   twice) falls back to the bound count, a state's places count in any order, and a bound value
  *   that is no count of the set rings none: a saved answer never stops the PCI. A picture the host
@@ -92,7 +94,7 @@ import {
 } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Array as Arr, Context, Duration, Effect, Formatter, Layer, Option } from "effect";
+import { Array as Arr, Context, Effect, Formatter, Layer, Option } from "effect";
 import { statuses } from "#specimen/alpha/mark-objects.dictionary.ts";
 import { markItem, ringPage } from "#specimen/alpha/mark-objects.ts";
 import type {
@@ -104,11 +106,6 @@ import type {
   Start,
 } from "#specimen/alpha/mark-objects.ts";
 import { boxHolds } from "#specimen/test/box.ts";
-
-/**
- * How long a rule may take before vitest fails it bare: a hang guard, never a budget.
- */
-const ruleHang = 300_000;
 
 /**
  * The ring's colour, the drawing guide's ring rule (`#1d6fd1`), as the browser computes it.
@@ -674,28 +671,6 @@ const sidesOf = (drawn: Drawn): readonly number[] =>
  */
 const rightmostOf = (drawn: Drawn): number =>
   Math.max(...drawn.objects.map((object) => object.box.x + object.box.width));
-
-/**
- * Read what the frame shows until it holds, a resized frame laying out again and its resize
- * observer running between reads, at most a hundred reads (each a round trip to the frame, so
- * none waits on the rule's test clock, which never moves by itself).
- *
- * @param page The page.
- * @param holds When what the frame shows is the state awaited.
- * @returns What the frame shows, the last read when it never held.
- */
-const drawnWhen = Effect.fnUntraced(function* drawnWhen(
-  page: RingPage,
-  holds: (drawn: Drawn) => boolean,
-) {
-  let drawn = yield* Effect.orDie(page.drawn);
-
-  for (let read = 1; read < 100 && !holds(drawn); read += 1) {
-    drawn = yield* Effect.orDie(page.drawn);
-  }
-
-  return drawn;
-});
 
 /**
  * Give the item of an id among the goldens.
@@ -1382,25 +1357,22 @@ const SWIPES = 2 * (11 + 9 + 8 + 8 + 7 + 10 + 9);
  */
 const caseHang = "5 minutes";
 
-layer(RingLayer, { timeout: Duration.millis(ruleHang) })("the mark-objects PCI", (it) => {
+layer(RingLayer)("the mark-objects PCI", (it) => {
   for (const golden of goldens) {
-    it.effect(
-      `MO0: ${golden.id} shows only its picture before its module runs`,
-      () =>
-        Effect.gen(function* beforeModule() {
-          const page = yield* Ring;
-          const item = yield* Effect.orDie(markItem(golden.id));
-          const { settled, shown } = yield* Effect.orDie(page.beforeModule(item));
+    it.effect(`MO0: ${golden.id} shows only its picture before its module runs`, () =>
+      Effect.gen(function* beforeModule() {
+        const page = yield* Ring;
+        const item = yield* Effect.orDie(markItem(golden.id));
+        const { settled, shown } = yield* Effect.orDie(page.beforeModule(item));
 
-          assert.deepStrictEqual(
-            shown,
-            { elements: ["img"], pictures: 1, text: "" },
-            `${golden.id}'s frame shows its one picture alone while its module loads`,
-          );
-          assert.strictEqual(settled.kind, "ready", `the PCI runs: ${settled.reason ?? ""}`);
-          holdsScreen(golden, yield* Effect.orDie(page.drawn));
-        }),
-      ruleHang,
+        assert.deepStrictEqual(
+          shown,
+          { elements: ["img"], pictures: 1, text: "" },
+          `${golden.id}'s frame shows its one picture alone while its module loads`,
+        );
+        assert.strictEqual(settled.kind, "ready", `the PCI runs: ${settled.reason ?? ""}`);
+        holdsScreen(golden, yield* Effect.orDie(page.drawn));
+      }),
     );
 
     it.effect(
@@ -1442,71 +1414,67 @@ layer(RingLayer, { timeout: Duration.millis(ruleHang) })("the mark-objects PCI",
             }
           }
         }),
-      ruleHang,
     );
 
-    it.effect(
-      `MO5: ${golden.id} comes back to the response it is bound to, and to a state`,
-      () =>
-        Effect.gen(function* comingBack() {
-          const page = yield* Ring;
-          const item = yield* Effect.orDie(markItem(golden.id));
-          const first = new Set(Array.from({ length: golden.correct }, (_unused, index) => index));
+    it.effect(`MO5: ${golden.id} comes back to the response it is bound to, and to a state`, () =>
+      Effect.gen(function* comingBack() {
+        const page = yield* Ring;
+        const item = yield* Effect.orDie(markItem(golden.id));
+        const first = new Set(Array.from({ length: golden.correct }, (_unused, index) => index));
 
-          yield* started(page, item, { boundTo: responseOf(golden.correct) });
-          holdsRings(golden, yield* Effect.orDie(page.drawn), first);
-          yield* Effect.orDie(page.tap([golden.correct - 1]));
-          assert.deepStrictEqual(
-            (yield* finished(page)).response,
-            responseOf(golden.correct - 1),
-            `${golden.id}: bound to ${String(golden.correct)}, one ring taken away`,
-          );
+        yield* started(page, item, { boundTo: responseOf(golden.correct) });
+        holdsRings(golden, yield* Effect.orDie(page.drawn), first);
+        yield* Effect.orDie(page.tap([golden.correct - 1]));
+        assert.deepStrictEqual(
+          (yield* finished(page)).response,
+          responseOf(golden.correct - 1),
+          `${golden.id}: bound to ${String(golden.correct)}, one ring taken away`,
+        );
 
-          yield* started(page, item, { boundTo: responseOf() });
-          holdsRings(golden, yield* Effect.orDie(page.drawn), new Set());
-          assert.deepStrictEqual((yield* finished(page)).response, responseOf());
+        yield* started(page, item, { boundTo: responseOf() });
+        holdsRings(golden, yield* Effect.orDie(page.drawn), new Set());
+        assert.deepStrictEqual((yield* finished(page)).response, responseOf());
 
-          yield* started(page, item, { boundTo: { base: { integer: 0 } } });
-          holdsRings(golden, yield* Effect.orDie(page.drawn), new Set());
-          assert.deepStrictEqual(
-            (yield* finished(page)).response,
-            responseOf(),
-            `${golden.id}: bound to the integer 0, none ringed, and NULL given back`,
-          );
+        yield* started(page, item, { boundTo: { base: { integer: 0 } } });
+        holdsRings(golden, yield* Effect.orDie(page.drawn), new Set());
+        assert.deepStrictEqual(
+          (yield* finished(page)).response,
+          responseOf(),
+          `${golden.id}: bound to the integer 0, none ringed, and NULL given back`,
+        );
 
-          const state = { ringed: [1, golden.count - 1] };
+        const state = { ringed: [1, golden.count - 1] };
 
-          yield* started(page, item, {
-            boundTo: responseOf(golden.correct),
-            state: JSON.stringify(state),
-          });
-          holdsRings(golden, yield* Effect.orDie(page.drawn), new Set(state.ringed));
+        yield* started(page, item, {
+          boundTo: responseOf(golden.correct),
+          state: JSON.stringify(state),
+        });
+        holdsRings(golden, yield* Effect.orDie(page.drawn), new Set(state.ringed));
 
-          const restored = yield* finished(page);
+        const restored = yield* finished(page);
 
-          assert.isUndefined(restored.changed, `${golden.id}: a restored state relays no change`);
-          assert.deepStrictEqual(
-            restored.response,
-            responseOf(state.ringed.length),
-            `${golden.id}: a state's objects ringed exactly`,
-          );
+        assert.isUndefined(restored.changed, `${golden.id}: a restored state relays no change`);
+        assert.deepStrictEqual(
+          restored.response,
+          responseOf(state.ringed.length),
+          `${golden.id}: a state's objects ringed exactly`,
+        );
 
-          const chosen = [golden.count - 1, 0];
+        const chosen = [golden.count - 1, 0];
 
-          yield* started(page, item, {});
-          yield* Effect.orDie(page.tap(chosen));
+        yield* started(page, item, {});
+        yield* Effect.orDie(page.tap(chosen));
 
-          const left = yield* finished(page);
+        const left = yield* finished(page);
 
-          yield* started(page, item, { boundTo: left.response, state: left.state });
-          holdsRings(golden, yield* Effect.orDie(page.drawn), new Set(chosen));
-          assert.deepStrictEqual(
-            (yield* finished(page)).response,
-            left.response,
-            `${golden.id}: handed back the state it completed with, the very objects come back`,
-          );
-        }),
-      ruleHang,
+        yield* started(page, item, { boundTo: left.response, state: left.state });
+        holdsRings(golden, yield* Effect.orDie(page.drawn), new Set(chosen));
+        assert.deepStrictEqual(
+          (yield* finished(page)).response,
+          left.response,
+          `${golden.id}: handed back the state it completed with, the very objects come back`,
+        );
+      }),
     );
   }
 
@@ -1570,7 +1538,6 @@ layer(RingLayer, { timeout: Duration.millis(ruleHang) })("the mark-objects PCI",
           ),
         );
       }),
-    ruleHang,
   );
 
   it.effect(
@@ -1647,7 +1614,6 @@ layer(RingLayer, { timeout: Duration.millis(ruleHang) })("the mark-objects PCI",
           ),
         );
       }),
-    ruleHang,
   );
 
   it.effect("MO7: once completed, no tap changes anything, and the frame relays nothing", () =>
@@ -1701,7 +1667,6 @@ layer(RingLayer, { timeout: Duration.millis(ruleHang) })("the mark-objects PCI",
         assert.deepStrictEqual(response, responseOf(1), "the keyboard's rings are the response");
         assert.deepStrictEqual(changed, responseOf(1), "each key's change is relayed");
       }),
-    ruleHang,
   );
 
   it.effect(
@@ -1717,9 +1682,9 @@ layer(RingLayer, { timeout: Duration.millis(ruleHang) })("the mark-objects PCI",
 
         yield* started(page, item, {});
         holdsScreen(golden, yield* Effect.orDie(page.drawn));
-        yield* Effect.orDie(page.frameWidth(narrow));
+        yield* Effect.orDie(page.frameWidth(narrow, "at-once"));
 
-        const fitted = yield* drawnWhen(page, (drawn) => rightmostOf(drawn) <= narrow);
+        const fitted = yield* Effect.orDie(page.drawn);
 
         assert.isAtMost(rightmostOf(fitted), narrow, "the scaled set fits the narrow frame");
         for (const side of sidesOf(fitted)) {
@@ -1732,18 +1697,40 @@ layer(RingLayer, { timeout: Duration.millis(ruleHang) })("the mark-objects PCI",
           "no object moves to another row",
         );
 
-        yield* Effect.orDie(page.frameWidth(120));
-        for (const side of sidesOf(
-          yield* drawnWhen(page, (drawn) => sidesOf(drawn).every((each) => each < 45)),
-        )) {
+        yield* Effect.orDie(page.frameWidth(120, "at-once"));
+        for (const side of sidesOf(yield* Effect.orDie(page.drawn))) {
           assert.closeTo(side, form.least, pixelSlack, "never below a 44-pixel picture");
         }
 
-        yield* Effect.orDie(page.frameWidth(1000));
-        yield* drawnWhen(page, (drawn) => sidesOf(drawn).every((each) => each > 59));
+        yield* Effect.orDie(page.frameWidth(1000, "at-once"));
         holdsScreen(golden, yield* Effect.orDie(page.drawn));
       }),
-    ruleHang,
+  );
+
+  it.effect(
+    "MO9 again, the harness's own: a width the host lays the frame out at only once the frame is asked to settle is read as the frame then draws the set",
+    () =>
+      Effect.gen(function* lateFitting() {
+        const page = yield* Ring;
+        const golden =
+          goldens.find((each) => each.id === "alpha-mark-objects-rows") ??
+          assert.fail("the rows item is among the goldens");
+        const item = yield* Effect.orDie(markItem(golden.id));
+        const narrow = Math.round(form.side * form.cell * 4 * 0.85);
+
+        yield* started(page, item, {});
+        yield* Effect.orDie(page.frameWidth(narrow, "late"));
+
+        const fitted = yield* Effect.orDie(page.drawn);
+
+        assert.isAtMost(rightmostOf(fitted), narrow, "the scaled set fits the narrow frame");
+        for (const side of sidesOf(fitted)) {
+          assert.isBelow(side, form.side, "each object is drawn smaller");
+        }
+
+        yield* Effect.orDie(page.frameWidth(1000, "late"));
+        holdsScreen(golden, yield* Effect.orDie(page.drawn));
+      }),
   );
 
   it.effect(
@@ -1861,7 +1848,6 @@ layer(RingLayer, { timeout: Duration.millis(ruleHang) })("the mark-objects PCI",
           );
         }
       }),
-    ruleHang,
   );
   it.effect(
     `MO11: a swipe from any object of every item, either way, rings nothing and takes the page nowhere: the set and every object take every touch: ${String(SWIPES)} swipes`,
@@ -1936,6 +1922,5 @@ layer(RingLayer, { timeout: Duration.millis(ruleHang) })("the mark-objects PCI",
           ),
         );
       }),
-    ruleHang,
   );
 });

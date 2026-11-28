@@ -53,7 +53,9 @@ import {
   meantFor,
   nameOf,
   pressInto,
+  probedAt,
   settledFor,
+  settledRead,
 } from "#specimen/alpha/delivered.ts";
 import type { KeyNotDelivered, TapNotDelivered, Target } from "#specimen/alpha/delivered.ts";
 import { markObjects } from "@qti-pie/plate/alpha/pci-modules";
@@ -240,7 +242,8 @@ export const markItem = Effect.fn("markItem")(function* markItem(id: string) {
  * frame, answers its `booted` with the item's content and routes and its `registered` with the
  * factory and configuration it is given, and settles on `ready` or `failed`; `completePci` asks
  * the frame to complete and settles on `completed`. Every message the frame posts is kept in
- * `frameMessages`, in order.
+ * `frameMessages`, in order. `widenLate` gives the frame a width only once it next posts the
+ * harness's mark ({@link Widening}).
  */
 const hostHtml = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>mark objects</title></head><body>
@@ -250,8 +253,16 @@ let frame;
 let nonce;
 const post = (message) => frame.contentWindow.postMessage({ ...message, nonce }, "*");
 const landHeight = ${String(landHeight)};
+let widening = null;
+window.addEventListener("message", (event) => {
+  if (event.source !== frame?.contentWindow || event.data?.kind !== "harness-mark" || widening === null) return;
+  frame.setAttribute("width", widening);
+  widening = null;
+});
+window.widenLate = (pixels) => { widening = String(pixels); };
 window.startPci = (start) => new Promise((settle) => {
   frame?.remove();
+  widening = null;
   window.frameMessages = [];
   nonce = crypto.randomUUID();
   frame = document.createElement("iframe");
@@ -498,6 +509,17 @@ export interface ShownBeforeModule {
 }
 
 /**
+ * When the host page lays the frame out at a width it is given: at once, as a host's layout does;
+ * or late, only once the frame next posts the harness's mark: a planted delay, a frame whose own
+ * layout settles only once the harness asks it to, as a frame Chrome renders in a process of its
+ * own can take its size late on a loaded machine. A read made at once reads the set at the width
+ * the frame had; one made once the frame has settled reads it at the width given, since settling
+ * has the frame post the harness's mark and waits for the frame to take the size the page then
+ * lays it out at (`#specimen/alpha/delivered.ts`).
+ */
+export type Widening = "at-once" | "late";
+
+/**
  * A page of the harness, holding one mark item's frame at a time.
  */
 export interface RingPage {
@@ -506,7 +528,8 @@ export interface RingPage {
    */
   readonly complete: Effect.Effect<FrameMessage, MarkObjectsFailure>;
   /**
-   * Read what the frame shows.
+   * Read what the frame shows, once its layout has settled (`#specimen/alpha/delivered.ts`), so a
+   * width just given, a ring just drawn or a picture just placed is read as the frame lays it out.
    */
   readonly drawn: Effect.Effect<Drawn, MarkObjectsFailure>;
   /**
@@ -548,10 +571,13 @@ export interface RingPage {
     MarkObjectsFailure | TapNotDelivered
   >;
   /**
-   * Give the frame a width, in CSS pixels, as a host's layout would: the harness's frame is 1000
-   * wide until this changes it.
+   * Give the frame a width, in CSS pixels, as a host's layout would, when the widening says: the
+   * harness's frame is 1000 wide until this changes it.
    */
-  readonly frameWidth: (width: number) => Effect.Effect<void, MarkObjectsFailure>;
+  readonly frameWidth: (
+    width: number,
+    widening: Widening,
+  ) => Effect.Effect<void, MarkObjectsFailure>;
   /**
    * Focus an object by its place, then press keys in order on the keyboard, each named as
    * Playwright names it (`" "`, `"Enter"`, `"Tab"`): the focus taken once the frame's document
@@ -932,6 +958,13 @@ const swiped = (
           attempt("put a finger down", () =>
             session.send("Input.dispatchTouchEvent", { touchPoints: [point], type: "touchStart" }),
           ).pipe(Effect.asVoid),
+        (point) =>
+          attempt("probe after the finger went down", () =>
+            session.send("Input.dispatchTouchEvent", {
+              touchPoints: [probedAt(point)],
+              type: "touchMove",
+            }),
+          ).pipe(Effect.asVoid),
       );
 
       yield* Effect.forEach(
@@ -1014,12 +1047,14 @@ export const ringPage: Effect.Effect<RingPage, MarkObjectsFailure, Scope.Scope> 
         page.evaluate<FrameMessage>("window.completePci()"),
       ),
       drawn: Effect.flatMap(
-        Effect.flatMap(
-          Effect.sync(() => page.frames().find((each) => each !== page.mainFrame())),
-          (inner) =>
-            inner === undefined
-              ? Effect.fail(new MarkObjectsFailure({ cause: "no frame", step: "read the frame" }))
-              : attempt("read the frame", () => inner.evaluate(readDrawn)),
+        Effect.flatMap(framed, (inner) =>
+          settledRead(
+            inner,
+            attempt,
+            "read the frame",
+            (why) => new MarkObjectsFailure({ cause: why, step: "settle the PCI's frame" }),
+            readDrawn,
+          ),
         ),
         (read) =>
           "undecoded" in read
@@ -1031,11 +1066,13 @@ export const ringPage: Effect.Effect<RingPage, MarkObjectsFailure, Scope.Scope> 
               )
             : Effect.succeed(read),
       ),
-      frameWidth: (width) =>
-        attempt(`give the frame ${String(width)} pixels`, () =>
-          page.evaluate((pixels) => {
-            document.querySelector("iframe")?.setAttribute("width", String(pixels));
-          }, width),
+      frameWidth: (width, widening) =>
+        attempt(`give the frame ${String(width)} pixels ${widening}`, () =>
+          widening === "late"
+            ? page.evaluate(`window.widenLate(${JSON.stringify(width)})`)
+            : page.evaluate((pixels) => {
+                document.querySelector("iframe")?.setAttribute("width", String(pixels));
+              }, width),
         ),
       messages: attempt("read the frame's messages", () =>
         page.evaluate<readonly FrameMessage[]>("window.frameMessages"),
@@ -1116,6 +1153,8 @@ export const ringPage: Effect.Effect<RingPage, MarkObjectsFailure, Scope.Scope> 
                 meant: meantFor(`[data-part="object"][data-place="${String(place)}"]`, 0),
               },
               (aim) => attempt(step, () => page.mouse.click(aim.x, aim.y)),
+              (aim) =>
+                attempt(`probe after ${step}`, () => page.mouse.move(probedAt(aim).x, aim.y)),
             );
           }
         }),

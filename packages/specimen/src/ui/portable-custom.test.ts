@@ -109,8 +109,21 @@ layer(shared, { excludeTestServices: true })("the Portable Custom island, floore
             thrown,
           ]);
         });
-        yield* step("wait for the island to keep two changes", () =>
-          hydrated.page.waitForFunction(() => (window.hydrated?.changes.length ?? 0) >= 2),
+        assert.isTrue(
+          yield* step("wait for the island to keep two changes", () =>
+            hydrated.page.evaluate(async () => {
+              const kept = window.hydrated;
+
+              if (kept === undefined) {
+                return false;
+              }
+
+              await kept.holding(2);
+
+              return true;
+            }),
+          ),
+          "the page keeps what its hydration wrote",
         );
         yield* hydrated.settle;
 
