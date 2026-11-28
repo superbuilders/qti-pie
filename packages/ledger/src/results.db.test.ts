@@ -6241,12 +6241,14 @@ const holdGuardedTake = (
     );
     note("a first take: every member's item session begins with its start");
 
-    if (c.again) {
-      const again = yield* take(2n);
-      assert.strictEqual(again.kind, "unchanged", `${c.name}: the second take, guarded`);
-      assert.deepStrictEqual<unknown>(yield* sessions, taken, `${c.name}: no item session added`);
-      note("a take again: the child's unended sitting guards it, and it writes nothing");
+    if (!c.again) {
+      return;
     }
+
+    const again = yield* take(2n);
+    assert.strictEqual(again.kind, "unchanged", `${c.name}: the second take, guarded`);
+    assert.deepStrictEqual<unknown>(yield* sessions, taken, `${c.name}: no item session added`);
+    note("a take again: the child's unended sitting guards it, and it writes nothing");
   });
 
 /**
