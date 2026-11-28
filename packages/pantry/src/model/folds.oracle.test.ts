@@ -101,7 +101,11 @@ const over = (suite: string, oracle: Oracle) =>
   }) as const;
 
 /**
- * The valid trees' oracle: the host's law model.
+ * The valid trees' oracle: the specification as a checker, the host's law model
+ * (`#pantry/test/oracle.ts`), over the rows fold writes for trees built to meet those laws: every
+ * law of the oracle but those {@link unconstructed} names, AL2's distinctness among them over
+ * elements that carry two names of one open class. Its search's bound is the generator's drawn
+ * bounds.
  */
 const lawModelOracle: Oracle = {
   kind: "specification",
@@ -470,11 +474,6 @@ const unconstructedCases: readonly Kept<GeneratedXdm, Situation>[] = [
 
 describe("the host's law model over folded rows", () => {
   it.effect("holds every law a generated tree is built to meet", (ctx) =>
-    // Oracle: the specification as a checker, the host's law model (`#pantry/test/oracle.ts`),
-    // over the rows fold writes for trees built to meet those laws: every law of the oracle but
-    // those `unconstructed` names, AL2's distinctness among them over elements that carry two
-    // names of one open class.
-    // Bound: the generator's drawn bounds.
     searched(
       ctx,
       explore(

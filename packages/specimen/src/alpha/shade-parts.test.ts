@@ -338,12 +338,10 @@ const holdsScreen = (golden: Golden, drawn: Drawn): void => {
       : `a ${figure.kind} in ${String(parts)} equal parts`,
     `${name}'s model is named for its whole${figure.kind === "set" ? " and its object" : ""}`,
   );
-  // A set draws its object's one picture on each disc, centred, hidden from a screen reader and
-  // never in the way of a tap; a rectangle or a circle draws no picture.
   assert.lengthOf(
     drawn.pictures,
     figure.kind === "set" ? parts : 0,
-    `${name} draws ${figure.kind === "set" ? "its object on each disc" : "no picture"}`,
+    `${name} draws ${figure.kind === "set" ? "its object's one picture on each disc" : "no picture, as a rectangle or a circle draws none"}`,
   );
 
   for (const [place, picture] of drawn.pictures.entries()) {
@@ -526,11 +524,10 @@ layer(ShadeLayer)("the shade-parts PCI", (it) => {
           const item = yield* Effect.orDie(shadeItem(golden.name));
           const { settled, shown } = yield* Effect.orDie(page.beforeModule(item));
 
-          // A set's markup is the object's one picture; a rectangle's or a circle's is empty.
           assert.deepStrictEqual(
             shown,
             { elements: golden.figure.kind === "set" ? ["img"] : [], text: "" },
-            `${golden.name}'s frame shows its markup alone while its module loads`,
+            `${golden.name}'s frame shows its markup alone while its module loads: a set's is the object's one picture, a rectangle's or a circle's is empty`,
           );
           assert.strictEqual(settled.kind, "ready", `the PCI runs: ${settled.reason ?? ""}`);
 
@@ -855,11 +852,12 @@ layer(ShadeLayer)("the shade-parts PCI", (it) => {
 
           const { changes, response } = yield* finished(page);
 
-          // The frame relays the PCI's response after any input it sees, when it differs from the
-          // last it relayed, the first time included: a swipe may relay the empty response, never
-          // another.
           for (const change of changes) {
-            assert.deepStrictEqual(change, responseOf(), `in ${name}, a swipe changes no response`);
+            assert.deepStrictEqual(
+              change,
+              responseOf(),
+              `in ${name}, a swipe changes no response: the frame relays the PCI's response after any input it sees, when it differs from the last it relayed, the first time included, so a swipe may relay the empty response, never another`,
+            );
           }
 
           assert.deepStrictEqual(response, responseOf(), `in ${name}, nothing is shaded`);

@@ -423,7 +423,8 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * for the unshuffled members alone); a member of one at the count of the members its sitting
    * presents at or before it ({@link takenPredecessors}), so a shuffling section's members take the
    * positions its run holds, in ascending rank (§5.98.1). grizzle has no window function at run
-   * time, so a place is the count it is, once, at the take.
+   * time, so a place is the count it is, once, at the take. The query's key is not proven at the
+   * type level, so each rule's count binds its sources' whole headings.
    */
   const takenCounts = query(delivery)
     .rule((r) => {
@@ -432,7 +433,6 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       const placed = v(f.TestMember, "placedRef");
       const earlier = v(f.TestMember, "placedAfter");
 
-      // The query's key is not proven at the type level, so the count binds its sources' whole headings.
       return r
         .match(taken, { child, package: pkg, path: test, seed, stage })
         .match(f.TestMember, {
@@ -481,7 +481,6 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         section,
       } = v(predecessors, "placedShuffled");
 
-      // The query's key is not proven at the type level, so the count binds its source's whole heading.
       return r
         .match(predecessors, { child, package: pkg, path, predecessor, ref, section, stage })
         .find({ child, package: pkg, path, place: r.count(), ref, section, stage });
@@ -491,7 +490,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * {@link takenCounts} as `MemberPlace` holds them, each with the place before it and its item
    * ref's place and section: written once, beside the ranks, so every reader of the order reads one
    * number by the sitting's key, a member's neighbour is one key probe, and a law over two
-   * neighbours reads their item refs from their places.
+   * neighbours reads their item refs from their places. A count of a sitting's members is far
+   * inside bigint; one past it would take prior -1, which "Placed from the first" refuses, so the
+   * take fails rather than place a member wrongly.
    */
   const takenPlaces = query(delivery).rule((r) => {
     const counts = takenCounts.bind({ taken: r.relation("taken", takenHeading) });
@@ -502,8 +503,6 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       package: pkg,
       path,
       place,
-      // A count of a sitting's members is far inside bigint; one past it would take prior -1, which
-      // "Placed from the first" refuses, so the take fails rather than place a member wrongly.
       prior: Logic.when(
         Num.within(Num.sub(Type.base(place), 1n), 0n, 2n ** 62n),
         (before) => Type.cast(before, pg.bigint),

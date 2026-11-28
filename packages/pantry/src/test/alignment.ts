@@ -1534,7 +1534,9 @@ const indexOf = (grammar: ComposedGrammar): Index => {
     children.set(row.parent, (children.get(row.parent) ?? new Set()).add(row.child));
   }
 
-  // The content models whose automata state a row, every model but that of no model.
+  /**
+   * The content models whose automata state a row, every model but that of no model.
+   */
   const stated = new Set(
     [...followPairsOf(grammar.content), ...grammar.content.last.rows].map(({ model }) => model),
   );
@@ -1601,9 +1603,12 @@ const modelRules = (index: Index, model: ContentModel): readonly Rule[] => {
     onSome: childrenOf,
   });
   const target = index.namespaces.get(parent) ?? "";
+  /**
+   * Whether wildcards of the constraints explain a kind: a foreign kind is its namespace class
+   * (§3.10.1), which a wildcard explains where its constraint admits the class, and a global kind
+   * is explained where a constraint admits its namespace.
+   */
   const explainedUnder = (constraints: readonly NamespaceConstraint[], kind: string): boolean =>
-    // A foreign kind is its namespace class (§3.10.1): a wildcard explains the classes its
-    // constraint admits.
     constraints.some((constraint) =>
       namespaceClassesUnder[constraint].some(
         (namespaceClass) => foreignKinds[namespaceClass] === kind,
@@ -1912,8 +1917,10 @@ const undeclaredRules = (
   const covered = coveredBy(grammar.kinds);
 
   return grammar.attributes.admission.rows.flatMap((row): readonly Rule[] => {
-    // A foreign element is assessed laxly against `xs:anyType`, whose attribute wildcard is a lax
-    // `##any` (XML Schema 1.0 Part 1, §3.4.7).
+    /**
+     * The row's kind's attribute wildcard: a foreign element is assessed laxly against
+     * `xs:anyType`, whose attribute wildcard is a lax `##any` (XML Schema 1.0 Part 1, §3.4.7).
+     */
     const wildcard = isForeignKind(row.kind)
       ? { namespace: "##any" as const }
       : attributeWildcards.find(({ kind }) => kind === row.kind);
@@ -1977,8 +1984,11 @@ const wildcardXmlRules = (
       ? xmlGlobals.map((name): Rule => {
           const held = index.admitted.has(`${wildcard.kind} ${name}`);
           const refused = covered(wildcard.kind) && !declared.has(`${wildcard.kind} ${name}`);
-          // A custom interaction declares an ID-typed `id`, so its wildcard admits no wild `xml:id`
-          // (XML Schema 1.0 Part 1 §3.4.4 clause 5.2, spec reading `wildcard-xml-id`).
+          /**
+           * Whether the name is a wild `xml:id` under a custom interaction, which declares an
+           * ID-typed `id`, so its wildcard admits none (XML Schema 1.0 Part 1 §3.4.4 clause 5.2,
+           * spec reading `wildcard-xml-id`).
+           */
           const wildId = namespaceLax.has(wildcard.kind) && name === "xml:id";
           const status = ((): Status => {
             if (refused || wildId) {

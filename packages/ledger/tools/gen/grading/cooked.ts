@@ -41,7 +41,8 @@ const single = new Map([
 /**
  * A template's cooked text, from its source between the backticks: each escape sequence read (a
  * line continuation none, `\0`, `\x`, `\u` and `\u{}` their code points, a single escape its
- * character, any other character itself), each substitution `${Name}` its row type's SQL name.
+ * character, any other character itself), each substitution `${Name}` its row type's SQL name, and
+ * a CR or a CR LF of the source an LF, as a template reads it (ECMA-262 §13.2.8.6).
  *
  * @param source The template's source.
  * @returns Its text.
@@ -79,7 +80,6 @@ const cooked = (source: string): string => {
         i += 2;
       }
     } else if (c === "\r") {
-      // A template reads a CR or a CR LF in its source as an LF (ECMA-262 §13.2.8.6).
       out += "\n";
       i += source.charAt(i + 1) === "\n" ? 2 : 1;
     } else {
