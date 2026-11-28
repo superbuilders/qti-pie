@@ -9,8 +9,6 @@ import { cacheTags } from "#plate/test/caches.ts";
  * library's work guard; a test that runs no search is the gate's to see hung, by its unit's lack of
  * progress.
  */
-const unbounded = 0;
-
 export default defineConfig(async (): Promise<ViteUserConfig> => ({
   test: {
     /**
@@ -18,7 +16,7 @@ export default defineConfig(async (): Promise<ViteUserConfig> => ({
      * given one.
      */
     globalSetup: ["@bjornpagen/testing/vitest/global-setup"],
-    hookTimeout: unbounded,
+    hookTimeout: 0,
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     reporters: [
       "default",
@@ -30,6 +28,6 @@ export default defineConfig(async (): Promise<ViteUserConfig> => ({
      */
     setupFiles: ["src/test/setup.ts"],
     tags: [...(await Effect.runPromise(cacheTags))],
-    testTimeout: unbounded,
+    testTimeout: 0,
   },
 }));
