@@ -19,6 +19,7 @@
  * @module
  */
 import { alphaDefinitionPrefix, recordedOperator } from "#processing/operator.ts";
+import type { RecordedAnswer } from "#processing/operator.ts";
 import { single, textValue } from "#processing/value.ts";
 import type { RecordValue, Value } from "#processing/value.ts";
 
@@ -45,6 +46,35 @@ const drawLiteral = (value: Value): bigint | undefined =>
     : undefined;
 
 /**
+ * A grader's reply as the operator's recorded value: a record of its `score` and, where it wrote
+ * any, its `feedback`; or a decline, a score that is not finite or lies outside [0, `maximum`],
+ * which is no input.
+ *
+ * @param score - The score the grader replied.
+ * @param maximum - The most the essay may score, the operator's `maximum` operand.
+ * @param feedback - The feedback the grader wrote.
+ * @returns The recorded value, or the decline.
+ */
+export const rubricReply = (score: number, maximum: number, feedback: string): RecordedAnswer => {
+  if (!Number.isFinite(score)) {
+    return { kind: "decline", reason: "not-finite" };
+  }
+
+  if (score < 0 || score > maximum) {
+    return { kind: "decline", reason: "out-of-range" };
+  }
+
+  const scored = { name: "score", value: single("float", score) };
+  const written = textValue("string", feedback);
+  const value: RecordValue = {
+    fields: written.kind === "single" ? [{ name: "feedback", value: written }, scored] : [scored],
+    kind: "record",
+  };
+
+  return { kind: "reply", value };
+};
+
+/**
  * The `rubric-score` operator's registry entry: the essay, the rubric block it is graded by (an
  * identifier written as a literal), the most it may score (the outcome's default, its operand 2)
  * and which draw it is (a literal).
@@ -68,33 +98,6 @@ export const rubricScoreOperator = recordedOperator({
       type: { base: "integer", cardinality: "single" },
     },
   ],
+  reply: ({ feedback, maximum, score }) => rubricReply(score, maximum, feedback),
   result: { cardinality: "record" },
 });
-
-/**
- * A grader's reply as the operator's recorded value: a record of its `score` and, where it wrote
- * any, its `feedback`; none for a decline, a score that is not finite or lies outside [0,
- * `maximum`], which is no input.
- *
- * @param score - The score the grader replied.
- * @param maximum - The most the essay may score, the operator's `maximum` operand.
- * @param feedback - The feedback the grader wrote.
- * @returns The recorded value, or none for a decline.
- */
-export const rubricReply = (
-  score: number,
-  maximum: number,
-  feedback: string,
-): RecordValue | undefined => {
-  if (!(Number.isFinite(score) && score >= 0 && score <= maximum)) {
-    return undefined;
-  }
-
-  const scored = { name: "score", value: single("float", score) };
-  const written = textValue("string", feedback);
-
-  return {
-    fields: written.kind === "single" ? [{ name: "feedback", value: written }, scored] : [scored],
-    kind: "record",
-  };
-};

@@ -42,11 +42,13 @@ describe("rubric-score's reply", () => {
         },
         ({ feedback, score }) => {
           const reply = rubricReply(score, maximum, feedback);
+          const fields =
+            reply.kind === "reply" && reply.value.kind === "record" ? reply.value.fields : [];
           assert.deepStrictEqual(
-            reply?.fields.map((field) => field.name),
+            fields.map((field) => field.name),
             feedback === "" ? ["score"] : ["feedback", "score"],
           );
-          assert.deepStrictEqual(reply?.fields.at(-1)?.value, single("float", score));
+          assert.deepStrictEqual(fields.at(-1)?.value, single("float", score));
         },
       ),
   );
@@ -70,7 +72,10 @@ describe("rubric-score's reply", () => {
           suite: "processing/alpha/rubric-reply-declined",
         },
         (score) => {
-          assert.isUndefined(rubricReply(score, maximum, "feedback"));
+          assert.deepStrictEqual(rubricReply(score, maximum, "feedback"), {
+            kind: "decline",
+            reason: Number.isFinite(score) ? "out-of-range" : "not-finite",
+          });
         },
       ),
   );

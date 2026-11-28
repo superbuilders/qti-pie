@@ -42,9 +42,12 @@
  * (`packages/specimen/fixtures/alpha/enter-numbers/decimal-sum.xml`), its line marked as one that
  * shows mathematics, collected alone, was admitted by one run at qti-pie
  * 151b5d5c0f2945a29f2df7f3c992e60dedbb4cef's laws: 1 judged, 1 admitted, replacing its earlier
- * digest. Do not edit it: run the admission again when a document a suite opens changes, and when a
- * law lands that moves a verdict (follow-up 5's template needs, the normative half of G1, refuse
- * 1EdTech's slider-1, which this set admits).
+ * digest. The documents plate's feedback suite opens, whose nested item binds a custom interaction
+ * to an identifier where it bound an upload to a file (PLATE-VALUE: a delivered item holds no
+ * file), collected alone, were admitted at qti-pie cd0fdd72c932bd6342e120ecb48db60283541627's laws:
+ * 17 judged, 17 admitted. Do not edit it: run the admission again when a document a suite opens
+ * changes, and when a law lands that moves a verdict (follow-up 5's template needs, the normative
+ * half of G1, refuse 1EdTech's slider-1, which this set admits).
  *
  * @module
  */
@@ -1052,6 +1055,7 @@ export const admittedDocuments: ReadonlyMap<
   ["5d95ab6352bfe3ee7a41059f9a1d8ba526b109f38cd4e34901b64c60cbbfd919", []],
   ["5dac5362741ab8ecc6d42866dd04a4dcef6eefdc3a0fb0349c71af4128c2b2c0", []],
   ["5dbd103c58be34467019d984a0c0b45f4daba0487ca749811f22e93e3ae918f0", []],
+  ["5e1cdfc5e95ceaeb1c1299c49f74aa3542b15fd0332435e928326136cc46822a", []],
   ["5e33e426a9f1612e62efaf0b95fb10aeb6ce65af12dc648e50fe54a2de7e3d92", []],
   ["5e34b3def27c3162b030ae8f89c99fa9733bd86b09fce7a073e6402c7e937a4d", []],
   ["5e56c5f2c7b98be9a4798690f4572a71597c93893f8025f0b755c3edddb76399", []],

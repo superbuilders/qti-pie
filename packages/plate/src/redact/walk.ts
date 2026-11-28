@@ -54,8 +54,9 @@ import type {
   TemplateContent,
 } from "#plate/model/item.ts";
 import type { RedactRecord, Showing } from "#plate/model/record.ts";
-import { isNull, own } from "#plate/model/values.ts";
-import type { ModelledBaseType, RecordValue, Value } from "#plate/model/values.ts";
+import type { ContainerCardinality, Null, RecordValue, Value } from "@qti-pie/processing/value.ts";
+import { own } from "#plate/model/values.ts";
+import type { DeliveredBaseType } from "#plate/model/values.ts";
 import {
   expandedParameter,
   feedbackShownBy,
@@ -80,8 +81,8 @@ import type { OutcomeView } from "#plate/vocabulary.ts";
  */
 export type ResponseBinding =
   | {
-      readonly baseType: ModelledBaseType;
-      readonly cardinality: Value["cardinality"];
+      readonly baseType: DeliveredBaseType;
+      readonly cardinality: "single" | ContainerCardinality;
       /**
        * The value the response holds as its attempt starts, which the interaction that binds it
        * shows ({@link startOf}); none for NULL.
@@ -95,7 +96,7 @@ export type ResponseBinding =
        * The record the response holds as its attempt starts, which the interaction that binds it
        * shows ({@link startOf}); none for the NULL record.
        */
-      readonly defaultValue: Option.Option<RecordValue>;
+      readonly defaultValue: Option.Option<Null | RecordValue>;
       readonly identifier: string;
     };
 
@@ -875,7 +876,7 @@ const startOf = (
   Option.match(printing, {
     onNone: () => (item.templated ? Option.none() : declared),
     onSome: (record) => Option.orElse(own(record.defaults, identifier), () => declared),
-  }).pipe(Option.filter((value) => !isNull(value)));
+  }).pipe(Option.filter((value) => value.kind !== "null"));
 
 /**
  * Give the response bindings a redaction lists: each response the item declares but the

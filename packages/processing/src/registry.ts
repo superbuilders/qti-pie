@@ -20,7 +20,8 @@ import { tokenizeOperator } from "#processing/alpha/operators/tokenize.ts";
 import { translateOperator } from "#processing/alpha/operators/translate.ts";
 import { unitNearOperator } from "#processing/alpha/operators/unit-near.ts";
 import { whenPresentOperator } from "#processing/alpha/operators/when-present.ts";
-import type { CustomOperator } from "#processing/operator.ts";
+import { contract } from "#processing/invariant.ts";
+import type { CustomOperator, RecordedAnswer, RecordedReply } from "#processing/operator.ts";
 
 /**
  * Every custom operator, each `definition` once: Alpha's, in its roster's order.
@@ -66,3 +67,23 @@ const byDefinition: ReadonlyMap<string, CustomOperator> = new Map(
  */
 export const customOperatorOf = (definition: string): CustomOperator | undefined =>
   byDefinition.get(definition);
+
+/**
+ * A grader's reply to a demand as the recorded value its operator reads, by the operator's own
+ * `reply` (one home for every recorded operator's reply rule), or the decline it is, which leaves
+ * the demand waiting. A demand's definition is always a recorded operator the registry lists, so
+ * any other is a broken contract.
+ *
+ * @param definition - The demand's `definition`.
+ * @param reply - The grader's reply.
+ * @returns The recorded value, or the decline.
+ */
+export const recordedReply = (definition: string, reply: RecordedReply): RecordedAnswer => {
+  const operator = customOperatorOf(definition);
+  contract(
+    operator?.kind === "recorded",
+    `a reply answers a recorded operator the registry lists; it lists none as ${definition}`,
+  );
+
+  return operator.reply(reply);
+};

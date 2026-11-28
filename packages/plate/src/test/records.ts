@@ -16,10 +16,11 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { assert } from "@effect/vitest";
 import type { Cause, Config } from "effect";
-import { Effect, Result, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 import type { ItemRecord } from "#plate/model/record.ts";
-import { isModelled, parseLexical } from "#plate/model/values.ts";
-import type { Single, Value } from "#plate/model/values.ts";
+import { readValue } from "@qti-pie/processing/value.ts";
+import type { Single, Value } from "@qti-pie/processing/value.ts";
+import { deliveredBaseTypes, fromSingles } from "#plate/model/values.ts";
 import { goldenDirectory } from "#plate/test/golden.ts";
 
 /**
@@ -89,43 +90,59 @@ type GoldenBegun = typeof BegunValues.Type;
 const decodeGoldenLine = Schema.decodeUnknownSync(Schema.fromJsonString(GoldenLine));
 
 /**
- * Read a golden value back into plate's: each single from its lexical form. The recording wrote
- * every value plate holds, so one that does not read back is a defect of the recording.
+ * Read a golden value back into plate's: each single from its lexical form. The recording ran the
+ * whole corpus, so it holds the values of a `file` variable too, which no delivered item declares
+ * (`DeliveredBaseType`): such a value is none, and its item has no record plate shows. Any other
+ * value that does not read back is a defect of the recording.
  *
  * @param written The value as the recording writes it.
- * @returns The value.
+ * @returns The value, none for a `file` one.
  */
-const goldenValueOf = (written: typeof GoldenValue.Type): Value => {
+const goldenValueOf = (written: typeof GoldenValue.Type): Option.Option<Value> => {
   const { baseType, cardinality } = written;
+  if (baseType === "file") {
+    return Option.none();
+  }
+
+  const base = deliveredBaseTypes.find((name) => name === baseType);
   if (
-    !isModelled(baseType) ||
+    base === undefined ||
     (cardinality !== "single" && cardinality !== "multiple" && cardinality !== "ordered")
   ) {
     return assert.fail(`the golden recording holds a ${baseType} ${cardinality} value`);
   }
 
-  return {
-    baseType,
-    cardinality,
-    values: written.values.map((lexical): Single =>
-      Result.getOrElse(parseLexical(baseType, lexical), () =>
-        assert.fail(`the golden recording's ${baseType} ${JSON.stringify(lexical)} is no value`),
-      ),
+  return Option.some(
+    fromSingles(
+      base,
+      cardinality,
+      written.values.map((lexical): Single => {
+        const read = readValue(base, lexical);
+
+        return read.kind === "read" && read.value.kind === "single"
+          ? read.value
+          : assert.fail(`the golden recording's ${base} ${JSON.stringify(lexical)} is no value`);
+      }),
     ),
-  };
+  );
 };
 
 /**
  * Read a golden map of values back into plate's ({@link goldenValueOf}).
  *
  * @param values The values by identifier, as the recording writes them.
- * @returns The values by identifier.
+ * @returns The values by identifier, none when one is a `file` value.
  */
 const goldenValuesOf = (
   values: Readonly<Record<string, typeof GoldenValue.Type>>,
-): Readonly<Record<string, Value>> =>
-  Object.fromEntries(
-    Object.entries(values).map(([identifier, value]) => [identifier, goldenValueOf(value)]),
+): Option.Option<Readonly<Record<string, Value>>> =>
+  Option.map(
+    Option.all(
+      Object.entries(values).map(([identifier, value]) =>
+        Option.map(goldenValueOf(value), (read) => [identifier, read] as const),
+      ),
+    ),
+    (entries) => Object.fromEntries(entries),
   );
 
 /**
@@ -134,16 +151,19 @@ const goldenValuesOf = (
  * recordOf}).
  *
  * @param begun The recording's begun values of one seed.
- * @returns The record.
+ * @returns The record, none for an item outside the delivered scope, which holds a `file` value.
  */
-const goldenRecordOf = (begun: GoldenBegun): ItemRecord =>
-  recordOf({
-    correct: goldenValuesOf(begun.correct),
-    defaults: goldenValuesOf(begun.defaults),
-    outcomes: goldenValuesOf(begun.outcomes),
-    responses: goldenValuesOf(begun.responses),
-    templates: goldenValuesOf(begun.templates),
-  });
+const goldenRecordOf = (begun: GoldenBegun): Option.Option<ItemRecord> =>
+  Option.map(
+    Option.all({
+      correct: goldenValuesOf(begun.correct),
+      defaults: goldenValuesOf(begun.defaults),
+      outcomes: goldenValuesOf(begun.outcomes),
+      responses: goldenValuesOf(begun.responses),
+      templates: goldenValuesOf(begun.templates),
+    }),
+    recordOf,
+  );
 
 /**
  * Give a document's key in the golden recording: the SHA-256 of its bytes, in hex.
@@ -177,10 +197,12 @@ export const goldenRecords: Effect.Effect<
           .split("\n")
           .filter((line) => line.length > 0)
           .map((written) => decodeGoldenLine(written))
-          .map((line): readonly [string, readonly ItemRecord[]] => [
-            line.digest,
-            (line.seeds ?? []).map((seed) => goldenRecordOf(seed.begun)),
-          ]),
+          .flatMap((line): readonly (readonly [string, readonly ItemRecord[]])[] =>
+            Option.match(Option.all((line.seeds ?? []).map((seed) => goldenRecordOf(seed.begun))), {
+              onNone: () => [],
+              onSome: (records) => [[line.digest, records]],
+            }),
+          ),
       );
     }),
   ),

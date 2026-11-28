@@ -27,17 +27,6 @@ interface LedgerLaw {
  * Every law the ledger's levels state, by name, with its source.
  */
 export const ledgerLaws = {
-  "Assertion instant": {
-    source:
-      "src/ledger.ts OutcomeAssertion: 'An assertion's key: its attempt's value's, `(child, package, path, n, at, variable)`, and its own instant'",
-  },
-  "Assertion of its attempt": {
-    source:
-      "src/ledger.ts OutcomeAssertion: an outcome value an external scorer asserts of an attempt, by the attempt's key",
-  },
-  "Assertion scoring": {
-    source: `${info}#RootCharacteristic_OutcomeDeclaration.Attr_external-scored (Table 4.5.10, 'Enumerated value set of: { externalMachine | human }'): an assertion is of an outcome its declaration scores externally, and of the kind it names, one roster held equal by this law (src/ledger.ts ExternalScoring; src/assertion-views.ts ExternallyScored)`,
-  },
   "Browser reading": {
     source:
       "src/sittings.ts BrowserReading: 'The browser's reading of the database's clock when the candidate gave a response, in microseconds since the Unix epoch', a type of its own that no law relates to an instant",
@@ -53,8 +42,25 @@ export const ledgerLaws = {
   "Candidate session place": {
     source: `${info}#Main2p2 (§2.2.1: 'During each attempt the candidate interacts with the item through one or more candidate sessions'): a sitting's candidate sessions by their place k, a visit, its suspension and its budget one a place (src/sittings.ts TestVisit, TestSuspension, TestBudget)`,
   },
+  "Compiled at publication": {
+    source:
+      "src/ledger.ts CompileVerdict: 'the compile's verdict on each published item and test', written by the transaction that founds its package (src/publication.ts), so a document @qti-pie/processing compiles (CompiledDocument: an item's or a test's) holds exactly one verdict, and a verdict is of such a document",
+  },
+  "Credit of a processed attempt": {
+    source: "src/ledger.ts AttemptCredit: a credit is of a processed attempt",
+  },
+  "Decision seed": {
+    source:
+      "src/keys.ts DecisionSeed: 'the version 4 UUID an application's decision draws for a sitting, which every draw the sitting makes keys from'",
+  },
   "Declared type": {
     source: `${info}#RootCharacteristic_OutcomeDeclaration.Attr_cardinality (Table 4.5.2, and the response's, template's and context's: a variable's cardinality and base-type are its declaration's, ${info}#RootCharacteristic_OutcomeDeclaration.Attr_base-type): 'A value's cardinality is its declaration's, so the relation a value is in names it; its base type is its cell's tag, which PostgreSQL generates beside it as baseType, and one law per relation holds that pair to the declaration through a foreign key carrying the tag' (src/ledger.ts)`,
+  },
+  "Decline grader": {
+    source: "src/ledger.ts OperatorDecline: its grader version is of its operator's class",
+  },
+  "Decline of a demand": {
+    source: "src/ledger.ts OperatorDecline: a decline is of a demanded application",
   },
   "Default submission": {
     source:
@@ -79,6 +85,10 @@ export const ledgerLaws = {
     source:
       "src/sittings.ts TestEnd: the end of a sitting, 'the candidate's submission or the delivery engine's close at the deadline', ends a candidate session of it",
   },
+  "Ended on a read": {
+    source:
+      "G5 §3 (src/ledger.ts EndRead): every end names the read its grade was computed from, written with it, so a completion grades on the pending grade's read (D4)",
+  },
   "Evaluation application": {
     source:
       "src/ledger.ts OperatorEvaluation: 'the value a recorded custom operator took in an attempt (the registry's `RecordedApplication`, `#registry/levels.ts`)', of the operator's class",
@@ -93,7 +103,7 @@ export const ledgerLaws = {
   },
   "Evaluation key": {
     source:
-      "src/ledger.ts OperatorEvaluation: 'a fact the registered evaluator records once per application and attempt, which the SQL grader reads, so every invocation of response processing reads the same value' (ASI §2.11.3: 'Operators never effect the values of itemVariables directly')",
+      "src/ledger.ts OperatorEvaluation: 'a fact the registered evaluator records once per application and attempt, which every grade of the attempt reads, so every invocation of response processing reads the same value' (ASI §2.11.3: 'Operators never effect the values of itemVariables directly')",
   },
   "Evaluation of a demand": {
     source: `${info}#Main2p11 (§2.11.3: 'Operators never effect the values of itemVariables directly'): an operator's recorded value answers the demand of the attempt whose response processing reached it (src/ledger.ts OperatorEvaluation, ApplicationDemand)`,
@@ -121,44 +131,32 @@ export const ledgerLaws = {
     source:
       "src/ledger.ts SnapshotGiven: 'A sitting's response snapshot with `given`', beside its snapshot",
   },
-  "Human demand of its attempt": {
+  "Graded after its prior": {
     source:
-      "src/ledger.ts HumanDemand: 'a fact of the grader's run, which only the grade write stores', by the attempt's key",
+      "src/ledger.ts GradedOn, GradedFirst: a processed attempt's prior, itself a processed attempt of the same item session",
   },
-  "Human demand rubric": {
+  "Graded its latest save": {
     source:
-      "src/ledger.ts HumanDemand: a rubric group 'the registry's `RubricGrader`, every `rubric-score` application of an item that names one scorer rubric block'",
+      "G5 §3 L1 (src/graded-laws.ts LaterSave): the save an attempt submitted is its item session's latest, so a grade read before a later save is refused at its write",
   },
-  "Human feedback": {
+  "Graded on a read": {
     source:
-      "src/ledger.ts HumanOperatorFeedback: 'the feedback where it is no empty string', of a person's value",
+      "G5 §3 (src/ledger.ts GradedRead): every attempt's grade names the read it was computed from, written with it, so a completion grades on the pending grade's read (D4)",
   },
-  "Human score": {
+  "Graded on its predecessor": {
     source:
-      "src/ledger.ts HumanOperatorValue: 'the person who scored (`scorer`) and the score, a finite float of zero or more'",
+      "G5 §5 L4 (src/graded-laws.ts SkippedPredecessor): an attempt's grade followed its item session's latest processed attempt: none lies between the one it followed and it, and none precedes one graded on none",
   },
-  "Human value instant": {
+  "Graded with its attempt": {
     source:
-      "src/ledger.ts HumanOperatorValue: by the attempt's key, the rubric block's `id` and 'the instant it was recorded, a clock whose child is the attempt and the group, append-only, the latest the one in force'",
-  },
-  "Human within maximum": {
-    source:
-      "src/operands.ts HumanValueBound: a person's value is at most the maximum of every application of its rubric group at the attempt",
+      "G5 §3 L2 (src/graded-laws.ts UngradedAttempt): every attempt is processed or waits on a demand, in the write that records it: an answer's, a skip's or a sitting's end",
   },
   "In turn": {
     source: `${info}#DataCharacteristic_TestPart.Attr_navigation-mode (Table 5.159.4: 'the candidate [is restricted] to attempt each item in turn. Once the candidate moves on they are not permitted to return'): an attempt is of a presented member, and an individual linear part's member the candidate moved on from has its attempt, a simultaneous part's item sessions passing 'between the interacting and suspended states only' (Table 5.159.5) (src/test-laws.ts)`,
   },
   "Item of the content": {
     source:
-      "src/ledger.ts ItemSession: 'an item a sitting serves, QTI's item session, by its package and item document', a document of the content the ledger extends",
-  },
-  "Item session key": {
-    source:
-      "src/ledger.ts ItemSession: 'its sitting (`stage`) beside it, at most one per sitting and item', a test naming each item document by one item ref, its identifier its item's (§4.1.1) and unique within the test (§4.2.1)",
-  },
-  "Item session place": {
-    source:
-      "src/ledger.ts ItemSession: 'its place `n` among the learner's sessions of that item, which the database stamps one past the greatest (grizzle's `place`), so the places run gapless from 0'",
+      "src/ledger.ts ItemStage: 'a sitting of one item, by its key, its item and its decision's seed', a document of the content the ledger extends",
   },
   "Item stage control": {
     source:
@@ -181,26 +179,15 @@ export const ledgerLaws = {
   "Linear never back": {
     source: `${info}#Main2p8p2 (§2.8.2: 'Once the candidate moves on they are not permitted to return'): a linear part's later presentation is never of a member before the earlier's in its sitting's order, stated with Linear in order as every presentation of a member before every presentation of the member its sitting places next (src/sittings.ts MemberPlace; src/delivery.ts LinearPresentations)`,
   },
+  "Marks of a processed attempt": {
+    source: "src/ledger.ts AttemptMark: a mark is of a processed attempt",
+  },
   "Maximum of a demand": {
     source:
       "src/ledger.ts ApplicationMaximum: 'the maximum of an application the attempt's run demanded', a fact of the run, beside its demand",
   },
-  "Maximum of a human demand": {
-    source:
-      "src/ledger.ts HumanDemandMaximum: 'the least of the maxima of the group's applications the run reached', beside the human demand",
-  },
-  "Members only": {
-    source:
-      "src/test-laws.ts: 'every item session of a sitting's stage is of a member of its test', since a delivered test selects nothing",
-  },
-  "Members only, its package": {
-    source: "src/test-laws.ts: 'every item session of a sitting's stage is in its test's package'",
-  },
   "Members placed": {
     source: `${info}#Data_Ordering (§5.98: 'If no ordering rule is given, assume that the elements are to be ordered in the order in which they are defined'; §5.98.1): every member of a sitting has its place in the sitting's order from its start, which its take writes (src/sittings.ts MemberPlace; src/test-laws.ts)`,
-  },
-  "Members, completely": {
-    source: `${info}#DataCharacteristic_Selection.Attr_select (Table 5.129: 'If no selection rules are given it must be assumed that all elements are to be selected'): every member of a sitting's test has its item session in the sitting's stage (src/test-laws.ts)`,
   },
   Micros: {
     source:
@@ -237,6 +224,14 @@ export const ledgerLaws = {
   "One control a stage": {
     source: `${info}#DataCharacteristic_ItemSessionControl (§7.19, ItemSessionControl): 'src/ledger.ts StageControl: the item-session control an application's decision states for an item stage', one a stage`,
   },
+  "One credit an attempt": {
+    source:
+      "src/ledger.ts AttemptCredit: a processed attempt's credit as its TypeScript grade computed it (D5), one an attempt",
+  },
+  "One decline a request": {
+    source:
+      "src/ledger.ts OperatorDecline: a declined evaluation, one a request, never a grade's input (2026-11-26: an all-declined essay stays Pending)",
+  },
   "One demand an application": {
     source:
       "src/ledger.ts ApplicationDemand: one demand per application and attempt, its key the attempt's and the operator's place (`start`): a run demands an application it reached once, and a later run never again once it is evaluated",
@@ -244,16 +239,17 @@ export const ledgerLaws = {
   "One end a sitting": {
     source: `${info}#DataCharacteristic_TestPart.Attr_submission-mode (Table 5.159.5: 'all submitted together at the end'): 'TestEnd is that end', one a sitting (src/sittings.ts)`,
   },
-  "One human demand a group": {
+  "One end duration a session": {
     source:
-      "src/ledger.ts HumanDemand: one demand per rubric group and attempt, its key the attempt's and the group's: a run asks a person for a group once, and the person's value answers it",
+      "src/ledger.ts EndDuration: each item session's presented time an ended sitting's grade read, one a session",
+  },
+  "One mark a value": {
+    source:
+      "src/ledger.ts AttemptMark: each value of a response at its place, one mark by the value's identity (D5)",
   },
   "One maximum a demand": {
     source:
       "src/ledger.ts ApplicationMaximum: one maximum per demanded application and attempt, its key the demand's",
-  },
-  "One maximum a human demand": {
-    source: "src/ledger.ts HumanDemandMaximum: one maximum per human demand, its key the demand's",
   },
   "One member a place": {
     source:
@@ -263,15 +259,42 @@ export const ledgerLaws = {
     source:
       "src/sittings.ts ShuffleRank: 'No two members of a sitting share a rank, so the order is total'",
   },
+  "One pending attempt a session": {
+    source:
+      "src/graded-laws.ts PendingTwice: an item session holds at most one attempt waiting on a demand, since no grade follows a pending predecessor (L4)",
+  },
+  "One pending member an attempt": {
+    source: "src/ledger.ts EndPending: an attempt an ended sitting's grade read as pending, once",
+  },
   "One place a member": {
     source: "src/sittings.ts MemberPlace: a member of a sitting takes one place in its order",
+  },
+  "One prior an attempt": {
+    source:
+      "src/ledger.ts GradedOn, GradedFirst: what an attempt's grade followed, one an attempt, by the attempt's key",
   },
   "One rank a member": {
     source: `${info}#Data_Ordering (§5.98.1, Ordering's shuffle: 'If 'true' causes the order of the child elements to be randomized'): a member of a shuffling section takes one rank in its sitting, which its take draws from its decision's seed (src/sittings.ts ShuffleRank)`,
   },
-  "One seed a session": {
+  "One read an attempt": {
     source:
-      "src/ledger.ts SessionSeed: 'the seed an item session's template and response processing draw under, by the session's sitting (`stage`) and item', one a session",
+      "src/ledger.ts GradedRead: the read a graded attempt's grade was computed from, its proof's readAt and the session's presented time, one an attempt (D4)",
+  },
+  "One read an end": {
+    source:
+      "src/ledger.ts EndRead: the read an ended sitting's grade was computed from, one an end",
+  },
+  "One save an attempt": {
+    source:
+      "src/ledger.ts SubmittedSave: 'The save an attempt submitted', one an attempt, by the attempt's key",
+  },
+  "One seed an item of a stage": {
+    source:
+      "src/ledger.ts ItemStage: 'An application's item stage: a sitting that delivers its items as no test's members, each item by the stage's key and the item, with its decision's seed', each item's session derived (src/item-sessions.ts)",
+  },
+  "One sitting a stage": {
+    source:
+      "src/item-sessions.ts SittingStage: a stage is a test's sitting (TestSession) or an item stage (ItemStage), never both, so its item sessions are one sitting's",
   },
   "One test session a sitting": {
     source: `${info}#Main2p8 (§2.8: a test session is 'a group of assessment-items with an associated set of rules'): 'A stage that delivers a test holds one TestSession' (src/sittings.ts)`,
@@ -282,8 +305,20 @@ export const ledgerLaws = {
   "One value a place": {
     source: `${info}#Enumerated_CardinalityEnum (§8.17, CardinalityEnum: 'ordered'): 'an ordered's values at their places from 0, gapless', one value a place (src/ledger.ts)`,
   },
+  "One verdict a document": {
+    source:
+      "src/ledger.ts CompileVerdict: 'the compile's verdict on each published item and test, by its document'",
+  },
+  "One verdict an unscored attempt": {
+    source:
+      "src/ledger.ts AttemptUnscored: an attempt processing's grade found unscored (every recorded place it reached declined), one an attempt",
+  },
   "Ordered gapless": {
     source: `${info}#Enumerated_CardinalityEnum (§8.17, CardinalityEnum: 'ordered' - '[A,B,C] is equivalent to a similar one with value [C,B,A] whereas these two values would be considered distinct for containers with cardinality ordered'): 'an ordered's values at their places from 0, gapless' (src/ledger.ts)`,
+  },
+  "Pending at its end": {
+    source:
+      "src/ledger.ts EndPending: a pending member of an end is a demanded attempt of an ended sitting",
   },
   "Piece end": {
     source:
@@ -336,10 +371,6 @@ export const ledgerLaws = {
     source:
       "src/ledger.ts ProcessedAttempt: 'An attempt whose response processing ran', with QTI's built-in completion status after it",
   },
-  "QTI integer": {
-    source:
-      "src/scalars.ts QtiInteger: 'QTI's integer, exact ... an integral numeric of integerDigits digits' (825, the SQL grader's numeric(825, 0)), at scale 0 no NaN",
-  },
   "Rank of its test session": {
     source:
       "src/sittings.ts ShuffleRank: the rank a member takes 'in its sitting's order', of a sitting's test session",
@@ -347,13 +378,16 @@ export const ledgerLaws = {
   "Ranked members only": {
     source: `${info}#Data_Ordering (§5.98: 'If no ordering rule is given, assume that the elements are to be ordered in the order in which they are defined'): a sitting's rank is of a member of a section of its test whose ordering shuffles, every other member presented at its place: its rank's section is its place's (src/sittings.ts ShuffleRank, MemberPlace), and that section shuffles (src/test-laws.ts RankedSection, SectionShuffle), each by its key`,
   },
+  "Read of an end": {
+    source:
+      "src/ledger.ts EndRead, EndDuration: an end's read and durations are of an ended sitting",
+  },
+  "Read of its attempt": {
+    source: "src/ledger.ts GradedRead: a read is of an attempt",
+  },
   "Record declared": {
     source:
       "src/ledger.ts SnapshotRecord: 'a record response's fields in the snapshot', of a recorded variable its item declares of record cardinality",
-  },
-  "Registry value entry": {
-    source:
-      "src/registry/levels.ts RegistryValue: 'Each map table's value of each of its keys', a key its table holds",
   },
   "Reply feedback": {
     source:
@@ -361,7 +395,7 @@ export const ledgerLaws = {
   },
   "Reply score": {
     source:
-      "src/evaluations.ts ReplyScore: a replied evaluation's `score`, 'a finite float of zero or more', the contract of EvaluationOutcome's replied arm",
+      "src/evaluations.ts ReplyScore: a replied evaluation's `score`, 'a finite float of zero or more', the contract of an evaluation's reply",
   },
   "Reply within maximum": {
     source:
@@ -382,27 +416,12 @@ export const ledgerLaws = {
     source:
       "src/ledger.ts TestOutcomeRun: 'one run, by its sitting and its instant', a run of the sitting's test session's outcome processing",
   },
-  "Scorer id": {
-    source:
-      "src/keys.ts ScorerId: 'the person who scores an external-scored outcome or a rubric group by hand, an opaque text of one byte or more the application assigns, of at most scorerIdBytes UTF-8 bytes'",
-  },
   "Served for credit": {
     source:
       "src/servable.ts: 'every item session is of an item served for credit, so an item outside the verdict ... is stored as written and never served (Conformance §3)'",
   },
   "Session context of its test session": {
     source: `${info}#Data_ContextDeclaration (Table 5.34, ContextDeclaration: 'Context variables are typically used to inject the 'context' under which an item or test session is operating'): a value the delivery engine bound for a sitting's context declaration (src/ledger.ts SessionContext)`,
-  },
-  "Session seed": {
-    source:
-      "src/ledger.ts SessionSeed: 'the seed an item session's template and response processing draw under ... every item session holds one (ItemSession ⊆ SessionSeed)'",
-  },
-  "Session value once": {
-    source:
-      "src/ledger.ts ItemSessionValue: what the take's template processing set of a variable, of each kind, 'drawn once when the session is taken, never again'",
-  },
-  "Settable kind": {
-    source: `${info}#Abstract_TemplateRuleGroup (TemplateRuleGroup: a template value a template variable, qti-set-correct-response 'The response variable to have its correct value set' (Table 6.51.5), qti-set-default-value 'The response variable or outcome variable to have its default value set' (Table 6.51.4)): what template processing set names a variable of the kind its rule sets (src/ledger.ts settable)`,
   },
   "Shown before saved": {
     source: `${info}#Main2p2 (§2.2.1: 'The initial state of an item session represents the state after it has been determined that the item will be delivered to the candidate but before the delivery has taken place'; §2.3: 'The body must be presented to the candidate when the associated item session is in the interacting state. In this state, the candidate must be able to interact with each of the visible interactions and therefore set or update the values of the associated response variables'): a save is of a member the candidate was shown, in any part (src/test-laws.ts)`,
@@ -438,21 +457,13 @@ export const ledgerLaws = {
   "Some occurrence": {
     source: `${info}#Enumerated_CardinalityEnum (§8.17, CardinalityEnum: 'multiple' - 'containers may contain multiple occurrences of the same value'): 'a multiple's distinct values, each with how many times it occurs' (src/ledger.ts), at least once`,
   },
-  "Start of every session": {
+  "Submitted by an attempt": {
     source:
-      "src/ledger.ts StartVariable: every item session begins with its start, which its take writes beside its values, in one stratum; the start holds completionStatus, so every session has a header",
+      "src/ledger.ts SubmittedSave: the save an attempt submitted, named by an attempt (a snapshot of kind attempt)",
   },
-  "Start of its session": {
+  "Submitted save": {
     source:
-      "src/ledger.ts StartVariable: 'the record an item session begins with', by the session's key, its stage",
-  },
-  "Start variable declared": {
-    source:
-      "src/ledger.ts StartVariable: 'each variable that is no context' of the session's item, a declared one, a record or a built-in (SessionVariableName)",
-  },
-  "Start variable once": {
-    source:
-      "src/ledger.ts StartVariable: one header a variable of the session's start, its key the session's by its stage and the variable",
+      "src/ledger.ts SubmittedSave: 'the instant of the save, of the attempt's own item session, whose values are the attempt's responses' (a snapshot of kind save)",
   },
   "Submitted together": {
     source: `${info}#DataCharacteristic_TestPart.Attr_submission-mode (Table 5.159.5: 'simultaneous ... all submitted together at the end'): a simultaneous part's attempts exist only with its sitting's end, and its end submits every member the candidate was shown (src/test-laws.ts)`,
@@ -463,9 +474,6 @@ export const ledgerLaws = {
   "Suspension of a visit": {
     source:
       "src/sittings.ts TestSuspension: 'a TestSuspension ends one' candidate session, a visit of the sitting",
-  },
-  "Template held": {
-    source: `${info}#RootCharacteristic_ResponseProcessing.Attr_template (§4.6.1, ResponseProcessing's template: 'If a template identifier is given it may be used to locate an externally defined responseProcessing template. The rules obtained from the external template may be used instead of the rules defined within the item itself'; §4.6.2, template-location: 'If a delivery system is able to determine the correct behaviour from the template identifier alone the template-location should be ignored'): a template URI that spells a published template (reading \`built-in-templates\`) names that standard template, whose rules this delivery system must hold to process the response, as its document in the store, the reference package qti-rptemplates (src/response-programs.ts ResponseProgram, src/ledger.ts PublishedTemplateDocument)`,
   },
   "Test snapshot of its session": {
     source:
@@ -479,21 +487,17 @@ export const ledgerLaws = {
     source:
       "src/results.ts AwaitingEvaluation: 'Each sitting awaiting evaluation: ended (`TestEnd`) with no SittingFinal row', each an ended sitting that holds an attempt not final",
   },
+  "Unscored a processed attempt": {
+    source:
+      "src/ledger.ts AttemptUnscored: an unscored attempt is a processed one, its grade's verdict",
+  },
   "Value digest": {
     source:
       "src/ledger.ts imaged: a multiple's member is keyed by `image`, the SHA-256 of its cell's identity (`QtiValue.digest`: its tag and each field's image, a float by its IEEE 754 bits with every NaN one, a text by its length-prefixed UTF-8), which PostgreSQL generates from the value, so a value too wide for a B-tree entry is keyed by its 32 bytes and two members are one exactly where the cell's equality holds them one",
   },
   "Value in its header": {
     source:
-      "src/ledger.ts: a value's row is in the relation of its declared cardinality beside its header ('ItemSessionValue<Single|Multiple|Ordered>', 'Snapshot<Single|Multiple|Ordered|Record>', Start's, TestOutcome's and an assertion's alike), so a value's row has its header's",
-  },
-  "Value of a human demand": {
-    source:
-      "src/ledger.ts HumanOperatorValue: the value a person recorded for a rubric group 'the attempt's run asked a person for (HumanDemand)'",
-  },
-  "Value of its session": {
-    source:
-      "src/ledger.ts ItemSessionValue: 'a variable the item session's template processing set at the take'",
+      "src/ledger.ts: a value's row is in the relation of its declared cardinality beside its header ('Snapshot<Single|Multiple|Ordered|Record>' and TestOutcome's alike), so a value's row has its header's",
   },
   "Visits between suspensions": {
     source: `${info}#Main2p2 (§2.2.1: 'At the end of a candidate session the item may be placed into the suspended state ready for the next candidate session'): each later candidate session follows a suspension of the one before it (src/sittings.ts TestVisit)`,

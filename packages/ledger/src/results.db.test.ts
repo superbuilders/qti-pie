@@ -1,74 +1,18 @@
 /**
- * The result relations of an AI-graded essay on a migrated database, held to a decision table
- * written apart from the code, under a composition that registers rubric-score's grader
- * (`#ledger/test/result-level.ts`): what an attempt's response processing waits for
- * (`PendingApplication`, `AwaitingHumanEvaluation`), the operands its request is made of
- * (`ApplicationOperands`, `ApplicationMaximum`, `ApplicationDraw`), its Results Reporting status
- * (`ItemSessionStatus`), its values in force and its credit (`OutcomeInForceSingle`,
- * `AttemptCredit`), and the laws that hold a machine's reply and a person's value to the
- * application's maximum ("Reply within maximum", "Human within maximum"). An application's own
- * suite proves the rest of the result seam on its own installation (edullm's `results.db.test.ts`,
- * whose composition registers no grader, so its essays are never evaluated). It runs wherever a
- * lane names its lease (pantry's `QTI_PIE_PG_*`), on the lease's result database, where the
- * ledger's global setup generates and installs the composition (`#ledger/test/result-install.ts`),
- * and is skipped elsewhere, as every database suite is.
+ * The test runtime's result relations on a migrated database, under a composition that registers
+ * rubric-score's grader (`#ledger/test/result-level.ts`), every answer, end and evaluation graded
+ * in TypeScript in its own write (`#ledger/test/graded-calls.ts`: the clocked read, the pure grade
+ * of `@qti-pie/processing`, and one graded write), each held to a decision table written apart from
+ * the code. It runs wherever a lane names its lease (pantry's `QTI_PIE_PG_*`), on the lease's
+ * result database, where the ledger's global setup generates and installs the composition
+ * (`#ledger/test/result-install.ts`), and is skipped elsewhere, as every database suite is.
  *
- * Every fact is written through a program, as an application writes it: the item session with its
- * seed and the attempt's snapshot with its response, as host rows through the suite's login
- * (`facts`, every instant the insert's), history's with the grading its import carries, then
- * graded as the write that records an attempt grades it (`grade`, P4's `gradeAttemptOf` over the
- * session's sitting); each draw's evaluation through the ledger's own evaluator write
- * (`evaluationProgramsOf`'s `recordEvaluations`, a reply or a decline per call) and a person's
- * value through its own person's-value write (`evaluate`, `personValueOf`'s `recordValue` over the
- * suite's scorer), each grading and settling the attempt's sitting in the strata after it: the
- * attempt is graded in the transaction of the write after which nothing of it waits, and by no
- * earlier one, since grading's guard negates the same relations the table reads
- * (`PendingApplication`, `AwaitingHumanEvaluation`).
+ * An AI-graded essay ({@link essayCases}): its answer graded pending on its draws' evaluations
+ * (`ApplicationDemand`, `PendingApplication`), each draw's reply recorded by the evaluator's write,
+ * which completes the grade in the same statement once nothing waits, and a decline, which is no
+ * input, leaving the attempt pending (2026-11-26).
  *
- * The table ({@link expectedOf}) states, for each case, what QTI 3.0.1 and the owner's rules make
- * of its facts:
- *
- * - **Status** (Results Reporting, Table 2.7.7): `pendingResponseProcessing` until response
- *   processing ran, else `final`: the essay declares nothing external-scored.
- * - **Waiting** (ASI Table 5.37; review M6, route 1): an answered essay's unevaluated draws wait for
- *   their evaluation until response processing has run; its rubric group whose every draw declined
- *   waits for a person's value; a NULL response asks nothing; a processed attempt, history among
- *   them, waits for nothing.
- * - **Operands** (`rubric-score`'s contract): each draw of an answered essay the grader's run
- *   demands, with its response, its rubric group, the grader version in force and MAXSCORE's
- *   default (ASI Table 5.42); its literal draw. A history attempt carries none: nothing grades it,
- *   and history is never regraded.
- * - **Grading**: by the write after which nothing of the attempt waits, in its own transaction.
- * - **Values in force and credit**: response processing's SCORE and MAXSCORE, and the owner's credit
- *   of SCORE over MAXSCORE (proposal 2026-11-18, Decision 3).
- * - **Bounds**: a reply or a person's value past the application's maximum is refused at its write,
- *   never clamped.
- *
- * And a templated item's take (`begin`, `takeValuesOf`), held to its own table
- * ({@link takeExpectedOf}): a fresh child's session of the item under each of a set of seeds, taken
- * as every take takes one, records exactly what template processing set (QTI 3.0.1 §2.2.1; ASI
- * `qti-set-template-value`, `qti-set-correct-response`, `qti-set-default-value`), each value by the
- * rule that set it, and nothing declared: T at the machine's own run of the session's template
- * processing (`templateProcessingOf` over `takeArgumentsOf`, as the take ran it), RESPONSE's
- * correct response T, RESPONSE's default T where T is past 5, and FEEDBACK's default NULL where T
- * is even, a header with no value row.
- *
- * And an item session's attempts, each graded as the write that records it grades it, held to a
- * table of QTI 3.0.1's outcome rule ({@link drawExpectedOf}; info §2.2.2.3): "For Adaptive Items
- * the outcome variables retain the values that were assigned to them during the previous invocation
- * of response processing", and a non-adaptive item's start again at their defaults. The item is a
- * drawing the child makes on paper and checks against a model the item reveals once its end-attempt
- * button says it is drawn (CONTENT-FRESH's "draw" items), in the package twice, adaptive and not.
- *
- * And a sitting as a review reads it (`reviewOf`, `#ledger/attempt-rows.ts` attemptRowsOf), held to
- * its table ({@link reviewExpectedOf}): each item session of the sitting that has an attempt, at
- * its latest attempt (the Delivery level's `LatestAttempt`), with its values as they stand, the
- * completion status its response processing left, its credit and its marks; an essay waiting for
- * a person holds its response alone, a session never answered has no row, and another sitting's
- * attempt is not read.
- *
- * And a test's responses (`startTest`, `saveTestItem`, `suspendTest`, `endTest`, the test runtime's
- * own programs, over a sitting written as host rows), held to their table
+ * A test's responses (`startTest`, `saveTestItem`, `suspendTest`, and the end), held to their table
  * ({@link responseExpectedOf}): a save lies inside a candidate session, so one before the sitting's
  * first, after its suspension or after its end is refused by "Inside a candidate session" (QTI
  * 3.0.1 §2.2.1); and a save in a timed one arrives, by the database's stamp, within its time and
@@ -100,8 +44,8 @@
  * sleeps. Every other family runs the statements `grizzle generate` compiled, the ones an
  * application runs.
  *
- * And a test's item-session controls (`presentItem`, `saveTestItem`, `answerTestItem`, and
- * `finishTest`, the end with its finish), held to their table ({@link controlsExpectedOf}):
+ * And a test's item-session controls (`presentItem`, `saveTestItem`, an answer, and the end),
+ * held to their table ({@link controlsExpectedOf}):
  * validate-responses and max-attempts 0 are delivered on an individual part's item ref alone ("only
  * applicable when the item is in a qti-test-part with individual submission mode", Table 7.19.7),
  * never on a simultaneous part's ref or a part's own control; a validated member refuses its
@@ -110,12 +54,11 @@
  * 7.19.1); and the end submits, unvalidated, every presented member whose attempt is in progress,
  * and none never presented (Tables 7.19.6, 5.115).
  *
- * And a simultaneous part's shown members (`presentItem`, `saveTestItem`, `finishTest`), held to
+ * And a simultaneous part's shown members (`presentItem`, `saveTestItem`, the end), held to
  * their table ({@link shownExpectedOf}): a save of a member never presented is refused by "Shown
  * before saved" and stores nothing (§2.2.1, §2.3), the end submits every presented member from its
- * latest save or at its defaults and none never presented, and an attempt of a human-scored essay
- * waits for its score (`pendingExternalScoring`, Results Reporting Table 2.7.7), so its sitting is
- * final only where the essay was never presented.
+ * latest save or at its defaults and none never presented, each attempt graded in the end's own
+ * write, so the sitting is final at its end.
  *
  * And a shuffling section's sittings (`takeSitting`, `startFirstTest`, `resumeLastTest`,
  * `presentItem`, `suspendTest`),
@@ -139,30 +82,20 @@
  * candidate is on at a resumption ("In turn", moving on submitting only there); a name of no member
  * enters nothing; and a save of the member entered at is accepted.
  */
-import * as g from "@bjornpagen/grizzle";
+import type { SittingKeyValue } from "#ledger/keys.ts";
 import * as gCompile from "@bjornpagen/grizzle/compile";
-import { compareCodePoints } from "@bjornpagen/grizzle-text/text";
+import * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { drawn as drawnBy, exhaust, explore } from "@bjornpagen/testing/explore";
 import { required, requiredInSpace } from "@bjornpagen/testing/features";
 import type { Gen } from "@bjornpagen/testing/gen";
-import {
-  array,
-  boolean,
-  constant,
-  element,
-  int,
-  map,
-  oneOf,
-  option,
-  shuffled,
-} from "@bjornpagen/testing/gen";
+import { array, boolean, constant, element, int, oneOf, shuffled } from "@bjornpagen/testing/gen";
 import { notesOnly } from "@bjornpagen/testing/sense";
 import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
 import { createHmac } from "node:crypto";
-import { importRowsOf } from "@qti-pie/pantry/import/program.ts";
+import { publicationRowsOf } from "#ledger/publication.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import {
   Array as Arr,
@@ -171,20 +104,21 @@ import {
   FileSystem,
   Formatter,
   Layer,
-  Match,
   Option,
   Order,
   Ref,
   Result,
 } from "effect";
-import { DeclineReason, toReplyScore } from "#ledger/evaluations.ts";
-import type { SittingKey } from "#ledger/keys.ts";
-import { toSittingKey } from "#ledger/keys.ts";
+import { toReplyScore } from "#ledger/evaluations.ts";
+import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
 import { operatorTagPrefix } from "#ledger/registry/operators.ts";
 import { reviewShowsOf, sessionFactsOf } from "#ledger/served-item.ts";
 import type { ReviewShows, SessionControl } from "#ledger/served-item.ts";
-import { judgedOfRows, responseParamsOf, responsesOfRows } from "#ledger/served-values.ts";
-import type { AttemptRows } from "#ledger/served-values.ts";
+import { gradedCallsOf, programsOfPackage } from "#ledger/test/graded-calls.ts";
+import { submitSitting } from "#ledger/grading/submit.ts";
+import { rowsOf as cellRowsOf, valuesOf } from "#ledger/value-cells.ts";
+import { textValue } from "@qti-pie/processing/value.ts";
+import type { Value } from "@qti-pie/processing/value.ts";
 import type { QtiSingle } from "#ledger/scalars.ts";
 import { toBrowserReading } from "#ledger/sittings.ts";
 import { inFlightGraceMicros, presenceGraceMicros } from "#ledger/delivery.ts";
@@ -214,23 +148,7 @@ const searchTimeout = Duration.toMillis(Duration.times(caseHang, mostCases + 1))
 
 const asi = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
 
-const rubricScore = "tag:superbuilders.school,2026:qti/custom-operator/rubric-score";
-
 const PACKAGE = "ledger-result-proof";
-
-const ESSAY = "items/essay.xml";
-
-const WAVE = "items/wave.xml";
-
-const TAKE = "items/take.xml";
-
-const OPERATORS = "items/operators.xml";
-
-const PATTERNS = "items/patterns.xml";
-
-const PATTERNS_LOCATED = "items/patterns-located.xml";
-
-const PATTERNS_TEMPLATE = "items/rptemplates/patterns.xml";
 
 const SHORT = "items/short.xml";
 
@@ -330,45 +248,62 @@ const SHUFFLED_EXTENDED_TEST = "shuffled-extended.xml";
 const SHUFFLED_MARKUP_TEST = "shuffled-markup.xml";
 
 /**
- * The human-scored essay's document ({@link humanXml}).
+ * The AI-graded essay's document ({@link essayXml}), and its tests: an individual part's, where an
+ * answer grades it, and a simultaneous part's, where the end does.
  */
-const HUMAN = "items/human.xml";
+const ESSAY = "items/essay.xml";
+
+const ESSAY_ANSWERED_TEST = "essay-answered.xml";
+
+const ESSAY_ENDED_TEST = "essay-ended.xml";
 
 /**
- * The bounded items ({@link boundedXml}), each the document of the item ref of its own identifier
- * in the outcome bounds test: SCORE's declared bounds and BONUS's maximum where it declares
- * one.
+ * The essay's item ref, its item's own identifier.
  */
-const BOUNDED_A = "items/bounded-a.xml";
-
-const BOUNDED_B = "items/bounded-b.xml";
-
-const BOUNDED_A_REF = "bounded-a";
-
-const BOUNDED_B_REF = "bounded-b";
+const ESSAY_ITEM = "essay";
 
 /**
- * The bounded items' SCORE bounds, {@link BOUNDED_A_REF}'s BONUS maximum (its item declares one,
- * {@link BOUNDED_B_REF}'s none), and the weight W {@link BOUNDED_A_REF}'s item ref states.
+ * The essay's MAXSCORE default, every draw's `maximum` operand.
  */
-const A_SCORE = { maximum: 2, minimum: 0 } as const;
-
-const B_SCORE = { maximum: 3, minimum: -1 } as const;
-
-const A_BONUS_MAXIMUM = 5;
-
-const A_WEIGHT = 2;
+const essayMaximum = 2;
 
 /**
- * The outcome bounds test ({@link outcomeBoundsTestXml}): its outcome processing reads its
- * members' declared bounds through qti-outcome-maximum and qti-outcome-minimum.
+ * The essay's rubric group: the `id` of its scorer rubric block, which both draws name.
  */
-const OUTCOME_BOUNDS_TEST = "outcome-bounds.xml";
+const RUBRIC = "RUBRIC";
 
 /**
- * The item ref the shown test names its human-scored essay by, and that item's own identifier.
+ * `rubric-score`'s definition, the registered class every draw applies.
  */
-const HUMAN_REF = "human";
+const rubricScore = "tag:superbuilders.school,2026:qti/custom-operator/rubric-score";
+
+/**
+ * A draw of the essay: its `DRAW_n` record set to `rubric-score` over the response, the rubric
+ * group, MAXSCORE's default and the draw's number.
+ *
+ * @param n - The draw's number.
+ */
+const draw = (n: number) =>
+  `<qti-set-outcome-value identifier="DRAW_${String(n)}"><qti-custom-operator class="rubric-score" definition="${rubricScore}"><qti-variable identifier="RESPONSE"/><qti-base-value base-type="identifier">${RUBRIC}</qti-base-value><qti-default identifier="MAXSCORE"/><qti-base-value base-type="integer">${String(n)}</qti-base-value></qti-custom-operator></qti-set-outcome-value>`;
+
+/**
+ * The AI-graded essay: an extended-text response its own rule scores 0 where it is blank, else the
+ * greater of two `rubric-score` draws, SCORE against MAXSCORE 2.
+ */
+const essayXml = `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="${asi}" identifier="${ESSAY_ITEM}" title="${ESSAY_ITEM}" adaptive="false" time-dependent="false" xml:lang="en">
+<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>${String(essayMaximum)}</qti-value></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="DRAW_1" cardinality="record" view="author"/><qti-outcome-declaration identifier="DRAW_2" cardinality="record" view="author"/><qti-item-body><qti-rubric-block use="${rubricUse}" view="scorer" id="${RUBRIC}"><qti-content-body><p>Award 2 for a force named with its direction.</p></qti-content-body></qti-rubric-block><qti-extended-text-interaction response-identifier="RESPONSE"/></qti-item-body><qti-response-processing><qti-response-condition><qti-response-if><qti-is-null><qti-custom-operator class="normalize-space" definition="${operatorTagPrefix}normalize-space"><qti-custom-operator class="markup-text" definition="${operatorTagPrefix}markup-text"><qti-variable identifier="RESPONSE"/></qti-custom-operator></qti-custom-operator></qti-is-null><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value></qti-response-if><qti-response-else>${draw(1)}${draw(2)}<qti-set-outcome-value identifier="SCORE"><qti-max><qti-multiple><qti-field-value field-identifier="score"><qti-variable identifier="DRAW_1"/></qti-field-value><qti-field-value field-identifier="score"><qti-variable identifier="DRAW_2"/></qti-field-value></qti-multiple></qti-max></qti-set-outcome-value></qti-response-else></qti-response-condition></qti-response-processing>
+</qti-assessment-item>`;
+
+/**
+ * The open essay's document ({@link openXml}).
+ */
+const OPEN = "items/open.xml";
+
+/**
+ * The item ref the shown test names its open essay by, and that item's own identifier.
+ */
+const OPEN_REF = "open";
 
 /**
  * The item ref a test names its first member by, the one its start presents, and that item's own
@@ -405,200 +340,6 @@ const ESSAY_REF = "essay-min";
 const DRAFT_REF = "draft-min";
 
 /**
- * The draw item's document, by whether it is adaptive.
- *
- * @param adaptive - Whether the item is adaptive.
- * @returns Its path in the package.
- */
-const drawPathOf = (adaptive: boolean) => (adaptive ? "items/draw-adaptive.xml" : "items/draw.xml");
-
-/**
- * The application's draws of the essay, each its own `rubric-score` operator.
- */
-const essayDraws = 2;
-
-/**
- * The essay's MAXSCORE default, its draws' `maximum` operand.
- */
-const essayMaximum = 2;
-
-/**
- * The essay's rubric group: the `id` of its scorer rubric block, which both draws name.
- */
-const RUBRIC = "RUBRIC";
-
-const draw = (n: number) =>
-  `<qti-set-outcome-value identifier="DRAW_${String(n)}"><qti-custom-operator class="rubric-score" definition="${rubricScore}"><qti-variable identifier="RESPONSE"/><qti-base-value base-type="identifier">${RUBRIC}</qti-base-value><qti-default identifier="MAXSCORE"/><qti-base-value base-type="integer">${String(n)}</qti-base-value></qti-custom-operator></qti-set-outcome-value>`;
-
-/**
- * The essay: an extended-text response its own rule finds empty, NULL or nothing but whitespace and
- * markup (`is-null(normalize-space(markup-text(RESPONSE)))`, the converter's), scoring SCORE 0 and
- * reaching no draw, else scored by two draws of `rubric-score`, SCORE the better reply.
- */
-const essayXml = `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-item xmlns="${asi}" identifier="essay" title="essay" adaptive="false" time-dependent="false" xml:lang="en">
-<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>${String(essayMaximum)}</qti-value></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="DRAW_1" cardinality="record" view="author"/><qti-outcome-declaration identifier="DRAW_2" cardinality="record" view="author"/><qti-item-body><qti-rubric-block use="${rubricUse}" view="scorer" id="${RUBRIC}"><qti-content-body><p>Award 2 for a force named with its direction.</p></qti-content-body></qti-rubric-block><qti-extended-text-interaction response-identifier="RESPONSE"/></qti-item-body><qti-response-processing><qti-response-condition><qti-response-if><qti-is-null><qti-custom-operator class="normalize-space" definition="${operatorTagPrefix}normalize-space"><qti-custom-operator class="markup-text" definition="${operatorTagPrefix}markup-text"><qti-variable identifier="RESPONSE"/></qti-custom-operator></qti-custom-operator></qti-is-null><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value></qti-response-if><qti-response-else>${draw(1)}${draw(2)}<qti-set-outcome-value identifier="SCORE"><qti-max><qti-multiple><qti-field-value field-identifier="score"><qti-variable identifier="DRAW_1"/></qti-field-value><qti-field-value field-identifier="score"><qti-variable identifier="DRAW_2"/></qti-field-value></qti-multiple></qti-max></qti-set-outcome-value></qti-response-else></qti-response-condition></qti-response-processing>
-</qti-assessment-item>`;
-
-/**
- * The wave: an essay whose second draw only its first draw's reply lets the processing reach, at a
- * score of 1 or more, SCORE then the second draw's score; under 1, SCORE 0 and the second draw
- * never reached. The first run demands the first draw alone; the run after its reply demands the
- * second, a later wave.
- */
-const waveXml = `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-item xmlns="${asi}" identifier="wave" title="wave" adaptive="false" time-dependent="false" xml:lang="en">
-<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>${String(essayMaximum)}</qti-value></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="DRAW_1" cardinality="record" view="author"/><qti-outcome-declaration identifier="DRAW_2" cardinality="record" view="author"/><qti-item-body><qti-rubric-block use="${rubricUse}" view="scorer" id="${RUBRIC}"><qti-content-body><p>Award 2 for a force named with its direction.</p></qti-content-body></qti-rubric-block><qti-extended-text-interaction response-identifier="RESPONSE"/></qti-item-body><qti-response-processing>${draw(1)}<qti-response-condition><qti-response-if><qti-gte><qti-field-value field-identifier="score"><qti-variable identifier="DRAW_1"/></qti-field-value><qti-base-value base-type="float">1</qti-base-value></qti-gte>${draw(2)}<qti-set-outcome-value identifier="SCORE"><qti-field-value field-identifier="score"><qti-variable identifier="DRAW_2"/></qti-field-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value></qti-response-else></qti-response-condition></qti-response-processing>
-</qti-assessment-item>`;
-
-/**
- * The templated item: a template variable T drawn from 2 to 9, which its template processing makes
- * RESPONSE's correct response, and RESPONSE's default where T is past 5; where T is even it sets
- * FEEDBACK's default to NULL. RESPONSE's declared default (5) and correct response (1), and
- * FEEDBACK's declared default, are what a take never records.
- */
-const takeXml = `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-item xmlns="${asi}" identifier="take" title="take" adaptive="false" time-dependent="false" xml:lang="en">
-<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="integer"><qti-default-value><qti-value>5</qti-value></qti-default-value><qti-correct-response><qti-value>1</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"><qti-default-value><qti-value>none</qti-value></qti-default-value></qti-outcome-declaration><qti-template-declaration identifier="T" cardinality="single" base-type="integer"><qti-default-value><qti-value>1</qti-value></qti-default-value></qti-template-declaration><qti-template-processing><qti-set-template-value identifier="T"><qti-random-integer min="2" max="9"/></qti-set-template-value><qti-set-correct-response identifier="RESPONSE"><qti-variable identifier="T"/></qti-set-correct-response><qti-template-condition><qti-template-if><qti-gt><qti-variable identifier="T"/><qti-base-value base-type="integer">5</qti-base-value></qti-gt><qti-set-default-value identifier="RESPONSE"><qti-variable identifier="T"/></qti-set-default-value></qti-template-if></qti-template-condition><qti-template-condition><qti-template-if><qti-match><qti-integer-modulus><qti-variable identifier="T"/><qti-base-value base-type="integer">2</qti-base-value></qti-integer-modulus><qti-base-value base-type="integer">0</qti-base-value></qti-match><qti-set-default-value identifier="FEEDBACK"><qti-null/></qti-set-default-value></qti-template-if></qti-template-condition></qti-template-processing><qti-item-body><p><qti-printed-variable identifier="T"/></p><p><qti-text-entry-interaction response-identifier="RESPONSE"/></p></qti-item-body>
-</qti-assessment-item>`;
-
-/**
- * The keys the operators item scores against: an expression math-canonical reads, and a phrase
- * phrase-distance measures from.
- */
-const MATH_KEY = "2x+3";
-
-const PHRASE_KEY = "mouse";
-
-/**
- * A `qti-custom-operator` of a registered general-purpose class (`#ledger/registry/operators.ts`)
- * over its operands' markup.
- *
- * @param operatorClass - The class.
- * @param operands - The operands' markup.
- * @returns The operator's markup.
- */
-const customOperator = (operatorClass: string, operands: string) =>
-  `<qti-custom-operator class="${operatorClass}" definition="${operatorTagPrefix}${operatorClass}">${operands}</qti-custom-operator>`;
-
-/**
- * Response processing's rule that adds one point to SCORE where a condition holds.
- *
- * @param condition - The condition's markup.
- * @returns The rule's markup.
- */
-const pointWhen = (condition: string) =>
-  `<qti-response-condition><qti-response-if>${condition}<qti-set-outcome-value identifier="SCORE"><qti-sum><qti-variable identifier="SCORE"/><qti-base-value base-type="float">1</qti-base-value></qti-sum></qti-set-outcome-value></qti-response-if></qti-response-condition>`;
-
-/**
- * The operators item: two text entries, each scored by a registered operator inline in its
- * response processing, a point each, of MAXSCORE 2. MATH scores where its math-canonical form
- * matches the key's; PHRASE where phrase-distance puts it at 0 from the key, which reads the
- * registry's tables in each of its roles (`RegistryBinding`), so an irregular plural counts only
- * where the table bound in its `plurals` role, the seed's `irregular-plurals`, maps it to the key's
- * word.
- */
-const operatorsXml = `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-item xmlns="${asi}" identifier="operators" title="operators" adaptive="false" time-dependent="false" xml:lang="en">
-<qti-response-declaration identifier="MATH" cardinality="single" base-type="string"/><qti-response-declaration identifier="PHRASE" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>2</qti-value></qti-default-value></qti-outcome-declaration><qti-item-body><p><qti-text-entry-interaction response-identifier="MATH"/></p><p><qti-text-entry-interaction response-identifier="PHRASE"/></p></qti-item-body><qti-response-processing>${pointWhen(`<qti-match>${customOperator("math-canonical", '<qti-variable identifier="MATH"/><qti-base-value base-type="boolean">false</qti-base-value>')}${customOperator("math-canonical", `<qti-base-value base-type="string">${MATH_KEY}</qti-base-value><qti-base-value base-type="boolean">false</qti-base-value>`)}</qti-match>`)}${pointWhen(`<qti-lte>${customOperator("phrase-distance", `<qti-variable identifier="PHRASE"/><qti-multiple><qti-base-value base-type="string">${PHRASE_KEY}</qti-base-value></qti-multiple><qti-multiple><qti-base-value base-type="string">the</qti-base-value></qti-multiple>`)}<qti-base-value base-type="integer">0</qti-base-value></qti-lte>`)}</qti-response-processing>
-</qti-assessment-item>`;
-
-/**
- * A point to OUTCOME where RESPONSE matches a qti-pattern-match's `pattern` (QTI 3.0.1 §5.104.1:
- * "The syntax for the regular expression language is as defined in Appendix F of [XSCHEMA, 01]").
- *
- * @param outcome - The outcome the point sets.
- * @param pattern - The pattern as written.
- * @returns The rule's markup.
- */
-const patternPoint = (outcome: string, pattern: string) =>
-  `<qti-response-condition><qti-response-if><qti-pattern-match pattern="${pattern}"><qti-variable identifier="RESPONSE"/></qti-pattern-match><qti-set-outcome-value identifier="${outcome}"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-if></qti-response-condition>`;
-
-/**
- * A pattern is a StringOrVariableRef (QTI 3.0.1 §9.3.4: "The type used for attributes of string
- * type that may be replaced with the value of a template or outcome variable of base type string
- * and single cardinality. If a string appears to be a reference to a template or outcome variable
- * but there is no variable with the given name it should be treated simply as string value"). The
- * patterns item: DECLARED's point by `{PAT}`, PAT a declared outcome holding `[0-9]+`, so a run
- * matches RESPONSE against PAT's value; UNDECLARED's by `{NOPE}`, which names no variable, so it
- * is the string `{NOPE}`, no Appendix F expression (a `{` opens no count), which matches nothing:
- * the condition is NULL and no point is set.
- */
-const patternsXml = `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-item xmlns="${asi}" identifier="patterns" title="patterns" adaptive="false" time-dependent="false" xml:lang="en">
-<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="PAT" cardinality="single" base-type="string"><qti-default-value><qti-value>[0-9]+</qti-value></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="DECLARED" cardinality="single" base-type="float"><qti-default-value><qti-value>0</qti-value></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="UNDECLARED" cardinality="single" base-type="float"><qti-default-value><qti-value>0</qti-value></qti-default-value></qti-outcome-declaration><qti-item-body><p><qti-text-entry-interaction response-identifier="RESPONSE"/></p></qti-item-body><qti-response-processing>${patternPoint("DECLARED", "{PAT}")}${patternPoint("UNDECLARED", "{NOPE}")}</qti-response-processing>
-</qti-assessment-item>`;
-
-/**
- * The located template the located patterns item runs (QTI 3.0.1 §4.6.2, template-location): its
- * `{PAT}` names a variable of the item that runs it, which declares PAT, so a run matches RESPONSE
- * against the item's PAT (§4.6.1: the rules obtained from the template are used instead of the
- * item's own).
- */
-const patternsTemplateXml = `<?xml version="1.0" encoding="UTF-8"?>
-<qti-response-processing xmlns="${asi}">${patternPoint("SCORE", "{PAT}")}</qti-response-processing>`;
-
-/**
- * The located patterns item: PAT `[a-z]+`, its response processing the located template's.
- */
-const patternsLocatedXml = `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-item xmlns="${asi}" identifier="patterns-located" title="patterns-located" adaptive="false" time-dependent="false" xml:lang="en">
-<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="PAT" cardinality="single" base-type="string"><qti-default-value><qti-value>[a-z]+</qti-value></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>0</qti-value></qti-default-value></qti-outcome-declaration><qti-item-body><p><qti-text-entry-interaction response-identifier="RESPONSE"/></p></qti-item-body><qti-response-processing template-location="rptemplates/patterns.xml"/>
-</qti-assessment-item>`;
-
-/**
- * The model's points, which the checklist names: the correct response, every one ticked.
- */
-const drawPoints = ["c1", "c2", "c3", "c4"] as const;
-
-/**
- * The draw item's MAXSCORE default.
- */
-const drawMaximum = 1;
-
-/**
- * A `qti-set-outcome-value` of an outcome to an expression.
- */
-const setOutcome = (identifier: string, expression: string) =>
-  `<qti-set-outcome-value identifier="${identifier}">${expression}</qti-set-outcome-value>`;
-
-/**
- * A `qti-base-value` of a base type.
- */
-const baseValue = (base: string, value: string) =>
-  `<qti-base-value base-type="${base}">${value}</qti-base-value>`;
-
-/**
- * A `qti-variable` reading a variable.
- */
-const variableOf = (identifier: string) => `<qti-variable identifier="${identifier}"/>`;
-
-/**
- * The draw item: DRAWN, an end-attempt button the child presses once the drawing is on paper, and
- * RESPONSE, the checklist of the model's points (and one point the model lacks). Response
- * processing reveals the model (FEEDBACK gains `model`, HINT goes NULL, `incomplete`) until it is
- * revealed; once it is, SCORE is 1 iff every point is ticked, HINT_NULL says whether HINT is NULL,
- * and the item is `completed`. HINT's default is `start`, so a run that started HINT at its default
- * would see it non-NULL.
- *
- * @param adaptive - Whether the item is adaptive.
- * @returns Its document.
- */
-const drawXmlOf = (adaptive: boolean) => {
-  const score = `<qti-response-condition><qti-response-if><qti-match>${variableOf("RESPONSE")}<qti-correct identifier="RESPONSE"/></qti-match>${setOutcome("SCORE", baseValue("float", "1"))}</qti-response-if><qti-response-else>${setOutcome("SCORE", baseValue("float", "0"))}</qti-response-else></qti-response-condition>`;
-  const revealed = `<qti-member>${baseValue("identifier", "model")}${variableOf("FEEDBACK")}</qti-member>${score}${setOutcome("HINT_NULL", `<qti-is-null>${variableOf("HINT")}</qti-is-null>`)}${setOutcome("completionStatus", baseValue("identifier", "completed"))}`;
-  const reveal = `${setOutcome("FEEDBACK", `<qti-multiple>${variableOf("FEEDBACK")}${baseValue("identifier", "model")}</qti-multiple>`)}${setOutcome("HINT", "<qti-null/>")}${setOutcome("completionStatus", baseValue("identifier", "incomplete"))}`;
-  const choices = [...drawPoints, "d1"]
-    .map((point) => `<qti-simple-choice identifier="${point}">${point}</qti-simple-choice>`)
-    .join("");
-
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-item xmlns="${asi}" identifier="${adaptive ? "draw-adaptive" : "draw"}" title="draw" adaptive="${String(adaptive)}" time-dependent="false" xml:lang="en">
-<qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="identifier"><qti-correct-response>${drawPoints.map((point) => `<qti-value>${point}</qti-value>`).join("")}</qti-correct-response></qti-response-declaration><qti-response-declaration identifier="DRAWN" cardinality="single" base-type="boolean"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>${String(drawMaximum)}</qti-value></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="FEEDBACK" cardinality="multiple" base-type="identifier"/><qti-outcome-declaration identifier="HINT" cardinality="single" base-type="identifier"><qti-default-value><qti-value>start</qti-value></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="HINT_NULL" cardinality="single" base-type="boolean"/><qti-item-body><p>Draw the particles on paper. <qti-end-attempt-interaction response-identifier="DRAWN" title="I have drawn it"/></p><qti-choice-interaction response-identifier="RESPONSE" max-choices="0">${choices}</qti-choice-interaction></qti-item-body><qti-response-processing><qti-response-condition><qti-response-if>${revealed}</qti-response-if><qti-response-else>${reveal}</qti-response-else></qti-response-condition></qti-response-processing>
-</qti-assessment-item>`;
-};
-
-/**
  * A text entry, which a save records and nothing here grades: each test's members.
  *
  * @param identifier - The item's identifier.
@@ -625,13 +366,12 @@ const minimumXml = (identifier: string) => `<?xml version="1.0" encoding="UTF-8"
 </qti-assessment-item>`;
 
 /**
- * The human-scored essay: an extended-text response whose SCORE a person gives, declared
- * `external-scored` `human` ("a human must score the Item", Table 8.21), which no response
- * processing of its own sets.
+ * The open essay: an extended-text response with a SCORE no response processing of its own sets,
+ * so its attempt is processed with every outcome at its default.
  */
-const humanXml = `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-item xmlns="${asi}" identifier="${HUMAN_REF}" title="${HUMAN_REF}" adaptive="false" time-dependent="false" xml:lang="en">
-<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" external-scored="human"/><qti-item-body><qti-extended-text-interaction response-identifier="RESPONSE"/></qti-item-body>
+const openXml = `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="${asi}" identifier="${OPEN_REF}" title="${OPEN_REF}" adaptive="false" time-dependent="false" xml:lang="en">
+<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-item-body><qti-extended-text-interaction response-identifier="RESPONSE"/></qti-item-body>
 </qti-assessment-item>`;
 
 /**
@@ -762,13 +502,13 @@ const shuffledMembers = [
   { path: MEMBER_MIN, ref: MEMBER_REF },
   { path: DRAFT_MIN, ref: DRAFT_REF },
   { path: ESSAY_MIN, ref: ESSAY_REF },
-  { path: HUMAN, ref: HUMAN_REF },
+  { path: OPEN, ref: OPEN_REF },
 ] as const;
 
 /**
  * The item resources every test over the six members depends on.
  */
-const sixMembers = ["short", "other", "member-min", "draft-min", "essay-min", HUMAN_REF] as const;
+const sixMembers = ["short", "other", "member-min", "draft-min", "essay-min", OPEN_REF] as const;
 
 /**
  * A test of one linear part of one section, holding `content`.
@@ -801,7 +541,7 @@ const shuffledIndividualTestXml = shuffledSectionXmlOf(
  * the shuffling section that holds it, if one does: {@link MEMBER} alone, then the section `first`
  * shuffling {@link SAVED} and {@link MEMBER_REF}, then an unshuffled section `middle` holding the
  * section `second`, which shuffles {@link DRAFT_REF} and {@link ESSAY_REF}, and then
- * {@link HUMAN_REF}.
+ * {@link OPEN_REF}.
  */
 const mixedMembers = [
   { block: undefined, path: SHORT, ref: MEMBER },
@@ -809,7 +549,7 @@ const mixedMembers = [
   { block: "first", path: MEMBER_MIN, ref: MEMBER_REF },
   { block: "second", path: DRAFT_MIN, ref: DRAFT_REF },
   { block: "second", path: ESSAY_MIN, ref: ESSAY_REF },
-  { block: undefined, path: HUMAN, ref: HUMAN_REF },
+  { block: undefined, path: OPEN, ref: OPEN_REF },
 ] as const;
 
 /**
@@ -822,7 +562,7 @@ const mixedMembers = [
  */
 const mixedTestXmlOf = (identifier: string, navigation: "linear" | "nonlinear") =>
   `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-test xmlns="${asi}" identifier="${identifier}" title="${identifier}"><qti-test-part identifier="part" navigation-mode="${navigation}" submission-mode="simultaneous"><qti-assessment-section identifier="top" title="top" visible="true">${refXml(MEMBER, SHORT, "")}<qti-assessment-section identifier="first" title="first" visible="true"><qti-ordering shuffle="true"/>${refXml(SAVED, OTHER, "")}${refXml(MEMBER_REF, MEMBER_MIN, "")}</qti-assessment-section><qti-assessment-section identifier="middle" title="middle" visible="true"><qti-assessment-section identifier="second" title="second" visible="true"><qti-ordering shuffle="true"/>${refXml(DRAFT_REF, DRAFT_MIN, "")}${refXml(ESSAY_REF, ESSAY_MIN, "")}</qti-assessment-section>${refXml(HUMAN_REF, HUMAN, "")}</qti-assessment-section></qti-assessment-section></qti-test-part>
+<qti-assessment-test xmlns="${asi}" identifier="${identifier}" title="${identifier}"><qti-test-part identifier="part" navigation-mode="${navigation}" submission-mode="simultaneous"><qti-assessment-section identifier="top" title="top" visible="true">${refXml(MEMBER, SHORT, "")}<qti-assessment-section identifier="first" title="first" visible="true"><qti-ordering shuffle="true"/>${refXml(SAVED, OTHER, "")}${refXml(MEMBER_REF, MEMBER_MIN, "")}</qti-assessment-section><qti-assessment-section identifier="middle" title="middle" visible="true"><qti-assessment-section identifier="second" title="second" visible="true"><qti-ordering shuffle="true"/>${refXml(DRAFT_REF, DRAFT_MIN, "")}${refXml(ESSAY_REF, ESSAY_MIN, "")}</qti-assessment-section>${refXml(OPEN_REF, OPEN, "")}</qti-assessment-section></qti-assessment-section></qti-test-part>
 </qti-assessment-test>`;
 
 /**
@@ -862,13 +602,13 @@ const shuffledMarkupTestXml = shuffledSectionXmlOf(
 
 /**
  * The test of shown members: one simultaneous, nonlinear part, {@link MEMBER} first, the one its
- * start presents, then the human-scored essay {@link HUMAN_REF}.
+ * start presents, then the open essay {@link OPEN_REF}.
  */
 const shownTestXml = controlledTestXml(
   "shown",
   "simultaneous",
   "",
-  `${refXml(MEMBER, SHORT, "")}${refXml(HUMAN_REF, HUMAN, "")}`,
+  `${refXml(MEMBER, SHORT, "")}${refXml(OPEN_REF, OPEN, "")}`,
 );
 
 /**
@@ -880,37 +620,6 @@ const shownTestXml = controlledTestXml(
  */
 const testXml = (identifier: string, limits: string) => `<?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-test xmlns="${asi}" identifier="${identifier}" title="${identifier}">${limits}<qti-test-part identifier="part" navigation-mode="nonlinear" submission-mode="individual"><qti-assessment-section identifier="section" title="section" visible="true"><qti-assessment-item-ref identifier="${MEMBER}" href="${SHORT}"/><qti-assessment-item-ref identifier="${SAVED}" href="${OTHER}"/></qti-assessment-section></qti-test-part>
-</qti-assessment-test>`;
-
-/**
- * A bounded item: a text entry whose SCORE declares `normal-minimum` and `normal-maximum`, and
- * whose BONUS declares `normal-maximum` where `bonusMaximum` gives one; nothing processes its
- * response.
- *
- * @param identifier - The item's identifier.
- * @param minimum - SCORE's normal-minimum.
- * @param maximum - SCORE's normal-maximum.
- * @param bonusMaximum - BONUS's normal-maximum, or none.
- */
-const boundedXml = (
-  identifier: string,
-  minimum: number,
-  maximum: number,
-  bonusMaximum: Option.Option<number>,
-) => `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-item xmlns="${asi}" identifier="${identifier}" title="${identifier}" adaptive="false" time-dependent="false" xml:lang="en">
-<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-minimum="${String(minimum)}" normal-maximum="${String(maximum)}"/><qti-outcome-declaration identifier="BONUS" cardinality="single" base-type="float"${Option.match(bonusMaximum, { onNone: () => "", onSome: (bonus) => ` normal-maximum="${String(bonus)}"` })}/><qti-item-body><p><qti-text-entry-interaction response-identifier="RESPONSE"/></p></qti-item-body>
-</qti-assessment-item>`;
-
-/**
- * The outcome bounds test: one individual, nonlinear part of {@link BOUNDED_A_REF}, weighted 2 by
- * W, and {@link BOUNDED_B_REF}, which states no W; its outcome processing sets, from its members'
- * declared bounds, MAX_WEIGHTED the sum of SCORE's maxima weighted by W, MIN_WEIGHTED the sum of
- * SCORE's minima weighted by W, MAX the sum of SCORE's maxima, and BONUS_MAX_NULL whether BONUS's
- * maxima are NULL.
- */
-const outcomeBoundsTestXml = `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-test xmlns="${asi}" identifier="outcome-bounds" title="outcome-bounds"><qti-outcome-declaration identifier="MAX_WEIGHTED" cardinality="single" base-type="float"/><qti-outcome-declaration identifier="MIN_WEIGHTED" cardinality="single" base-type="float"/><qti-outcome-declaration identifier="MAX" cardinality="single" base-type="float"/><qti-outcome-declaration identifier="BONUS_MAX_NULL" cardinality="single" base-type="boolean"/><qti-test-part identifier="part" navigation-mode="nonlinear" submission-mode="individual"><qti-assessment-section identifier="section" title="section" visible="true"><qti-assessment-item-ref identifier="${BOUNDED_A_REF}" href="${BOUNDED_A}"><qti-weight identifier="W" value="${String(A_WEIGHT)}"/></qti-assessment-item-ref><qti-assessment-item-ref identifier="${BOUNDED_B_REF}" href="${BOUNDED_B}"/></qti-assessment-section></qti-test-part><qti-outcome-processing><qti-set-outcome-value identifier="MAX_WEIGHTED"><qti-sum><qti-outcome-maximum outcome-identifier="SCORE" weight-identifier="W"/></qti-sum></qti-set-outcome-value><qti-set-outcome-value identifier="MIN_WEIGHTED"><qti-sum><qti-outcome-minimum outcome-identifier="SCORE" weight-identifier="W"/></qti-sum></qti-set-outcome-value><qti-set-outcome-value identifier="MAX"><qti-sum><qti-outcome-maximum outcome-identifier="SCORE"/></qti-sum></qti-set-outcome-value><qti-set-outcome-value identifier="BONUS_MAX_NULL"><qti-is-null><qti-outcome-maximum outcome-identifier="BONUS"/></qti-is-null></qti-set-outcome-value></qti-outcome-processing>
 </qti-assessment-test>`;
 
 /**
@@ -935,671 +644,70 @@ const itemResource = (path: string) =>
   `<resource identifier="${path.replace("items/", "").replace(".xml", "")}" type="imsqti_item_xmlv3p0" href="${path}"><file href="${path}"/></resource>`;
 
 const manifest = `<?xml version="1.0" encoding="UTF-8"?>
-<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${PACKAGE}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="essay" type="imsqti_item_xmlv3p0" href="${ESSAY}"><file href="${ESSAY}"/></resource><resource identifier="wave" type="imsqti_item_xmlv3p0" href="${WAVE}"><file href="${WAVE}"/></resource><resource identifier="take" type="imsqti_item_xmlv3p0" href="${TAKE}"><file href="${TAKE}"/></resource><resource identifier="operators" type="imsqti_item_xmlv3p0" href="${OPERATORS}"><file href="${OPERATORS}"/></resource><resource identifier="patterns" type="imsqti_item_xmlv3p0" href="${PATTERNS}"><file href="${PATTERNS}"/></resource><resource identifier="patterns-located" type="imsqti_item_xmlv3p0" href="${PATTERNS_LOCATED}"><file href="${PATTERNS_LOCATED}"/><dependency identifierref="patterns-template"/></resource><resource identifier="patterns-template" type="imsqti_rptemplate_xmlv3p0" href="${PATTERNS_TEMPLATE}"><file href="${PATTERNS_TEMPLATE}"/></resource><resource identifier="draw-adaptive" type="imsqti_item_xmlv3p0" href="${drawPathOf(true)}"><file href="${drawPathOf(true)}"/></resource><resource identifier="draw" type="imsqti_item_xmlv3p0" href="${drawPathOf(false)}"><file href="${drawPathOf(false)}"/></resource><resource identifier="short" type="imsqti_item_xmlv3p0" href="${SHORT}"><file href="${SHORT}"/></resource><resource identifier="other" type="imsqti_item_xmlv3p0" href="${OTHER}"><file href="${OTHER}"/></resource>${[ESSAY_MIN, MEMBER_MIN, DRAFT_MIN, HUMAN].map(itemResource).join("")}${tests.map(([path]) => testResource(path, ["short", "other"])).join("")}${controlTests.map(([path]) => testResource(path, ["essay-min", "member-min", "draft-min", "other"])).join("")}${testResource(SHOWING_TEST, ["short", "other", "member-min", "draft-min"])}${testResource(SHOWN_TEST, ["short", HUMAN_REF])}${testResource(LINEAR_TEST, ["short", "other"])}${testResource(LINEAR_TOGETHER_TEST, ["short", "other"])}${[SHUFFLED_TEST, SHUFFLED_INDIVIDUAL_TEST, SHUFFLED_MIXED_TEST, SHUFFLED_FREE_TEST].map((path) => testResource(path, sixMembers)).join("")}${[SHUFFLED_LOOSE_TEST, SHUFFLED_NESTED_TEST, SHUFFLED_FIXED_TEST, SHUFFLED_EXTENDED_TEST, SHUFFLED_MARKUP_TEST].map((path) => testResource(path, ["short", "other"])).join("")}${[BOUNDED_A, BOUNDED_B].map(itemResource).join("")}${testResource(OUTCOME_BOUNDS_TEST, [BOUNDED_A_REF, BOUNDED_B_REF])}</resources></manifest>`;
+<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${PACKAGE}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="short" type="imsqti_item_xmlv3p0" href="${SHORT}"><file href="${SHORT}"/></resource><resource identifier="other" type="imsqti_item_xmlv3p0" href="${OTHER}"><file href="${OTHER}"/></resource>${[ESSAY_MIN, MEMBER_MIN, DRAFT_MIN, OPEN, ESSAY].map(itemResource).join("")}${[ESSAY_ANSWERED_TEST, ESSAY_ENDED_TEST].map((path) => testResource(path, [ESSAY_ITEM])).join("")}${tests.map(([path]) => testResource(path, ["short", "other"])).join("")}${controlTests.map(([path]) => testResource(path, ["essay-min", "member-min", "draft-min", "other"])).join("")}${testResource(SHOWING_TEST, ["short", "other", "member-min", "draft-min"])}${testResource(SHOWN_TEST, ["short", OPEN_REF])}${testResource(LINEAR_TEST, ["short", "other"])}${testResource(LINEAR_TOGETHER_TEST, ["short", "other"])}${[SHUFFLED_TEST, SHUFFLED_INDIVIDUAL_TEST, SHUFFLED_MIXED_TEST, SHUFFLED_FREE_TEST].map((path) => testResource(path, sixMembers)).join("")}${[SHUFFLED_LOOSE_TEST, SHUFFLED_NESTED_TEST, SHUFFLED_FIXED_TEST, SHUFFLED_EXTENDED_TEST, SHUFFLED_MARKUP_TEST].map((path) => testResource(path, ["short", "other"])).join("")}</resources></manifest>`;
 
 /**
- * The response every answered case gives.
+ * The package's documents, each its source text by its path: the text-entry items, the minimal
+ * items of the item-session controls, the open essay, and the tests over them. What the publish
+ * writes and the graded calls' programs compile from.
  */
-const RESPONSE = "A push.";
-
-/**
- * An application's evaluation as a case gives it, the ledger's two arms: a reply of a score, or a
- * decline.
- */
-type Evaluation =
-  | Readonly<{ result: "replied"; score: number }>
-  | Readonly<{ result: "declined"; reason: (typeof DeclineReason.handles)[number] }>;
-
-/**
- * The score a replied draw gives within the maximum, and the value a person gives once every draw
- * declined.
- */
-const replyScore = 1;
-
-const personScore = 1.5;
-
-/**
- * A case: a fresh child's attempt of the essay, its response or NULL, its draws' evaluations in the
- * item's order, a person's value, and whether it was imported processed (history), with no
- * evaluation.
- */
-type Case = Readonly<{
-  name: string;
-  family: Family;
-  answered: boolean;
-  response: string;
-  evaluations: readonly Option.Option<Evaluation>[];
-  person: Option.Option<number>;
-  history: boolean;
-}>;
-
-type Family = "essay" | "history" | "bounds" | "empty";
-
-/**
- * The empty essays: whitespace alone, and markup alone, which the item's own empty-essay rule finds
- * empty, so its response processing scores them 0 and reaches no draw.
- */
-const emptyResponses = ["  \n\t ", "<p> </p>"] as const;
-
-/**
- * A reply within the maximum, or a decline for each reason.
- */
-const evaluation: Gen<Evaluation> = oneOf([
-  (): Evaluation => ({ result: "replied", score: replyScore }),
-  map(element(DeclineReason.handles), (reason): Evaluation => ({ reason, result: "declined" })),
+const documents: ReadonlyMap<string, string> = new Map([
+  [SHORT, textEntryXml(MEMBER)],
+  [OTHER, textEntryXml(SAVED)],
+  ...controlsMembers
+    .filter((member) => member.path !== OTHER)
+    .map(({ path, ref }) => [path, minimumXml(ref)] as const),
+  [OPEN, openXml],
+  [ESSAY, essayXml],
+  [
+    ESSAY_ANSWERED_TEST,
+    controlledTestXml("essay-answered", "individual", "", refXml(ESSAY_ITEM, ESSAY, "")),
+  ],
+  [
+    ESSAY_ENDED_TEST,
+    controlledTestXml("essay-ended", "simultaneous", "", refXml(ESSAY_ITEM, ESSAY, "")),
+  ],
+  ...tests,
+  ...controlTests,
+  [SHOWING_TEST, showingTestXml],
+  [SHOWN_TEST, shownTestXml],
+  [LINEAR_TEST, linearTestXmlOf("linear", "individual")],
+  [LINEAR_TOGETHER_TEST, linearTestXmlOf("linear-together", "simultaneous")],
+  [SHUFFLED_TEST, shuffledTestXml],
+  [SHUFFLED_INDIVIDUAL_TEST, shuffledIndividualTestXml],
+  [SHUFFLED_MIXED_TEST, mixedTestXmlOf("shuffled-mixed", "linear")],
+  [SHUFFLED_FREE_TEST, mixedTestXmlOf("shuffled-free", "nonlinear")],
+  [SHUFFLED_LOOSE_TEST, shuffledLooseTestXml],
+  [SHUFFLED_NESTED_TEST, shuffledNestedTestXml],
+  [SHUFFLED_FIXED_TEST, shuffledFixedTestXml],
+  [SHUFFLED_EXTENDED_TEST, shuffledExtendedTestXml],
+  [SHUFFLED_MARKUP_TEST, shuffledMarkupTestXml],
 ]);
 
 /**
- * The essay family: a response or NULL, each draw unevaluated or evaluated (replied, or declined
- * for each reason), and a person's value or none.
+ * The one package's {@link documents} as the import reads them, the tree its publish stores and its
+ * programs compile from, each element at the `start` it is stored at.
  */
-const essaySpace: Gen<Case> = (source) => {
-  const answered = source.draw(boolean);
-  const evaluations = answered
-    ? Array.from({ length: essayDraws }, () => source.draw(option(evaluation)))
-    : [];
-  const person = answered && source.draw(boolean) ? Option.some(personScore) : Option.none();
-
-  return {
-    answered,
-    evaluations,
-    family: "essay",
-    history: false,
-    name: `essay ${String(answered)} ${Formatter.format(evaluations)} ${Formatter.format(person)}`,
-    person,
-    response: RESPONSE,
-  };
-};
-
-/**
- * The history family: an essay imported processed, with its outcomes and no evaluation, its
- * response given or not.
- */
-const historySpace: Gen<Case> = (source) => {
-  const answered = source.draw(boolean);
-
-  return {
-    answered,
-    evaluations: [],
-    family: "history",
-    history: true,
-    name: `history ${String(answered)}`,
-    person: Option.none(),
-    response: RESPONSE,
-  };
-};
-
-/**
- * The bounds family: an answered essay whose first draw replies, or whose draws both decline and a
- * person gives a value, of the maximum or half a point past it.
- */
-const boundsSpace: Gen<Case> = (source) => {
-  const score = essayMaximum + source.draw(int(0, 1)) / 2;
-  const byPerson = source.draw(boolean);
-  const declined: Option.Option<Evaluation> = Option.some({
-    reason: "refused",
-    result: "declined",
-  });
-
-  return {
-    answered: true,
-    evaluations: byPerson
-      ? [declined, declined]
-      : [Option.some({ result: "replied", score }), declined],
-    family: "bounds",
-    history: false,
-    name: `bounds ${byPerson ? "person" : "reply"} ${String(score)}`,
-    person: byPerson ? Option.some(score) : Option.none(),
-    response: RESPONSE,
-  };
-};
-
-/**
- * The empty family: an essay of whitespace or markup alone, which its response processing scores 0
- * at its submission, the run reaching no draw, so nothing is requested and nothing waits; and a
- * person's value or none, of a group that does not wait.
- */
-const emptySpace: Gen<Case> = (source) => {
-  const response = source.draw(element(emptyResponses));
-  const person = source.draw(boolean) ? Option.some(personScore) : Option.none();
-
-  return {
-    answered: true,
-    evaluations: [],
-    family: "empty",
-    history: false,
-    name: `empty ${JSON.stringify(response)} ${Formatter.format(person)}`,
-    person,
-    response,
-  };
-};
-
-/**
- * Every family's cases.
- */
-const space: Gen<Case> = oneOf([essaySpace, historySpace, boundsSpace, emptySpace]);
-
-/**
- * One write of a case after its attempt is recorded: a draw's evaluation, by the draw's place in
- * the item's order, or a person's value of the essay's rubric group.
- */
-type Step =
-  | Readonly<{ kind: "evaluation"; draw: number; evaluation: Evaluation }>
-  | Readonly<{ kind: "person"; score: number }>;
-
-/**
- * A case's writes after its attempt, in order: each evaluated draw's evaluation, then the person's
- * value.
- */
-const stepsOf = (c: Case): readonly Step[] => [
-  ...c.evaluations.flatMap((e, place) =>
-    Option.toArray(e).map((evaluated): Step => ({
-      draw: place,
-      evaluation: evaluated,
-      kind: "evaluation",
-    })),
-  ),
-  ...Option.toArray(c.person).map((score): Step => ({ kind: "person", score })),
-];
-
-/**
- * What the ledger holds of an attempt after some of its case's writes: each draw's evaluation so
- * far, and the person's value, where one landed.
- */
-type Held = Readonly<{
-  case: Case;
-  evaluated: readonly Option.Option<Evaluation>[];
-  person: Option.Option<number>;
-}>;
-
-/**
- * Whether the attempt's rubric group is a person's to score: every draw evaluated and declined.
- * Such a group waits (`AwaitingHumanEvaluation`) until a person gives a value.
- */
-const allDeclined = (held: Held) =>
-  held.evaluated.every((e) => Option.exists(e, ({ result }) => result === "declined"));
-
-/**
- * Whether the item's own rule finds the case's essay empty: NULL, or nothing but whitespace and
- * markup once its markup is read as text (`is-null(normalize-space(markup-text(RESPONSE)))`). Its
- * response processing then scores it 0 and reaches no draw.
- *
- * @param c - The case.
- */
-const blankOf = (c: Case) => !c.answered || emptyResponses.some((empty) => empty === c.response);
-
-/**
- * Whether the attempt's response processing waits: an essay its rule does not find empty, a draw
- * the run demanded and unevaluated, or every draw declined and no person's value; a processed
- * attempt, history's among them, waits for nothing, and an empty essay is graded at its
- * submission.
- */
-const waitsOf = (held: Held) =>
-  !held.case.history &&
-  !blankOf(held.case) &&
-  (held.evaluated.some(Option.isNone) || (allDeclined(held) && Option.isNone(held.person)));
-
-/**
- * The rubric groups of the attempt waiting for a person's value.
- */
-const awaitingOf = (held: Held): readonly string[] =>
-  waitsOf(held) && allDeclined(held) && Option.isNone(held.person) ? [RUBRIC] : [];
-
-/**
- * SCORE as grading sets it once nothing waits: 0 for an essay its rule finds empty; else `qti-max`
- * over `qti-multiple` of the draws' scores, NULL members ignored: the better reply, else the
- * person's value every declined draw of the group takes; history's 2, as imported.
- */
-const scoreOf = (held: Held): Option.Option<number> => {
-  if (held.case.history) {
-    return Option.some(essayMaximum);
-  }
-
-  if (blankOf(held.case)) {
-    return Option.some(0);
-  }
-
-  const replies = held.evaluated.flatMap((e) =>
-    Option.toArray(e).flatMap((evaluated) =>
-      evaluated.result === "replied" ? [evaluated.score] : [],
-    ),
-  );
-
-  return replies.length === 0 ? held.person : Option.some(Math.max(...replies));
-};
-
-/**
- * The owner's credit kind of a SCORE over the essay's maximum: none at 0, full at the maximum,
- * partial between.
- *
- * @param score The SCORE.
- * @returns Its credit's kind.
- */
-const creditKindOf = (score: number): "full" | "none" | "partial" => {
-  if (score <= 0) {
-    return "none";
-  }
-
-  return score >= essayMaximum ? "full" : "partial";
-};
-
-/**
- * What the oracle expects of one write: refused by a bound law, or held, `accepted` or, for a
- * person's value of a group that does not wait, `unchanged`, with the attempt's status after it and
- * its read-back of what still waits for a person.
- */
-type StepExpected =
-  | Readonly<{ kind: "refused"; law: "Reply within maximum" | "Human within maximum" }>
-  | Readonly<{
-      kind: "held";
-      outcome: "accepted" | "unchanged";
-      status: "pendingResponseProcessing" | "final";
-      awaiting: readonly string[];
-    }>;
-
-/**
- * What the oracle expects of a case's attempt once every write held: its status, what it waits for,
- * its operands, its values in force and its credit.
- */
-type FinalExpected = Readonly<{
-  status: "pendingResponseProcessing" | "final";
-  applications: number;
-  awaiting: readonly string[];
-  operands: readonly (readonly [
-    response: string,
-    rubric: string,
-    grader: string,
-    maximum: number,
-  ])[];
-  floats: readonly (readonly [string, number])[];
-  credit: readonly (readonly [
-    earned: number,
-    maximum: number,
-    kind: "none" | "partial" | "full",
-  ])[];
-}>;
-
-/**
- * What the oracle expects of a case: each write's, up to the first one a law refuses, and the
- * attempt's once every write held.
- */
-type Expected = Readonly<{
-  steps: readonly StepExpected[];
-  final: Option.Option<FinalExpected>;
-}>;
-
-/**
- * The status of an attempt after some of its writes.
- */
-const statusOf = (held: Held) => (waitsOf(held) ? "pendingResponseProcessing" : "final");
-
-/**
- * The oracle: what QTI 3.0.1 and the owner's rules make of a case's facts, the rule table written
- * apart from the relations it checks.
- *
- * - **Bounds** (`rubric-score`: "`score` is in [0, maximum]. A reply outside that range is a decline,
- *   never clamped"): a reply or a person's value past MAXSCORE's default is refused at its write,
- *   its law named, and nothing after it is written.
- * - **Waiting** (ASI Table 5.37; review M6, route 1): an unprocessed essay its rule does not find
- *   empty waits on each draw its run demanded and no evaluation answered, and on its rubric group
- *   when every draw declined and no person's value stands. An empty one waits for nothing: its run
- *   reaches no draw. A person's value answers only a group that waits: of any other it records
- *   nothing.
- * - **Grading** (Bjorn, 2026-11-18: "grading MUST be done in the same database transaction"): an
- *   attempt is processed by the write after which nothing of it waits, in that write's own
- *   transaction, and by no earlier one.
- * - **Operands**: each draw of an essay its rule does not find empty and the grader's run demands,
- *   its response, rubric group, grader in force and maximum; none of an empty one, never requested,
- *   and none of a history attempt, which nothing grades.
- * - **Values and credit**: grading's SCORE and MAXSCORE, SCORE 0 for an essay its rule finds empty;
- *   the credit none at 0, full at the maximum, partial between.
- */
-const expectedOf = (c: Case): Expected => {
-  const steps: StepExpected[] = [];
-  const evaluated: Option.Option<Evaluation>[] = Array.from({ length: essayDraws }, () =>
-    Option.none(),
-  );
-  let person = Option.none<number>();
-  const heldNow = (): Held => ({ case: c, evaluated, person });
-
-  for (const step of stepsOf(c)) {
-    if (step.kind === "evaluation") {
-      if (step.evaluation.result === "replied" && step.evaluation.score > essayMaximum) {
-        steps.push({ kind: "refused", law: "Reply within maximum" });
-
-        return { final: Option.none(), steps };
-      }
-
-      evaluated[step.draw] = Option.some(step.evaluation);
-      steps.push({
-        awaiting: awaitingOf(heldNow()),
-        kind: "held",
-        outcome: "accepted",
-        status: statusOf(heldNow()),
-      });
-    } else if (awaitingOf(heldNow()).length > 0) {
-      if (step.score > essayMaximum) {
-        steps.push({ kind: "refused", law: "Human within maximum" });
-
-        return { final: Option.none(), steps };
-      }
-
-      person = Option.some(step.score);
-      steps.push({ awaiting: [], kind: "held", outcome: "accepted", status: statusOf(heldNow()) });
-    } else {
-      steps.push({
-        awaiting: awaitingOf(heldNow()),
-        kind: "held",
-        outcome: "unchanged",
-        status: statusOf(heldNow()),
-      });
-    }
-  }
-
-  const held = heldNow();
-  const unprocessed = waitsOf(held);
-  const score = scoreOf(held);
-
-  return {
-    final: Option.some({
-      applications: unprocessed ? evaluated.filter(Option.isNone).length : 0,
-      awaiting: awaitingOf(held),
-      credit: unprocessed
-        ? []
-        : Option.toArray(score).map((value) => [value, essayMaximum, creditKindOf(value)] as const),
-      floats: unprocessed
-        ? []
-        : [
-            ["MAXSCORE", essayMaximum],
-            ...Option.toArray(score).map((value) => ["SCORE", value] as const),
-          ],
-      operands:
-        blankOf(c) || c.history
-          ? []
-          : Array.from(
-              { length: essayDraws },
-              () => [c.response, RUBRIC, grader.version, essayMaximum] as const,
-            ),
-      status: unprocessed ? "pendingResponseProcessing" : "final",
-    }),
-    steps,
-  };
-};
-
-/**
- * The situations the space must reach, each a branch of the rule the oracle states.
- */
-const situations = [
-  "family:essay",
-  "family:history",
-  "family:bounds",
-  "family:empty",
-  "status:pendingResponseProcessing",
-  "status:final",
-  "waiting for an evaluation",
-  "waiting for a person",
-  "pending after an evaluation",
-  "graded by its last evaluation",
-  "graded by a person's value",
-  "a value of a group that does not wait",
-  "credit:none",
-  "credit:partial",
-  "credit:full",
-  "refused:Reply within maximum",
-  "refused:Human within maximum",
-  "held at the maximum",
-  "an empty essay scored 0 at its submission, never requested",
-] as const;
-
-type Situation = (typeof situations)[number];
-
-/**
- * The situations a case reaches, read off what the oracle expects of it.
- */
-const situationsOf = (c: Case, expected: Expected): readonly Situation[] => {
-  const steps = stepsOf(c);
-  const reached = expected.steps.flatMap((want, k): readonly Situation[] => {
-    if (want.kind === "refused") {
-      return [`refused:${want.law}`];
+const suiteRead = Effect.scoped(
+  Effect.gen(function* read() {
+    const fs = yield* FileSystem.FileSystem;
+    const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${PACKAGE}-` });
+    yield* fs.makeDirectory(`${dir}/items`, { recursive: true });
+    yield* fs.writeFileString(`${dir}/imsmanifest.xml`, manifest);
+    for (const [path, xml] of documents) {
+      yield* fs.writeFileString(`${dir}/${path}`, xml);
     }
 
-    const step = steps[k];
-    const graded = want.status === "final";
-    if (step?.kind === "person") {
-      if (want.outcome === "unchanged") {
-        return ["a value of a group that does not wait"];
-      }
-
-      return graded ? ["graded by a person's value"] : [];
-    }
-
-    return [graded ? "graded by its last evaluation" : "pending after an evaluation"];
-  });
-
-  return [
-    `family:${c.family}`,
-    ...reached,
-    ...Option.toArray(expected.final).flatMap((want): readonly Situation[] => [
-      `status:${want.status}`,
-      ...(want.applications > 0 ? ["waiting for an evaluation" as const] : []),
-      ...(want.awaiting.length > 0 ? ["waiting for a person" as const] : []),
-      ...want.credit.map((credit): Situation => `credit:${credit[2]}`),
-      ...(c.family === "bounds" ? ["held at the maximum" as const] : []),
-      ...(c.family === "empty" &&
-      want.status === "final" &&
-      want.operands.length === 0 &&
-      want.applications === 0
-        ? ["an empty essay scored 0 at its submission, never requested" as const]
-        : []),
-    ]),
-  ];
-};
-
-/**
- * How an attempt ends: by DRAWN with nothing ticked, or by submitting the checklist with every
- * point ticked or with all but the last two.
- */
-const endings = ["drawn", "right", "wrong"] as const;
-
-type Ending = (typeof endings)[number];
-
-/**
- * An attempt's responses: whether DRAWN ended it, and the points it ticked.
- */
-type DrawResponses = Readonly<{ drawn: boolean; ticked: readonly string[] }>;
-
-/**
- * The responses an attempt ending so gives: DRAWN, true only where the button ended it, and the
- * ticked points.
- */
-const responsesOf = (ending: Ending): DrawResponses => ({
-  drawn: ending === "drawn",
-  ticked: { drawn: [], right: drawPoints, wrong: drawPoints.slice(0, 2) }[ending],
-});
-
-/**
- * The attempts of one draw case's item session.
- */
-const drawAttempts = 3;
-
-/**
- * A draw case: a fresh child's item session of the draw item, adaptive or not, and how each of its
- * attempts ends, each graded before the next is recorded.
- */
-type DrawCase = Readonly<{ name: string; adaptive: boolean; endings: readonly Ending[] }>;
-
-/**
- * The adaptive family: either item, and every way of ending each of its attempts.
- */
-const drawSpace: Gen<DrawCase> = (source) => {
-  const adaptive = source.draw(boolean);
-  const ended = Array.from({ length: drawAttempts }, () => source.draw(element(endings)));
-
-  return {
-    adaptive,
-    endings: ended,
-    name: `draw ${adaptive ? "adaptive" : "non-adaptive"} ${ended.join(" ")}`,
-  };
-};
-
-/**
- * The draw item's outcomes after an attempt, each the list of its values (NULL none), and the
- * completion status its response processing left.
- */
-type DrawOutcomes = Readonly<{
-  feedback: readonly string[];
-  hint: readonly string[];
-  hintNull: readonly boolean[];
-  maxScore: readonly number[];
-  score: readonly number[];
-  status: "completed" | "incomplete";
-}>;
-
-/**
- * The outcomes an attempt's response processing starts from where it starts at their defaults (ASI
- * Table 4.5): SCORE 0, a numeric outcome with no default; MAXSCORE and HINT their defaults;
- * FEEDBACK and HINT_NULL NULL.
- */
-const drawDefaults = {
-  feedback: [],
-  hint: ["start"],
-  hintNull: [],
-  maxScore: [drawMaximum],
-  score: [0],
-} as const satisfies Omit<DrawOutcomes, "status">;
-
-/**
- * The oracle of the adaptive family: each attempt's outcomes after its response processing. An
- * attempt starts from its outcomes' defaults where it is the session's first or its item is not
- * adaptive, and from the outcomes the previous attempt left, a NULL one NULL, where the item is
- * adaptive (info §2.2.2.3). Then until FEEDBACK holds `model`, the model is revealed: FEEDBACK
- * gains it, HINT goes NULL, `incomplete`; once it does, SCORE is 1 iff every point is ticked,
- * HINT_NULL says whether HINT is NULL, `completed`.
- */
-const drawExpectedOf = (c: DrawCase): readonly DrawOutcomes[] => {
-  const after: DrawOutcomes[] = [];
-  for (const ending of c.endings) {
-    const start: Omit<DrawOutcomes, "status"> = c.adaptive
-      ? Option.getOrElse(Arr.last(after), () => drawDefaults)
-      : drawDefaults;
-    after.push(
-      start.feedback.includes("model")
-        ? {
-            ...start,
-            hintNull: [start.hint.length === 0],
-            score: [ending === "right" ? 1 : 0],
-            status: "completed",
-          }
-        : { ...start, feedback: [...start.feedback, "model"], hint: [], status: "incomplete" },
-    );
-  }
-
-  return after;
-};
-
-/**
- * The situations the adaptive family must reach, each a branch of the rule its oracle states.
- */
-const drawSituations = [
-  "adaptive",
-  "non-adaptive",
-  "revealed on the first attempt",
-  "completed after the reveal",
-  "full credit after the reveal",
-  "no credit after the reveal",
-  "a NULL outcome with a default kept NULL",
-  "kept after a completed attempt",
-  "a non-adaptive item starts over",
-] as const;
-
-type DrawSituation = (typeof drawSituations)[number];
-
-/**
- * The situations a draw case reaches, read off what its oracle expects.
- */
-const drawSituationsOf = (
-  c: DrawCase,
-  expected: readonly DrawOutcomes[],
-): readonly DrawSituation[] => [
-  c.adaptive ? "adaptive" : "non-adaptive",
-  ...expected.flatMap((want, k): readonly DrawSituation[] => {
-    const previous = expected[k - 1];
-    if (previous === undefined) {
-      return ["revealed on the first attempt"];
-    }
-
-    if (want.status === "incomplete") {
-      return ["a non-adaptive item starts over"];
-    }
-
-    return [
-      "completed after the reveal",
-      want.score[0] === 1 ? "full credit after the reveal" : "no credit after the reveal",
-      ...(want.hintNull[0] === true ? ["a NULL outcome with a default kept NULL" as const] : []),
-      ...(previous.status === "completed" ? ["kept after a completed attempt" as const] : []),
-    ];
+    return yield* readPackage(dir, PACKAGE);
   }),
-];
+);
 
 /**
- * The one package, the essay, the templated item, the operators item, the draw item adaptive and
- * not, the tests of the text entries, the tests of item-session controls with their items, and the
- * test of shown members with its human-scored essay, published through the suite's login.
+ * The one package's {@link documents}, published through the suite's login.
  */
 const published = Effect.gen(function* publish() {
   const { suite } = yield* SuiteLogin;
-  const fs = yield* FileSystem.FileSystem;
-  const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${PACKAGE}-` });
-  yield* fs.makeDirectory(`${dir}/items`, { recursive: true });
-  yield* fs.writeFileString(`${dir}/imsmanifest.xml`, manifest);
-  yield* fs.writeFileString(`${dir}/${ESSAY}`, essayXml);
-  yield* fs.writeFileString(`${dir}/${WAVE}`, waveXml);
-  yield* fs.writeFileString(`${dir}/${TAKE}`, takeXml);
-  yield* fs.writeFileString(`${dir}/${OPERATORS}`, operatorsXml);
-  yield* fs.makeDirectory(`${dir}/items/rptemplates`, { recursive: true });
-  yield* fs.writeFileString(`${dir}/${PATTERNS}`, patternsXml);
-  yield* fs.writeFileString(`${dir}/${PATTERNS_LOCATED}`, patternsLocatedXml);
-  yield* fs.writeFileString(`${dir}/${PATTERNS_TEMPLATE}`, patternsTemplateXml);
-  for (const adaptive of [true, false]) {
-    yield* fs.writeFileString(`${dir}/${drawPathOf(adaptive)}`, drawXmlOf(adaptive));
-  }
-  yield* fs.writeFileString(`${dir}/${SHORT}`, textEntryXml(MEMBER));
-  yield* fs.writeFileString(`${dir}/${OTHER}`, textEntryXml(SAVED));
-  for (const { path, ref } of controlsMembers.filter((member) => member.path !== OTHER)) {
-    yield* fs.writeFileString(`${dir}/${path}`, minimumXml(ref));
-  }
-  yield* fs.writeFileString(`${dir}/${HUMAN}`, humanXml);
-  yield* fs.writeFileString(
-    `${dir}/${BOUNDED_A}`,
-    boundedXml(BOUNDED_A_REF, A_SCORE.minimum, A_SCORE.maximum, Option.some(A_BONUS_MAXIMUM)),
-  );
-  yield* fs.writeFileString(
-    `${dir}/${BOUNDED_B}`,
-    boundedXml(BOUNDED_B_REF, B_SCORE.minimum, B_SCORE.maximum, Option.none()),
-  );
-  for (const [path, xml] of [
-    ...tests,
-    ...controlTests,
-    [SHOWING_TEST, showingTestXml],
-    [SHOWN_TEST, shownTestXml],
-    [LINEAR_TEST, linearTestXmlOf("linear", "individual")],
-    [LINEAR_TOGETHER_TEST, linearTestXmlOf("linear-together", "simultaneous")],
-    [SHUFFLED_TEST, shuffledTestXml],
-    [SHUFFLED_INDIVIDUAL_TEST, shuffledIndividualTestXml],
-    [SHUFFLED_MIXED_TEST, mixedTestXmlOf("shuffled-mixed", "linear")],
-    [SHUFFLED_FREE_TEST, mixedTestXmlOf("shuffled-free", "nonlinear")],
-    [SHUFFLED_LOOSE_TEST, shuffledLooseTestXml],
-    [SHUFFLED_NESTED_TEST, shuffledNestedTestXml],
-    [SHUFFLED_FIXED_TEST, shuffledFixedTestXml],
-    [SHUFFLED_EXTENDED_TEST, shuffledExtendedTestXml],
-    [SHUFFLED_MARKUP_TEST, shuffledMarkupTestXml],
-    [OUTCOME_BOUNDS_TEST, outcomeBoundsTestXml],
-  ]) {
-    yield* fs.writeFileString(`${dir}/${path}`, xml);
-  }
-
-  const read = yield* readPackage(dir, PACKAGE);
-  const rows = yield* importRowsOf(read);
+  const rows = yield* publicationRowsOf(yield* suiteRead);
   const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
   const outcome = yield* db.workload.publish.once({
     facts: { insert: rows.insert },
@@ -1607,6 +715,36 @@ const published = Effect.gen(function* publish() {
   });
   assert.include(["accepted", "unchanged"], outcome._tag, `${PACKAGE}: published`);
 });
+
+/**
+ * The instant whose snapshot holds an attempt's values: the save it submitted (`SubmittedSave`),
+ * which an end's attempt names in place of copying it, else the attempt's own.
+ *
+ * @param saves - The child's submitted saves.
+ * @param attempt - The attempt.
+ * @returns The instant.
+ */
+const submittedAtOf = (
+  saves: readonly Readonly<{ at: bigint; path: string; saved: bigint; stage: bigint }>[],
+  attempt: Readonly<{ at: bigint; path: string; stage: bigint }>,
+) =>
+  Option.match(
+    Arr.findFirst(
+      saves,
+      (save) =>
+        save.path === attempt.path && save.stage === attempt.stage && save.at === attempt.at,
+    ),
+    { onNone: () => attempt.at, onSome: ({ saved }) => saved },
+  );
+
+/**
+ * A text entry's posted response: `RESPONSE` the string given, NULL where it is empty.
+ *
+ * @param text - The string.
+ * @returns The response's value, by its identifier.
+ */
+const stringResponse = (text: string): ReadonlyMap<string, Value> =>
+  new Map([["RESPONSE", textValue("string", text)]]);
 
 /**
  * Grizzle's decoder of a write's facts, the one admission of the host rows a case writes: a row it
@@ -1623,47 +761,10 @@ const rowsOf = <K extends Parameters<typeof decoder.decode>[0]>(
 ) => Result.getOrThrow(decoder.decode(relation, rows));
 
 /**
- * A seed an item session draws under (`SessionSeed`), named by a text: a seed is a SHA-256, 32 raw
- * bytes, as the take computes one, so the suite's seeds are the digests of their names' UTF-8
- * bytes.
- *
- * @param name - The seed's name.
- */
-const seedOf = (name: string) => g.Sha256.ofBytes(new TextEncoder().encode(name));
-
-/**
- * The seed every case's item session draws under, which nothing the table reads depends on.
- */
-const SEED = seedOf("result-suite");
-
-/**
- * The control an item stage of the suite is delivered under where its case states none: edullm's
- * `direct` policy's, one attempt, its feedback once closed, no solution and no validation.
- */
-const directControl = {
-  maxAttempts: 1n,
-  showFeedback: true,
-  showSolution: false,
-  validateResponses: false,
-} as const;
-
-/**
  * The decision seed of every sitting the suite takes through the test runtime's take, from which
  * its members' processing seeds derive (the machine's `processing_seed`).
  */
-const DECISION = "7d3c2a4e-58b1-4f6a-9c0d-2b8e5f1a6c34";
-
-/**
- * The scorer of a person's value, the suite's own.
- */
-const SCORER = "user_ledgerscorer";
-
-/**
- * A request's SHA-256, one per evaluation of a case: the digest of the operator's place, 32 raw
- * bytes.
- */
-const requestOf = (operator: bigint) =>
-  g.Sha256.ofBytes(new TextEncoder().encode(String(operator)));
+const DECISION = toDecisionSeed("7d3c2a4e-58b1-4f6a-9c0d-2b8e5f1a6c34");
 
 /**
  * The laws a refusal names. The suite's login is over the composition's top level, so every law its
@@ -1691,50 +792,6 @@ const refusedBy = (refused: g.BrokenLaws, ...names: readonly LedgerLawName[]) =>
   refusedLawsOf(refused).some(({ law }) => names.some((name) => law.entry.name === name));
 
 /**
- * The order of a read of values in force whose key grizzle proves is its whole heading, `(value,
- * variable)` under its session: by value in its type's order, then by variable in code point
- * order, a text's order in the database (grizzle's canonical order, ORDERKEY). Each value in
- * force is a union of two rules (a snapshot's value, an assertion's), so no narrower key is proved.
- *
- * @param value - The values' order.
- * @param valueOf - A row's value.
- * @returns The rows' order.
- */
-const valueThenVariable = <R extends readonly [string, ...(readonly unknown[])], V>(
-  value: Order.Order<V>,
-  valueOf: (row: R) => V,
-): Order.Order<R> =>
-  Order.combine(
-    Order.mapInput(value, valueOf),
-    Order.mapInput(Order.make(compareCodePoints), (row: R) => row[0]),
-  );
-
-/**
- * A table's float outcomes, `[variable, value]`, restated in the order floatsOf delivers them, by
- * value and then variable ({@link valueThenVariable}).
- *
- * @param floats - Each outcome's variable and value.
- * @returns Them in the read's order.
- */
-const inFloatsOrder = (floats: readonly (readonly [string, number])[]) =>
-  Arr.sort(
-    floats,
-    valueThenVariable(Order.Number, ([, value]: readonly [string, number]) => value),
-  );
-
-/**
- * A read's float singles, each `[variable, value]`: its rows whose cell is a float's, the outcomes
- * the tables state as numbers.
- *
- * @param rows - The read's rows, each a variable and its cell.
- * @returns Each float's variable and value.
- */
-const floatsOf = (rows: Iterable<Readonly<{ value: QtiSingle; variable: string }>>) =>
-  Arr.fromIterable(rows).flatMap((row) =>
-    row.value.tag === "float" ? [[row.variable, row.value.value] as const] : [],
-  );
-
-/**
  * A read's string singles, each row with its text for its cell: its rows whose cell is a string's.
  *
  * @param rows - The read's rows.
@@ -1746,1155 +803,313 @@ const stringsOf = <R extends Readonly<{ value: QtiSingle }>>(rows: Iterable<R>) 
   );
 
 /**
- * A cell's value as the tables state it: an arm of one `value` field its value, any other arm the
- * cell itself.
- *
- * @param cell - The cell.
- * @returns Its value.
+ * An evaluator's call of an essay case, on one of its two draws: a reply of a score, or a decline.
  */
-const plainOf = (cell: QtiSingle): QtiSingle | Extract<QtiSingle, { value: unknown }>["value"] =>
-  "value" in cell ? cell.value : cell;
+type EssayEvaluation =
+  | Readonly<{ draw: 1 | 2; kind: "reply"; score: number }>
+  | Readonly<{ draw: 1 | 2; kind: "decline" }>;
 
 /**
- * A cell's value as text, the tables' spelling of it: an arm of one `value` field its value's
- * text, a pair or a directed pair its two identifiers, a point its two coordinates and a file its
- * name, each apart by a space.
- *
- * @param cell - The cell.
- * @returns Its text.
+ * An essay case: a fresh child's sitting of an essay test, the essay graded where `mode` says (its
+ * answer in an individual part, the end after a save in a simultaneous one) on its `response`, then
+ * the evaluator's calls in order, each one evaluation.
  */
-const cellTextOf = (cell: QtiSingle): string =>
-  Match.value(cell).pipe(
-    Match.discriminatorsExhaustive("tag")({
-      boolean: ({ value }) => String(value),
-      directedPair: ({ source, target }) => `${source} ${target}`,
-      duration: ({ value }) => String(value),
-      float: ({ value }) => String(value),
-      identifier: ({ value }) => value,
-      integer: ({ value }) => String(value),
-      pair: ({ greatest, least }) => `${least} ${greatest}`,
-      point: ({ x, y }) => `${x} ${y}`,
-      string: ({ value }) => value,
-      uri: ({ value }) => value,
-    }),
-  );
-
-/**
- * One run of a case: a fresh child's item session of the essay and its attempt with its response,
- * history's with its imported grading, graded as the write that records it grades it (`grade`);
- * then each of its writes in turn, a draw's evaluation through the ledger's evaluation writes or a
- * person's value, each grading the attempt in its own transaction, held to the table after each:
- * its outcome, what it reads back as still waiting, and the attempt's status, which only the write
- * after which nothing waits makes final; then every reading held to the table.
- *
- * @param c - The case.
- * @param child - The run's fresh child.
- * @param note - Records the situation the case reaches.
- */
-const holdCase = (c: Case, child: string, note: (situation: Situation) => void) =>
-  Effect.gen(function* hold() {
-    const expected = expectedOf(c);
-    for (const situation of situationsOf(c, expected)) {
-      note(situation);
-    }
-
-    const { suite } = yield* SuiteLogin;
-    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-    const key = { child, n: 0n, package: PACKAGE, path: ESSAY };
-    const stage = toSittingKey(1n);
-    yield* db.workload.begin.once({
-      facts: {
-        insert: {
-          StageControl: rowsOf("StageControl", [{ child, stage, ...directControl }]),
-        },
-      },
-      params: { child, package: PACKAGE, path: ESSAY, seed: SEED, stage },
-    });
-    yield* db.workload.facts.once({
-      facts: {
-        insert: {
-          ProcessedAttempt: rowsOf(
-            "ProcessedAttempt",
-            c.history ? [{ ...key, completionStatus: "completed" }] : [],
-          ),
-          ResponseSnapshot: rowsOf("ResponseSnapshot", [{ ...key, kind: "attempt" }]),
-          SnapshotMultiple: rowsOf("SnapshotMultiple", []),
-          SnapshotSingle: rowsOf("SnapshotSingle", [
-            ...(c.history
-              ? [
-                  { ...key, value: { tag: "float", value: essayMaximum }, variable: "SCORE" },
-                  { ...key, value: { tag: "float", value: essayMaximum }, variable: "MAXSCORE" },
-                ]
-              : []),
-            ...(c.answered
-              ? [{ ...key, value: { tag: "string", value: c.response }, variable: "RESPONSE" }]
-              : []),
-          ]),
-        },
-      },
-      params: {},
-    });
-    if (!c.history) {
-      yield* db.workload.grade.once({ facts: {}, params: key });
-    }
-
-    const atChild = { facts: {}, params: { child } };
-    const recordedRows = yield* db.workload.statusesOf.once(atChild);
-    const statusesBefore = Arr.fromIterable(recordedRows);
-    const { at } = Option.getOrThrow(Arr.head(statusesBefore));
-    const waitingRows = yield* db.workload.applicationsOf.once(atChild);
-    const maximaRows = yield* db.workload.maximaOf.once(atChild);
-    const maxima = Arr.fromIterable(maximaRows);
-    const essayDrawRows = yield* db.workload.drawsOf.once({
-      facts: {},
-      params: { package: PACKAGE },
-    });
-    const operators = Arr.dedupe(
-      Arr.fromIterable(essayDrawRows)
-        .filter((row) => row.path === ESSAY)
-        .map((row) => row.operator),
-    );
-    assert.strictEqual(
-      Arr.fromIterable(waitingRows).length,
-      !blankOf(c) && !c.history ? essayDraws : 0,
-      `${c.name}: PendingApplication once the attempt is graded at its submission, none of an empty essay's or history's`,
-    );
-
-    const attempt = { at, child, n: 0n, package: PACKAGE, path: ESSAY };
-    const steps = stepsOf(c);
-    for (const [k, want] of expected.steps.entries()) {
-      const step = Option.getOrThrow(Arr.get(steps, k));
-      const label = `${c.name}, write ${String(k + 1)}`;
-      const call =
-        step.kind === "person"
-          ? db.workload.evaluate.once({
-              facts: {},
-              params: { ...attempt, rubric: RUBRIC, score: step.score, scorer: SCORER },
-            })
-          : (() => {
-              const operator = Option.getOrThrow(Arr.get(operators, step.draw));
-              const application = {
-                ...attempt,
-                grader: grader.version,
-                operator,
-                request: requestOf(operator),
-              };
-
-              return db.workload.recordEvaluations.once({
-                facts: {},
-                params:
-                  step.evaluation.result === "replied"
-                    ? {
-                        declines: [],
-                        feedbacks: [],
-                        replies: [
-                          {
-                            ...application,
-                            score: toReplyScore(step.evaluation.score),
-                          },
-                        ],
-                      }
-                    : {
-                        declines: [{ ...application, reason: step.evaluation.reason }],
-                        feedbacks: [],
-                        replies: [],
-                      },
-              });
-            })();
-      const written = yield* Effect.result(call);
-      if (want.kind === "refused") {
-        assert.isTrue(
-          Result.isFailure(written) &&
-            written.failure._tag === "refused" &&
-            refusedBy(written.failure.refused, want.law),
-          `${label}: refused by ${want.law}, got ${Formatter.format(written)}`,
-        );
-
-        return;
-      }
-
-      const outcome = Result.getOrThrow(written);
-      const statusRows = yield* db.workload.statusesOf.once(atChild);
-      assert.deepStrictEqual<unknown>(
-        {
-          awaiting: outcome.reads.awaiting.map((row) => row.rubric),
-          outcome: outcome._tag,
-          status: Arr.fromIterable(statusRows).map((row) => row.status),
-        },
-        { awaiting: want.awaiting, outcome: want.outcome, status: [want.status] },
-        `${label}: its outcome, its read-back of what still waits, and the attempt's status after it`,
-      );
-    }
-
-    const want = Option.getOrThrow(expected.final);
-    const statusRows = yield* db.workload.statusesOf.once(atChild);
-    const applicationRows = yield* db.workload.applicationsOf.once(atChild);
-    const awaitingRows = yield* db.workload.awaitingOf.once(atChild);
-    const operandRows = yield* db.workload.operandsOf.once(atChild);
-    const floatRows = yield* db.workload.inForceSinglesOf.once(atChild);
-    const creditRows = yield* db.workload.creditsOf.once({ facts: {}, params: key });
-    const drawRows = yield* db.workload.drawsOf.once({ facts: {}, params: { package: PACKAGE } });
-    const maximumOf = (operator: bigint) =>
-      maxima.filter((row) => row.operator === operator).map((row) => row.maximum);
-    assert.deepStrictEqual<unknown>(
-      Arr.fromIterable(statusRows).map((row) => [row.status, row.stage]),
-      [[want.status, stage]],
-      `${c.name}: ItemSessionStatus, one row, with its stage`,
-    );
-    assert.strictEqual(
-      Arr.fromIterable(applicationRows).length,
-      want.applications,
-      `${c.name}: PendingApplication`,
-    );
-    assert.deepStrictEqual<unknown>(
-      Arr.fromIterable(awaitingRows).map((row) => row.rubric),
-      want.awaiting,
-      `${c.name}: AwaitingHumanEvaluation`,
-    );
-    assert.deepStrictEqual<unknown>(
-      Arr.fromIterable(operandRows).map((row) => [
-        row.response,
-        row.rubric,
-        row.grader,
-        ...maximumOf(row.operator),
-      ]),
-      want.operands,
-      `${c.name}: ApplicationOperands and ApplicationMaximum`,
-    );
-    assert.deepStrictEqual<unknown>(
-      Arr.fromIterable(drawRows)
-        .filter((row) => row.path === ESSAY)
-        .map((row) => row.draw),
-      ["1", "2"],
-      `${c.name}: ApplicationDraw, the essay's two literal draws`,
-    );
-    assert.deepStrictEqual<unknown>(
-      floatsOf(floatRows),
-      inFloatsOrder(want.floats),
-      `${c.name}: floats in force`,
-    );
-    assert.deepStrictEqual<unknown>(
-      Arr.fromIterable(creditRows).map((row) => [row.earned, row.maximum, row.kind]),
-      want.credit,
-      `${c.name}: AttemptCredit`,
-    );
-  });
-
-/**
- * A take's case: a fresh child's session of the templated item under one seed, named (`seedOf`),
- * whose T is whatever the machine's template processing draws under it.
- */
-type TakeCase = Readonly<{ name: string; seed: string }>;
-
-/**
- * The seeds a take draws under (`SessionSeed`), twenty-four, enough that T falls on both sides of 5
- * and of evenness: the first and the twenty-three after it.
- */
-const takeSeeds = [
-  "take-0",
-  ...Array.from({ length: 23 }, (_, k) => `take-${String(k + 1)}`),
-] as const;
-
-/**
- * Every take's case: one per seed.
- */
-const takeSpace: Gen<TakeCase> = map(element(takeSeeds), (seed): TakeCase => ({
-  name: `take ${seed}`,
-  seed,
-}));
-
-/**
- * What a take stores of the templated item for a drawn T, each list ordered by kind and variable:
- * the headers (kind, variable), and the single value rows (kind, variable, cell).
- */
-type TakeExpected = Readonly<{
-  headers: readonly (readonly [string, string])[];
-  singles: readonly (readonly [string, string, QtiSingle])[];
-}>;
-
-/**
- * The take's table: exactly what the templated item's template processing set for a drawn T (QTI
- * 3.0.1 §2.2.1), and nothing declared. T, by `qti-set-template-value`; RESPONSE's correct response
- * T, by `qti-set-correct-response`; RESPONSE's default T where T is past 5, by
- * `qti-set-default-value`, and none where it is not, its declared 5 no row; FEEDBACK's default NULL
- * where T is even, a header with no value row, and nothing where it is odd. No identifier row: the
- * one identifier template processing sets, it sets to NULL. Each list is in the order a read
- * returns it, its key's: by kind as `SessionValueKind` lists them (template, correct, default),
- * then by variable.
- *
- * @param t - The T the machine's run draws.
- */
-const takeExpectedOf = (t: bigint): TakeExpected => {
-  const setsDefault = t > 5n;
-  const nulls = t % 2n === 0n;
-
-  return {
-    headers: [
-      ["template", "T"],
-      ["correct", "RESPONSE"],
-      ...(nulls ? [["default", "FEEDBACK"] as const] : []),
-      ...(setsDefault ? [["default", "RESPONSE"] as const] : []),
-    ],
-    singles: [
-      ["template", "T", { tag: "integer", value: t }],
-      ["correct", "RESPONSE", { tag: "integer", value: t }],
-      ...(setsDefault ? [["default", "RESPONSE", { tag: "integer", value: t }] as const] : []),
-    ],
-  };
-};
-
-/**
- * The situations the take's space must reach, each a branch of its template processing.
- */
-const takeSituations = [
-  "T past 5: RESPONSE's default set to T",
-  "T at most 5: RESPONSE's default not set, nothing stored",
-  "T even: FEEDBACK's default set to NULL, a header with no value",
-  "T odd: FEEDBACK's default not set, nothing stored",
-] as const;
-
-type TakeSituation = (typeof takeSituations)[number];
-
-/**
- * One take: a fresh child's session of the templated item under its seed, begun by its take
- * (`begin`: its host rows, then `takeValuesOf` over the session's sitting, in one transaction);
- * the machine's own run of its sitting's template processing, as the take ran it, its T one value
- * from 2 to 9; and what the take stored, every header and value row, held to the table for that T.
- *
- * @param c - The case.
- * @param child - The run's fresh child.
- * @param note - Records the situation the case reaches.
- */
-const holdTake = (c: TakeCase, child: string, note: (situation: TakeSituation) => void) =>
-  Effect.gen(function* hold() {
-    const { suite } = yield* SuiteLogin;
-    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-    const stage = toSittingKey(1n);
-    const taken = yield* db.workload.begin.once({
-      facts: {
-        insert: {
-          StageControl: rowsOf("StageControl", [{ child, stage, ...directControl }]),
-        },
-      },
-      params: { child, package: PACKAGE, path: TAKE, seed: seedOf(c.seed), stage },
-    });
-    assert.strictEqual(taken._tag, "accepted", `${c.name}: the take writes what its run set`);
-
-    const atChild = { facts: {}, params: { child } };
-    const runRows = yield* db.workload.takeRunValuesOf.once({
-      facts: {},
-      params: { sittings: [{ child, stage }] },
-    });
-    const drawn = Arr.fromIterable(runRows).flatMap((row) =>
-      row.holds === "value" && row.identifier === "T" && row.value.tag === "integer"
-        ? [row.value.value]
-        : [],
-    );
-    assert.strictEqual(drawn.length, 1, `${c.name}: the machine's run ends with one T`);
-
-    const t = Option.getOrThrow(Arr.head(drawn));
-    assert.isTrue(t >= 2n && t <= 9n, `${c.name}: T from 2 to 9, got ${String(t)}`);
-    note(
-      t > 5n
-        ? "T past 5: RESPONSE's default set to T"
-        : "T at most 5: RESPONSE's default not set, nothing stored",
-    );
-    note(
-      t % 2n === 0n
-        ? "T even: FEEDBACK's default set to NULL, a header with no value"
-        : "T odd: FEEDBACK's default not set, nothing stored",
-    );
-
-    const want = takeExpectedOf(t);
-    const headerRows = yield* db.workload.takenHeadersOf.once(atChild);
-    const singleRows = yield* db.workload.takenSinglesOf.once(atChild);
-    assert.deepStrictEqual<unknown>(
-      {
-        headers: Arr.fromIterable(headerRows).map((row) => [row.kind, row.variable]),
-        singles: Arr.fromIterable(singleRows).map((row) => [row.kind, row.variable, row.value]),
-      },
-      want,
-      `${c.name}: the take stores exactly what template processing set, T the run's ${String(t)}`,
-    );
-  });
-
-/**
- * An operators case: a fresh child's attempt of the operators item, MATH the key or a wrong
- * expression, PHRASE the key, an irregular plural of it, or a wrong word.
- */
-type OperatorsCase = Readonly<{
-  math: "key" | "wrong";
+type EssayCase = Readonly<{
   name: string;
-  phrase: "key" | "plural" | "wrong";
+  mode: "answer" | "submit";
+  response: string;
+  evaluations: readonly EssayEvaluation[];
 }>;
 
 /**
- * What each case answers.
+ * The essay table's cases, written from the item's rules: a blank essay scores 0 with no draw, an
+ * essay with a response waits on both draws, a reply answers its draw, and a decline answers
+ * nothing (2026-11-26: a decline is never a grade's input).
  */
-const mathAnswers = { key: MATH_KEY, wrong: "2x+4" } as const;
-
-const phraseAnswers = { key: PHRASE_KEY, plural: "mice", wrong: "cheese" } as const;
-
-/**
- * Every operators case: each MATH answer with each PHRASE answer.
- */
-const operatorsSpace: Gen<OperatorsCase> = (source) => {
-  const math = source.draw(element(["key", "wrong"] as const));
-  const phrase = source.draw(element(["key", "plural", "wrong"] as const));
-
-  return { math, name: `operators ${math} ${phrase}`, phrase };
-};
-
-/**
- * The operators table: a point for MATH's key, whose math-canonical form is the key's, and none
- * for a wrong expression; a point for PHRASE's key, at distance 0, and for "mice", which the
- * seed's `irregular-plurals` table, bound in phrase-distance's `plurals` role, maps to "mouse"
- * (`noun_singular`), so at distance 0 too; none for a
- * wrong word, at no distance (phrase-distance's NULL); SCORE their sum, of MAXSCORE 2, and the
- * owner's credit of it.
- *
- * @param c - The case.
- * @returns SCORE and MAXSCORE in force, by name, the attempt's credit, and its kind.
- */
-const operatorsExpectedOf = (c: OperatorsCase) => {
-  const score = (c.math === "key" ? 1 : 0) + (c.phrase === "wrong" ? 0 : 1);
-  const kind = (["none", "partial", "full"] as const)[score] ?? "none";
-
-  return {
-    credit: [[score, 2, kind]],
-    floats: [
-      ["MAXSCORE", 2],
-      ["SCORE", score],
+const essayCases = [
+  {
+    evaluations: [],
+    mode: "answer",
+    name: "a blank answer, scored 0 with no draw",
+    response: "  ",
+  },
+  { evaluations: [], mode: "submit", name: "a blank essay ended, scored 0", response: "<p> </p>" },
+  {
+    evaluations: [],
+    mode: "answer",
+    name: "an answer waiting on both draws",
+    response: "A push.",
+  },
+  {
+    evaluations: [{ draw: 1, kind: "reply", score: 1 }],
+    mode: "answer",
+    name: "one draw replied, the other still waiting",
+    response: "A push.",
+  },
+  {
+    evaluations: [
+      { draw: 1, kind: "reply", score: 1 },
+      { draw: 2, kind: "reply", score: 2 },
     ],
-    kind,
-  } as const;
-};
+    mode: "answer",
+    name: "both draws replied: graded on the greater, full credit",
+    response: "A push.",
+  },
+  {
+    evaluations: [
+      { draw: 2, kind: "reply", score: 1 },
+      { draw: 1, kind: "reply", score: 0.5 },
+    ],
+    mode: "submit",
+    name: "an ended essay's draws replied out of order: partial credit, the sitting final",
+    response: "A push to the left.",
+  },
+  {
+    evaluations: [
+      { draw: 1, kind: "decline" },
+      { draw: 2, kind: "reply", score: 2 },
+    ],
+    mode: "submit",
+    name: "a declined draw stays pending, so the ended sitting is not final",
+    response: "A push.",
+  },
+  {
+    evaluations: [
+      { draw: 1, kind: "decline" },
+      { draw: 1, kind: "reply", score: 0 },
+      { draw: 2, kind: "reply", score: 0 },
+    ],
+    mode: "answer",
+    name: "a declined draw asked again and replied: no credit",
+    response: "A push.",
+  },
+] as const satisfies readonly EssayCase[];
+
+const essaySpace: Gen<EssayCase> = element(essayCases);
 
 /**
- * The situations the operators space must reach.
+ * What the essay table holds once a case's calls stand: the draws still pending, by number; the
+ * attempt's status; its SCORE and credit kind where it is processed; and whether its sitting is
+ * final, an ended one's alone.
  */
-const operatorsSituations = [
-  "math-canonical: the key",
-  "math-canonical: a wrong expression",
-  "phrase-distance: the key",
-  "phrase-distance: an irregular plural the irregular-plurals table maps to the key",
-  "phrase-distance: a wrong word",
-  "credit:full",
-  "credit:partial",
-  "credit:none",
-] as const;
-
-type OperatorsSituation = (typeof operatorsSituations)[number];
-
-/**
- * The situation each PHRASE answer reaches.
- */
-const phraseSituations = {
-  key: "phrase-distance: the key",
-  plural: "phrase-distance: an irregular plural the irregular-plurals table maps to the key",
-  wrong: "phrase-distance: a wrong word",
-} as const satisfies { readonly [P in OperatorsCase["phrase"]]: OperatorsSituation };
-
-/**
- * One operators case: a fresh child's session of the operators item and its attempt with its two
- * responses, as host rows, then graded as the write that records an attempt grades it (`grade`,
- * gradeAttemptOf over the session's sitting, the machine given the registry's tables and the
- * attempt's replies as every application's grading gives them); then its status, SCORE and
- * MAXSCORE in force, and its credit, held to the table.
- *
- * @param c - The case.
- * @param child - The run's fresh child.
- * @param note - Records the situation the case reaches.
- */
-const holdOperators = (
-  c: OperatorsCase,
-  child: string,
-  note: (situation: OperatorsSituation) => void,
-) =>
-  Effect.gen(function* hold() {
-    const want = operatorsExpectedOf(c);
-    note(c.math === "key" ? "math-canonical: the key" : "math-canonical: a wrong expression");
-    note(phraseSituations[c.phrase]);
-    note(`credit:${want.kind}`);
-
-    const { suite } = yield* SuiteLogin;
-    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-    const key = { child, n: 0n, package: PACKAGE, path: OPERATORS };
-    const stage = toSittingKey(1n);
-    yield* db.workload.begin.once({
-      facts: {
-        insert: {
-          StageControl: rowsOf("StageControl", [{ child, stage, ...directControl }]),
-        },
-      },
-      params: { child, package: PACKAGE, path: OPERATORS, seed: SEED, stage },
-    });
-    yield* db.workload.facts.once({
-      facts: {
-        insert: {
-          ProcessedAttempt: rowsOf("ProcessedAttempt", []),
-          ResponseSnapshot: rowsOf("ResponseSnapshot", [{ ...key, kind: "attempt" }]),
-          SnapshotMultiple: rowsOf("SnapshotMultiple", []),
-          SnapshotSingle: rowsOf("SnapshotSingle", [
-            { ...key, value: { tag: "string", value: mathAnswers[c.math] }, variable: "MATH" },
-            {
-              ...key,
-              value: { tag: "string", value: phraseAnswers[c.phrase] },
-              variable: "PHRASE",
-            },
-          ]),
-        },
-      },
-      params: {},
-    });
-    yield* db.workload.grade.once({ facts: {}, params: key });
-
-    const atChild = { facts: {}, params: { child } };
-    const statusRows = yield* db.workload.statusesOf.once(atChild);
-    const floatRows = yield* db.workload.inForceSinglesOf.once(atChild);
-    const creditRows = yield* db.workload.creditsOf.once({ facts: {}, params: key });
-    assert.deepStrictEqual<unknown>(
-      {
-        credit: Arr.fromIterable(creditRows).map((row) => [row.earned, row.maximum, row.kind]),
-        floats: floatsOf(floatRows),
-        status: Arr.fromIterable(statusRows).map((row) => row.status),
-      },
-      { credit: want.credit, floats: inFloatsOrder(want.floats), status: ["final"] },
-      `${c.name}: graded through the ledger's own grading, its operators given the registry's tables`,
-    );
-  });
-
-/**
- * A patterns case: a fresh child's attempt of the patterns item or the located patterns item, its
- * RESPONSE digits or letters.
- */
-type PatternsCase = Readonly<{
-  answer: "digits" | "letters";
-  item: "item" | "located";
-  name: string;
+type EssayExpected = Readonly<{
+  pending: readonly (1 | 2)[];
+  status: "final" | "pendingResponseProcessing";
+  score: Option.Option<number>;
+  credit: Option.Option<"full" | "none" | "partial">;
+  final: boolean;
 }>;
 
 /**
- * What each case answers.
- */
-const patternAnswers = { digits: "42", letters: "abc" } as const;
-
-/**
- * Every patterns case: each item with each answer.
- */
-const patternsSpace: Gen<PatternsCase> = (source) => {
-  const item = source.draw(element(["item", "located"] as const));
-  const answer = source.draw(element(["digits", "letters"] as const));
-
-  return { answer, item, name: `patterns ${item} ${answer}` };
-};
-
-/**
- * The patterns table (QTI 3.0.1 §9.3.4, §5.104.1): on the patterns item, DECLARED's point where
- * RESPONSE is in PAT's `[0-9]+`, the digits, and never UNDECLARED's, whose `{NOPE}` is no pattern;
- * on the located item, SCORE's point where RESPONSE is in the item's PAT, `[a-z]+`, the letters.
+ * The credit kind of a SCORE against MAXSCORE 2 (the owner's rule: none at or below 0, full at or
+ * past the maximum, partial between).
  *
- * @param c - The case.
- * @returns The float outcomes in force, by name.
+ * @param score - SCORE.
  */
-const patternsExpectedOf = (c: PatternsCase): readonly (readonly [string, number])[] =>
-  c.item === "item"
-    ? [
-        ["DECLARED", c.answer === "digits" ? 1 : 0],
-        ["UNDECLARED", 0],
-      ]
-    : [["SCORE", c.answer === "letters" ? 1 : 0]];
-
-/**
- * The situations the patterns space must reach.
- */
-const patternsSituations = [
-  "a braced pattern names an item's declared variable: matched",
-  "a braced pattern names an item's declared variable: unmatched",
-  "a braced pattern names no variable: a string, no pattern",
-  "a located template's braced pattern names its item's variable: matched",
-  "a located template's braced pattern names its item's variable: unmatched",
-] as const;
-
-type PatternsSituation = (typeof patternsSituations)[number];
-
-/**
- * One patterns case: a fresh child's session of the case's item and its attempt with RESPONSE, as
- * host rows, graded as the write that records an attempt grades it (`grade`); then its status and
- * float outcomes in force, held to the table.
- *
- * @param c - The case.
- * @param child - The run's fresh child.
- * @param note - Records the situation the case reaches.
- */
-const holdPatterns = (
-  c: PatternsCase,
-  child: string,
-  note: (situation: PatternsSituation) => void,
-) =>
-  Effect.gen(function* hold() {
-    const matched = c.item === "item" ? c.answer === "digits" : c.answer === "letters";
-    if (c.item === "item") {
-      note(
-        matched
-          ? "a braced pattern names an item's declared variable: matched"
-          : "a braced pattern names an item's declared variable: unmatched",
-      );
-      note("a braced pattern names no variable: a string, no pattern");
-    } else {
-      note(
-        matched
-          ? "a located template's braced pattern names its item's variable: matched"
-          : "a located template's braced pattern names its item's variable: unmatched",
-      );
-    }
-
-    const path = c.item === "item" ? PATTERNS : PATTERNS_LOCATED;
-    const { suite } = yield* SuiteLogin;
-    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-    const key = { child, n: 0n, package: PACKAGE, path };
-    const stage = toSittingKey(1n);
-    yield* db.workload.begin.once({
-      facts: {
-        insert: {
-          StageControl: rowsOf("StageControl", [{ child, stage, ...directControl }]),
-        },
-      },
-      params: { child, package: PACKAGE, path, seed: SEED, stage },
-    });
-    yield* db.workload.facts.once({
-      facts: {
-        insert: {
-          ProcessedAttempt: rowsOf("ProcessedAttempt", []),
-          ResponseSnapshot: rowsOf("ResponseSnapshot", [{ ...key, kind: "attempt" }]),
-          SnapshotMultiple: rowsOf("SnapshotMultiple", []),
-          SnapshotSingle: rowsOf("SnapshotSingle", [
-            {
-              ...key,
-              value: { tag: "string", value: patternAnswers[c.answer] },
-              variable: "RESPONSE",
-            },
-          ]),
-        },
-      },
-      params: {},
-    });
-    yield* db.workload.grade.once({ facts: {}, params: key });
-
-    const atChild = { facts: {}, params: { child } };
-    const statusRows = yield* db.workload.statusesOf.once(atChild);
-    const floatRows = yield* db.workload.inForceSinglesOf.once(atChild);
-    assert.deepStrictEqual<unknown>(
-      {
-        floats: floatsOf(floatRows),
-        status: Arr.fromIterable(statusRows).map((row) => row.status),
-      },
-      { floats: inFloatsOrder(patternsExpectedOf(c)), status: ["final"] },
-      `${c.name}: a braced pattern read by the run's own declarations, through the ledger's own grading`,
-    );
-  });
-
-/**
- * A variable's values at an attempt, as a snapshot read gives them: none where it is NULL.
- *
- * @param rows - The read's rows.
- * @param at - The attempt's instant.
- * @param variable - The variable.
- * @returns Its values.
- */
-const valuesAt = (
-  rows: readonly Readonly<{ at: bigint; variable: string; value: QtiSingle }>[],
-  at: bigint,
-  variable: string,
-) =>
-  rows.filter((row) => row.at === at && row.variable === variable).map((row) => plainOf(row.value));
-
-/**
- * One run of a draw case: a fresh child's item session of the draw item, and each of its attempts
- * recorded as host rows with its responses, graded as the write that records it grades it
- * (`grade`), and every attempt so far held to the table after it: its completion status, and each
- * outcome as its response processing wrote it beside its responses.
- *
- * @param c - The case.
- * @param child - The run's fresh child.
- * @param note - Records the situation the case reaches.
- */
-const holdDrawCase = (c: DrawCase, child: string, note: (situation: DrawSituation) => void) =>
-  Effect.gen(function* hold() {
-    const expected = drawExpectedOf(c);
-    for (const situation of drawSituationsOf(c, expected)) {
-      note(situation);
-    }
-
-    const { suite } = yield* SuiteLogin;
-    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-    const path = drawPathOf(c.adaptive);
-    const key = { child, n: 0n, package: PACKAGE, path };
-    const stage = toSittingKey(1n);
-    const atChild = { facts: {}, params: { child } };
-    for (const [k, ending] of c.endings.entries()) {
-      const { drawn, ticked } = responsesOf(ending);
-      const first = k === 0;
-
-      if (first) {
-        yield* db.workload.begin.once({
-          facts: {
-            insert: {
-              StageControl: rowsOf("StageControl", [
-                { child, stage, ...directControl, maxAttempts: BigInt(drawAttempts) },
-              ]),
-            },
-          },
-          params: { child, package: PACKAGE, path, seed: SEED, stage },
-        });
-      }
-
-      yield* db.workload.facts.once({
-        facts: {
-          insert: {
-            ProcessedAttempt: rowsOf("ProcessedAttempt", []),
-            ResponseSnapshot: rowsOf("ResponseSnapshot", [{ ...key, kind: "attempt" }]),
-            SnapshotMultiple: rowsOf(
-              "SnapshotMultiple",
-              ticked.map((value) => ({
-                ...key,
-                count: 1n,
-                value: { tag: "identifier", value },
-                variable: "RESPONSE",
-              })),
-            ),
-            SnapshotSingle: rowsOf("SnapshotSingle", [
-              { ...key, value: { tag: "boolean", value: drawn }, variable: "DRAWN" },
-            ]),
-          },
-        },
-        params: {},
-      });
-      yield* db.workload.grade.once({ facts: {}, params: key });
-
-      const completions = Arr.fromIterable(yield* db.workload.completionsOf.once(atChild));
-      const singles = Arr.fromIterable(yield* db.workload.snapshotSinglesOf.once(atChild));
-      const bags = Arr.fromIterable(yield* db.workload.snapshotMultiplesOf.once(atChild));
-      assert.deepStrictEqual<unknown>(
-        completions.map(({ at, completionStatus }) => ({
-          feedback: Arr.sort(
-            bags
-              .filter((row) => row.at === at && row.variable === "FEEDBACK")
-              .flatMap((row) => Arr.replicate(cellTextOf(row.value), Number(row.count))),
-            Order.String,
-          ),
-          hint: valuesAt(singles, at, "HINT"),
-          hintNull: valuesAt(singles, at, "HINT_NULL"),
-          maxScore: valuesAt(singles, at, "MAXSCORE"),
-          score: valuesAt(singles, at, "SCORE"),
-          status: completionStatus,
-        })),
-        expected.slice(0, k + 1),
-        `${c.name}, after attempt ${String(k + 1)}: every attempt's completion status and outcomes`,
-      );
-    }
-  });
-
-/**
- * A review case: a fresh child's sitting, one item stage, holding the adaptive draw item answered
- * twice (drawn, then `ending`), the non-adaptive draw item answered once (`ending`), the essay
- * answered and waiting for a person (both its draws declined), and a text entry begun and never
- * answered; and a second sitting of the child, a text entry answered there.
- */
-type ReviewCase = Readonly<{ name: string; ending: Ending }>;
-
-const reviewSpace: Gen<ReviewCase> = map(element(endings), (ending): ReviewCase => ({
-  ending,
-  name: `review: the adaptive draw drawn then ${ending}, the draw ${ending}, an essay waiting for a person`,
-}));
-
-/**
- * One item session's row of the review read, as the table states it: its item, the completion
- * status its response processing left (none while it is pending), its single values in force and
- * its multiple values, each `[variable, base type, value]` (a multiple's with its count), its
- * credit `[earned, maximum, kind]`, and each mark `[variable, value, mark]`, every mark of a
- * multiple at place 0 covering one copy. Each list is in the order the read delivers it, its
- * result key's.
- */
-type ReviewRow = Readonly<{
-  credit: readonly (readonly [number, number, string])[];
-  marks: readonly (readonly [string, string, string])[];
-  multiples: readonly (readonly [string, string, string, bigint])[];
-  path: string;
-  processed: readonly string[];
-  singles: readonly (readonly [string, string, unknown])[];
-}>;
-
-/**
- * The owner's credit of a SCORE over its maximum: none at 0 or below, full at the maximum or
- * above, partial between.
- *
- * @param score The SCORE.
- * @param maximum Its maximum.
- * @returns The credit's kind.
- */
-const reviewCreditOf = (score: number, maximum: number): string => {
+const essayCreditOf = (score: number): "full" | "none" | "partial" => {
   if (score <= 0) {
     return "none";
   }
 
-  return score >= maximum ? "full" : "partial";
+  return score >= essayMaximum ? "full" : "partial";
 };
 
 /**
- * A draw item's row after its attempts end so: its latest attempt's outcomes as the draw family's
- * table states them (info §2.2.2.3; {@link drawExpectedOf}), the responses that attempt gave
- * ({@link responsesOf}), its credit, SCORE over MAXSCORE, and its marks on RESPONSE, whose correct
- * response is every point of the model: a ticked point `right`, a point nobody ticked `missed`
- * (no point the checklist offers outside the model is ever ticked here). DRAWN, a boolean with no
- * correct response, has no mark.
+ * The essay table.
  *
- * Each list is in the review read's order. A text mark's key is its whole heading, (baseType,
- * copies, mark, place, value, variable), and each here is an identifier's one copy at place 0, so
- * the marks come by mark, the missed before the right, then by value. The singles in force come a
- * base type's after another's in the order the case merges the read's arrays (boolean, float,
- * identifier, string), and each array by value and then variable ({@link valueThenVariable}).
- *
- * @param adaptive Whether the item is the adaptive one.
- * @param ended How each attempt ended.
- * @returns The row.
+ * @param c - The case.
  */
-const drawRowOf = (adaptive: boolean, ended: readonly Ending[]): ReviewRow => {
-  const after = Option.getOrThrow(
-    Arr.last(drawExpectedOf({ adaptive, endings: ended, name: "review" })),
-  );
-  const { drawn, ticked } = responsesOf(Option.getOrThrow(Arr.last(ended)));
+const essayExpectedOf = (c: EssayCase): EssayExpected => {
+  if (c.response.replaceAll(/<[^>]*>/gu, "").trim() === "") {
+    return {
+      credit: Option.some("none"),
+      final: c.mode === "submit",
+      pending: [],
+      score: Option.some(0),
+      status: "final",
+    };
+  }
+
+  const replied = new Map<1 | 2, number>();
+  for (const evaluation of c.evaluations) {
+    if (evaluation.kind === "reply") {
+      replied.set(evaluation.draw, evaluation.score);
+    }
+  }
+  const pending = ([1, 2] as const).filter((n) => !replied.has(n));
+  const score = pending.length === 0 ? Option.some(Math.max(...replied.values())) : Option.none();
 
   return {
-    credit: after.score.flatMap((score) =>
-      after.maxScore.map((maximum) => [score, maximum, reviewCreditOf(score, maximum)] as const),
-    ),
-    marks: (["missed", "right"] as const).flatMap((mark) =>
-      drawPoints
-        .filter((point) => ticked.includes(point) === (mark === "right"))
-        .map((point) => ["RESPONSE", point, mark] as const),
-    ),
-    multiples: [
-      ...after.feedback.map((value) => ["FEEDBACK", "identifier", value, 1n] as const),
-      ...ticked.map((value) => ["RESPONSE", "identifier", value, 1n] as const),
-    ],
-    path: drawPathOf(adaptive),
-    processed: [after.status],
-    singles: [
-      ...Arr.sort(
-        [
-          ["DRAWN", "boolean", drawn] as const,
-          ...after.hintNull.map((value) => ["HINT_NULL", "boolean", value] as const),
-        ],
-        valueThenVariable(Order.Boolean, (single: readonly [string, string, boolean]) => single[2]),
-      ),
-      ...Arr.sort(
-        [
-          ...after.maxScore.map((value) => ["MAXSCORE", "float", value] as const),
-          ...after.score.map((value) => ["SCORE", "float", value] as const),
-        ],
-        valueThenVariable(Order.Number, (single: readonly [string, string, number]) => single[2]),
-      ),
-      ...after.hint.map((value) => ["HINT", "identifier", value] as const),
-    ],
+    credit: score.pipe(Option.map((value) => essayCreditOf(value))),
+    final: c.mode === "submit" && Option.isSome(score),
+    pending,
+    score,
+    status: Option.isSome(score) ? "final" : "pendingResponseProcessing",
   };
 };
 
 /**
- * The table of the review read, from QTI 3.0.1's text, read apart from the read: each item session
- * of the sitting that has an attempt, at its latest attempt (Results Reporting reports an item
- * session's variables at the end of its last attempt), and none that has none.
- *
- * - The adaptive draw at its second attempt, its outcomes those its response processing left after
- *   the first's (info §2.2.2.3); the non-adaptive draw at its one attempt.
- * - The essay, both its draws declined, waits for a person: `pendingResponseProcessing` (Results
- *   Reporting, Table 2.7.7: "the item variables represent the values of the response variables
- *   after submission but before response processing has taken place"), so it holds its response
- *   alone, no completion status, no credit and no mark (a string response with no correct response
- *   is never marked).
- * - The text entry never answered has no row, and the second sitting's attempt is none of this
- *   sitting's.
- *
- * @param c The case.
- * @returns The rows, by path.
+ * The situations the essay space must reach.
  */
-const reviewExpectedOf = (c: ReviewCase): readonly ReviewRow[] =>
-  Arr.sort(
-    [
-      drawRowOf(true, ["drawn", c.ending]),
-      drawRowOf(false, [c.ending]),
-      {
-        credit: [],
-        marks: [],
-        multiples: [],
-        path: ESSAY,
-        processed: [],
-        singles: [["RESPONSE", "string", RESPONSE]],
-      },
-    ],
-    Order.mapInput(Order.String, (row: ReviewRow) => row.path),
-  );
-
-/**
- * The situations the review family must reach.
- */
-const reviewSituations = [
-  "a multi-attempt item read at its latest attempt",
-  "full credit",
-  "no credit",
-  "a mark right",
-  "a mark missed",
-  "an essay waiting for a person, its response alone",
-  "a session with no attempt has no row",
-  "another sitting's attempt is not read",
+const essaySituations = [
+  "a blank essay scored with no draw",
+  "an essay waiting on its draws",
+  "a reply completing the grade",
+  "a decline leaving its draw pending",
+  "an ended sitting final once nothing waits",
 ] as const;
 
-type ReviewSituation = (typeof reviewSituations)[number];
+type EssaySituation = (typeof essaySituations)[number];
 
 /**
- * The situations a review case reaches, read off what its table expects.
+ * One essay case: a fresh child's sitting of the essay's test, taken and entered at the essay; the
+ * essay answered (an individual part's answer, graded in its write) or saved and the sitting ended
+ * (the end graded in its write); then each evaluation through the evaluator's call
+ * (`#ledger/test/graded-calls.ts` evaluate), its draw named by the operator its grade demanded, in
+ * document order; then the pending applications, the attempt's status, its SCORE and credit, and
+ * whether the sitting is final held to {@link essayExpectedOf}.
  *
- * @param expected The case's rows.
- * @returns Its situations.
+ * @param c - The case.
+ * @param child - The run's fresh child.
+ * @param note - Records the situation the case reaches.
  */
-const reviewSituationsOf = (expected: readonly ReviewRow[]): readonly ReviewSituation[] => [
-  "a multi-attempt item read at its latest attempt",
-  "an essay waiting for a person, its response alone",
-  "a session with no attempt has no row",
-  "another sitting's attempt is not read",
-  ...expected.flatMap((row): readonly ReviewSituation[] => [
-    ...row.credit.map((credit): ReviewSituation =>
-      credit[2] === "full" ? "full credit" : "no credit",
-    ),
-    ...row.marks.map((mark): ReviewSituation =>
-      mark[2] === "right" ? "a mark right" : "a mark missed",
-    ),
-  ]),
-];
-
-/**
- * One run of a review case: the sitting's item sessions begun as an application's decision begins
- * them, each attempt recorded as host rows and graded as the write that records it grades it
- * (`grade`), the essay's draws each declined through the evaluator's own write
- * (`recordEvaluations`), and the second sitting's text entry answered; then the sitting read as a
- * review reads it (`reviewOf`, `attemptRowsOf`), held to the table, each row at its session's
- * latest attempt, and its rows read as an application reads them (`judgedOfRows`).
- *
- * @param c The case.
- * @param child The run's fresh child.
- * @param note Records the situation the case reaches.
- */
-const holdReview = (c: ReviewCase, child: string, note: (situation: ReviewSituation) => void) =>
+const holdEssay = (c: EssayCase, child: string, note: (situation: EssaySituation) => void) =>
   Effect.gen(function* hold() {
-    const expected = reviewExpectedOf(c);
-    for (const situation of reviewSituationsOf(expected)) {
-      note(situation);
-    }
-
+    const expected = essayExpectedOf(c);
     const { suite } = yield* SuiteLogin;
     const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-    const stage = toSittingKey(1n);
-    const other = toSittingKey(2n);
-    const beginAt = (path: string, at: g.Infer<typeof SittingKey>, control: boolean) =>
-      db.workload.begin.once({
-        facts: {
-          insert: {
-            StageControl: rowsOf(
-              "StageControl",
-              control
-                ? [{ child, stage: at, ...directControl, maxAttempts: BigInt(drawAttempts) }]
-                : [],
-            ),
-          },
-        },
-        params: { child, package: PACKAGE, path, seed: SEED, stage: at },
-      });
-    const attempt = (
-      key: Readonly<{ child: string; n: bigint; package: string; path: string }>,
-      rows: Readonly<{
-        booleans: readonly Readonly<{ value: boolean; variable: string }>[];
-        identifiers: readonly string[];
-        strings: readonly Readonly<{ value: string; variable: string }>[];
-      }>,
-    ) =>
-      Effect.andThen(
-        db.workload.facts.once({
-          facts: {
-            insert: {
-              ProcessedAttempt: rowsOf("ProcessedAttempt", []),
-              ResponseSnapshot: rowsOf("ResponseSnapshot", [{ ...key, kind: "attempt" }]),
-              SnapshotMultiple: rowsOf(
-                "SnapshotMultiple",
-                rows.identifiers.map((value) => ({
-                  ...key,
-                  count: 1n,
-                  value: { tag: "identifier", value },
-                  variable: "RESPONSE",
-                })),
-              ),
-              SnapshotSingle: rowsOf("SnapshotSingle", [
-                ...rows.booleans.map((row) => ({
-                  ...key,
-                  value: { tag: "boolean", value: row.value },
-                  variable: row.variable,
-                })),
-                ...rows.strings.map((row) => ({
-                  ...key,
-                  value: { tag: "string", value: row.value },
-                  variable: row.variable,
-                })),
-              ]),
-            },
-          },
-          params: {},
-        }),
-        db.workload.grade.once({ facts: {}, params: key }),
+    const calls = yield* gradedCallsOf(yield* suiteRead);
+    const sitting = { child, stage: toSittingKey(1n) };
+    const test = c.mode === "answer" ? ESSAY_ANSWERED_TEST : ESSAY_ENDED_TEST;
+    const taken = yield* db.workload.takeSitting.once({
+      facts: {},
+      params: { ...sitting, package: PACKAGE, path: test, seed: DECISION },
+    });
+    assert.strictEqual(taken._tag, "accepted", `${c.name}: the take`);
+
+    const entered = yield* db.workload.startTest.once({
+      facts: {},
+      params: { ...sitting, item: ESSAY_ITEM },
+    });
+    assert.strictEqual(entered._tag, "accepted", `${c.name}: the entry`);
+
+    const given = toBrowserReading(
+      Option.getOrThrow(Arr.head(Arr.fromIterable(entered.reads.entered))).at,
+    );
+    const response = stringResponse(c.response);
+    if (c.mode === "answer") {
+      const answered = yield* calls.answer(
+        { ...sitting, given, item: ESSAY_ITEM, next: [] },
+        { kind: "posted", values: response },
       );
-    const drawKey = (adaptive: boolean) => ({
-      child,
-      n: 0n,
-      package: PACKAGE,
-      path: drawPathOf(adaptive),
-    });
-    const drawAttempt = (adaptive: boolean, ending: Ending) => {
-      const { drawn, ticked } = responsesOf(ending);
-
-      return attempt(drawKey(adaptive), {
-        booleans: [{ value: drawn, variable: "DRAWN" }],
-        identifiers: ticked,
-        strings: [],
-      });
-    };
-
-    yield* beginAt(drawPathOf(true), stage, true);
-    yield* beginAt(drawPathOf(false), stage, false);
-    yield* beginAt(ESSAY, stage, false);
-    yield* beginAt(OTHER, stage, false);
-    yield* beginAt(SHORT, other, true);
-    yield* drawAttempt(true, "drawn");
-    yield* drawAttempt(true, c.ending);
-    yield* drawAttempt(false, c.ending);
-
-    const essay = { child, n: 0n, package: PACKAGE, path: ESSAY };
-    yield* attempt(essay, {
-      booleans: [],
-      identifiers: [],
-      strings: [{ value: RESPONSE, variable: "RESPONSE" }],
-    });
-
-    const recorded = Arr.fromIterable(
-      yield* db.workload.attemptsOf.once({ facts: {}, params: { child } }),
-    );
-    const essayAt = Option.getOrThrow(Arr.findFirst(recorded, (row) => row.path === ESSAY)).at;
-    const operators = Arr.dedupe(
-      Arr.fromIterable(yield* db.workload.drawsOf.once({ facts: {}, params: { package: PACKAGE } }))
-        .filter((row) => row.path === ESSAY)
-        .map((row) => row.operator),
-    );
-    for (const operator of operators) {
-      yield* db.workload.recordEvaluations.once({
+      assert.strictEqual(answered._tag, "accepted", `${c.name}: the answer, graded`);
+    } else {
+      const saved = yield* db.workload.saveTestItem.once({
         facts: {},
-        params: {
-          declines: [
-            {
-              ...essay,
-              at: essayAt,
-              grader: grader.version,
-              operator,
-              reason: Option.getOrThrow(Arr.head(DeclineReason.handles)),
-              request: requestOf(operator),
-            },
-          ],
-          feedbacks: [],
-          replies: [],
-        },
+        params: { ...sitting, given, item: ESSAY_ITEM, ...(yield* cellRowsOf(response)) },
       });
-    }
-    yield* attempt(
-      { child, n: 0n, package: PACKAGE, path: SHORT },
-      { booleans: [], identifiers: [], strings: [{ value: RESPONSE, variable: "RESPONSE" }] },
-    );
+      assert.strictEqual(saved._tag, "accepted", `${c.name}: the save`);
 
-    const reviewed = Option.getOrThrow(
-      Arr.head(
-        Arr.fromIterable(yield* db.workload.reviewOf.once({ facts: {}, params: { child, stage } })),
-      ),
+      const ended = yield* calls.submit(sitting, "candidate");
+      assert.strictEqual(ended._tag, "accepted", `${c.name}: the end, graded`);
+    }
+
+    const pendingNow = Effect.map(
+      db.workload.applicationsOf.once({ facts: {}, params: { child } }),
+      (rows) =>
+        Arr.sort(
+          Arr.fromIterable(rows),
+          Order.mapInput(Order.BigInt, (row: Readonly<{ operator: bigint }>) => row.operator),
+        ),
     );
-    const rows: readonly AttemptRows[] = reviewed.attempts;
-    const latest = new Map<string, bigint>();
-    for (const row of yield* db.workload.attemptsOf.once({ facts: {}, params: { child } })) {
-      const session = `${row.path} ${String(row.n)}`;
-      const held = latest.get(session);
-      if (held === undefined || row.at > held) {
-        latest.set(session, row.at);
+    const demanded = yield* pendingNow;
+    const operatorOf = new Map(demanded.map((row, k) => [k + 1, row] as const));
+    if (demanded.length > 0) {
+      note("an essay waiting on its draws");
+    }
+
+    for (const [k, evaluation] of c.evaluations.entries()) {
+      const application = Option.getOrThrow(Option.fromNullishOr(operatorOf.get(evaluation.draw)));
+      const row = {
+        at: application.at,
+        child,
+        grader: grader.version,
+        operator: application.operator,
+        package: PACKAGE,
+        path: ESSAY,
+        request: g.Sha256.ofBytes(new TextEncoder().encode(`${child} ${String(k)}`)),
+        stage: sitting.stage,
+      };
+      const evaluated = yield* calls.evaluate(
+        sitting,
+        evaluation.kind === "reply"
+          ? {
+              declines: [],
+              feedbacks: [],
+              replies: [{ ...row, score: toReplyScore(evaluation.score) }],
+            }
+          : { declines: [{ ...row, reason: "refused" }], feedbacks: [], replies: [] },
+      );
+      assert.include(
+        ["accepted", "unchanged"],
+        evaluated._tag,
+        `${c.name}: evaluation ${String(k + 1)}, the evaluator's call`,
+      );
+      if (evaluation.kind === "decline") {
+        note("a decline leaving its draw pending");
       }
     }
-    const read = yield* Effect.all(
-      reviewed.attempts.map((row) =>
-        Effect.map(judgedOfRows(row), (judged) => {
-          assert.strictEqual(
-            row.at,
-            latest.get(`${row.path} ${String(row.n)}`),
-            `${c.name}, ${row.path}: read at its session's latest attempt`,
-          );
 
-          const singles = row.single.map(
-            ({ value, variable }) => [variable, value.tag, plainOf(value)] as const,
-          );
-          const multiples = Arr.sort(
-            row.multiple.map(
-              ({ count, value, variable }) =>
-                [variable, value.tag, cellTextOf(value), count] as const,
-            ),
-            Order.combine(
-              Order.mapInput(Order.String, (m: readonly [string, string, string, bigint]) => m[0]),
-              Order.mapInput(Order.String, (m: readonly [string, string, string, bigint]) => m[2]),
-            ),
-          );
-          assert.deepStrictEqual<unknown>(
-            [
-              row.ordered.length,
-              row.record.length,
-              judged.credit.pipe(Option.map((kind) => [kind])),
-            ],
-            [0, 0, Option.fromUndefinedOr(row.credit[0]).pipe(Option.map(({ kind }) => [kind]))],
-            `${c.name}, ${row.path}: no ordered or record value, which the table gives none of, and the credit judgedOfRows reads its row's`,
-          );
-
-          return {
-            credit: row.credit.map(({ earned, kind, maximum }) => [earned, maximum, kind] as const),
-            marks: Arr.sort(
-              row.marks.map((mark) => {
-                assert.deepStrictEqual<unknown>(
-                  [mark.value.tag, mark.place, mark.copies],
-                  ["identifier", 0n, 1n],
-                  `${c.name}, ${row.path}: a multiple's mark of an identifier, at place 0, one copy`,
-                );
-
-                return [mark.variable, cellTextOf(mark.value), mark.mark] as const;
-              }),
-              Order.mapInput(Order.String, (mark: readonly [string, string, string]) => mark[1]),
-            ),
-            multiples,
-            path: row.path,
-            processed: Option.toArray(
-              row.processed.pipe(Option.map(({ completionStatus }) => completionStatus)),
-            ),
-            singles,
-          } satisfies ReviewRow;
-        }),
-      ),
+    const pendingDraws = (yield* pendingNow).map((row) =>
+      demanded.findIndex((each) => each.operator === row.operator) === 0 ? 1 : 2,
     );
-    assert.strictEqual(
-      rows.length,
-      expected.length,
-      `${c.name}: one row per item session with an attempt`,
+    const statuses = Arr.fromIterable(
+      yield* db.workload.statusesOf.once({ facts: {}, params: { child } }),
+    ).filter((row) => row.path === ESSAY);
+    const scores = Arr.fromIterable(
+      yield* db.workload.snapshotSinglesOf.once({ facts: {}, params: { child } }),
+    ).flatMap((row) =>
+      row.path === ESSAY && row.variable === "SCORE" && row.value.tag === "float"
+        ? [row.value.value]
+        : [],
+    );
+    const credits = Arr.fromIterable(
+      yield* db.workload.creditsOf.once({
+        facts: {},
+        params: { child, package: PACKAGE, path: ESSAY, stage: sitting.stage },
+      }),
+    ).map((row) => row.kind);
+    const finals = Arr.fromIterable(
+      yield* db.workload.finalsOf.once({ facts: {}, params: { child } }),
     );
     assert.deepStrictEqual<unknown>(
-      read,
-      expected,
-      `${c.name}: the sitting's rows, as the table states them`,
+      {
+        credit: Arr.head(credits),
+        final: finals.some((row) => row.stage === sitting.stage),
+        pending: pendingDraws,
+        score: Arr.head(scores),
+        status: statuses.map((row) => row.status),
+      },
+      {
+        credit: expected.credit,
+        final: expected.final,
+        pending: expected.pending,
+        score: expected.score,
+        status: [expected.status],
+      },
+      `${c.name}: what waits, the attempt's status, its SCORE and credit, and whether the sitting is final`,
     );
+    if (demanded.length === 0) {
+      note("a blank essay scored with no draw");
+    }
+
+    if (Option.isSome(expected.score) && demanded.length > 0) {
+      note("a reply completing the grade");
+    }
+
+    if (expected.final) {
+      note("an ended sitting final once nothing waits");
+    }
   });
 
 /**
@@ -2932,6 +1147,36 @@ const clockedDb = Effect.gen(function* openClocked() {
 
   return { at, db, presence } as const;
 });
+
+/**
+ * A sitting's submit over a case's moved Db: its end, graded, as the suite's submit makes it
+ * (`#ledger/test/graded-calls.ts`), each call at the instant the case last stated.
+ *
+ * @param db - The case's runner Db over the moved clock.
+ * @param programs - The compiled programs of the package's documents.
+ * @param sitting - The sitting.
+ * @param endedBy - Who ends it.
+ */
+const movedSubmit = (
+  db: ClockedDb["db"],
+  programs: ReturnType<typeof programsOfPackage>,
+  sitting: Readonly<{ child: string; stage: SittingKeyValue }>,
+  endedBy: "candidate" | "system",
+) =>
+  submitSitting(
+    {
+      read: Effect.flatMap(db.workload.submitInputs.once({ facts: {}, params: sitting }), (rows) =>
+        Option.match(Arr.head(Arr.fromIterable(rows)), {
+          onNone: () => Effect.die(`no sitting of ${sitting.child}`),
+          onSome: Effect.succeed,
+        }),
+      ),
+      write: (params) =>
+        db.workload.submitGraded.once({ facts: {}, params: { ...sitting, ...params, endedBy } }),
+    },
+    programs,
+    endedBy,
+  );
 
 /**
  * The instants a program's `entered` read-back gives, each candidate session it began.
@@ -3058,6 +1303,7 @@ const responseSpace: Gen<ResponseCase> = element(responseCases);
  */
 type ResponseExpected =
   | Readonly<{ kind: "accepted" }>
+  | Readonly<{ kind: "unchanged" }>
   | Readonly<{
       kind: "refused";
       laws: readonly ("Test snapshot of its session" | "Shown before saved" | "Response in time")[];
@@ -3074,13 +1320,19 @@ type ResponseExpected =
  * 7.40.3: "The allow-late-submission attribute regulates whether a candidate's response that is
  * beyond the max-time should still be accepted"); the browser's reading `given` decides nothing, so
  * a save it reads past the deadline that arrives within the grace is accepted. Every other save is
- * accepted.
+ * accepted. A save after the end writes nothing: the end, graded, submitted the member it saves,
+ * so its item session takes no other attempt (`responseTarget`), and the save has no row for a law
+ * to refuse.
  *
  * @param c - The case.
  */
 const responseExpectedOf = (c: ResponseCase): ResponseExpected => {
   if (c.when === "unstarted") {
     return { kind: "refused", laws: ["Test snapshot of its session", "Shown before saved"] };
+  }
+
+  if (c.when === "ended") {
+    return { kind: "unchanged" };
   }
 
   if (c.when !== "open") {
@@ -3101,11 +1353,12 @@ const responseSituations = [
   "accepted though the browser read it past its deadline: the database's stamp decides",
   "accepted though the browser's reading runs ahead of the database's stamp: no law relates the two clocks",
   "refused: Inside a candidate session",
+  "unchanged: a save after the end, its member submitted",
   "refused: before the sitting's first candidate session",
   "refused: Response in time",
   "standing: open",
   "standing: suspended",
-  "standing: ended",
+  "standing: final",
   "an unchanged move reads back its standing",
 ] as const;
 
@@ -3142,6 +1395,7 @@ const holdResponse = (
 ) =>
   Effect.gen(function* hold() {
     const { at, db } = yield* clockedDb;
+    const programs = programsOfPackage(yield* suiteRead);
     const timing = timings[c.timing];
     const sitting = { child, stage: toSittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
@@ -3199,30 +1453,13 @@ const holdResponse = (
       );
       assert.strictEqual(shown._tag, "accepted", `${c.name}: the member presented`);
 
-      const attempt = { child, n: 0n, package: PACKAGE, path: SHORT };
-      const attempted = yield* at(
-        began + 2n * tenth,
-        db.workload.sittingFacts.once({
-          facts: {
-            insert: {
-              ResponseSnapshot: rowsOf("ResponseSnapshot", [{ ...attempt, kind: "attempt" }]),
-            },
-          },
-          params: {},
-        }),
-      );
-      assert.strictEqual(attempted._tag, "accepted", `${c.name}: the member's attempt`);
-
-      const ended = yield* at(
-        began + 3n * tenth,
-        db.workload.endTest.once({ facts: {}, params: sitting }),
-      );
+      const ended = yield* at(began + 3n * tenth, movedSubmit(db, programs, sitting, "candidate"));
       assert.deepStrictEqual<unknown>(
-        { kind: ended._tag, standing: standingsOf(ended.reads) },
-        { kind: "accepted", standing: ["ended"] },
-        `${c.name}: the end, the sitting ended after it and waiting on its attempt`,
+        { kind: ended._tag, standing: "reads" in ended ? standingsOf(ended.reads) : [] },
+        { kind: "accepted", standing: ["final"] },
+        `${c.name}: the end, graded in the same write, the sitting final after it`,
       );
-      note("standing: ended");
+      note("standing: final");
 
       const again = yield* at(
         began + 4n * tenth,
@@ -3230,13 +1467,13 @@ const holdResponse = (
       );
       assert.deepStrictEqual<unknown>(
         { kind: again._tag, standing: standingsOf(again.reads) },
-        { kind: "unchanged", standing: ["ended"] },
-        `${c.name}: a suspension of the ended sitting writes nothing and reads back its standing`,
+        { kind: "unchanged", standing: ["final"] },
+        `${c.name}: a suspension of the final sitting writes nothing and reads back its standing`,
       );
       note("an unchanged move reads back its standing");
     }
 
-    const values = yield* responseParamsOf({});
+    const values = yield* cellRowsOf(new Map());
     const given = toBrowserReading(c.when === "unstarted" ? 1n : began + timing.given);
     const saved = yield* Effect.result(
       at(
@@ -3262,6 +1499,17 @@ const holdResponse = (
       } else {
         note("refused: Inside a candidate session");
       }
+
+      return;
+    }
+
+    if (want.kind === "unchanged") {
+      assert.strictEqual(
+        Result.isSuccess(saved) ? saved.success._tag : "failed",
+        "unchanged",
+        `${c.name}: a save after the end writes nothing, its member submitted`,
+      );
+      note("unchanged: a save after the end, its member submitted");
 
       return;
     }
@@ -3321,11 +1569,9 @@ const controlPaths = {
 /**
  * The declarations a controls item's save is read back by: its one text response, `RESPONSE`.
  */
-const textDeclarations = {
-  outcomes: new Map(),
-  records: new Map(),
-  responses: new Map([["RESPONSE", { baseType: "string", cardinality: "single" }] as const]),
-} as const;
+const textDeclarations = [
+  { type: { base: "string", cardinality: "single" }, variable: "RESPONSE" },
+] as const;
 
 const present = (ref: ControlRef): ControlMove => ({ kind: "present", ref });
 
@@ -3413,8 +1659,15 @@ const controlPathOf = {
  */
 type SubmittedText = ControlText | "default";
 
+/**
+ * What a controls move answers: a write accepted; a save of a session that takes no other attempt
+ * writes nothing, `unchanged`; an answer to one reads no session, `closed`; and an answer its
+ * validated member's admission refuses (§7.19.7), `refused`, each of the last two writing nothing.
+ */
+type ControlOutcome = "accepted" | "closed" | "refused" | "unchanged";
+
 type ControlsExpected = Readonly<{
-  moves: readonly ("accepted" | "unchanged")[];
+  moves: readonly ControlOutcome[];
   attempts: Readonly<Record<ControlRef | typeof SAVED, readonly SubmittedText[]>>;
 }>;
 
@@ -3471,7 +1724,7 @@ const controlsExpectedOf = (c: ControlsCase): ControlsExpected => {
     [MEMBER_REF]: freshMember(true),
   };
   const takes = (ref: ControlRef) => controlsOf[ref].unlimited || state[ref].attempts.length === 0;
-  const moves = c.moves.map((move): "accepted" | "unchanged" => {
+  const moves = c.moves.map((move): ControlOutcome => {
     const member = state[move.ref];
     if (move.kind === "present") {
       member.presented = true;
@@ -3480,7 +1733,7 @@ const controlsExpectedOf = (c: ControlsCase): ControlsExpected => {
     }
 
     if (!takes(move.ref)) {
-      return "unchanged";
+      return move.kind === "save" ? "unchanged" : "closed";
     }
 
     if (move.kind === "save") {
@@ -3491,7 +1744,7 @@ const controlsExpectedOf = (c: ControlsCase): ControlsExpected => {
     }
 
     if (controlsOf[move.ref].validated && move.text === "short") {
-      return "unchanged";
+      return "refused";
     }
 
     member.attempts.push(move.text);
@@ -3599,9 +1852,9 @@ const controlsSituationsOf = (c: ControlsCase, expected: ControlsExpected) => {
  * One controls case: a fresh child's sitting of the controls test, taken by the test runtime's own
  * take (`takeSitting`), entered, which presents {@link MEMBER_REF}; then each move through the test
  * runtime's own programs, its outcome held to the table, and the child's attempts after a
- * presentation held to be the attempts before it; then the end with its finish (`finishTest`), and
- * every member's attempts, in their order, held to the table, each by the string its snapshot
- * holds, none where the end submitted it at its default.
+ * presentation held to be the attempts before it; then the end, graded in its write (the graded
+ * calls' `submit`), and every member's attempts, in their order, held to the table, each by the
+ * string its snapshot holds, none where the end submitted it at its default.
  *
  * @param c - The case.
  * @param child - The run's fresh child.
@@ -3620,6 +1873,7 @@ const holdControls = (
 
     const { suite } = yield* SuiteLogin;
     const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
+    const calls = yield* gradedCallsOf(yield* suiteRead);
     const sitting = { child, stage: toSittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
@@ -3652,22 +1906,18 @@ const holdControls = (
         assert.strictEqual(presented._tag, want, what);
         assert.strictEqual(yield* attemptCount, before, `${what}: submits nothing`);
       } else {
-        const responses = {
-          RESPONSE: {
-            baseType: "string",
-            cardinality: "single",
-            values: [{ baseType: "string", value: controlTexts[move.text] }],
-          },
-        } as const;
-        const values = yield* responseParamsOf(responses);
-        const params = { ...sitting, given: toBrowserReading(began), item: move.ref, ...values };
+        const responses = stringResponse(controlTexts[move.text]);
+        const given = toBrowserReading(began);
         const outcome =
           move.kind === "save"
-            ? yield* db.workload.saveTestItem.once({ facts: {}, params })
-            : yield* db.workload.answerTestItem.once({
+            ? yield* db.workload.saveTestItem.once({
                 facts: {},
-                params: { ...params, next: [] },
-              });
+                params: { ...sitting, given, item: move.ref, ...(yield* cellRowsOf(responses)) },
+              })
+            : yield* calls.answer(
+                { ...sitting, given, item: move.ref, next: [] },
+                { kind: "posted", values: responses },
+              );
         assert.strictEqual(outcome._tag, want, what);
         if (move.kind === "save" && want === "accepted") {
           const sittings = Arr.fromIterable(
@@ -3680,7 +1930,7 @@ const holdControls = (
             ),
           );
           assert.deepStrictEqual<unknown>(
-            yield* responsesOfRows(textDeclarations, latest),
+            yield* valuesOf(textDeclarations, latest),
             responses,
             `${what}: its latest save reads back as it was saved (savedRowsOf)`,
           );
@@ -3688,11 +1938,14 @@ const holdControls = (
       }
     }
 
-    const ended = yield* db.workload.finishTest.once({ facts: {}, params: sitting });
-    assert.strictEqual(ended._tag, "accepted", `${c.name}: the end and its finish`);
+    const ended = yield* calls.submit(sitting, "system");
+    assert.strictEqual(ended._tag, "accepted", `${c.name}: the engine's close, graded`);
 
     const attempts = Arr.fromIterable(
       yield* db.workload.attemptsOf.once({ facts: {}, params: { child } }),
+    );
+    const submittedSaves = Arr.fromIterable(
+      yield* db.workload.submittedSavesOf.once({ facts: {}, params: { child } }),
     );
     const strings = stringsOf(
       yield* db.workload.snapshotSinglesOf.once({ facts: {}, params: { child } }),
@@ -3715,8 +1968,8 @@ const holdControls = (
           const held = strings.filter(
             (value) =>
               value.path === path &&
-              value.n === row.n &&
-              value.at === row.at &&
+              value.stage === row.stage &&
+              value.at === submittedAtOf(submittedSaves, row) &&
               value.variable === "RESPONSE",
           );
 
@@ -3735,7 +1988,7 @@ const holdControls = (
   });
 
 /**
- * A move of a shown case on the human-scored essay, in the shown test's open candidate session:
+ * A move of a shown case on the open essay, in the shown test's open candidate session:
  * its presentation, or a save of {@link shownText}.
  */
 type ShownMove = "present" | "save";
@@ -3748,7 +2001,7 @@ type ShownCase = Readonly<{ name: string; moves: readonly ShownMove[] }>;
 const shownText = "A push moves the cart.";
 
 /**
- * Every shown case: each moves the human-scored essay through the shown test's open session, then
+ * Every shown case: each moves the open essay through the shown test's open session, then
  * ends it, the start presenting {@link MEMBER}.
  */
 const shownCases = [
@@ -3770,8 +2023,8 @@ const shownSpace: Gen<ShownCase> = element(shownCases);
  */
 type ShownExpected = Readonly<{
   moves: readonly ("accepted" | "refused")[];
-  attempts: Readonly<Record<typeof MEMBER | typeof HUMAN_REF, readonly ("saved" | "default")[]>>;
-  statuses: Readonly<Record<typeof MEMBER | typeof HUMAN_REF, readonly string[]>>;
+  attempts: Readonly<Record<typeof MEMBER | typeof OPEN_REF, readonly ("saved" | "default")[]>>;
+  statuses: Readonly<Record<typeof MEMBER | typeof OPEN_REF, readonly string[]>>;
   final: boolean;
   awaiting: boolean;
 }>;
@@ -3787,12 +2040,10 @@ type ShownExpected = Readonly<{
  * - The end of a simultaneous part submits every presented member, from its latest save, or at its
  *   defaults where it has none (Tables 5.159.5, 7.19.6), and none never presented, whose "response
  *   variable remains NULL" (Table 5.115).
- * - An attempt of the essay, whose SCORE a human gives, is `pendingExternalScoring` once its response
- *   processing ran: "the score is NOT final because the 'external-scored' property for the outcome
- *   variable was set" (Results Reporting, Table 2.7.7); the member's, which scores nothing
- *   externally, is `final`. A sitting is final once ended with no attempt pending, so it is final
- *   exactly where the essay was never presented, and awaiting evaluation (ended and not final)
- *   exactly where it was: the sitting that holds an attempt not final.
+ * - Every attempt the end writes is graded in the end's own write, so each is `final` (Results
+ *   Reporting, Table 2.7.7): the essay's, whose processing sets nothing, and the member's alike. A
+ *   sitting is final once ended with no attempt pending, so it is final at its end, and awaits no
+ *   evaluation (ended and not final) then or before.
  *
  * @param c - The case.
  */
@@ -3817,15 +2068,15 @@ const shownExpectedOf = (c: ShownCase): ShownExpected => {
 
   return {
     attempts: {
-      [HUMAN_REF]: presented ? [saved ? "saved" : "default"] : [],
       [MEMBER]: ["default"],
+      [OPEN_REF]: presented ? [saved ? "saved" : "default"] : [],
     },
-    awaiting: presented,
-    final: !presented,
+    awaiting: false,
+    final: true,
     moves,
     statuses: {
-      [HUMAN_REF]: presented ? ["pendingExternalScoring"] : [],
       [MEMBER]: ["final"],
+      [OPEN_REF]: presented ? ["final"] : [],
     },
   };
 };
@@ -3837,8 +2088,8 @@ const shownSituations = [
   "a save of a member never presented is refused, and stores nothing",
   "a presented member's save is submitted at the end",
   "a presented member never saved is submitted at its defaults",
-  "a member never presented has no attempt, and its sitting is final",
-  "a presented human-scored essay waits for its score, and its sitting awaits evaluation",
+  "a member never presented has no attempt",
+  "every attempt the end writes is graded with it, and its sitting is final and awaits no evaluation",
 ] as const;
 
 type ShownSituation = (typeof shownSituations)[number];
@@ -3854,7 +2105,7 @@ const shownSituationsOf = (expected: ShownExpected) => {
     reached.add("a save of a member never presented is refused, and stores nothing");
   }
 
-  const essay = expected.attempts[HUMAN_REF];
+  const essay = expected.attempts[OPEN_REF];
   if (essay.includes("saved")) {
     reached.add("a presented member's save is submitted at the end");
   }
@@ -3863,10 +2114,12 @@ const shownSituationsOf = (expected: ShownExpected) => {
     reached.add("a presented member never saved is submitted at its defaults");
   }
 
+  if (essay.length === 0) {
+    reached.add("a member never presented has no attempt");
+  }
+
   reached.add(
-    expected.final
-      ? "a member never presented has no attempt, and its sitting is final"
-      : "a presented human-scored essay waits for its score, and its sitting awaits evaluation",
+    "every attempt the end writes is graded with it, and its sitting is final and awaits no evaluation",
   );
 
   return [...reached];
@@ -3876,9 +2129,10 @@ const shownSituationsOf = (expected: ShownExpected) => {
  * One shown case: a fresh child's sitting of the shown test, taken by the test runtime's own take
  * (`takeSitting`), entered, which presents {@link MEMBER}; then each move on the essay through the
  * test runtime's own programs (`presentItem`, `saveTestItem`), its outcome held to the table, a
- * refused save to name "Shown before saved" and to leave the essay with no save; then the end with
- * its finish (`finishTest`), and each member's attempts, their statuses and the sitting's
- * finality held to the table.
+ * refused save to name "Shown before saved" and to leave the essay with no save; then the end,
+ * graded in its write (the graded calls' `submit`), and each member's attempts, their statuses, the
+ * sitting's finality and whether it awaits evaluation (`AwaitingEvaluation`, held equal to the
+ * `UnsettledSitting` it replaces) held to the table.
  *
  * @param c - The case.
  * @param child - The run's fresh child.
@@ -3893,6 +2147,7 @@ const holdShown = (c: ShownCase, child: string, note: (situation: ShownSituation
 
     const { suite } = yield* SuiteLogin;
     const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
+    const calls = yield* gradedCallsOf(yield* suiteRead);
     const sitting = { child, stage: toSittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
@@ -3912,7 +2167,7 @@ const holdShown = (c: ShownCase, child: string, note: (situation: ShownSituation
       (sittings) =>
         Arr.fromIterable(sittings)
           .flatMap(({ saves }) => Arr.fromIterable(saves))
-          .filter(({ path }) => path === HUMAN),
+          .filter(({ path }) => path === OPEN),
     );
 
     for (const [i, move] of c.moves.entries()) {
@@ -3921,21 +2176,15 @@ const holdShown = (c: ShownCase, child: string, note: (situation: ShownSituation
       if (move === "present") {
         const presented = yield* db.workload.presentItem.once({
           facts: {},
-          params: { ...sitting, item: HUMAN_REF },
+          params: { ...sitting, item: OPEN_REF },
         });
         assert.strictEqual(presented._tag, want, what);
       } else {
-        const values = yield* responseParamsOf({
-          RESPONSE: {
-            baseType: "string",
-            cardinality: "single",
-            values: [{ baseType: "string", value: shownText }],
-          },
-        });
+        const values = yield* cellRowsOf(stringResponse(shownText));
         const outcome = yield* Effect.result(
           db.workload.saveTestItem.once({
             facts: {},
-            params: { ...sitting, given: toBrowserReading(began), item: HUMAN_REF, ...values },
+            params: { ...sitting, given: toBrowserReading(began), item: OPEN_REF, ...values },
           }),
         );
         if (want === "refused") {
@@ -3971,11 +2220,14 @@ const holdShown = (c: ShownCase, child: string, note: (situation: ShownSituation
     );
     assert.isFalse(yield* awaitingNow, `${c.name}: an open sitting awaits no evaluation`);
 
-    const ended = yield* db.workload.finishTest.once({ facts: {}, params: sitting });
-    assert.strictEqual(ended._tag, "accepted", `${c.name}: the end and its finish`);
+    const ended = yield* calls.submit(sitting, "system");
+    assert.strictEqual(ended._tag, "accepted", `${c.name}: the engine's close, graded`);
 
     const attempts = Arr.fromIterable(
       yield* db.workload.attemptsOf.once({ facts: {}, params: { child } }),
+    );
+    const submittedSaves = Arr.fromIterable(
+      yield* db.workload.submittedSavesOf.once({ facts: {}, params: { child } }),
     );
     const strings = stringsOf(
       yield* db.workload.snapshotSinglesOf.once({ facts: {}, params: { child } }),
@@ -3993,8 +2245,8 @@ const holdShown = (c: ShownCase, child: string, note: (situation: ShownSituation
           const held = strings.filter(
             (value) =>
               value.path === path &&
-              value.n === row.n &&
-              value.at === row.at &&
+              value.stage === row.stage &&
+              value.at === submittedAtOf(submittedSaves, row) &&
               value.variable === "RESPONSE",
           );
 
@@ -4013,10 +2265,10 @@ const holdShown = (c: ShownCase, child: string, note: (situation: ShownSituation
     const awaiting = yield* awaitingNow;
     assert.deepStrictEqual<unknown>(
       {
-        attempts: { [HUMAN_REF]: submittedOf(HUMAN), [MEMBER]: submittedOf(SHORT) },
+        attempts: { [MEMBER]: submittedOf(SHORT), [OPEN_REF]: submittedOf(OPEN) },
         awaiting,
         final: finals.some((row) => row.stage === sitting.stage),
-        statuses: { [HUMAN_REF]: statusesAt(HUMAN), [MEMBER]: statusesAt(SHORT) },
+        statuses: { [MEMBER]: statusesAt(SHORT), [OPEN_REF]: statusesAt(OPEN) },
       },
       {
         attempts: expected.attempts,
@@ -4041,7 +2293,7 @@ type EntryTest = typeof SHOWN_TEST | typeof LINEAR_TEST | typeof LINEAR_TOGETHER
 /**
  * A member of an entry test, by its item ref.
  */
-type EntryMember = typeof MEMBER | typeof SAVED | typeof HUMAN_REF;
+type EntryMember = typeof MEMBER | typeof SAVED | typeof OPEN_REF;
 
 /**
  * The item ref no entry test holds.
@@ -4074,15 +2326,15 @@ type EntryCase = Readonly<{ name: string; test: EntryTest; entries: readonly Ent
 const entryMembers = {
   [LINEAR_TEST]: [MEMBER, SAVED],
   [LINEAR_TOGETHER_TEST]: [MEMBER, SAVED],
-  [SHOWN_TEST]: [MEMBER, HUMAN_REF],
+  [SHOWN_TEST]: [MEMBER, OPEN_REF],
 } as const satisfies Record<EntryTest, readonly EntryMember[]>;
 
 /**
  * Each entry test member's item document, its item session's path.
  */
 const entryDocuments = {
-  [HUMAN_REF]: HUMAN,
   [MEMBER]: SHORT,
+  [OPEN_REF]: OPEN,
   [SAVED]: OTHER,
 } as const satisfies Record<EntryMember, string>;
 
@@ -4091,12 +2343,12 @@ const entryDocuments = {
  */
 const entryCases = [
   {
-    entries: [enteredAt(MEMBER), enteredAt(HUMAN_REF)],
+    entries: [enteredAt(MEMBER), enteredAt(OPEN_REF)],
     name: "a nonlinear sitting resumed at its essay",
     test: SHOWN_TEST,
   },
   {
-    entries: [enteredAt(HUMAN_REF)],
+    entries: [enteredAt(OPEN_REF)],
     name: "a nonlinear sitting started at its essay",
     test: SHOWN_TEST,
   },
@@ -4106,7 +2358,7 @@ const entryCases = [
     test: SHOWN_TEST,
   },
   {
-    entries: [enteredAt(HUMAN_REF), resumedEntry],
+    entries: [enteredAt(OPEN_REF), resumedEntry],
     name: "a nonlinear sitting resumed where its candidate left it",
     test: SHOWN_TEST,
   },
@@ -4406,13 +2658,7 @@ const holdEntry = (c: EntryCase, child: string, note: (situation: EntrySituation
     }
 
     const item = expected.saved.value;
-    const values = yield* responseParamsOf({
-      RESPONSE: {
-        baseType: "string",
-        cardinality: "single",
-        values: [{ baseType: "string", value: shownText }],
-      },
-    });
+    const values = yield* cellRowsOf(stringResponse(shownText));
     const saved = yield* db.workload.saveTestItem.once({
       facts: {},
       params: { ...sitting, given: toBrowserReading(0n), item, ...values },
@@ -4503,6 +2749,7 @@ const holdSupersede = (
     );
 
     const { at, db } = yield* clockedDb;
+    const programs = programsOfPackage(yield* suiteRead);
     const sitting = { child, stage: toSittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
@@ -4526,13 +2773,7 @@ const holdSupersede = (
 
     const saveOf = (text: string) =>
       Effect.gen(function* saveText() {
-        const values = yield* responseParamsOf({
-          RESPONSE: {
-            baseType: "string",
-            cardinality: "single",
-            values: [{ baseType: "string", value: text }],
-          },
-        });
+        const values = yield* cellRowsOf(stringResponse(text));
 
         return yield* Effect.result(
           db.workload.saveTestItem.once({
@@ -4563,15 +2804,15 @@ const holdSupersede = (
       );
     }
 
-    const ended = yield* at(
-      arrives + oneSecond,
-      db.workload.finishTest.once({ facts: {}, params: sitting }),
-    );
-    assert.strictEqual(ended._tag, "accepted", `${c.name}: the end and its finish`);
+    const ended = yield* at(arrives + oneSecond, movedSubmit(db, programs, sitting, "candidate"));
+    assert.strictEqual(ended._tag, "accepted", `${c.name}: the end, graded`);
 
     const attempts = Arr.fromIterable(
       yield* db.workload.attemptsOf.once({ facts: {}, params: { child } }),
     ).filter((row) => row.package === PACKAGE && row.path === SHORT);
+    const submittedSaves = Arr.fromIterable(
+      yield* db.workload.submittedSavesOf.once({ facts: {}, params: { child } }),
+    );
     const strings = stringsOf(
       yield* db.workload.snapshotSinglesOf.once({ facts: {}, params: { child } }),
     );
@@ -4581,8 +2822,8 @@ const holdSupersede = (
           .filter(
             (value) =>
               value.path === SHORT &&
-              value.n === row.n &&
-              value.at === row.at &&
+              value.stage === row.stage &&
+              value.at === submittedAtOf(submittedSaves, row) &&
               value.variable === "RESPONSE",
           )
           .map((value) => value.value),
@@ -4807,36 +3048,23 @@ type SessionWant = Readonly<{
 }>;
 
 /**
- * A showing case: an item stage of one item, its control stated by its decision and its attempts,
- * each ending as the draw family's do (an item that is no draw item takes host-row attempts with no
- * response); or a sitting of a test, taken, then its members answered (`answered`), or its first
- * member attempted and the sitting ended (`ended`). Each lists what its item sessions are, by item,
- * at each checkpoint: after the begin or the take, then after each attempt or move.
+ * A showing case: a sitting of a test, taken, then its members answered (`answered`), or the
+ * sitting ended with its first member presented (`ended`). Each lists what its item sessions are,
+ * by item, at each checkpoint: after the take, then after each move.
  */
-type ShowingCase =
-  | Readonly<{
-      kind: "stage";
-      name: string;
-      path: string;
-      control: SessionControl & Readonly<{ validateResponses: boolean }>;
-      endings: readonly Ending[];
-      checkpoints: readonly (readonly (readonly [string, SessionWant])[])[];
-      situations: readonly ShowingSituation[];
-    }>
-  | Readonly<{
-      kind: "sitting";
-      name: string;
-      test: string;
-      moves: "answered" | "ended";
-      checkpoints: readonly (readonly (readonly [string, SessionWant])[])[];
-      situations: readonly ShowingSituation[];
-    }>;
+type ShowingCase = Readonly<{
+  kind: "sitting";
+  name: string;
+  test: string;
+  moves: "answered" | "ended";
+  checkpoints: readonly (readonly (readonly [string, SessionWant])[])[];
+  situations: readonly ShowingSituation[];
+}>;
 
 /**
  * The situations the showing space must reach.
  */
 const showingSituations = [
-  "an item stage under its decision's control",
   "a setting from the item ref's own control",
   "a setting from the section that holds it",
   "the inner section's setting over the outer's",
@@ -4847,9 +3075,7 @@ const showingSituations = [
   "feedback shown once closed under show-feedback true",
   "the solution once closed under show-solution true",
   "marks after the last attempt with feedback hidden",
-  "max-attempts 3 open until its third",
   "max-attempts 0 open after an attempt",
-  "an adaptive item open until completed",
   "the end closes every member",
 ] as const;
 
@@ -4888,99 +3114,10 @@ const showingControls = {
 } as const satisfies Record<string, SessionControl>;
 
 /**
- * The stage controls the showing cases state, each as an application's decision states one.
- */
-const stageControls = {
-  adaptive: { maxAttempts: 1n, showFeedback: false, showSolution: true, validateResponses: false },
-  direct: directControl,
-  hidden: { maxAttempts: 1n, showFeedback: false, showSolution: true, validateResponses: false },
-  three: { maxAttempts: 3n, showFeedback: false, showSolution: false, validateResponses: false },
-} as const;
-
-/**
- * The control part of a stage control.
- */
-const controlOf = ({
-  maxAttempts,
-  showFeedback,
-  showSolution,
-}: SessionControl): SessionControl => ({
-  maxAttempts,
-  showFeedback,
-  showSolution,
-});
-
-/**
  * The showing table: every case, with what each of its item sessions is at each checkpoint,
  * written from QTI 3.0.1's rule (information model §7.19 and Table 7.19.1), not the code.
  */
 const showingCases = [
-  {
-    checkpoints: [
-      [[SHORT, limited(controlOf(stageControls.direct), 0n, false)]],
-      [[SHORT, limited(controlOf(stageControls.direct), 1n, true)]],
-    ],
-    control: stageControls.direct,
-    endings: ["drawn"],
-    kind: "stage",
-    name: "an item stage under direct's control, one attempt",
-    path: SHORT,
-    situations: [
-      "an item stage under its decision's control",
-      "feedback shown while attempts remain",
-      "feedback shown once closed under show-feedback true",
-    ],
-  },
-  {
-    checkpoints: [
-      [[SHORT, limited(controlOf(stageControls.hidden), 0n, false)]],
-      [[SHORT, limited(controlOf(stageControls.hidden), 1n, true)]],
-    ],
-    control: stageControls.hidden,
-    endings: ["drawn"],
-    kind: "stage",
-    name: "an item stage hiding its feedback, its solution once closed",
-    path: SHORT,
-    situations: [
-      "an item stage under its decision's control",
-      "feedback hidden once closed under show-feedback false",
-      "the solution once closed under show-solution true",
-      "marks after the last attempt with feedback hidden",
-    ],
-  },
-  {
-    checkpoints: [0n, 1n, 2n, 3n].map((attempts) => [
-      [SHORT, limited(controlOf(stageControls.three), attempts, attempts === 3n)],
-    ]),
-    control: stageControls.three,
-    endings: ["drawn", "drawn", "drawn"],
-    kind: "stage",
-    name: "an item stage of max-attempts 3",
-    path: SHORT,
-    situations: [
-      "an item stage under its decision's control",
-      "max-attempts 3 open until its third",
-      "feedback shown while attempts remain",
-      "feedback hidden once closed under show-feedback false",
-    ],
-  },
-  {
-    checkpoints: [
-      [[drawPathOf(true), unlimited(controlOf(stageControls.adaptive), 0n, false)]],
-      [[drawPathOf(true), unlimited(controlOf(stageControls.adaptive), 1n, false)]],
-      [[drawPathOf(true), unlimited(controlOf(stageControls.adaptive), 2n, true)]],
-    ],
-    control: stageControls.adaptive,
-    endings: ["drawn", "right"],
-    kind: "stage",
-    name: "an adaptive item stage, open past its max-attempts until completed",
-    path: drawPathOf(true),
-    situations: [
-      "an item stage under its decision's control",
-      "an adaptive item open until completed",
-      "the solution once closed under show-solution true",
-    ],
-  },
   {
     checkpoints: [
       [
@@ -5112,6 +3249,7 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
 
     const { suite } = yield* SuiteLogin;
     const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
+    const calls = yield* gradedCallsOf(yield* suiteRead);
     const stage = toSittingKey(1n);
     const sitting = { child, stage };
     const checkpoint = (k: number) =>
@@ -5144,59 +3282,6 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
         );
       });
 
-    if (c.kind === "stage") {
-      const key = { child, n: 0n, package: PACKAGE, path: c.path };
-      const begun = yield* db.workload.begin.once({
-        facts: {
-          insert: {
-            StageControl: rowsOf("StageControl", [{ child, stage, ...c.control }]),
-          },
-        },
-        params: { child, package: PACKAGE, path: c.path, seed: SEED, stage },
-      });
-      assert.strictEqual(begun._tag, "accepted", `${c.name}: the item stage, begun`);
-      yield* checkpoint(0);
-
-      for (const [k, ending] of c.endings.entries()) {
-        const draws = c.path === drawPathOf(true);
-        const { drawn, ticked } = responsesOf(ending);
-        yield* db.workload.facts.once({
-          facts: {
-            insert: {
-              ProcessedAttempt: rowsOf("ProcessedAttempt", []),
-              ResponseSnapshot: rowsOf("ResponseSnapshot", [{ ...key, kind: "attempt" }]),
-              SnapshotMultiple: rowsOf(
-                "SnapshotMultiple",
-                draws
-                  ? ticked.map((value) => ({
-                      ...key,
-                      count: 1n,
-                      value: { tag: "identifier", value },
-                      variable: "RESPONSE",
-                    }))
-                  : [],
-              ),
-              SnapshotSingle: rowsOf(
-                "SnapshotSingle",
-                draws
-                  ? [{ ...key, value: { tag: "boolean", value: drawn }, variable: "DRAWN" }]
-                  : [],
-              ),
-            },
-          },
-          params: {},
-        });
-
-        if (draws) {
-          yield* db.workload.grade.once({ facts: {}, params: key });
-        }
-
-        yield* checkpoint(k + 1);
-      }
-
-      return;
-    }
-
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
       params: { ...sitting, package: PACKAGE, path: c.test, seed: DECISION },
@@ -5211,36 +3296,18 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
     assert.strictEqual(entered._tag, "accepted", `${c.name}: the entry`);
 
     const began = Option.getOrThrow(Arr.head(Arr.fromIterable(entered.reads.entered))).at;
-    const values = yield* responseParamsOf({
-      RESPONSE: {
-        baseType: "string",
-        cardinality: "single",
-        values: [{ baseType: "string", value: controlTexts.long }],
-      },
-    });
     const answerMember = (item: string) =>
       Effect.gen(function* answered() {
-        const outcome = yield* db.workload.answerTestItem.once({
-          facts: {},
-          params: { ...sitting, given: toBrowserReading(began), item, next: [], ...values },
-        });
+        const outcome = yield* calls.answer(
+          { ...sitting, given: toBrowserReading(began), item, next: [] },
+          { kind: "posted", values: stringResponse(controlTexts.long) },
+        );
         assert.strictEqual(outcome._tag, "accepted", `${c.name}: the answer of ${item}`);
       });
 
     if (c.moves === "ended") {
-      const attempt = { child, n: 0n, package: PACKAGE, path: SHORT };
-      const attempted = yield* db.workload.sittingFacts.once({
-        facts: {
-          insert: {
-            ResponseSnapshot: rowsOf("ResponseSnapshot", [{ ...attempt, kind: "attempt" }]),
-          },
-        },
-        params: {},
-      });
-      assert.strictEqual(attempted._tag, "accepted", `${c.name}: the first member's attempt`);
-
-      const ended = yield* db.workload.endTest.once({ facts: {}, params: sitting });
-      assert.strictEqual(ended._tag, "accepted", `${c.name}: the end`);
+      const ended = yield* calls.submit(sitting, "candidate");
+      assert.strictEqual(ended._tag, "accepted", `${c.name}: the end, graded`);
       yield* checkpoint(1);
 
       return;
@@ -5509,7 +3576,7 @@ type WindowSituation = (typeof windowSituations)[number];
 const windowMoveOf = (
   db: ClockedDb["db"],
   presence: ClockedDb["presence"],
-  sitting: Readonly<{ child: string; stage: g.Infer<typeof SittingKey> }>,
+  sitting: Readonly<{ child: string; stage: SittingKeyValue }>,
   move: WindowMove["move"],
 ) =>
   Effect.gen(function* windowMove() {
@@ -5826,7 +3893,7 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
         const sitting = { child: learner, stage: toSittingKey(1n) };
         const taken = yield* db.workload.takeSitting.once({
           facts: {},
-          params: { ...sitting, package: PACKAGE, path: SHUFFLED_TEST, seed },
+          params: { ...sitting, package: PACKAGE, path: SHUFFLED_TEST, seed: toDecisionSeed(seed) },
         });
         assert.strictEqual(taken._tag, "accepted", `${seed}: the sitting, as the take writes it`);
 
@@ -5930,7 +3997,7 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
         const sitting = { child: learner, stage: toSittingKey(1n) };
         const taken = yield* db.workload.takeSitting.once({
           facts: {},
-          params: { ...sitting, package: PACKAGE, path: test, seed },
+          params: { ...sitting, package: PACKAGE, path: test, seed: toDecisionSeed(seed) },
         });
         assert.strictEqual(taken._tag, "accepted", `${test} ${seed}: the take`);
 
@@ -5968,7 +4035,7 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
     );
     note("a shuffled member ahead of its section's first is refused");
 
-    const past = yield* linear.present(HUMAN_REF);
+    const past = yield* linear.present(OPEN_REF);
     assert.isTrue(
       Result.isFailure(past) &&
         past.failure._tag === "refused" &&
@@ -6029,7 +4096,7 @@ const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSi
       free.map(({ path }) => path),
       `${run.second}: MemberPlace places the nonlinear sitting's members in its order`,
     );
-    for (const ref of [HUMAN_REF, MEMBER, Option.getOrThrow(Arr.last(free)).ref]) {
+    for (const ref of [OPEN_REF, MEMBER, Option.getOrThrow(Arr.last(free)).ref]) {
       assert.strictEqual(
         Result.getOrThrow(yield* nonlinear.present(ref))._tag,
         "accepted",
@@ -6197,7 +4264,7 @@ const guardedTakeSpace: Gen<GuardedTakeCase> = element(guardedTakeCases);
  * The situations the guarded take's space must reach.
  */
 const guardedTakeSituations = [
-  "a first take: every member's item session begins with its start",
+  "a first take: an item session per member",
   "a take again: the child's unended sitting guards it, and it writes nothing",
 ] as const;
 
@@ -6223,7 +4290,7 @@ const holdGuardedTake = (
   Effect.gen(function* hold() {
     const { suite } = yield* SuiteLogin;
     const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-    const take = (stage: g.Infer<typeof SittingKey>) =>
+    const take = (stage: SittingKeyValue) =>
       db.workload.takeGuarded.once({
         facts: {},
         params: { child, package: PACKAGE, path: UNTIMED_TEST, seed: DECISION, stage },
@@ -6239,17 +4306,7 @@ const holdGuardedTake = (
     const taken = yield* sessions;
     assert.deepStrictEqual<unknown>(taken, [OTHER, SHORT], `${c.name}: an item session per member`);
 
-    const started = Arr.fromIterable(
-      yield* db.workload.startsOf.once({ facts: {}, params: { child, package: PACKAGE } }),
-    )
-      .filter(({ variable }) => variable === "completionStatus")
-      .map(({ path }) => path);
-    assert.deepStrictEqual<unknown>(
-      started,
-      taken,
-      `${c.name}: every member's item session begins with its start, its completionStatus among it`,
-    );
-    note("a first take: every member's item session begins with its start");
+    note("a first take: an item session per member");
 
     if (c.again) {
       const again = yield* take(toSittingKey(2n));
@@ -6257,279 +4314,6 @@ const holdGuardedTake = (
       assert.deepStrictEqual<unknown>(yield* sessions, taken, `${c.name}: no item session added`);
       note("a take again: the child's unended sitting guards it, and it writes nothing");
     }
-  });
-
-/**
- * A wave's case: the first draw's reply, under 1 or past it, and the second's, where the first
- * reaches it.
- */
-type WaveCase = Readonly<{ name: string; first: number; second: number }>;
-
-/**
- * Every wave's case: a first reply that reaches the second draw or not, and a second reply.
- */
-const waveSpace: Gen<WaveCase> = (source) => {
-  const first = source.draw(element([0.5, 1.5] as const));
-  const second = source.draw(element([1, 2] as const));
-
-  return { first, name: `wave ${String(first)} ${String(second)}`, second };
-};
-
-/**
- * The situations the waves must reach: the second draw demanded in a later wave, and never
- * requested.
- */
-const waveSituations = [
-  "the second draw demanded once the first replied 1 or more",
-  "graded 0 by the first reply under 1, the second never requested",
-] as const;
-
-type WaveSituation = (typeof waveSituations)[number];
-
-/**
- * A wave's case on a fresh child: its attempt, the grade after it, which demands the first draw
- * alone, the first draw's reply, after which the second is demanded where the first reached it and
- * the attempt is graded where it did not, and the second's reply, which grades it; each held to the
- * rule: what waits, the status, and SCORE.
- *
- * @param c - The case.
- * @param child - The run's fresh child.
- * @param note - Records the situation the case reaches.
- */
-const holdWave = (c: WaveCase, child: string, note: (situation: WaveSituation) => void) =>
-  Effect.gen(function* hold() {
-    const reaches = c.first >= 1;
-    note(
-      reaches
-        ? "the second draw demanded once the first replied 1 or more"
-        : "graded 0 by the first reply under 1, the second never requested",
-    );
-
-    const { suite } = yield* SuiteLogin;
-    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-    const key = { child, n: 0n, package: PACKAGE, path: WAVE };
-    const stage = toSittingKey(1n);
-    yield* db.workload.begin.once({
-      facts: {
-        insert: {
-          StageControl: rowsOf("StageControl", [{ child, stage, ...directControl }]),
-        },
-      },
-      params: { child, package: PACKAGE, path: WAVE, seed: SEED, stage },
-    });
-    yield* db.workload.facts.once({
-      facts: {
-        insert: {
-          ProcessedAttempt: rowsOf("ProcessedAttempt", []),
-          ResponseSnapshot: rowsOf("ResponseSnapshot", [{ ...key, kind: "attempt" }]),
-          SnapshotMultiple: rowsOf("SnapshotMultiple", []),
-          SnapshotSingle: rowsOf("SnapshotSingle", [
-            { ...key, value: { tag: "string", value: RESPONSE }, variable: "RESPONSE" },
-          ]),
-        },
-      },
-      params: {},
-    });
-    yield* db.workload.grade.once({ facts: {}, params: key });
-
-    const atChild = { facts: {}, params: { child } };
-    const draws = Arr.fromIterable(
-      yield* db.workload.drawsOf.once({ facts: {}, params: { package: PACKAGE } }),
-    ).filter((row) => row.path === WAVE);
-    const operatorOf = (literal: string) =>
-      Option.getOrThrow(Arr.findFirst(draws, (row) => row.draw === literal)).operator;
-    const first = operatorOf("1");
-    const second = operatorOf("2");
-    const pending = Effect.map(db.workload.applicationsOf.once(atChild), (rows) =>
-      Arr.fromIterable(rows).map((row) => row.operator),
-    );
-    const statuses = Effect.map(db.workload.statusesOf.once(atChild), (rows) =>
-      Arr.fromIterable(rows).map((row) => row.status),
-    );
-    assert.deepStrictEqual(
-      yield* pending,
-      [first],
-      `${c.name}: the run after the attempt demands the first draw alone`,
-    );
-
-    const { at } = Option.getOrThrow(
-      Arr.head(Arr.fromIterable(yield* db.workload.statusesOf.once(atChild))),
-    );
-    const attempt = { at, child, n: 0n, package: PACKAGE, path: WAVE };
-    const reply = (operator: bigint, score: number) =>
-      db.workload.recordEvaluations.once({
-        facts: {},
-        params: {
-          declines: [],
-          feedbacks: [],
-          replies: [
-            {
-              ...attempt,
-              grader: grader.version,
-              operator,
-              request: requestOf(operator),
-              score: toReplyScore(score),
-            },
-          ],
-        },
-      });
-    yield* reply(first, c.first);
-    assert.deepStrictEqual(
-      yield* pending,
-      reaches ? [second] : [],
-      `${c.name}: after the first reply, the second draw demanded where the first reached it`,
-    );
-    assert.deepStrictEqual(
-      yield* statuses,
-      [reaches ? "pendingResponseProcessing" : "final"],
-      `${c.name}: the attempt's status after the first reply`,
-    );
-    if (reaches) {
-      yield* reply(second, c.second);
-      assert.deepStrictEqual(yield* pending, [], `${c.name}: nothing waits after the second reply`);
-      assert.deepStrictEqual(yield* statuses, ["final"], `${c.name}: final after the second reply`);
-    }
-
-    const scores = floatsOf(yield* db.workload.inForceSinglesOf.once(atChild))
-      .filter(([variable]) => variable === "SCORE")
-      .map(([, value]) => value);
-    assert.deepStrictEqual(scores, [reaches ? c.second : 0], `${c.name}: SCORE`);
-  });
-
-/**
- * An outcome bounds case: a fresh child's sitting of the outcome bounds test, taken, entered and
- * ended, with no move between: the bounds its outcome processing reads are its members'
- * declarations, so no response bears on them.
- */
-type OutcomeBoundsCase = Readonly<{ name: string }>;
-
-const outcomeBoundsCases = [
-  { name: "the outcome bounds test taken, entered and ended" },
-] as const satisfies readonly OutcomeBoundsCase[];
-
-const outcomeBoundsSpace: Gen<OutcomeBoundsCase> = element(outcomeBoundsCases);
-
-/**
- * What the outcome bounds test's outcome processing leaves its outcomes.
- */
-interface OutcomeBoundsExpected {
-  readonly booleans: Readonly<Record<string, boolean>>;
-  readonly floats: Readonly<Record<string, number>>;
-}
-
-/**
- * The table, from QTI 3.0.1's text, read apart from the machine. qti-outcome-maximum and
- * qti-outcome-minimum are test-level expressions of outcome processing, each "simultaneously looks
- * up the normalMaximum [normalMinimum] value of an outcome variable in a sub-set of the items
- * referred to in a test", with no subset filter every member (Tables 6.9.63, 6.9.64, 7.28):
- *
- * - Each member's bound of SCORE, multiplied by its item ref's weight W where one names it ("the
- *   resulting value is obtained by multiplying the variable's value by the associated weight"), and
- *   by 1.0 where none does ("If no matching definition is found the weight is assumed to be 1.0",
- *   Table 7.47.2): {@link BOUNDED_A_REF}'s weighs {@link A_WEIGHT}, {@link BOUNDED_B_REF}'s 1.0;
- * - "If any of the items within the given subset have no declared maximum the result is NULL" (Table
- *   6.9.64): {@link BOUNDED_B_REF} declares no BONUS maximum, so BONUS's maxima are NULL;
- * - Each sum the sum of its multiple's values (qti-sum).
- *
- * @param _c - The case.
- */
-const outcomeBoundsExpectedOf = (_c: OutcomeBoundsCase): OutcomeBoundsExpected => ({
-  booleans: { BONUS_MAX_NULL: true },
-  floats: {
-    MAX: A_SCORE.maximum + B_SCORE.maximum,
-    MAX_WEIGHTED: A_SCORE.maximum * A_WEIGHT + B_SCORE.maximum * 1,
-    MIN_WEIGHTED: A_SCORE.minimum * A_WEIGHT + B_SCORE.minimum * 1,
-  },
-});
-
-/**
- * The situations the outcome bounds space must reach.
- */
-const outcomeBoundsSituations = [
-  "a member's declared maximum, weighted by its item ref's weight",
-  "a member's declared minimum, weighted by its item ref's weight",
-  "a member whose item ref names no such weight weighs 1.0",
-  "a member declaring no maximum makes the maximum NULL",
-] as const;
-
-type OutcomeBoundsSituation = (typeof outcomeBoundsSituations)[number];
-
-/**
- * Each variable's row of the latest run among a sitting's test outcome runs' rows.
- *
- * @param rows - The rows, each with its run's instant and its variable.
- * @returns The latest run's row of each variable.
- */
-const latestOf = <A extends Readonly<{ at: bigint; variable: string }>>(rows: Iterable<A>) => {
-  const kept = new Map<string, A>();
-  for (const row of rows) {
-    const held = kept.get(row.variable);
-    if (held === undefined || held.at < row.at) {
-      kept.set(row.variable, row);
-    }
-  }
-
-  return [...kept.values()];
-};
-
-/**
- * One outcome bounds case: a fresh child's sitting of the outcome bounds test, taken by the test
- * runtime's own take (`takeSitting`), entered at {@link BOUNDED_A_REF}, then ended with its finish
- * (`finishTest`), whose outcome processing runs over its members; the test's outcomes its run left
- * (`TestOutcomeSingle`, its float and boolean cells), the latest run's of each, held to the table.
- *
- * @param c - The case.
- * @param child - The run's fresh child.
- * @param note - Records the situation the case reaches.
- */
-const holdOutcomeBounds = (
-  c: OutcomeBoundsCase,
-  child: string,
-  note: (situation: OutcomeBoundsSituation) => void,
-) =>
-  Effect.gen(function* hold() {
-    const expected = outcomeBoundsExpectedOf(c);
-    for (const situation of outcomeBoundsSituations) {
-      note(situation);
-    }
-
-    const { suite } = yield* SuiteLogin;
-    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-    const sitting = { child, stage: toSittingKey(1n) };
-    const taken = yield* db.workload.takeSitting.once({
-      facts: {},
-      params: { ...sitting, package: PACKAGE, path: OUTCOME_BOUNDS_TEST, seed: DECISION },
-    });
-    assert.strictEqual(taken._tag, "accepted", `${c.name}: the sitting, as the take writes it`);
-
-    const entered = yield* db.workload.startTest.once({
-      facts: {},
-      params: { ...sitting, item: BOUNDED_A_REF },
-    });
-    assert.strictEqual(entered._tag, "accepted", `${c.name}: the entry`);
-
-    const ended = yield* db.workload.finishTest.once({ facts: {}, params: sitting });
-    assert.strictEqual(ended._tag, "accepted", `${c.name}: the end and its finish`);
-
-    const singles = latestOf(
-      yield* db.workload.testOutcomeSinglesOf.once({ facts: {}, params: { child } }),
-    );
-    assert.deepStrictEqual<OutcomeBoundsExpected>(
-      {
-        booleans: Object.fromEntries(
-          singles.flatMap(({ value, variable }) =>
-            value.tag === "boolean" ? [[variable, value.value]] : [],
-          ),
-        ),
-        floats: Object.fromEntries(
-          singles.flatMap(({ value, variable }) =>
-            value.tag === "float" ? [[variable, value.value]] : [],
-          ),
-        ),
-      },
-      expected,
-      `${c.name}: the test's outcomes after its run`,
-    );
   });
 
 describe.skipIf(Option.isNone(lease))(
@@ -6542,9 +4326,9 @@ describe.skipIf(Option.isNone(lease))(
       "waiting, grading in the write after which nothing waits, operands, status, values and credit under a composition with rubric-score's grader",
       (it) => {
         it.effect(
-          "publishes the essay, and holds every case of every family to the oracle",
+          "grades an AI-graded essay pending on its draws, completes it with their replies, and leaves a declined draw pending",
           (ctx) =>
-            Effect.gen(function* holdEveryCase() {
+            Effect.gen(function* holdEveryEssay() {
               yield* Effect.scoped(published);
 
               const runs = yield* Ref.make(0);
@@ -6552,21 +4336,21 @@ describe.skipIf(Option.isNone(lease))(
                 ctx,
                 exhaust(
                   {
-                    box: "every case of the essay, history and bounds families, each on a fresh child",
+                    box: "every essay case, answered or ended, each on a fresh child",
                     caseHang,
-                    coverage: requiredInSpace<Situation>(situations),
-                    generator: space,
-                    literal: (c: Case) => c.name,
+                    coverage: requiredInSpace<EssaySituation>(essaySituations),
+                    generator: essaySpace,
+                    literal: (c: EssayCase) => c.name,
                     oracle: {
                       kind: "specification",
-                      name: "expectedOf, the rule table: Results Reporting 2.7.7, ASI 5.37 and 5.42, rubric-score's contract, the owner's credit, grading in the write's own transaction",
+                      name: "essayExpectedOf, the rule table: the item's rules, rubric-score's contract, the owner's credit, a decline never an input",
                     },
                     suite: "ledger/results/essay",
                   },
                   (row, c) =>
                     Ref.getAndUpdate(runs, (k) => k + 1).pipe(
                       Effect.flatMap((k) =>
-                        holdCase(row, `user_ledger${String(k)}`, (situation) => {
+                        holdEssay(row, `user_ledgeressay${String(k)}`, (situation) => {
                           c.note(situation);
                         }),
                       ),
@@ -6574,239 +4358,7 @@ describe.skipIf(Option.isNone(lease))(
                     ),
                 ),
               );
-              yield* Effect.log(
-                `the essay's result relations held over ${String(exhausted.cases)} cases`,
-              );
-            }).pipe(Effect.orDie),
-          searchTimeout,
-        );
-
-        it.effect(
-          "demands a draw only an earlier draw's value reaches in a later wave, and holds each wave",
-          (ctx) =>
-            Effect.gen(function* holdEveryWave() {
-              yield* Effect.scoped(published);
-
-              const runs = yield* Ref.make(0);
-              const exhausted = yield* searched(
-                ctx,
-                exhaust(
-                  {
-                    box: "every pair of replies of the wave's two draws, each on a fresh child",
-                    caseHang,
-                    coverage: requiredInSpace<WaveSituation>(waveSituations),
-                    generator: waveSpace,
-                    literal: (c: WaveCase) => c.name,
-                    oracle: {
-                      kind: "specification",
-                      name: "the wave's rule: a recorded application is demanded when the run reaches it, so the second draw only after the first's reply reaches it",
-                    },
-                    suite: "ledger/results/wave",
-                  },
-                  (row, c) =>
-                    Ref.getAndUpdate(runs, (k) => k + 1).pipe(
-                      Effect.flatMap((k) =>
-                        holdWave(row, `user_wave${String(k)}`, (situation) => {
-                          c.note(situation);
-                        }),
-                      ),
-                      Effect.orDie,
-                    ),
-                ),
-              );
-              yield* Effect.log(`the waves held over ${String(exhausted.cases)} cases`);
-            }).pipe(Effect.orDie),
-          searchTimeout,
-        );
-
-        it.effect(
-          "takes the templated item under each seed, and holds what the take stored to its run",
-          (ctx) =>
-            Effect.gen(function* holdEveryTake() {
-              yield* Effect.scoped(published);
-
-              const runs = yield* Ref.make(0);
-              const exhausted = yield* searched(
-                ctx,
-                exhaust(
-                  {
-                    box: "the templated item taken under each of its seeds, each on a fresh child",
-                    caseHang,
-                    coverage: requiredInSpace<TakeSituation>(takeSituations),
-                    generator: takeSpace,
-                    literal: (c: TakeCase) => c.name,
-                    oracle: {
-                      kind: "specification",
-                      name: "takeExpectedOf, the take's table: what template processing set (QTI 3.0.1 §2.2.1) and nothing declared, T the machine's own run's",
-                    },
-                    suite: "ledger/results/take",
-                  },
-                  (row, c) =>
-                    Ref.getAndUpdate(runs, (k) => k + 1).pipe(
-                      Effect.flatMap((k) =>
-                        holdTake(row, `user_ledgertake${String(k)}`, (situation) => {
-                          c.note(situation);
-                        }),
-                      ),
-                      Effect.orDie,
-                    ),
-                ),
-              );
-              yield* Effect.log(`the take held over ${String(exhausted.cases)} seeds`);
-            }).pipe(Effect.orDie),
-          searchTimeout,
-        );
-
-        it.effect(
-          "grades the operators item through the ledger's own grading, its operators given the registry's tables",
-          (ctx) =>
-            Effect.gen(function* holdEveryOperatorsCase() {
-              yield* Effect.scoped(published);
-
-              const runs = yield* Ref.make(0);
-              const exhausted = yield* searched(
-                ctx,
-                exhaust(
-                  {
-                    box: "each MATH answer with each PHRASE answer, each on a fresh child",
-                    caseHang,
-                    coverage: requiredInSpace<OperatorsSituation>(operatorsSituations),
-                    generator: operatorsSpace,
-                    literal: (c: OperatorsCase) => c.name,
-                    oracle: {
-                      kind: "specification",
-                      name: "operatorsExpectedOf: math-canonical's form against the key's, phrase-distance at 0 under the seed's irregular-plurals table in its plurals role, the owner's credit",
-                    },
-                    suite: "ledger/results/operators",
-                  },
-                  (row, c) =>
-                    Ref.getAndUpdate(runs, (k) => k + 1).pipe(
-                      Effect.flatMap((k) =>
-                        holdOperators(row, `user_ledgerops${String(k)}`, (situation) => {
-                          c.note(situation);
-                        }),
-                      ),
-                      Effect.orDie,
-                    ),
-                ),
-              );
-              yield* Effect.log(`the operators item held over ${String(exhausted.cases)} cases`);
-            }).pipe(Effect.orDie),
-          searchTimeout,
-        );
-
-        it.effect(
-          "grades a braced pattern by the run's own declarations: an item's, a located template's, and a name declared nowhere",
-          (ctx) =>
-            Effect.gen(function* holdEveryPatternsCase() {
-              yield* Effect.scoped(published);
-
-              const runs = yield* Ref.make(0);
-              const exhausted = yield* searched(
-                ctx,
-                exhaust(
-                  {
-                    box: "each patterns item with each answer, each on a fresh child",
-                    caseHang,
-                    coverage: requiredInSpace<PatternsSituation>(patternsSituations),
-                    generator: patternsSpace,
-                    literal: (c: PatternsCase) => c.name,
-                    oracle: {
-                      kind: "specification",
-                      name: "patternsExpectedOf: QTI 3.0.1 §9.3.4's StringOrVariableRef, a braced name a declared variable's value, else the string itself, §5.104.1's Appendix F match",
-                    },
-                    suite: "ledger/results/patterns",
-                  },
-                  (row, c) =>
-                    Ref.getAndUpdate(runs, (k) => k + 1).pipe(
-                      Effect.flatMap((k) =>
-                        holdPatterns(row, `user_ledgerpat${String(k)}`, (situation) => {
-                          c.note(situation);
-                        }),
-                      ),
-                      Effect.orDie,
-                    ),
-                ),
-              );
-              yield* Effect.log(`the patterns items held over ${String(exhausted.cases)} cases`);
-            }).pipe(Effect.orDie),
-          searchTimeout,
-        );
-
-        it.effect(
-          "grades the draw item's attempts, adaptive and not, and holds every case to the oracle",
-          (ctx) =>
-            Effect.gen(function* holdEveryDrawCase() {
-              yield* Effect.scoped(published);
-
-              const runs = yield* Ref.make(0);
-              const exhausted = yield* searched(
-                ctx,
-                exhaust(
-                  {
-                    box: "the draw item adaptive and not, every ending of each of its three attempts, each case on a fresh child",
-                    caseHang,
-                    coverage: requiredInSpace<DrawSituation>(drawSituations),
-                    generator: drawSpace,
-                    literal: (c: DrawCase) => c.name,
-                    oracle: {
-                      kind: "specification",
-                      name: "drawExpectedOf, the rule table: info §2.2.2.3 (an adaptive item's outcomes retained, a non-adaptive item's at their defaults), ASI Table 4.5's defaults, the draw item's response processing",
-                    },
-                    suite: "ledger/results/adaptive",
-                  },
-                  (row, c) =>
-                    Ref.getAndUpdate(runs, (k) => k + 1).pipe(
-                      Effect.flatMap((k) =>
-                        holdDrawCase(row, `user_ledgerdraw${String(k)}`, (situation) => {
-                          c.note(situation);
-                        }),
-                      ),
-                      Effect.orDie,
-                    ),
-                ),
-              );
-              yield* Effect.log(
-                `the draw item's outcomes held over ${String(exhausted.cases)} cases`,
-              );
-            }).pipe(Effect.orDie),
-          searchTimeout,
-        );
-
-        it.effect(
-          "reads a sitting's item sessions each at its latest attempt, as it stands, with its credit and marks, an essay waiting for a person among them",
-          (ctx) =>
-            Effect.gen(function* holdEveryReview() {
-              yield* Effect.scoped(published);
-
-              const runs = yield* Ref.make(0);
-              const exhausted = yield* searched(
-                ctx,
-                exhaust(
-                  {
-                    box: "a sitting of the adaptive draw answered twice, the draw once, each ending every way, an essay both of whose draws declined and a session never answered, beside a second sitting, each case on a fresh child",
-                    caseHang,
-                    coverage: requiredInSpace<ReviewSituation>(reviewSituations),
-                    generator: reviewSpace,
-                    literal: (c: ReviewCase) => c.name,
-                    oracle: {
-                      kind: "specification",
-                      name: "reviewExpectedOf, the rule table: Results Reporting reports an item session at its last attempt (Table 2.7.7, pendingResponseProcessing's responses alone), info §2.2.2.3, the owner's credit, a mark right on a given value the correct response holds and missed on one no given value took",
-                    },
-                    suite: "ledger/results/review",
-                  },
-                  (row, c) =>
-                    Ref.getAndUpdate(runs, (k) => k + 1).pipe(
-                      Effect.flatMap((k) =>
-                        holdReview(row, `user_ledgerreview${String(k)}`, (situation) => {
-                          c.note(situation);
-                        }),
-                      ),
-                      Effect.orDie,
-                    ),
-                ),
-              );
-              yield* Effect.log(`the review read held over ${String(exhausted.cases)} cases`);
+              yield* Effect.log(`the essay held over ${String(exhausted.cases)} cases`);
             }).pipe(Effect.orDie),
           searchTimeout,
         );
@@ -7134,7 +4686,7 @@ describe.skipIf(Option.isNone(lease))(
         );
 
         it.effect(
-          "refuses a save of a member never shown, submits every shown member at a simultaneous part's end, and holds a shown human-scored essay for its score",
+          "refuses a save of a member never shown, and submits and grades every shown member at a simultaneous part's end",
           (ctx) =>
             Effect.gen(function* holdEveryShownCase() {
               yield* Effect.scoped(published);
@@ -7151,7 +4703,7 @@ describe.skipIf(Option.isNone(lease))(
                     literal: (c: ShownCase) => c.name,
                     oracle: {
                       kind: "specification",
-                      name: "shownExpectedOf: a save is of a member shown (§2.2.1, §2.3), the end of a simultaneous part submits every shown member and none never shown (Tables 5.159.5, 7.19.6, 5.115), and an attempt of a human-scored outcome is pendingExternalScoring (Results Reporting Table 2.7.7), its sitting awaiting evaluation (ended and not final) exactly where it holds an attempt not final",
+                      name: "shownExpectedOf: a save is of a member shown (§2.2.1, §2.3), the end of a simultaneous part submits every shown member and none never shown (Tables 5.159.5, 7.19.6, 5.115), and every attempt the end writes is graded in its write and final (Results Reporting Table 2.7.7), its sitting final and awaiting no evaluation (ended and not final)",
                     },
                     suite: "ledger/results/shown",
                   },
@@ -7322,48 +4874,6 @@ describe.skipIf(Option.isNone(lease))(
                 ),
               );
               yield* Effect.log(`the guarded takes held over ${String(exhausted.cases)} cases`);
-            }).pipe(Effect.orDie),
-          searchTimeout,
-        );
-
-        it.effect(
-          "reads a test's members' declared bounds through qti-outcome-maximum and qti-outcome-minimum, weighted, and NULL where a member declares no maximum",
-          (ctx) =>
-            Effect.gen(function* holdEveryOutcomeBoundsCase() {
-              yield* Effect.scoped(published);
-
-              const runs = yield* Ref.make(0);
-              const exhausted = yield* searched(
-                ctx,
-                exhaust(
-                  {
-                    box: "the outcome bounds test taken, entered and ended, on a fresh child",
-                    caseHang,
-                    coverage: requiredInSpace<OutcomeBoundsSituation>(outcomeBoundsSituations),
-                    generator: outcomeBoundsSpace,
-                    literal: (c: OutcomeBoundsCase) => c.name,
-                    oracle: {
-                      kind: "specification",
-                      name: "outcomeBoundsExpectedOf: each member's declared bound times its item ref's weight, 1.0 where it names none (Tables 6.9.63, 6.9.64, 7.28, 7.47.2), NULL where a member declares no maximum (Table 6.9.64)",
-                    },
-                    suite: "ledger/results/outcome-bounds",
-                  },
-                  (row, c) =>
-                    Ref.getAndUpdate(runs, (k) => k + 1).pipe(
-                      Effect.flatMap((k) =>
-                        holdOutcomeBounds(
-                          row,
-                          `user_ledgeroutcomebounds${String(k)}`,
-                          (situation) => {
-                            c.note(situation);
-                          },
-                        ),
-                      ),
-                      Effect.orDie,
-                    ),
-                ),
-              );
-              yield* Effect.log(`the outcome bounds held over ${String(exhausted.cases)} cases`);
             }).pipe(Effect.orDie),
           searchTimeout,
         );

@@ -21,8 +21,7 @@
  * `fallback-path` (reading `pci-module-locations`), whose file the item's `ServedFile` rows name. A
  * package whose item's PCI names a module of no such location could never render it, and a package
  * is closed, never changed, so it would never be served: it is refused at its publish, naming this
- * law, as "Template held" refuses an item whose template the store does not hold
- * (`#ledger/response-programs.ts`).
+ * law.
  *
  * The law's two sides:
  *
@@ -61,7 +60,7 @@
  * loaded.
  *
  * The response a PCI binds is its own response declaration's, and its grading is the item's
- * response processing, which the SQL grader runs: nothing here reads either.
+ * response processing, which `@qti-pie/processing` runs: nothing here reads either.
  *
  * @module
  */

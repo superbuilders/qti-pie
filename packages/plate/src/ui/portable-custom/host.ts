@@ -35,7 +35,7 @@ import { Brand } from "effect";
 import type { Result } from "effect";
 import type { FrameToPage, PciFrameFallback, PciFrameRoute } from "#plate/pci/frame-protocol.ts";
 import { fromPciJson } from "#plate/pci/json.ts";
-import type { ResponseValue } from "#plate/model/values.ts";
+import type { Value } from "@qti-pie/processing/value.ts";
 import type { PciJson, PciJsonRefused } from "#plate/pci/json.ts";
 import { factoryFor } from "#plate/pci/type-identifier.ts";
 import type { FactoryChoice } from "#plate/pci/type-identifier.ts";
@@ -119,7 +119,7 @@ export interface FrameEvents {
    *
    * @param value The value, or the refusal.
    */
-  readonly response: (value: Result.Result<ResponseValue, PciJsonRefused>) => void;
+  readonly response: (value: Result.Result<Value, PciJsonRefused>) => void;
 }
 
 /**

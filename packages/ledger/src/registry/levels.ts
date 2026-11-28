@@ -1,6 +1,6 @@
 import * as g from "@bjornpagen/grizzle";
 import type { QtiLom } from "@qti-pie/pantry/qti/lom.ts";
-import { Array as Arr, Option, pipe } from "effect";
+import { Array as Arr, pipe } from "effect";
 import { named } from "#ledger/laws.ts";
 import {
   baseTypes,
@@ -9,10 +9,8 @@ import {
   operandForms,
   profileReasons,
   rubricView,
-  tableRoles,
 } from "#ledger/registry/contract.ts";
 import type { GraderVersion, Roster } from "#ledger/registry/contract.ts";
-import { genericBindings, genericTables } from "#ledger/registry/seed.ts";
 
 /**
  * Any text: a closed relation's text, matched against a QTI value as the value is written.
@@ -45,13 +43,12 @@ const formKinds = [
  *   `#registry/contract.ts`) as closed relations, the constants every view reads: each operator's
  *   class, definition, value source, arity and result; its operands by name, rank, type and form;
  *   its record fields; the machine graders at their versions, the one roster of who a machine
- *   score's machine is, and each recorded class's grader in force; the rubric uses; the seed tables
- *   the primitives read, each entry with its place, and which table each class reads in each role;
- *   and why an element is outside the profile.
+ *   score's machine is, and each recorded class's grader in force; the rubric uses; and why an
+ *   element is outside the profile.
  * - **`Registry`** (`registry`): views over pantry's content, refusing nothing, `BoundOperator`,
  *   `RecordedApplication`, `RubricApplication` and `ApplicationDefault` stored (grizzle stores
  *   each, its definition unit-local in the sealed Package unit, written at the COMMIT of the write
- *   that founds the package, so the grader and the learner part's judge read their tables):
+ *   that founds the package):
  *
  *   - `OutsideProfile`: each element that puts its document outside this deployment's profile, with
  *     why, which the grader's gradable relation reads, so an item is served for credit only within
@@ -80,18 +77,10 @@ const formKinds = [
  *
  * @param qti - The QTI levels the registry is built over: pantry's, as the installation composes
  *   them.
- * @param roster - The deployment's roster: its operators, grader versions, rubric uses, seed tables
- *   and their bindings.
+ * @param roster - The deployment's roster: its operators, grader versions and rubric uses.
  * @returns The two levels, the roster's below the registry's.
  */
 export const registryOf = (qti: typeof QtiLom, roster: Roster) => {
-  /**
-   * The seed tables and bindings: the registry's own (`#ledger/registry/seed.ts`), then the
-   * deployment's.
-   */
-  const tables = [...genericTables, ...roster.tables];
-  const bindings = [...genericBindings, ...roster.bindings];
-
   const {
     Attribute,
     BaseType,
@@ -443,76 +432,6 @@ export const registryOf = (qti: typeof QtiLom, roster: Roster) => {
     formKinds,
   );
 
-  /**
-   * The seed tables the primitives read, by their names.
-   */
-  const RegistryTable = g.closed.ordered(
-    "RegistryTable",
-    Arr.dedupe(tables.map(({ table }) => table)),
-  );
-
-  /**
-   * Every key a seed table holds, each once, in seed order.
-   */
-  const RegistryWord = g.closed.ordered(
-    "RegistryWord",
-    Arr.dedupe(tables.map((entry) => entry.key)),
-  );
-
-  /**
-   * The roles a primitive reads a seed table in.
-   */
-  const TableRole = g.closed.ordered("TableRole", tableRoles);
-
-  /**
-   * Every entry of every seed table, maps' and lists' alike, with its place from 1 in its table's
-   * order.
-   */
-  const RegistryEntry = g.closed.relation(
-    "RegistryEntry",
-    { key: g.closedId(RegistryWord), place: g.natural, table: g.closedId(RegistryTable) },
-    ["table", "key"],
-    tables.map((entry) => ({ key: entry.key, place: BigInt(entry.place), table: entry.table })),
-  );
-
-  /**
-   * Each map table's value of each of its keys: a unit's identifier, a plural's singular.
-   */
-  const RegistryValue = g.closed.relation(
-    "RegistryValue",
-    { key: g.closedId(RegistryWord), table: g.closedId(RegistryTable), value: anyText },
-    ["table", "key"],
-    tables.flatMap((entry) =>
-      Option.match(entry.value, {
-        onNone: () => [],
-        onSome: (text) => [{ key: entry.key, table: entry.table, value: text }],
-      }),
-    ),
-  );
-
-  /**
-   * Which table each class reads in each role, at its place: a role's tables are read as their
-   * union, ordered by the binding's place, then the entry's. A table stands once in a class's role,
-   * so the class, the role and the table are the key, and the place is unique within the role (a
-   * closed relation's key holds closed ids alone).
-   */
-  const RegistryBinding = g.closed.relation(
-    "RegistryBinding",
-    {
-      class: g.closedId(OperatorClass),
-      place: g.natural,
-      role: g.closedId(TableRole),
-      table: g.closedId(RegistryTable),
-    },
-    ["class", "role", "table"],
-    bindings.map((binding) => ({
-      class: binding.class,
-      place: BigInt(binding.place),
-      role: binding.role,
-      table: binding.table,
-    })),
-  );
-
   const RegistryRoster = g.schema.extend(
     [qti],
     "RegistryRoster",
@@ -538,19 +457,8 @@ export const registryOf = (qti: typeof QtiLom, roster: Roster) => {
       FitBase,
       FitCardinality,
       FormKind,
-      RegistryTable,
-      RegistryWord,
-      TableRole,
-      RegistryEntry,
-      RegistryValue,
-      RegistryBinding,
     ],
-    [
-      named(
-        "Registry value entry",
-        g.contained(g.on(RegistryValue, "table", "key"), g.on(RegistryEntry, "table", "key")),
-      ),
-    ],
+    [],
   );
 
   /**
