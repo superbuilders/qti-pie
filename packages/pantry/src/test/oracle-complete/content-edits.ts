@@ -219,10 +219,12 @@ export const contentEdits = {
       },
     over: "package",
   },
-  // Namespace name (reading `namespace-uri`): a prefix's declaration in the item's rows bound to a namespace
-  // name no URI reference spells. crust's reader refuses such a declaration in a package as not
-  // well-formed (reading `namespace-declaration-value`), so the law is reached below the reader, on the rows a direct write
-  // could hold.
+  /**
+   * Namespace name (reading `namespace-uri`): a prefix's declaration in the item's rows bound to a
+   * namespace name no URI reference spells. crust's reader refuses such a declaration in a package
+   * as not well-formed (reading `namespace-declaration-value`), so the law is reached below the
+   * reader, on the rows a direct write could hold.
+   */
   "Namespace name": editingRows("Namespace name", item, (rows) => (source) => {
     const value = source.draw(element(unnamedNamespaces));
 
