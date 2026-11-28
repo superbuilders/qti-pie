@@ -8,7 +8,7 @@
  */
 export type { Digest, GradeProof, Instant, ResponsesRead } from "#processing/graded.ts";
 
-export { proofOf } from "#processing/grade.ts";
+export { admitSave, proofOf } from "#processing/grade.ts";
 
 export {
   compileItem,
