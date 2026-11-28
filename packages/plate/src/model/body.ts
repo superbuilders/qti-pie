@@ -750,15 +750,15 @@ export const itemPart = (
   part: SourceElement,
 ): Option.Option<ItemPartNode<ItemContentElement>> => {
   const path = pathOf(build, part);
-  const module = itemModuleFor(part);
-  if (Option.isSome(module)) {
+  const itemModule = itemModuleFor(part);
+  if (Option.isSome(itemModule)) {
     const mark = (feature: string): Option.Option<never> => {
       record(build, { feature, path, shown: "mark" });
 
       return Option.none();
     };
 
-    return parseItemPart(module.value, module.value.normalise(part), {
+    return parseItemPart(itemModule.value, itemModule.value.normalise(part), {
       mark,
       path,
       read: readerKitOf(build),

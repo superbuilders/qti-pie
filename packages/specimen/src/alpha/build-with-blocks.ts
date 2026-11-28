@@ -46,7 +46,7 @@ import { createServer } from "node:http";
 import path from "node:path";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { inspect } from "node:util";
-import { Data, Effect, Function, Option, Schema } from "effect";
+import { Data, Effect, Option, Schema } from "effect";
 import type { Scope } from "effect";
 import { Digest } from "effect/crypto";
 import { parseHTML } from "linkedom";
@@ -66,7 +66,8 @@ import { buildWithBlocks } from "@qti-pie/plate/alpha/pci-modules";
 import { admitted } from "@qti-pie/plate/test/admitted";
 import { Item, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
-import { heldOf, Responses } from "@qti-pie/plate/ui/client";
+import { heldOf } from "@qti-pie/plate/ui/client";
+import { answeringServed } from "#specimen/ui/answering.tsx";
 import { framePage, landHeight } from "@qti-pie/plate/ui/pci-frame";
 import type { FramePage } from "@qti-pie/plate/ui/pci-frame";
 import {
@@ -312,12 +313,6 @@ export interface BlocksHosted {
 }
 
 /**
- * Keep no change: the `onChange` a server render's `<Responses>` is given, which it never calls,
- * since a server render runs no event handler.
- */
-const keepNothing: () => void = Function.constVoid;
-
-/**
  * The `children` an island is handed, which React ships to the page as server-rendered elements.
  */
 const ChildrenProp = Schema.Struct({ children: Schema.Unknown });
@@ -428,11 +423,7 @@ export const blocksHosted = Effect.fn("specimen.blocks.hosted")(function* blocks
     (cause) => new BlocksFailure({ cause, step: `read ${item.location}'s PCI island` }),
   );
   const html = renderToStaticMarkup(
-    createElement(Responses, {
-      children: shell,
-      onChange: keepNothing,
-      value: heldOf(startingResponses(accepted, props)),
-    }),
+    answeringServed(shell, heldOf(startingResponses(accepted, props))),
   );
   const markup = parseHTML(
     `<!doctype html><html><body>${html}</body></html>`,

@@ -45,7 +45,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { solution, startingResponses } from "@qti-pie/plate";
 import { Item, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
-import { heldOf, Responses } from "@qti-pie/plate/ui/client";
+import { heldOf } from "@qti-pie/plate/ui/client";
+import { answeringServed } from "#specimen/ui/answering.tsx";
 import { corpusItems } from "#specimen/ui/corpus.ts";
 import { instance } from "#specimen/ui/rules.ts";
 import type { SourceItem } from "#specimen/ui/rules.ts";
@@ -160,11 +161,6 @@ const showings = [
 type ShowingName = (typeof showings)[number];
 
 /**
- * Keep no change: the `onChange` a server render's `<Responses>` is given, which it never calls.
- */
-const keepNothing = (): void => {};
-
-/**
  * The catalog supports a showing with the stimulus card's support enables: `linguistic-guidance`.
  */
 const guidance: NonNullable<ItemProps["supports"]>["catalog"] = new Set([
@@ -197,15 +193,14 @@ const pageOf = (item: SourceItem, showing: ShowingName): Document => {
   } as const;
   const html = showing.startsWith("answering")
     ? renderToStaticMarkup(
-        createElement(Responses, {
-          children: createElement(Item, {
+        answeringServed(
+          createElement(Item, {
             ...shown,
             mode: "answering",
             renderers: standardRenderers,
           }),
-          onChange: keepNothing,
-          value: heldOf(startingResponses(item.accepted, shown)),
-        }),
+          heldOf(startingResponses(item.accepted, shown)),
+        ),
       )
     : renderToStaticMarkup(
         createElement(Item, {

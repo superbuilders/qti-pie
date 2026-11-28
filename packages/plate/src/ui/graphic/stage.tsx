@@ -749,7 +749,7 @@ export const GraphicStage = <A extends StageArea>(props: {
               {children}
               {view === undefined ? null : (
                 <StageContext value={view}>
-                  <parts.Overlay {...overlayAttributes(view.size)}>
+                  <parts.Overlay {...overlayAttributes(view.size)} aria-hidden="true">
                     {targets.kind === "areas"
                       ? paintedOf(targets.areas, view.size).map(({ area, drawing }) => (
                           <Fragment key={area.identifier}>
@@ -761,7 +761,7 @@ export const GraphicStage = <A extends StageArea>(props: {
                       {marks}
                     </g>
                   </parts.Overlay>
-                  <svg {...pinsAttributes} data-slot={pinsSlot}>
+                  <svg {...pinsAttributes} aria-hidden="true" data-slot={pinsSlot}>
                     {targets.kind === "areas"
                       ? targets.areas.map((area) =>
                           targets.selected.includes(area.identifier) ? (

@@ -225,9 +225,9 @@ const parseWith = <E extends BodyContentElement>(
   source: SourceElement,
   context: ParseContext,
 ): ContentNodeOf<E, NodeOf<BodyModules[E]>> => {
-  const module = steppedBody[element];
+  const bodyModule = steppedBody[element];
 
-  return pipe(module.parse(module.normalise(source), context), (node) => ({
+  return pipe(bodyModule.parse(bodyModule.normalise(source), context), (node) => ({
     element,
     kind: "content",
     node,
@@ -365,9 +365,9 @@ const keptOf = <E extends ItemContentElement>(
   content: { readonly [X in E]: readonly ItemNodeOf<ItemModules[X]>[] },
   kit: ItemRedactKit,
 ): readonly KeptNodeOf<ItemModules[E]>[] => {
-  const module = steppedItem[element];
+  const itemModule = steppedItem[element];
 
-  return content[element].flatMap((node) => Option.toArray(module.redact(node, kit)));
+  return content[element].flatMap((node) => Option.toArray(itemModule.redact(node, kit)));
 };
 
 /**
@@ -397,9 +397,9 @@ const copiedOf = <E extends ItemContentElement>(
   element: E,
   content: { readonly [X in E]: readonly KeptNodeOf<ItemModules[X]>[] },
 ): readonly CopyOf<ItemModules[E]>[] => {
-  const module = steppedItem[element];
+  const itemModule = steppedItem[element];
 
-  return content[element].map((node) => module.copy(node));
+  return content[element].map((node) => itemModule.copy(node));
 };
 
 /**
@@ -429,9 +429,9 @@ const itemElementNodes = <E extends ItemContentElement>(
   element: E,
   content: { readonly [X in E]: readonly CopyOf<ItemModules[X]>[] },
 ): Nodes<RedactedLevel> => {
-  const module = steppedItem[element];
+  const itemModule = steppedItem[element];
 
-  return content[element].flatMap((node) => module.content(node));
+  return content[element].flatMap((node) => itemModule.content(node));
 };
 
 /**

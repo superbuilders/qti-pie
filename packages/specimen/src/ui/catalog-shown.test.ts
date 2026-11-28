@@ -37,7 +37,8 @@ import {
 } from "@qti-pie/plate/test/catalog-shown";
 import { Item, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
-import { heldOf, Responses } from "@qti-pie/plate/ui/client";
+import { heldOf } from "@qti-pie/plate/ui/client";
+import { answeringServed } from "#specimen/ui/answering.tsx";
 import { clientExports } from "#specimen/ui/clients.ts";
 import { islandsIn } from "#specimen/ui/rendered.ts";
 import { boxHolds } from "#specimen/test/box.ts";
@@ -51,11 +52,6 @@ type Supports = NonNullable<ItemProps["supports"]>;
  * One catalog support the item's catalogs hold a card of.
  */
 type HeldSupport = (typeof supportsHeld)[number];
-
-/**
- * Keep no change: the `onChange` a server render's `<Responses>` is given, which it never calls.
- */
-const keepNothing = (): void => {};
 
 /**
  * The supports of a candidate who enables catalog supports and nothing else.
@@ -96,11 +92,7 @@ const page = Effect.fnUntraced(function* page(supports: Supports) {
   };
   const item = createElement(Item, { ...props, renderers: standardRenderers });
   const html = renderToStaticMarkup(
-    createElement(Responses, {
-      children: item,
-      onChange: keepNothing,
-      value: heldOf(startingResponses(accepted, props)),
-    }),
+    answeringServed(item, heldOf(startingResponses(accepted, props))),
   );
   /**
    * The props as the page receives them: React serializes an island's props, its server elements

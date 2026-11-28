@@ -17,13 +17,14 @@
  * @module
  */
 import { Schema } from "effect";
-import { Activity, Fragment, StrictMode, createElement, useEffect, useState } from "react";
+import { StrictMode, useEffect, useState } from "react";
 import type { ElementType, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { hydrateRoot } from "react-dom/client";
-import { heldOf, Responses } from "@qti-pie/plate/ui/client";
+import { heldOf } from "@qti-pie/plate/ui/client";
 import type { Held } from "@qti-pie/plate/ui/client";
 import { PostedResponses } from "@qti-pie/plate/codec";
+import { answering, hideable } from "#specimen/ui/answering.tsx";
 import { WireSchema, treeFromWire } from "#specimen/ui/wire.ts";
 
 /**
@@ -155,40 +156,38 @@ const framesItem = (key: string): boolean =>
 const Frame = ({ children, show }: { readonly children: ReactNode; readonly show: string }) => {
   const [body, setBody] = useState<HTMLElement | null>(null);
 
-  return createElement(
-    Fragment,
-    null,
-    createElement("iframe", {
-      "data-frame": show,
-      onLoad: (event: { readonly currentTarget: HTMLIFrameElement }) => {
-        const { contentDocument } = event.currentTarget;
+  return (
+    <>
+      <iframe
+        data-frame={show}
+        onLoad={(event) => {
+          const { contentDocument } = event.currentTarget;
 
-        if (contentDocument !== null) {
-          window.account?.adopt(contentDocument);
-          setBody(contentDocument.body);
-        }
-      },
-      srcDoc:
-        '<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body></body></html>',
-      title: show,
-    }),
-    body === null
-      ? null
-      : createPortal(
-          createElement(
-            "section",
-            {
-              "data-show": show,
-              ref: (section: HTMLElement | null) => {
+          if (contentDocument !== null) {
+            window.account?.adopt(contentDocument);
+            setBody(contentDocument.body);
+          }
+        }}
+        sandbox="allow-same-origin"
+        srcDoc='<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body></body></html>'
+        title={show}
+      />
+      {body === null
+        ? null
+        : createPortal(
+            <section
+              data-show={show}
+              ref={(section: HTMLElement | null) => {
                 if (section !== null) {
                   window.dispatchEvent(new CustomEvent(framedEvent, { detail: show }));
                 }
-              },
-            },
-            children,
-          ),
-          body,
-        ),
+              }}
+            >
+              {children}
+            </section>,
+            body,
+          )}
+    </>
   );
 };
 
@@ -307,26 +306,32 @@ export const hydrate = (
       ended.resolve(null);
     }, []);
 
-    return createElement(
-      "main",
-      null,
-      scene.map(({ frame, hidden, key, slot }): ReactNode => {
-        const shown = createElement(Activity, {
-          children: createElement(Responses, {
-            children: trees.get(key),
-            onChange: (next: Held) => {
-              keep(key, next);
-              setHeld((before) => new Map([...before, [key, next]]));
-            },
-            value: held.get(key) ?? heldOf(data.shows[key]?.responses ?? {}),
-          }),
-          mode: hidden ? "hidden" : "visible",
-        });
+    return (
+      <main>
+        {scene.map(({ frame, hidden, key, slot }): ReactNode => {
+          const shown = hideable(
+            hidden,
+            answering(
+              trees.get(key),
+              held.get(key) ?? heldOf(data.shows[key]?.responses ?? {}),
+              (next: Held) => {
+                keep(key, next);
+                setHeld((before) => new Map([...before, [key, next]]));
+              },
+            ),
+          );
 
-        return frame
-          ? createElement(Frame, { children: shown, key: slot, show: key })
-          : createElement("section", { "data-show": key, key: slot }, shown);
-      }),
+          return frame ? (
+            <Frame key={slot} show={key}>
+              {shown}
+            </Frame>
+          ) : (
+            <section data-show={key} key={slot}>
+              {shown}
+            </section>
+          );
+        })}
+      </main>
     );
   };
 
@@ -342,9 +347,9 @@ export const hydrate = (
     page.posted[key] = Schema.encodeSync(PostedResponses)(show.responses);
   }
 
-  const host = createElement(Host);
+  const host = <Host />;
 
-  hydrateRoot(root, data.strict ? createElement(StrictMode, null, host) : host, {
+  hydrateRoot(root, data.strict ? <StrictMode>{host}</StrictMode> : host, {
     onCaughtError: (cause) => {
       kept(`caught: ${reported(cause)}`);
     },

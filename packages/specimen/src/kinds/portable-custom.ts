@@ -33,7 +33,7 @@ const typeIdentifier = "urn:qti-pie:specimen:counter";
 /**
  * The counter's AMD module id, and its location in the package, as the item names it.
  */
-const module = { id: "specimen-counter", path: "modules/specimen-counter" } as const;
+const counterModule = { id: "specimen-counter", path: "modules/specimen-counter" } as const;
 
 /**
  * The counter: an AMD module that defines against `qtiCustomInteractionContext` and registers a
@@ -107,7 +107,7 @@ const host: HostFacts = {
         [
           {
             fallback: Option.none(),
-            id: module.id,
+            id: counterModule.id,
             primary: Option.some(
               `data:text/javascript;base64,${Base64.encode(new TextEncoder().encode(moduleText))}`,
             ),
@@ -185,7 +185,7 @@ export const portableCustom = kind("portable-custom", {
         "custom-interaction-type-identifier": typeIdentifier,
         "data-max-count": settings.range.most,
         "data-start": settings.range.start,
-        module: module.id,
+        module: counterModule.id,
         "response-identifier": response,
       },
       [
@@ -194,7 +194,11 @@ export const portableCustom = kind("portable-custom", {
           onSome: (prompt) => [element("qti-prompt", {}, [prompt])],
         }),
         element("qti-interaction-modules", {}, [
-          element("qti-interaction-module", { id: module.id, "primary-path": module.path }, []),
+          element(
+            "qti-interaction-module",
+            { id: counterModule.id, "primary-path": counterModule.path },
+            [],
+          ),
         ]),
         element("qti-interaction-markup", {}, [
           element("p", {}, [
