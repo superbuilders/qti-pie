@@ -19,6 +19,7 @@
  * @module
  */
 import { assert, describe, it } from "@effect/vitest";
+import { regex } from "arkregex";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
@@ -68,7 +69,7 @@ const folderFiles = (): readonly string[] =>
  * @param file A module file, by its path.
  * @returns Its source, by its path.
  */
-const sourceOf = (file: string): string => file.replace(/\.js$/u, ".ts");
+const sourceOf = (file: string): string => file.replace(regex("\\.js$", "u"), ".ts");
 
 /**
  * A module file's pin: its SHA-256, base64, as Subresource Integrity writes it.
@@ -143,7 +144,7 @@ const registeredBy = ({ factory }: Defined): readonly Registration[] => {
 describe("Alpha's PCI modules", () => {
   it("are each written from their id, a kebab-case name", () => {
     for (const entry of alphaPciModules) {
-      assert.match(entry.id, /^[a-z][a-z\d]*(?:-[a-z\d]+)*$/u);
+      assert.match(entry.id, regex("^[a-z][a-z\\d]*(?:-[a-z\\d]+)*$", "u"));
       assert.deepStrictEqual(entry, alphaPciModule(entry.id, entry.script));
     }
   });

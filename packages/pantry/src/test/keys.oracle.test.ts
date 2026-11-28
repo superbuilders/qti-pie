@@ -17,6 +17,7 @@
  *   the oracle names: one cause, one rule, `key-text-bound` at both seats.
  */
 import { keyTextBytes } from "@bjornpagen/grizzle";
+import { isRegexFlags } from "@bjornpagen/grizzle-text/regex/parse";
 import type { LawSide } from "@bjornpagen/grizzle";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it, layer } from "@effect/vitest";
@@ -29,6 +30,8 @@ import { completeShrink } from "@bjornpagen/testing/shrink";
 import { keep, swarm, swarmChoice } from "@bjornpagen/testing/swarm";
 import type { Swarm } from "@bjornpagen/testing/swarm";
 import { searched } from "@bjornpagen/testing/vitest";
+import { regex } from "arkregex";
+import type { Regex } from "arkregex";
 import { Array as Arr, Duration, Effect, Formatter, Option, pipe, Predicate, Schema } from "effect";
 import { grammar } from "#pantry/grammar/install.ts";
 import { readProgram, rowCountsOf } from "#pantry/import/program.ts";
@@ -88,7 +91,7 @@ const FieldsRead = Schema.Struct({
 /**
  * A pattern as grizzle keeps it on a text type: its source and its flags.
  */
-const PatternRead = Schema.Struct({ flags: Schema.String, source: Schema.String });
+const PatternRead = Schema.Struct({ flags: Schema.declare(isRegexFlags), source: Schema.String });
 
 /**
  * A text type as grizzle keeps it, for its patterns.
@@ -100,7 +103,7 @@ const TextTypeRead = Schema.Struct({ patterns: Schema.Array(PatternRead) });
  * `Relation.field`, with the patterns its type holds a text to, each read as grizzle installs it:
  * a written field's own type's, an accumulator's at its `field`, a generated field's at its `type`.
  */
-const keyTextPatterns: ReadonlyMap<string, readonly RegExp[]> = new Map(
+const keyTextPatterns: ReadonlyMap<string, readonly Regex[]> = new Map(
   Object.values(Qti.relations).flatMap((member) =>
     Option.match(Schema.decodeUnknownOption(FieldsRead)(member), {
       onNone: () => [],
@@ -118,7 +121,7 @@ const keyTextPatterns: ReadonlyMap<string, readonly RegExp[]> = new Map(
                 ({ patterns }) =>
                   [
                     `${name}.${field}`,
-                    patterns.map(({ flags, source }) => new RegExp(source, flags)),
+                    patterns.map(({ flags, source }) => regex.as(source, flags)),
                   ] as const,
               ),
             ),
@@ -628,7 +631,7 @@ const pastBound = (relation: string, row: HeldRow): readonly string[] =>
  * A braced variable reference's form, `{identifier}`, which a pattern match's `pattern` names a
  * variable by instead of writing a pattern (`StringOrVariableRef`).
  */
-const bracedName = /^\{[^{}]+\}$/u;
+const bracedName = regex("^\\{[^{}]+\\}$", "u");
 
 /**
  * An `Attribute` row's `value` where the row is of the attribute named on one of the kinds.

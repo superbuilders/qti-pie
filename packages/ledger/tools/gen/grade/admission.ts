@@ -1,3 +1,4 @@
+import { regex } from "arkregex";
 import type { Fragments } from "#tools/gen/grade/fragments.ts";
 import {
   arrows,
@@ -69,16 +70,16 @@ const mvRules = (mv: string, name: string): string[] =>
 const matchObject = (rule: string, source: string) => {
   const match = matchOf(
     rule,
-    new RegExp(
+    regex.as(
       String.raw`\.match\(${source.replaceAll(".", String.raw`\.`)}, \{(?<keys>.*?)\}\)`,
       "su",
     ),
   );
   const keys = groupOf(match, "keys")
     .trim()
-    .split(/,\s*/u)
+    .split(regex(",\\s*", "u"))
     .filter((key) => key.trim() !== "")
-    .map((key) => key.trim().replace(/,+$/u, ""));
+    .map((key) => key.trim().replace(regex(",+$", "u"), ""));
 
   return { keys, match };
 };
@@ -94,7 +95,10 @@ const matchObject = (rule: string, source: string) => {
 const posted = (source: string): readonly [string, string] => {
   const found = matchOf(
     source,
-    /v\(fields\.(?<rel>Snapshot(?<cardinality>Single|Multiple|Ordered|Record)(?<base>\w+)), "value"\)/u,
+    regex(
+      'v\\(fields\\.(?<rel>Snapshot(?<cardinality>Single|Multiple|Ordered|Record)(?<base>\\w+)), "value"\\)',
+      "u",
+    ),
   );
   const rel = groupOf(found, "rel");
   const cardinality = groupOf(found, "cardinality");
@@ -112,14 +116,17 @@ const posted = (source: string): readonly [string, string] => {
   const given = `${source.slice(0, match.index)}.match(given, { ${fields.toSorted(byCodeUnits).join(", ")} })${source.slice(endOf(match))}`;
   const answered = 'const { child, package: pkg, path, stage } = v(answered, "answered");';
   const keyed = replaceMatch(
-    given.replaceAll(/\s*\.match\(fields\.SnapshotRecord, \{[^}]*\}\)/gu, ""),
-    /const attempt = boundGradable;\s*const \{ child, package: pkg, path, n, stage, at \} = v\(attempt, "attempt"\);/u,
+    given.replaceAll(regex("\\s*\\.match\\(fields\\.SnapshotRecord, \\{[^}]*\\}\\)", "gu"), ""),
+    regex.as(
+      'const attempt = boundGradable;\\s*const \\{ child, package: pkg, path, n, stage, at \\} = v\\(attempt, "attempt"\\);',
+      "u",
+    ),
     () => answered,
     "posted key",
   );
   const sourced = replaceMatch(
     keyed,
-    new RegExp(String.raw`v\(fields\.${rel}, "value"\)`, "u"),
+    regex.as(String.raw`v\(fields\.${rel}, "value"\)`, "u"),
     () => 'v(given, "value")',
     "posted source",
   );
@@ -129,7 +136,7 @@ const posted = (source: string): readonly [string, string] => {
       answered,
       `${answered}\nconst given = r.relation("${name}", { ${heading} });`,
     ),
-    /\.match\(attempt, \{ at, child, n, package: pkg, path, stage \}\)/u,
+    regex.as("\\.match\\(attempt, \\{ at, child, n, package: pkg, path, stage \\}\\)", "u"),
     () => ".match(answered, { child, package: pkg, path, stage })",
     "posted match",
   );
@@ -149,11 +156,14 @@ const inSession = (source: string): string => {
   const rule = replaceMatch(
     replaceMatch(
       source,
-      /const attempt = boundGradable;\s*const \{ child, package: pkg, path, stage \} = v\(attempt, "attempt"\);/u,
+      regex.as(
+        'const attempt = boundGradable;\\s*const \\{ child, package: pkg, path, stage \\} = v\\(attempt, "attempt"\\);',
+        "u",
+      ),
       () => 'const { child, package: pkg, path, stage } = v(answered, "answered");',
       "session key",
     ),
-    /\.match\(attempt, \{ child, package: pkg, path, stage \}\)/u,
+    regex.as("\\.match\\(attempt, \\{ child, package: pkg, path, stage \\}\\)", "u"),
     () => ".match(answered, { child, package: pkg, path, stage })",
     "session match",
   );
@@ -176,7 +186,10 @@ const inForce = (rule: string): string => {
   const source = groupOf(
     matchOf(
       rule,
-      /v\((?<source>inForce|fields\.(?:SnapshotMultiple|SnapshotOrdered|SnapshotRecord)\w+), "value"\)/u,
+      regex.as(
+        'v\\((?<source>inForce|fields\\.(?:SnapshotMultiple|SnapshotOrdered|SnapshotRecord)\\w+), "value"\\)',
+        "u",
+      ),
     ),
     "source",
   );
@@ -199,12 +212,12 @@ const inForce = (rule: string): string => {
 const onAnswered = (source: string, scope: string): string =>
   replaceMatch(
     replaceMatch(
-      source.replaceAll(new RegExp(String.raw`const ${scope} = boundGradable;\s*`, "gu"), ""),
-      new RegExp(String.raw`v\(${scope}, "(?:attempt|graded)"\)`, "u"),
+      source.replaceAll(regex.as(String.raw`const ${scope} = boundGradable;\s*`, "gu"), ""),
+      regex.as(String.raw`v\(${scope}, "(?:attempt|graded)"\)`, "u"),
       () => 'v(answered, "answered")',
       "item key",
     ),
-    new RegExp(String.raw`\.match\(${scope}, \{`, "u"),
+    regex.as(String.raw`\.match\(${scope}, \{`, "u"),
     () => ".match(answered, {",
     "item match",
   );
@@ -373,7 +386,7 @@ const postedHeadings = (ga: string): Map<string, string> =>
               groupOf(
                 matchOf(
                   rule,
-                  new RegExp(String.raw`r\.relation\("${name}", (?<heading>\{[^}]*\})\)`, "u"),
+                  regex.as(String.raw`r\.relation\("${name}", (?<heading>\{[^}]*\})\)`, "u"),
                 ),
                 "heading",
               ),
@@ -605,9 +618,10 @@ export const admissionStage = (stage: string, fragment: Fragments): string => {
   const inserted = src.slice(0, at) + text + src.slice(at);
   must(count(inserted, GRIZZLE_IMPORT) === 1, "grizzle's one import");
 
-  const withRule = /^import (?:type )?\{[^}]*\bRule\b[^}]*\} from "@bjornpagen\/grizzle"/mu.test(
-    inserted,
-  )
+  const withRule = regex(
+    '^import (?:type )?\\{[^}]*\\bRule\\b[^}]*\\} from "@bjornpagen/grizzle"',
+    "mu",
+  ).test(inserted)
     ? inserted
     : replaceFirst(
         inserted,

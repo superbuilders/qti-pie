@@ -47,6 +47,7 @@
  * @module
  */
 import { assert, layer } from "@effect/vitest";
+import { regex } from "arkregex";
 import { Context, Effect, Layer } from "effect";
 import { shadeItem, shadePage } from "#specimen/alpha/shade-parts.ts";
 import type {
@@ -649,12 +650,12 @@ layer(ShadeLayer)("the shade-parts PCI", (it) => {
         ["a set with two pictures", withMarkup(setItem, `${picture}${picture}`), {}],
         [
           "a set whose picture has no alt",
-          withMarkup(setItem, picture.replace(/ alt="[^"]*"/u, "")),
+          withMarkup(setItem, picture.replace(regex(' alt="[^"]*"', "u"), "")),
           {},
         ],
         [
           "a set whose picture has no width",
-          withMarkup(setItem, picture.replace(/ width="[^"]*"/u, "")),
+          withMarkup(setItem, picture.replace(regex(' width="[^"]*"', "u"), "")),
           {},
         ],
         ["a set whose object is a word", withMarkup(setItem, "a button"), {}],
@@ -756,7 +757,7 @@ layer(ShadeLayer)("the shade-parts PCI", (it) => {
         page.start(
           withMarkup(
             setItem,
-            picture.replace(/ src="[^"]*"/u, ' src="https://media.example/button.svg"'),
+            picture.replace(regex(' src="[^"]*"', "u"), ' src="https://media.example/button.svg"'),
           ),
           {},
         ),
