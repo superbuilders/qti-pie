@@ -120,15 +120,17 @@ describe("qti/schema.ts, composed", () => {
   it("holds every roster, closed relation and relation each composed module exports, under its own name", () => {
     for (const [module, exports] of composedModules) {
       for (const [name, value] of Object.entries(exports)) {
-        if (Predicate.hasProperty(value, "kind") && memberKinds.has(value.kind)) {
-          const member: unknown = Object.getOwnPropertyDescriptor(Qti.relations, name)?.value;
-
-          assert.isTrue(
-            Predicate.hasProperty(value, "name") && value.name === name,
-            `${module} ${name}`,
-          );
-          assert.strictEqual(member, value, `${module} exports ${name}, which Qti does not hold`);
+        if (!Predicate.hasProperty(value, "kind") || !memberKinds.has(value.kind)) {
+          continue;
         }
+
+        const member: unknown = Object.getOwnPropertyDescriptor(Qti.relations, name)?.value;
+
+        assert.isTrue(
+          Predicate.hasProperty(value, "name") && value.name === name,
+          `${module} ${name}`,
+        );
+        assert.strictEqual(member, value, `${module} exports ${name}, which Qti does not hold`);
       }
     }
   });
