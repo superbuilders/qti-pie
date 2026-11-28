@@ -10,7 +10,7 @@ import { keyedDigest, orderingRank } from "#ledger/ordering.ts";
 import { memberControlsOf } from "#ledger/member-controls.ts";
 import type { RegistryLevel } from "#ledger/registry/levels.ts";
 import { QtiFloat, QtiValue } from "#ledger/scalars.ts";
-import { BrowserReading, EndedBy, SittingStanding, sittingTablesOf } from "#ledger/sittings.ts";
+import { BrowserReading, SittingStanding, sittingTablesOf } from "#ledger/sittings.ts";
 
 /**
  * QTI's built-in `completionStatus` outcome, which no item declares (QTI 3.0 information model,
@@ -828,6 +828,25 @@ export const ledgerOf = (qti: RegistryLevel) => {
     g.relation("GradedFirst", snapshotFields, snapshotKey),
   );
   /**
+   * The attempt a save's admission read its session at (its `prior`): the instant of its item
+   * session's latest attempt when `#ledger/grading/save.ts` admitted the saved values under the
+   * values in force that attempt left, so a save whose session took an attempt between its read
+   * and its write is refused ("Saved on its session's latest attempt") and admitted again. A save
+   * admitted before any attempt is {@link SavedFirst}'s.
+   */
+  const SavedOn = named(
+    "One admission a save",
+    g.relation("SavedOn", { ...snapshotFields, prior: g.instant }, snapshotKey),
+  );
+  /**
+   * A save admitted with no attempt of its item session: under the values in force before the first
+   * attempt, which no attempt may precede ("Saved on its session's latest attempt").
+   */
+  const SavedFirst = named(
+    "One admission a save",
+    g.relation("SavedFirst", snapshotFields, snapshotKey),
+  );
+  /**
    * The read a graded attempt's grade was computed from (G5 §3, its proof's `readAt`): the read's
    * instant, the database's, in microseconds, the presented time of the attempt's item session it
    * graded `duration` with, in microseconds, and the digest of the grade's whole input (its proof's
@@ -1165,6 +1184,8 @@ export const ledgerOf = (qti: RegistryLevel) => {
       SubmittedSave,
       GradedOn,
       GradedFirst,
+      SavedOn,
+      SavedFirst,
       GradedRead,
       EndRead,
       EndPending,
@@ -1198,7 +1219,6 @@ export const ledgerOf = (qti: RegistryLevel) => {
       sittings.tables.ShuffleRank,
       sittings.tables.MemberPlace,
       SittingStanding,
-      EndedBy,
       ItemVariable,
       ItemSessionVariable,
       ItemRecordVariable,
@@ -1312,6 +1332,24 @@ export const ledgerOf = (qti: RegistryLevel) => {
         g.contained(
           g.on(GradedFirst, "child", "stage", "package", "path", "at"),
           snapshotOf("attempt"),
+        ),
+      ),
+      named(
+        "Admission of a save",
+        g.contained(g.on(SavedOn, "child", "stage", "package", "path", "at"), snapshotOf("save")),
+      ),
+      named(
+        "Admission of a save",
+        g.contained(
+          g.on(SavedOn, "child", "stage", "package", "path", "prior"),
+          snapshotOf("attempt"),
+        ),
+      ),
+      named(
+        "Admission of a save",
+        g.contained(
+          g.on(SavedFirst, "child", "stage", "package", "path", "at"),
+          snapshotOf("save"),
         ),
       ),
       named(

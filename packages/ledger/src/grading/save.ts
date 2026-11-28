@@ -22,6 +22,8 @@ import type { AnswerRows } from "#ledger/grading/answer.ts";
 import type { Programs } from "#ledger/grading/sitting-input.ts";
 import { rowsOf } from "#ledger/value-cells.ts";
 import type { CellRows } from "#ledger/value-cells.ts";
+import { gradedWrite } from "#ledger/grading/shell.ts";
+import type { CallFailure } from "#ledger/grading/shell.ts";
 
 /**
  * What a save did: stored, with its write's outcome; refused by its tier (a) admission, which
@@ -33,9 +35,15 @@ export type SaveOutcome<Outcome> =
   | { readonly _tag: "closed" };
 
 /**
- * The save write's value lists, built from an admitted map alone.
+ * The save write's parameters, built from an admitted map alone: its value lists, and the attempt
+ * its admission read its session at (`savedOn`, the latest attempt's instant in microseconds), or
+ * none (`savedFirst`), which the write stores beside the save, so a session that took an attempt
+ * since is refused as stale ("Saved on its session's latest attempt") and admitted again.
  */
-export type SaveParams = CellRows;
+export interface SaveParams extends CellRows {
+  readonly savedFirst: readonly { readonly first: true }[];
+  readonly savedOn: readonly { readonly prior: bigint }[];
+}
 
 /**
  * A save's admission and, where it admits the map, the write's value lists.
@@ -52,16 +60,26 @@ export const saveParamsOf = Effect.fnUntraced(function* saveParamsOf<E, R>(
 ) {
   const { item, session } = yield* memberSessionOf(rows, programs);
   const admission = admitSave(item, session, values);
+  if (admission.reasons.length > 0) {
+    return { _tag: "refused", admission } as const;
+  }
 
-  return admission.reasons.length > 0
-    ? ({ _tag: "refused", admission } as const)
-    : ({ _tag: "admitted", params: yield* rowsOf(values) } as const);
+  const [latest] = rows.attempts;
+  const params: SaveParams = {
+    ...(yield* rowsOf(values)),
+    savedFirst: latest === undefined ? [{ first: true }] : [],
+    savedOn: latest === undefined ? [] : [{ prior: latest.at }],
+  };
+
+  return { _tag: "admitted", params } as const;
 });
 
 /**
  * A save, admitted then written in one statement: its read, processing's tier (a) admission, and
- * the save's write of the admitted map's rows. A refused save and a save of no open session write
- * nothing.
+ * the save's write of the admitted map's rows with the attempt it was admitted under, under the
+ * shell's one retry of a stale read ({@link gradedWrite}): a save whose session took an attempt
+ * since its read is refused by "Saved on its session's latest attempt" and admitted again. A
+ * refused save and a save of no open session write nothing.
  *
  * @param call - The application's read of the member's item session (the answer read, its one row
  *   or none) and its save write, over the admitted map's rows.
@@ -69,25 +87,37 @@ export const saveParamsOf = Effect.fnUntraced(function* saveParamsOf<E, R>(
  * @param programs - The compiled programs.
  * @returns What the save did.
  */
-export const saveSitting = <Outcome, E, RR, WR, PR>(
+export const saveSitting = <Outcome, E extends CallFailure, RR, WR, PR>(
   call: {
     readonly read: Effect.Effect<Option.Option<AnswerRows>, E, RR>;
     readonly write: (params: SaveParams) => Effect.Effect<Outcome, E, WR>;
   },
   values: ReadonlyMap<string, Value>,
   programs: Programs<E, PR>,
-): Effect.Effect<SaveOutcome<Outcome>, E, PR | RR | WR> =>
-  call.read.pipe(
-    Effect.flatMap((found) =>
+) =>
+  gradedWrite<
+    Option.Option<AnswerRows>,
+    SaveParams | SaveOutcome<never>,
+    SaveOutcome<Outcome>,
+    E,
+    RR,
+    WR,
+    PR
+  >(
+    {
+      read: call.read,
+      write: (params) =>
+        "_tag" in params
+          ? Effect.succeed(params)
+          : Effect.map(call.write(params), (outcome): SaveOutcome<Outcome> => ({
+              _tag: "saved",
+              outcome,
+            })),
+    },
+    (found) =>
       Option.isNone(found)
-        ? Effect.succeed<SaveOutcome<Outcome>>({ _tag: "closed" })
-        : Effect.flatMap(saveParamsOf(found.value, values, programs), (judged) =>
-            judged._tag === "refused"
-              ? Effect.succeed<SaveOutcome<Outcome>>(judged)
-              : Effect.map(call.write(judged.params), (outcome): SaveOutcome<Outcome> => ({
-                  _tag: "saved",
-                  outcome,
-                })),
+        ? Effect.succeed({ _tag: "closed" } as const)
+        : Effect.map(saveParamsOf(found.value, values, programs), (judged) =>
+            judged._tag === "refused" ? judged : judged.params,
           ),
-    ),
   );

@@ -54,7 +54,6 @@ export interface CompletionRows extends Pick<
   })[];
   readonly endDurations: readonly { readonly micros: bigint; readonly path: string }[];
   readonly ended: Option.Option<{
-    readonly by: SittingInput["endedBy"];
     readonly inputDigest: Uint8Array;
     readonly readAt: bigint;
   }>;
@@ -355,7 +354,6 @@ export const completionOf = Effect.fnUntraced(function* completionOf<E, R>(
           carried,
           closing,
           context,
-          endedBy: end.by,
           pending: pendingMembers,
           readAt: { microseconds: end.readAt },
           startedAt: { microseconds: rows.started },
@@ -366,10 +364,6 @@ export const completionOf = Effect.fnUntraced(function* completionOf<E, R>(
         const grade = gradeSitting(input);
         if (grade.kind === "failed") {
           return yield* Effect.die(new CompletionFailed({ reason: grade.failure.kind }));
-        }
-
-        if (grade.kind === "refused") {
-          return yield* Effect.die(new CompletionDrift({ path: rows.test }));
         }
 
         const proof = proofOf(grade);

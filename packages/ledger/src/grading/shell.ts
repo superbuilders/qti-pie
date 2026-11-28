@@ -22,7 +22,11 @@ import type { LedgerLawName } from "#ledger/laws.ts";
  * The laws whose refusal says the grade read a state that has since moved, so a fresh read grades
  * it again.
  */
-const staleLaws: readonly LedgerLawName[] = ["Graded its latest save", "Graded on its predecessor"];
+const staleLaws: readonly LedgerLawName[] = [
+  "Graded its latest save",
+  "Graded on its predecessor",
+  "Saved on its session's latest attempt",
+];
 
 /**
  * A call's failure as the shell reads it: its kind, and a refusal's broken laws.

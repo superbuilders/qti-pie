@@ -453,14 +453,11 @@ export const pendingMemberOf = Effect.fnUntraced(function* pendingMemberOf(
  *
  * @param rows - The submit read's row.
  * @param programs - The compiled programs.
- * @param endedBy - Who ends the sitting: its candidate, whose submission its members'
- *   validate-responses holds back, or the engine's close.
  * @returns The grader's input.
  */
 export const sittingInputOf = Effect.fnUntraced(function* sittingInputOf<E, R>(
   rows: SubmitRows,
   programs: Programs<E, R>,
-  endedBy: SittingInput["endedBy"],
 ) {
   const { items, test } = yield* sittingProgramsFor(rows, programs);
   const context = yield* contextOf(test, rows.contexts);
@@ -553,7 +550,6 @@ export const sittingInputOf = Effect.fnUntraced(function* sittingInputOf<E, R>(
     carried,
     closing: closingMembers,
     context,
-    endedBy,
     pending: pendingMembers,
     readAt: { microseconds: rows.readAt },
     startedAt: { microseconds: rows.started },

@@ -618,12 +618,10 @@ export const evaluationInputsOf = (delivery: DeliveryLevel) => {
       (sitting) =>
         g.query(delivery).rule((r) => {
           const { inputDigest, readAt } = g.v(EndRead, "endRead");
-          const { by } = g.v(TestEnd, "endedBy");
 
           return r
             .match(EndRead, { child: sitting.child, inputDigest, readAt, stage: sitting.stage })
-            .match(TestEnd, { by, child: sitting.child, stage: sitting.stage })
-            .find({ by, inputDigest, readAt });
+            .find({ inputDigest, readAt });
         }),
       "option",
     )

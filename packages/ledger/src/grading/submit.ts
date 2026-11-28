@@ -9,7 +9,7 @@
 import type { SittingKeyValue } from "#ledger/keys.ts";
 import type * as g from "@bjornpagen/grizzle";
 import { gradeSitting, proofOf } from "@qti-pie/processing";
-import type { Graded, MemberGrade, SittingGrade, SittingInput } from "@qti-pie/processing";
+import type { Graded, MemberGrade, SittingGrade } from "@qti-pie/processing";
 import { Effect, Schema } from "effect";
 import { digestOf, GradeMismatch, gradeParamsOf } from "#ledger/grading/params.ts";
 import type { GradeParams } from "#ledger/grading/params.ts";
@@ -63,7 +63,7 @@ const documentOf = (documents: ReadonlyMap<string, string>, member: string) => {
  * @returns The parameters.
  */
 export const submitParamsOf = Effect.fnUntraced(function* submitParamsOf(
-  grade: Graded<Exclude<SittingGrade, { readonly kind: "refused" }>>,
+  grade: Graded<SittingGrade>,
   rows: Pick<SubmitRows, "durations" | "members" | "pending" | "stage">,
 ) {
   const { stage } = rows;
@@ -118,28 +118,18 @@ class GradeFailed extends Schema.TaggedError<GradeFailed>()("GradeFailed", {
 }) {}
 
 /**
- * A candidate's submission its members' admission refused (§7.19.7, under each member's
- * validate-responses): each member refused, with its reasons, so the candidate is shown each item
- * to complete. It writes nothing.
- */
-export interface SubmitRefused {
-  readonly _tag: "refused";
-  readonly refusals: Extract<SittingGrade, { readonly kind: "refused" }>["refusals"];
-}
-
-/**
  * A sitting's submit, graded in TypeScript: the application's submit read, the pure grade of it,
  * and the application's submit write (`#ledger/grading/writes.ts` submitGradedOf), built from the
- * grade alone, once more where the state moved under the grade (`#ledger/grading/shell.ts`). A
- * candidate's submission its admission refuses writes nothing: the shell answers the refusal.
+ * grade alone, once more where the state moved under the grade (`#ledger/grading/shell.ts`). The
+ * end submits every member without validation (QTI 3.0.1 §2.2.4: validate-responses governs an
+ * individual part's per-item submission alone), and a stored value passed tier (a) at its save
+ * (`#ledger/grading/save.ts`), so an end is never refused: its grade has no refused arm.
  *
  * @param call - The application's read and write.
  * @param call.read - Its submit read (`#ledger/grading/reads.ts` submitInputsOf), served clocked.
- * @param call.write - Its submit write, given the grade's parameters (the call binds `endedBy`
- *   beside them, the same it gives here).
+ * @param call.write - Its submit write, given the grade's parameters.
  * @param programs - The compiled programs (`#ledger/grading/programs.ts` programCache).
- * @param endedBy - Who ends the sitting (`#ledger/sittings.ts` EndedBy).
- * @returns The write's outcome, or the refusal, which wrote nothing.
+ * @returns The write's outcome.
  */
 export const submitSitting = <Outcome, E extends CallFailure, RR, WR, PR>(
   call: {
@@ -147,24 +137,14 @@ export const submitSitting = <Outcome, E extends CallFailure, RR, WR, PR>(
     readonly write: (params: SubmitParams) => Effect.Effect<Outcome, E, WR>;
   },
   programs: Programs<E, PR>,
-  endedBy: SittingInput["endedBy"],
 ) =>
-  gradedWrite<SubmitRows, SubmitParams | SubmitRefused, Outcome | SubmitRefused, E, RR, WR, PR>(
-    {
-      read: call.read,
-      write: (params) => ("_tag" in params ? Effect.succeed(params) : call.write(params)),
-    },
-    (rows) =>
-      Effect.gen(function* submitGrade() {
-        const grade = gradeSitting(yield* sittingInputOf(rows, programs, endedBy));
-        if (grade.kind === "failed") {
-          return yield* Effect.die(new GradeFailed({ reason: grade.failure.kind }));
-        }
+  gradedWrite<SubmitRows, SubmitParams, Outcome, E, RR, WR, PR>(call, (rows) =>
+    Effect.gen(function* submitGrade() {
+      const grade = gradeSitting(yield* sittingInputOf(rows, programs));
+      if (grade.kind === "failed") {
+        return yield* Effect.die(new GradeFailed({ reason: grade.failure.kind }));
+      }
 
-        if (grade.kind === "refused") {
-          return { _tag: "refused", refusals: grade.refusals } as const;
-        }
-
-        return yield* submitParamsOf(grade, rows);
-      }),
+      return yield* submitParamsOf(grade, rows);
+    }),
   );

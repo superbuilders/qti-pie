@@ -27,6 +27,10 @@ interface LedgerLaw {
  * Every law the ledger's levels state, by name, with its source.
  */
 export const ledgerLaws = {
+  "Admission of a save": {
+    source:
+      "src/ledger.ts SavedOn, SavedFirst: a save's admission names the save and the attempt its admission read, itself an attempt of the session",
+  },
   "Browser reading": {
     source:
       "src/sittings.ts BrowserReading: 'The browser's reading of the database's clock when the candidate gave a response, in microseconds since the Unix epoch', a type of its own that no law relates to an instant",
@@ -213,6 +217,10 @@ export const ledgerLaws = {
   },
   "Nonempty text": {
     source: `${info}#OpIsNull (§2.11, qti-is-null: 'Note that empty containers and empty strings are both treated as NULL'): 'A text of one character or more' (src/keys.ts someText), and a feedback that is no empty string (src/evaluations.ts Feedback)`,
+  },
+  "One admission a save": {
+    source:
+      "src/ledger.ts SavedOn, SavedFirst: what a save's admission read, one a save, by the save's key",
   },
   "One attempt": {
     source: `${info}#DataCharacteristic_TestPart.Attr_submission-mode (Table 5.159.5; the overview: 'By definition the candidate can take one and only one attempt at each item'), and a non-adaptive item's max-attempts, 1 by default (${info}#DerivedCharacteristic_ItemSessionControl.Attr_max-attempts, Table 7.19.1: 'A value of 0 indicates no limit'): at most one attempt per member's item session, but a member whose item ref, in an individual part, sets max-attempts 0 (src/test-laws.ts, src/member-controls.ts)`,
@@ -415,6 +423,14 @@ export const ledgerLaws = {
   "Run of its test session": {
     source:
       "src/ledger.ts TestOutcomeRun: 'one run, by its sitting and its instant', a run of the sitting's test session's outcome processing",
+  },
+  "Saved on its session's latest attempt": {
+    source:
+      "src/graded-laws.ts MovedUnderSave: no attempt lies between the attempt a save's admission read and the save, so a moved session refuses the save as stale",
+  },
+  "Saved with its admission": {
+    source:
+      "src/graded-laws.ts UnadmittedSave: every save names its admission (SavedOn or SavedFirst), so none is stored that saveSitting did not admit",
   },
   "Served for credit": {
     source:

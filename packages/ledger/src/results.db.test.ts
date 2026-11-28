@@ -114,7 +114,8 @@ import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
 import { operatorTagPrefix } from "#ledger/registry/operators.ts";
 import { reviewShowsOf, sessionFactsOf } from "#ledger/served-item.ts";
 import type { ReviewShows, SessionControl } from "#ledger/served-item.ts";
-import { gradedCallsOf, programsOfPackage } from "#ledger/test/graded-calls.ts";
+import { saveSitting } from "#ledger/grading/save.ts";
+import { gradedCallsOf, programsOfPackage, saveAnchorOf } from "#ledger/test/graded-calls.ts";
 import { submitSitting } from "#ledger/grading/submit.ts";
 import { rowsOf as cellRowsOf, valuesOf } from "#ledger/value-cells.ts";
 import { textValue } from "@qti-pie/processing/value.ts";
@@ -1006,11 +1007,22 @@ const holdEssay = (c: EssayCase, child: string, note: (situation: EssaySituation
     } else {
       const saved = yield* db.workload.saveTestItem.once({
         facts: {},
-        params: { ...sitting, given, item: ESSAY_ITEM, ...(yield* cellRowsOf(response)) },
+        params: {
+          ...sitting,
+          given,
+          item: ESSAY_ITEM,
+          ...(yield* cellRowsOf(response)),
+          ...(yield* saveAnchorOf(
+            db.workload.answerInputs.once({
+              facts: {},
+              params: { child: sitting.child, item: ESSAY_ITEM, stage: sitting.stage },
+            }),
+          )),
+        },
       });
       assert.strictEqual(saved._tag, "accepted", `${c.name}: the save`);
 
-      const ended = yield* calls.submit(sitting, "candidate");
+      const ended = yield* calls.submit(sitting);
       assert.strictEqual(ended._tag, "accepted", `${c.name}: the end, graded`);
     }
 
@@ -1155,13 +1167,11 @@ const clockedDb = Effect.gen(function* openClocked() {
  * @param db - The case's runner Db over the moved clock.
  * @param programs - The compiled programs of the package's documents.
  * @param sitting - The sitting.
- * @param endedBy - Who ends it.
  */
 const movedSubmit = (
   db: ClockedDb["db"],
   programs: ReturnType<typeof programsOfPackage>,
   sitting: Readonly<{ child: string; stage: SittingKeyValue }>,
-  endedBy: "candidate" | "system",
 ) =>
   submitSitting(
     {
@@ -1172,10 +1182,9 @@ const movedSubmit = (
         }),
       ),
       write: (params) =>
-        db.workload.submitGraded.once({ facts: {}, params: { ...sitting, ...params, endedBy } }),
+        db.workload.submitGraded.once({ facts: {}, params: { ...sitting, ...params } }),
     },
     programs,
-    endedBy,
   );
 
 /**
@@ -1453,7 +1462,7 @@ const holdResponse = (
       );
       assert.strictEqual(shown._tag, "accepted", `${c.name}: the member presented`);
 
-      const ended = yield* at(began + 3n * tenth, movedSubmit(db, programs, sitting, "candidate"));
+      const ended = yield* at(began + 3n * tenth, movedSubmit(db, programs, sitting));
       assert.deepStrictEqual<unknown>(
         { kind: ended._tag, standing: "reads" in ended ? standingsOf(ended.reads) : [] },
         { kind: "accepted", standing: ["final"] },
@@ -1478,9 +1487,22 @@ const holdResponse = (
     const saved = yield* Effect.result(
       at(
         began + timing.arrives,
-        db.workload.saveTestItem.once({
-          facts: {},
-          params: { ...sitting, given, item: SAVED, ...values },
+        Effect.gen(function* anchored() {
+          return yield* db.workload.saveTestItem.once({
+            facts: {},
+            params: {
+              ...sitting,
+              given,
+              item: SAVED,
+              ...values,
+              ...(yield* saveAnchorOf(
+                db.workload.answerInputs.once({
+                  facts: {},
+                  params: { child: sitting.child, item: SAVED, stage: sitting.stage },
+                }),
+              )),
+            },
+          });
         }),
       ),
     );
@@ -1912,7 +1934,18 @@ const holdControls = (
           move.kind === "save"
             ? yield* db.workload.saveTestItem.once({
                 facts: {},
-                params: { ...sitting, given, item: move.ref, ...(yield* cellRowsOf(responses)) },
+                params: {
+                  ...sitting,
+                  given,
+                  item: move.ref,
+                  ...(yield* cellRowsOf(responses)),
+                  ...(yield* saveAnchorOf(
+                    db.workload.answerInputs.once({
+                      facts: {},
+                      params: { child: sitting.child, item: move.ref, stage: sitting.stage },
+                    }),
+                  )),
+                },
               })
             : yield* calls.answer(
                 { ...sitting, given, item: move.ref, next: [] },
@@ -1938,7 +1971,7 @@ const holdControls = (
       }
     }
 
-    const ended = yield* calls.submit(sitting, "system");
+    const ended = yield* calls.submit(sitting);
     assert.strictEqual(ended._tag, "accepted", `${c.name}: the engine's close, graded`);
 
     const attempts = Arr.fromIterable(
@@ -2181,10 +2214,22 @@ const holdShown = (c: ShownCase, child: string, note: (situation: ShownSituation
         assert.strictEqual(presented._tag, want, what);
       } else {
         const values = yield* cellRowsOf(stringResponse(shownText));
+        const anchorRows = yield* saveAnchorOf(
+          db.workload.answerInputs.once({
+            facts: {},
+            params: { child: sitting.child, item: OPEN_REF, stage: sitting.stage },
+          }),
+        );
         const outcome = yield* Effect.result(
           db.workload.saveTestItem.once({
             facts: {},
-            params: { ...sitting, given: toBrowserReading(began), item: OPEN_REF, ...values },
+            params: {
+              ...sitting,
+              given: toBrowserReading(began),
+              item: OPEN_REF,
+              ...values,
+              ...anchorRows,
+            },
           }),
         );
         if (want === "refused") {
@@ -2220,7 +2265,7 @@ const holdShown = (c: ShownCase, child: string, note: (situation: ShownSituation
     );
     assert.isFalse(yield* awaitingNow, `${c.name}: an open sitting awaits no evaluation`);
 
-    const ended = yield* calls.submit(sitting, "system");
+    const ended = yield* calls.submit(sitting);
     assert.strictEqual(ended._tag, "accepted", `${c.name}: the engine's close, graded`);
 
     const attempts = Arr.fromIterable(
@@ -2661,7 +2706,18 @@ const holdEntry = (c: EntryCase, child: string, note: (situation: EntrySituation
     const values = yield* cellRowsOf(stringResponse(shownText));
     const saved = yield* db.workload.saveTestItem.once({
       facts: {},
-      params: { ...sitting, given: toBrowserReading(0n), item, ...values },
+      params: {
+        ...sitting,
+        given: toBrowserReading(0n),
+        item,
+        ...values,
+        ...(yield* saveAnchorOf(
+          db.workload.answerInputs.once({
+            facts: {},
+            params: { child: sitting.child, item, stage: sitting.stage },
+          }),
+        )),
+      },
     });
     assert.strictEqual(
       saved._tag,
@@ -2774,11 +2830,23 @@ const holdSupersede = (
     const saveOf = (text: string) =>
       Effect.gen(function* saveText() {
         const values = yield* cellRowsOf(stringResponse(text));
+        const anchorRows = yield* saveAnchorOf(
+          db.workload.answerInputs.once({
+            facts: {},
+            params: { child: sitting.child, item: MEMBER, stage: sitting.stage },
+          }),
+        );
 
         return yield* Effect.result(
           db.workload.saveTestItem.once({
             facts: {},
-            params: { ...sitting, given: toBrowserReading(began), item: MEMBER, ...values },
+            params: {
+              ...sitting,
+              given: toBrowserReading(began),
+              item: MEMBER,
+              ...values,
+              ...anchorRows,
+            },
           }),
         );
       });
@@ -2804,7 +2872,7 @@ const holdSupersede = (
       );
     }
 
-    const ended = yield* at(arrives + oneSecond, movedSubmit(db, programs, sitting, "candidate"));
+    const ended = yield* at(arrives + oneSecond, movedSubmit(db, programs, sitting));
     assert.strictEqual(ended._tag, "accepted", `${c.name}: the end, graded`);
 
     const attempts = Arr.fromIterable(
@@ -3306,7 +3374,7 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
       });
 
     if (c.moves === "ended") {
-      const ended = yield* calls.submit(sitting, "candidate");
+      const ended = yield* calls.submit(sitting);
       assert.strictEqual(ended._tag, "accepted", `${c.name}: the end, graded`);
       yield* checkpoint(1);
 
@@ -4874,6 +4942,161 @@ describe.skipIf(Option.isNone(lease))(
                 ),
               );
               yield* Effect.log(`the guarded takes held over ${String(exhausted.cases)} cases`);
+            }).pipe(Effect.orDie),
+          searchTimeout,
+        );
+
+        it.effect(
+          "refuses a save whose session took an attempt since its admission read it, and admits it again on the answer; the save that skips the stale check is killed",
+          () =>
+            Effect.gen(function* holdStaleSave() {
+              yield* Effect.scoped(published);
+
+              const { suite } = yield* SuiteLogin;
+              const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
+              const read = yield* suiteRead;
+              const calls = yield* gradedCallsOf(read);
+              const programs = programsOfPackage(read);
+              const given = toBrowserReading(1n);
+
+              /**
+               * A sitting of the controls test on a fresh child, entered and at the draft member.
+               *
+               * @param child - The child.
+               * @returns The sitting.
+               */
+              const sittingOf = (child: string) =>
+                Effect.gen(function* begin() {
+                  const sitting = { child, stage: toSittingKey(1n) };
+                  const taken = yield* db.workload.takeSitting.once({
+                    facts: {},
+                    params: { ...sitting, package: PACKAGE, path: CONTROLS_TEST, seed: DECISION },
+                  });
+                  assert.strictEqual(taken._tag, "accepted", `${child}: taken`);
+
+                  const started = yield* db.workload.startTest.once({
+                    facts: {},
+                    params: { ...sitting, item: DRAFT_REF },
+                  });
+                  assert.strictEqual(started._tag, "accepted", `${child}: started at the draft`);
+
+                  return sitting;
+                });
+
+              /**
+               * A save whose first read is followed by an answer of the same member, as a
+               * concurrent call commits it, and how many reads it took.
+               *
+               * @param child - The child.
+               * @param anchorAtWrite - The mutant: anchor the write on a read made at the write,
+               *   not on the read the admission judged.
+               * @returns The save's outcome and its reads.
+               */
+              const interleaved = (child: string, anchorAtWrite: boolean) =>
+                Effect.gen(function* interleave() {
+                  const sitting = yield* sittingOf(child);
+                  const reads = yield* Ref.make(0);
+                  const answerRead = Effect.map(
+                    db.workload.answerInputs.once({
+                      facts: {},
+                      params: { ...sitting, item: DRAFT_REF },
+                    }),
+                    (rows) => Arr.head(Arr.fromIterable(rows)),
+                  );
+                  const saved = yield* saveSitting(
+                    {
+                      read: Effect.tap(answerRead, () =>
+                        Effect.flatMap(
+                          Ref.getAndUpdate(reads, (k) => k + 1),
+                          (k) =>
+                            k === 0
+                              ? Effect.asVoid(
+                                  calls.answer(
+                                    { ...sitting, given, item: DRAFT_REF, next: [] },
+                                    { kind: "posted", values: stringResponse("an answer") },
+                                  ),
+                                )
+                              : Effect.void,
+                        ),
+                      ),
+                      write: (params) =>
+                        Effect.flatMap(
+                          anchorAtWrite
+                            ? saveAnchorOf(
+                                db.workload.answerInputs.once({
+                                  facts: {},
+                                  params: { ...sitting, item: DRAFT_REF },
+                                }),
+                              )
+                            : Effect.succeed({
+                                savedFirst: params.savedFirst,
+                                savedOn: params.savedOn,
+                              }),
+                          (anchor) =>
+                            db.workload.saveTestItem.once({
+                              facts: {},
+                              params: { ...sitting, given, item: DRAFT_REF, ...params, ...anchor },
+                            }),
+                        ),
+                    },
+                    stringResponse("a draft"),
+                    programs,
+                  );
+
+                  return { reads: yield* Ref.get(reads), saved } as const;
+                });
+
+              const held = yield* interleaved("user_ledgerstalesave", false);
+              assert.deepStrictEqual(
+                { reads: held.reads, saved: held.saved._tag },
+                { reads: 2, saved: "saved" },
+                "the save is refused as stale once, read again and admitted on the answer",
+              );
+
+              const mutant = yield* interleaved("user_ledgerstalesavemutant", true);
+              assert.notDeepEqual(
+                { reads: mutant.reads, saved: mutant.saved._tag },
+                { reads: 2, saved: "saved" },
+                "the save that skips the stale check stores what its stale read admitted, and is killed",
+              );
+            }).pipe(Effect.orDie),
+          searchTimeout,
+        );
+
+        it.effect(
+          "ends a sitting whose shown member was never answered in one write, the one end whoever ends it, and the sitting is final, awaiting no evaluation",
+          () =>
+            Effect.gen(function* holdEndUnanswered() {
+              yield* Effect.scoped(published);
+
+              const { suite } = yield* SuiteLogin;
+              const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
+              const calls = yield* gradedCallsOf(yield* suiteRead);
+              const child = "user_ledgerendunanswered";
+              const sitting = { child, stage: toSittingKey(1n) };
+              const taken = yield* db.workload.takeSitting.once({
+                facts: {},
+                params: { ...sitting, package: PACKAGE, path: SHOWING_TEST, seed: DECISION },
+              });
+              assert.strictEqual(taken._tag, "accepted", "taken");
+
+              const started = yield* db.workload.startTest.once({
+                facts: {},
+                params: { ...sitting, item: MEMBER },
+              });
+              assert.strictEqual(started._tag, "accepted", "started, its member shown");
+
+              const ended = yield* calls.submit(sitting);
+              assert.deepStrictEqual(
+                { kind: ended._tag, standing: standingsOf(ended.reads) },
+                { kind: "accepted", standing: ["final"] },
+                "the end and its grade, one write, final",
+              );
+
+              const awaiting = Arr.fromIterable(
+                yield* db.workload.awaitingEvaluationsOf.once({ facts: {}, params: { child } }),
+              );
+              assert.deepStrictEqual(awaiting, [], "nothing awaits evaluation");
             }).pipe(Effect.orDie),
           searchTimeout,
         );

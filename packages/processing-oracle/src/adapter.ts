@@ -489,7 +489,6 @@ const testEngineOf = (
         carried: [],
         closing,
         context: new Map(),
-        endedBy: "system",
         pending: [],
         readAt: { microseconds: BigInt(Math.round(input.duration * 1_000_000)) },
         startedAt: epoch,
@@ -503,19 +502,6 @@ const testEngineOf = (
 
       if (graded.kind === "pending") {
         return { kind: "pending" };
-      }
-
-      if (graded.kind === "refused") {
-        return {
-          codes: [
-            ...new Set(
-              graded.refusals.flatMap((refusal) =>
-                refusal.admission.reasons.map((reason) => reason.code),
-              ),
-            ),
-          ].toSorted(),
-          kind: "refused",
-        };
       }
 
       return {

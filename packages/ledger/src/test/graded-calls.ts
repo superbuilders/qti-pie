@@ -19,7 +19,7 @@ import type { Posted } from "#ledger/grading/answer.ts";
 import { programCache, treeInputOf } from "#ledger/grading/programs.ts";
 import type { QtiPackage } from "@qti-pie/pantry/import/read.ts";
 import { submitSitting } from "#ledger/grading/submit.ts";
-import type { BrowserReadingValue, EndedBy } from "#ledger/sittings.ts";
+import type { BrowserReadingValue } from "#ledger/sittings.ts";
 import { SuiteLogin } from "#ledger/test/result-suite.ts";
 
 /**
@@ -101,6 +101,27 @@ export const programsOfPackage = (read: QtiPackage) =>
   programCache().over(({ path }) => packageInputOf(read, path));
 
 /**
+ * A save's admission anchor as a suite's own write of a save states it: the attempt the answer read
+ * finds its item session at (`savedOn`), or none (`savedFirst`), as `#ledger/grading/save.ts`
+ * saveParamsOf states it, for a suite that drives the save write itself to hold the save's laws.
+ *
+ * @param read - The answer read of the saved member (`answerInputs`), its rows.
+ * @returns The anchor's parameters.
+ */
+export const saveAnchorOf = <E, R>(
+  read: Effect.Effect<Iterable<{ readonly attempts: readonly { readonly at: bigint }[] }>, E, R>,
+) =>
+  Effect.map(read, (rows) => {
+    const latest = Arr.head(Arr.fromIterable(rows)).pipe(
+      Option.flatMap(({ attempts }) => Option.fromNullishOr(attempts[0])),
+    );
+
+    return Option.isSome(latest)
+      ? { savedFirst: [], savedOn: [{ prior: latest.value.at }] }
+      : { savedFirst: [{ first: true } as const], savedOn: [] };
+  });
+
+/**
  * The suite's graded calls over its login.
  *
  * @param read - The suite's package, as the import read it.
@@ -148,10 +169,9 @@ export const gradedCallsOf = (read: QtiPackage) =>
      * A sitting's submit: its end, graded.
      *
      * @param call - The sitting.
-     * @param endedBy - Who ends it: its candidate, or the system at its deadline.
      * @returns The write's outcome.
      */
-    const submit = (call: SittingCall, endedBy: (typeof EndedBy.handles)[number]) =>
+    const submit = (call: SittingCall) =>
       submitSitting(
         {
           read: Effect.flatMap(db.workload.submitInputs.once({ facts: {}, params: call }), (rows) =>
@@ -161,10 +181,9 @@ export const gradedCallsOf = (read: QtiPackage) =>
             }),
           ),
           write: (params) =>
-            db.workload.submitGraded.once({ facts: {}, params: { ...call, ...params, endedBy } }),
+            db.workload.submitGraded.once({ facts: {}, params: { ...call, ...params } }),
         },
         programs,
-        endedBy,
       );
 
     /**

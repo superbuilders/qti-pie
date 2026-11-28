@@ -16,6 +16,13 @@
  *   (`GradedOn`) and it, and none precedes an attempt graded on none (`GradedFirst`). Two answers
  *   graded on one predecessor are one too many, so the second's write is refused and the shell
  *   grades it again on the first.
+ * - **Saved with its admission**: every save names the attempt its admission read its session at
+ *   (`SavedOn`) or none (`SavedFirst`), so no save is stored that `#ledger/grading/save.ts` did not
+ *   admit.
+ * - **Saved on its session's latest attempt**: no attempt of its item session lies between the one a
+ *   save's admission read (`SavedOn`) and the save, and none precedes a save admitted on none
+ *   (`SavedFirst`): an answer that committed between the save's read and its write moved the values
+ *   in force, so the save is refused and admitted again on the answer.
  * - **One pending attempt a session**: an item session holds at most one attempt waiting on a demand,
  *   so an answer to a session whose attempt pends is refused: no grade follows a pending
  *   predecessor.
@@ -39,8 +46,79 @@ export const gradedLawsOf = (ledger: LedgerLevel) => {
     GradedOn,
     ProcessedAttempt,
     ResponseSnapshot,
+    SavedFirst,
+    SavedOn,
     SubmittedSave,
   } = ledger.relations;
+
+  /**
+   * Each save naming no admission: none where every save was admitted.
+   */
+  const UnadmittedSave = g.derived(
+    "UnadmittedSave",
+    g.query(ledger).rule((r) => {
+      const { child, stage, package: pkg, path, at } = g.v(ResponseSnapshot, "unadmitted");
+
+      return r
+        .match(ResponseSnapshot, { at, child, kind: "save", package: pkg, path, stage })
+        .where(
+          r.not(SavedOn, { at, child, package: pkg, path, stage }),
+          r.not(SavedFirst, { at, child, package: pkg, path, stage }),
+        )
+        .find({
+          admitted: g.Type.literal(g.bool, false),
+          at,
+          child,
+          package: pkg,
+          path,
+          stage,
+        });
+    }),
+  );
+
+  /**
+   * Each attempt between a save and the attempt its admission read, or before a save admitted on
+   * none: none where every save was admitted on its session's latest attempt.
+   */
+  const MovedUnderSave = g.derived(
+    "MovedUnderSave",
+    g
+      .query(ledger)
+      .rule((r) => {
+        const { child, stage, package: pkg, path, at, prior } = g.v(SavedOn, "savedOn");
+        const { at: between } = g.v(ResponseSnapshot, "attemptBetween");
+
+        return r
+          .match(SavedOn, { at, child, package: pkg, path, prior, stage })
+          .match(ResponseSnapshot, {
+            at: between,
+            child,
+            kind: "attempt",
+            package: pkg,
+            path,
+            stage,
+          })
+          .where(r.gt(between, prior), r.lt(between, at))
+          .find({ at, between, child, package: pkg, path, stage });
+      })
+      .rule((r) => {
+        const { child, stage, package: pkg, path, at } = g.v(SavedFirst, "savedFirst");
+        const { at: between } = g.v(ResponseSnapshot, "attemptBefore");
+
+        return r
+          .match(SavedFirst, { at, child, package: pkg, path, stage })
+          .match(ResponseSnapshot, {
+            at: between,
+            child,
+            kind: "attempt",
+            package: pkg,
+            path,
+            stage,
+          })
+          .where(r.lt(between, at))
+          .find({ at, between, child, package: pkg, path, stage });
+      }),
+  );
 
   /**
    * Each save of an item session later than the save one of its attempts submitted: none where
@@ -157,7 +235,22 @@ export const gradedLawsOf = (ledger: LedgerLevel) => {
         "Graded on its predecessor",
         g.check("Graded_on_predecessor", SkippedPredecessor, (s) => s.ge(s.between, s.at)),
       ),
+      named(
+        "Saved with its admission",
+        g.check("Saved_with_admission", UnadmittedSave, (u) => u.eq(u.admitted, true)),
+      ),
+      named(
+        "Saved on its session's latest attempt",
+        g.check("Saved_on_latest_attempt", MovedUnderSave, (m) => m.ge(m.between, m.at)),
+      ),
     ],
-    relations: [LaterSave, UngradedAttempt, SkippedPredecessor, PendingTwice],
+    relations: [
+      LaterSave,
+      UngradedAttempt,
+      SkippedPredecessor,
+      PendingTwice,
+      UnadmittedSave,
+      MovedUnderSave,
+    ],
   } as const;
 };

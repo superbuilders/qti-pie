@@ -713,6 +713,12 @@ const beaconTest = g.clocked(
 const submitInputs = g.clocked(submitInputsOf(ResultLevel), { readAt: "micros" });
 
 /**
+ * The answer read, clocked on the database's instant: what an answer and a save read of a member's
+ * item session.
+ */
+const answerInputs = g.clocked(answerInputsOf(ResultLevel), { readAt: "micros" });
+
+/**
  * A sitting's submit write: its end, graded, over the sitting the call names.
  */
 const submitGraded = submitGradedOf(ResultLevel).bind({ sittings: namedSitting });
@@ -778,9 +784,7 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
   workload: [
     g.workload(Suite, {
       answerGraded: answerGradedOf(ResultLevel).bind({ sittings: namedSitting }),
-      answerInputs: g.clocked(answerInputsOf(ResultLevel), {
-        readAt: "micros",
-      }),
+      answerInputs,
       applicationsOf,
       attemptsOf,
       awaitingEvaluationsOf,
@@ -839,10 +843,10 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
  * by it.
  */
 export const clockedWorkload = g.workload(Suite, {
+  answerInputs,
   attemptsOf,
   budgetsOf,
   durationsOf,
-
   lastPresencesOf,
   presentItem,
   presentTimesOf,

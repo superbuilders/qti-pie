@@ -261,7 +261,7 @@ const endedSitting = (child: string) =>
     assert.strictEqual(entered._tag, "accepted", `${child}: entered`);
 
     const calls = yield* gradedCallsOf(yield* packageRead);
-    const ended = yield* calls.submit(sitting, "candidate");
+    const ended = yield* calls.submit(sitting);
     assert.strictEqual(ended._tag, "accepted", `${child}: ended, graded and final`);
   });
 

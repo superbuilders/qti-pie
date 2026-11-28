@@ -188,14 +188,6 @@ export const SittingStanding = g.closed.ordered("SittingStanding", [
 ]);
 
 /**
- * Who ended a sitting, a fact of its end the application states: its candidate's submission
- * (`candidate`), or the delivery engine's close, at the time limit or of a session abandoned
- * (`system`). QTI 3.0.1 §7.19.7: validate-responses holds back a candidate's submission, never the
- * engine's close, so a grade of the end reads which. Appended, since codes are history.
- */
-export const EndedBy = g.closed.ordered("EndedBy", ["candidate", "system"]);
-
-/**
  * The stored relations of a test session and the laws over them alone, for the ledger's own level.
  *
  * - **TestSession** `(child, stage) → package, path, seed`: the learner's sitting `stage` delivers
@@ -213,8 +205,8 @@ export const EndedBy = g.closed.ordered("EndedBy", ["candidate", "system"]);
  *   session `k` began.
  * - **TestPresented** `(child, stage, at) → k, package, path`: from `at` on, in candidate session
  *   `k`, the candidate is shown the item whose document is `path`.
- * - **TestEnd** `(child, stage) → at, by, k`: the sitting's end, in candidate session `k`, by its
- *   candidate or the engine ({@link EndedBy}).
+ * - **TestEnd** `(child, stage) → at, k`: the sitting's end, in candidate session `k`, one write with
+ *   its grade whoever ends it (QTI 3.0.1 §2.2.4: the end submits every item unvalidated).
  * - **Presence** `(child, stage, during)`: the candidate was there from `during`'s first beacon to
  *   its last, one window of an application's presence beacons, `[first, last + 1 µs)` on the
  *   database's clock ({@link Moment}), half-open, so a window of one beacon is one microsecond,
@@ -313,10 +305,7 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
   );
   const TestEnd = named(
     "One end a sitting",
-    g.relation("TestEnd", { ...sitting, at: g.instant, by: g.closedId(EndedBy), k: g.natural }, [
-      "child",
-      "stage",
-    ]),
+    g.relation("TestEnd", { ...sitting, at: g.instant, k: g.natural }, ["child", "stage"]),
   );
   const Presence = named(
     "Presence window",

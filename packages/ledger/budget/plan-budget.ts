@@ -73,7 +73,7 @@ import { Client } from "pg";
 import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
 import { answerItem } from "#ledger/grading/answer.ts";
 import { programCache } from "#ledger/grading/programs.ts";
-import { packageInputOf } from "#ledger/test/graded-calls.ts";
+import { packageInputOf, saveAnchorOf } from "#ledger/test/graded-calls.ts";
 import { submitSitting } from "#ledger/grading/submit.ts";
 import { rowsOf } from "#ledger/value-cells.ts";
 import { toBrowserReading } from "#ledger/sittings.ts";
@@ -223,15 +223,26 @@ const present = (db: SuiteDb, child: string, item: string) =>
   );
 
 const save = (db: SuiteDb, child: string, item: string, value: string) =>
-  Effect.flatMap(rowsOf(choice(value).values), (given) =>
-    accepted(
+  Effect.gen(function* saved() {
+    const given = yield* rowsOf(choice(value).values);
+    const sitting = sittingOf(child);
+    const anchor = yield* Effect.orDie(
+      saveAnchorOf(
+        db.workload.answerInputs.once({
+          facts: {},
+          params: { child, item, stage: sitting.stage },
+        }),
+      ),
+    );
+
+    return yield* accepted(
       "saveTestItem",
       db.workload.saveTestItem.once({
         facts: {},
-        params: { ...sittingOf(child), given: toBrowserReading(1n), item, ...given },
+        params: { ...sitting, given: toBrowserReading(1n), item, ...given, ...anchor },
       }),
-    ),
-  );
+    );
+  });
 
 /**
  * An individual part's answer, graded (`answerItem`): its clocked read, the pure grade and its one
@@ -288,11 +299,10 @@ const finish = (db: SuiteDb, child: string) =>
         write: (params) =>
           db.workload.submitGraded.once({
             facts: {},
-            params: { ...sittingOf(child), ...params, endedBy: "candidate" },
+            params: { ...sittingOf(child), ...params },
           }),
       },
       programs,
-      "candidate",
     ),
   );
 

@@ -46,10 +46,10 @@
  *   candidate is there: one put of the sitting's presence window, grown or opened (`Presence`),
  *   which the session's time is charged up to (`#delivery.ts`, H10) and time credit is read from,
  *   served through a role of its own ({@link presenceWrites}).
- * - `suspendTest` { sittings }, `endTest` { sittings, endedBy }: the open candidate session
- *   suspended; the sitting's part ended, by its candidate or the engine's close (`EndedBy`), which
- *   the graded submit write sequences its grade after (`#ledger/grading/writes.ts` submitGradedOf).
- *   A pause the candidate makes is `beaconTest`, then `suspendTest`, in one transaction, charged to
+ * - `suspendTest` { sittings }, `endTest` { sittings }: the open candidate session suspended; the
+ *   sitting's part ended, one write whoever ends it, the candidate or the engine's close, which the
+ *   graded submit write sequences its grade after (`#ledger/grading/writes.ts` submitGradedOf). A
+ *   pause the candidate makes is `beaconTest`, then `suspendTest`, in one transaction, charged to
  *   the pause, served through the presence role ({@link presenceWrites}); an application that finds
  *   a session abandoned suspends it alone, charged to its last sign of presence.
  *
@@ -117,6 +117,8 @@ export const sittingWrites = {
     "SubmittedSave",
     "GradedOn",
     "GradedFirst",
+    "SavedOn",
+    "SavedFirst",
     "ShuffleRank",
     "MemberPlace",
   ],
@@ -967,9 +969,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const open = openVisit.bind({ sittings: r.relation("sittings", sittingHeading) });
         const { child, stage, k } = g.v(open, "ended");
 
-        return r
-          .match(open, { child, k, stage })
-          .find({ by: r.param("endedBy", f.TestEnd.fields.by), child, k, stage });
+        return r.match(open, { child, k, stage }).find({ child, k, stage });
       }),
     )
     .read("ended", (delta) =>
@@ -1103,6 +1103,49 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         return r
           .match(response, { child, package: pkg, path, stage })
           .find({ child, given: r.param("given", BrowserReading), package: pkg, path, stage });
+      }),
+    )
+    .insert(
+      f.SavedOn,
+      g.query(delivery).rule((r) => {
+        const response = responseTarget.bind({
+          item: r.param("item", ItemRef),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const admitted = r.relation("savedOn", { prior: g.int8 });
+        const { child, package: pkg, path, stage } = g.v(response, "admittedSave");
+        const { prior: read } = g.v(admitted, "admittedPrior");
+        const { at: prior } = g.v(f.ResponseSnapshot, "admittedAttempt");
+
+        return r
+          .match(response, { child, package: pkg, path, stage })
+          .match(admitted, { prior: read })
+          .match(f.ResponseSnapshot, {
+            at: prior,
+            child,
+            kind: "attempt",
+            package: pkg,
+            path,
+            stage,
+          })
+          .where(r.eq(g.Type.base(prior), read))
+          .find({ child, package: pkg, path, prior, stage });
+      }),
+    )
+    .insert(
+      f.SavedFirst,
+      g.query(delivery).rule((r) => {
+        const response = responseTarget.bind({
+          item: r.param("item", ItemRef),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const admitted = r.relation("savedFirst", { first: g.bool });
+        const { child, package: pkg, path, stage } = g.v(response, "admittedFirst");
+
+        return r
+          .match(response, { child, package: pkg, path, stage })
+          .match(admitted, { first: true })
+          .find({ child, package: pkg, path, stage });
       }),
     )
     .read("snapshot", (delta) =>
