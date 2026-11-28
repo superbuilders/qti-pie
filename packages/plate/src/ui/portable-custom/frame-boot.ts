@@ -1384,38 +1384,38 @@ export const bootFrame = (own: string): void => {
   };
 
   /**
-   * The window's `error` listener, in capture so that no PCI's listener at the window can stop it
-   * first, taking only the window's own `error`, a script's uncaught error: a picture's, a medium's
-   * or a script element's failure to load fires an `error` that does not bubble but that a
-   * capturing listener at the window hears on its way to the element, and that is the PCI's
-   * content, never the frame's failure.
+   * Fail the PCI, or the location whose script is running, for a script's uncaught error at the
+   * window: the window's own `error` alone, as {@link thrownOf} reads it. A picture's, a medium's or
+   * a script element's failure to load fires an `error` that does not bubble but that a capturing
+   * listener at the window hears on its way to the element, and that is the PCI's content, never
+   * the frame's failure. Listened for in capture, before any PCI code runs, so no PCI's listener at
+   * the window can stop it first.
    *
+   * @param event The `error` event.
    * @see https://html.spec.whatwg.org/multipage/webappapis.html#report-an-exception
    */
-  window.addEventListener(
-    "error",
-    (event: Event) => {
-      if (event.target !== event.currentTarget) {
-        return;
-      }
+  const onError = (event: Event): void => {
+    if (event.target !== event.currentTarget) {
+      return;
+    }
 
-      const running = runningLoad();
-      const thrown = thrownOf(event);
+    const running = runningLoad();
+    const thrown = thrownOf(event);
 
-      if (running === undefined) {
-        fail(thrown ?? { cause: "masked" });
-      } else {
-        running.settle({
-          failure:
-            thrown === undefined
-              ? { cause: "masked", module: running.id, url: running.url }
-              : { ...thrown, module: running.id },
-          kind: "failed",
-        });
-      }
-    },
-    { capture: true },
-  );
+    if (running === undefined) {
+      fail(thrown ?? { cause: "masked" });
+    } else {
+      running.settle({
+        failure:
+          thrown === undefined
+            ? { cause: "masked", module: running.id, url: running.url }
+            : { ...thrown, module: running.id },
+        kind: "failed",
+      });
+    }
+  };
+
+  window.addEventListener("error", onError, { capture: true });
   window.addEventListener("unhandledrejection", (event: PromiseRejectionEvent) => {
     const cause: unknown = event.reason;
 
