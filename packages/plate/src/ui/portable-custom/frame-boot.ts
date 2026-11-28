@@ -450,7 +450,15 @@ export const bootFrame = (): void => {
    *   the viewport's, and while it is `visible` the body's is, so a PCI's `overflow: hidden` on
    *   either would leave unreachable the content the frame cannot fit, which content sized from the
    *   viewport's own height always is (the boot's `postHeight`). The viewport takes `visible` as
-   *   `auto` (CSS Overflow 3, §3.3), so this is the value a page that sets neither already has.
+   *   `auto` (CSS Overflow 3, §3.3), so this is the value a page that sets neither already has;
+   * - `overscroll-behavior-x: none`, so a sideways swipe in the frame never chains out of it: the
+   *   root's `overscroll-behavior` is the viewport's (CSS Overscroll Behavior 1, §3), and at `none`
+   *   a horizontal scroll that reaches the frame's edge, or a frame that cannot scroll sideways at
+   *   all, moves neither the host's page nor its history (Chrome's swipe back). A PCI whose own
+   *   parts take a touch as `touch-action: manipulation`, or any value but `none`, leaves the pan
+   *   to the browser, which would chain it out of the frame: this holds it per page, for every PCI.
+   *   This is the one pin that is not the property's initial value, `auto`, and it sets no
+   *   geometry.
    *
    * The pins are the boot's own `style` element, the first stylesheet of the head, each declaration
    * `!important` and in an anonymous cascade layer, `@layer { … }`, the page's first. Among
@@ -486,9 +494,10 @@ export const bootFrame = (): void => {
    * inner context sorts before element-attached styles. That is the PCI's code, not its stylesheet;
    * a height it moves the boot stops at its echo. The root cannot host a shadow root.
    *
-   * The values are the properties' initial ones, `overflow-y` the viewport's own, so the page lays
-   * out as it would without them unless a PCI would have moved one, and they carry no look: no
-   * colour, type or spacing of anything a host's theme styles.
+   * The values are the properties' initial ones, `overflow-y` the viewport's own and
+   * `overscroll-behavior-x` the frame's hold on a sideways swipe, so the page lays out as it would
+   * without them unless a PCI would have moved one, and they carry no look: no colour, type or
+   * spacing of anything a host's theme styles.
    *
    * The body's geometry is pinned as the root's is: its writing mode, the one the
    * root takes as its used writing mode; and its `height`, `min-height` and `max-height`, so a
@@ -513,6 +522,7 @@ export const bootFrame = (): void => {
    * @see https://drafts.csswg.org/css-cascade-5/#unnamed-layers
    * @see https://drafts.csswg.org/css-contain-2/#containment-size
    * @see https://drafts.csswg.org/css-overflow-3/#overflow-propagation
+   * @see https://drafts.csswg.org/css-overscroll-1/#overscroll-behavior-properties
    */
   const pinSheet = `@layer{html{
     contain:none!important;
@@ -523,6 +533,7 @@ export const bootFrame = (): void => {
     min-height:auto!important;
     offset-path:none!important;
     overflow-y:auto!important;
+    overscroll-behavior-x:none!important;
     position:static!important;
     rotate:none!important;
     scale:none!important;
