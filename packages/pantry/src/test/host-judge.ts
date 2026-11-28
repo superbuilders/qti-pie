@@ -63,7 +63,6 @@ type AnyTerm = Pred<string> | string;
  * A row as the judge reads it: each field's value, by name. Every row of the preview, and every
  * closed relation's fact, is one.
  */
-// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- A row of any relation of the schema, read by its fields' names: each value is its codec's host value, which codecText and grizzle's evaluator read.
 export type HeldRow = Readonly<Record<string, unknown>>;
 
 /**
@@ -125,8 +124,9 @@ const fieldTextsOf = Fn.memoize(
               [
                 relation.name,
                 new Map(
-                  // oxlint-disable-next-line typescript/no-unsafe-argument -- Each field descriptor of a relation of the schema, read by its name, which codecText reads whatever its kind.
-                  Object.entries(relation.fields).map(([name, field]) => [name, codecText(field)]),
+                  Object.entries<Parameters<typeof codecText>[0]>(relation.fields).map(
+                    ([name, field]) => [name, codecText(field)],
+                  ),
                 ),
               ] as const,
             ]
@@ -146,7 +146,6 @@ const fieldTextsOf = Fn.memoize(
  * @throws {Error} When the relation holds no such field, or grizzle's codec admits no such value:
  *   a defect of the caller's reading, or of grizzle's, never of a document.
  */
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- A value of a relation's field read by its name, its codec's host value, which codecText admits or refuses.
 export const textOfField = (relation: string, field: string, value: unknown): string => {
   const textOf = fieldTextsOf(Qti).get(relation)?.get(field);
   if (textOf === undefined) {
@@ -358,7 +357,6 @@ const alternativesOf = (
   laws: readonly Law[],
 ): readonly JudgedLaw[] => {
   const { discriminator, parent } = statement;
-  // oxlint-disable-next-line typescript/no-unsafe-assignment -- An alternatives' arms, by their handles, each a relation of the schema.
   const arms: readonly (readonly [string, RelationOf<typeof Qti>])[] = Object.entries(
     statement.arms,
   );
@@ -919,8 +917,8 @@ const checkRead = (held: Held, law: Extract<JudgedLaw, { readonly kind: "check" 
   const breaking: HeldRow[] = [];
   for (const { admitted, values } of held.rows.get(law.relation) ?? []) {
     if (Result.isSuccess(admitted)) {
-      // oxlint-disable-next-line typescript/no-unsafe-enum-assignment -- The check's own name, read off its statement, keys the verdict of its relation's row.
-      const verdict = evaluatorFor(Qti)(law.source, admitted.success).checks[law.name];
+      const { checks } = evaluatorFor(Qti)(law.source, admitted.success);
+      const verdict = checks[law.name];
       if (Result.isFailure(verdict)) {
         unjudged.add(`${law.relation}: ${verdict.failure.why}`);
       } else if (verdict.success === "breaks") {
@@ -1181,7 +1179,7 @@ export const withGenerated = (
     { readonly kind: "relation" }
   >,
   row: HeldRow,
-): HeldRow => {
+) => {
   const fields: HeldRow = relation.fields;
   if (
     !Object.values(fields).some(
@@ -1201,7 +1199,6 @@ export const withGenerated = (
     return assert.fail(refusedRow(relation.name, admitted.failure.field));
   }
 
-  // oxlint-disable-next-line anti-slop/no-known-value-widening -- A row of any stored relation, its generated fields beside its own, each read by its name.
   return {
     ...row,
     ...Object.fromEntries(

@@ -171,7 +171,6 @@ export const nodeEdits = {
           ...node,
           // SAFETY: N4 refuses a parent kind outside the NodeKind roster, which the row's
           // type excludes; the stray value is one of strayKinds, none a composed kind.
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The invariant is the SAFETY note above.
           parentKind: stray as Node["parentKind"],
         })),
       ),
