@@ -21,7 +21,7 @@ import { acceptedItem, acceptedStimulus, configure, startingResponses } from "@q
 import { admitted } from "@qti-pie/plate/test/admitted";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import type { Recording, Seen } from "#specimen/ui/hydrate-account.ts";
-import type { Scene } from "#specimen/ui/hydrate-page.ts";
+import type { Scene } from "#specimen/ui/hydrate-page.tsx";
 import { endlessAddress, HydrationFailure, scenePages } from "#specimen/ui/hydrated.ts";
 import type {
   Answering,
