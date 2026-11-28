@@ -55,20 +55,7 @@
  *
  * @see {@link https://www.w3.org/TR/MathML3/chapter4.html#contm.share | MathML 3 §4.2.7, share}
  */
-import {
-  check,
-  closedId,
-  contained,
-  counted,
-  Crypto,
-  fin,
-  generated,
-  law,
-  on,
-  relation,
-  select,
-  sha256,
-} from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { NodeKind, natural } from "#pantry/grammar/install.ts";
 import { ShareFragment } from "#pantry/qti/identity.ts";
 import { EntryPath, matchedText, PackageName } from "#pantry/qti/limits.ts";
@@ -82,9 +69,9 @@ import { entryOf } from "#pantry/vocab/laws.ts";
  * its node's, and its parent's rank its parent's row's, which the rules over the queries
  * `MathRankNode` and `MathRankStep` read (`#pantry/qti/overlay-queries/expression.ts`).
  */
-export const MathRank = law(
+export const MathRank = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "MathRank",
     {
       package: PackageName,
@@ -105,9 +92,9 @@ export const MathRank = law(
  *   same document. The two ranks the law compares are the {@link MathRank} rows' of the share and
  *   of the target, which the rule over the query `ShareRanks` reads.
  */
-export const ShareTarget = law(
+export const ShareTarget = g.law(
   entryOf("E1 derived"),
-  relation.generated(
+  g.relation.generated(
     "ShareTarget",
     {
       id: matchedText,
@@ -117,7 +104,9 @@ export const ShareTarget = law(
       targetStart: natural,
     },
     ["package", "path", "start"],
-    (t) => ({ idDigest: law(entryOf("E1 derived"), generated(sha256, Crypto.sha256(t.id))) }),
+    (t) => ({
+      idDigest: g.law(entryOf("E1 derived"), g.generated(g.sha256, g.Crypto.sha256(t.id))),
+    }),
   ),
 );
 
@@ -135,9 +124,9 @@ export const ShareTarget = law(
  *   the rules over the queries `PlacedMathRankNode` and `PlacedMathRankStep` read. An `m:math` and
  *   the document node have no tied parent.
  */
-export const PlacedMathRank = law(
+export const PlacedMathRank = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "PlacedMathRank",
     {
       assembly: EntryPath,
@@ -164,15 +153,15 @@ export const PlacedMathRank = law(
  *   `targetInstance`, are the {@link PlacedMathRank} rows', which the rule over the query
  *   `PlacedShareRanks` reads.
  */
-export const PlacedShareTarget = law(
+export const PlacedShareTarget = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "PlacedShareTarget",
     {
       assembly: EntryPath,
-      assemblyKind: closedId(NodeKind),
+      assemblyKind: g.closedId(NodeKind),
       id: matchedText,
-      idDigest: sha256,
+      idDigest: g.sha256,
       instance: natural,
       package: PackageName,
       path: EntryPath,
@@ -189,12 +178,12 @@ export const PlacedShareTarget = law(
  * The shares of a document in an assembly, the ones {@link PlacedShareTarget} places once under
  * each instance.
  */
-const assembledShares = select(ShareFragment, (f) => f.eq(f.assembled, true));
+const assembledShares = g.select(ShareFragment, (f) => f.eq(f.assembled, true));
 
 /**
  * The shares of a document in no assembly, the ones {@link ShareTarget} holds.
  */
-const unassembledShares = select(ShareFragment, (f) => f.eq(f.assembled, false));
+const unassembledShares = g.select(ShareFragment, (f) => f.eq(f.assembled, false));
 
 /**
  * A share of a document in no assembly resolves: it has its {@link ShareTarget}, whose target is an
@@ -203,17 +192,17 @@ const unassembledShares = select(ShareFragment, (f) => f.eq(f.assembled, false))
  * reading 2; decision 428): a dangling share is refused by "Idref target" alone, and every share of
  * a document that law accepts has its target, the one the cycle check reads.
  */
-export const shareResolution = contained(
-  on(unassembledShares, "package", "path", "start", "idDigest"),
-  on(ShareTarget, "package", "path", "start", "idDigest"),
+export const shareResolution = g.contained(
+  g.on(unassembledShares, "package", "path", "start", "idDigest"),
+  g.on(ShareTarget, "package", "path", "start", "idDigest"),
 );
 
 /**
  * Each share's placements, counted by `ShareFragment.placements`.
  */
-const placedShareFamily = counted(
-  on(PlacedShareTarget, "package", "path", "start"),
-  fin(ShareFragment, "placements"),
+const placedShareFamily = g.counted(
+  g.on(PlacedShareTarget, "package", "path", "start"),
+  g.fin(ShareFragment, "placements"),
 );
 
 /**
@@ -241,49 +230,55 @@ export const shareRelations = [MathRank, PlacedMathRank, PlacedShareTarget, Shar
  *   row under the right instance, and the two rules over queries again.
  */
 export const shareLaws = [
-  contained(on(MathRank, "package", "path", "start"), on(Node, "package", "path", "start")),
+  g.contained(g.on(MathRank, "package", "path", "start"), g.on(Node, "package", "path", "start")),
 
-  contained(
-    on(ShareTarget, "package", "path", "start", "id"),
-    on(unassembledShares, "package", "path", "start", "id"),
+  g.contained(
+    g.on(ShareTarget, "package", "path", "start", "id"),
+    g.on(unassembledShares, "package", "path", "start", "id"),
   ),
   shareResolution,
-  contained(on(ShareTarget, "package", "path", "start"), on(MathRank, "package", "path", "start")),
-  contained(
-    on(ShareTarget, "package", "path", "targetStart"),
-    on(MathRank, "package", "path", "start"),
+  g.contained(
+    g.on(ShareTarget, "package", "path", "start"),
+    g.on(MathRank, "package", "path", "start"),
+  ),
+  g.contained(
+    g.on(ShareTarget, "package", "path", "targetStart"),
+    g.on(MathRank, "package", "path", "start"),
   ),
 
-  contained(on(PlacedMathRank, "package", "path", "start"), on(Node, "package", "path", "start")),
-  contained(
-    on(PlacedMathRank, "package", "assembly", "instance", "path"),
-    on(Instance, "package", "assembly", "start", "document"),
+  g.contained(
+    g.on(PlacedMathRank, "package", "path", "start"),
+    g.on(Node, "package", "path", "start"),
+  ),
+  g.contained(
+    g.on(PlacedMathRank, "package", "assembly", "instance", "path"),
+    g.on(Instance, "package", "assembly", "start", "document"),
   ),
 
-  contained(
-    on(PlacedShareTarget, "package", "path", "start", "idDigest"),
-    on(ShareFragment, "package", "path", "start", "idDigest"),
+  g.contained(
+    g.on(PlacedShareTarget, "package", "path", "start", "idDigest"),
+    g.on(ShareFragment, "package", "path", "start", "idDigest"),
   ),
-  check("E1_derived", PlacedShareTarget, (t) => t.eq(t.idDigest, Crypto.sha256(t.id))),
-  contained(
-    on(PlacedShareTarget, "package", "assembly", "instance", "path", "assemblyKind"),
-    on(Instance, "package", "assembly", "start", "document", "assemblyKind"),
+  g.check("E1_derived", PlacedShareTarget, (t) => t.eq(t.idDigest, g.Crypto.sha256(t.id))),
+  g.contained(
+    g.on(PlacedShareTarget, "package", "assembly", "instance", "path", "assemblyKind"),
+    g.on(Instance, "package", "assembly", "start", "document", "assemblyKind"),
   ),
   placedShareFamily,
-  contained(
-    on(assembledShares, "package", "path", "placements"),
-    on(AssembledDocument, "package", "path", "instances"),
+  g.contained(
+    g.on(assembledShares, "package", "path", "placements"),
+    g.on(AssembledDocument, "package", "path", "instances"),
   ),
-  contained(
-    on(PlacedShareTarget, "package", "assembly", "targetInstance", "target"),
-    on(Instance, "package", "assembly", "start", "document"),
+  g.contained(
+    g.on(PlacedShareTarget, "package", "assembly", "targetInstance", "target"),
+    g.on(Instance, "package", "assembly", "start", "document"),
   ),
-  contained(
-    on(PlacedShareTarget, "package", "assembly", "instance", "start"),
-    on(PlacedMathRank, "package", "assembly", "instance", "start"),
+  g.contained(
+    g.on(PlacedShareTarget, "package", "assembly", "instance", "start"),
+    g.on(PlacedMathRank, "package", "assembly", "instance", "start"),
   ),
-  contained(
-    on(PlacedShareTarget, "package", "assembly", "targetInstance", "targetStart"),
-    on(PlacedMathRank, "package", "assembly", "instance", "start"),
+  g.contained(
+    g.on(PlacedShareTarget, "package", "assembly", "targetInstance", "targetStart"),
+    g.on(PlacedMathRank, "package", "assembly", "instance", "start"),
   ),
 ];

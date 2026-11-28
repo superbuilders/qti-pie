@@ -138,10 +138,9 @@
  * on submitting only there); a name of no member enters nothing; and a save of the member entered
  * at is accepted.
  */
-import { Sha256 } from "@bjornpagen/grizzle";
-import { factsDecoder } from "@bjornpagen/grizzle/compile";
-import type { BrokenLaws } from "@bjornpagen/grizzle";
-import { Db } from "@bjornpagen/grizzle/runtime";
+import * as g from "@bjornpagen/grizzle";
+import * as gCompile from "@bjornpagen/grizzle/compile";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { drawn as drawnBy, exhaust, explore } from "@bjornpagen/testing/explore";
 import { required, requiredInSpace } from "@bjornpagen/testing/features";
 import type { Gen } from "@bjornpagen/testing/gen";
@@ -1599,7 +1598,7 @@ const published = Effect.gen(function* publish() {
 
   const read = yield* readPackage(dir, PACKAGE);
   const rows = yield* importRowsOf(read);
-  const db = yield* Db.open(suite.roles.result_runner, {});
+  const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
   const outcome = yield* db.workload.publish.once({
     facts: { insert: rows.insert },
     params: { package: rows.package },
@@ -1611,7 +1610,7 @@ const published = Effect.gen(function* publish() {
  * Grizzle's decoder of a write's facts, the one admission of the host rows a case writes: a row it
  * refuses is the suite's defect.
  */
-const decoder = Result.getOrThrow(factsDecoder(ResultLevel));
+const decoder = Result.getOrThrow(gCompile.factsDecoder(ResultLevel));
 
 /**
  * A relation's host rows as the write takes them, as grizzle's decoder admits them.
@@ -1628,7 +1627,7 @@ const rowsOf = <K extends Parameters<typeof decoder.decode>[0]>(
  *
  * @param name - The seed's name.
  */
-const seedOf = (name: string) => Sha256.ofBytes(new TextEncoder().encode(name));
+const seedOf = (name: string) => g.Sha256.ofBytes(new TextEncoder().encode(name));
 
 /**
  * The seed every case's item session draws under, which nothing the table reads depends on.
@@ -1661,7 +1660,8 @@ const SCORER = "user_ledgerscorer";
  * A request's SHA-256, one per evaluation of a case: the digest of the operator's place, 32 raw
  * bytes.
  */
-const requestOf = (operator: bigint) => Sha256.ofBytes(new TextEncoder().encode(String(operator)));
+const requestOf = (operator: bigint) =>
+  g.Sha256.ofBytes(new TextEncoder().encode(String(operator)));
 
 /**
  * The laws a refusal names. The suite's login is over the composition's top level, so every law its
@@ -1672,7 +1672,7 @@ const requestOf = (operator: bigint) => Sha256.ofBytes(new TextEncoder().encode(
  * @param refused The refusal.
  * @returns The laws it names.
  */
-const refusedLawsOf = (refused: BrokenLaws) =>
+const refusedLawsOf = (refused: g.BrokenLaws) =>
   refused.kind === "above"
     ? assert.fail(`a refusal by a level above the suite's: ${Formatter.format(refused)}`)
     : refused.laws;
@@ -1685,7 +1685,7 @@ const refusedLawsOf = (refused: BrokenLaws) =>
  * @param names The laws' names.
  * @returns Whether the refusal names one of them.
  */
-const refusedBy = (refused: BrokenLaws, ...names: readonly LedgerLawName[]) =>
+const refusedBy = (refused: g.BrokenLaws, ...names: readonly LedgerLawName[]) =>
   refusedLawsOf(refused).some(({ law }) => names.some((name) => law.entry.name === name));
 
 /**
@@ -1780,7 +1780,7 @@ const holdCase = (c: Case, child: string, note: (situation: Situation) => void) 
     }
 
     const { suite } = yield* SuiteLogin;
-    const db = yield* Db.open(suite.roles.result_runner, {});
+    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
     const key = { child, n: 0n, package: PACKAGE, path: ESSAY };
     const stage = SittingKey(1n);
     yield* db.workload.begin.once({
@@ -2051,7 +2051,7 @@ type TakeSituation = (typeof takeSituations)[number];
 const holdTake = (c: TakeCase, child: string, note: (situation: TakeSituation) => void) =>
   Effect.gen(function* hold() {
     const { suite } = yield* SuiteLogin;
-    const db = yield* Db.open(suite.roles.result_runner, {});
+    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
     const stage = SittingKey(1n);
     const taken = yield* db.workload.begin.once({
       facts: {
@@ -2201,7 +2201,7 @@ const holdOperators = (
     note(`credit:${want.kind}`);
 
     const { suite } = yield* SuiteLogin;
-    const db = yield* Db.open(suite.roles.result_runner, {});
+    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
     const key = { child, n: 0n, package: PACKAGE, path: OPERATORS };
     const stage = SittingKey(1n);
     yield* db.workload.begin.once({
@@ -2334,7 +2334,7 @@ const holdPatterns = (
 
     const path = c.item === "item" ? PATTERNS : PATTERNS_LOCATED;
     const { suite } = yield* SuiteLogin;
-    const db = yield* Db.open(suite.roles.result_runner, {});
+    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
     const key = { child, n: 0n, package: PACKAGE, path };
     const stage = SittingKey(1n);
     yield* db.workload.begin.once({
@@ -2410,7 +2410,7 @@ const holdDrawCase = (c: DrawCase, child: string, note: (situation: DrawSituatio
     }
 
     const { suite } = yield* SuiteLogin;
-    const db = yield* Db.open(suite.roles.result_runner, {});
+    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
     const path = drawPathOf(c.adaptive);
     const key = { child, n: 0n, package: PACKAGE, path };
     const stage = SittingKey(1n);
@@ -2656,7 +2656,7 @@ const holdReview = (c: ReviewCase, child: string, note: (situation: ReviewSituat
     }
 
     const { suite } = yield* SuiteLogin;
-    const db = yield* Db.open(suite.roles.result_runner, {});
+    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
     const stage = SittingKey(1n);
     const other = SittingKey(2n);
     const beginAt = (path: string, at: ReturnType<typeof SittingKey>, control: boolean) =>
@@ -2895,8 +2895,8 @@ const tenth = 100_000n;
 const clockedDb = Effect.gen(function* openClocked() {
   const { suite } = yield* (yield* MovedSuite).moved;
   const clock = yield* Ref.make(clockStart);
-  const db = yield* Db.openMoved(suite.roles.result_runner, {}, Ref.get(clock));
-  const presence = yield* Db.openMoved(suite.roles.presence_runner, {}, Ref.get(clock));
+  const db = yield* gRuntime.Db.openMoved(suite.roles.result_runner, {}, Ref.get(clock));
+  const presence = yield* gRuntime.Db.openMoved(suite.roles.presence_runner, {}, Ref.get(clock));
   const at = <A, E, R>(instant: bigint, call: Effect.Effect<A, E, R>) =>
     Effect.andThen(Ref.set(clock, instant), call);
 
@@ -3589,7 +3589,7 @@ const holdControls = (
     }
 
     const { suite } = yield* SuiteLogin;
-    const db = yield* Db.open(suite.roles.result_runner, {});
+    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
     const sitting = { child, stage: SittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
@@ -3859,7 +3859,7 @@ const holdShown = (c: ShownCase, child: string, note: (situation: ShownSituation
     }
 
     const { suite } = yield* SuiteLogin;
-    const db = yield* Db.open(suite.roles.result_runner, {});
+    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
     const sitting = { child, stage: SittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
@@ -4283,7 +4283,7 @@ const holdEntry = (c: EntryCase, child: string, note: (situation: EntrySituation
     }
 
     const { suite } = yield* SuiteLogin;
-    const db = yield* Db.open(suite.roles.result_runner, {});
+    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
     const sitting = { child, stage: SittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
@@ -5045,7 +5045,7 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
     }
 
     const { suite } = yield* SuiteLogin;
-    const db = yield* Db.open(suite.roles.result_runner, {});
+    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
     const stage = SittingKey(1n);
     const sitting = { child, stage };
     const checkpoint = (k: number) =>
@@ -5749,7 +5749,7 @@ type ShuffleSituation = (typeof shuffleSituations)[number];
 const holdShuffle = (run: ShuffleRun, child: string, note: (situation: ShuffleSituation) => void) =>
   Effect.gen(function* hold() {
     const { suite } = yield* SuiteLogin;
-    const db = yield* Db.open(suite.roles.result_runner, {});
+    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
     const walked = (
       seed: `${string}-${string}-${string}-${string}-${string}`,
       learner: string,
@@ -6156,7 +6156,7 @@ const holdGuardedTake = (
 ) =>
   Effect.gen(function* hold() {
     const { suite } = yield* SuiteLogin;
-    const db = yield* Db.open(suite.roles.result_runner, {});
+    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
     const take = (stage: ReturnType<typeof SittingKey>) =>
       db.workload.takeGuarded.once({
         facts: {},
@@ -6240,7 +6240,7 @@ const holdWave = (c: WaveCase, child: string, note: (situation: WaveSituation) =
     );
 
     const { suite } = yield* SuiteLogin;
-    const db = yield* Db.open(suite.roles.result_runner, {});
+    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
     const key = { child, n: 0n, package: PACKAGE, path: WAVE };
     const stage = SittingKey(1n);
     yield* db.workload.begin.once({
@@ -6428,7 +6428,7 @@ const holdOutcomeBounds = (
     }
 
     const { suite } = yield* SuiteLogin;
-    const db = yield* Db.open(suite.roles.result_runner, {});
+    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
     const sitting = { child, stage: SittingKey(1n) };
     const taken = yield* db.workload.takeSitting.once({
       facts: {},
@@ -6957,7 +6957,7 @@ describe.skipIf(Option.isNone(lease))(
               yield* Effect.scoped(published);
 
               const { suite } = yield* SuiteLogin;
-              const db = yield* Db.open(suite.roles.result_runner, {});
+              const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
               const delivered = new Set(
                 Arr.fromIterable(
                   yield* db.workload.deliveredTestsOf.once({
@@ -7021,7 +7021,7 @@ describe.skipIf(Option.isNone(lease))(
               yield* Effect.scoped(published);
 
               const { suite } = yield* SuiteLogin;
-              const db = yield* Db.open(suite.roles.result_runner, {});
+              const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
               const delivered = new Set(
                 Arr.fromIterable(
                   yield* db.workload.deliveredTestsOf.once({
@@ -7150,7 +7150,7 @@ describe.skipIf(Option.isNone(lease))(
               yield* Effect.scoped(published);
 
               const { suite } = yield* SuiteLogin;
-              const db = yield* Db.open(suite.roles.result_runner, {});
+              const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
               const delivered = new Set(
                 Arr.fromIterable(
                   yield* db.workload.deliveredTestsOf.once({

@@ -11,19 +11,7 @@
  * every law over what it names, its kind, cardinality, base type or table, reads that row: a
  * located template's references among its item's declarations, as an included rules fragment's.
  */
-import type { RelationName, RowScalars } from "@bjornpagen/grizzle";
-import {
-  check,
-  contained,
-  derived,
-  mirrors,
-  on,
-  query,
-  select,
-  Text,
-  Type,
-  v,
-} from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { pipe, Record as Rec } from "effect";
 import type { tableReaders } from "#pantry/grammar/expression.ts";
 import { ContentReference, VariableReference } from "#pantry/grammar/install.ts";
@@ -80,11 +68,11 @@ import { declared } from "#pantry/qti/law-entries.ts";
  * kind's attribute name. A content reference that names no built-in variable of its root names one
  * of these, its own document's or, placed, its assembly's item's.
  */
-const ReferableName = derived(
+const ReferableName = g.derived(
   "ReferableName",
-  query(QtiViews).rule((r) => {
-    const { declarationKind, identifier, package: pkg, path } = v(NamedDeclaration, "name");
-    const { attribute, kind } = v(ContentReference, "reference");
+  g.query(QtiViews).rule((r) => {
+    const { declarationKind, identifier, package: pkg, path } = g.v(NamedDeclaration, "name");
+    const { attribute, kind } = g.v(ContentReference, "reference");
 
     return r
       .match(NamedDeclaration, { declarationKind, identifier, package: pkg, path })
@@ -97,7 +85,7 @@ const ReferableName = derived(
  * The names of a document's response declarations, by the document and the name: a binding names
  * one of these (reading 75), its item's.
  */
-const responseNames = select(NamedDeclaration, (d) =>
+const responseNames = g.select(NamedDeclaration, (d) =>
   d.eq(d.declarationKind, "qti-response-declaration"),
 );
 
@@ -117,16 +105,17 @@ const responseNames = select(NamedDeclaration, (d) =>
  * @returns The query.
  */
 export const referenceCardinalityOf = <Name extends string>(
-  name: RelationName<Name>,
+  name: g.RelationName<Name>,
   own: ContentReferenceOf["own"],
   placed: ContentReferenceOf["placed"],
 ) =>
-  derived(
+  g.derived(
     name,
-    query(QtiViews)
+    g
+      .query(QtiViews)
       .rule((r) => {
-        const { attribute, identifier, kind, package: pkg, path, start } = v(own, "ref");
-        const { cardinality, declarationKind } = v(DeclarationName, "name");
+        const { attribute, identifier, kind, package: pkg, path, start } = g.v(own, "ref");
+        const { cardinality, declarationKind } = g.v(DeclarationName, "name");
 
         return r
           .match(own, { attribute, identifier, kind, package: pkg, path, start })
@@ -143,8 +132,8 @@ export const referenceCardinalityOf = <Name extends string>(
           package: pkg,
           path,
           start,
-        } = v(placed, "ref");
-        const { cardinality, declarationKind } = v(DeclarationName, "name");
+        } = g.v(placed, "ref");
+        const { cardinality, declarationKind } = g.v(DeclarationName, "name");
 
         return r
           .match(placed, { assembly, attribute, identifier, kind, package: pkg, path, start })
@@ -171,16 +160,17 @@ export const referenceCardinalityOf = <Name extends string>(
  * @returns The query.
  */
 export const referenceBaseTypeOf = <Name extends string>(
-  name: RelationName<Name>,
+  name: g.RelationName<Name>,
   own: ContentReferenceOf["own"],
   placed: ContentReferenceOf["placed"],
 ) =>
-  derived(
+  g.derived(
     name,
-    query(QtiViews)
+    g
+      .query(QtiViews)
       .rule((r) => {
-        const { attribute, identifier, kind, package: pkg, path, start } = v(own, "ref");
-        const { baseType, declarationKind } = v(TypedDeclarationName, "name");
+        const { attribute, identifier, kind, package: pkg, path, start } = g.v(own, "ref");
+        const { baseType, declarationKind } = g.v(TypedDeclarationName, "name");
 
         return r
           .match(own, { attribute, identifier, kind, package: pkg, path, start })
@@ -203,8 +193,8 @@ export const referenceBaseTypeOf = <Name extends string>(
           package: pkg,
           path,
           start,
-        } = v(placed, "ref");
-        const { baseType, declarationKind } = v(TypedDeclarationName, "name");
+        } = g.v(placed, "ref");
+        const { baseType, declarationKind } = g.v(TypedDeclarationName, "name");
 
         return r
           .match(placed, { assembly, attribute, identifier, kind, package: pkg, path, start })
@@ -268,11 +258,11 @@ const TemplateRefBaseType = referenceBaseTypeOf(
  * both ways, so a placement resolves each of its references once, its name as written, and nothing
  * else.
  */
-const PlacedReferenceSite = derived(
+const PlacedReferenceSite = g.derived(
   "PlacedReferenceSite",
-  query(QtiViews).rule((r) => {
-    const { assembly, instance, package: pkg, path } = v(placedDocuments, "placement");
-    const { attribute, identifier, start } = v(VariableRef, "reference");
+  g.query(QtiViews).rule((r) => {
+    const { assembly, instance, package: pkg, path } = g.v(placedDocuments, "placement");
+    const { attribute, identifier, start } = g.v(VariableRef, "reference");
 
     return r
       .match(placedDocuments, { assembly, instance, package: pkg, path })
@@ -290,7 +280,7 @@ const PlacedReferenceSite = derived(
  * its item's declaration, and a located template's the item's (spec reading 117, information model
  * §4.6.1).
  */
-const placedDeclarations = query(QtiViews).rule((r) => {
+const placedDeclarations = g.query(QtiViews).rule((r) => {
   const {
     assembly,
     attribute,
@@ -303,8 +293,8 @@ const placedDeclarations = query(QtiViews).rule((r) => {
     package: pkg,
     path,
     start,
-  } = v(PlacedVariableRefNode, "placed");
-  const { declarationKind, start: declaration } = v(NamedDeclaration, "name");
+  } = g.v(PlacedVariableRefNode, "placed");
+  const { declarationKind, start: declaration } = g.v(NamedDeclaration, "name");
 
   return r
     .match(PlacedVariableRefNode, {
@@ -349,7 +339,7 @@ const placedDeclarations = query(QtiViews).rule((r) => {
  * {@link placedDeclarations} as a relation of the schema, which the laws over a declared reference's
  * declaration read.
  */
-const PlacedVariableRefDeclaration = derived("PlacedVariableRefDeclaration", placedDeclarations);
+const PlacedVariableRefDeclaration = g.derived("PlacedVariableRefDeclaration", placedDeclarations);
 
 /**
  * The declaration whose variable each placed reference stands for, keyed as the placed reference,
@@ -358,7 +348,8 @@ const PlacedVariableRefDeclaration = derived("PlacedVariableRefDeclaration", pla
  * (`readDeclarations` of `#pantry/qti/overlay-queries/readings.ts`), each by the declaration's
  * document `declPath` and place `declStart`. "E1 derived" types each as its declaration.
  */
-const variableDeclarations = query(QtiViews)
+const variableDeclarations = g
+  .query(QtiViews)
   .rule((r) => {
     const {
       assembly,
@@ -370,7 +361,7 @@ const variableDeclarations = query(QtiViews)
       package: pkg,
       path,
       start,
-    } = v(placedDeclarations, "declared");
+    } = g.v(placedDeclarations, "declared");
 
     return r
       .match(placedDeclarations, {
@@ -409,7 +400,7 @@ const variableDeclarations = query(QtiViews)
       package: pkg,
       path,
       start,
-    } = v(readDeclarations, "read");
+    } = g.v(readDeclarations, "read");
 
     return r
       .match(readDeclarations, {
@@ -445,10 +436,10 @@ const variableDeclarations = query(QtiViews)
  * type; the reference and its cardinality stand in {@link variableDeclarations}, which the views
  * that read them read.
  */
-const PlacedVariableDeclaration = derived(
+const PlacedVariableDeclaration = g.derived(
   "PlacedVariableDeclaration",
-  query(QtiViews).rule((r) => {
-    const { baseType, declPath, declStart, package: pkg } = v(variableDeclarations, "reference");
+  g.query(QtiViews).rule((r) => {
+    const { baseType, declPath, declStart, package: pkg } = g.v(variableDeclarations, "reference");
 
     return r
       .match(variableDeclarations, { baseType, declPath, declStart, package: pkg })
@@ -465,9 +456,9 @@ const PlacedVariableDeclaration = derived(
  * `cardinality` is required and enumerated on every declaration kind, so AL3 or its value domain
  * has refused the declaration (spec reading 158).
  */
-const PlacedVariableCardinality = derived(
+const PlacedVariableCardinality = g.derived(
   "PlacedVariableCardinality",
-  query(QtiViews).rule((r) => {
+  g.query(QtiViews).rule((r) => {
     const {
       assembly,
       attribute,
@@ -478,8 +469,8 @@ const PlacedVariableCardinality = derived(
       package: pkg,
       path,
       start,
-    } = v(variableDeclarations, "reference");
-    const { cardinality: declCardinality } = v(DeclarationName, "name");
+    } = g.v(variableDeclarations, "reference");
+    const { cardinality: declCardinality } = g.v(DeclarationName, "name");
 
     return r
       .match(variableDeclarations, {
@@ -519,9 +510,9 @@ const PlacedVariableCardinality = derived(
  * type, which "E1 derived" holds the first to. A reference to a declaration with no base type has
  * none, and its type's base type is `unknown` (spec reading 158), a record's among them.
  */
-const PlacedVariableBase = derived(
+const PlacedVariableBase = g.derived(
   "PlacedVariableBase",
-  query(QtiViews).rule((r) => {
+  g.query(QtiViews).rule((r) => {
     const {
       assembly,
       attribute,
@@ -532,8 +523,8 @@ const PlacedVariableBase = derived(
       package: pkg,
       path,
       start,
-    } = v(variableDeclarations, "reference");
-    const { valueBase } = v(TypedDeclarationName, "name");
+    } = g.v(variableDeclarations, "reference");
+    const { valueBase } = g.v(TypedDeclarationName, "name");
 
     return r
       .match(variableDeclarations, {
@@ -563,7 +554,7 @@ const PlacedVariableBase = derived(
  * @returns The query.
  */
 const variableReadRows = (weighted: boolean) =>
-  query(QtiViews).rule((r) => {
+  g.query(QtiViews).rule((r) => {
     const {
       assembly,
       baseType,
@@ -573,8 +564,8 @@ const variableReadRows = (weighted: boolean) =>
       package: pkg,
       path,
       start,
-    } = v(PlacedVariableRefNode, "read");
-    const { baseType: elementBase, cardinality: elementCardinality } = v(
+    } = g.v(PlacedVariableRefNode, "read");
+    const { baseType: elementBase, cardinality: elementCardinality } = g.v(
       PlacedExpression,
       "element",
     );
@@ -623,7 +614,7 @@ const variableReadRows = (weighted: boolean) =>
  * Each unweighted read of a variable as its element's value ({@link variableReadRows}): its
  * element is typed as its variable.
  */
-const UnweightedRead = derived("UnweightedRead", variableReadRows(false));
+const UnweightedRead = g.derived("UnweightedRead", variableReadRows(false));
 
 /**
  * Each weighted read, a `qti-variable` that writes a `weight-identifier`, the one kind typed as
@@ -633,7 +624,7 @@ const UnweightedRead = derived("UnweightedRead", variableReadRows(false));
  * integer the value is subject to type promotion and the result of the expression has base-type
  * float", §7.47.2).
  */
-const WeightedRead = derived("WeightedRead", variableReadRows(true));
+const WeightedRead = g.derived("WeightedRead", variableReadRows(true));
 
 /**
  * The declared placed references by a table reader's `identifier`: the
@@ -651,15 +642,15 @@ const WeightedRead = derived("WeightedRead", variableReadRows(true));
  * @returns The selection.
  */
 export const placedTableReaders = (kind: (typeof tableReaders)[number]["kind"]) =>
-  select(PlacedVariableRefDeclaration, (d) =>
-    d.and(d.eq(d.kind, kind), d.eq(d.attribute, "identifier")),
+  g.select(PlacedVariableRefDeclaration, (d) =>
+    d.and([d.eq(d.kind, kind), d.eq(d.attribute, "identifier")]),
   );
 
 /**
  * A placed reference beside its element's kind ({@link PlacedVariableRefNode}), as a rule over the
  * view reads it.
  */
-type ReferenceNodeRow = RowScalars<typeof PlacedVariableRefNode>;
+type ReferenceNodeRow = g.RowScalars<typeof PlacedVariableRefNode>;
 
 /**
  * State that a lookup by `identifier` names no built-in variable: a lookup names an outcome whose
@@ -671,11 +662,11 @@ type ReferenceNodeRow = RowScalars<typeof PlacedVariableRefNode>;
  * @returns The predicate.
  */
 const looksUpNoBuiltIn = (n: ReferenceNodeRow) =>
-  n.or(
+  n.or([
     n.ne(n.kind, lookupKindHandle),
     n.ne(n.attribute, "identifier"),
     n.ne(n.resolution, "builtIn"),
-  );
+  ]);
 
 /**
  * State that a reference by `identifier` from a map response or a map response point names no
@@ -687,18 +678,18 @@ const looksUpNoBuiltIn = (n: ReferenceNodeRow) =>
  * @returns The predicate.
  */
 const mapsNoBuiltIn = (n: ReferenceNodeRow) =>
-  n.or(
+  n.or([
     n.ne(n.attribute, "identifier"),
     n.not(n.in(n.kind, mappedKinds)),
     n.ne(n.resolution, "builtIn"),
     n.not(
       n.or(
-        ...builtInResponses.map(({ root, variable }) =>
-          n.and(n.eq(n.rootKind, root), n.eq(n.identifier, variable)),
+        builtInResponses.map(({ root, variable }) =>
+          n.and([n.eq(n.rootKind, root), n.eq(n.identifier, variable)]),
         ),
       ),
     ),
-  );
+  ]);
 
 /**
  * State that an item's reference resolves, or is braced: a braced reference is a string
@@ -712,11 +703,11 @@ const mapsNoBuiltIn = (n: ReferenceNodeRow) =>
  * @returns The predicate.
  */
 const resolvedUnlessBraced = (n: ReferenceNodeRow) =>
-  n.or(
+  n.or([
     n.ne(n.rootKind, itemKind),
     n.ne(n.resolution, "unresolved"),
     n.eq(VariableReference.at("spelling", n.kind, n.attribute), "braced"),
-  );
+  ]);
 
 /**
  * State that a reference by `identifier` to a built-in variable names one its element may: a kind
@@ -727,13 +718,13 @@ const resolvedUnlessBraced = (n: ReferenceNodeRow) =>
  * @returns The predicate.
  */
 const namesAllowedBuiltIn = (n: ReferenceNodeRow) =>
-  n.or(
+  n.or([
     n.ne(n.attribute, "identifier"),
     n.ne(n.resolution, "builtIn"),
     ...builtInReferrers.map(({ kinds, root, variable }) =>
-      n.and(n.eq(n.rootKind, root), n.eq(n.identifier, variable), n.in(n.kind, kinds)),
+      n.and([n.eq(n.rootKind, root), n.eq(n.identifier, variable), n.in(n.kind, kinds)]),
     ),
-  );
+  ]);
 
 /**
  * State a content reference's resolution: an own reference that names no built-in variable of its
@@ -745,13 +736,20 @@ const namesAllowedBuiltIn = (n: ReferenceNodeRow) =>
  * @returns The law's statements.
  */
 const referableLaws = ({ own, placed }: ContentReferenceOf) => [
-  contained(
-    on(select(own, namesNoBuiltIn), "package", "path", "identifier", "kind", "attribute"),
-    on(ReferableName, "package", "path", "identifier", "kind", "attribute"),
+  g.contained(
+    g.on(g.select(own, namesNoBuiltIn), "package", "path", "identifier", "kind", "attribute"),
+    g.on(ReferableName, "package", "path", "identifier", "kind", "attribute"),
   ),
-  contained(
-    on(select(placed, namesNoBuiltIn), "package", "assembly", "identifier", "kind", "attribute"),
-    on(ReferableName, "package", "path", "identifier", "kind", "attribute"),
+  g.contained(
+    g.on(
+      g.select(placed, namesNoBuiltIn),
+      "package",
+      "assembly",
+      "identifier",
+      "kind",
+      "attribute",
+    ),
+    g.on(ReferableName, "package", "path", "identifier", "kind", "attribute"),
   ),
 ];
 
@@ -797,64 +795,64 @@ export const referenceOverlayLawsByName = {
     Rec.map((reference, name) => declared(name, referableLaws(reference))),
   ),
   "Binding declared": declared("Binding declared", [
-    contained(
-      on(BoundVariable, "package", "path", "identifier"),
-      on(responseNames, "package", "path", "identifier"),
+    g.contained(
+      g.on(BoundVariable, "package", "path", "identifier"),
+      g.on(responseNames, "package", "path", "identifier"),
     ),
-    contained(
-      on(PlacedBinding, "package", "assembly", "identifier"),
-      on(responseNames, "package", "path", "identifier"),
+    g.contained(
+      g.on(PlacedBinding, "package", "assembly", "identifier"),
+      g.on(responseNames, "package", "path", "identifier"),
     ),
   ]),
   "E1 derived": declared("E1 derived", [
     // A reference's form is its split put back together, braced exactly where its element's kind
     // spells its attribute's references braced (`VariableReference`), the split a name between
     // whitespace or braces (`#pantry/qti/expressions.ts`).
-    check("E1_derived", VariableRefNode, (n) =>
-      n.and(
+    g.check("E1_derived", VariableRefNode, (n) =>
+      n.and([
         n.eq(
           n.lexical,
-          Text.concat(
-            Text.concat(Type.base(n.before), Type.base(n.identifier)),
-            Type.base(n.after),
+          g.Text.concat(
+            g.Text.concat(g.Type.base(n.before), g.Type.base(n.identifier)),
+            g.Type.base(n.after),
           ),
         ),
-        n.or(
-          n.and(
+        n.or([
+          n.and([
             n.eq(VariableReference.at("spelling", n.kind, n.attribute), "bare"),
             n.ne(n.before, "{"),
-          ),
-          n.and(
+          ]),
+          n.and([
             n.eq(VariableReference.at("spelling", n.kind, n.attribute), "braced"),
             n.eq(n.before, "{"),
-          ),
-        ),
-      ),
+          ]),
+        ]),
+      ]),
     ),
     // Its element's language is its expression's, or its rule's.
-    contained(
-      on(
-        select(VariableRefNode, (n) => n.in(n.kind, expressionKinds)),
+    g.contained(
+      g.on(
+        g.select(VariableRefNode, (n) => n.in(n.kind, expressionKinds)),
         "package",
         "path",
         "start",
         "language",
       ),
-      on(Expression, "package", "path", "start", "language"),
+      g.on(Expression, "package", "path", "start", "language"),
     ),
-    contained(
-      on(
-        select(VariableRefNode, (n) => n.in(n.kind, ruleKindHandles)),
+    g.contained(
+      g.on(
+        g.select(VariableRefNode, (n) => n.in(n.kind, ruleKindHandles)),
         "package",
         "path",
         "start",
         "language",
       ),
-      on(Processing, "package", "path", "start", "language"),
+      g.on(Processing, "package", "path", "start", "language"),
     ),
     // Each placement resolves its documents' references, each once (spec reading 117).
-    mirrors(
-      on(
+    g.mirrors(
+      g.on(
         PlacedVariableRef,
         "package",
         "assembly",
@@ -864,7 +862,7 @@ export const referenceOverlayLawsByName = {
         "attribute",
         "identifier",
       ),
-      on(
+      g.on(
         PlacedReferenceSite,
         "package",
         "assembly",
@@ -876,131 +874,134 @@ export const referenceOverlayLawsByName = {
       ),
     ),
     // A placed reference that stands for a declaration is typed as it.
-    contained(
-      on(
-        select(PlacedVariableDeclaration, (d) => d.ne(d.baseType, "unknown")),
+    g.contained(
+      g.on(
+        g.select(PlacedVariableDeclaration, (d) => d.ne(d.baseType, "unknown")),
         "package",
         "declPath",
         "declStart",
       ),
-      on(TypedDeclarationName, "package", "path", "start"),
+      g.on(TypedDeclarationName, "package", "path", "start"),
     ),
-    check("E1_derived", PlacedVariableBase, (b) => b.eq(b.baseType, b.valueBase)),
-    check("E1_derived", PlacedVariableCardinality, (c) =>
+    g.check("E1_derived", PlacedVariableBase, (b) => b.eq(b.baseType, b.valueBase)),
+    g.check("E1_derived", PlacedVariableCardinality, (c) =>
       c.eq(c.cardinality, ValueCardinalityOf.at("value", c.declCardinality)),
     ),
     // An element that reads a variable as its own value is typed as it, a weighted one promoted.
-    check("E1_derived", UnweightedRead, (n) =>
-      n.and(n.eq(n.elementBase, n.baseType), n.eq(n.elementCardinality, n.cardinality)),
+    g.check("E1_derived", UnweightedRead, (n) =>
+      n.and([n.eq(n.elementBase, n.baseType), n.eq(n.elementCardinality, n.cardinality)]),
     ),
-    check("E1_derived", WeightedRead, (n) =>
-      n.and(
-        n.or(
-          n.and(n.eq(n.baseType, "integer"), n.eq(n.elementBase, "float")),
-          n.and(n.ne(n.baseType, "integer"), n.eq(n.elementBase, n.baseType)),
-        ),
+    g.check("E1_derived", WeightedRead, (n) =>
+      n.and([
+        n.or([
+          n.and([n.eq(n.baseType, "integer"), n.eq(n.elementBase, "float")]),
+          n.and([n.ne(n.baseType, "integer"), n.eq(n.elementBase, n.baseType)]),
+        ]),
         n.eq(n.elementCardinality, n.cardinality),
-      ),
+      ]),
     ),
   ]),
   "Feedback outcome type": declared("Feedback outcome type", [
-    check("Feedback_outcome_type", FeedbackRefCardinality, (f) =>
+    g.check("Feedback_outcome_type", FeedbackRefCardinality, (f) =>
       f.in(f.cardinality, feedbackCardinalities),
     ),
-    check("Feedback_outcome_type", FeedbackRefBaseType, (f) => f.eq(f.baseType, "identifier")),
+    g.check("Feedback_outcome_type", FeedbackRefBaseType, (f) => f.eq(f.baseType, "identifier")),
   ]),
   "Lookup type": declared("Lookup type", [
     // A lookup names no built-in outcome, which has no declaration and no table (spec reading
     // 197).
-    check("Lookup_type", PlacedVariableRefNode, looksUpNoBuiltIn),
+    g.check("Lookup_type", PlacedVariableRefNode, looksUpNoBuiltIn),
   ]),
   "Mapped response": declared("Mapped response", [
     // A reference never names a built-in response, which declares no table (reading 166).
-    check("Mapped_response", PlacedVariableRefNode, mapsNoBuiltIn),
+    g.check("Mapped_response", PlacedVariableRefNode, mapsNoBuiltIn),
     // A declared map response maps a response, and a map response point a response of points
     // (§2.11.3.29, §2.11.3.30).
-    check("Mapped_response", PlacedVariableRefDeclaration, (d) =>
-      d.or(
+    g.check("Mapped_response", PlacedVariableRefDeclaration, (d) =>
+      d.or([
         d.ne(d.attribute, "identifier"),
         d.not(d.in(d.kind, mappedKinds)),
-        d.and(
+        d.and([
           d.eq(d.declarationKind, "qti-response-declaration"),
-          d.or(d.ne(d.kind, "qti-map-response-point"), d.in(d.baseType, ["point", ...silentBases])),
-        ),
-      ),
+          d.or([
+            d.ne(d.kind, "qti-map-response-point"),
+            d.in(d.baseType, ["point", ...silentBases]),
+          ]),
+        ]),
+      ]),
     ),
   ]),
   "Reference type": declared("Reference type", [
-    check("Reference_type", PlacedVariableRefDeclaration, (d) =>
-      d.or(
+    g.check("Reference_type", PlacedVariableRefDeclaration, (d) =>
+      d.or([
         d.eq(d.attribute, "identifier"),
-        d.and(
-          d.or(
+        d.and([
+          d.or([
             d.in(d.declarationKind, ["qti-outcome-declaration", "qti-template-declaration"]),
             ...anyKindStandIns.map(({ attribute, kind }) =>
-              d.and(d.eq(d.kind, kind), d.eq(d.attribute, attribute)),
+              d.and([d.eq(d.kind, kind), d.eq(d.attribute, attribute)]),
             ),
-          ),
-          d.or(
+          ]),
+          d.or([
             d.eq(d.baseType, ReferenceBase.at("base", d.kind, d.attribute)),
             d.in(d.baseType, silentBases),
-          ),
+          ]),
           d.in(d.cardinality, ["single", "unknown"]),
-        ),
-      ),
+        ]),
+      ]),
     ),
   ]),
   "Template reads": declared("Template reads", [
     // A template expression reads no built-in variable but the context.
-    check("Template_reads", PlacedVariableRefNode, (n) =>
-      n.or(
+    g.check("Template_reads", PlacedVariableRefNode, (n) =>
+      n.or([
         n.ne(n.language, "template"),
         n.not(n.in(n.kind, expressionKinds)),
         n.ne(n.resolution, "builtIn"),
         n.eq(n.identifier, "QTI_CONTEXT"),
-      ),
+      ]),
     ),
-    check("Template_reads", PlacedVariableRefDeclaration, (d) =>
-      d.or(
+    g.check("Template_reads", PlacedVariableRefDeclaration, (d) =>
+      d.or([
         d.ne(d.language, "template"),
         d.not(d.in(d.kind, expressionKinds)),
         d.not(d.in(d.declarationKind, ["qti-outcome-declaration", "qti-response-declaration"])),
-      ),
+      ]),
     ),
   ]),
   "Template variable type": declared("Template variable type", [
-    check("Template_variable_type", TemplateRefCardinality, (t) =>
-      t.or(t.eq(t.kind, templateVariableKind), t.in(t.cardinality, feedbackCardinalities)),
+    g.check("Template_variable_type", TemplateRefCardinality, (t) =>
+      t.or([t.eq(t.kind, templateVariableKind), t.in(t.cardinality, feedbackCardinalities)]),
     ),
-    check("Template_variable_type", TemplateRefBaseType, (t) =>
-      t.or(t.eq(t.kind, templateVariableKind), t.eq(t.baseType, "identifier")),
+    g.check("Template_variable_type", TemplateRefBaseType, (t) =>
+      t.or([t.eq(t.kind, templateVariableKind), t.eq(t.baseType, "identifier")]),
     ),
   ]),
   "Variable declared": declared("Variable declared", [
-    contained(
-      on(
-        select(PlacedVariableRef, (ref) => ref.eq(ref.resolution, "declared")),
+    g.contained(
+      g.on(
+        g.select(PlacedVariableRef, (ref) => ref.eq(ref.resolution, "declared")),
         "package",
         "assembly",
         "identifier",
       ),
-      on(NamedDeclaration, "package", "path", "identifier"),
+      g.on(NamedDeclaration, "package", "path", "identifier"),
     ),
     // An item's unresolved reference is braced, a string value (reading R15-k), its own and a
     // fragment's and a located template's alike (§4.6.1, §6.9.40).
-    check("Variable_declared", PlacedVariableRefNode, resolvedUnlessBraced),
+    g.check("Variable_declared", PlacedVariableRefNode, resolvedUnlessBraced),
   ]),
   "Variable kind": declared("Variable kind", [
     // A reference by `identifier` to a built-in names one its element may.
-    check("Variable_kind", PlacedVariableRefNode, namesAllowedBuiltIn),
-    contained(
-      on(
-        select(PlacedVariableRefDeclaration, (d) => d.eq(d.attribute, "identifier")),
+    g.check("Variable_kind", PlacedVariableRefNode, namesAllowedBuiltIn),
+    g.contained(
+      g.on(
+        g.select(PlacedVariableRefDeclaration, (d) => d.eq(d.attribute, "identifier")),
         "kind",
         "attribute",
         "declarationKind",
       ),
-      on(ReferenceDeclaration, "kind", "attribute", "declaration"),
+      g.on(ReferenceDeclaration, "kind", "attribute", "declaration"),
     ),
   ]),
 } as const;

@@ -37,21 +37,7 @@
  *
  * @module
  */
-import {
-  ChangeSet,
-  clocked,
-  Fn,
-  login,
-  pg,
-  query,
-  Range,
-  role,
-  Type,
-  v,
-  wholeEntriesOf,
-  workload,
-} from "@bjornpagen/grizzle";
-import type { Login } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { EntryPath, PackageName } from "@qti-pie/pantry/qti/limits.ts";
 import { authorWrites, insertWrite } from "@qti-pie/pantry/qti/logins.ts";
 import { QtiLom } from "@qti-pie/pantry/qti/lom.ts";
@@ -168,7 +154,7 @@ const {
  * each is written by its own program below. An item session is no fact of it: a session begins by
  * {@link begin} or a sitting's take, so the machine writes its start ("Start of every session").
  */
-const facts = ChangeSet.empty(ResultLevel).insertAll({
+const facts = g.ChangeSet.empty(ResultLevel).insertAll({
   ProcessedAttempt: [],
   ResponseSnapshot: [],
   SnapshotMultiple: [],
@@ -182,7 +168,7 @@ const facts = ChangeSet.empty(ResultLevel).insertAll({
  * a sitting writes, and what the test runtime's programs write of a sitting. The presence window is
  * {@link PresenceRunner}'s.
  */
-const Suite = role(ResultLevel, "result_runner", wholeEntriesOf(ResultLevel), {
+const Suite = g.role(ResultLevel, "result_runner", g.wholeEntriesOf(ResultLevel), {
   insert: [
     ...authorWrites.insert,
     ...sessionWrites.insert,
@@ -211,10 +197,10 @@ const Suite = role(ResultLevel, "result_runner", wholeEntriesOf(ResultLevel), {
  * Presence, whose key holds a span, has no READ COMMITTED form, so this role runs SERIALIZABLE;
  * {@link Suite} holds every other write.
  */
-const PresenceRunner = role(
+const PresenceRunner = g.role(
   ResultLevel,
   "presence_runner",
-  wholeEntriesOf(ResultLevel),
+  g.wholeEntriesOf(ResultLevel),
   presenceWrites,
 );
 
@@ -227,15 +213,15 @@ const sittingPrograms = sittingProgramsOf(ResultLevel);
  * The sitting a call names by its key, `child` and `stage`: what every sitting program's
  * `sittings` is bound to.
  */
-const namedSitting = query(ResultLevel).rule((r) =>
-  r.find({ child: r.param("child", LearnerId), stage: r.param("stage", SittingKey) }),
-);
+const namedSitting = g
+  .query(ResultLevel)
+  .rule((r) => r.find({ child: r.param("child", LearnerId), stage: r.param("stage", SittingKey) }));
 
 /**
  * An attempt of a sitting's member as host rows: its snapshot, of kind `attempt`, every instant the
  * insert's own.
  */
-const sittingFacts = ChangeSet.empty(ResultLevel).insertAll({
+const sittingFacts = g.ChangeSet.empty(ResultLevel).insertAll({
   ResponseSnapshot: [],
 });
 
@@ -243,11 +229,11 @@ const sittingFacts = ChangeSet.empty(ResultLevel).insertAll({
  * A timed sitting's first budget, `remaining`, beside its start: what an application's level
  * writes from its applied limit (edullm's `firstBudget`), here the call's.
  */
-const firstBudget = ChangeSet.empty(ResultLevel).insert(
+const firstBudget = g.ChangeSet.empty(ResultLevel).insert(
   TestBudget,
-  query(ResultLevel).rule((r) => {
+  g.query(ResultLevel).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
-    const { child, stage } = v(sittings, "budgetedSitting");
+    const { child, stage } = g.v(sittings, "budgetedSitting");
 
     return r
       .match(sittings, { child, stage })
@@ -256,7 +242,7 @@ const firstBudget = ChangeSet.empty(ResultLevel).insert(
       .find({
         child,
         k: 0n,
-        remaining: Type.cast(r.param("remaining", pg.numeric(20, 0)), TestBudget.fields.remaining),
+        remaining: g.Type.cast(r.param("remaining", g.numeric(20, 0)), TestBudget.fields.remaining),
         stage,
       });
   }),
@@ -272,7 +258,7 @@ const sessionSitting = sittingOfSessionOf(ResultLevel);
  * The item stage's session a call names, by its key, its stage and the seed its processing draws
  * under, as an application's decision makes one: what {@link begin} writes and takes.
  */
-const namedSession = query(ResultLevel).rule((r) =>
+const namedSession = g.query(ResultLevel).rule((r) =>
   r.find({
     child: r.param("child", LearnerId),
     package: r.param("package", ItemSession.fields.package),
@@ -289,11 +275,11 @@ const namedSession = query(ResultLevel).rule((r) =>
  * so what its template processing set and the record it begins with are the machine's, as "Start
  * of every session" and "Item stage control" hold.
  */
-const begin = ChangeSet.union(
-  ChangeSet.empty(ResultLevel)
+const begin = g.ChangeSet.union(
+  g.ChangeSet.empty(ResultLevel)
     .insert(
       ItemSession,
-      query(ResultLevel).rule((r) =>
+      g.query(ResultLevel).rule((r) =>
         r.find({
           child: r.param("child", LearnerId),
           package: r.param("package", ItemSession.fields.package),
@@ -311,7 +297,7 @@ const begin = ChangeSet.union(
  * The sitting a call names as an application's decision makes one, by its key, its test and its
  * decision's seed (`takenHeading`): what the test runtime's take reads.
  */
-const namedTaken = query(ResultLevel).rule((r) =>
+const namedTaken = g.query(ResultLevel).rule((r) =>
   r.find({
     child: r.param("child", takenHeading.child),
     package: r.param("package", takenHeading.package),
@@ -327,7 +313,7 @@ const namedTaken = query(ResultLevel).rule((r) =>
  * as edullm's QTI app (`appTaken`) and metis (`ownTaken`) do, which the sitting the take writes
  * makes false.
  */
-const guardedTaken = query(ResultLevel).rule((r) => {
+const guardedTaken = g.query(ResultLevel).rule((r) => {
   const child = r.param("child", takenHeading.child);
   const pkg = r.param("package", takenHeading.package);
   const path = r.param("path", takenHeading.path);
@@ -358,10 +344,10 @@ const takeArguments = takeArgumentsOf(ResultLevel);
  * take stored them: what the machine's own run of their template processing is given, as the take
  * gave its run the sessions it wrote.
  */
-const storedSessions = query(ResultLevel).rule((r) => {
+const storedSessions = g.query(ResultLevel).rule((r) => {
   const sittings = r.relation("sittings", sittingHeading);
-  const { child, stage } = v(sittings, "storedSitting");
-  const { package: pkg, path, seed } = v(SessionSeed, "storedSeed");
+  const { child, stage } = g.v(sittings, "storedSitting");
+  const { package: pkg, path, seed } = g.v(SessionSeed, "storedSeed");
 
   return r
     .match(sittings, { child, stage })
@@ -374,10 +360,10 @@ const storedSessions = query(ResultLevel).rule((r) => {
  * sitting by its run key (child and stage, with package and path): the template variable's drawn
  * value among them.
  */
-const takeRunValuesOf = query(ResultLevel).rule((r) => {
+const takeRunValuesOf = g.query(ResultLevel).rule((r) => {
   const sittings = r.relation("sittings", sittingHeading);
   const sitting = { takenSessions: storedSessions.bind({ sittings }) };
-  const run = Fn.row(templateProcessingOf, {
+  const run = g.Fn.row(templateProcessingOf, {
     area_coords: takeArguments.area_coords.bind(sitting),
     area_entries: takeArguments.area_entries.bind(sitting),
     area_mappings: takeArguments.area_mappings.bind(sitting),
@@ -418,8 +404,8 @@ const takeRunValuesOf = query(ResultLevel).rule((r) => {
     walk_rounds: takeArguments.walk_rounds.bind(sitting),
     walk_texts: takeArguments.walk_texts.bind(sitting),
   });
-  const { child, stage } = v(sittings, "runSitting");
-  const { holds, identifier, package: pkg, path, place, value } = v(run.values, "runValue");
+  const { child, stage } = g.v(sittings, "runSitting");
+  const { holds, identifier, package: pkg, path, place, value } = g.v(run.values, "runValue");
 
   return r
     .match(sittings, { child, stage })
@@ -430,8 +416,8 @@ const takeRunValuesOf = query(ResultLevel).rule((r) => {
 /**
  * What the take stored of the child's sessions: each value's header, by the rule that set it.
  */
-const takenHeadersOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, stage, kind, variable } = v(ItemSessionValue, "takenHeader");
+const takenHeadersOf = g.query(ResultLevel).rule((r) => {
+  const { package: pkg, path, stage, kind, variable } = g.v(ItemSessionValue, "takenHeader");
 
   return r
     .match(ItemSessionValue, {
@@ -448,7 +434,7 @@ const takenHeadersOf = query(ResultLevel).rule((r) => {
 /**
  * Its singles, each a cell.
  */
-const takenSinglesOf = query(ResultLevel).rule((r) => {
+const takenSinglesOf = g.query(ResultLevel).rule((r) => {
   const {
     package: pkg,
     path,
@@ -456,7 +442,7 @@ const takenSinglesOf = query(ResultLevel).rule((r) => {
     kind,
     variable,
     value,
-  } = v(ItemSessionValueSingle, "takenSingle");
+  } = g.v(ItemSessionValueSingle, "takenSingle");
 
   return r
     .match(ItemSessionValueSingle, {
@@ -482,9 +468,9 @@ const evaluations = evaluationProgramsOf(ResultLevel);
  * The suite's scorer: the call's `scorer`, whom the suite's role admits, as an application binds
  * the scorers it admits.
  */
-const suiteScorer = query(ResultLevel).rule((r) =>
-  r.find({ scorer: r.param("scorer", HumanOperatorValue.fields.scorer) }),
-);
+const suiteScorer = g
+  .query(ResultLevel)
+  .rule((r) => r.find({ scorer: r.param("scorer", HumanOperatorValue.fields.scorer) }));
 
 /**
  * A person's value of a rubric group while it waits for one (`AwaitingHumanEvaluation`), through
@@ -498,8 +484,8 @@ const evaluate = personValueOf(ResultLevel).recordValue.bind({ scorers: suiteSco
 /**
  * The child's attempts, each with its status and its item session's stage.
  */
-const statusesOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, stage, status } = v(ItemSessionStatus, "status");
+const statusesOf = g.query(ResultLevel).rule((r) => {
+  const { package: pkg, path, n, at, stage, status } = g.v(ItemSessionStatus, "status");
 
   return r
     .match(ItemSessionStatus, {
@@ -517,8 +503,8 @@ const statusesOf = query(ResultLevel).rule((r) => {
 /**
  * The child's recorded applications that wait for their evaluation.
  */
-const applicationsOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, operator, stage } = v(PendingApplication, "application");
+const applicationsOf = g.query(ResultLevel).rule((r) => {
+  const { package: pkg, path, n, at, operator, stage } = g.v(PendingApplication, "application");
 
   return r
     .match(PendingApplication, {
@@ -536,8 +522,8 @@ const applicationsOf = query(ResultLevel).rule((r) => {
 /**
  * The child's rubric groups that wait for a person's value.
  */
-const awaitingOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, rubric, stage } = v(AwaitingHumanEvaluation, "group");
+const awaitingOf = g.query(ResultLevel).rule((r) => {
+  const { package: pkg, path, n, at, rubric, stage } = g.v(AwaitingHumanEvaluation, "group");
 
   return r
     .match(AwaitingHumanEvaluation, {
@@ -556,7 +542,7 @@ const awaitingOf = query(ResultLevel).rule((r) => {
  * The child's recorded applications' request operands, each by the response its essay operand
  * names.
  */
-const operandsOf = query(ResultLevel).rule((r) => {
+const operandsOf = g.query(ResultLevel).rule((r) => {
   const {
     package: pkg,
     path,
@@ -568,7 +554,7 @@ const operandsOf = query(ResultLevel).rule((r) => {
     response,
     rubric,
     grader: version,
-  } = v(ApplicationOperands, "operands");
+  } = g.v(ApplicationOperands, "operands");
 
   return r
     .match(ApplicationOperands, {
@@ -603,8 +589,8 @@ const operandsOf = query(ResultLevel).rule((r) => {
  * `RubricGrader`): one a group, however many applications name it and however many assemblies
  * place its document.
  */
-const gradersOf = query(ResultLevel).rule((r) => {
-  const { path, rubric, block, use, grader: version } = v(RubricGrader, "grader");
+const gradersOf = g.query(ResultLevel).rule((r) => {
+  const { path, rubric, block, use, grader: version } = g.v(RubricGrader, "grader");
 
   return r
     .match(RubricGrader, {
@@ -621,8 +607,8 @@ const gradersOf = query(ResultLevel).rule((r) => {
 /**
  * The child's recorded applications' maxima.
  */
-const maximaOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, operator, maximum } = v(ApplicationMaximum, "maximum");
+const maximaOf = g.query(ResultLevel).rule((r) => {
+  const { package: pkg, path, n, at, operator, maximum } = g.v(ApplicationMaximum, "maximum");
 
   return r
     .match(ApplicationMaximum, {
@@ -640,8 +626,8 @@ const maximaOf = query(ResultLevel).rule((r) => {
 /**
  * A package's recorded applications' draws.
  */
-const drawsOf = query(ResultLevel).rule((r) => {
-  const { path, operator, draw } = v(ApplicationDraw, "draw");
+const drawsOf = g.query(ResultLevel).rule((r) => {
+  const { path, operator, draw } = g.v(ApplicationDraw, "draw");
 
   return r
     .match(ApplicationDraw, {
@@ -656,8 +642,8 @@ const drawsOf = query(ResultLevel).rule((r) => {
 /**
  * The child's single outcomes in force, each a cell.
  */
-const inForceSinglesOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, variable, value } = v(OutcomeInForceSingle, "inForce");
+const inForceSinglesOf = g.query(ResultLevel).rule((r) => {
+  const { package: pkg, path, n, at, variable, value } = g.v(OutcomeInForceSingle, "inForce");
 
   return r
     .match(OutcomeInForceSingle, {
@@ -676,8 +662,8 @@ const inForceSinglesOf = query(ResultLevel).rule((r) => {
  * The credit of the attempts of the item session a call names (`child`, `package`, `path`, `n`),
  * the session it graded.
  */
-const creditsOf = query(ResultLevel).rule((r) => {
-  const { at, earned, maximum, kind } = v(AttemptCredit, "credit");
+const creditsOf = g.query(ResultLevel).rule((r) => {
+  const { at, earned, maximum, kind } = g.v(AttemptCredit, "credit");
 
   return r
     .match(AttemptCredit, {
@@ -696,8 +682,8 @@ const creditsOf = query(ResultLevel).rule((r) => {
 /**
  * The child's processed attempts, each with the completion status its response processing left.
  */
-const completionsOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, completionStatus } = v(ProcessedAttempt, "processed");
+const completionsOf = g.query(ResultLevel).rule((r) => {
+  const { package: pkg, path, n, at, completionStatus } = g.v(ProcessedAttempt, "processed");
 
   return r
     .match(ProcessedAttempt, {
@@ -714,8 +700,8 @@ const completionsOf = query(ResultLevel).rule((r) => {
 /**
  * The child's snapshots' single values, each a cell, as they hold them.
  */
-const snapshotSinglesOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, variable, value } = v(SnapshotSingle, "single");
+const snapshotSinglesOf = g.query(ResultLevel).rule((r) => {
+  const { package: pkg, path, n, at, variable, value } = g.v(SnapshotSingle, "single");
 
   return r
     .match(SnapshotSingle, {
@@ -734,8 +720,8 @@ const snapshotSinglesOf = query(ResultLevel).rule((r) => {
  * The child's attempts' multiple values, each distinct value a cell with its count, as their
  * snapshots hold them.
  */
-const snapshotMultiplesOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at, variable, value, count } = v(SnapshotMultiple, "bag");
+const snapshotMultiplesOf = g.query(ResultLevel).rule((r) => {
+  const { package: pkg, path, n, at, variable, value, count } = g.v(SnapshotMultiple, "bag");
 
   return r
     .match(SnapshotMultiple, {
@@ -755,8 +741,8 @@ const snapshotMultiplesOf = query(ResultLevel).rule((r) => {
  * The child's test outcome runs' single values (`TestOutcomeSingle`), each a cell, by its
  * sitting's stage, its run's instant and its variable.
  */
-const testOutcomeSinglesOf = query(ResultLevel).rule((r) => {
-  const { stage, at, variable, value } = v(TestOutcomeSingle, "single");
+const testOutcomeSinglesOf = g.query(ResultLevel).rule((r) => {
+  const { stage, at, variable, value } = g.v(TestOutcomeSingle, "single");
 
   return r
     .match(TestOutcomeSingle, {
@@ -772,8 +758,8 @@ const testOutcomeSinglesOf = query(ResultLevel).rule((r) => {
 /**
  * The child's attempts, each by its item session and its instant.
  */
-const attemptsOf = query(ResultLevel).rule((r) => {
-  const { package: pkg, path, n, at } = v(ResponseSnapshot, "attempt");
+const attemptsOf = g.query(ResultLevel).rule((r) => {
+  const { package: pkg, path, n, at } = g.v(ResponseSnapshot, "attempt");
 
   return r
     .match(ResponseSnapshot, {
@@ -791,8 +777,8 @@ const attemptsOf = query(ResultLevel).rule((r) => {
  * The child's members' built-in `duration` (`ItemDuration`), in microseconds, each by its sitting
  * and its item.
  */
-const durationsOf = query(ResultLevel).rule((r) => {
-  const { stage, package: pkg, path, micros } = v(ItemDuration, "duration");
+const durationsOf = g.query(ResultLevel).rule((r) => {
+  const { stage, package: pkg, path, micros } = g.v(ItemDuration, "duration");
 
   return r
     .match(ItemDuration, { child: r.param("child", LearnerId), micros, package: pkg, path, stage })
@@ -803,13 +789,13 @@ const durationsOf = query(ResultLevel).rule((r) => {
  * The child's sittings' presence windows (`Presence`), each by its sitting and its ends, half-open
  * in microseconds on the database's clock.
  */
-const windowsOf = query(ResultLevel).rule((r) => {
-  const { stage, during } = v(Presence, "window");
+const windowsOf = g.query(ResultLevel).rule((r) => {
+  const { stage, during } = g.v(Presence, "window");
 
   return r.match(Presence, { child: r.param("child", LearnerId), during, stage }).find({
-    from: Range.lower(during, Moment),
+    from: g.Range.lower(during, Moment),
     stage,
-    to: Range.upper(during, Moment),
+    to: g.Range.upper(during, Moment),
   });
 });
 
@@ -817,19 +803,19 @@ const windowsOf = query(ResultLevel).rule((r) => {
  * The child's present time (`PresentTime`), each by its sitting, its question visit's instant
  * read as microseconds, and its UTC day.
  */
-const presentTimesOf = query(ResultLevel).rule((r) => {
-  const { stage, at, day, micros, path } = v(PresentTime, "presentTime");
+const presentTimesOf = g.query(ResultLevel).rule((r) => {
+  const { stage, at, day, micros, path } = g.v(PresentTime, "presentTime");
 
   return r
     .match(PresentTime, { at, child: r.param("child", LearnerId), day, micros, path, stage })
-    .find({ at: Type.base(at), day, micros, path, stage });
+    .find({ at: g.Type.base(at), day, micros, path, stage });
 });
 
 /**
  * The child's sittings' last beacons (`LastPresence`).
  */
-const lastPresencesOf = query(ResultLevel).rule((r) => {
-  const { stage, at } = v(LastPresence, "lastPresence");
+const lastPresencesOf = g.query(ResultLevel).rule((r) => {
+  const { stage, at } = g.v(LastPresence, "lastPresence");
 
   return r
     .match(LastPresence, { at, child: r.param("child", LearnerId), stage })
@@ -839,13 +825,13 @@ const lastPresencesOf = query(ResultLevel).rule((r) => {
 /**
  * A presence window as host rows, written as no beacon writes one: the overlap its key refuses.
  */
-const windowFacts = ChangeSet.empty(ResultLevel).insert(Presence, []);
+const windowFacts = g.ChangeSet.empty(ResultLevel).insert(Presence, []);
 
 /**
  * The child's sittings' candidate session budgets (`TestBudget`), each by its sitting and place.
  */
-const budgetsOf = query(ResultLevel).rule((r) => {
-  const { stage, k, remaining } = v(TestBudget, "budgetRow");
+const budgetsOf = g.query(ResultLevel).rule((r) => {
+  const { stage, k, remaining } = g.v(TestBudget, "budgetRow");
 
   return r
     .match(TestBudget, { child: r.param("child", LearnerId), k, remaining, stage })
@@ -856,9 +842,10 @@ const budgetsOf = query(ResultLevel).rule((r) => {
  * The child's item sessions, each with its control and its state as every application reads them
  * (`sessionControlOf`, the read an application attaches under its own read of a session).
  */
-const sessionsOf = query(ResultLevel)
+const sessionsOf = g
+  .query(ResultLevel)
   .rule((r) => {
-    const { package: pkg, path, n, stage } = v(ItemSession, "served");
+    const { package: pkg, path, n, stage } = g.v(ItemSession, "served");
 
     return r
       .match(ItemSession, { child: r.param("child", LearnerId), n, package: pkg, path, stage })
@@ -870,9 +857,10 @@ const sessionsOf = query(ResultLevel)
  * The child's sittings, each with the latest save of each of its item sessions and every value it
  * holds (`savedRowsOf`, the read an application attaches under its own read of a sitting).
  */
-const savesOf = query(ResultLevel)
+const savesOf = g
+  .query(ResultLevel)
   .rule((r) => {
-    const { stage } = v(TestSession, "savedSitting");
+    const { stage } = g.v(TestSession, "savedSitting");
 
     return r
       .match(TestSession, { child: r.param("child", LearnerId), stage })
@@ -885,7 +873,8 @@ const savesOf = query(ResultLevel)
  * latest attempt, its values as they stand, its credit and its marks (`attemptRowsOf`, the read an
  * application attaches under its own read of a sitting, as a review of it reads it).
  */
-const reviewOf = query(ResultLevel)
+const reviewOf = g
+  .query(ResultLevel)
   .rule((r) => r.find({ child: r.param("child", LearnerId), stage: r.param("stage", SittingKey) }))
   .attach("attempts", attemptRowsOf(ResultLevel).sitting, "array");
 
@@ -893,8 +882,8 @@ const reviewOf = query(ResultLevel)
  * The child's item sessions' start records (`StartVariable`), each variable by its session's
  * sitting and item.
  */
-const startsOf = query(ResultLevel).rule((r) => {
-  const { stage, path, variable } = v(StartVariable, "start");
+const startsOf = g.query(ResultLevel).rule((r) => {
+  const { stage, path, variable } = g.v(StartVariable, "start");
 
   return r
     .match(StartVariable, {
@@ -920,8 +909,8 @@ const resumedEntry = sittingPrograms.enterTest.bind({ entries: sittingPrograms.r
  * The child's presentations (`TestPresented`), each by its sitting, its candidate session and its
  * item document.
  */
-const presentationsOf = query(ResultLevel).rule((r) => {
-  const { stage, at, k, path } = v(TestPresented, "presentation");
+const presentationsOf = g.query(ResultLevel).rule((r) => {
+  const { stage, at, k, path } = g.v(TestPresented, "presentation");
 
   return r
     .match(TestPresented, { at, child: r.param("child", LearnerId), k, path, stage })
@@ -932,9 +921,10 @@ const presentationsOf = query(ResultLevel).rule((r) => {
  * The members of the child's sittings in the order each presents them (`MemberPlace`): by stage,
  * then place, each with its item's document.
  */
-const placesOf = query(ResultLevel)
+const placesOf = g
+  .query(ResultLevel)
   .rule((r) => {
-    const { stage, place, path } = v(MemberPlace, "placed");
+    const { stage, place, path } = g.v(MemberPlace, "placed");
 
     return r
       .match(MemberPlace, { child: r.param("child", LearnerId), path, place, stage })
@@ -946,8 +936,8 @@ const placesOf = query(ResultLevel)
  * The child's final sittings (`SittingFinal`), each by its stage: an ended sitting none of whose
  * attempts waits for its response processing or an external score.
  */
-const finalsOf = query(ResultLevel).rule((r) => {
-  const { stage } = v(SittingFinal, "final");
+const finalsOf = g.query(ResultLevel).rule((r) => {
+  const { stage } = g.v(SittingFinal, "final");
 
   return r.match(SittingFinal, { child: r.param("child", LearnerId), stage }).find({ stage });
 });
@@ -957,7 +947,8 @@ const finalsOf = query(ResultLevel).rule((r) => {
  * application attaches under its own read of the item it serves): what served-item opens and
  * routes its PCIs from.
  */
-const servedItemOf = query(ResultLevel)
+const servedItemOf = g
+  .query(ResultLevel)
   .rule((r) =>
     r.find({ package: r.param("package", PackageName), path: r.param("path", EntryPath) }),
   )
@@ -966,8 +957,8 @@ const servedItemOf = query(ResultLevel)
 /**
  * The tests of the call's package this runtime delivers (`DeliveredTest`), by their path.
  */
-const deliveredTestsOf = query(ResultLevel).rule((r) => {
-  const { path } = v(DeliveredTest, "delivered");
+const deliveredTestsOf = g.query(ResultLevel).rule((r) => {
+  const { path } = g.v(DeliveredTest, "delivered");
 
   return r.match(DeliveredTest, { package: r.param("package", PackageName), path }).find({ path });
 });
@@ -975,7 +966,7 @@ const deliveredTestsOf = query(ResultLevel).rule((r) => {
 /**
  * The open candidate session's presence beacon on the database's clock.
  */
-const beaconTest = clocked(sittingPrograms.beaconTest.bind({ sittings: namedSitting }), {
+const beaconTest = g.clocked(sittingPrograms.beaconTest.bind({ sittings: namedSitting }), {
   now: "micros",
 });
 
@@ -992,20 +983,20 @@ const enterTest = namedEntry.bind({ sittings: namedSitting });
 /**
  * A timed entry, with the first budget the call gives.
  */
-const enterTimedTest = ChangeSet.union(namedEntry, firstBudget).bind({ sittings: namedSitting });
+const enterTimedTest = g.ChangeSet.union(namedEntry, firstBudget).bind({ sittings: namedSitting });
 
 /**
  * The end followed by the finish, as every application ends a sitting.
  */
-const finishTest = ChangeSet.sequence(sittingPrograms.endTest, finishTestOf(ResultLevel)).bind({
+const finishTest = g.ChangeSet.sequence(sittingPrograms.endTest, finishTestOf(ResultLevel)).bind({
   sittings: namedSitting,
 });
 
 /**
  * A pause: a beacon, then a suspension, in one transaction, on the database's clock.
  */
-const pauseTest = clocked(
-  ChangeSet.sequence(sittingPrograms.beaconTest, sittingPrograms.suspendTest).bind({
+const pauseTest = g.clocked(
+  g.ChangeSet.sequence(sittingPrograms.beaconTest, sittingPrograms.suspendTest).bind({
     sittings: namedSitting,
   }),
   { now: "micros" },
@@ -1036,15 +1027,15 @@ const takeSitting = sittingPrograms.take.bind({ taken: namedTaken });
  * insert into Presence. The login's own, and compiled for a moved clock beside
  * {@link clockedWorkload} (`#ledger/test/result-clock.ts`).
  */
-export const presenceWorkload = workload(PresenceRunner, { beaconTest, pauseTest, windowFacts });
+export const presenceWorkload = g.workload(PresenceRunner, { beaconTest, pauseTest, windowFacts });
 
 /**
  * The suite's login, `result_suite`, acting as two roles: `result_runner`, and `presence_runner`,
  * the beacons, a pause and a window written as host rows, each an insert into Presence.
  */
-export const ResultSuite = login(ResultLevel, "result_suite", [Suite, PresenceRunner], {
+export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, PresenceRunner], {
   workload: [
-    workload(Suite, {
+    g.workload(Suite, {
       answerTestItem: sittingPrograms.answerTestItem.bind({ sittings: namedSitting }),
       applicationsOf,
       attemptsOf,
@@ -1073,8 +1064,8 @@ export const ResultSuite = login(ResultLevel, "result_suite", [Suite, PresenceRu
       presentItem,
       presentTimesOf,
       presentationsOf,
-      publish: ChangeSet.union(insertWrite, ChangeSet.empty(ResultLevel)),
-      recordEvaluations: ChangeSet.over(Suite, evaluations.recordEvaluations),
+      publish: g.ChangeSet.union(insertWrite, g.ChangeSet.empty(ResultLevel)),
+      recordEvaluations: g.ChangeSet.over(Suite, evaluations.recordEvaluations),
       resumeTest: resumedEntry.bind({ sittings: namedSitting }),
       reviewOf,
       saveTestItem,
@@ -1108,7 +1099,7 @@ export const ResultSuite = login(ResultLevel, "result_suite", [Suite, PresenceRu
  * the place of the login's own, so the file `grizzle generate` writes for the login is untouched
  * by it.
  */
-export const clockedWorkload = workload(Suite, {
+export const clockedWorkload = g.workload(Suite, {
   attemptsOf,
   budgetsOf,
   durationsOf,
@@ -1132,7 +1123,7 @@ export const clockedWorkload = workload(Suite, {
  * clocked workload in the place of its own, the file `#ledger/test/result-clock.ts` compiles for a
  * moved clock, so a run compiles the programs those families call and no other.
  */
-export type ClockedSuite = Login<
+export type ClockedSuite = g.Login<
   typeof ResultLevel,
   "result_suite",
   readonly [typeof Suite, typeof PresenceRunner],

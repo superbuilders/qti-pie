@@ -36,7 +36,7 @@
  * alone draws the `right` and `wrong` ones, and never reveals a correct response they did not give
  * (Bjorn, 2026-11-18, plate's UI suite's M2): plate draws what it is handed, by its `reveals`.
  */
-import { Fn, query, v } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { attemptArgumentsOf } from "#ledger/grade.ts";
 import { attemptMarksOf } from "#ledger/grading.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
@@ -67,12 +67,12 @@ export const markReadsOf = (delivery: DeliveryLevel) => {
    * pantry's binding of a response by an interaction's `response-identifier` (`BoundVariable`),
    * beside its node's kind.
    */
-  const areaBound = query(delivery).rule((r) => {
+  const areaBound = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
-    const { child, stage } = v(sittings, "areaSitting");
-    const { package: pkg, path } = v(ItemSession, "areaSession");
-    const { identifier, start } = v(BoundVariable, "areaBinding");
-    const { kind } = v(Node, "areaInteraction");
+    const { child, stage } = g.v(sittings, "areaSitting");
+    const { package: pkg, path } = g.v(ItemSession, "areaSession");
+    const { identifier, start } = g.v(BoundVariable, "areaBinding");
+    const { kind } = g.v(Node, "areaInteraction");
 
     return r
       .match(sittings, { child, stage })
@@ -89,11 +89,11 @@ export const markReadsOf = (delivery: DeliveryLevel) => {
       .find({ identifier, package: pkg, path });
   });
 
-  return query(delivery).rule((r) => {
+  return g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
     const latest = args.gradable.bind({ sittings });
-    const { child, package: pkg, path, n, stage, at } = v(latest, "marked");
-    const { marks } = Fn.row(attemptMarksOf, {
+    const { child, package: pkg, path, n, stage, at } = g.v(latest, "marked");
+    const { marks } = g.Fn.row(attemptMarksOf, {
       area_bound: areaBound.bind({ sittings }),
       area_coords: args.area_coords.bind({ sittings }),
       area_entries: args.area_entries.bind({ sittings }),
@@ -107,7 +107,7 @@ export const markReadsOf = (delivery: DeliveryLevel) => {
       singles: args.singles.bind({ sittings }),
       vars: args.vars.bind({ sittings }),
     });
-    const { identifier, place, value, mark, copies } = v(marks, "mark");
+    const { identifier, place, value, mark, copies } = g.v(marks, "mark");
 
     return r
       .match(latest, { at, child, n, package: pkg, path, stage })

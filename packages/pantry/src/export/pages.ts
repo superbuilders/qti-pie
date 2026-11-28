@@ -20,7 +20,7 @@
  * same document.
  */
 import { Array as Arr, Effect, Option, Stream } from "effect";
-import type { RowKey, Window } from "@bjornpagen/grizzle/runtime";
+import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import type { Place } from "#pantry/qti/schema.ts";
 import { readDocument } from "#pantry/model/assemble.ts";
 import type {
@@ -340,7 +340,7 @@ export const assembleScan = <V extends XdmVocabulary>(
  * paged member's value, grizzle's `KeyedList`, is one.
  */
 export interface WindowRows<Row> {
-  readonly entries: () => Iterable<{ readonly key: RowKey; readonly row: Row }>;
+  readonly entries: () => Iterable<{ readonly key: gRuntime.RowKey; readonly row: Row }>;
 }
 
 /**
@@ -358,12 +358,12 @@ export interface WindowRows<Row> {
  */
 // GRIZZLE-PENDING: Q15 (a stream over an ordered query): grizzle reads an ordered query a window at a time and streams none, so the export reads the windows itself.
 export const scannedRows = <Row, E, R>(
-  window: (window: Window) => Effect.Effect<WindowRows<Row>, E, R>,
+  window: (window: gRuntime.Window) => Effect.Effect<WindowRows<Row>, E, R>,
   size: number,
 ): Stream.Stream<Row, E, R> => {
-  const first: Window = { anchor: { kind: "start" }, size };
+  const first: gRuntime.Window = { anchor: { kind: "start" }, size };
 
-  return Stream.paginate(first, (at: Window) =>
+  return Stream.paginate(first, (at: gRuntime.Window) =>
     Effect.map(window(at), (rows) => {
       const entries = [...rows.entries()];
       const last = entries.at(-1);
@@ -372,7 +372,7 @@ export const scannedRows = <Row, E, R>(
         entries.map(({ row }) => row),
         last === undefined || entries.length < size
           ? Option.none()
-          : Option.some<Window>({ anchor: { key: last.key, kind: "after" }, size }),
+          : Option.some<gRuntime.Window>({ anchor: { key: last.key, kind: "after" }, size }),
       ] as const;
     }),
   );

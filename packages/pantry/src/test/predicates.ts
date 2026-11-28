@@ -20,7 +20,7 @@
  * The law oracle may read this module because it reads no statement of its own;
  * `src/grammar/purity.test.ts` holds it to that, so it imports nothing of grizzle's but types.
  */
-import type { AnySchema, LawSide } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import { Array as Arr, Option, Order, pipe, Predicate, Schema } from "effect";
 
 /**
@@ -675,7 +675,7 @@ export interface Closed {
  * @param members - The schema's members by name, its `relations`.
  * @returns The closed relations.
  */
-export const closedOf = (members: AnySchema["relations"]): Closed => {
+export const closedOf = (members: g.AnySchema["relations"]): Closed => {
   const read = new Map<string, Option.Option<ClosedFacts>>();
 
   return {
@@ -1412,12 +1412,12 @@ export const fieldsOf = (side: StoredSide): readonly string[] => side.terms.map(
  * @param side - The side.
  * @returns The law side, its selection's conjuncts left out, as an outcome names it.
  */
-export const lawSideOf = (side: StoredSide): LawSide => ({
+export const lawSideOf = (side: StoredSide): g.LawSide => ({
   relation: sourceOf(side).name,
   selection: { conjuncts: [] },
   terms: pipe(
     side.terms,
-    Arr.map((term): LawSide["terms"][number] =>
+    Arr.map((term): g.LawSide["terms"][number] =>
       Predicate.isString(term)
         ? { field: term, kind: "field" }
         : { field: term.field, kind: "pred" },

@@ -11,7 +11,7 @@
  * `File_exists` alone, a CHECK the row meets as it is inserted, whatever its site; and an include
  * that names no document breaks "Include target" alone.
  */
-import type { Addition } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
@@ -77,7 +77,7 @@ const placeOf = (row: {
  * @param name - The site.
  * @returns The row.
  */
-const siteOf = (inputs: PackageInputs, name: SiteName): Addition<typeof Site> => {
+const siteOf = (inputs: PackageInputs, name: SiteName): g.Addition<typeof Site> => {
   const found = [...inputs.Site.values()].filter(
     (site) => site.path === sites[name].path && site.kind === sites[name].kind,
   );

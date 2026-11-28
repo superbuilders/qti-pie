@@ -11,7 +11,7 @@
  * alone, and it sits with the package's readers rather than the importer, so the command line reads
  * a refusal without loading the importer: its startup graph reaches no `#pantry/import/` module.
  */
-import type { BrokenLaws, Witness } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import { Schema } from "effect";
 
 /**
@@ -22,7 +22,7 @@ const witnessKinds = {
   key: "key",
   unreported: "unreported",
   unreproduced: "unreproduced",
-} as const satisfies { readonly [Kind in Witness["kind"]]: Kind };
+} as const satisfies { readonly [Kind in g.Witness["kind"]]: Kind };
 
 /**
  * How a database refusal names the row that broke its laws: `key`, grizzle's key witness, the
@@ -58,7 +58,7 @@ const refusalDecisions = {
   every: "every",
   first: "first",
   some: "some",
-} as const satisfies { readonly [Decision in RefusalDecision<BrokenLaws>]: Decision };
+} as const satisfies { readonly [Decision in RefusalDecision<g.BrokenLaws>]: Decision };
 
 /**
  * How grizzle decided the laws a database refusal names, as its outcome says (grizzle-engine

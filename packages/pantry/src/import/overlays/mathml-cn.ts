@@ -24,7 +24,7 @@
  *
  * The rows restate what the tree says and nothing else.
  */
-import type { Addition } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import { Option } from "effect";
 import { CnPart } from "#pantry/grammar/install.ts";
 import { cnDefaultType, cnForms } from "#pantry/grammar/expression.ts";
@@ -44,8 +44,8 @@ import type { CnPartText, MathCn } from "#pantry/qti/mathml-cn.ts";
  * ({@link keyTextOf}): a `MathCn` row by its node, a `CnPartText` row by its node and its part.
  */
 export interface MathmlCnRows {
-  readonly CnPartText: ReadonlyMap<string, Addition<typeof CnPartText>>;
-  readonly MathCn: ReadonlyMap<string, Addition<typeof MathCn>>;
+  readonly CnPartText: ReadonlyMap<string, g.Addition<typeof CnPartText>>;
+  readonly MathCn: ReadonlyMap<string, g.Addition<typeof MathCn>>;
 }
 
 /**
@@ -180,8 +180,8 @@ const judgementOf = (typed: Typed, baseLexical: Option.Option<string>): Judgemen
  */
 const writeCn = (
   rows: {
-    readonly CnPartText: Map<string, Addition<typeof CnPartText>>;
-    readonly MathCn: Map<string, Addition<typeof MathCn>>;
+    readonly CnPartText: Map<string, g.Addition<typeof CnPartText>>;
+    readonly MathCn: Map<string, g.Addition<typeof MathCn>>;
   },
   ids: Place,
   start: bigint,
@@ -250,8 +250,8 @@ export const rowsOf = (view: DocumentView, ids: Place): MathmlCnRows => {
   }
 
   const rows = {
-    CnPartText: new Map<string, Addition<typeof CnPartText>>(),
-    MathCn: new Map<string, Addition<typeof MathCn>>(),
+    CnPartText: new Map<string, g.Addition<typeof CnPartText>>(),
+    MathCn: new Map<string, g.Addition<typeof MathCn>>(),
   } satisfies MathmlCnRows;
   for (const node of flat.nodes) {
     const typed = node.kind === "m:cn" ? typedOf(lexicalOf(view, node.start, "type")) : undefined;

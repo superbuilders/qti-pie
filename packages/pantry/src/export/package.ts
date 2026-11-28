@@ -12,8 +12,7 @@
  * charset; a media file is the bytes `MediaStore` (`#pantry/package/media.ts`) holds under its
  * digest. No tree is walked and no query recurses.
  */
-import { Db } from "@bjornpagen/grizzle/runtime";
-import type { DbLayer, OpenError, CallError } from "@bjornpagen/grizzle/runtime";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Effect, FileSystem, Option, Path, Schema, Stream } from "effect";
 import type { PlatformError } from "effect";
 import { AuthorLogin } from "#pantry/db/served.ts";
@@ -67,7 +66,7 @@ export class PackageNotFound extends Schema.TaggedError<PackageNotFound>()("Pack
  * What can stop an export before it writes: the database, a name no package has, or a media file
  * the store does not hold.
  */
-type EntriesError = OpenError | CallError | PackageNotFound | MediaMissing;
+type EntriesError = gRuntime.OpenError | gRuntime.CallError | PackageNotFound | MediaMissing;
 
 /**
  * The entries an export of the package `name` names writes, by path, without writing any.
@@ -95,13 +94,13 @@ export const exportEntries = Effect.fn("export.exportEntries")(function* exportE
 ): Effect.fn.Return<
   readonly ZipEntry[],
   EntriesError,
-  AuthorLogin | DbLayer<AuthorRole> | MediaStore
+  AuthorLogin | gRuntime.DbLayer<AuthorRole> | MediaStore
 > {
   yield* Effect.annotateCurrentSpan({ package: name, pageSize: exportPageRows });
 
   const login = yield* AuthorLogin;
   const store = yield* MediaStore;
-  const db = yield* Db.open(login.roles.author, {});
+  const db = yield* gRuntime.Db.open(login.roles.author, {});
   if ((yield* db.workload.packageOf.once({ facts: {}, params: { package: name } })).size === 0) {
     return yield* new PackageNotFound({ package: name });
   }
@@ -164,7 +163,7 @@ export const exportPackage = Effect.fn("export.exportPackage")(function* exportP
 ): Effect.fn.Return<
   readonly ZipEntry[],
   EntriesError | PlatformError.PlatformError,
-  AuthorLogin | DbLayer<AuthorRole> | MediaStore | FileSystem.FileSystem | Path.Path
+  AuthorLogin | gRuntime.DbLayer<AuthorRole> | MediaStore | FileSystem.FileSystem | Path.Path
 > {
   yield* Effect.annotateCurrentSpan({ package: name, target });
 

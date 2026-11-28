@@ -23,7 +23,7 @@
  *   its rule, and the witness grizzle gives, its key or none. There is no catalog of messages.
  */
 
-import type { BrokenLaws, Law, OwnLaw, Witness } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import { Array as Arr, Formatter, Option, pipe, Predicate } from "effect";
 import type { Types } from "effect";
 
@@ -53,7 +53,7 @@ export const lawNames: readonly LawName[] = Object.keys(lawTable).filter((name):
  */
 export interface RefusalLaw {
   readonly id: string;
-  readonly law: Law;
+  readonly law: g.Law;
 }
 
 /**
@@ -71,7 +71,7 @@ type RefusalLawsOf<Laws> = { readonly [At in keyof Laws]: RefusalLaw };
  * identities, and, where its `own` is `every` and only there, one or more in `laws`, each own law
  * the first stated row breaks. `every`, `first` and `some` hold the login's own laws.
  */
-export type RefusalOf = BrokenLaws extends infer Decided
+export type RefusalOf = g.BrokenLaws extends infer Decided
   ? Decided extends unknown
     ? {
         readonly [Field in keyof Decided]: Field extends "above" | "laws"
@@ -151,8 +151,8 @@ const lawNamed = (name: string): Option.Option<LawName> =>
  * @param law - A law of an `invariant-rejected` outcome, or one a schema states.
  * @returns Its name, or none for a law no row of the table names.
  */
-export const lawNameOf = (law: Law): Option.Option<LawName> => {
-  const { entry }: OwnLaw = law.kind === "above" ? law.law : law;
+export const lawNameOf = (law: g.Law): Option.Option<LawName> => {
+  const { entry }: g.OwnLaw = law.kind === "above" ? law.law : law;
 
   return lawNamed(entry.name);
 };
@@ -163,7 +163,7 @@ export const lawNameOf = (law: Law): Option.Option<LawName> => {
  * @param law - A law as an `invariant-rejected` outcome names it, or as a schema states it.
  * @returns Its rule, or none for a law no row of the table states.
  */
-export const ruleOfLaw = (law: Law): Option.Option<Rule> =>
+export const ruleOfLaw = (law: g.Law): Option.Option<Rule> =>
   Option.map(lawNameOf(law), (name) => lawTable[name].rule);
 
 /**
@@ -179,7 +179,7 @@ export const ruleOfLaw = (law: Law): Option.Option<Rule> =>
  * @param laws - The laws of an `invariant-rejected` outcome, or of a schema.
  * @returns The rules, none when no law of the set is in the table.
  */
-export const rulesOf = (laws: readonly Law[]): readonly Rule[] =>
+export const rulesOf = (laws: readonly g.Law[]): readonly Rule[] =>
   Arr.sort(Arr.dedupe(laws.flatMap((law) => Option.toArray(ruleOfLaw(law)))), ruleOrder);
 
 /**
@@ -212,7 +212,7 @@ export interface Explanation {
  * @param witness - The refusal's witness.
  * @returns Where the row is, or why the database names none.
  */
-const witnessText = (witness: Witness): string => {
+const witnessText = (witness: g.Witness): string => {
   switch (witness.kind) {
     case "key": {
       const values = Object.entries(witness.values)
@@ -247,7 +247,7 @@ const witnessText = (witness: Witness): string => {
  */
 export const explain = (
   laws: Arr.NonEmptyReadonlyArray<RefusalLaw>,
-  witness: Witness,
+  witness: g.Witness,
 ): Explanation => {
   const named = laws.map(({ law }) => ({ law, name: lawNameOf(law) }));
   const lawText = named
@@ -298,7 +298,7 @@ const lawFactOf = (refused: RefusalLaw): typeof RefusedLaw.Type => {
  * @param witness - Its `witness`.
  * @returns The refusal.
  */
-export const refusalOf = (refused: RefusalOf, witness: Witness): ImportRefused => {
+export const refusalOf = (refused: RefusalOf, witness: g.Witness): ImportRefused => {
   const laws = lawsOfRefusal(refused);
   const { detail, sources } = explain(laws, witness);
 

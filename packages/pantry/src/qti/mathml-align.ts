@@ -60,33 +60,7 @@
  * @see {@link https://www.w3.org/TR/MathML3/chapter3.html#presm.maction | MathML 3 §3.7.1, maction}
  * @see {@link https://www.w3.org/TR/MathML3/chapter3.html#presm.malign.group | MathML 3 §3.5.5.2, maligngroup}
  */
-import {
-  accumulated,
-  check,
-  closed,
-  closedId,
-  contained,
-  counted,
-  Crypto,
-  drawn,
-  fin,
-  fold,
-  generated,
-  key,
-  law,
-  Logic,
-  mirrors,
-  Monoid,
-  Num,
-  on,
-  ordered,
-  pg,
-  relation,
-  select,
-  sha256,
-  Text,
-  Type,
-} from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { anyText, natural } from "#pantry/grammar/install.ts";
 import { EntryPath, integerForm, matchedText, PackageName } from "#pantry/qti/limits.ts";
 import { Attribute } from "#pantry/qti/attributes.ts";
@@ -98,20 +72,20 @@ import { entryOf } from "#pantry/vocab/laws.ts";
  * between it and the cell stops an alignment group, `open` where one lets it through, and
  * `unjudged` where an `maction` shows another child (MathML 3 §3.5.5.2 and §3.5.5.9).
  */
-const AlignState = closed.ordered("AlignState", ["closed", "open", "unjudged"]);
+const AlignState = g.closed.ordered("AlignState", ["closed", "open", "unjudged"]);
 
 /**
  * The `AlignDirection` roster: the directions a `dir` takes (MathML 3 §3.1.5.1).
  */
-export const AlignDirection = closed.ordered("AlignDirection", ["ltr", "rtl"]);
+export const AlignDirection = g.closed.ordered("AlignDirection", ["ltr", "rtl"]);
 
 /**
  * `AlignDirectionLexical`: code → lexical, each {@link AlignDirection}'s lexical form (C17), which a
  * `dir`'s `value` spells, as the scope law reads it (`ScopedDir`, `#pantry/qti/queries.ts`).
  */
-export const AlignDirectionLexical = closed.relation(
+export const AlignDirectionLexical = g.closed.relation(
   "AlignDirectionLexical",
-  { code: closedId(AlignDirection), lexical: anyText },
+  { code: g.closedId(AlignDirection), lexical: anyText },
   ["code"],
   AlignDirection.handles.map((code) => ({ code, lexical: code })),
 );
@@ -126,42 +100,42 @@ export const AlignDirectionLexical = closed.relation(
  * - **the database's:** `selection`, the form's integer, collapsed (`Text.collapse`) and read in
  *   {@link integerForm}: 1 where none is written, 0 where it is no integer or a negative one.
  */
-export const MathAction = law(
+export const MathAction = g.law(
   entryOf("E1 derived"),
-  relation.generated(
+  g.relation.generated(
     "MathAction",
     {
       package: PackageName,
       path: EntryPath,
       selectionLexical: matchedText,
-      selectionWritten: pg.boolean,
+      selectionWritten: g.bool,
       start: natural,
     },
     ["package", "path", "start"],
     (m) => ({
-      selection: law(
+      selection: g.law(
         entryOf("E1 derived"),
-        generated(
+        g.generated(
           natural,
-          Logic.cond(
-            Logic.eq(m.selectionWritten, false),
-            Type.literal(natural, 1n),
-            Logic.when(
-              Text.matches(Text.collapse(m.selectionLexical), integerForm),
+          g.Logic.cond(
+            g.Logic.eq(m.selectionWritten, false),
+            g.Type.literal(natural, 1n),
+            g.Logic.when(
+              g.Text.matches(g.Text.collapse(m.selectionLexical), integerForm),
               (text) =>
-                Logic.when(
-                  Num.nonnegative(Type.cast(text, pg.bigint)),
-                  (value) => Type.cast(value, natural),
-                  Type.literal(natural, 0n),
+                g.Logic.when(
+                  g.Num.nonnegative(g.Type.cast(text, g.int8)),
+                  (value) => g.Type.cast(value, natural),
+                  g.Type.literal(natural, 0n),
                 ),
-              Type.literal(natural, 0n),
+              g.Type.literal(natural, 0n),
             ),
           ),
         ),
       ),
-      selectionLexicalDigest: law(
+      selectionLexicalDigest: g.law(
         entryOf("E1 derived"),
-        generated(sha256, Crypto.sha256(m.selectionLexical)),
+        g.generated(g.sha256, g.Crypto.sha256(m.selectionLexical)),
       ),
     }),
   ),
@@ -182,21 +156,21 @@ export const MathAction = law(
  *   spells, else `inherited`, which rules over a query read from the attribute where it stands
  *   (`ScopedDir`, `#pantry/qti/queries.ts`).
  */
-export const MathAlignScope = law(
+export const MathAlignScope = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "MathAlignScope",
     {
       cell: natural,
       chosen: natural,
-      inherited: closedId(AlignDirection),
-      own: closedId(AlignDirection),
+      inherited: g.closedId(AlignDirection),
+      own: g.closedId(AlignDirection),
       package: PackageName,
-      passes: closedId(AlignState),
+      passes: g.closedId(AlignState),
       path: EntryPath,
-      received: closedId(AlignState),
+      received: g.closedId(AlignState),
       start: natural,
-      state: closedId(AlignState),
+      state: g.closedId(AlignState),
     },
     ["package", "path", "start"],
   ),
@@ -205,9 +179,9 @@ export const MathAlignScope = law(
 /**
  * One `m:maligngroup` whose state is `open`, keyed by its node, with the `cell` it stands in.
  */
-export const MathAlignGroup = law(
+export const MathAlignGroup = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "MathAlignGroup",
     { cell: natural, package: PackageName, path: EntryPath, start: natural },
     ["package", "path", "start"],
@@ -219,14 +193,14 @@ export const MathAlignGroup = law(
  * the count of its {@link CellLeaf} rows, both drawn, and `lastStart`, the greatest `start` among
  * its leaves, which the fold of their starts proves (0 where it has none).
  */
-export const MathCell = law(
+export const MathCell = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "MathCell",
     {
-      groups: drawn(natural),
-      lastStart: accumulated(natural, 0n),
-      leaves: drawn(natural),
+      groups: g.drawn(natural),
+      lastStart: g.accumulated(natural, 0n),
+      leaves: g.drawn(natural),
       package: PackageName,
       path: EntryPath,
       start: natural,
@@ -246,18 +220,18 @@ export const MathCell = law(
  * - **accumulated:** `startWas` and `startAfter`, the greatest start of the leaves before it and
  *   through it.
  */
-export const CellLeaf = law(
+export const CellLeaf = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "CellLeaf",
     {
-      at: drawn(natural),
+      at: g.drawn(natural),
       cell: natural,
       package: PackageName,
       path: EntryPath,
       start: natural,
-      startAfter: accumulated(natural, 0n),
-      startWas: accumulated(natural, 0n),
+      startAfter: g.accumulated(natural, 0n),
+      startWas: g.accumulated(natural, 0n),
     },
     ["package", "path", "cell", "at"],
   ),
@@ -281,45 +255,51 @@ export const alignRelations = [
 /**
  * The `m:maction` nodes, each of which holds a {@link MathAction} row.
  */
-const actions = select(Node, (n) => n.eq(n.kind, "m:maction"));
+const actions = g.select(Node, (n) => n.eq(n.kind, "m:maction"));
 
 /**
  * The `m:mtd` nodes, each of which holds a {@link MathCell} row.
  */
-const cells = select(Node, (n) => n.eq(n.kind, "m:mtd"));
+const cells = g.select(Node, (n) => n.eq(n.kind, "m:mtd"));
 
 /**
  * The `selection` attributes of an `m:maction`, the source of {@link MathAction}'s lexical form.
  */
-const selectionAttributes = select(Attribute, (a) =>
-  a.and(a.eq(a.kind, "m:maction"), a.eq(a.name, "selection")),
+const selectionAttributes = g.select(Attribute, (a) =>
+  a.and([a.eq(a.kind, "m:maction"), a.eq(a.name, "selection")]),
 );
 
 /**
  * The {@link MathAction} rows of an action that writes its `selection`.
  */
-const writtenSelections = select(MathAction, (m) => m.eq(m.selectionWritten, true));
+const writtenSelections = g.select(MathAction, (m) => m.eq(m.selectionWritten, true));
 
 /**
  * The family of a cell's leaves in document order, slot `at` of `MathCell.leaves`.
  */
-const leafFamily = ordered(on(CellLeaf, "package", "path", "cell", "at"), fin(MathCell, "leaves"));
+const leafFamily = g.ordered(
+  g.on(CellLeaf, "package", "path", "cell", "at"),
+  g.fin(MathCell, "leaves"),
+);
 
 /**
  * The family of a cell's open alignment groups, counted by `MathCell.groups`.
  */
-const groupFamily = counted(on(MathAlignGroup, "package", "path", "cell"), fin(MathCell, "groups"));
+const groupFamily = g.counted(
+  g.on(MathAlignGroup, "package", "path", "cell"),
+  g.fin(MathCell, "groups"),
+);
 
 /**
  * The fold of a cell's leaves' starts, the greatest through each leaf (`startAfter`) and before it
  * (`startWas`), ending at `MathCell.lastStart`. With `E1_derived`'s `start > startWas`, the slots
  * are in document order, since a pre-order interval starts after every one that came before it.
  */
-const leafStartFold = fold(
+const leafStartFold = g.fold(
   leafFamily,
-  Monoid.max,
-  on(CellLeaf, "package", "path", "cell", "start", "startWas", "startAfter"),
-  on(MathCell, "package", "path", "start", "lastStart"),
+  g.Monoid.max,
+  g.on(CellLeaf, "package", "path", "cell", "start", "startWas", "startAfter"),
+  g.on(MathCell, "package", "path", "start", "lastStart"),
 );
 
 /**
@@ -335,36 +315,45 @@ const leafStartFold = fold(
  *   ordered family and the fold of the starts.
  */
 export const alignLaws = [
-  mirrors(on(MathAction, "package", "path", "start"), on(actions, "package", "path", "start")),
-  contained(
-    on(selectionAttributes, "package", "path", "start", "lexicalDigest"),
-    on(writtenSelections, "package", "path", "start", "selectionLexicalDigest"),
+  g.mirrors(
+    g.on(MathAction, "package", "path", "start"),
+    g.on(actions, "package", "path", "start"),
   ),
-  contained(
-    on(writtenSelections, "package", "path", "start"),
-    on(selectionAttributes, "package", "path", "start"),
+  g.contained(
+    g.on(selectionAttributes, "package", "path", "start", "lexicalDigest"),
+    g.on(writtenSelections, "package", "path", "start", "selectionLexicalDigest"),
   ),
-  check("E1_derived", MathAction, (m) =>
-    m.or(m.eq(m.selectionWritten, true), m.eq(m.selectionLexical, "")),
+  g.contained(
+    g.on(writtenSelections, "package", "path", "start"),
+    g.on(selectionAttributes, "package", "path", "start"),
+  ),
+  g.check("E1_derived", MathAction, (m) =>
+    m.or([m.eq(m.selectionWritten, true), m.eq(m.selectionLexical, "")]),
   ),
 
-  contained(on(MathAlignScope, "package", "path", "start"), on(Node, "package", "path", "start")),
-  contained(on(cells, "package", "path", "start"), on(MathAlignScope, "package", "path", "start")),
+  g.contained(
+    g.on(MathAlignScope, "package", "path", "start"),
+    g.on(Node, "package", "path", "start"),
+  ),
+  g.contained(
+    g.on(cells, "package", "path", "start"),
+    g.on(MathAlignScope, "package", "path", "start"),
+  ),
 
-  contained(
-    on(MathAlignGroup, "package", "path", "start", "cell"),
-    on(MathAlignScope, "package", "path", "start", "cell"),
+  g.contained(
+    g.on(MathAlignGroup, "package", "path", "start", "cell"),
+    g.on(MathAlignScope, "package", "path", "start", "cell"),
   ),
   groupFamily,
 
-  mirrors(on(MathCell, "package", "path", "start"), on(cells, "package", "path", "start")),
+  g.mirrors(g.on(MathCell, "package", "path", "start"), g.on(cells, "package", "path", "start")),
 
-  contained(
-    on(CellLeaf, "package", "path", "start", "cell"),
-    on(MathAlignScope, "package", "path", "start", "cell"),
+  g.contained(
+    g.on(CellLeaf, "package", "path", "start", "cell"),
+    g.on(MathAlignScope, "package", "path", "start", "cell"),
   ),
-  key(on(CellLeaf, "package", "path", "start")),
+  g.key(g.on(CellLeaf, "package", "path", "start")),
   leafFamily,
   leafStartFold,
-  check("E1_derived", CellLeaf, (l) => l.gt(l.start, l.startWas)),
+  g.check("E1_derived", CellLeaf, (l) => l.gt(l.start, l.startWas)),
 ];

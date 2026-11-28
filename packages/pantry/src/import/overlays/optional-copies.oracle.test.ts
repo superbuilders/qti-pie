@@ -24,8 +24,7 @@
  * writes none.
  */
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { sameLaw } from "@bjornpagen/grizzle";
-import type { Law } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { assert, layer } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
@@ -172,7 +171,7 @@ const placeOf = ({ path, start }: { readonly path: string; readonly start: bigin
  * @param law - The law.
  * @returns Its description.
  */
-const describeLaw = (law: Law): string =>
+const describeLaw = (law: g.Law): string =>
   `${law.kind === "contained" ? `${law.from.relation} ⊆ ${law.to.relation}` : law.kind}, ${Option.match(
     lawNameOf(law),
     { onNone: () => "named by no law", onSome: (name) => `"${name}"` },
@@ -189,7 +188,7 @@ const newlyBroken = (planted: PackageInputs, own: PackageInputs): readonly strin
   const before = hostVerdictOf(own).brokenLaws;
 
   return hostVerdictOf(planted)
-    .brokenLaws.filter((law) => !before.some((held) => sameLaw(held, law)))
+    .brokenLaws.filter((law) => !before.some((held) => g.sameLaw(held, law)))
     .map(describeLaw);
 };
 

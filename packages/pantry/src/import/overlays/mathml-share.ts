@@ -32,7 +32,7 @@
  * The rows restate what the tree says and nothing else. Each element's children are collected in
  * one pass, appended in place, so the work is linear in the document.
  */
-import type { Addition } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import { idValuesOf, rowsOf as identityRowsOf } from "#pantry/import/overlays/identity.ts";
 import type { IdentityIds, IdValueRow } from "#pantry/import/overlays/identity.ts";
 import type { InstanceMember, InstanceRoot } from "#pantry/import/overlays/tests.ts";
@@ -55,8 +55,8 @@ import { splicingParents } from "#pantry/vocab/terms/tests.ts";
  * `(package, path, start)` as a JSON array (`keyTextOf` of `#pantry/import/key-text.ts`).
  */
 export interface MathmlShareRows {
-  readonly MathRank: ReadonlyMap<string, Addition<typeof MathRank>>;
-  readonly ShareTarget: ReadonlyMap<string, Addition<typeof ShareTarget>>;
+  readonly MathRank: ReadonlyMap<string, g.Addition<typeof MathRank>>;
+  readonly ShareTarget: ReadonlyMap<string, g.Addition<typeof ShareTarget>>;
 }
 
 /**
@@ -302,15 +302,15 @@ export const rowsOf = (view: DocumentView, ids: IdentityIds): MathmlShareRows =>
  * `(package, assembly, instance)` and its node's `start` as a JSON array.
  */
 export interface PlacedShareRows {
-  readonly PlacedMathRank: ReadonlyMap<string, Addition<typeof PlacedMathRank>>;
-  readonly PlacedShareTarget: ReadonlyMap<string, Addition<typeof PlacedShareTarget>>;
+  readonly PlacedMathRank: ReadonlyMap<string, g.Addition<typeof PlacedMathRank>>;
+  readonly PlacedShareTarget: ReadonlyMap<string, g.Addition<typeof PlacedShareTarget>>;
 }
 
 /**
  * An include's site as the pass reads it: the include's document and place, its parent element and
  * that element's kind.
  */
-export type IncludeSite = Pick<Addition<typeof Site>, "parent" | "parentKind" | "path" | "start">;
+export type IncludeSite = Pick<g.Addition<typeof Site>, "parent" | "parentKind" | "path" | "start">;
 
 /**
  * One instance as the pass over an assembly places it: its document, its position `instance` in
@@ -371,7 +371,7 @@ interface Bound {
  */
 interface Resolved {
   readonly seat: Seat;
-  readonly share: Addition<typeof ShareFragment>;
+  readonly share: g.Addition<typeof ShareFragment>;
   readonly target: Bound;
 }
 
@@ -386,7 +386,7 @@ interface Resolved {
 const resolvedOf = (
   seats: readonly Seat[],
   ids: ReadonlyMap<string, readonly IdValueRow[]>,
-  shares: ReadonlyMap<string, readonly Addition<typeof ShareFragment>[]>,
+  shares: ReadonlyMap<string, readonly g.Addition<typeof ShareFragment>[]>,
 ): readonly Resolved[] => {
   const bound = new Map<string, Bound>();
   for (const seat of seats) {
@@ -564,11 +564,11 @@ export const placedShareRowsOf = (input: {
   readonly ids: Iterable<IdValueRow>;
   readonly instances: Iterable<InstanceRoot>;
   readonly nodesOf: (path: string) => readonly NodeRow<Composed>[];
-  readonly shares: Iterable<Addition<typeof ShareFragment>>;
+  readonly shares: Iterable<g.Addition<typeof ShareFragment>>;
   readonly sites: Iterable<IncludeSite>;
 }): PlacedShareRows => {
-  const ranked = new Map<string, Addition<typeof PlacedMathRank>>();
-  const targets = new Map<string, Addition<typeof PlacedShareTarget>>();
+  const ranked = new Map<string, g.Addition<typeof PlacedMathRank>>();
+  const targets = new Map<string, g.Addition<typeof PlacedShareTarget>>();
   const sharesOf = Map.groupBy(input.shares, ({ path }) => path);
   if (sharesOf.size === 0) {
     return { PlacedMathRank: ranked, PlacedShareTarget: targets };

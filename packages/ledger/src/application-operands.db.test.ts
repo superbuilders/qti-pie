@@ -24,9 +24,9 @@
  *   document, are one grader.
  */
 import { randomBytes } from "node:crypto";
-import { Sha256 } from "@bjornpagen/grizzle";
-import { factsDecoder } from "@bjornpagen/grizzle/compile";
-import { Db } from "@bjornpagen/grizzle/runtime";
+import * as g from "@bjornpagen/grizzle";
+import * as gCompile from "@bjornpagen/grizzle/compile";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { array, int, map } from "@bjornpagen/testing/gen";
@@ -138,7 +138,7 @@ type Situation = (typeof situations)[number];
 /**
  * Grizzle's decoder of a write's facts, the one admission of the host rows a case writes.
  */
-const decoder = Result.getOrThrow(factsDecoder(ResultLevel));
+const decoder = Result.getOrThrow(gCompile.factsDecoder(ResultLevel));
 
 const rowsOf = <K extends Parameters<typeof decoder.decode>[0]>(
   relation: K,
@@ -148,7 +148,7 @@ const rowsOf = <K extends Parameters<typeof decoder.decode>[0]>(
 /**
  * The seed every case's item session draws under, which nothing the table reads depends on.
  */
-const SEED = Sha256.ofBytes(new TextEncoder().encode("app-operands"));
+const SEED = g.Sha256.ofBytes(new TextEncoder().encode("app-operands"));
 
 /**
  * The control a case's item stage is delivered under: one attempt, its feedback once closed, no
@@ -179,7 +179,7 @@ const published = Effect.gen(function* publish() {
 
   const read = yield* readPackage(dir, PACKAGE);
   const rows = yield* importRowsOf(read);
-  const db = yield* Db.open(suite.roles.result_runner, {});
+  const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
   const outcome = yield* db.workload.publish.once({
     facts: { insert: rows.insert },
     params: { package: rows.package },
@@ -200,7 +200,7 @@ const holdCase = (c: Case, child: string, note: (situation: Situation) => void) 
   Effect.gen(function* hold() {
     const name = nameOf(c);
     const { suite } = yield* SuiteLogin;
-    const db = yield* Db.open(suite.roles.result_runner, {});
+    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
     const key = { child, n: 0n, package: PACKAGE, path: ITEM };
     const stage = 1n;
     yield* db.workload.begin.once({

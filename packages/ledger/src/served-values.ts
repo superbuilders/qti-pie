@@ -31,7 +31,7 @@
  *
  * @module
  */
-import { Sha256 } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import type { ItemRecord, RecordValue, Responses, ResponseValue, Value } from "@qti-pie/plate";
 import type { AnswerMark, Credit, PartMark } from "@qti-pie/plate/ui/props";
 import { Effect, Match, Option, Schema } from "effect";
@@ -170,7 +170,7 @@ const identityOf = (cell: QtiSingle): string =>
         boolean: ({ tag, value }) => [tag, value],
         directedPair: ({ source, tag, target }) => [tag, source, target],
         duration: ({ tag, value }) => [tag, doubleImage(value)],
-        file: ({ digest, name, tag, type }) => [tag, Sha256.toHex(digest), name, type],
+        file: ({ digest, name, tag, type }) => [tag, g.Sha256.toHex(digest), name, type],
         float: ({ tag, value }) => [tag, doubleImage(value)],
         identifier: ({ tag, value }) => [tag, value],
         integer: ({ tag, value }) => [tag, String(value)],

@@ -36,7 +36,7 @@
  * law cannot state them: each reads a join of two of its relations, and a level states a law over a
  * join as a rule over a query of the level above.
  */
-import { check, derived, query, Type, v } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import type { LedgerLevel } from "#ledger/delivery.ts";
 import { EvaluationOutcome } from "#ledger/evaluations.ts";
 import { named } from "#ledger/laws.ts";
@@ -60,16 +60,16 @@ export const applicationOperandsOf = (ledger: LedgerLevel) => {
     SnapshotSingle,
   } = ledger.relations;
 
-  return query(ledger).rule((r) => {
-    const { child, package: pkg, path, n, at, operator } = v(ApplicationDemand, "requested");
-    const { stage } = v(ItemSession, "requestedSession");
-    const { class: operatorClass } = v(RecordedApplication, "requestedApplication");
-    const { identifier } = v(ApplicationResponse, "requestedResponse");
-    const { value: cell } = v(SnapshotSingle, "requestedSingle");
+  return g.query(ledger).rule((r) => {
+    const { child, package: pkg, path, n, at, operator } = g.v(ApplicationDemand, "requested");
+    const { stage } = g.v(ItemSession, "requestedSession");
+    const { class: operatorClass } = g.v(RecordedApplication, "requestedApplication");
+    const { identifier } = g.v(ApplicationResponse, "requestedResponse");
+    const { value: cell } = g.v(SnapshotSingle, "requestedSingle");
     const text = QtiValue.arm(cell, "string");
-    const { value: response } = v(text, "requestedText");
-    const { rubric } = v(RubricApplication, "requestedRubric");
-    const { version: grader } = v(InForceGrader, "requestedGrader");
+    const { value: response } = g.v(text, "requestedText");
+    const { rubric } = g.v(RubricApplication, "requestedRubric");
+    const { version: grader } = g.v(InForceGrader, "requestedGrader");
 
     return r
       .match(ApplicationDemand, { at, child, n, operator, package: pkg, path })
@@ -122,19 +122,19 @@ export const applicationOperandRelationsOf = (ledger: LedgerLevel) => {
     RecordedApplication,
   } = ledger.relations;
 
-  const ApplicationOperands = derived("ApplicationOperands", applicationOperandsOf(ledger));
+  const ApplicationOperands = g.derived("ApplicationOperands", applicationOperandsOf(ledger));
 
-  const ApplicationDraw = derived(
+  const ApplicationDraw = g.derived(
     "ApplicationDraw",
-    query(ledger).rule((r) => {
+    g.query(ledger).rule((r) => {
       const {
         package: pkg,
         path,
         start: operator,
         class: operatorClass,
-      } = v(RecordedApplication, "drawn");
-      const { rank } = v(OperatorOperand, "drawSlot");
-      const { text } = v(ApplicationLiteral, "drawLiteral");
+      } = g.v(RecordedApplication, "drawn");
+      const { rank } = g.v(OperatorOperand, "drawSlot");
+      const { text } = g.v(ApplicationLiteral, "drawLiteral");
 
       return r
         .match(RecordedApplication, { class: operatorClass, package: pkg, path, start: operator })
@@ -148,9 +148,9 @@ export const applicationOperandRelationsOf = (ledger: LedgerLevel) => {
    * Each machine's reply, an evaluation whose outcome is the replied arm, its score beside its
    * application's maximum at the attempt.
    */
-  const ReplyBound = derived(
+  const ReplyBound = g.derived(
     "ReplyBound",
-    query(ledger).rule((r) => {
+    g.query(ledger).rule((r) => {
       const {
         child,
         package: pkg,
@@ -160,10 +160,10 @@ export const applicationOperandRelationsOf = (ledger: LedgerLevel) => {
         operator,
         evaluated,
         outcome,
-      } = v(OperatorEvaluation, "reply");
+      } = g.v(OperatorEvaluation, "reply");
       const replied = EvaluationOutcome.arm(outcome, "replied");
-      const { score } = v(replied, "replyScore");
-      const { maximum } = v(ApplicationMaximum, "replyMaximum");
+      const { score } = g.v(replied, "replyScore");
+      const { maximum } = g.v(ApplicationMaximum, "replyMaximum");
 
       return r
         .match(OperatorEvaluation, {
@@ -187,7 +187,7 @@ export const applicationOperandRelationsOf = (ledger: LedgerLevel) => {
           operator,
           package: pkg,
           path,
-          score: Type.base(score),
+          score: g.Type.base(score),
         });
     }),
   );
@@ -196,9 +196,9 @@ export const applicationOperandRelationsOf = (ledger: LedgerLevel) => {
    * Each person's value beside its group's maximum at the attempt, the least of its reached
    * applications'.
    */
-  const HumanValueBound = derived(
+  const HumanValueBound = g.derived(
     "HumanValueBound",
-    query(ledger).rule((r) => {
+    g.query(ledger).rule((r) => {
       const {
         child,
         package: pkg,
@@ -208,8 +208,8 @@ export const applicationOperandRelationsOf = (ledger: LedgerLevel) => {
         rubric,
         asserted,
         score,
-      } = v(HumanOperatorValue, "person");
-      const { maximum } = v(HumanDemandMaximum, "personMaximum");
+      } = g.v(HumanOperatorValue, "person");
+      const { maximum } = g.v(HumanDemandMaximum, "personMaximum");
 
       return r
         .match(HumanOperatorValue, { asserted, at, child, n, package: pkg, path, rubric, score })
@@ -222,11 +222,11 @@ export const applicationOperandRelationsOf = (ledger: LedgerLevel) => {
     laws: [
       named(
         "Reply within maximum",
-        check("Reply_within_maximum", ReplyBound, (b) => b.le(b.score, b.maximum)),
+        g.check("Reply_within_maximum", ReplyBound, (b) => b.le(b.score, b.maximum)),
       ),
       named(
         "Human within maximum",
-        check("Human_within_maximum", HumanValueBound, (b) => b.le(b.score, b.maximum)),
+        g.check("Human_within_maximum", HumanValueBound, (b) => b.le(b.score, b.maximum)),
       ),
     ],
     relations: [ApplicationOperands, ApplicationDraw, ReplyBound, HumanValueBound],

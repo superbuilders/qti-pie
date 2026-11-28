@@ -19,7 +19,7 @@
  *
  * @module
  */
-import type { Sha256 } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import { documentXml } from "@qti-pie/pantry/export/render.ts";
 import { MediaStore } from "@qti-pie/pantry/package/media.ts";
 import {
@@ -63,7 +63,7 @@ import type { Judged, StartRows } from "#ledger/served-values.ts";
  * from the application's `MediaStore`, never at its address.
  */
 export interface Host {
-  readonly mediaUrlOf: (digest: Sha256) => string;
+  readonly mediaUrlOf: (digest: g.Sha256) => string;
   readonly pciFrame: string;
 }
 
@@ -295,7 +295,7 @@ export type DocumentRows = Parameters<typeof documentXml>[1];
  */
 export interface DocumentRead {
   readonly document: DocumentRows;
-  readonly files: readonly { readonly digest: Sha256; readonly path: string }[];
+  readonly files: readonly { readonly digest: g.Sha256; readonly path: string }[];
   readonly package: string;
   readonly path: string;
   readonly withheld: readonly { readonly path: string }[];
@@ -378,7 +378,7 @@ const configurationsOf = (modules: PciModules): readonly string[] => {
  */
 const configurationText = Effect.fn("qti.item.pci.configuration")(function* configurationText(
   path: string,
-  digest: Sha256,
+  digest: g.Sha256,
 ) {
   yield* Effect.annotateCurrentSpan({ digest: digest.toHex(), path });
 
@@ -405,7 +405,7 @@ const configurationText = Effect.fn("qti.item.pci.configuration")(function* conf
 const servedAt = (
   host: Host,
   item: string,
-  digests: ReadonlyMap<string, Sha256>,
+  digests: ReadonlyMap<string, g.Sha256>,
   location: string,
 ): Option.Option<string> =>
   packagePathOf(item, location).pipe(

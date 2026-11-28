@@ -6,9 +6,8 @@
  * ({@link packageStored}), never by a count of every stored package, so it holds beside another
  * file's imports.
  */
-import { Db } from "@bjornpagen/grizzle/runtime";
-import type { Law } from "@bjornpagen/grizzle";
-import type { CallError, WriteOutcome } from "@bjornpagen/grizzle/runtime";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
+import type * as g from "@bjornpagen/grizzle";
 import { Duration, Effect } from "effect";
 import { AuthorLogin } from "#pantry/db/served.ts";
 import { readProgram } from "#pantry/import/program.ts";
@@ -22,7 +21,9 @@ import { nameOf } from "#pantry/test/package-name.ts";
  * What applying a package answers: grizzle's outcome of the write, or the `refused` call error the
  * schema's laws refused it with.
  */
-export type Applied = WriteOutcome<unknown> | Extract<CallError, { readonly kind: "refused" }>;
+export type Applied =
+  | gRuntime.WriteOutcome<unknown>
+  | Extract<gRuntime.CallError, { readonly kind: "refused" }>;
 
 /**
  * Build a package's ChangeSet with one edit of its inputs and apply it, logging the apply's time.
@@ -39,7 +40,7 @@ export const applyEdited = (
   Effect.gen(function* appliesEdited() {
     const name = nameOf(dir);
     const program = yield* readProgram(dir, name);
-    const db = yield* Db.open((yield* AuthorLogin).roles.author, {});
+    const db = yield* gRuntime.Db.open((yield* AuthorLogin).roles.author, {});
     const [applied, outcome] = yield* Effect.timed(
       db.workload.insertWrite
         .once({
@@ -48,7 +49,7 @@ export const applyEdited = (
         })
         .pipe(
           Effect.catchIf(
-            (error): error is Extract<CallError, { readonly kind: "refused" }> =>
+            (error): error is Extract<gRuntime.CallError, { readonly kind: "refused" }> =>
               error.kind === "refused",
             (refusal): Effect.Effect<Applied> => Effect.succeed(refusal),
           ),
@@ -68,7 +69,7 @@ export const applyEdited = (
  */
 export const packageStored = (name: QtiPackage["name"]) =>
   Effect.gen(function* storedByName() {
-    const db = yield* Db.open((yield* AuthorLogin).roles.author, {});
+    const db = yield* gRuntime.Db.open((yield* AuthorLogin).roles.author, {});
 
     return (yield* db.workload.packageOf.once({ facts: {}, params: { package: name } })).size > 0;
   });
@@ -82,7 +83,7 @@ export const packageStored = (name: QtiPackage["name"]) =>
  */
 export const checkNamed =
   (relation: string, name: string) =>
-  (law: Law): boolean =>
+  (law: g.Law): boolean =>
     law.kind === "check" && law.relation === relation && law.name === name;
 
 /**
@@ -94,7 +95,7 @@ export const checkNamed =
  */
 export const keyOn =
   (relation: string, ...fields: readonly string[]) =>
-  (law: Law): boolean =>
+  (law: g.Law): boolean =>
     law.kind === "key" &&
     law.side.relation === relation &&
     law.side.terms.map(({ field }) => field).join(" ") === fields.join(" ");
@@ -107,6 +108,9 @@ export const keyOn =
  * @param picks - The laws the case may be refused under.
  * @returns Whether it is.
  */
-export const rejectedBy = (outcome: Applied, picks: readonly ((law: Law) => boolean)[]): boolean =>
+export const rejectedBy = (
+  outcome: Applied,
+  picks: readonly ((law: g.Law) => boolean)[],
+): boolean =>
   outcome.kind === "refused" &&
   lawsOfRefusal(outcome.refused).some(({ law }) => picks.some((pick) => pick(law)));

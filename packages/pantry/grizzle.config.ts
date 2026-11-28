@@ -1,4 +1,4 @@
-import { defineConfig } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { leaseNameBytes, migrationConnectionNow } from "#pantry/db/connection.ts";
 import { AuthorApp } from "#pantry/qti/logins.ts";
 import { Qti } from "#pantry/qti/schema.ts";
@@ -9,7 +9,7 @@ import { Qti } from "#pantry/qti/schema.ts";
  * login; the committed migrations; and the migration identity's connection to the server its
  * `QTI_PIE_PG_*` settings name, built each time grizzle asks for it (`migrationConnectionNow`).
  */
-export default defineConfig({
+export default g.defineConfig({
   connection: migrationConnectionNow,
   logins: [AuthorApp],
   migrations: "migrations",

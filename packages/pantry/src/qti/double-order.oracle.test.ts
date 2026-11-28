@@ -39,8 +39,8 @@
  * which no row of the schema holds since its views parse them (T3), so none is restated. The
  * search must catch each.
  */
-import { check, lexicalForm, Logic, pg, schema, Text, Type } from "@bjornpagen/grizzle";
-import type { EvaluatedRow } from "@bjornpagen/grizzle/compile";
+import * as g from "@bjornpagen/grizzle";
+import type * as gCompile from "@bjornpagen/grizzle/compile";
 import { assert, describe, it } from "@effect/vitest";
 import { drawn, explore } from "@bjornpagen/testing/explore";
 import { required } from "@bjornpagen/testing/features";
@@ -72,7 +72,7 @@ const evaluateQti = evaluatorOf(Qti);
  * Grizzle's former bounded form of `double precision`: the form the deleted checks guarded their
  * casts with, and the oracle's former `Mastery range` reading.
  */
-const formerForm = lexicalForm(pg["double precision"]);
+const formerForm = g.lexicalForm(g.float8);
 
 /**
  * The same, as the host tests it.
@@ -85,23 +85,23 @@ const formerRegex = new RegExp(formerForm.source, "u");
  * the order that holds it.
  */
 const former = [
-  check("Former_slider_bounds", SliderBounds, (s) =>
-    s.or(
+  g.check("Former_slider_bounds", SliderBounds, (s) =>
+    s.or([
       s.eq(s.lower, "NaN"),
       s.eq(s.upper, "NaN"),
       s.le(
-        Logic.when(
-          Text.matches(s.lower, formerForm),
-          (lower) => Type.cast(lower, pg["double precision"]),
+        g.Logic.when(
+          g.Text.matches(s.lower, formerForm),
+          (lower) => g.Type.cast(lower, g.float8),
           Number.NEGATIVE_INFINITY,
         ),
-        Logic.when(
-          Text.matches(s.upper, formerForm),
-          (upper) => Type.cast(upper, pg["double precision"]),
+        g.Logic.when(
+          g.Text.matches(s.upper, formerForm),
+          (upper) => g.Type.cast(upper, g.float8),
           Number.POSITIVE_INFINITY,
         ),
       ),
-    ),
+    ]),
   ),
 ] as const;
 
@@ -109,7 +109,7 @@ const former = [
  * `Qti`'s rows as the host evaluates them over a level above it that restates the deleted
  * `Slider_bounds` under a name of its own beside the installed one.
  */
-const evaluatePlants = evaluatorOf(schema.extend([Qti], "DoubleOrderPlants", [], [...former]));
+const evaluatePlants = evaluatorOf(g.schema.extend([Qti], "DoubleOrderPlants", [], [...former]));
 
 /**
  * XML Schema 1.0's `xs:double` lexical space (Part 2 §3.2.5.1), the reference's.
@@ -558,9 +558,9 @@ const itemOf = (attributes: ReadonlyMap<string, string>): string => {
  * scale attributes as the doubles the scale views read from them, where both name one.
  */
 interface OrderRows {
-  readonly ceiling: Option.Option<EvaluatedRow<typeof MasteryCeiling>>;
-  readonly floor: Option.Option<EvaluatedRow<typeof MasteryFloor>>;
-  readonly slider: Option.Option<EvaluatedRow<typeof SliderBounds>>;
+  readonly ceiling: Option.Option<gCompile.EvaluatedRow<typeof MasteryCeiling>>;
+  readonly floor: Option.Option<gCompile.EvaluatedRow<typeof MasteryFloor>>;
+  readonly slider: Option.Option<gCompile.EvaluatedRow<typeof SliderBounds>>;
 }
 
 /**

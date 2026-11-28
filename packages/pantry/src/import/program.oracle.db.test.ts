@@ -17,8 +17,8 @@
  * Each case also logs how long its apply takes: the author login's `insertWrite` member, compiled
  * once by `grizzle generate` into the login's served file, applied to the package's facts.
  */
-import type { Law } from "@bjornpagen/grizzle";
-import type { CallError } from "@bjornpagen/grizzle/runtime";
+import type * as g from "@bjornpagen/grizzle";
+import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { Effect, Formatter, Layer, Option, Result } from "effect";
@@ -62,7 +62,7 @@ import {
  * The call error of a write whose COMMIT got no answer, as grizzle's call ends with it: it may
  * have committed.
  */
-const commitUnknown: CallError = {
+const commitUnknown: gRuntime.CallError = {
   kind: "commitUnknown",
   message: "the COMMIT was sent and no answer came",
   retry: "never",
@@ -159,7 +159,7 @@ const resourceBefore = (markup: string): TextEdit => ({
  */
 const containedIn =
   (from: string, to: string) =>
-  (law: Law): boolean =>
+  (law: g.Law): boolean =>
     law.kind === "contained" && law.from.relation === from && law.to.relation === to;
 
 /**

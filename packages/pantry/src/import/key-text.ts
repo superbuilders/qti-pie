@@ -3,7 +3,7 @@
  * ChangeSet is keyed by (`#pantry/import/write.ts`), and which the overlay builders and the
  * package's own rows key theirs by alike.
  */
-import { Sha256 } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 
 /**
  * The text of a row's key in a keyed set: its key's values, in key order, each as its text, as one
@@ -24,5 +24,5 @@ export const keyTextOf = (...values: readonly (bigint | boolean | string)[]): st
  * @param text - The text.
  * @returns Its digest.
  */
-export const textDigestOf = (text: string): Sha256 =>
-  Sha256.ofBytes(new TextEncoder().encode(text));
+export const textDigestOf = (text: string): g.Sha256 =>
+  g.Sha256.ofBytes(new TextEncoder().encode(text));

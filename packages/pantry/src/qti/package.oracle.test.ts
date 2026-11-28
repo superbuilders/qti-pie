@@ -7,8 +7,7 @@
 import * as NodeChildProcessSpawner from "@effect/platform-node/NodeChildProcessSpawner";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as NodePath from "@effect/platform-node/NodePath";
-import { ChangeSet, schema, Sha256 } from "@bjornpagen/grizzle";
-import type { Addition } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { assert, describe, it, layer } from "@effect/vitest";
 import { drawn, exhaust, explore } from "@bjornpagen/testing/explore";
 import { required, requiredInSpace } from "@bjornpagen/testing/features";
@@ -53,7 +52,7 @@ const TestLayer = NodeChildProcessSpawner.layer.pipe(
  * The name the entries are built under: the property is over their paths, kinds and digests, which
  * the name only stamps.
  */
-const recordName: Addition<typeof Package>["package"] = "probe";
+const recordName: g.Addition<typeof Package>["package"] = "probe";
 
 /**
  * The paths a listing draws from: the manifest, files at the root and below, and names with a
@@ -239,7 +238,7 @@ const verdictsBy = (
  * A scratch schema of the entries alone: `Package`, `Entry`, its kinds and `Media`, and the
  * containment of each entry in its package, which the entries' inserts are typed by.
  */
-const RecordProbe = schema(
+const RecordProbe = g.schema(
   "QtiRecordProbe",
   [Entry, EntryKind, Media, Package],
   [...packageLawsByName["Entry family"]],
@@ -267,7 +266,7 @@ const sha256Of = (content: Uint8Array): string =>
  * @param digest - The digest.
  * @returns Its hex.
  */
-const hexOf = (digest: Sha256): string => digest.toHex();
+const hexOf = (digest: g.Sha256): string => digest.toHex();
 
 /**
  * A listing as the record builder takes it: the manifest's path a document's, and every other file
@@ -284,7 +283,7 @@ const splitOf = (files: readonly PackageFile[]) => ({
       : [
           {
             bytes: content,
-            digest: Sha256.ofBytes(content),
+            digest: g.Sha256.ofBytes(content),
             path: packagePath(path),
           } satisfies MediaFile,
         ],
@@ -317,7 +316,7 @@ describe("qti/package.ts", () => {
       assert.isTrue(named.has(name.replaceAll("_", " ")), name);
     }
 
-    const scratch = schema("QtiPackageProbe", qtiRelations, packageLaws);
+    const scratch = g.schema("QtiPackageProbe", qtiRelations, packageLaws);
     assert.strictEqual(scratch.statements.length, packageLaws.length);
   });
 
@@ -462,7 +461,7 @@ describe("qti/package.ts", () => {
       ]),
       name: recordName,
     });
-    const changes = ChangeSet.empty(RecordProbe).insertAll({
+    const changes = g.ChangeSet.empty(RecordProbe).insertAll({
       Entry: [...record.entries.values()],
       Media: [...record.media.values()],
       Package: [record.package],

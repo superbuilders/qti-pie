@@ -28,24 +28,7 @@
  * "Weight key" (§7.50.1), "Variable mapping source" and "Variable mapping target" (§7.48), and
  * "Template default target" (§5.152.1).
  */
-import {
-  check,
-  contained,
-  derived,
-  doubleText,
-  key,
-  lexicalForm,
-  Logic,
-  Num,
-  on,
-  pg,
-  query,
-  select,
-  Text,
-  Type,
-  v,
-} from "@bjornpagen/grizzle";
-import type { RelationName } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { booleanFalse, booleanTrue } from "#pantry/grammar/domains.ts";
 import { fallbackKind } from "#pantry/grammar/include.ts";
 import { includeParentKinds, natural } from "#pantry/grammar/install.ts";
@@ -104,16 +87,16 @@ const testIdentifiers = attributeValues("identifier", [...namedKinds, stimulusRe
  * {@link testIdentifiers} as a relation of `Qti`, which "Test overlay" holds each {@link Named} and
  * `StimulusRef` identifier to.
  */
-const TestIdentifier = derived("TestIdentifier", testIdentifiers);
+const TestIdentifier = g.derived("TestIdentifier", testIdentifiers);
 
 /**
  * Each name beside its element's kind, its parent and its pre-order interval `[start, end)`, by
  * the element's place: what every law over a test's or a bank's structure reads of a named
  * element.
  */
-export const structureNodeRows = query(QtiBase).rule((r) => {
-  const { identifier, package: pkg, path, start } = v(Named, "named");
-  const { end, kind, parent } = v(Node, "node");
+export const structureNodeRows = g.query(QtiBase).rule((r) => {
+  const { identifier, package: pkg, path, start } = g.v(Named, "named");
+  const { end, kind, parent } = g.v(Node, "node");
 
   return r
     .match(Named, { identifier, package: pkg, path, start })
@@ -124,7 +107,7 @@ export const structureNodeRows = query(QtiBase).rule((r) => {
 /**
  * {@link structureNodeRows} as a relation of `Qti`.
  */
-const StructureNode = derived("StructureNode", structureNodeRows);
+const StructureNode = g.derived("StructureNode", structureNodeRows);
 
 /**
  * The identifiers of an assembled document's parts, sections, section refs and item refs
@@ -133,8 +116,8 @@ const StructureNode = derived("StructureNode", structureNodeRows);
  * each names something (spec reading 152, decision 457 (2)). A test, a section document and every
  * document a site places is assembled, which holds every document a test's structure stands in.
  */
-const structureNamingRows = query(QtiBase).rule((r) => {
-  const { kind, package: pkg, path, start } = v(testIdentifiers, "identifier");
+const structureNamingRows = g.query(QtiBase).rule((r) => {
+  const { kind, package: pkg, path, start } = g.v(testIdentifiers, "identifier");
 
   return r
     .match(testIdentifiers, { kind, package: pkg, path, start })
@@ -146,7 +129,7 @@ const structureNamingRows = query(QtiBase).rule((r) => {
 /**
  * {@link structureNamingRows} as a relation of `Qti`.
  */
-const StructureNaming = derived("StructureNaming", structureNamingRows);
+const StructureNaming = g.derived("StructureNaming", structureNamingRows);
 
 /**
  * The `identifier` of each test's root, by its place: the attribute's `value`, collapsed.
@@ -160,8 +143,8 @@ const testRootIdentifiers = attributeValues("identifier", [testKind]);
  * tests of one package may share an identifier, which QTI makes unique nowhere (SV-KEY-01). A test
  * whose root writes no `identifier` has none, and AL3 refuses it.
  */
-const testRootRows = query(QtiBase).rule((r) => {
-  const { package: pkg, path, start, value: test } = v(testRootIdentifiers, "root");
+const testRootRows = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, start, value: test } = g.v(testRootIdentifiers, "root");
 
   return r
     .match(testRootIdentifiers, { package: pkg, path, start, value: test })
@@ -199,38 +182,39 @@ const categoryValues = attributeValues("category", [itemRefKind]);
  * `identifierBytes`. It holds each text's length, the one fact its law reads, never the text, so no
  * key holds a text of no byte bound: a `category`'s tokens of one length are one row.
  */
-const TestIdentifierBytes = derived(
+const TestIdentifierBytes = g.derived(
   "TestIdentifierBytes",
-  query(QtiBase)
+  g
+    .query(QtiBase)
     .rule((r) => {
-      const { package: pkg, path, start, value } = v(testRootIdentifiers, "root");
+      const { package: pkg, path, start, value } = g.v(testRootIdentifiers, "root");
 
       return r
         .match(testRootIdentifiers, { package: pkg, path, start, value })
-        .find({ bytes: Text.octetLength(value), package: pkg, path, start });
+        .find({ bytes: g.Text.octetLength(value), package: pkg, path, start });
     })
     .rule((r) => {
-      const { package: pkg, path, start, value } = v(categoryValues, "categories");
-      const { token } = v(r.tokens(value), "category");
+      const { package: pkg, path, start, value } = g.v(categoryValues, "categories");
+      const { token } = g.v(r.tokens(value), "category");
 
       return r
         .match(categoryValues, { package: pkg, path, start, value })
         .match(r.tokens(value), { token })
-        .find({ bytes: Text.octetLength(token), package: pkg, path, start });
+        .find({ bytes: g.Text.octetLength(token), package: pkg, path, start });
     })
     .rule((r) => {
-      const { package: pkg, path, start, value } = v(mappingTargets, "target");
+      const { package: pkg, path, start, value } = g.v(mappingTargets, "target");
 
       return r
         .match(mappingTargets, { package: pkg, path, start, value })
-        .find({ bytes: Text.octetLength(value), package: pkg, path, start });
+        .find({ bytes: g.Text.octetLength(value), package: pkg, path, start });
     }),
 );
 
 /**
  * {@link testRootRows} as a relation of `Qti`.
  */
-export const TestRoot = derived("TestRoot", testRootRows);
+export const TestRoot = g.derived("TestRoot", testRootRows);
 
 /**
  * Each item ref of a test document that names an item of the package, by its place: its test,
@@ -245,11 +229,11 @@ export const TestRoot = derived("TestRoot", testRootRows);
  * names an LTI link, or whose href lies outside the package, names no item document and has no row:
  * its test is not deliverable.
  */
-export const testMemberRows = query(QtiBase).rule((r) => {
-  const { package: pkg, path, test } = v(testRootRows, "test");
-  const { identifier: item, parent: section, start } = v(structureNodeRows, "ref");
-  const { target: document } = v(ItemRefDocument, "document");
-  const { end: partEnd, start: part } = v(Node, "part");
+export const testMemberRows = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, test } = g.v(testRootRows, "test");
+  const { identifier: item, parent: section, start } = g.v(structureNodeRows, "ref");
+  const { target: document } = g.v(ItemRefDocument, "document");
+  const { end: partEnd, start: part } = g.v(Node, "part");
 
   return r
     .match(testRootRows, { package: pkg, path, test })
@@ -270,7 +254,7 @@ export const testMemberRows = query(QtiBase).rule((r) => {
 /**
  * {@link testMemberRows} as a relation of `Qti`.
  */
-export const TestMember = derived("TestMember", testMemberRows);
+export const TestMember = g.derived("TestMember", testMemberRows);
 
 /**
  * Each item ref of a test beside every section that holds it, at any depth, by the item ref's place
@@ -279,9 +263,9 @@ export const TestMember = derived("TestMember", testMemberRows);
  * with matching identifier are matched. Items in sub-sections are included in this definition"
  * (§7.27.1, §7.28.1, §7.39.1).
  */
-const itemRefSectionRows = query(QtiBase).rule((r) => {
-  const { package: pkg, path, start } = v(testMemberRows, "member");
-  const { end: sectionEnd, identifier, start: section } = v(structureNodeRows, "section");
+const itemRefSectionRows = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, start } = g.v(testMemberRows, "member");
+  const { end: sectionEnd, identifier, start: section } = g.v(structureNodeRows, "section");
 
   return r
     .match(testMemberRows, { package: pkg, path, start })
@@ -300,7 +284,7 @@ const itemRefSectionRows = query(QtiBase).rule((r) => {
 /**
  * {@link itemRefSectionRows} as a relation of `Qti`.
  */
-export const ItemRefSection = derived("ItemRefSection", itemRefSectionRows);
+export const ItemRefSection = g.derived("ItemRefSection", itemRefSectionRows);
 
 /**
  * Each category an item ref is assigned to, by the item ref's place and the category's name: one
@@ -311,11 +295,11 @@ export const ItemRefSection = derived("ItemRefSection", itemRefSectionRows);
  * refuses a longer one at import over {@link TestIdentifierBytes}). An item ref that writes none, or
  * an empty one, has no row.
  */
-export const ItemRefCategory = derived(
+export const ItemRefCategory = g.derived(
   "ItemRefCategory",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, value } = v(categoryValues, "categories");
-    const { token: category } = v(r.tokens(value), "category");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start, value } = g.v(categoryValues, "categories");
+    const { token: category } = g.v(r.tokens(value), "category");
 
     return r
       .match(categoryValues, { package: pkg, path, start, value })
@@ -348,13 +332,13 @@ const submissionModes = attributeValues("submission-mode", [partKind]);
  * (`TestPartDType`), so a part that omits one has no row, and AL3 refuses it; a value outside its
  * enumeration is its value domain's to refuse.
  */
-const testPartRows = query(QtiBase).rule((r) => {
-  const { package: pkg, path, test } = v(testRootRows, "test");
-  const { identifier: part, start } = v(structureNodeRows, "part");
-  const { value: navigationValue } = v(navigationModes, "navigationValue");
-  const { value: submissionValue } = v(submissionModes, "submissionValue");
-  const { code: navigation } = v(NavigationModeLexical, "navigation");
-  const { code: submission } = v(SubmissionModeLexical, "submission");
+const testPartRows = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, test } = g.v(testRootRows, "test");
+  const { identifier: part, start } = g.v(structureNodeRows, "part");
+  const { value: navigationValue } = g.v(navigationModes, "navigationValue");
+  const { value: submissionValue } = g.v(submissionModes, "submissionValue");
+  const { code: navigation } = g.v(NavigationModeLexical, "navigation");
+  const { code: submission } = g.v(SubmissionModeLexical, "submission");
 
   return r
     .match(testRootRows, { package: pkg, path, test })
@@ -369,7 +353,7 @@ const testPartRows = query(QtiBase).rule((r) => {
 /**
  * {@link testPartRows} as a relation of `Qti`.
  */
-export const TestPart = derived("TestPart", testPartRows);
+export const TestPart = g.derived("TestPart", testPartRows);
 
 /**
  * The most UTF-8 bytes of a text PostgreSQL's regex engine reads in a query (grizzle's README,
@@ -382,28 +366,28 @@ const regexBytes = 268_435_454;
 /**
  * A guarded match's true, as a typed term.
  */
-const yes = Type.literal(pg.boolean, true);
+const yes = g.Type.literal(g.bool, true);
 
 /**
  * A guarded match's false, as a typed term.
  */
-const no = Type.literal(pg.boolean, false);
+const no = g.Type.literal(g.bool, false);
 
 /**
  * What a guarded parse of seconds gives where its guard does not hold, which its query's own guard
  * keeps from standing: no row holds it.
  */
-const noSeconds = Type.literal(pg["double precision"], 0);
+const noSeconds = g.Type.literal(g.float8, 0);
 
 /**
  * What a guarded parse of `max-attempts` gives where its guard does not hold; no row holds it.
  */
-const noAttempts = Type.literal(pg.integer, 0);
+const noAttempts = g.Type.literal(g.int4, 0);
 
 /**
  * What a guarded parse of `select` gives where its guard does not hold; no row holds it.
  */
-const noSelect = Type.literal(pg.bigint, 0n);
+const noSelect = g.Type.literal(g.int8, 0n);
 
 /**
  * The seconds one attribute of a `qti-time-limits` gives its scope, the element that holds it:
@@ -416,25 +400,25 @@ const noSelect = Type.literal(pg.bigint, 0n);
  * @returns The derived relation, by the scope's place.
  */
 const limitSeconds = <Name extends string>(
-  name: RelationName<Name>,
+  name: g.RelationName<Name>,
   attribute: "max-time" | "min-time",
 ) => {
   const values = attributeValues(attribute, [timeLimitsKind]);
 
-  return derived(
+  return g.derived(
     name,
-    query(QtiBase).rule((r) => {
-      const { package: pkg, path, start, value } = v(values, "limit");
-      const { parent: scope } = v(Node, "limits");
+    g.query(QtiBase).rule((r) => {
+      const { package: pkg, path, start, value } = g.v(values, "limit");
+      const { parent: scope } = g.v(Node, "limits");
 
       return r
         .match(values, { package: pkg, path, start, value })
         .match(Node, { kind: timeLimitsKind, package: pkg, parent: scope, path, start })
         .where(
           r.eq(
-            Logic.when(
-              Num.within(Text.octetLength(value), 0, regexBytes),
-              () => Logic.cond(Text.matches(value, doubleText), yes, no),
+            g.Logic.when(
+              g.Num.within(g.Text.octetLength(value), 0, regexBytes),
+              () => g.Logic.cond(g.Text.matches(value, g.float8Text), yes, no),
               no,
             ),
             true,
@@ -444,12 +428,12 @@ const limitSeconds = <Name extends string>(
           package: pkg,
           path,
           scope,
-          seconds: Logic.when(
-            Num.within(Text.octetLength(value), 0, regexBytes),
+          seconds: g.Logic.when(
+            g.Num.within(g.Text.octetLength(value), 0, regexBytes),
             () =>
-              Logic.when(
-                Text.matches(value, doubleText),
-                (double) => Text.parseDouble(double),
+              g.Logic.when(
+                g.Text.matches(value, g.float8Text),
+                (double) => g.Text.parseFloat8(double),
                 noSeconds,
               ),
             noSeconds,
@@ -485,9 +469,9 @@ const lateValues = attributeValues("allow-late-submission", [timeLimitsKind]);
  * (`TimeLimitsDType`), so a scope has a row exactly where its time limits write it true (`true` or
  * `1`).
  */
-const lateSubmissionRows = query(QtiBase).rule((r) => {
-  const { package: pkg, path, start, value } = v(lateValues, "late");
-  const { parent: scope } = v(Node, "limits");
+const lateSubmissionRows = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, start, value } = g.v(lateValues, "late");
+  const { parent: scope } = g.v(Node, "limits");
 
   return r
     .match(lateValues, { package: pkg, path, start, value })
@@ -499,7 +483,7 @@ const lateSubmissionRows = query(QtiBase).rule((r) => {
 /**
  * {@link lateSubmissionRows} as a relation of `Qti`.
  */
-export const LateSubmission = derived("LateSubmission", lateSubmissionRows);
+export const LateSubmission = g.derived("LateSubmission", lateSubmissionRows);
 
 /**
  * The six `xs:boolean` settings of `qti-item-session-control` (§7.19.2 to §7.19.7).
@@ -522,10 +506,11 @@ const sessionSettings = [
  * the absence of any applicable constraint" (§7.19), so the setting in force for an item ref is the
  * nearest scope's that writes it, and the XSD's default only where none does (spec reading 63).
  */
-const sessionControlRows = query(QtiBase)
+const sessionControlRows = g
+  .query(QtiBase)
   .rule((r) => {
-    const { name: setting, package: pkg, path, start, value } = v(Attribute, "setting");
-    const { parent: scope } = v(Node, "control");
+    const { name: setting, package: pkg, path, start, value } = g.v(Attribute, "setting");
+    const { parent: scope } = g.v(Node, "control");
 
     return r
       .match(Attribute, {
@@ -541,8 +526,8 @@ const sessionControlRows = query(QtiBase)
       .find({ package: pkg, path, scope, setting, value: true });
   })
   .rule((r) => {
-    const { name: setting, package: pkg, path, start, value } = v(Attribute, "setting");
-    const { parent: scope } = v(Node, "control");
+    const { name: setting, package: pkg, path, start, value } = g.v(Attribute, "setting");
+    const { parent: scope } = g.v(Node, "control");
 
     return r
       .match(Attribute, {
@@ -561,7 +546,7 @@ const sessionControlRows = query(QtiBase)
 /**
  * {@link sessionControlRows} as a relation of `Qti`.
  */
-export const SessionControl = derived("SessionControl", sessionControlRows);
+export const SessionControl = g.derived("SessionControl", sessionControlRows);
 
 /**
  * Each item session control's `max-attempts`, by its element's place, with its value.
@@ -574,30 +559,30 @@ const attemptValues = attributeValues("max-attempts", [sessionControlKind]);
  * items"; a negative value sets no limit either, spec reading 219). A scope that writes none has no
  * row.
  */
-const maxAttemptsRows = query(QtiBase).rule((r) => {
-  const { package: pkg, path, start, value } = v(attemptValues, "attempts");
-  const { parent: scope } = v(Node, "control");
+const maxAttemptsRows = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, start, value } = g.v(attemptValues, "attempts");
+  const { parent: scope } = g.v(Node, "control");
 
   return r
     .match(attemptValues, { package: pkg, path, start, value })
     .match(Node, { kind: sessionControlKind, package: pkg, parent: scope, path, start })
     .where(
       r.eq(
-        Logic.when(
-          Num.within(Text.octetLength(value), 0, regexBytes),
-          () => Logic.cond(Text.matches(value, lexicalForm(pg.integer)), yes, no),
+        g.Logic.when(
+          g.Num.within(g.Text.octetLength(value), 0, regexBytes),
+          () => g.Logic.cond(g.Text.matches(value, g.lexicalForm(g.int4)), yes, no),
           no,
         ),
         true,
       ),
     )
     .find({
-      attempts: Logic.when(
-        Num.within(Text.octetLength(value), 0, regexBytes),
+      attempts: g.Logic.when(
+        g.Num.within(g.Text.octetLength(value), 0, regexBytes),
         () =>
-          Logic.when(
-            Text.matches(value, lexicalForm(pg.integer)),
-            (form) => Type.cast(form, pg.integer),
+          g.Logic.when(
+            g.Text.matches(value, g.lexicalForm(g.int4)),
+            (form) => g.Type.cast(form, g.int4),
             noAttempts,
           ),
         noAttempts,
@@ -611,7 +596,7 @@ const maxAttemptsRows = query(QtiBase).rule((r) => {
 /**
  * {@link maxAttemptsRows} as a relation of `Qti`.
  */
-export const MaxAttempts = derived("MaxAttempts", maxAttemptsRows);
+export const MaxAttempts = g.derived("MaxAttempts", maxAttemptsRows);
 
 /**
  * Each `qti-selection`'s `select`, by its element's place, with its value.
@@ -623,18 +608,18 @@ const selectValues = attributeValues("select", [selectionKind]);
  * selected" (§5.129.1), an `xs:int`. A section that writes no selection has no row: "If no
  * selection rules are given it must be assumed that all elements are to be selected" (§5.129).
  */
-const sectionSelectionRows = query(QtiBase).rule((r) => {
-  const { package: pkg, path, start, value } = v(selectValues, "select");
-  const { parent: section } = v(Node, "selection");
+const sectionSelectionRows = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, start, value } = g.v(selectValues, "select");
+  const { parent: section } = g.v(Node, "selection");
 
   return r
     .match(selectValues, { package: pkg, path, start, value })
     .match(Node, { kind: selectionKind, package: pkg, parent: section, path, start })
     .where(
       r.eq(
-        Logic.when(
-          Num.within(Text.octetLength(value), 0, regexBytes),
-          () => Logic.cond(Text.matches(value, lexicalForm(pg.bigint)), yes, no),
+        g.Logic.when(
+          g.Num.within(g.Text.octetLength(value), 0, regexBytes),
+          () => g.Logic.cond(g.Text.matches(value, g.lexicalForm(g.int8)), yes, no),
           no,
         ),
         true,
@@ -644,12 +629,12 @@ const sectionSelectionRows = query(QtiBase).rule((r) => {
       package: pkg,
       path,
       section,
-      select: Logic.when(
-        Num.within(Text.octetLength(value), 0, regexBytes),
+      select: g.Logic.when(
+        g.Num.within(g.Text.octetLength(value), 0, regexBytes),
         () =>
-          Logic.when(
-            Text.matches(value, lexicalForm(pg.bigint)),
-            (form) => Type.cast(form, pg.bigint),
+          g.Logic.when(
+            g.Text.matches(value, g.lexicalForm(g.int8)),
+            (form) => g.Type.cast(form, g.int8),
             noSelect,
           ),
         noSelect,
@@ -660,7 +645,7 @@ const sectionSelectionRows = query(QtiBase).rule((r) => {
 /**
  * {@link sectionSelectionRows} as a relation of `Qti`.
  */
-export const SectionSelection = derived("SectionSelection", sectionSelectionRows);
+export const SectionSelection = g.derived("SectionSelection", sectionSelectionRows);
 
 /**
  * The selections that write `with-replacement` true, by their element's place.
@@ -672,9 +657,9 @@ const replacementValues = attributeValues("with-replacement", [selectionKind]);
  * 'with-replacement' to 'true' each element becomes eligible for selection multiple times"
  * (§5.129.2), an `xs:boolean` whose default is false.
  */
-const sectionReplacementRows = query(QtiBase).rule((r) => {
-  const { package: pkg, path, start, value } = v(replacementValues, "replacement");
-  const { parent: section } = v(Node, "selection");
+const sectionReplacementRows = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, start, value } = g.v(replacementValues, "replacement");
+  const { parent: section } = g.v(Node, "selection");
 
   return r
     .match(replacementValues, { package: pkg, path, start, value })
@@ -686,7 +671,7 @@ const sectionReplacementRows = query(QtiBase).rule((r) => {
 /**
  * {@link sectionReplacementRows} as a relation of `Qti`.
  */
-export const SectionReplacement = derived("SectionReplacement", sectionReplacementRows);
+export const SectionReplacement = g.derived("SectionReplacement", sectionReplacementRows);
 
 /**
  * The orderings that write `shuffle` true, by their element's place.
@@ -699,9 +684,9 @@ const shuffleValues = attributeValues("shuffle", [orderingKind]);
  * that writes no ordering, or one that does not shuffle, keeps its children in the order they are
  * defined.
  */
-const sectionShuffleRows = query(QtiBase).rule((r) => {
-  const { package: pkg, path, start, value } = v(shuffleValues, "shuffle");
-  const { parent: section } = v(Node, "ordering");
+const sectionShuffleRows = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, start, value } = g.v(shuffleValues, "shuffle");
+  const { parent: section } = g.v(Node, "ordering");
 
   return r
     .match(shuffleValues, { package: pkg, path, start, value })
@@ -713,14 +698,14 @@ const sectionShuffleRows = query(QtiBase).rule((r) => {
 /**
  * {@link sectionShuffleRows} as a relation of `Qti`.
  */
-export const SectionShuffle = derived("SectionShuffle", sectionShuffleRows);
+export const SectionShuffle = g.derived("SectionShuffle", sectionShuffleRows);
 
 /**
  * The parts of each section, by the part's place, with the section's: each child whose kind is a
  * section part (§4.2.15), an item ref, a section, a section ref or an include standing for one.
  */
-const sectionPartNodes = query(QtiBase).rule((r) => {
-  const { kind, package: pkg, parent: section, path, start } = v(Node, "part");
+const sectionPartNodes = g.query(QtiBase).rule((r) => {
+  const { kind, package: pkg, parent: section, path, start } = g.v(Node, "part");
 
   return r
     .match(Node, { kind, package: pkg, parent: section, parentKind: sectionKind, path, start })
@@ -733,9 +718,9 @@ const sectionPartNodes = query(QtiBase).rule((r) => {
  * `parts`: "Sub-sections always count as 1, regardless of how many child elements they have and
  * whether or not they are visible" (§5.129.1), so each part counts once (spec reading 79).
  */
-const selectedPartsRows = query(QtiBase).rule((r) => {
-  const { package: pkg, path, section, select: count } = v(sectionSelectionRows, "selection");
-  const { start } = v(sectionPartNodes, "part");
+const selectedPartsRows = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, section, select: count } = g.v(sectionSelectionRows, "selection");
+  const { start } = g.v(sectionPartNodes, "part");
 
   return r
     .match(sectionSelectionRows, { package: pkg, path, section, select: count })
@@ -747,8 +732,8 @@ const selectedPartsRows = query(QtiBase).rule((r) => {
  * The selections without replacement, by the section's place: "The number of children to select
  * may exceed the number of child elements defined only if with-replacement is true" (§5.129.1).
  */
-const selectionWithoutReplacementRows = query(QtiBase).rule((r) => {
-  const { package: pkg, path, section } = v(sectionSelectionRows, "selection");
+const selectionWithoutReplacementRows = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, section } = g.v(sectionSelectionRows, "selection");
 
   return r
     .match(sectionSelectionRows, { package: pkg, path, section })
@@ -759,7 +744,7 @@ const selectionWithoutReplacementRows = query(QtiBase).rule((r) => {
 /**
  * {@link selectionWithoutReplacementRows} as a relation of `Qti`.
  */
-const SelectionWithoutReplacement = derived(
+const SelectionWithoutReplacement = g.derived(
   "SelectionWithoutReplacement",
   selectionWithoutReplacementRows,
 );
@@ -768,9 +753,10 @@ const SelectionWithoutReplacement = derived(
  * The selections that select at most their section's parts, by the section's place: a section
  * that holds parts and selects at most their count, and one that holds none and selects none.
  */
-const BoundedSelection = derived(
+const BoundedSelection = g.derived(
   "BoundedSelection",
-  query(QtiBase)
+  g
+    .query(QtiBase)
     .rule((r) => {
       const {
         package: pkg,
@@ -778,15 +764,15 @@ const BoundedSelection = derived(
         path,
         section,
         select: count,
-      } = v(selectedPartsRows, "selection");
+      } = g.v(selectedPartsRows, "selection");
 
       return r
         .match(selectedPartsRows, { package: pkg, parts, path, section, select: count })
-        .where(r.le(count, Type.base(parts)))
+        .where(r.le(count, g.Type.base(parts)))
         .find({ package: pkg, path, section });
     })
     .rule((r) => {
-      const { package: pkg, path, section, select: count } = v(sectionSelectionRows, "selection");
+      const { package: pkg, path, section, select: count } = g.v(sectionSelectionRows, "selection");
 
       return r
         .match(sectionSelectionRows, { package: pkg, path, section, select: count })
@@ -799,9 +785,9 @@ const BoundedSelection = derived(
  * The required parts of each section, by the part's place: a part that writes `required` true
  * (§4.2.2 and §5.6.2, an `xs:boolean` whose default is false).
  */
-const requiredPartNodes = query(QtiBase).rule((r) => {
-  const { package: pkg, path, section, start } = v(sectionPartNodes, "part");
-  const { value } = v(Attribute, "required");
+const requiredPartNodes = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, section, start } = g.v(sectionPartNodes, "part");
+  const { value } = g.v(Attribute, "required");
 
   return r
     .match(sectionPartNodes, { package: pkg, path, section, start })
@@ -815,9 +801,9 @@ const requiredPartNodes = query(QtiBase).rule((r) => {
  * `select`: "It is an error if a section contains a selection rule that selects fewer child
  * elements than the number of required elements it contains" (§4.2.2).
  */
-const requiredPartsRows = query(QtiBase).rule((r) => {
-  const { package: pkg, path, section, select: count } = v(sectionSelectionRows, "selection");
-  const { start } = v(requiredPartNodes, "required");
+const requiredPartsRows = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, section, select: count } = g.v(sectionSelectionRows, "selection");
+  const { start } = g.v(requiredPartNodes, "required");
 
   return r
     .match(sectionSelectionRows, { package: pkg, path, section, select: count })
@@ -828,26 +814,26 @@ const requiredPartsRows = query(QtiBase).rule((r) => {
 /**
  * {@link requiredPartsRows} as a relation of `Qti`.
  */
-const RequiredParts = derived("RequiredParts", requiredPartsRows);
+const RequiredParts = g.derived("RequiredParts", requiredPartsRows);
 
 /**
  * The selecting sections that select at least as many children as they hold required parts, by
  * the section's place.
  */
-const RequirementMet = derived(
+const RequirementMet = g.derived(
   "RequirementMet",
-  query(QtiBase).rule((r) => {
+  g.query(QtiBase).rule((r) => {
     const {
       package: pkg,
       path,
       required,
       section,
       select: count,
-    } = v(requiredPartsRows, "required");
+    } = g.v(requiredPartsRows, "required");
 
     return r
       .match(requiredPartsRows, { package: pkg, path, required, section, select: count })
-      .where(r.le(Type.base(required), count))
+      .where(r.le(g.Type.base(required), count))
       .find({ package: pkg, path, section });
   }),
 );
@@ -858,10 +844,10 @@ const RequirementMet = derived(
  * or more instances of an item referred to by the same assessment-item-ref to appear in the
  * sequence of items for a test").
  */
-const replaceableItemRefRows = query(QtiBase).rule((r) => {
-  const { package: pkg, path, start } = v(structureNodeRows, "ref");
-  const { section } = v(sectionReplacementRows, "replacement");
-  const { end: sectionEnd } = v(Node, "section");
+const replaceableItemRefRows = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, start } = g.v(structureNodeRows, "ref");
+  const { section } = g.v(sectionReplacementRows, "replacement");
+  const { end: sectionEnd } = g.v(Node, "section");
 
   return r
     .match(structureNodeRows, { kind: itemRefKind, package: pkg, path, start })
@@ -881,16 +867,16 @@ const branchTargets = attributeValues("target", [branchRuleKind]);
  * holds it (an item ref, a section, a section ref or a test part, §5.23), its source's kind and
  * interval, and its target's identifier.
  */
-const namingBranchRuleRows = query(QtiBase).rule((r) => {
-  const { package: pkg, path, start, value: target } = v(branchTargets, "target");
-  const { parent: source } = v(Node, "rule");
-  const { end: sourceEnd, kind: sourceKind } = v(Node, "source");
+const namingBranchRuleRows = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, start, value: target } = g.v(branchTargets, "target");
+  const { parent: source } = g.v(Node, "rule");
+  const { end: sourceEnd, kind: sourceKind } = g.v(Node, "source");
 
   return r
     .match(branchTargets, { package: pkg, path, start, value: target })
     .match(Node, { kind: branchRuleKind, package: pkg, parent: source, path, start })
     .match(Node, { end: sourceEnd, kind: sourceKind, package: pkg, path, start: source })
-    .where(Logic.not(r.in(target, exits)))
+    .where(g.Logic.not(r.in(target, exits)))
     .find({ package: pkg, path, source, sourceEnd, sourceKind, start, target });
 });
 
@@ -901,7 +887,7 @@ const namingBranchRuleRows = query(QtiBase).rule((r) => {
  * element of its parent's document that places it, a section ref or an include, the root's own
  * document and 0 for the test's own instance, `instance` 0.
  */
-export const testInstances = query(QtiBase).rule((r) => {
+export const testInstances = g.query(QtiBase).rule((r) => {
   const {
     assembly,
     document: path,
@@ -911,7 +897,7 @@ export const testInstances = query(QtiBase).rule((r) => {
     site,
     siteDocument,
     start: instance,
-  } = v(Instance, "instance");
+  } = g.v(Instance, "instance");
 
   return r
     .match(Instance, {
@@ -938,10 +924,10 @@ export const testInstances = query(QtiBase).rule((r) => {
  * fragment twice makes two elements of one copy, as XInclude's merged document holds them.
  * `anchorDocument` is the anchor's document.
  */
-export const instanceAnchors = query(QtiBase).recursive("InstanceAnchor", {
+export const instanceAnchors = g.query(QtiBase).recursive("InstanceAnchor", {
   base: [
     (r) => {
-      const { assembly, document, package: pkg } = v(Instance, "root");
+      const { assembly, document, package: pkg } = g.v(Instance, "root");
 
       return r
         .match(Instance, { assembly, document, package: pkg, start: 0n })
@@ -955,7 +941,7 @@ export const instanceAnchors = query(QtiBase).recursive("InstanceAnchor", {
         site,
         siteDocument,
         start: instance,
-      } = v(Instance, "placed");
+      } = g.v(Instance, "placed");
 
       return r
         .match(Instance, { assembly, document, package: pkg, site, siteDocument, start: instance })
@@ -971,8 +957,8 @@ export const instanceAnchors = query(QtiBase).recursive("InstanceAnchor", {
         assembly,
         instance: parent,
         package: pkg,
-      } = v(self, "parent");
-      const { site, siteDocument, start: instance } = v(Instance, "child");
+      } = g.v(self, "parent");
+      const { site, siteDocument, start: instance } = g.v(Instance, "child");
 
       return r
         .match(self, { anchor, anchorDocument, assembly, instance: parent, package: pkg })
@@ -996,10 +982,16 @@ export const instanceAnchors = query(QtiBase).recursive("InstanceAnchor", {
  * named element's instance and place, with its identifier (spec reading 86): every name of every
  * document an instance of the test places.
  */
-const anchoredNameRows = query(QtiBase).rule((r) => {
-  const { anchor, anchorDocument, assembly, instance, package: pkg } = v(instanceAnchors, "anchor");
-  const { path } = v(testInstances, "instance");
-  const { identifier, start } = v(structureNodeRows, "name");
+const anchoredNameRows = g.query(QtiBase).rule((r) => {
+  const {
+    anchor,
+    anchorDocument,
+    assembly,
+    instance,
+    package: pkg,
+  } = g.v(instanceAnchors, "anchor");
+  const { path } = g.v(testInstances, "instance");
+  const { identifier, start } = g.v(structureNodeRows, "name");
 
   return r
     .match(instanceAnchors, { anchor, anchorDocument, assembly, instance, package: pkg })
@@ -1013,7 +1005,7 @@ const anchoredNameRows = query(QtiBase).rule((r) => {
  * two elements of one copy share an identifier, an included fragment placed twice there among
  * them.
  */
-const AnchoredName = derived("AnchoredName", anchoredNameRows);
+const AnchoredName = g.derived("AnchoredName", anchoredNameRows);
 
 /**
  * The distinct elements of a test's assembly with their identifiers, by the test and the element
@@ -1023,9 +1015,9 @@ const AnchoredName = derived("AnchoredName", anchoredNameRows);
  * element is its own, so "Test name key" keys it across the test (§4.2.1: "The identifier of the
  * section or item reference must be unique within the test").
  */
-const AssembledName = derived(
+const AssembledName = g.derived(
   "AssembledName",
-  query(QtiBase).rule((r) => {
+  g.query(QtiBase).rule((r) => {
     const {
       anchorDocument,
       assembly,
@@ -1033,7 +1025,7 @@ const AssembledName = derived(
       package: pkg,
       path,
       start,
-    } = v(anchoredNameRows, "name");
+    } = g.v(anchoredNameRows, "name");
 
     return r
       .match(anchoredNameRows, { anchorDocument, assembly, identifier, package: pkg, path, start })
@@ -1047,11 +1039,11 @@ const AssembledName = derived(
  * site of its ancestor the test document holds. An instance placed outside every part, an include
  * in the test's own rubric block, has none.
  */
-const instanceParts = query(QtiBase).recursive("InstancePart", {
+const instanceParts = g.query(QtiBase).recursive("InstancePart", {
   base: [
     (r) => {
-      const { assembly, package: pkg, site, start: instance } = v(Instance, "instance");
-      const { end: partEnd, start: part } = v(Node, "part");
+      const { assembly, package: pkg, site, start: instance } = g.v(Instance, "instance");
+      const { end: partEnd, start: part } = g.v(Node, "part");
 
       return r
         .match(Instance, {
@@ -1069,8 +1061,8 @@ const instanceParts = query(QtiBase).recursive("InstancePart", {
   ],
   rec: [
     (r, self) => {
-      const { assembly, instance: parent, package: pkg, part } = v(self, "parent");
-      const { start: instance } = v(Instance, "child");
+      const { assembly, instance: parent, package: pkg, part } = g.v(self, "parent");
+      const { start: instance } = g.v(Instance, "child");
 
       return r
         .match(self, { assembly, instance: parent, package: pkg, part })
@@ -1087,11 +1079,12 @@ const instanceParts = query(QtiBase).recursive("InstancePart", {
  * element's place: an element of the test document lies in the part whose interval holds it, and
  * an element of a document an instance places lies in that instance's part.
  */
-const assembledPartRows = query(QtiBase)
+const assembledPartRows = g
+  .query(QtiBase)
   .rule((r) => {
-    const { package: pkg, start } = v(structureNodeRows, "name");
-    const { path: assembly } = v(testRootRows, "test");
-    const { end: partEnd, start: part } = v(Node, "part");
+    const { package: pkg, start } = g.v(structureNodeRows, "name");
+    const { path: assembly } = g.v(testRootRows, "test");
+    const { end: partEnd, start: part } = g.v(Node, "part");
 
     return r
       .match(testRootRows, { package: pkg, path: assembly })
@@ -1101,9 +1094,9 @@ const assembledPartRows = query(QtiBase)
       .find({ assembly, instance: 0n, package: pkg, part, path: assembly, start });
   })
   .rule((r) => {
-    const { assembly, instance, package: pkg, part } = v(instanceParts, "instancePart");
-    const { path } = v(testInstances, "instance");
-    const { start } = v(structureNodeRows, "name");
+    const { assembly, instance, package: pkg, part } = g.v(instanceParts, "instancePart");
+    const { path } = g.v(testInstances, "instance");
+    const { start } = g.v(structureNodeRows, "name");
 
     return r
       .match(instanceParts, { assembly, instance, package: pkg, part })
@@ -1118,7 +1111,7 @@ const assembledPartRows = query(QtiBase)
  * such an instance (§5.98: replacement "enables two or more instances of an item referred to by
  * the same assessment-item-ref to appear in the sequence of items for a test").
  */
-const replacedInstances = query(QtiBase).recursive("ReplacedInstance", {
+const replacedInstances = g.query(QtiBase).recursive("ReplacedInstance", {
   base: [
     (r) => {
       const {
@@ -1127,9 +1120,9 @@ const replacedInstances = query(QtiBase).recursive("ReplacedInstance", {
         site,
         siteDocument,
         start: instance,
-      } = v(Instance, "instance");
-      const { section } = v(sectionReplacementRows, "replacement");
-      const { end: sectionEnd } = v(Node, "section");
+      } = g.v(Instance, "instance");
+      const { section } = g.v(sectionReplacementRows, "replacement");
+      const { end: sectionEnd } = g.v(Node, "section");
 
       return r
         .match(Instance, {
@@ -1148,8 +1141,8 @@ const replacedInstances = query(QtiBase).recursive("ReplacedInstance", {
   ],
   rec: [
     (r, self) => {
-      const { assembly, instance: parent, package: pkg } = v(self, "parent");
-      const { start: instance } = v(Instance, "child");
+      const { assembly, instance: parent, package: pkg } = g.v(self, "parent");
+      const { start: instance } = g.v(Instance, "child");
 
       return r
         .match(self, { assembly, instance: parent, package: pkg })
@@ -1166,10 +1159,11 @@ const replacedInstances = query(QtiBase).recursive("ReplacedInstance", {
  * instance and the item ref's place: one under a replacing section of its own document, or in a
  * document an instance a replacement repeats places ({@link replacedInstances}).
  */
-export const assembledReplaceableRows = query(QtiBase)
+export const assembledReplaceableRows = g
+  .query(QtiBase)
   .rule((r) => {
-    const { assembly, instance, package: pkg, path } = v(testInstances, "instance");
-    const { start } = v(replaceableItemRefRows, "ref");
+    const { assembly, instance, package: pkg, path } = g.v(testInstances, "instance");
+    const { start } = g.v(replaceableItemRefRows, "ref");
 
     return r
       .match(testInstances, { assembly, instance, package: pkg, path })
@@ -1177,9 +1171,9 @@ export const assembledReplaceableRows = query(QtiBase)
       .find({ assembly, instance, package: pkg, path, start });
   })
   .rule((r) => {
-    const { assembly, instance, package: pkg } = v(replacedInstances, "replaced");
-    const { path } = v(testInstances, "instance");
-    const { start } = v(structureNodeRows, "ref");
+    const { assembly, instance, package: pkg } = g.v(replacedInstances, "replaced");
+    const { path } = g.v(testInstances, "instance");
+    const { start } = g.v(structureNodeRows, "ref");
 
     return r
       .match(replacedInstances, { assembly, instance, package: pkg })
@@ -1193,9 +1187,9 @@ export const assembledReplaceableRows = query(QtiBase)
  * places its document and the rule's place (spec reading 87: each rule resolves once for each
  * placement of its document).
  */
-const branchResolutionRows = query(QtiBase).rule((r) => {
-  const { assembly, instance, package: pkg, path } = v(testInstances, "instance");
-  const { source, sourceEnd, sourceKind, start, target } = v(namingBranchRuleRows, "rule");
+const branchResolutionRows = g.query(QtiBase).rule((r) => {
+  const { assembly, instance, package: pkg, path } = g.v(testInstances, "instance");
+  const { source, sourceEnd, sourceKind, start, target } = g.v(namingBranchRuleRows, "rule");
 
   return r
     .match(testInstances, { assembly, instance, package: pkg, path })
@@ -1214,7 +1208,7 @@ const branchResolutionRows = query(QtiBase).rule((r) => {
 /**
  * {@link branchResolutionRows} as a relation of `Qti`.
  */
-const BranchResolution = derived("BranchResolution", branchResolutionRows);
+const BranchResolution = g.derived("BranchResolution", branchResolutionRows);
 
 /**
  * Each element a placed branch rule's target names in an instance that holds the rule's (spec
@@ -1232,7 +1226,8 @@ const BranchResolution = derived("BranchResolution", branchResolutionRows);
  * `partPath`, `partStart`, a placement's part being its site's), as every other candidate's are
  * its own.
  */
-const branchCandidateRows = query(QtiBase)
+const branchCandidateRows = g
+  .query(QtiBase)
   .rule((r) => {
     const {
       assembly,
@@ -1244,8 +1239,8 @@ const branchCandidateRows = query(QtiBase)
       sourceKind,
       start,
       target,
-    } = v(branchResolutionRows, "rule");
-    const { end: targetEnd, kind: namedKind, start: named } = v(structureNodeRows, "target");
+    } = g.v(branchResolutionRows, "rule");
+    const { end: targetEnd, kind: namedKind, start: named } = g.v(structureNodeRows, "target");
 
     return r
       .match(branchResolutionRows, {
@@ -1297,15 +1292,15 @@ const branchCandidateRows = query(QtiBase)
       sourceKind,
       start,
       target,
-    } = v(branchResolutionRows, "rule");
+    } = g.v(branchResolutionRows, "rule");
     const {
       end: ancestorEnd,
       instance: targetInstance,
       path: targetPath,
-    } = v(testInstances, "ancestor");
-    const { end: viaEnd, instance: via, site: point } = v(testInstances, "via");
-    const { end: pointEnd } = v(Node, "site");
-    const { end: targetEnd, kind: namedKind, start: named } = v(structureNodeRows, "target");
+    } = g.v(testInstances, "ancestor");
+    const { end: viaEnd, instance: via, site: point } = g.v(testInstances, "via");
+    const { end: pointEnd } = g.v(Node, "site");
+    const { end: targetEnd, kind: namedKind, start: named } = g.v(structureNodeRows, "target");
 
     return r
       .match(branchResolutionRows, {
@@ -1381,10 +1376,10 @@ const branchCandidateRows = query(QtiBase)
       sourceKind,
       start,
       target,
-    } = v(branchResolutionRows, "rule");
-    const { instance: included, path: includedPath, site } = v(testInstances, "included");
-    const { end: siteEnd } = v(Node, "include");
-    const { kind: namedKind, start: root } = v(structureNodeRows, "root");
+    } = g.v(branchResolutionRows, "rule");
+    const { instance: included, path: includedPath, site } = g.v(testInstances, "included");
+    const { end: siteEnd } = g.v(Node, "include");
+    const { kind: namedKind, start: root } = g.v(structureNodeRows, "root");
 
     return r
       .match(branchResolutionRows, {
@@ -1447,13 +1442,13 @@ const branchCandidateRows = query(QtiBase)
       sourceKind,
       start,
       target,
-    } = v(branchResolutionRows, "rule");
-    const { end: ancestorEnd, instance: holder, path: holderPath } = v(testInstances, "ancestor");
-    const { end: viaEnd, instance: via, site: point } = v(testInstances, "via");
-    const { end: pointEnd } = v(Node, "site");
-    const { instance: included, path: includedPath, site } = v(testInstances, "included");
-    const { end: siteEnd } = v(Node, "include");
-    const { kind: namedKind, start: root } = v(structureNodeRows, "root");
+    } = g.v(branchResolutionRows, "rule");
+    const { end: ancestorEnd, instance: holder, path: holderPath } = g.v(testInstances, "ancestor");
+    const { end: viaEnd, instance: via, site: point } = g.v(testInstances, "via");
+    const { end: pointEnd } = g.v(Node, "site");
+    const { instance: included, path: includedPath, site } = g.v(testInstances, "included");
+    const { end: siteEnd } = g.v(Node, "include");
+    const { kind: namedKind, start: root } = g.v(structureNodeRows, "root");
 
     return r
       .match(branchResolutionRows, {
@@ -1549,7 +1544,8 @@ const branchingKinds = [itemRefKind, sectionKind, sectionRefKind] as const;
  *
  * A reserved exit is admitted on every rule, and names no element.
  */
-const targetedBranchRuleRows = query(QtiBase)
+const targetedBranchRuleRows = g
+  .query(QtiBase)
   .rule((r) => {
     const {
       assembly,
@@ -1563,7 +1559,7 @@ const targetedBranchRuleRows = query(QtiBase)
       targetEnd,
       targetInstance,
       targetPath,
-    } = v(branchCandidateRows, "candidate");
+    } = g.v(branchCandidateRows, "candidate");
 
     return r
       .match(branchCandidateRows, {
@@ -1615,8 +1611,8 @@ const targetedBranchRuleRows = query(QtiBase)
       targetEnd,
       targetInstance,
       targetPath,
-    } = v(branchCandidateRows, "candidate");
-    const { part } = v(assembledPartRows, "sourcePart");
+    } = g.v(branchCandidateRows, "candidate");
+    const { part } = g.v(assembledPartRows, "sourcePart");
 
     return r
       .match(branchCandidateRows, {
@@ -1677,10 +1673,10 @@ const targetedBranchRuleRows = query(QtiBase)
  * The placed branch rules whose target names an element they may jump to: each targeted one, an
  * included fragment's root among them, judged at its include ({@link branchCandidateRows}).
  */
-const ResolvedBranchRule = derived(
+const ResolvedBranchRule = g.derived(
   "ResolvedBranchRule",
-  query(QtiBase).rule((r) => {
-    const { assembly, instance, package: pkg, start } = v(targetedBranchRuleRows, "rule");
+  g.query(QtiBase).rule((r) => {
+    const { assembly, instance, package: pkg, start } = g.v(targetedBranchRuleRows, "rule");
 
     return r
       .match(targetedBranchRuleRows, { assembly, instance, package: pkg, start })
@@ -1698,11 +1694,11 @@ const ResolvedBranchRule = derived(
  * section (§7.5). A section's visibility is its own `visible` alone, read only where written
  * (reading 173).
  */
-const shuffledSections = query(QtiBase).recursive("ShuffledSection", {
+const shuffledSections = g.query(QtiBase).recursive("ShuffledSection", {
   base: [
     (r) => {
-      const { assembly, instance, package: pkg, path } = v(testInstances, "instance");
-      const { section } = v(sectionShuffleRows, "shuffle");
+      const { assembly, instance, package: pkg, path } = g.v(testInstances, "instance");
+      const { section } = g.v(sectionShuffleRows, "shuffle");
 
       return r
         .match(testInstances, { assembly, instance, package: pkg, path })
@@ -1712,10 +1708,10 @@ const shuffledSections = query(QtiBase).recursive("ShuffledSection", {
   ],
   rec: [
     (r, self) => {
-      const { assembly, instance, package: pkg, path, section: parent } = v(self, "parent");
-      const { start: section } = v(Node, "loose");
-      const { value: visible } = v(Attribute, "visible");
-      const { value: together } = v(Attribute, "together");
+      const { assembly, instance, package: pkg, path, section: parent } = g.v(self, "parent");
+      const { start: section } = g.v(Node, "loose");
+      const { value: visible } = g.v(Attribute, "visible");
+      const { value: together } = g.v(Attribute, "together");
 
       return r
         .match(self, { assembly, instance, package: pkg, path, section: parent })
@@ -1738,12 +1734,12 @@ const shuffledSections = query(QtiBase).recursive("ShuffledSection", {
         package: pkg,
         path: parentPath,
         section: shuffler,
-      } = v(self, "parent");
-      const { document: path, site, start: instance } = v(Instance, "child");
-      const { kind: siteKind } = v(Node, "site");
-      const { start: root } = v(Node, "root");
-      const { value: visible } = v(Attribute, "visible");
-      const { value: together } = v(Attribute, "together");
+      } = g.v(self, "parent");
+      const { document: path, site, start: instance } = g.v(Instance, "child");
+      const { kind: siteKind } = g.v(Node, "site");
+      const { start: root } = g.v(Node, "root");
+      const { value: visible } = g.v(Attribute, "visible");
+      const { value: together } = g.v(Attribute, "together");
 
       return r
         .match(self, {
@@ -1802,7 +1798,7 @@ const shuffledSections = query(QtiBase).recursive("ShuffledSection", {
  * nearest of them, the one with the greatest start, is the section whose ordering orders the two
  * (§5.98).
  */
-const commonSectionCandidates = query(QtiBase).rule((r) => {
+const commonSectionCandidates = g.query(QtiBase).rule((r) => {
   const {
     assembly,
     instance,
@@ -1813,8 +1809,8 @@ const commonSectionCandidates = query(QtiBase).rule((r) => {
     start,
     targetEnd,
     targetPath,
-  } = v(targetedBranchRuleRows, "rule");
-  const { end: sectionEnd, start: section } = v(Node, "section");
+  } = g.v(targetedBranchRuleRows, "rule");
+  const { end: sectionEnd, start: section } = g.v(Node, "section");
 
   return r
     .match(targetedBranchRuleRows, {
@@ -1848,8 +1844,14 @@ const commonSectionCandidates = query(QtiBase).rule((r) => {
  * Each targeted branch rule with the nearest of its {@link commonSectionCandidates}, `nearest`, the
  * one with the greatest start.
  */
-const commonSectionRows = query(QtiBase).rule((r) => {
-  const { assembly, instance, package: pkg, section, start } = v(commonSectionCandidates, "common");
+const commonSectionRows = g.query(QtiBase).rule((r) => {
+  const {
+    assembly,
+    instance,
+    package: pkg,
+    section,
+    start,
+  } = g.v(commonSectionCandidates, "common");
 
   return r
     .match(commonSectionCandidates, { assembly, instance, package: pkg, section, start })
@@ -1861,10 +1863,10 @@ const commonSectionRows = query(QtiBase).rule((r) => {
  * together, whose "child elements ... are mixed into the parent's selection prior to shuffling"
  * (§5.98), by its place.
  */
-const mixedSectionRows = query(QtiBase).rule((r) => {
-  const { package: pkg, path, start } = v(Node, "section");
-  const { value: visible } = v(Attribute, "visible");
-  const { value: together } = v(Attribute, "together");
+const mixedSectionRows = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, start } = g.v(Node, "section");
+  const { value: visible } = g.v(Attribute, "visible");
+  const { value: together } = g.v(Attribute, "together");
 
   return r
     .match(Node, { kind: sectionKind, package: pkg, path, start })
@@ -1878,8 +1880,8 @@ const mixedSectionRows = query(QtiBase).rule((r) => {
  * The fixed elements, by place: an item ref or a section whose `fixed` is true (§4.2.3, §5.6.3:
  * "If a child element is fixed it must never be shuffled").
  */
-const fixedRows = query(QtiBase).rule((r) => {
-  const { package: pkg, path, start, value } = v(Attribute, "fixed");
+const fixedRows = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, start, value } = g.v(Attribute, "fixed");
 
   return r
     .match(Attribute, { name: "fixed", package: pkg, path, start, value })
@@ -1892,10 +1894,10 @@ const fixedRows = query(QtiBase).rule((r) => {
  * section: the owner, a section that shuffles, and each section a section of the pool mixes in
  * (§5.98).
  */
-const poolSections = query(QtiBase).recursive("PoolSection", {
+const poolSections = g.query(QtiBase).recursive("PoolSection", {
   base: [
     (r) => {
-      const { package: pkg, path, section } = v(sectionShuffleRows, "shuffle");
+      const { package: pkg, path, section } = g.v(sectionShuffleRows, "shuffle");
 
       return r
         .match(sectionShuffleRows, { package: pkg, path, section })
@@ -1904,8 +1906,8 @@ const poolSections = query(QtiBase).recursive("PoolSection", {
   ],
   rec: [
     (r, self) => {
-      const { owner, package: pkg, path, section: parent } = v(self, "pool");
-      const { start: section } = v(Node, "mixed");
+      const { owner, package: pkg, path, section: parent } = g.v(self, "pool");
+      const { start: section } = g.v(Node, "mixed");
 
       return r
         .match(self, { owner, package: pkg, path, section: parent })
@@ -1921,9 +1923,9 @@ const poolSections = query(QtiBase).recursive("PoolSection", {
  * The sections a pool mixes in, by place: a mixed section whose parent is a section of a pool,
  * whose children are its parent's pool's, so it owns no pool of its own.
  */
-const mixedIntoPool = query(QtiBase).rule((r) => {
-  const { package: pkg, path, section: parent } = v(poolSections, "pool");
-  const { start } = v(Node, "mixed");
+const mixedIntoPool = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, section: parent } = g.v(poolSections, "pool");
+  const { start } = g.v(Node, "mixed");
 
   return r
     .match(poolSections, { package: pkg, path, section: parent })
@@ -1935,8 +1937,8 @@ const mixedIntoPool = query(QtiBase).rule((r) => {
 /**
  * The owners of the pools a document's shuffles draw: each shuffling section no pool mixes in.
  */
-const poolOwners = query(QtiBase).rule((r) => {
-  const { package: pkg, path, section: owner } = v(sectionShuffleRows, "shuffle");
+const poolOwners = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, section: owner } = g.v(sectionShuffleRows, "shuffle");
 
   return r
     .match(sectionShuffleRows, { package: pkg, path, section: owner })
@@ -1949,9 +1951,9 @@ const poolOwners = query(QtiBase).rule((r) => {
  * a section of the pool that is no mixed section, which the shuffle moves whole, among them a site
  * (a section ref or an include), whose placed root is read in its own document (§5.98).
  */
-const poolBlocks = query(QtiBase).rule((r) => {
-  const { owner, package: pkg, path, section } = v(poolSections, "pool");
-  const { end, kind, start } = v(Node, "block");
+const poolBlocks = g.query(QtiBase).rule((r) => {
+  const { owner, package: pkg, path, section } = g.v(poolSections, "pool");
+  const { end, kind, start } = g.v(Node, "block");
 
   return r
     .match(poolOwners, { owner, package: pkg, path })
@@ -1965,8 +1967,8 @@ const poolBlocks = query(QtiBase).rule((r) => {
  * Each pool's unfixed blocks, by the document, the owner and the block's place: where the shuffle
  * may put an element that is not fixed.
  */
-const unfixedBlocks = query(QtiBase).rule((r) => {
-  const { owner, package: pkg, path, start } = v(poolBlocks, "block");
+const unfixedBlocks = g.query(QtiBase).rule((r) => {
+  const { owner, package: pkg, path, start } = g.v(poolBlocks, "block");
 
   return r
     .match(poolBlocks, { owner, package: pkg, path, start })
@@ -1977,8 +1979,8 @@ const unfixedBlocks = query(QtiBase).rule((r) => {
 /**
  * Each pool's first and last unfixed block ({@link unfixedBlocks}), by the document and the owner.
  */
-const unfixedSpans = query(QtiBase).rule((r) => {
-  const { owner, package: pkg, path, start } = v(unfixedBlocks, "block");
+const unfixedSpans = g.query(QtiBase).rule((r) => {
+  const { owner, package: pkg, path, start } = g.v(unfixedBlocks, "block");
 
   return r
     .match(unfixedBlocks, { owner, package: pkg, path, start })
@@ -1989,8 +1991,8 @@ const unfixedSpans = query(QtiBase).rule((r) => {
  * The pools a selection with replacement draws, by the document and the owner: one of whose
  * sections selects with replacement, so an element may stand in its sequence more than once.
  */
-const replacingPools = query(QtiBase).rule((r) => {
-  const { owner, package: pkg, path, section } = v(poolSections, "pool");
+const replacingPools = g.query(QtiBase).rule((r) => {
+  const { owner, package: pkg, path, section } = g.v(poolSections, "pool");
 
   return r
     .match(poolSections, { owner, package: pkg, path, section })
@@ -2004,7 +2006,7 @@ const replacingPools = query(QtiBase).rule((r) => {
  * the nearest section above both ({@link commonSectionRows}), with the source's block (`source`,
  * the one holding its point) and the target's (`target`).
  */
-const pooledBranchRows = query(QtiBase).rule((r) => {
+const pooledBranchRows = g.query(QtiBase).rule((r) => {
   const {
     assembly,
     instance,
@@ -2015,11 +2017,11 @@ const pooledBranchRows = query(QtiBase).rule((r) => {
     start,
     targetEnd,
     targetPath,
-  } = v(targetedBranchRuleRows, "rule");
-  const { nearest } = v(commonSectionRows, "common");
-  const { owner } = v(poolSections, "pool");
-  const { end: sourceEnd, start: source } = v(poolBlocks, "sourceBlock");
-  const { end: targetBlockEnd, start: target } = v(poolBlocks, "targetBlock");
+  } = g.v(targetedBranchRuleRows, "rule");
+  const { nearest } = g.v(commonSectionRows, "common");
+  const { owner } = g.v(poolSections, "pool");
+  const { end: sourceEnd, start: source } = g.v(poolBlocks, "sourceBlock");
+  const { end: targetBlockEnd, start: target } = g.v(poolBlocks, "targetBlock");
 
   return r
     .match(targetedBranchRuleRows, {
@@ -2069,7 +2071,8 @@ const pooledBranchRows = query(QtiBase).rule((r) => {
  *   among them;
  * - Or the source's block is fixed and every unfixed block of the pool comes before it.
  */
-const fixedBackwardRows = query(QtiBase)
+const fixedBackwardRows = g
+  .query(QtiBase)
   .rule((r) => {
     const {
       assembly,
@@ -2079,7 +2082,7 @@ const fixedBackwardRows = query(QtiBase)
       source,
       start,
       target,
-    } = v(pooledBranchRows, "rule");
+    } = g.v(pooledBranchRows, "rule");
 
     return r
       .match(pooledBranchRows, { assembly, instance, package: pkg, path, source, start, target })
@@ -2096,8 +2099,8 @@ const fixedBackwardRows = query(QtiBase)
       path,
       start,
       target,
-    } = v(pooledBranchRows, "rule");
-    const { first } = v(unfixedSpans, "span");
+    } = g.v(pooledBranchRows, "rule");
+    const { first } = g.v(unfixedSpans, "span");
 
     return r
       .match(pooledBranchRows, { assembly, instance, owner, package: pkg, path, start, target })
@@ -2115,8 +2118,8 @@ const fixedBackwardRows = query(QtiBase)
       path,
       source,
       start,
-    } = v(pooledBranchRows, "rule");
-    const { last } = v(unfixedSpans, "span");
+    } = g.v(pooledBranchRows, "rule");
+    const { last } = g.v(unfixedSpans, "span");
 
     return r
       .match(pooledBranchRows, { assembly, instance, owner, package: pkg, path, source, start })
@@ -2137,9 +2140,10 @@ const fixedBackwardRows = query(QtiBase)
  *   children in that placement ({@link shuffledSections}), so their order is drawn at delivery, and
  *   no `fixed` holds it backward in every draw ({@link fixedBackwardRows}).
  */
-const ForwardBranchRule = derived(
+const ForwardBranchRule = g.derived(
   "ForwardBranchRule",
-  query(QtiBase)
+  g
+    .query(QtiBase)
     .rule((r) => {
       const {
         assembly,
@@ -2149,7 +2153,7 @@ const ForwardBranchRule = derived(
         path,
         pointEnd,
         start,
-      } = v(targetedBranchRuleRows, "rule");
+      } = g.v(targetedBranchRuleRows, "rule");
 
       return r
         .match(targetedBranchRuleRows, {
@@ -2175,8 +2179,8 @@ const ForwardBranchRule = derived(
         targetEnd,
         targetInstance,
         targetPath,
-      } = v(targetedBranchRuleRows, "rule");
-      const { nearest } = v(commonSectionRows, "common");
+      } = g.v(targetedBranchRuleRows, "rule");
+      const { nearest } = g.v(commonSectionRows, "common");
 
       return r
         .match(targetedBranchRuleRows, {
@@ -2231,9 +2235,9 @@ const sectionFilters = attributeValues("section-identifier", sectionFilterKinds)
  * Each section filter placed in a test's assembly, by the test and the filter's place, with the
  * identifier it names: it resolves once for each test that places its document (spec reading 5).
  */
-const placedFilterRows = query(QtiBase).rule((r) => {
-  const { assembly, package: pkg, path } = v(testInstances, "instance");
-  const { start, value, valueDigest } = v(sectionFilters, "filter");
+const placedFilterRows = g.query(QtiBase).rule((r) => {
+  const { assembly, package: pkg, path } = g.v(testInstances, "instance");
+  const { start, value, valueDigest } = g.v(sectionFilters, "filter");
 
   return r
     .match(testInstances, { assembly, package: pkg, path })
@@ -2244,7 +2248,7 @@ const placedFilterRows = query(QtiBase).rule((r) => {
 /**
  * {@link placedFilterRows} as a relation of `Qti`.
  */
-const PlacedFilter = derived("PlacedFilter", placedFilterRows);
+const PlacedFilter = g.derived("PlacedFilter", placedFilterRows);
 
 /**
  * The sections and section refs a placed section filter names, by the test, the filter's place
@@ -2252,9 +2256,9 @@ const PlacedFilter = derived("PlacedFilter", placedFilterRows);
  * section document placed twice (reading 86), so a filter it names twice has two. A section ref,
  * the facade of its placement (§7.5), names it as a section does.
  */
-const FilteredSection = derived(
+const FilteredSection = g.derived(
   "FilteredSection",
-  query(QtiBase).rule((r) => {
+  g.query(QtiBase).rule((r) => {
     const {
       assembly,
       package: pkg,
@@ -2262,9 +2266,9 @@ const FilteredSection = derived(
       start,
       value,
       valueDigest,
-    } = v(placedFilterRows, "filter");
-    const { instance, path: sectionPath } = v(testInstances, "placement");
-    const { kind, start: section } = v(structureNodeRows, "section");
+    } = g.v(placedFilterRows, "filter");
+    const { instance, path: sectionPath } = g.v(testInstances, "placement");
+    const { kind, start: section } = g.v(structureNodeRows, "section");
 
     return r
       .match(placedFilterRows, { assembly, package: pkg, path, start, value, valueDigest })
@@ -2291,9 +2295,9 @@ const weightIdentifiers = attributeValues("identifier", [weightKind]);
  * (§7.50.1: "An item can have any number of weights, each one is given an identifier that is used
  * to refer to the weight in outcomes processing").
  */
-const weightNameRows = query(QtiBase).rule((r) => {
-  const { package: pkg, path, start, value: identifier } = v(weightIdentifiers, "weight");
-  const { parent: ref } = v(Node, "node");
+const weightNameRows = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, start, value: identifier } = g.v(weightIdentifiers, "weight");
+  const { parent: ref } = g.v(Node, "node");
 
   return r
     .match(weightIdentifiers, { package: pkg, path, start, value: identifier })
@@ -2314,20 +2318,20 @@ const weightValues = attributeValues("value", [weightKind]);
  * base-type float"), read as XML Schema reads an `xs:double`. A weight whose `value` is no double
  * is its value domain's to refuse, and has no row.
  */
-export const WeightValue = derived(
+export const WeightValue = g.derived(
   "WeightValue",
-  query(QtiBase).rule((r) => {
-    const { identifier, package: pkg, path, ref, start } = v(weightNameRows, "weight");
-    const { value } = v(weightValues, "value");
+  g.query(QtiBase).rule((r) => {
+    const { identifier, package: pkg, path, ref, start } = g.v(weightNameRows, "weight");
+    const { value } = g.v(weightValues, "value");
 
     return r
       .match(weightNameRows, { identifier, package: pkg, path, ref, start })
       .match(weightValues, { package: pkg, path, start, value })
       .where(
         r.eq(
-          Logic.when(
-            Num.within(Text.octetLength(value), 0, regexBytes),
-            () => Logic.cond(Text.matches(value, doubleText), yes, no),
+          g.Logic.when(
+            g.Num.within(g.Text.octetLength(value), 0, regexBytes),
+            () => g.Logic.cond(g.Text.matches(value, g.float8Text), yes, no),
             no,
           ),
           true,
@@ -2339,12 +2343,12 @@ export const WeightValue = derived(
         path,
         ref,
         start,
-        value: Logic.when(
-          Num.within(Text.octetLength(value), 0, regexBytes),
+        value: g.Logic.when(
+          g.Num.within(g.Text.octetLength(value), 0, regexBytes),
           () =>
-            Logic.when(
-              Text.matches(value, doubleText),
-              (double) => Text.parseDouble(double),
+            g.Logic.when(
+              g.Text.matches(value, g.float8Text),
+              (double) => g.Text.parseFloat8(double),
               noSeconds,
             ),
           noSeconds,
@@ -2362,8 +2366,8 @@ const testVariablesBases = attributeValues("base-type", ["qti-test-variables"]);
  * Each test variables expression that writes both a `weight-identifier` and a `base-type`, by its
  * place, with the base type's value as written (`BaseTypeEnum`, an `xs:string` enumeration).
  */
-const weightedBaseTypeRows = query(QtiBase).rule((r) => {
-  const { package: pkg, path, start, value, valueDigest } = v(testVariablesBases, "base");
+const weightedBaseTypeRows = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, start, value, valueDigest } = g.v(testVariablesBases, "base");
 
   return r
     .match(testVariablesBases, { package: pkg, path, start, value, valueDigest })
@@ -2374,7 +2378,7 @@ const weightedBaseTypeRows = query(QtiBase).rule((r) => {
 /**
  * {@link weightedBaseTypeRows} as a relation of `Qti`.
  */
-const WeightedBaseType = derived("WeightedBaseType", weightedBaseTypeRows);
+const WeightedBaseType = g.derived("WeightedBaseType", weightedBaseTypeRows);
 
 /**
  * Each variable mapping, by its place, with its item ref, `ref`, its `source` and its `target`
@@ -2383,10 +2387,10 @@ const WeightedBaseType = derived("WeightedBaseType", weightedBaseTypeRows);
  * during outcome processing"). Both attributes are required, so a mapping that omits one has no
  * row, and AL3 refuses it.
  */
-export const variableMappingRows = query(QtiBase).rule((r) => {
-  const { package: pkg, path, start, value: source } = v(mappingSources, "source");
-  const { value: target } = v(mappingTargets, "target");
-  const { parent: ref } = v(Node, "node");
+export const variableMappingRows = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, start, value: source } = g.v(mappingSources, "source");
+  const { value: target } = g.v(mappingTargets, "target");
+  const { parent: ref } = g.v(Node, "node");
 
   return r
     .match(mappingSources, { package: pkg, path, start, value: source })
@@ -2398,16 +2402,16 @@ export const variableMappingRows = query(QtiBase).rule((r) => {
 /**
  * {@link variableMappingRows} as a relation of `Qti`.
  */
-export const VariableMapping = derived("VariableMapping", variableMappingRows);
+export const VariableMapping = g.derived("VariableMapping", variableMappingRows);
 
 /**
  * Each variable mapping of an item ref that names an item, with the item's document, `item`
  * (`ItemRefDocument`). A mapping under an item ref that names an LTI link names no item, and is
  * accepted unchecked (spec reading 110).
  */
-const itemMappingRows = query(QtiBase).rule((r) => {
-  const { package: pkg, path, ref, source, start, target } = v(variableMappingRows, "mapping");
-  const { target: item } = v(ItemRefDocument, "item");
+const itemMappingRows = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, ref, source, start, target } = g.v(variableMappingRows, "mapping");
+  const { target: item } = g.v(ItemRefDocument, "item");
 
   return r
     .match(variableMappingRows, { package: pkg, path, ref, source, start, target })
@@ -2418,19 +2422,19 @@ const itemMappingRows = query(QtiBase).rule((r) => {
 /**
  * {@link itemMappingRows} as a relation of `Qti`.
  */
-const ItemMapping = derived("ItemMapping", itemMappingRows);
+const ItemMapping = g.derived("ItemMapping", itemMappingRows);
 
 /**
  * The outcome declarations' names, by the declaration's place, with its identifier.
  */
-const outcomeNames = select(NamedDeclaration, (d) =>
+const outcomeNames = g.select(NamedDeclaration, (d) =>
   d.eq(d.declarationKind, "qti-outcome-declaration"),
 );
 
 /**
  * The template declarations' names, by the declaration's place, with its identifier.
  */
-const templateNames = select(NamedDeclaration, (d) =>
+const templateNames = g.select(NamedDeclaration, (d) =>
   d.eq(d.declarationKind, "qti-template-declaration"),
 );
 
@@ -2438,16 +2442,17 @@ const templateNames = select(NamedDeclaration, (d) =>
  * The item mappings whose target names no other variable of their item (spec reading 97): its
  * target is its own source, or the item declares nothing of the target's name.
  */
-const freeMappingTargetRows = query(QtiViews)
+const freeMappingTargetRows = g
+  .query(QtiViews)
   .rule((r) => {
-    const { item, package: pkg, path, source, start } = v(itemMappingRows, "mapping");
+    const { item, package: pkg, path, source, start } = g.v(itemMappingRows, "mapping");
 
     return r
       .match(itemMappingRows, { item, package: pkg, path, source, start, target: source })
       .find({ package: pkg, path, start });
   })
   .rule((r) => {
-    const { item, package: pkg, path, start, target } = v(itemMappingRows, "mapping");
+    const { item, package: pkg, path, start, target } = g.v(itemMappingRows, "mapping");
 
     return r
       .match(itemMappingRows, { item, package: pkg, path, start, target })
@@ -2458,7 +2463,7 @@ const freeMappingTargetRows = query(QtiViews)
 /**
  * {@link freeMappingTargetRows} as a relation of `Qti`.
  */
-const FreeMappingTarget = derived("FreeMappingTarget", freeMappingTargetRows);
+const FreeMappingTarget = g.derived("FreeMappingTarget", freeMappingTargetRows);
 
 /**
  * Each template default's `template-identifier`, by its place.
@@ -2469,9 +2474,9 @@ const templateDefaultTargets = attributeValues("template-identifier", [templateD
  * Each template default, by its place, with its item ref, `ref`, and the template variable it
  * names, `template` (§5.152.1: "The identifier of the template variable affected").
  */
-const templateDefaultRows = query(QtiBase).rule((r) => {
-  const { package: pkg, path, start, value: template } = v(templateDefaultTargets, "default");
-  const { parent: ref } = v(Node, "node");
+const templateDefaultRows = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, start, value: template } = g.v(templateDefaultTargets, "default");
+  const { parent: ref } = g.v(Node, "node");
 
   return r
     .match(templateDefaultTargets, { package: pkg, path, start, value: template })
@@ -2485,11 +2490,11 @@ const templateDefaultRows = query(QtiBase).rule((r) => {
  * so it names none, which "Template default target" refuses; an item ref whose href lies outside
  * the package names an item the package does not hold, which no law reads (SV-LAW-02).
  */
-const PackagedTemplateDefault = derived(
+const PackagedTemplateDefault = g.derived(
   "PackagedTemplateDefault",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, ref, start, template } = v(templateDefaultRows, "default");
-    const { target } = v(ItemRefHref, "href");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, ref, start, template } = g.v(templateDefaultRows, "default");
+    const { target } = g.v(ItemRefHref, "href");
 
     return r
       .match(templateDefaultRows, { package: pkg, path, ref, start, template })
@@ -2501,9 +2506,9 @@ const PackagedTemplateDefault = derived(
 /**
  * Each template default whose item ref names an item, with the item's document, `item`.
  */
-const itemTemplateDefaultRows = query(QtiBase).rule((r) => {
-  const { package: pkg, path, ref, start, template } = v(templateDefaultRows, "default");
-  const { target: item } = v(ItemRefDocument, "item");
+const itemTemplateDefaultRows = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, ref, start, template } = g.v(templateDefaultRows, "default");
+  const { target: item } = g.v(ItemRefDocument, "item");
 
   return r
     .match(templateDefaultRows, { package: pkg, path, ref, start, template })
@@ -2514,15 +2519,15 @@ const itemTemplateDefaultRows = query(QtiBase).rule((r) => {
 /**
  * {@link itemTemplateDefaultRows} as a relation of `Qti`.
  */
-const ItemTemplateDefault = derived("ItemTemplateDefault", itemTemplateDefaultRows);
+const ItemTemplateDefault = g.derived("ItemTemplateDefault", itemTemplateDefaultRows);
 
 /**
  * Each named item ref of a test or a bank that names an item, by its place, with its identifier
  * and its item's document, `item`: what "Item ref identifier" holds to the item's own identifier.
  */
-const namedItemRefRows = query(QtiBase).rule((r) => {
-  const { identifier, package: pkg, path, start } = v(structureNodeRows, "ref");
-  const { target: item } = v(ItemRefDocument, "item");
+const namedItemRefRows = g.query(QtiBase).rule((r) => {
+  const { identifier, package: pkg, path, start } = g.v(structureNodeRows, "ref");
+  const { target: item } = g.v(ItemRefDocument, "item");
 
   return r
     .match(structureNodeRows, { identifier, kind: itemRefKind, package: pkg, path, start })
@@ -2533,7 +2538,7 @@ const namedItemRefRows = query(QtiBase).rule((r) => {
 /**
  * {@link namedItemRefRows} as a relation of `Qti`.
  */
-export const NamedItemRef = derived("NamedItemRef", namedItemRefRows);
+export const NamedItemRef = g.derived("NamedItemRef", namedItemRefRows);
 
 /**
  * The documents that hold something a delivery of one test document cannot deliver as that one
@@ -2544,33 +2549,34 @@ export const NamedItemRef = derived("NamedItemRef", namedItemRefRows);
  * outside the package (§5.6.5). Each is valid QTI, stored as written (conformance §4.4 lets a
  * system leave valid material it does not deliver unaltered).
  */
-const undeliverable = query(QtiBase)
+const undeliverable = g
+  .query(QtiBase)
   .rule((r) => {
-    const { package: pkg, path } = v(Node, "assembling");
+    const { package: pkg, path } = g.v(Node, "assembling");
 
     return r.match(Node, { kind: sectionRefKind, package: pkg, path }).find({ package: pkg, path });
   })
   .rule((r) => {
-    const { package: pkg, path } = v(Node, "assembling");
+    const { package: pkg, path } = g.v(Node, "assembling");
 
     return r
       .match(Node, { kind: includeKind, package: pkg, parentKind: sectionKind, path })
       .find({ package: pkg, path });
   })
   .rule((r) => {
-    const { package: pkg, path } = v(Node, "adaptive");
+    const { package: pkg, path } = g.v(Node, "adaptive");
 
     return r
       .match(Node, { kind: adaptiveSelectionKind, package: pkg, path })
       .find({ package: pkg, path });
   })
   .rule((r) => {
-    const { package: pkg, path } = v(sectionReplacementRows, "replacement");
+    const { package: pkg, path } = g.v(sectionReplacementRows, "replacement");
 
     return r.match(sectionReplacementRows, { package: pkg, path }).find({ package: pkg, path });
   })
   .rule((r) => {
-    const { package: pkg, path, start } = v(Node, "ref");
+    const { package: pkg, path, start } = g.v(Node, "ref");
 
     return r
       .match(Node, { kind: itemRefKind, package: pkg, path, start })
@@ -2586,10 +2592,10 @@ const undeliverable = query(QtiBase)
  * document. A test that is not deliverable is still valid QTI and stored: this is a reading of what
  * a one-document delivery serves, never a law (owner, 2026-11-20, J1).
  */
-export const DeliverableTest = derived(
+export const DeliverableTest = g.derived(
   "DeliverableTest",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, test } = v(testRootRows, "test");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start, test } = g.v(testRootRows, "test");
 
     return r
       .match(testRootRows, { package: pkg, path, start, test })
@@ -2619,14 +2625,15 @@ const parses = attributeValues("parse", [includeKind]);
  * Conformance §3: "the applications must be able to ignore or remove the unsupported data"), so
  * such an include is stored as written, no site, and never included (spec reading 85).
  */
-const unreadIncludes = query(QtiBase)
+const unreadIncludes = g
+  .query(QtiBase)
   .rule((r) => {
-    const { package: pkg, path, start } = v(xpointers, "xpointer");
+    const { package: pkg, path, start } = g.v(xpointers, "xpointer");
 
     return r.match(xpointers, { package: pkg, path, start }).find({ package: pkg, path, start });
   })
   .rule((r) => {
-    const { package: pkg, path, start } = v(parses, "parse");
+    const { package: pkg, path, start } = g.v(parses, "parse");
 
     return r
       .match(parses, { package: pkg, path, start, value: "text" })
@@ -2640,10 +2647,10 @@ const unreadIncludes = query(QtiBase)
  * another, so an include is a site exactly when pantry reads it; a section ref is a site of its own
  * (§7.5).
  */
-const ReadInclude = derived(
+const ReadInclude = g.derived(
   "ReadInclude",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, parentKind, path, start } = v(Node, "include");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, parentKind, path, start } = g.v(Node, "include");
 
     return r
       .match(Node, { kind: includeKind, package: pkg, parentKind, path, start })
@@ -2657,15 +2664,15 @@ const ReadInclude = derived(
  * The sites that are includes, by the include's place: "Test overlay" holds each to
  * {@link ReadInclude}.
  */
-const includeSites = select(Site, (s) => s.eq(s.kind, includeKind));
+const includeSites = g.select(Site, (s) => s.eq(s.kind, includeKind));
 
 /**
  * The includes that hold an `xi:fallback`, by the include's place: an `xi:fallback` node whose
  * parent is the include ("The xi:fallback element can appear only as a child of an xi:include
  * element", XInclude 1.0 Second Edition §3.2).
  */
-const fallbackIncludes = query(QtiBase).rule((r) => {
-  const { package: pkg, parent, path } = v(Node, "fallback");
+const fallbackIncludes = g.query(QtiBase).rule((r) => {
+  const { package: pkg, parent, path } = g.v(Node, "fallback");
 
   return r
     .match(Node, { kind: fallbackKind, package: pkg, parent, path })
@@ -2683,10 +2690,10 @@ const fallbackIncludes = query(QtiBase).rule((r) => {
  * (XInclude 1.0 Second Edition, §4.2 and §3.2): valid, so admitted, unplaced
  * ({@link UnplacedInclude}).
  */
-const PlacedIncludePath = derived(
+const PlacedIncludePath = g.derived(
   "PlacedIncludePath",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, start } = v(SitePath, "href");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start } = g.v(SitePath, "href");
 
     return r
       .match(SitePath, { entry: true, kind: includeKind, package: pkg, path, start })
@@ -2712,18 +2719,19 @@ const PlacedIncludePath = derived(
  *   rows were judged under, its document's context (spec reading 117): one written element is one
  *   row, judged in one context.
  */
-export const UnplacedInclude = derived(
+export const UnplacedInclude = g.derived(
   "UnplacedInclude",
-  query(QtiBase)
+  g
+    .query(QtiBase)
     .rule((r) => {
-      const { package: pkg, path, start } = v(Site, "site");
+      const { package: pkg, path, start } = g.v(Site, "site");
 
       return r
         .match(Site, { external: true, kind: includeKind, package: pkg, path, start })
         .find({ cause: UnplacedCause.handle("external"), package: pkg, path, start });
     })
     .rule((r) => {
-      const { package: pkg, path, start } = v(SitePath, "href");
+      const { package: pkg, path, start } = g.v(SitePath, "href");
 
       return r
         .match(SitePath, { entry: true, kind: includeKind, package: pkg, path, start })
@@ -2732,7 +2740,7 @@ export const UnplacedInclude = derived(
         .find({ cause: UnplacedCause.handle("fallback"), package: pkg, path, start });
     })
     .rule((r) => {
-      const { package: pkg, path, start } = v(Inclusion, "inclusion");
+      const { package: pkg, path, start } = g.v(Inclusion, "inclusion");
 
       return r
         .match(Inclusion, { package: pkg, path, places: false, start })
@@ -2748,7 +2756,7 @@ export const UnplacedInclude = derived(
         targetNearest,
         targetNearestKind,
         targetNearestPath,
-      } = v(SiteTarget, "target");
+      } = g.v(SiteTarget, "target");
 
       return (
         r
@@ -2765,14 +2773,14 @@ export const UnplacedInclude = derived(
           // Neither both outside every interaction nor both in one interaction: the site stands
           // under another nearest interaction than its target's rows are judged under.
           .where(
-            r.and(
-              r.or(r.ne(nearestKind, "document"), r.ne(targetNearestKind, "document")),
-              r.or(
+            r.and([
+              r.or([r.ne(nearestKind, "document"), r.ne(targetNearestKind, "document")]),
+              r.or([
                 r.ne(path, targetNearestPath),
                 r.ne(nearest, targetNearest),
                 r.ne(nearestKind, targetNearestKind),
-              ),
-            ),
+              ]),
+            ]),
           )
           .find({ cause: UnplacedCause.handle("context"), package: pkg, path, start })
       );
@@ -2784,10 +2792,10 @@ export const UnplacedInclude = derived(
  * holds it to `xml`, since "The xpointer attribute must not be present when parse="text""
  * (XInclude 1.0 Second Edition, §3.1).
  */
-const PointerParse = derived(
+const PointerParse = g.derived(
   "PointerParse",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, value, valueDigest } = v(parses, "parse");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start, value, valueDigest } = g.v(parses, "parse");
 
     return r
       .match(parses, { package: pkg, path, start, value, valueDigest })
@@ -2821,101 +2829,104 @@ const PointerParse = derived(
  */
 export const testOverlayLawsByName = {
   "Branch forward": declared("Branch forward", [
-    contained(
-      on(ResolvedBranchRule, "package", "assembly", "instance", "start"),
-      on(ForwardBranchRule, "package", "assembly", "instance", "start"),
+    g.contained(
+      g.on(ResolvedBranchRule, "package", "assembly", "instance", "start"),
+      g.on(ForwardBranchRule, "package", "assembly", "instance", "start"),
     ),
   ]),
   "Branch target": declared("Branch target", [
-    contained(
-      on(BranchResolution, "package", "assembly", "instance", "start"),
-      on(ResolvedBranchRule, "package", "assembly", "instance", "start"),
+    g.contained(
+      g.on(BranchResolution, "package", "assembly", "instance", "start"),
+      g.on(ResolvedBranchRule, "package", "assembly", "instance", "start"),
     ),
   ]),
   "E1 derived": declared("E1 derived", [
-    check("E1_derived", StructureNode, (n) => n.in(n.kind, namedKinds)),
+    g.check("E1_derived", StructureNode, (n) => n.in(n.kind, namedKinds)),
   ]),
   "Include parse": declared("Include parse", [
-    check("Include_parse", PointerParse, (p) => p.ne(p.value, "text")),
+    g.check("Include_parse", PointerParse, (p) => p.ne(p.value, "text")),
   ]),
   "Include target": declared("Include target", [
-    contained(
-      on(PlacedIncludePath, "package", "path", "start"),
-      on(SiteTarget, "package", "path", "start"),
+    g.contained(
+      g.on(PlacedIncludePath, "package", "path", "start"),
+      g.on(SiteTarget, "package", "path", "start"),
     ),
   ]),
   "Key text bound": declared("Key text bound", [
-    check("Key_text_bound", TestIdentifierBytes, (t) => t.le(t.bytes, identifierBytes)),
+    g.check("Key_text_bound", TestIdentifierBytes, (t) => t.le(t.bytes, identifierBytes)),
   ]),
   "Section identifier target": declared("Section identifier target", [
-    contained(
-      on(PlacedFilter, "package", "assembly", "path", "start"),
-      on(FilteredSection, "package", "assembly", "path", "start"),
+    g.contained(
+      g.on(PlacedFilter, "package", "assembly", "path", "start"),
+      g.on(FilteredSection, "package", "assembly", "path", "start"),
     ),
-    key(on(FilteredSection, "package", "assembly", "path", "start")),
+    g.key(g.on(FilteredSection, "package", "assembly", "path", "start")),
   ]),
   "Selection bound": declared("Selection bound", [
-    contained(
-      on(SelectionWithoutReplacement, "package", "path", "section"),
-      on(BoundedSelection, "package", "path", "section"),
+    g.contained(
+      g.on(SelectionWithoutReplacement, "package", "path", "section"),
+      g.on(BoundedSelection, "package", "path", "section"),
     ),
   ]),
   "Selection required": declared("Selection required", [
-    contained(
-      on(RequiredParts, "package", "path", "section"),
-      on(RequirementMet, "package", "path", "section"),
+    g.contained(
+      g.on(RequiredParts, "package", "path", "section"),
+      g.on(RequirementMet, "package", "path", "section"),
     ),
   ]),
   "Template default target": declared("Template default target", [
-    contained(
-      on(PackagedTemplateDefault, "package", "path", "ref"),
-      on(ItemRefDocument, "package", "path", "start"),
+    g.contained(
+      g.on(PackagedTemplateDefault, "package", "path", "ref"),
+      g.on(ItemRefDocument, "package", "path", "start"),
     ),
-    contained(
-      on(ItemTemplateDefault, "package", "item", "template"),
-      on(templateNames, "package", "path", "identifier"),
+    g.contained(
+      g.on(ItemTemplateDefault, "package", "item", "template"),
+      g.on(templateNames, "package", "path", "identifier"),
     ),
   ]),
   "Test name key": declared("Test name key", [
-    key(on(AnchoredName, "package", "assembly", "anchor", "identifier")),
-    key(on(AssembledName, "package", "assembly", "identifier")),
+    g.key(g.on(AnchoredName, "package", "assembly", "anchor", "identifier")),
+    g.key(g.on(AssembledName, "package", "assembly", "identifier")),
   ]),
   "Test overlay": declared("Test overlay", [
-    contained(on(ReadInclude, "package", "path", "start"), on(Site, "package", "path", "start")),
-    contained(
-      on(includeSites, "package", "path", "start"),
-      on(ReadInclude, "package", "path", "start"),
+    g.contained(
+      g.on(ReadInclude, "package", "path", "start"),
+      g.on(Site, "package", "path", "start"),
     ),
-    contained(
-      on(StructureNaming, "package", "path", "start"),
-      on(Named, "package", "path", "start"),
+    g.contained(
+      g.on(includeSites, "package", "path", "start"),
+      g.on(ReadInclude, "package", "path", "start"),
     ),
-    contained(
-      on(Named, "package", "path", "start", "identifier"),
-      on(TestIdentifier, "package", "path", "start", "value"),
+    g.contained(
+      g.on(StructureNaming, "package", "path", "start"),
+      g.on(Named, "package", "path", "start"),
     ),
-    contained(
-      on(StimulusRef, "package", "path", "start", "identifier"),
-      on(TestIdentifier, "package", "path", "start", "value"),
+    g.contained(
+      g.on(Named, "package", "path", "start", "identifier"),
+      g.on(TestIdentifier, "package", "path", "start", "value"),
+    ),
+    g.contained(
+      g.on(StimulusRef, "package", "path", "start", "identifier"),
+      g.on(TestIdentifier, "package", "path", "start", "value"),
     ),
   ]),
   "Variable mapping source": declared("Variable mapping source", [
-    contained(
-      on(ItemMapping, "package", "item", "source"),
-      on(outcomeNames, "package", "path", "identifier"),
+    g.contained(
+      g.on(ItemMapping, "package", "item", "source"),
+      g.on(outcomeNames, "package", "path", "identifier"),
     ),
   ]),
   "Variable mapping target": declared("Variable mapping target", [
-    check("Variable_mapping_target", VariableMapping, (m) =>
+    g.check("Variable_mapping_target", VariableMapping, (m) =>
       m.not(m.in(m.target, itemSessionVariables)),
     ),
-    contained(
-      on(ItemMapping, "package", "path", "start"),
-      on(FreeMappingTarget, "package", "path", "start"),
+    g.contained(
+      g.on(ItemMapping, "package", "path", "start"),
+      g.on(FreeMappingTarget, "package", "path", "start"),
     ),
   ]),
   "Weighted base": declared("Weighted base", [
-    check("Weighted_base", WeightedBaseType, (w) => w.eq(w.value, "float")),
+    g.check("Weighted_base", WeightedBaseType, (w) => w.eq(w.value, "float")),
   ]),
 } as const;
 

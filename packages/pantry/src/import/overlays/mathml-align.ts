@@ -37,7 +37,7 @@
  * children's, appending to its lists in place, so a document with one element of many children
  * costs time linear in its nodes (decision 357).
  */
-import type { Addition } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import { Option } from "effect";
 import { foldAt, governorOf, lexicalOf } from "#pantry/import/fold.ts";
 import type { AttributeIndex, DocumentView, Folds } from "#pantry/import/fold.ts";
@@ -60,12 +60,12 @@ import { integerForm } from "#pantry/qti/limits.ts";
  * One complete element of a cell as its cell's family nests it: without the group the nesting
  * supplies (`package`, `path` and `cell`, its cell's key), nor the `at` the family draws.
  */
-type CellLeafInsert = Omit<Addition<typeof CellLeaf>, "cell" | "package" | "path">;
+type CellLeafInsert = Omit<g.Addition<typeof CellLeaf>, "cell" | "package" | "path">;
 
 /**
  * A cell's row, with its leaves nested at its count field, in document order.
  */
-type MathCellRow = Omit<Addition<typeof MathCell>, "leaves"> & {
+type MathCellRow = Omit<g.Addition<typeof MathCell>, "leaves"> & {
   readonly leaves: readonly CellLeafInsert[];
 };
 
@@ -74,9 +74,9 @@ type MathCellRow = Omit<Addition<typeof MathCell>, "leaves"> & {
  * `(package, path, start)` ({@link keyTextOf}).
  */
 export interface MathmlAlignRows {
-  readonly MathAction: ReadonlyMap<string, Addition<typeof MathAction>>;
-  readonly MathAlignGroup: ReadonlyMap<string, Addition<typeof MathAlignGroup>>;
-  readonly MathAlignScope: ReadonlyMap<string, Addition<typeof MathAlignScope>>;
+  readonly MathAction: ReadonlyMap<string, g.Addition<typeof MathAction>>;
+  readonly MathAlignGroup: ReadonlyMap<string, g.Addition<typeof MathAlignGroup>>;
+  readonly MathAlignScope: ReadonlyMap<string, g.Addition<typeof MathAlignScope>>;
   readonly MathCell: ReadonlyMap<string, MathCellRow>;
 }
 
@@ -273,7 +273,7 @@ const placed = (reading: Reading, node: NodeRow<Composed>) => ({
  * @param node - The `m:maction`.
  * @returns Its row.
  */
-const actionOf = (reading: Reading, node: NodeRow<Composed>): Addition<typeof MathAction> => {
+const actionOf = (reading: Reading, node: NodeRow<Composed>): g.Addition<typeof MathAction> => {
   const lexical = lexicalOf(reading, node.start, "selection");
 
   return {
@@ -296,7 +296,7 @@ const actionOf = (reading: Reading, node: NodeRow<Composed>): Addition<typeof Ma
 const scopeOf = (
   reading: Reading,
   node: NodeRow<Composed>,
-): { readonly row: Addition<typeof MathAlignScope>; readonly scope: Scope } | undefined => {
+): { readonly row: g.Addition<typeof MathAlignScope>; readonly scope: Scope } | undefined => {
   const above = reading.standing.get(node.parent);
   const isCell = node.kind === "m:mtd";
   if (!isCell && above === undefined) {
@@ -344,7 +344,7 @@ const scopeOf = (
  */
 const leavesByCell = (
   leafNodes: readonly NodeRow<Composed>[],
-  scopes: ReadonlyMap<bigint, Addition<typeof MathAlignScope>>,
+  scopes: ReadonlyMap<bigint, g.Addition<typeof MathAlignScope>>,
 ): ReadonlyMap<bigint, readonly CellLeafInsert[]> => {
   const nested = new Map<bigint, CellLeafInsert[]>();
   for (const node of leafNodes) {
@@ -374,10 +374,10 @@ export const rowsOf = (view: DocumentView, ids: Place): MathmlAlignRows => {
     owns: new Map<bigint, Direction>([[documentStart, "ltr"]]),
     standing: new Map<bigint, Scope>(),
   };
-  const actions = new Map<string, Addition<typeof MathAction>>();
+  const actions = new Map<string, g.Addition<typeof MathAction>>();
   const cells = new Map<bigint, Omit<MathCellRow, "leaves">>();
-  const scopes = new Map<bigint, Addition<typeof MathAlignScope>>();
-  const groups = new Map<string, Addition<typeof MathAlignGroup>>();
+  const scopes = new Map<bigint, g.Addition<typeof MathAlignScope>>();
+  const groups = new Map<string, g.Addition<typeof MathAlignGroup>>();
   const leafNodes: NodeRow<Composed>[] = [];
   for (const node of flat.nodes) {
     if (node.parent === node.start || nonElements.has(node.kind)) {

@@ -6,7 +6,7 @@
  * hold. A card's catalog and an entry's card are each its node's parent, which its attribute holds
  * (`Attribute.parent`), so those keys are the stored level's (`#pantry/qti/catalog.ts`).
  */
-import { contained, Crypto, derived, key, on, query, v } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { Idref } from "#pantry/qti/attributes.ts";
 import { QtiBase } from "#pantry/qti/base.ts";
 import { Document } from "#pantry/qti/chardata.ts";
@@ -23,12 +23,12 @@ import { declared } from "#pantry/qti/law-entries.ts";
  * open one a wildcard admits) has no piece, and neither has an empty or blank one, which names
  * nothing.
  */
-const catalogReferences = query(QtiBase).rule((r) => {
-  const { package: pkg, path, start, token } = v(Idref, "reference");
+const catalogReferences = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, start, token } = g.v(Idref, "reference");
 
   return r
     .match(Idref, { name: "data-catalog-idref", package: pkg, path, start, token })
-    .find({ package: pkg, path, start, tokenDigest: Crypto.sha256(token) });
+    .find({ package: pkg, path, start, tokenDigest: g.Crypto.sha256(token) });
 });
 
 /**
@@ -44,10 +44,10 @@ const catalogReferences = query(QtiBase).rule((r) => {
  * {@link PlacedReference}'s are of disjoint documents, and every token of every document is in one
  * of the two.
  */
-const UnassembledReference = derived(
+const UnassembledReference = g.derived(
   "UnassembledReference",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, tokenDigest } = v(catalogReferences, "reference");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, tokenDigest } = g.v(catalogReferences, "reference");
 
     return r
       .match(catalogReferences, { package: pkg, path, tokenDigest })
@@ -64,11 +64,11 @@ const UnassembledReference = derived(
  * once for each assembly that places it, and the join is complete by its definition, with no row
  * stored or counted. It resolves among {@link AssembledCatalog}.
  */
-const PlacedReference = derived(
+const PlacedReference = g.derived(
   "PlacedReference",
-  query(QtiBase).rule((r) => {
-    const { assembly, document, package: pkg } = v(Instance, "instance");
-    const { tokenDigest } = v(catalogReferences, "reference");
+  g.query(QtiBase).rule((r) => {
+    const { assembly, document, package: pkg } = g.v(Instance, "instance");
+    const { tokenDigest } = g.v(catalogReferences, "reference");
 
     return r
       .match(Instance, { assembly, document, package: pkg })
@@ -83,11 +83,11 @@ const PlacedReference = derived(
  * catalog of a fragment two items include is bound in each item's assembly, and a catalog placed
  * twice in one assembly is one binding. Its `idDigest` is the catalog's.
  */
-export const AssembledCatalog = derived(
+export const AssembledCatalog = g.derived(
   "AssembledCatalog",
-  query(QtiViews).rule((r) => {
-    const { assembly, owner, package: pkg, path } = v(PlacedId, "placed");
-    const { idDigest } = v(CatalogId, "catalog");
+  g.query(QtiViews).rule((r) => {
+    const { assembly, owner, package: pkg, path } = g.v(PlacedId, "placed");
+    const { idDigest } = g.v(CatalogId, "catalog");
 
     return r
       .match(PlacedId, { assembly, owner, package: pkg, path })
@@ -106,16 +106,18 @@ export const AssembledCatalog = derived(
  */
 export const catalogOverlayLawsByName = {
   "Catalog reference": declared("Catalog reference", [
-    contained(
-      on(UnassembledReference, "package", "path", "tokenDigest"),
-      on(CatalogId, "package", "path", "idDigest"),
+    g.contained(
+      g.on(UnassembledReference, "package", "path", "tokenDigest"),
+      g.on(CatalogId, "package", "path", "idDigest"),
     ),
-    contained(
-      on(PlacedReference, "package", "assembly", "tokenDigest"),
-      on(AssembledCatalog, "package", "assembly", "idDigest"),
+    g.contained(
+      g.on(PlacedReference, "package", "assembly", "tokenDigest"),
+      g.on(AssembledCatalog, "package", "assembly", "idDigest"),
     ),
   ]),
-  "DocumentId key": declared("DocumentId key", [key(on(CatalogId, "package", "path", "idDigest"))]),
+  "DocumentId key": declared("DocumentId key", [
+    g.key(g.on(CatalogId, "package", "path", "idDigest")),
+  ]),
 } as const;
 
 /**

@@ -16,18 +16,7 @@
  * element's expanded name among them ({@link foreignNameBytes}); and the decimal parse's, which a
  * parse guards its own operand by ({@link parsedDecimalBytes}).
  */
-import {
-  law,
-  lexicalForm,
-  Logic,
-  Num,
-  pg,
-  regexTextMaxBytes,
-  str,
-  Text,
-  Type,
-} from "@bjornpagen/grizzle";
-import type { Facts, Term } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { anyText, Chars, isChars } from "#pantry/grammar/install.ts";
 import { entryOf } from "#pantry/vocab/laws.ts";
 import { publishedTemplates, urisOf } from "#pantry/qti/templates.ts";
@@ -81,9 +70,9 @@ export const nameMaxBytes = 255;
  * its key. An NCName is an `xs:ID`'s collapsed lexical form, so a manifest identifier is a name a
  * caller may choose.
  */
-export const PackageName = law(
+export const PackageName = g.law(
   entryOf("Package key"),
-  str.bytes(nameMaxBytes, str.regex(`^${ncName}$`)),
+  g.str.bytes(nameMaxBytes, g.str.regex(`^${ncName}$`)),
 );
 
 /**
@@ -122,16 +111,16 @@ export const entryPathBytes = 790;
  * `Entry`, `Document` and every row of a document hold it as their `path`, and a reference resolved
  * in the package names its target by one.
  */
-export const EntryPath = law(
+export const EntryPath = g.law(
   entryOf("Key text bound"),
-  str.bytes(entryPathBytes, str.regex("^[^/].*$", "su")),
+  g.str.bytes(entryPathBytes, g.str.regex("^[^/].*$", "su")),
 );
 
 /**
  * A text a query reads where it stands, as a view casts it into a key text: a plain text term of
  * any origin, an attribute's value or a node's string value as a rule reads it.
  */
-type TextTerm = Term<string, unknown, unknown, "text", string, Facts, string>;
+type TextTerm = g.Term<string, unknown, unknown, "text", string, g.Facts, string>;
 
 /**
  * The most UTF-8 bytes a QTI identifier holds in a key: what one B-tree entry leaves each
@@ -163,7 +152,7 @@ export const identifierBytes = 503;
  * A QTI identifier as a key holds it, of at most {@link identifierBytes} UTF-8 bytes: a
  * declaration's, a choice's, a reference's or an item variable's name.
  */
-export const QtiIdentifier = law(entryOf("Key text bound"), str.bytes(identifierBytes, Chars));
+export const QtiIdentifier = g.law(entryOf("Key text bound"), g.str.bytes(identifierBytes, Chars));
 
 /**
  * The most UTF-8 bytes a LOM text holds where a view keys it (`#pantry/qti/lom.ts`): a
@@ -192,7 +181,7 @@ export const lomTextBytes = 804;
 /**
  * A LOM text as a key holds it, of at most {@link lomTextBytes} UTF-8 bytes.
  */
-export const LomText = law(entryOf("Key text bound"), str.bytes(lomTextBytes, Chars));
+export const LomText = g.law(entryOf("Key text bound"), g.str.bytes(lomTextBytes, Chars));
 
 /**
  * The most UTF-8 bytes a language tag holds where a view keys it, case-folded: a language a
@@ -218,7 +207,7 @@ export const langTextBytes = 1607;
 /**
  * A language tag as a key holds it, of at most {@link langTextBytes} UTF-8 bytes.
  */
-export const LangText = law(entryOf("Key text bound"), str.bytes(langTextBytes, Chars));
+export const LangText = g.law(entryOf("Key text bound"), g.str.bytes(langTextBytes, Chars));
 
 /**
  * The most UTF-8 bytes a regular expression holds where a view keys it: an interaction's
@@ -243,7 +232,7 @@ export const patternTextBytes = 1607;
 /**
  * A regular expression as a key holds it, of at most {@link patternTextBytes} UTF-8 bytes.
  */
-export const PatternKey = law(entryOf("Key text bound"), str.bytes(patternTextBytes, Chars));
+export const PatternKey = g.law(entryOf("Key text bound"), g.str.bytes(patternTextBytes, Chars));
 
 /**
  * Cast a text a view keys into a bounded key text's type, under grizzle's byte guard (README, "A
@@ -265,10 +254,10 @@ export const PatternKey = law(entryOf("Key text bound"), str.bytes(patternTextBy
  * @returns It, as a key holds it.
  */
 const keyedAs = (text: TextTerm, type: typeof QtiIdentifier, bytes: number) =>
-  Logic.when(
-    Num.within(Text.octetLength(text), 0, bytes),
-    () => Type.cast(text, type),
-    Type.literal(type, ""),
+  g.Logic.when(
+    g.Num.within(g.Text.octetLength(text), 0, bytes),
+    () => g.Type.cast(text, type),
+    g.Type.literal(type, ""),
   );
 
 /**
@@ -349,9 +338,9 @@ export const namespaceNameBytes = 1604;
  * An element's namespace name as an open attribute's key holds it, of at most
  * {@link namespaceNameBytes} UTF-8 bytes, empty for none.
  */
-export const ElementNamespace = law(
+export const ElementNamespace = g.law(
   entryOf("Key text bound"),
-  str.bytes(namespaceNameBytes, anyText),
+  g.str.bytes(namespaceNameBytes, anyText),
 );
 
 /**
@@ -380,7 +369,7 @@ export const literalTextBytes = 1501;
 /**
  * A base value's text as a key holds it, of at most {@link literalTextBytes} UTF-8 bytes.
  */
-export const LiteralText = law(entryOf("Key text bound"), str.bytes(literalTextBytes, Chars));
+export const LiteralText = g.law(entryOf("Key text bound"), g.str.bytes(literalTextBytes, Chars));
 
 /**
  * Cast a lexical form a view keys into {@link LiteralText} ({@link keyedAs}): a map key or a lookup
@@ -396,13 +385,13 @@ export const keyedLiteral = (lexical: TextTerm) => keyedAs(lexical, LiteralText,
  * `regexTextMaxBytes`, the longest text PostgreSQL's regex engine reads. A longer one is refused,
  * a stated limit of the representation.
  */
-export const matchedTextBytes = regexTextMaxBytes;
+export const matchedTextBytes = g.regexTextMaxBytes;
 
 /**
  * The type of {@link matchedTextBytes}' texts: a run of XML `Char`s ({@link Chars}, a node's
  * characters folded or an attribute's value) of at most that many UTF-8 bytes.
  */
-export const matchedText = law(entryOf("Key text bound"), str.bytes(matchedTextBytes, Chars));
+export const matchedText = g.law(entryOf("Key text bound"), g.str.bytes(matchedTextBytes, Chars));
 
 /**
  * The most UTF-8 bytes of a decimal text a query reads by a parse, `Text.parseDecimal`:
@@ -462,7 +451,7 @@ const templateUriBytes = Math.max(...urisOf(publishedTemplates).map(utf8Length))
  * A published response processing template's URI as a key holds it, of at most
  * {@link templateUriBytes} UTF-8 bytes.
  */
-export const TemplateUri = law(entryOf("Key text bound"), str.bytes(templateUriBytes, Chars));
+export const TemplateUri = g.law(entryOf("Key text bound"), g.str.bytes(templateUriBytes, Chars));
 
 /**
  * Cast a response processing's `template` a view keys into {@link TemplateUri} ({@link keyedAs}).
@@ -502,4 +491,4 @@ export const isPackageName = (name: string): boolean =>
  * importer's reading of a selection (`#pantry/import/overlays/mathml-align.ts`) share this one
  * statement.
  */
-export const integerForm = lexicalForm(pg.bigint);
+export const integerForm = g.lexicalForm(g.int8);

@@ -30,7 +30,7 @@
  */
 import { randomBytes } from "node:crypto";
 import path from "node:path";
-import { Db } from "@bjornpagen/grizzle/runtime";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { assert, describe, layer } from "@effect/vitest";
 import { importRowsOf } from "@qti-pie/pantry/import/program.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
@@ -173,7 +173,7 @@ const publish = Effect.scoped(
     writeChoicePackage(dir);
 
     const rows = yield* importRowsOf(yield* readPackage(dir, choicePackage));
-    const db = yield* Db.open(suite.roles.result_runner, {});
+    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
     const published = yield* db.workload.publish.once({
       facts: { insert: rows.insert },
       params: { package: rows.package },
@@ -192,7 +192,7 @@ const publish = Effect.scoped(
 const measuredSitting = (test: string) =>
   Effect.gen(function* measure() {
     const { suite } = yield* SuiteLogin;
-    const db = yield* Db.open(suite.roles.result_runner, {});
+    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
     const child = `member-reads-${run}-${test}`;
     const taken = yield* db.workload.takeSitting.once({
       facts: {},

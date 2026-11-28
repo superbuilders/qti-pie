@@ -4,8 +4,7 @@
  * one cell every value of the ledger is held in ({@link QtiValue}), typed by pantry's `BaseType`
  * roster.
  */
-import { contract, pg, sha256, str, variant } from "@bjornpagen/grizzle";
-import type { VariantValueOf } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { BaseType, Chars } from "@qti-pie/pantry/grammar/install.ts";
 import { nameMaxBytes } from "@qti-pie/pantry/qti/limits.ts";
 import { mediaTypeBytes } from "@qti-pie/pantry/qti/media.ts";
@@ -38,23 +37,20 @@ export const integerDigits = 825;
  * is plate's integer as it is. One precision for every integer and point coordinate, so the app
  * mints one type.
  */
-export const QtiInteger = named(
-  "QTI integer",
-  contract("QtiInteger", pg.numeric(integerDigits, 0)),
-);
+export const QtiInteger = named("QTI integer", g.domain("QtiInteger", g.numeric(integerDigits, 0)));
 
 /**
  * QTI's float and duration, an IEEE double as plate holds one: NaN, the infinities and `-0` as
  * themselves. Inside a {@link QtiValue} a double compares by its identity, the cell's one equality:
  * `-0` and `0` two values, every NaN one.
  */
-export const QtiFloat = pg["double precision"];
+export const QtiFloat = g.float8;
 
 /**
  * A file value's name, of one character or more, since an empty name names no file (plate's
  * `parseLexical`): a file name, which a file system bounds at NAME_MAX (pantry's `nameMaxBytes`).
  */
-const FileName = named("File value bound", str.bytes(nameMaxBytes, someText));
+const FileName = named("File value bound", g.str.bytes(nameMaxBytes, someText));
 
 /**
  * A file value's MIME type as its sender states it, empty where none was reported: RFC 6838's type
@@ -62,7 +58,7 @@ const FileName = named("File value bound", str.bytes(nameMaxBytes, someText));
  * bound alone, never a media type's pattern: a candidate's upload states its type as the browser
  * sends it, and an answer is never refused for its spelling.
  */
-const FileType = named("File value bound", str.bytes(mediaTypeBytes, anyText));
+const FileType = named("File value bound", g.str.bytes(mediaTypeBytes, anyText));
 
 /**
  * One single of a QTI value (QTI 3.0.1 information model §8.14, BaseTypeEnum): grizzle's typed sum
@@ -93,14 +89,14 @@ const FileType = named("File value bound", str.bytes(mediaTypeBytes, anyText));
  *
  * A host value is its tag and its arm's fields: `{ tag: "integer", value: 3n }`.
  */
-export const QtiValue = variant(
+export const QtiValue = g.variant(
   "QtiValue",
   BaseType,
   {
-    boolean: { value: pg.boolean },
+    boolean: { value: g.bool },
     directedPair: { source: Chars, target: Chars },
     duration: { value: QtiFloat },
-    file: { digest: sha256, name: FileName, type: FileType },
+    file: { digest: g.sha256, name: FileName, type: FileType },
     float: { value: QtiFloat },
     identifier: { value: someText },
     integer: { value: QtiInteger },
@@ -123,4 +119,4 @@ export const QtiValue = variant(
  * One single as the ledger holds it on the host, a {@link QtiValue}'s value: its tag, the base type,
  * and its arm's fields (`{ tag: "pair", greatest: "B", least: "A" }`).
  */
-export type QtiSingle = VariantValueOf<typeof QtiValue.arms>;
+export type QtiSingle = g.VariantValueOf<typeof QtiValue.arms>;

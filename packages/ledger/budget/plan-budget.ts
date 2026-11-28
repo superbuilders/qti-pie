@@ -42,7 +42,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { Db, DbLayer, LiveSource, roleNameOf, served } from "@bjornpagen/grizzle/runtime";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { clusterDatabase, loginConnection } from "@qti-pie/pantry/db/connection.ts";
@@ -82,7 +82,7 @@ const { values } = parseArgs({
   },
 });
 
-const suite = served<typeof ResultSuite>(
+const suite = gRuntime.served<typeof ResultSuite>(
   JSON.parse(readFileSync(path.join(resultMigrations, "qti/served/result_suite.json"), "utf-8")),
   "result_suite",
 );
@@ -125,21 +125,21 @@ const layerOf = Effect.gen(function* layerOfSuite() {
   const connection = connectionOf(suite);
 
   return () =>
-    DbLayer.make({
+    gRuntime.DbLayer.make({
       ...connection,
       login: suite,
       pool: { max: 1 },
-    }).pipe(Layer.provide(LiveSource.layer({ ...connection, login: suite })));
+    }).pipe(Layer.provide(gRuntime.LiveSource.layer({ ...connection, login: suite })));
 });
 
-const openDb = () => Db.open(suite.roles.result_runner, {});
+const openDb = () => gRuntime.Db.open(suite.roles.result_runner, {});
 
 type SuiteDb = Effect.Success<ReturnType<typeof openDb>>;
 
 /**
  * The suite's presence role, a role of its own, which serves the beacon.
  */
-const openPresenceDb = () => Db.open(suite.roles.presence_runner, {});
+const openPresenceDb = () => gRuntime.Db.open(suite.roles.presence_runner, {});
 
 type PresenceDb = Effect.Success<ReturnType<typeof openPresenceDb>>;
 
@@ -540,7 +540,7 @@ const program = (run: Run) =>
         subject: {
           database,
           layer,
-          loginRole: roleNameOf(suite, { rolePrefix: database }),
+          loginRole: gRuntime.roleNameOf(suite, { rolePrefix: database }),
           statistics,
         },
         unitOf: (name) => name,

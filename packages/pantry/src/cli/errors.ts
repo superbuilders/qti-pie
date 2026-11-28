@@ -3,7 +3,7 @@
  * exit code each kind ends the process with, and {@link describeFailure}, which names the kind of
  * any failure a run ends with.
  */
-import type { CallError, CallErrorKind } from "@bjornpagen/grizzle/runtime";
+import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Match, Option, Predicate, Schema } from "effect";
 import type { Effect } from "effect";
 import { CliError } from "effect/cli";
@@ -92,7 +92,7 @@ export const kindHelp: Readonly<Record<Kind, string>> = {
  *
  * @see https://github.com/bjornpagen/grizzle/blob/71d2d91b41111cb719715d195d25b5a196040b6f/README.md#L3765-L3766
  */
-const callErrorHelp: Partial<Readonly<Record<CallErrorKind, string>>> = {
+const callErrorHelp: Partial<Readonly<Record<gRuntime.CallErrorKind, string>>> = {
   commitUnknown:
     "The commit got no answer, so the outcome is unknown: it may have committed. Read back what you wrote before running it again: look for the package by its name (`qti export --dry-run <dir> <name>`); the same package imported again under its name is unchanged, never a second copy.",
   transient:
@@ -141,7 +141,7 @@ const callErrorKinds = {
   transient: "database",
   transport: "database",
   unavailable: "database",
-} as const satisfies Readonly<Record<CallErrorKind, Kind>>;
+} as const satisfies Readonly<Record<gRuntime.CallErrorKind, Kind>>;
 
 /**
  * The kind of each failure {@link describeFailure} names by its tag alone, without importing the
@@ -186,7 +186,7 @@ const isKindedTag = (tag: string): tag is KindedTag => Object.hasOwn(kindByTag, 
  * @param failure - What a run failed with.
  * @returns Whether it is a call error.
  */
-const isCallError = (failure: unknown): failure is CallError =>
+const isCallError = (failure: unknown): failure is gRuntime.CallError =>
   Predicate.hasProperty(failure, "kind") &&
   Predicate.isString(failure.kind) &&
   Object.hasOwn(callErrorKinds, failure.kind) &&
@@ -400,7 +400,7 @@ const isMediaTag = (tag: string): tag is keyof typeof mediaHelp => Object.hasOwn
  * any value, so any of them may hold together.
  */
 interface ReadFailure {
-  readonly call: Option.Option<CallErrorKind>;
+  readonly call: Option.Option<gRuntime.CallErrorKind>;
   readonly refusal: Option.Option<DatabaseRefusal["witness"]>;
   readonly tag: Option.Option<string>;
   readonly uncompiled: boolean;
