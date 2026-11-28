@@ -122,8 +122,9 @@ const makeField = async (
  *   and `data-*`, so the Text Entry's look and the shared vocabulary's widths reach it;
  * - `alpha-math-entry`, a `span` the field stands in;
  * - `alpha-math-entry-field`, MathLive's `math-field`, named as the Text Entry's input is (its
- *   `aria-label` or `aria-labelledby`), keyboard-operable, its speech and live region MathLive's
- *   own, with the toggle that shows its virtual keyboard.
+ *   `aria-label` or `aria-labelledby`), keyboard-operable, its live region MathLive's own, with the
+ *   toggle that shows its virtual keyboard. The field has no speech of its own: MathLive's speak
+ *   commands and read-aloud say nothing (`setUpElement` in `#plate/alpha/math-entry/field.ts`).
  *
  * Every change writes the field's LaTeX, `field.value`, as typed, and the response read from it: an
  * empty field is no answer. A change the box does not take, a LaTeX no integer is written as in an

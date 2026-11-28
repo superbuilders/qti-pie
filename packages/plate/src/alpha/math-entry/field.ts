@@ -41,9 +41,10 @@
  * keys show: it replaces the classes MathLive's own shortcut keys carry, so those keys show as a
  * digit's do, the layer's `.digit` rule matching no key.
  *
- * The module is data and two self-contained functions, imported by the island and by the field's
+ * The module is data and three self-contained functions, imported by the island and by the field's
  * test support (`#specimen/alpha/math-entry.ts` in qti-pie's specimen), which runs
- * {@link setUpField}'s and {@link countKeycaps}'s own source in the page it drives.
+ * {@link setUpElement}'s, {@link setUpField}'s and {@link countKeycaps}'s own source in the page it
+ * drives.
  *
  * @module
  * @see https://mathlive.io/mathfield/guides/virtual-keyboard/
@@ -287,6 +288,28 @@ export const keyboardLayout: VirtualKeyboardLayout = calculatorOf(keyboardRows);
  * suite holds plate's keys against, and what a grader types AlphaTest's answers on.
  */
 export const alphaTestLayout: VirtualKeyboardLayout = calculatorOf(alphaTestRows);
+
+/**
+ * Set MathLive's field element up for the page, once, before any field is made: it loads no fonts
+ * of its own, makes no sound, and speaks nothing. Every sound MathLive makes goes through
+ * `playSound`, a key's click and a refused command's plonk, which alone loads a sound file or makes
+ * an audio context, so the element's `playSound` does nothing and MathLive's sound settings are
+ * left as they are, read by nothing; and everything it says goes through its two speech hooks,
+ * `speakHook` for its speak commands and `readAloudHook` for read-aloud, so both do nothing. These
+ * are the element's own, the page's for every field, and no field's option turns them back on: the
+ * field has no speech of its own, so it never talks over the page's read-aloud.
+ *
+ * The function reads nothing but its argument, so its own source runs where it is written out, as
+ * {@link setUpField}'s does.
+ *
+ * @param element MathLive's field element, `MathfieldElement`.
+ */
+export const setUpElement = (element: typeof MathfieldElement): void => {
+  element.fontsDirectory = null;
+  element.playSound = () => Promise.resolve();
+  element.speakHook = () => {};
+  element.readAloudHook = () => {};
+};
 
 /**
  * Set a math field up as AlphaTest's player did once the field stood in the page: its options,

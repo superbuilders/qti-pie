@@ -22,11 +22,18 @@
  * - ME5, a key's own work: ME1 and ME4 post the same in a page whose `Math.random` draws one number
  *   every time, where MathLive alone would name keys alike and run one key's command for
  *   another's.
+ * - ME6, no speech and no sound: every key a child has, every key of the keyboard, every character
+ *   typed and every key that types nothing, then MathLive's chords that speak and every way its
+ *   `speak` command speaks, read aloud or plain, neither calls the browser's speech synthesis nor
+ *   starts or asks for a sound, whichever speech engine the page names.
  *
  * Its kills, each a slip planted in plate's field as the page sets it up, which ME1, ME4 and
  * ME3's kept sequences catch: smart fences off, smart superscripts on, MathLive's inline shortcuts
  * back, the thin space dropped, a template key's squares back, a template that takes the number
- * before the caret, a key's LaTeX changed, the degree key gone, and scripts nested one deep.
+ * before the caret, a key's LaTeX changed, the degree key gone, and scripts nested one deep. ME6's,
+ * each a line of plate's `setUpElement` deleted: its speak hook, which MathLive's own speaks
+ * through the browser's speech synthesis, and its read-aloud hook, which MathLive's own plays
+ * through Polly's audio.
  *
  * @module
  */
@@ -45,6 +52,7 @@ import {
   namesOf,
   pressedKeys,
   setupOf,
+  speechEngines,
   typedAll,
   typedCharacters,
 } from "#specimen/alpha/math-entry.ts";
@@ -465,6 +473,17 @@ const FieldsLayer = Layer.effect(
  */
 const plateField = setupOf("plate");
 
+/**
+ * Every key a child has on plate's field (ME6), as three sequences, each pressed on a field of its
+ * own: each key of its keyboard, each character typed, and each key that types nothing, Enter among
+ * them.
+ */
+const everyKey: readonly (readonly MathEntryKey[])[] = [
+  plateKeycaps.map((keycap): MathEntryKey => ({ keycap })),
+  typedCharacters.map((typed): MathEntryKey => ({ typed })),
+  pressedKeys.map((pressed): MathEntryKey => ({ pressed })),
+];
+
 layer(FieldsLayer)("plate's math entry", (it) => {
   it.effect("ME1 and ME4: every key alone, and the thin space and the template's place", () =>
     Effect.gen(function* aloneRule() {
@@ -590,6 +609,35 @@ layer(FieldsLayer)("plate's math entry", (it) => {
               }),
           ),
         );
+      }),
+  );
+
+  it.effect(
+    "ME6: no key, chord or speak command makes the field speak or sound, whichever speech engine the page names",
+    () =>
+      Effect.gen(function* silentRule() {
+        const { borrow } = yield* Fields;
+        const cases = speechEngines.flatMap((engine) =>
+          everyKey.map((keys) => [engine, keys] as const),
+        );
+        const heard = yield* Effect.forEach(
+          cases,
+          ([engine, keys]) =>
+            borrow((field) =>
+              Effect.map(
+                Effect.orDie(field.heard(keys, plateField, engine)),
+                ({ sounds, speech }) =>
+                  sounds === 0 && speech === 0
+                    ? []
+                    : [
+                        `${engine} ${literalOf(keys)}: ${String(speech)} speech, ${String(sounds)} sounds`,
+                      ],
+              ),
+            ),
+          { concurrency: fieldCount },
+        );
+
+        assert.deepStrictEqual(heard.flat(), [], "the field says and sounds nothing");
       }),
   );
 
