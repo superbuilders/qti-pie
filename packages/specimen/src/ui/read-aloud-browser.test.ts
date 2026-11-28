@@ -133,7 +133,12 @@
  */
 import { isDeepStrictEqual } from "node:util";
 import { assert, layer } from "@effect/vitest";
-import { Context, Effect, Layer } from "effect";
+import { exhaust } from "@bjornpagen/testing/explore";
+import { noCoverage } from "@bjornpagen/testing/features";
+import { array, element } from "@bjornpagen/testing/gen";
+import type { Gen } from "@bjornpagen/testing/gen";
+import { searched } from "@bjornpagen/testing/vitest";
+import { Array as Arr, Context, Effect, Layer, Option } from "effect";
 import { connectionsPerHost, endlessName, finiteName } from "#specimen/ui/hydrated.ts";
 import type { Endless, Finite, Recordings } from "#specimen/ui/hydrated.ts";
 import { graph, line, media, passage, said } from "#specimen/ui/read-aloud-items.ts";
@@ -146,6 +151,7 @@ import type {
   SceneSpec,
   ShowSpec,
 } from "#specimen/ui/read-aloud-scenes.ts";
+import { boxHolds } from "#specimen/test/box.ts";
 
 /**
  * The recordings the rules name, each named once, by a key of its own, so a name is one kind of
@@ -199,6 +205,167 @@ const named = {
   question1: "Listen to question 1",
   text1: "Listen to text 1",
 } as const;
+
+/**
+ * A read-aloud control a scene holds: the show it stands in, the part of its item it reads, the
+ * name plate gives it, and the recording the scene gives that part, one that never ends, so whether
+ * it sounds is a fact of any moment.
+ */
+interface Control {
+  readonly label: Endless;
+  readonly name: string;
+  readonly part: string;
+  readonly show: string;
+}
+
+/**
+ * The one voice, as the product's rules state it, written apart from plate's code: a press plays
+ * its own control's recording and stops whatever else plays (RB2, RB3), and a press of the control
+ * playing stops it, so nothing sounds (RB2, RB8).
+ */
+const oneVoice =
+  "a press plays its own control's recording and stops whatever else plays, and a press of the control playing stops it, so nothing sounds";
+
+/**
+ * What sounds after each press of a sequence, by {@link oneVoice}: the press's control, or nothing
+ * where the press stopped its own control's recording.
+ *
+ * @param presses The controls pressed, in order.
+ * @returns What sounds after each press.
+ */
+const voicesAfter = (presses: readonly Control[]): readonly Option.Option<Control>[] =>
+  Arr.drop(
+    Arr.scan(presses, Option.none<Control>(), (playing, press) =>
+      Option.exists(playing, (each) => each === press) ? Option.none() : Option.some(press),
+    ),
+    1,
+  );
+
+/**
+ * The addresses a scene gives one show's parts: each of its controls' recordings, by part.
+ *
+ * @param controls The scene's controls.
+ * @param show The show.
+ * @param recordings The page's recordings.
+ * @returns The addresses, by part.
+ */
+const givenIn = (
+  controls: readonly Control[],
+  show: string,
+  recordings: Recordings,
+): Readonly<Record<string, string>> =>
+  Object.fromEntries(
+    controls
+      .filter((control) => control.show === show)
+      .map((control) => [control.part, recordings.endless(control.label)]),
+  );
+
+/**
+ * Name a sequence of presses, as a case's literal.
+ *
+ * @param presses The controls pressed, in order.
+ * @returns The name.
+ */
+const pressesNamed = (presses: readonly Control[]): string =>
+  presses.map((press) => `${press.name} in ${press.show}`).join(", then ");
+
+/**
+ * RB3's controls: the first choice of each of two items, `i1` and `i2`, each a recording of its
+ * own.
+ */
+const acrossItems: Arr.NonEmptyReadonlyArray<Control> = [
+  { label: recording.a1, name: named.choice1, part: "apple", show: "i1" },
+  { label: recording.c2, name: named.choice1, part: "apple", show: "i2" },
+];
+
+/**
+ * RB3's box: every sequence of three presses of {@link acrossItems}. Each press is checked as it is
+ * heard, so every sequence of one or two is checked as the start of one of three, and three
+ * presses take the voice through every step {@link oneVoice} makes: from silence, a recording or a
+ * press that stopped its own, to each control's press.
+ */
+const acrossItemsPresses: Gen<readonly Control[]> = array(element(acrossItems), {
+  max: 3,
+  min: 3,
+});
+
+/**
+ * How many cases {@link acrossItemsPresses} draws: every sequence of three of two controls.
+ */
+const ACROSS_ITEMS = 2 ** 3;
+
+/**
+ * RB11's controls: the first and the second choice of `i1` and the first choice of `i2`, each a
+ * recording of its own.
+ */
+const rapid: Arr.NonEmptyReadonlyArray<Control> = [
+  { label: recording.a, name: named.choice1, part: "apple", show: "i1" },
+  { label: recording.b, name: named.choice2, part: "pear", show: "i1" },
+  { label: recording.c, name: named.choice1, part: "apple", show: "i2" },
+];
+
+/**
+ * RB11's box: every sequence of two or three presses of {@link rapid}, rapid presses being more
+ * than one.
+ */
+const rapidPresses: Gen<readonly Control[]> = array(element(rapid), { max: 3, min: 2 });
+
+/**
+ * How many cases {@link rapidPresses} draws: every sequence of two or three of three controls.
+ */
+const RAPID = 3 ** 2 + 3 ** 3;
+
+/**
+ * RB18's controls: the first and the second label of the Gap Match `gm`'s sentence, and the text of
+ * the said item `i1`, each a recording of its own.
+ */
+const gapMatchLabels: Arr.NonEmptyReadonlyArray<Control> = [
+  { label: recording.least, name: named.label1, part: "least", show: "gm" },
+  { label: recording.greatest, name: named.label2, part: "greatest", show: "gm" },
+  { label: recording.stem, name: named.text1, part: "stem", show: "i1" },
+];
+
+/**
+ * RB18's box: every sequence of three presses of {@link gapMatchLabels}, each checked as it is
+ * heard, as {@link acrossItemsPresses} is.
+ */
+const gapMatchPresses: Gen<readonly Control[]> = array(element(gapMatchLabels), {
+  max: 3,
+  min: 3,
+});
+
+/**
+ * How many cases {@link gapMatchPresses} draws: every sequence of three of three controls.
+ */
+const GAP_MATCH_LABELLED = 3 ** 3;
+
+/**
+ * RB23's controls: the stem of the picture graph `g` and the first and the second of its category
+ * labels, each a recording of its own.
+ */
+const graphLabels: Arr.NonEmptyReadonlyArray<Control> = [
+  { label: recording.stem, name: named.text1, part: "stem", show: "g" },
+  { label: recording.apples, name: named.label1, part: "apples", show: "g" },
+  { label: recording.pears, name: named.label2, part: "pears", show: "g" },
+];
+
+/**
+ * RB23's box: every sequence of three presses of {@link graphLabels}, each checked as it is heard,
+ * as {@link acrossItemsPresses} is.
+ */
+const graphPresses: Gen<readonly Control[]> = array(element(graphLabels), { max: 3, min: 3 });
+
+/**
+ * How many cases {@link graphPresses} draws: every sequence of three of three controls.
+ */
+const GRAPH_LABELLED = 3 ** 3;
+
+/**
+ * How long one case of a box may run before it is stopped and reported: a hang guard, never a
+ * budget. A case opens its scene twice, plain and under `<StrictMode>`, and presses up to three
+ * controls in each.
+ */
+const caseHang = "2 minutes";
 
 /**
  * Write an item a host shows: a document, its instance, and its recordings' addresses, each part
@@ -310,6 +477,63 @@ const soundsNow = (page: Driven, step: string, ...labels: readonly Endless[]) =>
           ];
     }),
   );
+
+/**
+ * Check that exactly what a voice leaves sounding sounds now ({@link soundsNow}): the recording of
+ * the control it names, or nothing.
+ *
+ * @param page The page.
+ * @param step The step, for the fault.
+ * @param voice The control whose recording sounds, none for nothing.
+ * @returns The fault, none where exactly that sounds.
+ */
+const soundsOf = (page: Driven, step: string, voice: Option.Option<Control>) =>
+  Option.match(voice, {
+    onNone: () => soundsNow(page, step),
+    onSome: (playing) => soundsNow(page, step, playing.label),
+  });
+
+/**
+ * Press each control of a sequence, one at a time, each heard before the next, and check after each
+ * press that exactly what {@link oneVoice} leaves sounding sounds ({@link voicesAfter}).
+ *
+ * @param page The page.
+ * @param presses The controls pressed, in order.
+ * @returns The faults, none where each press left that sounding.
+ */
+const pressedInTurn = (page: Driven, presses: readonly Control[]) =>
+  Effect.map(
+    Effect.forEach(Arr.zip(presses, voicesAfter(presses)), ([press, voice], index) =>
+      Effect.gen(function* pressedOne() {
+        yield* page.press(press.show, press.name);
+        yield* page.heard;
+
+        return yield* soundsOf(
+          page,
+          `press ${String(index + 1)}, ${press.name} in ${press.show}`,
+          voice,
+        );
+      }),
+    ),
+    Arr.flatten,
+  );
+
+/**
+ * Check the recordings the page started to play ({@link playsIn}) against those a sequence of
+ * presses starts: each press after which its own recording sounds is that recording's one `play`,
+ * and a press that stops its own recording starts none.
+ *
+ * @param account The page's account.
+ * @param presses The controls pressed, in order.
+ * @returns The fault, none where the page played those.
+ */
+const playsFaults = (account: Account, presses: readonly Control[]): readonly string[] => {
+  const started = Arr.getSomes(voicesAfter(presses))
+    .map((control) => control.label)
+    .join(" ");
+
+  return playsIn(account) === started ? [] : [`played "${playsIn(account)}", not "${started}"`];
+};
 
 /**
  * Count the events of a recording the page saw.
@@ -854,33 +1078,42 @@ layer(PagesLayer, { excludeTestServices: true })("read-aloud in Chrome", (it) =>
       ),
   );
 
-  it.effect("RB3: a press in one item stops the recording another item plays", () =>
-    holds(
-      "RB3",
-      (at) => ({
-        first: ["i1", "i2"],
-        shows: {
-          i1: showOf(said, "i1", at, { apple: at.endless(recording.a1) }),
-          i2: showOf(said, "i2", at, { apple: at.endless(recording.c2) }),
-        },
+  it.effect(
+    `RB3: a press in one item stops the recording another item plays: every sequence of three presses of two items' controls, ${String(ACROSS_ITEMS)}`,
+    (ctx) =>
+      Effect.gen(function* acrossItemsRule() {
+        yield* boxHolds(acrossItemsPresses, ACROSS_ITEMS);
+
+        return yield* searched(
+          ctx,
+          exhaust(
+            {
+              box: "every sequence of three presses, each of the first choice of i1 or of i2, each choice a recording of its own, each press heard before the next",
+              caseHang,
+              coverage: noCoverage,
+              generator: acrossItemsPresses,
+              literal: pressesNamed,
+              oracle: {
+                kind: "specification",
+                name: `RB3 with RB2, ${oneVoice}`,
+              },
+              suite: "ui/read-aloud-across-items",
+            },
+            (presses) =>
+              holds(
+                "RB3",
+                (at) => ({
+                  first: ["i1", "i2"],
+                  shows: {
+                    i1: showOf(said, "i1", at, givenIn(acrossItems, "i1", at)),
+                    i2: showOf(said, "i2", at, givenIn(acrossItems, "i2", at)),
+                  },
+                }),
+                (page) => pressedInTurn(page, presses),
+              ),
+          ),
+        );
       }),
-      (page) =>
-        Effect.gen(function* acrossItems() {
-          const faults: (readonly string[])[] = [];
-
-          for (const [show, label] of [
-            ["i1", recording.a1],
-            ["i2", recording.c2],
-            ["i1", recording.a1],
-          ] as const) {
-            yield* page.press(show, named.choice1);
-            yield* page.heard;
-            faults.push(yield* soundsNow(page, `${show} pressed`, label));
-          }
-
-          return faults.flat();
-        }),
-    ),
   );
 
   it.effect(
@@ -1105,38 +1338,54 @@ layer(PagesLayer, { excludeTestServices: true })("read-aloud in Chrome", (it) =>
       ),
   );
 
-  it.effect("RB11: rapid presses across items keep one voice, the last press's", () =>
-    holds(
-      "RB11",
-      (at) => ({
-        first: ["i1", "i2"],
-        shows: {
-          i1: showOf(said, "i1", at, {
-            apple: at.endless(recording.a),
-            pear: at.endless(recording.b),
-          }),
-          i2: showOf(said, "i2", at, { apple: at.endless(recording.c) }),
-        },
+  it.effect(
+    `RB11: rapid presses across items keep one voice, the last press's: every sequence of two or three presses of three controls in two items, none waiting to be heard, ${String(RAPID)}`,
+    (ctx) =>
+      Effect.gen(function* rapidRule() {
+        yield* boxHolds(rapidPresses, RAPID);
+
+        return yield* searched(
+          ctx,
+          exhaust(
+            {
+              box: "every sequence of two or three presses, each of the first or the second choice of i1 or the first choice of i2, each choice a recording of its own, pressed one after another with no wait to hear any, then heard",
+              caseHang,
+              coverage: noCoverage,
+              generator: rapidPresses,
+              literal: pressesNamed,
+              oracle: {
+                kind: "specification",
+                name: `RB11 with RB2 and RB8, ${oneVoice}, whether or not the recording a press stops has begun to sound: after the last press, the voice the sequence leaves sounds alone`,
+              },
+              suite: "ui/read-aloud-rapid",
+            },
+            (presses) =>
+              holds(
+                "RB11",
+                (at) => ({
+                  first: ["i1", "i2"],
+                  shows: {
+                    i1: showOf(said, "i1", at, givenIn(rapid, "i1", at)),
+                    i2: showOf(said, "i2", at, givenIn(rapid, "i2", at)),
+                  },
+                }),
+                (page) =>
+                  Effect.gen(function* pressedRapidly() {
+                    yield* Effect.forEach(presses, (press) => page.press(press.show, press.name), {
+                      discard: true,
+                    });
+                    yield* page.heard;
+
+                    return yield* soundsOf(
+                      page,
+                      "the last press",
+                      Option.flatten(Arr.last(voicesAfter(presses))),
+                    );
+                  }),
+              ),
+          ),
+        );
       }),
-      (page) =>
-        Effect.gen(function* rapid() {
-          for (const [show, name] of [
-            ["i1", named.choice1],
-            ["i1", named.choice2],
-            ["i2", named.choice1],
-            ["i1", named.choice1],
-            ["i1", named.choice2],
-            ["i2", named.choice1],
-            ["i1", named.choice2],
-          ] as const) {
-            yield* page.press(show, name);
-          }
-
-          yield* page.heard;
-
-          return yield* soundsNow(page, "the last press", recording.b);
-        }),
-    ),
   );
 
   it.effect(
@@ -1340,56 +1589,70 @@ layer(PagesLayer, { excludeTestServices: true })("read-aloud in Chrome", (it) =>
   );
 
   it.effect(
-    "RB18: a Gap Match's label control plays its own recording at its own press, one voice with the item's other label and another item's control, and a card's press and placement start and stop nothing",
-    () =>
-      holds(
-        "RB18",
-        (at) => ({
-          first: ["gm", "i1"],
-          shows: {
-            gm: showOf(line, "gm", at, {
-              greatest: at.endless(recording.greatest),
-              least: at.endless(recording.least),
-            }),
-            i1: showOf(said, "i1", at, { stem: at.endless(recording.stem) }),
-          },
-        }),
-        (page) =>
-          Effect.gen(function* gapMatchLabel() {
-            const faults: (readonly string[])[] = [];
+    `RB18: a Gap Match's label control plays its own recording at its own press, one voice with the item's other label and another item's control, and a card's press and placement start and stop nothing: every sequence of three presses of the two labels and the other item's text, ${String(GAP_MATCH_LABELLED)}`,
+    (ctx) =>
+      Effect.gen(function* gapMatchLabelRule() {
+        yield* boxHolds(gapMatchPresses, GAP_MATCH_LABELLED);
 
-            for (const [show, name, label] of [
-              ["gm", named.label1, recording.least],
-              ["gm", named.label2, recording.greatest],
-              ["i1", named.text1, recording.stem],
-              ["gm", named.label2, recording.greatest],
-            ] as const) {
-              yield* page.press(show, name);
-              yield* page.heard;
-              faults.push(yield* soundsNow(page, `${name} in ${show} pressed`, label));
-            }
+        return yield* searched(
+          ctx,
+          exhaust(
+            {
+              box: "every sequence of three presses, each of the first or the second label of the Gap Match gm or the text of i1, each a recording of its own, each press heard before the next, then the card 3 pressed and placed in gm's gap",
+              caseHang,
+              coverage: noCoverage,
+              generator: gapMatchPresses,
+              literal: pressesNamed,
+              oracle: {
+                kind: "specification",
+                name: `RB18 with RB2 and RB3, ${oneVoice}; each press that leaves its own recording sounding is that recording's one play; a card's press and its placement in a gap start and stop nothing, and the gap holds the card`,
+              },
+              suite: "ui/read-aloud-gap-match-labels",
+            },
+            (presses) =>
+              holds(
+                "RB18",
+                (at) => ({
+                  first: ["gm", "i1"],
+                  shows: {
+                    gm: showOf(line, "gm", at, givenIn(gapMatchLabels, "gm", at)),
+                    i1: showOf(said, "i1", at, givenIn(gapMatchLabels, "i1", at)),
+                  },
+                }),
+                (page) =>
+                  Effect.gen(function* gapMatchLabel() {
+                    const faults = yield* pressedInTurn(page, presses);
 
-            yield* page.inPage(
-              `[...document.querySelectorAll('section[data-show="gm"] [data-slot=plate-placement-bank] button')].find((each) => each.textContent?.includes("3"))?.click()`,
-            );
-            yield* page.inPage(
-              `document.querySelector('section[data-show="gm"] [data-slot=plate-gap] [data-slot=plate-placement-target]')?.click()`,
-            );
-            yield* page.heard;
+                    yield* page.inPage(
+                      `[...document.querySelectorAll('section[data-show="gm"] [data-slot=plate-placement-bank] button')].find((each) => each.textContent?.includes("3"))?.click()`,
+                    );
+                    yield* page.inPage(
+                      `document.querySelector('section[data-show="gm"] [data-slot=plate-gap] [data-slot=plate-placement-target]')?.click()`,
+                    );
+                    yield* page.heard;
 
-            const placed = yield* page.textOf('section[data-show="gm"] [data-slot=plate-gap]');
-            const account = yield* page.account;
+                    const placed = yield* page.textOf(
+                      'section[data-show="gm"] [data-slot=plate-gap]',
+                    );
+                    const account = yield* page.account;
 
-            return [
-              ...faults.flat(),
-              ...(yield* soundsNow(page, "a card placed", recording.greatest)),
-              ...(placed.includes("3") ? [] : [`the gap holds "${placed}", not the card 3`]),
-              ...(playsIn(account) === "least greatest stem greatest"
-                ? []
-                : [`played ${playsIn(account)}`]),
-            ];
-          }),
-      ),
+                    return [
+                      ...faults,
+                      ...(yield* soundsOf(
+                        page,
+                        "a card placed",
+                        Option.flatten(Arr.last(voicesAfter(presses))),
+                      )),
+                      ...(placed.includes("3")
+                        ? []
+                        : [`the gap holds "${placed}", not the card 3`]),
+                      ...playsFaults(account, presses),
+                    ];
+                  }),
+              ),
+          ),
+        );
+      }),
   );
 
   it.effect(
@@ -1600,49 +1863,51 @@ layer(PagesLayer, { excludeTestServices: true })("read-aloud in Chrome", (it) =>
   );
 
   it.effect(
-    "RB23: a picture graph's two category labels, each holding its control after its word in its cell, each play only at their own press, one voice with the stem",
-    () =>
-      holds(
-        "RB23",
-        (at) => ({
-          first: ["g"],
-          shows: {
-            g: {
-              ...showOf(graph, "g", at, {
-                apples: at.endless(recording.apples),
-                pears: at.endless(recording.pears),
-                stem: at.endless(recording.stem),
-              }),
-              stimuli: [{ document: passage, recordings: showOf(passage, "p", at, {}).recordings }],
+    `RB23: a picture graph's two category labels, each holding its control after its word in its cell, each play only at their own press, one voice with the stem: every sequence of three presses of the stem and the two labels, ${String(GRAPH_LABELLED)}`,
+    (ctx) =>
+      Effect.gen(function* graphLabelsRule() {
+        yield* boxHolds(graphPresses, GRAPH_LABELLED);
+
+        return yield* searched(
+          ctx,
+          exhaust(
+            {
+              box: "every sequence of three presses, each of the picture graph g's stem or its first or second category label, each a recording of its own, each press heard before the next, the graph's passage placed last",
+              caseHang,
+              coverage: noCoverage,
+              generator: graphPresses,
+              literal: pressesNamed,
+              oracle: {
+                kind: "specification",
+                name: `RB23 with RB2, ${oneVoice}; each press that leaves its own recording sounding is that recording's one play, and nothing plays but at a press`,
+              },
+              suite: "ui/read-aloud-graph-labels",
             },
-          },
-        }),
-        (page) =>
-          Effect.gen(function* graphLabels() {
-            const faults: (readonly string[])[] = [];
+            (presses) =>
+              holds(
+                "RB23",
+                (at) => ({
+                  first: ["g"],
+                  shows: {
+                    g: {
+                      ...showOf(graph, "g", at, givenIn(graphLabels, "g", at)),
+                      stimuli: [
+                        { document: passage, recordings: showOf(passage, "p", at, {}).recordings },
+                      ],
+                    },
+                  },
+                }),
+                (page) =>
+                  Effect.gen(function* graphLabelled() {
+                    const faults = yield* pressedInTurn(page, presses);
+                    const account = yield* page.account;
 
-            for (const [name, label] of [
-              [named.text1, recording.stem],
-              [named.label1, recording.apples],
-              [named.label2, recording.pears],
-            ] as const) {
-              yield* page.press("g", name);
-              yield* page.heard;
-              faults.push(yield* soundsNow(page, `${name} pressed`, label));
-            }
-
-            yield* page.press("g", named.label2);
-            yield* page.heard;
-
-            const account = yield* page.account;
-
-            return [
-              ...faults.flat(),
-              ...(yield* soundsNow(page, "Listen to label 2 pressed again")),
-              ...(playsIn(account) === "stem apples pears" ? [] : [`played ${playsIn(account)}`]),
-            ];
-          }),
-      ),
+                    return [...faults, ...playsFaults(account, presses)];
+                  }),
+              ),
+          ),
+        );
+      }),
   );
 
   it.effect(
