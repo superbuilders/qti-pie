@@ -250,8 +250,9 @@ interface Thickness {
 const lengthNumber = regex("^[0-9.]+", "u");
 
 /**
- * Each `linethickness` of the box: none, each of MathML 3's named thicknesses, and zero, one half
- * and one in each unit of MathML's lengths, bare and with a leading point.
+ * Each `linethickness` of the box: none, each of MathML 3's named thicknesses, and zero (bare, with
+ * a point and with a leading point), one half, one, and three that end in zero but are none (10,
+ * 2.0, 1.50), in each unit of MathML's lengths and bare.
  */
 const thicknesses: Gen<readonly Thickness[]> = (source) => {
   const kind = element(["none", "named", "length"] as const)(source);
@@ -263,15 +264,15 @@ const thicknesses: Gen<readonly Thickness[]> = (source) => {
   const value =
     kind === "named"
       ? element(["thin", "medium", "thick"])(source)
-      : `${element(["0", "0.0", ".0", "0.5", "1"])(source)}${element(["", "em", "ex", "px", "in", "cm", "mm", "pt", "pc", "%"])(source)}`;
+      : `${element(["0", "0.0", ".0", "0.5", "1", "10", "2.0", "1.50"])(source)}${element(["", "em", "ex", "px", "in", "cm", "mm", "pt", "pc", "%"])(source)}`;
 
   return [{ name: "linethickness", value }];
 };
 
 /**
- * The cases of {@link thicknesses}: none, three named, and five numbers by ten units.
+ * The cases of {@link thicknesses}: none, three named, and eight numbers by ten units.
  */
-const THICKNESSES = 1 + 3 + 5 * 10;
+const THICKNESSES = 1 + 3 + 8 * 10;
 
 /**
  * Every whole number the table names before a fraction, 0 to 999.
@@ -379,7 +380,7 @@ describe("the names of common fractions", () => {
           ctx,
           exhaust(
             {
-              box: "linethickness written as each named thickness, and as zero and one-half and one in each unit MathML lengths take, and as none",
+              box: "linethickness written as each named thickness, as zero, one half, one, 10, 2.0 and 1.50 in each unit MathML lengths take and bare, and as none",
               caseHang: Duration.seconds(30),
               coverage: noCoverage,
               generator: thicknesses,
