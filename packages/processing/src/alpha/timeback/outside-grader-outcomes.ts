@@ -221,6 +221,19 @@ const lastPlace = (element: XmlElement): number =>
   );
 
 /**
+ * The number of a tree's nodes below its root, of every kind: an element's place is its pre-order
+ * position among them, so no node of the tree has a place past its root's by more.
+ *
+ * @param element - The tree's root.
+ * @returns The number.
+ */
+const nodeCount = (element: XmlElement): number =>
+  element.children.reduce(
+    (count, child) => count + 1 + (child.kind === "element" ? nodeCount(child) : 0),
+    0,
+  );
+
+/**
  * A QTI element, its attributes in no namespace.
  *
  * @param start - Its place.
@@ -301,8 +314,9 @@ export const outsideGraderNullScore = (root: XmlElement): XmlElement => {
     return root;
   }
 
-  // Places past the document's last, so no place the item names moves or is shared.
-  let past = lastPlace(root);
+  // Places past every node's of the document (pantry numbers its text and other nodes too), so no
+  // place the item names moves or is shared.
+  let past = Math.max(lastPlace(root), root.start + nodeCount(root));
   const zeroRule = (): XmlElement => {
     const at = past;
     past += 6;
@@ -318,7 +332,8 @@ export const outsideGraderNullScore = (root: XmlElement): XmlElement => {
   };
 
   // Every path of the processing ends at a `qti-exit-response` or at its end: the rule stands
-  // before each exit, at any depth, and last, once each (so a second application adds none).
+  // before each exit, at any depth (in a condition's branches and in a fragment), and last, once
+  // each (so a second application adds none).
   const guarded = (rules: readonly XmlNode[], last: boolean): readonly XmlNode[] => {
     const out: XmlNode[] = [];
     const previous = (): XmlNode | undefined => out.findLast((node) => node.kind === "element");
@@ -331,6 +346,10 @@ export const outsideGraderNullScore = (root: XmlElement): XmlElement => {
           ...(before?.kind === "element" && isNullScoreRule(before) ? [] : [zeroRule()]),
           node,
         );
+      } else if (node.local === "qti-response-processing-fragment") {
+        // A fragment's rules run in its place (the core's `spliced`, the old service's
+        // response-rules.ts), so an exit inside it ends the processing too.
+        out.push({ ...node, children: guarded(node.children, false) });
       } else if (node.local === "qti-response-condition") {
         out.push({
           ...node,

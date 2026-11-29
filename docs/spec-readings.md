@@ -5924,11 +5924,12 @@ C2: the oracle's own reader.)
        (`@qti-pie/processing/alpha/timeback/outside-grader-outcomes.ts`), in an item whose response processing holds an
        ExternalApiScore: a `qti-variable` of a record outcome writing a `field` attribute (no QTI attribute) reads the
        whole record, and is NULL where a single outcome no later rule reads is set straight to it (the item stays refused
-       where a later rule reads it, or where a field read is an operator's operand);
+       where a later rule reads it, or where a field read is an operator's operand; the reply's `outcomes` show no
+       value for that outcome, where the old service showed the record);
        an outcome whose default no grade reads declares none (a top-level rule sets it whichever way it runs, before
        which no rule may read it, by any attribute naming it, or end the processing; no `qti-default` reads it; not
        MAXSCORE), so a default no value of its type can be (a record's `qti-value` naming no field, a float with no
-       number) no longer refuses the item; and SCORE left NULL by the rules is set to 0 before each `qti-exit-response` and last, so on every path. The old service ignored
+       number) no longer refuses the item; and SCORE left NULL by the rules is set to 0 before each `qti-exit-response`, in a condition's branches and in a fragment, and last, so on every path. The old service ignored
        `field`, so set a single outcome to the whole record, unchecked (`response-rules.ts`, `setOutcomeValue`), kept a record
        default's named fields alone and `parseFloat`ed a number's text (`assessment-item.ts`, `declaredDefault`), and
        read a NULL or record SCORE as 0 (`process.ts`, `summarize`); where the grader gave a score its verdict stood

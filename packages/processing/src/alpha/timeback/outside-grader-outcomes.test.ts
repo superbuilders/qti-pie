@@ -396,6 +396,8 @@ const [firstExit, ...otherExits] = [
   `${askGrader}${scoreByField}<qti-exit-response/>`,
   `${askGrader}${scoreByField}<qti-response-condition><qti-response-if><qti-not><qti-is-null><qti-variable identifier="API_RESPONSE"/></qti-is-null></qti-not><qti-exit-response/></qti-response-if></qti-response-condition>`,
   `<qti-response-condition><qti-response-if><qti-is-null><qti-variable identifier="SCORE"/></qti-is-null><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value></qti-response-if></qti-response-condition>${askGrader}${scoreByField}`,
+  `${askGrader}${scoreByField}<qti-response-processing-fragment><qti-exit-response/></qti-response-processing-fragment>`,
+  `${askGrader}${scoreByField}<qti-response-condition><qti-response-if><qti-is-null><qti-variable identifier="RESPONSE"/></qti-is-null><qti-exit-response/></qti-response-if><qti-response-else><qti-response-processing-fragment><qti-exit-response/></qti-response-processing-fragment></qti-response-else></qti-response-condition>`,
 ].flatMap((rules) => [undefined, 0.69, 0.7, 85].map((score) => ({ rules, score })));
 
 describe("outside-grader-null-score and outside-grader-record-field on every path", () => {
@@ -405,7 +407,7 @@ describe("outside-grader-null-score and outside-grader-record-field on every pat
       everyMember(
         ctx,
         {
-          box: "an exit last, inside a condition, and after an authored NULL-to-0 rule × no score, both sides of 0.7, and 85",
+          box: "an exit last, inside a condition, after an authored NULL-to-0 rule, and inside a fragment (at the top and in a branch) × no score, both sides of 0.7, and 85",
           members: [firstExit ?? assert.fail("a case"), ...otherExits],
           oracle:
             "beyond-qti-2 0f3d7b96: process.ts summarize runs whichever way the processing ends",
