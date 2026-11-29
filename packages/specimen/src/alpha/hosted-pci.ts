@@ -455,7 +455,7 @@ const chrome = chromeFor((step, cause) => new HostedPciFailure({ cause, step }))
  */
 export interface FrameMessage {
   readonly kind: string;
-  readonly reason?: string;
+  readonly failure?: unknown;
   readonly response?: unknown;
   readonly state?: unknown;
   readonly value?: unknown;

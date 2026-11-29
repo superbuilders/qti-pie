@@ -33,8 +33,8 @@
  *   inside its frame is its own: plate's K–3 rules, its target sizes among them, cannot reach it.
  * - **Failure.** A frame that cannot run the PCI, or a frame page's URL that is no URL, shows the
  *   `failed` label, and the island tells the host's `<PciFailures>` the response, the type
- *   identifier and the reason (`#plate/ui/portable-custom/failures.tsx`), which only the host can
- *   log.
+ *   identifier and the failure's closed cause (`#plate/ui/portable-custom/failures.tsx`), which
+ *   only the host can log.
  *
  * The parts:
  *
@@ -67,6 +67,7 @@ import { sameResponse } from "#plate/held.ts";
 import type { Authored, ClassRoot } from "#plate/ui/attributes.ts";
 import type { Group } from "#plate/ui/item/interactions/group.ts";
 import { usePciFailed } from "#plate/ui/portable-custom/failures.tsx";
+import type { PciFailureCause } from "#plate/ui/portable-custom/failures.tsx";
 import { hostFrame } from "#plate/ui/portable-custom/host.ts";
 import type { FrameFacts } from "#plate/ui/portable-custom/host.ts";
 import type { Labels } from "#plate/ui/item/interactions/labels.ts";
@@ -234,19 +235,19 @@ export const PortableCustom = (props: PortableCustomProps) => {
 
   /**
    * Show that the frame cannot run the PCI, take the focus where the frame held it, and tell the
-   * host why ({@link usePciFailed}).
+   * host why, by its closed cause ({@link usePciFailed}).
    *
-   * @param reason One English sentence for the host's log, never shown to the child.
+   * @param failure Why, never shown to the child.
    * @param focused Whether the frame held the focus when it went.
    */
-  const fail = useEffectEvent((reason: string, focused: boolean) => {
+  const fail = useEffectEvent((failure: PciFailureCause, focused: boolean) => {
     setPhase("failed");
 
     if (focused) {
       status.current?.focus();
     }
 
-    failed({ reason, response: responseIdentifier, typeIdentifier });
+    failed({ failure, response: responseIdentifier, typeIdentifier });
   });
 
   /**
@@ -265,7 +266,7 @@ export const PortableCustom = (props: PortableCustomProps) => {
     setPhase("loading");
 
     if (page === null) {
-      fail(`The frame page's URL "${frame.loader}" is no URL.`, false);
+      fail({ cause: "loader", loader: frame.loader }, false);
 
       return undefined;
     }
@@ -293,8 +294,8 @@ export const PortableCustom = (props: PortableCustomProps) => {
       },
       {
         bound: () => bound(),
-        failed: (reason, focused) => {
-          fail(reason, focused);
+        failed: (failure, focused) => {
+          fail(failure, focused);
         },
         ready: () => {
           setPhase("ready");

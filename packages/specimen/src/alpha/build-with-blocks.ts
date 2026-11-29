@@ -28,7 +28,7 @@
  * child's finger lands, and a drag a press, a move and a release.
  *
  * The page notes what the frame tells it as JSON in its body's `data-*` attributes (`started`,
- * `reason`, `registered`, `relayed`, `last`, `completed`), which the harness reads and decodes. It
+ * `failure`, `registered`, `relayed`, `last`, `completed`), which the harness reads and decodes. It
  * also hears, at its window before its own relay does, each change the frame posts, and after the
  * relay, in the same task, whether the relay gave it on, so a change that reaches the page and is
  * not relayed fails at once as "not relayed" ({@link NotRelayed}). The
@@ -543,7 +543,7 @@ window.addEventListener("message", (event) => {
         status: "interacting", templateVariables: {}, contextVariables: {},
         boundTo: { [setup.response]: setup.bound } } });
   } else if (message.kind === "ready" || message.kind === "failed") {
-    note("reason", message.reason ?? "");
+    note("failure", message.failure ?? null);
     note("started", message.kind);
   } else if (message.kind === "changed") {
     relayed.push(message.value);

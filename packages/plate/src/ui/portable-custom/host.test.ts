@@ -20,14 +20,31 @@ import { afterEach, assert, beforeEach, describe, it, vi } from "vitest";
 import type { FrameToPage } from "#plate/pci/frame-protocol.ts";
 import { hostFrame } from "#plate/ui/portable-custom/host.ts";
 import type { HostedPci } from "#plate/ui/portable-custom/host.ts";
+import type { PciFailureCause } from "#plate/ui/portable-custom/failures.tsx";
 import type { PageMessage } from "#plate/ui/portable-custom/protocol.ts";
+
+/**
+ * A failure as a frame other than plate's might post it: a cause and fields of any name, or a free
+ * sentence, which the island's check must refuse.
+ */
+interface RefusedFailure {
+  readonly failure?: Readonly<Record<string, number | string | Readonly<Record<string, string>>>>;
+  readonly kind: "failed";
+  readonly nonce: string;
+  readonly reason?: string;
+}
+
+/**
+ * What a frame may post the page: a message of the protocol, or a failure it must refuse.
+ */
+type Posted = FrameToPage | RefusedFailure;
 
 /**
  * A message event the page's `message` listener is handed: the frame's message and the window it
  * came from.
  */
 interface FrameEvent {
-  readonly data: FrameToPage;
+  readonly data: Posted;
   readonly source: object;
 }
 
@@ -56,14 +73,17 @@ const plainly: Shown = { border: 0, pulsing: false };
 
 /**
  * The page and the frame end as the test holds them: the frame element's `height` attribute as the
- * island wrote it; a way to post the island a message from the frame; the frame's nonce; what the
+ * island wrote it; the failures the island was told of, in order; a way to post the island a
+ * message from the frame, and one to post it anything at all; the frame's nonce; what the
  * island told the frame, in order; and a way to run the page's next animation frame, the host's
  * tween first and then the callbacks queued for it.
  */
 interface Hosted {
   readonly attribute: () => string;
+  readonly failures: PciFailureCause[];
   readonly frame: () => void;
   readonly from: (message: FrameToPage) => void;
+  readonly fromAny: (data: Posted) => void;
   readonly nonce: string;
   readonly told: PageMessage[];
 }
@@ -107,6 +127,7 @@ const defaultHeight = 150;
  */
 const hosted = (tween: Tween | null, shown: Shown): Hosted => {
   const told: PageMessage[] = [];
+  const failures: PciFailureCause[] = [];
   const listeners = new Map<string, (event: FrameEvent) => void>();
   const queued: (() => void)[] = [];
   const contentWindow = {
@@ -163,20 +184,26 @@ const hosted = (tween: Tween | null, shown: Shown): Hosted => {
   });
   hostFrame(document.body, new URL(pci.facts.loader), pci, {
     bound: () => ({ base: null }),
-    failed: () => {},
+    failed: (failure) => {
+      failures.push(failure);
+    },
     ready: () => {},
     response: () => {},
   });
 
   const nonce = decodeURIComponent(new URL(frame.src).hash.slice(1));
+  const fromAny = (data: Posted): void => {
+    listeners.get("message")?.({ data, source: contentWindow });
+  };
   const from = (message: FrameToPage): void => {
-    listeners.get("message")?.({ data: message, source: contentWindow });
+    fromAny(message);
   };
 
   from({ kind: "booted", nonce });
 
   return {
     attribute: () => attribute,
+    failures,
     frame: () => {
       laid = tween?.(Number(attribute), laid) ?? laid;
       scale = shown.pulsing && scale === 1 ? 1.03 : 1;
@@ -186,6 +213,7 @@ const hosted = (tween: Tween | null, shown: Shown): Hosted => {
       }
     },
     from,
+    fromAny,
     nonce,
     told,
   };
@@ -261,6 +289,35 @@ describe("plate's island, as it answers its frame", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it("hears each failure the frame posts by its closed cause, and none whose cause it does not know, a free sentence, or a throw with no file, which only a masked error has", () => {
+    const page = hosted(null, plainly);
+    const failure: PciFailureCause = {
+      cause: "threw",
+      column: 7,
+      line: 3,
+      message: "thrown as it ran",
+      module: "a",
+      primary: { cause: "timeout", module: "a", url: "modules/a.js", waitSeconds: 5 },
+      url: "https://host.test/modules/fallback.js",
+    };
+
+    page.fromAny({
+      failure: { cause: "threw", column: 0, line: 0, message: "Script error.", url: "" },
+      kind: "failed",
+      nonce: page.nonce,
+    });
+    page.fromAny({ failure: { cause: "exploded" }, kind: "failed", nonce: page.nonce });
+    page.fromAny({ kind: "failed", nonce: page.nonce, reason: "A script in the frame threw." });
+    page.fromAny({
+      failure: { ...failure, primary: { cause: "load" } },
+      kind: "failed",
+      nonce: page.nonce,
+    });
+    assert.deepStrictEqual(page.failures, [], "none of those is a failure the frame posts");
+    page.from({ failure, kind: "failed", nonce: page.nonce });
+    assert.deepStrictEqual(page.failures, [failure], "a closed cause is heard as it came");
   });
 
   it("sends the frame its load with the page's device pixel ratio", () => {
