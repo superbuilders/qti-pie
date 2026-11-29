@@ -17,8 +17,12 @@
  * - FN4, a mixed number: every whole number 0 to 999 written as an `mn` right before a fraction, with
  *   no operator between, is said "<whole> and <fraction>", read back to its whole number, and one
  *   with an `mo` between keeps its digits and its operator.
+ * - FN5, rows alone: a whole number then a fraction as the two children of each row element is a
+ *   mixed number, and as the two operands of each positional schema (`msup`, `mfrac`, `mroot`, a
+ *   script) is no mixed number: 2 to the one half, 2 over three fourths.
  *
- * Kills: saying a mixed number's whole number by its digits beside its fraction ("2 three fourths")
+ * Kills: a mixed number formed among a schema's operands fails FN5 at `mfrac`; saying a mixed
+ * number's whole number by its digits beside its fraction ("2 three fourths")
  * fails FN4; saying a fraction by its tokens, "3 4", fails FN1 at its first case; a misspelt ten
  * ("fourty") fails FN1 at its numerator 40; a table past its reach (1000) or one without the `mrow`
  * read or the line's thickness read fails FN2.
@@ -27,6 +31,7 @@
  */
 import { regex } from "arkregex";
 import { assert, describe, it } from "@effect/vitest";
+import { dictionary, word as wordOf } from "@bjornpagen/testing/dictionary";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { noCoverage } from "@bjornpagen/testing/features";
 import { element, int } from "@bjornpagen/testing/gen";
@@ -302,6 +307,54 @@ const mixedOf = (whole: string, between: readonly MathChild<never>[]) => ({
 });
 
 /**
+ * The elements whose children are a row's terms, by MathML 3 §3.1.3.1: `mrow`, the elements that
+ * infer one, and the `math` element itself.
+ */
+const rows: ReadonlySet<string> = new Set([
+  "math",
+  "menclose",
+  "merror",
+  "mpadded",
+  "mphantom",
+  "mrow",
+  "msqrt",
+  "mstyle",
+  "mtd",
+]);
+
+/**
+ * Each schema a whole number and a fraction may stand in as its two children: every row element,
+ * and every MathML 3 schema whose children are positional operands.
+ */
+const schemata = wordOf(
+  dictionary([
+    "math",
+    "menclose",
+    "merror",
+    "mpadded",
+    "mphantom",
+    "mrow",
+    "msqrt",
+    "mstyle",
+    "mtd",
+    "mfrac",
+    "mmultiscripts",
+    "mover",
+    "mroot",
+    "msub",
+    "msubsup",
+    "msup",
+    "munder",
+    "munderover",
+  ]),
+);
+
+/**
+ * The cases of {@link schemata}: nine row elements and nine positional schemata.
+ */
+const SCHEMATA = 18;
+
+/**
  * Every numerator of the table, 0 to 999.
  */
 const numerators = Array.from({ length: 1000 }, (_, at) => at);
@@ -445,6 +498,51 @@ describe("the names of common fractions", () => {
                 assert.strictEqual(
                   formulaText(mixedOf(String(whole), [operator])),
                   `${String(whole)} + three fourths`,
+                );
+              }),
+          ),
+        ),
+      ),
+  );
+
+  it.effect(
+    `FN5: a mixed number forms among a row's terms alone, never among a schema's operands: ${String(SCHEMATA)}`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(schemata, SCHEMATA),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "an mn of 2 then an mfrac of 3 over 4 as the two children of each row element and each positional schema of MathML 3, and as the math element's own",
+              caseHang: Duration.seconds(30),
+              coverage: noCoverage,
+              generator: schemata,
+              literal: (schema) => schema,
+              oracle: {
+                kind: "specification",
+                name: "MathML 3 §3.1.3: an mrow and the elements that infer one lay their children out as a row of terms, where 2 then three fourths is a mixed number; msup, msub, msubsup, munder, mover, munderover, mmultiscripts, mroot and mfrac take positional operands, a base and its script, a radicand and its index, a numerator and its denominator, which no reader joins",
+              },
+              suite: "plate/content/fraction-names-rows",
+            },
+            (schema) =>
+              Effect.sync(() => {
+                const terms = [mn("2"), ...fraction("3", "4").children];
+                const said = formulaText(
+                  schema === "math"
+                    ? { attributes: [], children: terms }
+                    : {
+                        attributes: [],
+                        children: [
+                          { attributes: [], children: terms, kind: "element", local: schema },
+                        ],
+                      },
+                );
+
+                assert.strictEqual(
+                  said,
+                  rows.has(schema) ? "two and three fourths" : "2 three fourths",
+                  schema,
                 );
               }),
           ),

@@ -153,27 +153,50 @@ const mixedAt = (
 };
 
 /**
+ * The MathML elements whose children are a row's terms, read one after another, among which a whole
+ * number and a fraction may form a mixed number: `mrow`, the elements that lay out their content as
+ * one inferred row (`mstyle`, `mpadded`, `mphantom`, `menclose`, `msqrt`, `merror`, `mtd`; MathML 3
+ * §3.1.3.1), and the `math` element itself. Every other element's children are a schema's
+ * positional operands (`msup`'s base and exponent, `mfrac`'s numerator and denominator, `mroot`'s
+ * radicand and index, a script's base and scripts), or tokens' text.
+ */
+const rowElements: ReadonlySet<string> = new Set([
+  "menclose",
+  "merror",
+  "mpadded",
+  "mphantom",
+  "mrow",
+  "msqrt",
+  "mstyle",
+  "mtd",
+]);
+
+/**
  * Give the words of a formula's tokens, in document order, which is the order MathML reads them in:
  * each text collapsed, one of spaces alone dropped, a no-break space among them (TeX's `\ `). An
  * `annotation` and an `annotation-xml` are another encoding of the formula, never read, an
  * `maction` says the child its `selection` names (MathML 3 §3.7.1, from 1, the first by default),
- * the child it draws, a common fraction says its name ({@link fractionNameOf}), and a whole number
- * right before one says a mixed number's ({@link mixedAt}).
+ * the child it draws, a common fraction says its name ({@link fractionNameOf}), and, among the
+ * terms of a row alone ({@link rowElements}), a whole number right before one says a mixed number's
+ * ({@link mixedAt}): never among a schema's positional operands, where 2 and one half below an
+ * `msup` are a base and its exponent, "2 to the one half", and below an `mfrac` a numerator and its
+ * denominator.
  *
- * @param children The formula's children.
+ * @param children The children.
+ * @param row Whether they are a row's terms: the `math` element's, or a {@link rowElements}' own.
  * @returns The words.
  */
-const tokensOf = (children: readonly MathChild<unknown>[]): readonly string[] => {
+const tokensOf = (children: readonly MathChild<unknown>[], row: boolean): readonly string[] => {
   const [child, ...rest] = children;
 
   if (child === undefined) {
     return [];
   }
 
-  const mixed = mixedAt(child, rest);
+  const mixed = row ? mixedAt(child, rest) : undefined;
 
   if (mixed !== undefined) {
-    return [mixed[0], ...tokensOf(mixed[1])];
+    return [mixed[0], ...tokensOf(mixed[1], row)];
   }
 
   const own = ((): readonly string[] => {
@@ -190,11 +213,11 @@ const tokensOf = (children: readonly MathChild<unknown>[]): readonly string[] =>
     if (child.local === "mfrac") {
       const named = fractionNameOf(child);
 
-      return named === undefined ? tokensOf(child.children) : [named];
+      return named === undefined ? tokensOf(child.children, false) : [named];
     }
 
     if (child.local !== "maction") {
-      return tokensOf(child.children);
+      return tokensOf(child.children, rowElements.has(child.local));
     }
 
     const selection = Number(
@@ -202,10 +225,10 @@ const tokensOf = (children: readonly MathChild<unknown>[]): readonly string[] =>
     );
     const selected = child.children.filter((each) => each.kind === "element")[selection - 1];
 
-    return selected === undefined ? [] : tokensOf([selected]);
+    return selected === undefined ? [] : tokensOf([selected], row);
   })();
 
-  return [...own, ...tokensOf(rest)];
+  return [...own, ...tokensOf(rest, row)];
 };
 
 /**
@@ -230,7 +253,7 @@ export const formulaText = (formula: {
     formula.attributes.find(({ name }) => name === "alttext")?.value ?? "",
   );
 
-  return alttext === "" ? tokensOf(formula.children).join(" ") : alttext;
+  return alttext === "" ? tokensOf(formula.children, true).join(" ") : alttext;
 };
 
 /**
