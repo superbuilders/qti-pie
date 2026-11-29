@@ -1,51 +1,27 @@
 import * as g from "@bjornpagen/grizzle";
 import type { BuiltIn } from "@qti-pie/pantry/grammar/install.ts";
-import {
-  AttributeName,
-  Cardinality,
-  DeclarationKind,
-  grammar,
-  NodeKind,
-} from "@qti-pie/pantry/grammar/install.ts";
-import { QtiIdentifier, TemplateUri } from "@qti-pie/pantry/qti/limits.ts";
-import { publishedTemplates, urisOf } from "@qti-pie/pantry/qti/templates.ts";
-import { Option } from "effect";
+import type { RefusalCode } from "@qti-pie/processing";
+import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
 import { CreditKind } from "#ledger/credit.ts";
-import {
-  DeclineReason,
-  EvaluationOutcome,
-  EvaluationResult,
-  Feedback,
-} from "#ledger/evaluations.ts";
-import {
-  AdmissionCode,
-  admittedAttributes,
-  BodyAttribute,
-  BodyNode,
-  DeclarationNode,
-  declarationParts,
-  DocBase,
-  DocumentAttribute,
-  DocVar,
-  gradedAttributes,
-  gradingFunctions,
-  ProgramNode,
-  processingKinds,
-  TableBinding,
-} from "#ledger/grading.ts";
-import { anyText, LearnerId, ScorerId, SittingKey } from "#ledger/keys.ts";
+import { DeclineReason, Feedback, ReplyScore } from "#ledger/evaluations.ts";
+import { DecisionSeed, LearnerId, SittingKey } from "#ledger/keys.ts";
 import { named } from "#ledger/laws.ts";
+import { keyedDigest, orderingRank } from "#ledger/ordering.ts";
 import { memberControlsOf } from "#ledger/member-controls.ts";
 import type { RegistryLevel } from "#ledger/registry/levels.ts";
-import { customOperators } from "#ledger/registry/operators.ts";
 import { QtiFloat, QtiValue } from "#ledger/scalars.ts";
 import { BrowserReading, SittingStanding, sittingTablesOf } from "#ledger/sittings.ts";
-import { templatePackage } from "#ledger/template-package.ts";
 
 /**
  * QTI's built-in `completionStatus` outcome, which no item declares (QTI 3.0 information model,
  * 4.4.2), by its four values.
  */
+/**
+ * A mark of a response's value against the correct response in force (D5): right, wrong, or a
+ * correct value the response missed.
+ */
+export const MarkKind = g.closed.ordered("MarkKind", ["missed", "right", "wrong"]);
+
 export const CompletionStatus = g.closed.ordered("CompletionStatus", [
   "completed",
   "incomplete",
@@ -54,61 +30,57 @@ export const CompletionStatus = g.closed.ordered("CompletionStatus", [
 ]);
 
 /**
+ * The roots of the documents `@qti-pie/processing` compiles: an item's (information model §4.1,
+ * AssessmentItem) and a test's (§3.1, AssessmentTest).
+ */
+export const compiledRoots = ["qti-assessment-item", "qti-assessment-test"] as const;
+
+/**
+ * The compile's refusals, every `RefusalCode` of `@qti-pie/processing` once: `compiledOutcomeOf`
+ * returns a refusal's code as one of these, so a code processing adds and this omits is a type
+ * error there.
+ */
+export const refusalCodes = [
+  "arity",
+  "attribute",
+  "element",
+  "operand-type",
+  "unknown-identifier",
+  "unknown-operator",
+  "template-location",
+  "unknown-template",
+  "duplicate-identifier",
+  "response-binding",
+  "set-type",
+  "value-cardinality",
+] as const satisfies readonly RefusalCode[];
+
+/**
+ * What compiling a published document gave: `compiled`, its program, or the refusal the compiler
+ * gave first ({@link refusalCodes}), a construct the package holds that the evaluator does not
+ * take, so the document is stored as written and never served for credit.
+ */
+export const CompileOutcome = g.closed.ordered("CompileOutcome", ["compiled", ...refusalCodes]);
+
+/**
+ * The outcome a compile gave, as {@link CompileOutcome} names it: its refusal's code, or
+ * `compiled`.
+ *
+ * @param checked - The compile's result.
+ * @returns Its outcome.
+ */
+export const compiledOutcomeOf = (
+  checked:
+    | { readonly ok: true }
+    | { readonly ok: false; readonly refusal: { readonly code: RefusalCode } },
+): (typeof CompileOutcome.handles)[number] => (checked.ok ? "compiled" : checked.refusal.code);
+
+/**
  * What a response snapshot is: an attempt, whose response processing ran and ended with the values
  * it holds, or a save, the response values a session holds pending or suspended (QTI's
  * pendingSubmission and suspended states), with no response processing run.
  */
 export const SnapshotKind = g.closed.ordered("SnapshotKind", ["attempt", "save"]);
-
-/**
- * What an item session's template processing set of one variable, each by the rule that sets it
- * (`qti-set-template-value`, `qti-set-correct-response`, `qti-set-default-value`): a template
- * variable's value, a response's correct response, or a response's or an outcome's default.
- */
-export const SessionValueKind = g.closed.ordered("SessionValueKind", [
-  "template",
-  "correct",
-  "default",
-]);
-
-/**
- * QTI's two kinds of external scoring, `ExternalScoredEnum` (QTI 3.0.1 information model, Table
- * 8.21): `externalMachine`, "an external scoring system will be used to score the Item", and
- * `human`, "a human must score the Item". The tokens of an outcome declaration's `external-scored`
- * (Table 4.5.10, "Enumerated value set of: { externalMachine | human }", multiplicity [0..1]) and
- * the kind of an outcome's assertion alike, so the kind a declaration admits and the kind an
- * assertion is are one roster, and one law holds them equal. The XSD restricts the attribute to
- * these two enumerations of `xs:string`, whose white space is preserved, so a stored value is one
- * of them as written. QTI states no order between them.
- */
-export const ExternalScoring = g.closed.unordered("ExternalScoring", ["externalMachine", "human"]);
-
-/**
- * The most UTF-8 bytes a registry table's name and a registry word each hold as the machine's text
- * of it (`RegistryTableName.name`, `RegistryWordText.text`): what one B-tree entry leaves each
- * beside the other in the key the grader's run inputs over the registry's tables hold them in,
- * `(identifier, key)` of `table_entry` and `table_value`, stored where their reads are closed and
- * parameter-free; `(class, identifier, role)` of `table_binding` leaves a name more.
- *
- * @limitKind derived
- * @owner PostgreSQL 19's B-tree entry limit (BTMaxItemSize, 2,704 B at 8 kB blocks)
- * @unit UTF-8 bytes
- * @scope one seed table's name or one seed word, in any key or index grizzle builds over a run input
- *   of the registry's tables
- * @constraint the names and words are the roster's own, the registry's seed and a deployment's
- *   (`registryOf`), each a closed constant, so a longer one is refused where the schema compiles,
- *   never at a write: the longest are 28 bytes (a table's name) and 19 bytes (a word), of 14 tables
- *   and 998 words in the registry's seed (`#ledger/registry/seed.ts`, 2026-11-25), 2% of the bound
- * @derivation grizzle's `keyFits` over `(identifier, key)`, two such texts in one entry: the most
- *   each can hold, which `(class, identifier, role)` holds too
- */
-const registryTextBytes = 1341;
-
-/**
- * A registry table's name or a registry word as the machine's text of it, of at most
- * {@link registryTextBytes} UTF-8 bytes.
- */
-const RegistryText = g.str.bytes(registryTextBytes, anyText);
 
 /**
  * The ledger, `ledger` in PostgreSQL: QTI 3.0.1's session facts, what each learner was served and
@@ -123,35 +95,19 @@ const RegistryText = g.str.bytes(registryTextBytes, anyText);
  * stored one a containment carries. What assigns a learner a sitting, which policy decided it and
  * with what settings, is an application's level above this one, never QTI's.
  *
- * - **ItemSession**: an item a sitting serves, QTI's item session, by its package and item document
- *   and its place `n` among the learner's sessions of that item, which the database stamps one past
- *   the greatest (grizzle's `place`), so the places run gapless from 0 in the order the sessions
- *   were taken; its sitting (`stage`) beside it, at most one per sitting and item, which orders the
- *   sessions a migration numbers. A test names each item document by one item ref: a ref's
+ * - **ItemSession**: an item a sitting serves, QTI's item session, by its sitting (`stage`), its
+ *   package and its item document, one per sitting and item, derived, never written: a test's
+ *   sitting's (`TestSession`) one per member of its test (§2.2.1: "In effect, item sessions are
+ *   created in the initial state for all items at the start of the test"), and an item stage's
+ *   (`ItemStage`) its one item. Only what happens in a session (a snapshot, an attempt, its grade)
+ *   is stored, each keyed by it. A test names each item document by one item ref: a ref's
  *   identifier "MUST be the same" as its item's (§4.1.1) and is "unique within the test" (§4.2.1),
  *   pantry's "Item ref identifier" and "Structure identifier", so §5.6.5's "A test may refer to the
  *   same item multiple times within a test" has no instance pantry admits.
- * - **ItemSessionValue**: a variable the item session's template processing set at the take, and what
- *   it set (`SessionValueKind`), with its value in the relation of its declared cardinality,
- *   **ItemSessionValue**`<Single|Multiple|Ordered>`: no value row is the NULL template processing
- *   set. A template variable's value is a session fact, drawn once when the session is taken, never
- *   again. Its session is named by its stage, the session's other key, since the call that takes
- *   the session writes its values in the same insert that stamps the session's place, and a place
- *   is stamped only in its own relation, never carried to a row beside it as a stage's instant is.
- * - **StartVariable**: the record an item session begins with (COMPILE-AT-PUBLISH S), each variable
- *   that is no context as the machine's run of the session with no program leaves it, which the
- *   take stores once, beside the session's values, so a read of the session's start is a read by
- *   its key: each outcome at its default in force (a numeric single with none at 0),
- *   `completionStatus` at `unknown`, each template variable at its set or declared value, and each
- *   response NULL. Its value in the relation of its declared cardinality,
- *   **Start**`<Single|Multiple|Ordered>`, and a record's fields in **StartRecord**, each a cell of
- *   its own base type; no value row is NULL. Its session is named by its stage, as a session
- *   value's is, and every item session holds one (ItemSession ⊆ StartVariable): its
- *   `completionStatus` at least.
- * - **SessionSeed**: the seed an item session's template and response processing draw under, by the
- *   session's sitting (`stage`) and item, which its take computes in the database from the take's
- *   seed (the SQL grader's `processingSeed`); every item session holds one (ItemSession ⊆
- *   SessionSeed).
+ * - A session's template processing and the record it begins with are no facts: the grader and the
+ *   render take its item (`@qti-pie/processing` takeItem) under the seed the session's decision
+ *   seed and its item give (`processingSeed`), the same at every read, so nothing of a take is
+ *   stored.
  * - **StageControl**: the item-session control an item stage, a sitting that delivers its items as no
  *   test's members, is delivered under (QTI 3.0.1 §7.19, ItemSessionControl): `maxAttempts`, at
  *   least one ("Some attempt"), whether feedback shows once the session closes (`showFeedback`),
@@ -165,12 +121,20 @@ const RegistryText = g.str.bytes(registryTextBytes, anyText);
  *   pending or suspended, no response processing run; an attempt is a snapshot of kind `attempt`, a
  *   save one of kind `save`, no relation of their own, since neither holds a field. An attempt
  *   whose response processing ran is a **ProcessedAttempt**, with QTI's built-in completion status
- *   after it; its outcomes are the SQL grader's, written beside its responses. An attempt that
- *   submitted every response at its default, posting none (a skip, or a presented member its test's
- *   end submits unsaved), is a **DefaultSubmission**: the grader starts its responses at their
- *   defaults and writes them. A snapshot's instant is its clock, stamped by the insert that adds
- *   it, greater than every instant of its session, so a session's snapshots are ordered as they
- *   were committed; its values hold that instant.
+ *   after it; its outcomes are its TypeScript grade's, written beside its responses. An attempt
+ *   that submitted every response at its default, posting none (a skip, or a presented member its
+ *   test's end submits unsaved), is a **DefaultSubmission**: the grader starts its responses at
+ *   their defaults. An attempt the end submits from a save names it (**SubmittedSave**) and copies
+ *   none of its values.
+ * - **GradedOn**, **GradedFirst**, **GradedRead**: what an attempt's grade was computed from: the
+ *   processed attempt it followed or none (L4), and its read (its instant, the session's presented
+ *   time and the whole input's digest), so a completion rebuilds it as of that read. An end's own:
+ *   **EndRead**, **EndDuration** (each member's presented time) and **EndPending** (the attempts it
+ *   read as pending).
+ * - **AttemptCredit** and **AttemptMark**: a processed attempt's credit against its maximum and its
+ *   responses' marks, as its grade computed them (D5). A snapshot's instant is its clock, stamped
+ *   by the insert that adds it, greater than every instant of its session, so a session's snapshots
+ *   are ordered as they were committed; its values hold that instant.
  * - **Snapshot**`<Single|Multiple|Ordered>`: the values the snapshot's response and outcome variables
  *   held, by the item's declared identifier, in the relation of the variable's declared
  *   cardinality, each a cell: a single value; a multiple's distinct values, each with how many
@@ -188,41 +152,29 @@ const RegistryText = g.str.bytes(registryTextBytes, anyText);
  *   the processing reach is demanded by the run after that value is recorded.
  * - **OperatorEvaluation**: the value a recorded custom operator took in an attempt (the registry's
  *   `RecordedApplication`, `#registry/levels.ts`), a fact the registered evaluator records once per
- *   application and attempt, which the SQL grader reads, so every invocation of response processing
- *   reads the same value (QTI 3.0.1 ASI §2.11.3: "Operators never effect the values of
- *   itemVariables directly"; ASI §2.5, a delivery engine "must only report the first set of
- *   outcomes produced"): by the attempt's key, the operator's place in the item's document
+ *   application and attempt, which every grade of the attempt reads, so every invocation of
+ *   response processing reads the same value (QTI 3.0.1 ASI §2.11.3: "Operators never effect the
+ *   values of itemVariables directly"; ASI §2.5, a delivery engine "must only report the first set
+ *   of outcomes produced"): by the attempt's key, the operator's place in the item's document
  *   (`start`) and the instant it was recorded, a clock whose child is the application, so one row
  *   per application and attempt; the operator's class, the grader version that produced it (the
  *   registry's `Grader`, of that class), `request`, the SHA-256 of the exact request body it sent,
  *   32 raw bytes (grizzle's `sha256`), which pins the model, its parameters, the prompt with its
- *   rubric, passage and question, the response and the maximum, and its `outcome`, a cell
- *   (`EvaluationOutcome`, `#ledger/evaluations.ts`): the model replied, with `rubric-score`'s
- *   score, a finite float of zero or more, or declined, with its reason; its `result` is the cell's
- *   tag, generated beside it. It answers a demand: a demanded application with no evaluation is
- *   pending (QTI 3.0.1 RR Table 2.7.7, `pendingResponseProcessing`), derived and never stored. A
- *   declined evaluation's value is NULL.
+ *   rubric, passage and question, the response and the maximum, and the model's reply, its `score`,
+ *   `rubric-score`'s, a finite float of zero or more (`#ledger/evaluations.ts` ReplyScore). It
+ *   answers a demand: a demanded application with no reply is pending (QTI 3.0.1 RR Table 2.7.7,
+ *   `pendingResponseProcessing`), derived and never stored, and a completion's grade reads the
+ *   reply as the operator's value.
+ * - **OperatorDecline**: a declined evaluation, with its reason, one a request: never a grade's
+ *   input, so its application stays pending and the evaluator asks again (2026-11-26: an
+ *   all-declined essay stays Pending).
  * - **OperatorFeedback**: a replied evaluation's `feedback`, where the reply's is no empty string,
  *   which is QTI's NULL: a row of its own, since a value that may be missing is never an arm's
  *   field.
- * - **HumanDemand**: a rubric group of an attempt (the registry's `RubricGrader`, every
- *   `rubric-score` application of an item that names one scorer rubric block) whose every
- *   application the attempt's response processing reached declined, with no person's value: a fact
- *   of the grader's run, which only the grade write stores, as it stores ApplicationDemand, so a
- *   person is asked for a group exactly when the processing can go no further without one, and
- *   never while an application it reached is still in flight. A run that demands a person writes no
- *   outcome; the person's value answers it, and the run after it grades the attempt.
- * - **ApplicationMaximum** and **HumanDemandMaximum**: the maximum of each application the run
- *   demanded, its `maximum` operand as the grader evaluated it, the default in force; and the least
- *   of them over a group the run asked a person for. Facts of the run, which only the grade write
- *   stores, so the default in force has one implementation, the grader's, and the laws that bound a
- *   reply and a person's value read no content. No row is NULL.
- * - **HumanOperatorValue** and **HumanOperatorFeedback**: the value a person recorded for a rubric
- *   group the attempt's run asked a person for (HumanDemand), which the grader reads in place of
- *   each of the group's draws: by the attempt's key, the rubric block's `id` and the instant it was
- *   recorded, a clock whose child is the attempt and the group, append-only, the latest the one in
- *   force; the person who scored (`scorer`, a {@link ScorerId}) and the score, a finite float of
- *   zero or more; and the feedback where it is no empty string.
+ * - **ApplicationMaximum**: the maximum of each application the grade demanded, its `maximum` operand
+ *   as the grader evaluated it, the default in force: a fact of the grade, which only its write
+ *   stores, so the default in force has one implementation, the grader's, and the law that bounds a
+ *   reply reads no content. No row is NULL.
  *
  * Every value is one cell, `value: QtiValue` (`#ledger/scalars.ts`), grizzle's typed sum over
  * pantry's `BaseType` roster: its tag is its base type, and its arm its columns as PostgreSQL
@@ -235,13 +187,13 @@ const RegistryText = g.str.bytes(registryTextBytes, anyText);
  * timestamp are derived from these facts and the content, never stored.
  */
 /**
- * The relations of a learner's item sessions, by name and by the mode a role writes each by: a
- * take's item sessions and their seeds, the control an item stage's decision states beside them
- * (`StageControl`), and the snapshots and attempts a candidate's responses write, each closed, so
- * a role's insert list names it.
+ * The relations of a learner's item sessions, by name and by the mode a role writes each by: an
+ * item stage (`ItemStage`), the control its decision states beside it (`StageControl`), and the
+ * snapshots and attempts a candidate's responses write, each closed, so a role's insert list names
+ * it. An item session and its seed are derived, never written.
  */
 export const sessionWrites = {
-  insert: ["ItemSession", "SessionSeed", "StageControl", "ResponseSnapshot"],
+  insert: ["ItemStage", "StageControl", "ResponseSnapshot"],
   write: [],
 } as const;
 
@@ -255,13 +207,6 @@ export const sessionContextWrites = {
   write: [],
 } as const;
 
-/**
- * The relations an assertion of an outcome writes, a person's and a machine's alike, by name, for a
- * role's insert list: its header, whose `assessor` names the person or the grader version that
- * asserted it, and its value.
- */
-export const assertionTables = ["OutcomeAssertion", "AssertedSingle"] as const;
-
 export const ledgerOf = (qti: RegistryLevel) => {
   const {
     Attribute,
@@ -271,17 +216,12 @@ export const ledgerOf = (qti: RegistryLevel) => {
     Document,
     Grader,
     GraderVersion,
-    Literal,
     NamedDeclaration,
     NormalMaximum,
     ObjectIdentifier,
     OperatorClass,
     Package,
     RecordedApplication,
-    RegistryTable,
-    RegistryWord,
-    RubricGrader,
-    TableRole,
     TypedDeclarationName,
   } = qti.relations;
   const { LateSubmission, TestPart, TestRoot } = qti.relations;
@@ -467,7 +407,8 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * - **IndividualRef**: each item ref of a part whose submission mode is individual, the only refs
    *   whose own control a delivered test admits (`#ledger/delivery.ts` undeliveredTests).
    * - **ValidatedMember**: each individual ref whose `validate-responses` in force is true, whose
-   *   answer is admitted under it (`#ledger/grade.ts` memberAnswerAdmissionOf).
+   *   answer the grade admits under it (`@qti-pie/processing` gradeAnswer's `validate`, read by
+   *   `#ledger/grading/reads.ts`).
    * - **UnlimitedMember**: each individual ref whose `max-attempts` in force is 0, whose item session
    *   takes another attempt after each one (`#ledger/sitting-programs.ts` responseTarget).
    */
@@ -595,7 +536,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * The documents whose credit's maximum is their SCORE's `normal-maximum`, by `(package, path)`,
    * with that maximum: a score a credit reads ({@link scoreDeclared}), no MAXSCORE outcome
    * declaration at all, and a `normal-maximum` on SCORE's declaration, the double pantry's view
-   * `NormalMaximum` reads from it (`Text.parseFloat8`, XML Schema 1.1's doubleLexicalMap). "The
+   * `NormalMaximum` reads from it (`Text.parseDouble`, XML Schema 1.1's doubleLexicalMap). "The
    * normalMaximum characteristic optionally defines the maximum magnitude of numeric outcome
    * variables, it must be a positive value." (QTI 3.0.1 information model, Table 4.5.7), its data
    * type `NonNegativeDouble`. The owner's rule's second source (proposal 2026-11-18-grading-in-sql,
@@ -665,23 +606,21 @@ export const ledgerOf = (qti: RegistryLevel) => {
   });
 
   /**
-   * An item session's key's fields: the child, the item, and its place among the child's sessions
-   * of the item.
+   * An item session's key's fields: the child, its sitting and the item.
    */
   const sessionFields = {
     child: LearnerId,
-    n: g.natural,
     package: PackageName,
     path: ItemPath,
+    stage: SittingKey,
   } as const;
-  const sessionKey = ["child", "package", "path", "n"] as const;
 
   /**
    * A response snapshot's key's fields: its item session's, and the instant it was taken, its
    * clock's.
    */
   const snapshotFields = { ...sessionFields, at: g.instant } as const;
-  const snapshotKey = ["child", "package", "path", "n", "at"] as const;
+  const snapshotKey = ["child", "stage", "package", "path", "at"] as const;
 
   /**
    * A snapshot's value's key's fields: its snapshot's, and the variable.
@@ -690,39 +629,23 @@ export const ledgerOf = (qti: RegistryLevel) => {
   const snapshotValueKey = [...snapshotKey, "variable"] as const;
 
   /**
-   * An item session's value's key's fields: its item session's by its stage, what template
-   * processing set and the variable.
+   * An application's item stage: a sitting that delivers its items as no test's members, each item
+   * by the stage's key and the item, with its decision's seed, which the item's template and
+   * response processing draw under (`@qti-pie/processing` processingSeed of it). Each item's
+   * session is derived
+   * (`ItemSession`).
    */
-  const sessionValue = {
-    child: LearnerId,
-    kind: g.closedId(SessionValueKind),
-    package: PackageName,
-    path: ItemPath,
-    stage: SittingKey,
-    variable: VariableName,
-  } as const;
-  const sessionValueKey = ["child", "stage", "package", "path", "kind", "variable"] as const;
-
-  const ItemSession = named(
-    "Item session place",
+  const ItemStage = named(
+    "One seed an item of a stage",
     g.relation(
-      "ItemSession",
-      { ...sessionFields, n: g.place.by("stage"), stage: SittingKey },
-      sessionKey,
-    ),
-  );
-  /**
-   * The seed an item session's template and response processing draw under, a session fact its take
-   * computes in the database from its decision's seed (the machine's `processing_seed`, an
-   * HMAC-SHA-256 tag, 32 raw bytes, held in grizzle's `sha256`, the width of every SHA-256 output),
-   * by the session's sitting: every take writes one, held by ItemSession ⊆ SessionSeed. A run keys
-   * its draw stream by the seed's hex (the machine's `seed_stream_key`), plate's protocol.
-   */
-  const SessionSeed = named(
-    "One seed a session",
-    g.relation(
-      "SessionSeed",
-      { child: LearnerId, package: PackageName, path: ItemPath, seed: g.sha256, stage: SittingKey },
+      "ItemStage",
+      {
+        child: LearnerId,
+        package: PackageName,
+        path: ItemPath,
+        seed: DecisionSeed,
+        stage: SittingKey,
+      },
       ["child", "stage", "package", "path"],
     ),
   );
@@ -746,6 +669,39 @@ export const ledgerOf = (qti: RegistryLevel) => {
       ["child", "stage"],
     ),
   );
+
+  /**
+   * The documents a publication compiles, by their key: every item's and every test's, what
+   * `@qti-pie/processing`'s `compileItem` and `compileTest` read (`#ledger/publication.ts`).
+   */
+  const CompiledDocument = g.derived(
+    "CompiledDocument",
+    g.query(qti).rule((r) => {
+      const { package: pkg, path, rootKind } = g.v(Document, "compiled");
+
+      return r
+        .match(Document, { package: pkg, path, rootKind })
+        .where(r.in(rootKind, compiledRoots))
+        .find({ package: pkg, path });
+    }),
+  );
+
+  /**
+   * The compile's verdict on each published item and test, by its document: `compiled`, or the
+   * refusal `@qti-pie/processing` gave first ({@link CompileOutcome}). The publishing host compiles
+   * every such document of its package and writes this beside the package's rows, in the one
+   * transaction that founds it (`#ledger/publication.ts`), so it is keyed by the package and sealed
+   * with it ("Package sealed"): a fact of the content, known once it is published and never
+   * computed again. What the delivery serves for credit reads it (`#ledger/servable.ts`).
+   */
+  const CompileVerdict = named(
+    "One verdict a document",
+    g.relation(
+      "CompileVerdict",
+      { package: PackageName, path: ItemPath, verdict: g.closedId(CompileOutcome) },
+      ["package", "path"],
+    ),
+  );
   const ResponseSnapshot = named(
     "Snapshot instant",
     g.relation(
@@ -762,9 +718,9 @@ export const ledgerOf = (qti: RegistryLevel) => {
     g.on(
       g.select(ResponseSnapshot, (s) => s.eq(s.kind, kind)),
       "child",
+      "stage",
       "package",
       "path",
-      "n",
       "at",
     );
   /**
@@ -786,15 +742,162 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * An attempt that submitted every response at its default in force, posting none (QTI 3.0.1 Table
    * 7.19.6: "all response variables are submitted with their default value or are NULL"): a skip,
    * or a presented member its test's end submits unsaved. Its response processing starts each
-   * response at its default (the machine's start_of: its template-set default, else its declared
-   * one, once the attempt is the session's first or later, numAttempts > 0, Table 5.115), and the
-   * grader writes the responses it ran with beside its outcomes. An item never presented has no
-   * attempt: "the response variable remains NULL and the default value is never used" (Table
+   * response at its default (`@qti-pie/processing` startOf: its template-set default, else its
+   * declared one, once the attempt is the session's first or later, numAttempts > 0, Table 5.115),
+   * and the grader writes the responses it ran with beside its outcomes. An item never presented
+   * has no attempt: "the response variable remains NULL and the default value is never used" (Table
    * 5.115).
    */
   const DefaultSubmission = named(
     "Snapshot instant",
     g.relation("DefaultSubmission", snapshotFields, snapshotKey),
+  );
+  /**
+   * A processed attempt's credit, the owner's rule (proposal 2026-11-18-grading-in-sql, Decision 3)
+   * as the TypeScript grade computed it from its SCORE and its maximum (D5): its earned and maximum
+   * scores and its category, written once, by the grade that processed the attempt. An attempt
+   * whose scores say none has no row.
+   */
+  const AttemptCredit = named(
+    "One credit an attempt",
+    g.relation(
+      "AttemptCredit",
+      { ...snapshotFields, earned: QtiFloat, kind: g.closedId(CreditKind), maximum: QtiFloat },
+      snapshotKey,
+    ),
+  );
+  /**
+   * A processed attempt its grade found unscored (`@qti-pie/processing`'s `unscored` result): every
+   * recorded operator place it reached declined, every draw of it, so no reply is left to wait for.
+   * No points, never a default 0: its outcomes are NULL but its completion status, and it holds no
+   * credit. Written once, by the grade that processed the attempt, from processing's verdict alone;
+   * the declines it follows are the attempt's `OperatorDecline` rows. A delivery shows it as
+   * unscored.
+   */
+  const AttemptUnscored = named(
+    "One verdict an unscored attempt",
+    g.relation("AttemptUnscored", snapshotFields, snapshotKey),
+  );
+  /**
+   * A processed attempt's marks (D5), as its grade computed them against the correct response in
+   * force: each value of each response at its place (an ordered's from 0, else 0), its mark, and
+   * how many copies of it the mark covers, by the value's identity, so a multiple's distinct values
+   * are one row each.
+   */
+  const AttemptMark = named(
+    "One mark a value",
+    g.relation.generated(
+      "AttemptMark",
+      {
+        ...snapshotValue,
+        copies: g.natural,
+        mark: g.closedId(MarkKind),
+        place: g.natural,
+        value: QtiValue,
+      },
+      [...snapshotValueKey, "place", "mark", "image"],
+      imaged,
+    ),
+  );
+  /**
+   * The save an attempt submitted: the instant of a save of the attempt's own item session, whose
+   * values are the attempt's responses, so an attempt names its responses and copies none of them.
+   * An attempt with none submitted what its own snapshot holds: an answer's values, posted with it,
+   * or a default submission's, none ("Submitted save", "Graded its latest save").
+   */
+  const SubmittedSave = named(
+    "One save an attempt",
+    g.relation("SubmittedSave", { ...snapshotFields, saved: g.instant }, snapshotKey),
+  );
+  /**
+   * The processed attempt an attempt's grade followed (its `prior`, L4): the instant of the latest
+   * processed attempt of its item session when the grade read it, so a grade made on a predecessor
+   * another grade has since followed is refused ("Graded on its predecessor"). An attempt graded
+   * on no processed attempt is {@link GradedFirst}'s.
+   */
+  const GradedOn = named(
+    "One prior an attempt",
+    g.relation("GradedOn", { ...snapshotFields, prior: g.instant }, snapshotKey),
+  );
+  /**
+   * An attempt whose grade followed no processed attempt of its item session: its first processed
+   * one, which no earlier processed attempt may precede ("Graded on its predecessor").
+   */
+  const GradedFirst = named(
+    "One prior an attempt",
+    g.relation("GradedFirst", snapshotFields, snapshotKey),
+  );
+  /**
+   * The attempt a save's admission read its session at (its `prior`): the instant of its item
+   * session's latest attempt when `#ledger/grading/save.ts` admitted the saved values under the
+   * values in force that attempt left, so a save whose session took an attempt between its read
+   * and its write is refused ("Saved on its session's latest attempt") and admitted again. A save
+   * admitted before any attempt is {@link SavedFirst}'s.
+   */
+  const SavedOn = named(
+    "One admission a save",
+    g.relation("SavedOn", { ...snapshotFields, prior: g.instant }, snapshotKey),
+  );
+  /**
+   * A save admitted with no attempt of its item session: under the values in force before the first
+   * attempt, which no attempt may precede ("Saved on its session's latest attempt").
+   */
+  const SavedFirst = named(
+    "One admission a save",
+    g.relation("SavedFirst", snapshotFields, snapshotKey),
+  );
+  /**
+   * The read a graded attempt's grade was computed from (G5 §3, its proof's `readAt`): the read's
+   * instant, the database's, in microseconds, the presented time of the attempt's item session it
+   * graded `duration` with, in microseconds, and the digest of the grade's whole input (its proof's
+   * `inputDigest`), which a completion's rebuilt input must equal. Every attempt has one ("Graded
+   * on a read"), written with it, so a completion of a pending grade grades on the read the pending
+   * one did, never on a later one (D4).
+   */
+  const GradedRead = named(
+    "One read an attempt",
+    g.relation(
+      "GradedRead",
+      { ...snapshotFields, duration: g.natural, inputDigest: g.sha256, readAt: g.natural },
+      snapshotKey,
+    ),
+  );
+  /**
+   * The read an ended sitting's grade was computed from: its instant, in microseconds, and the
+   * digest of the grade's whole input, raw. Every end has one ("Ended on a read"), written with it,
+   * so a completion of the sitting's pending grade rebuilds its input as of that read and its
+   * digest must equal this one.
+   */
+  const EndRead = named(
+    "One read an end",
+    g.relation(
+      "EndRead",
+      { child: LearnerId, inputDigest: g.sha256, readAt: g.natural, stage: SittingKey },
+      ["child", "stage"],
+    ),
+  );
+  /**
+   * Each attempt an ended sitting's grade read as a pending member (an individual part's answer
+   * waiting on a demand when the sitting ended): what a completion of the sitting rebuilds as
+   * pending, however many of them complete before it ("Pending at its end").
+   */
+  const EndPending = named(
+    "One pending member an attempt",
+    g.relation("EndPending", snapshotFields, snapshotKey),
+  );
+  /**
+   * Each item session's presented time an ended sitting's grade read, in microseconds, its member's
+   * `duration` as the test's outcome processing read it: what a completion of the sitting's pending
+   * grade reads in place of the time since ("Read of an end").
+   */
+  const EndDuration = named(
+    "One end duration a session",
+    g.relation("EndDuration", { ...sessionFields, micros: g.natural }, [
+      "child",
+      "stage",
+      "package",
+      "path",
+    ]),
   );
   /**
    * A sitting's response snapshot with `given`, the browser's reading of the database's clock when
@@ -948,106 +1051,6 @@ export const ledgerOf = (qti: RegistryLevel) => {
   );
 
   /**
-   * A variable an item session's template processing set at the take, and what it set, whose value
-   * rows its cell relations hold, inserted with it.
-   */
-  const ItemSessionValue = named(
-    "Session value once",
-    g.relation("ItemSessionValue", sessionValue, sessionValueKey),
-  );
-
-  const ItemSessionValueSingle = named(
-    "Single value",
-    g.relation.generated(
-      "ItemSessionValueSingle",
-      { ...sessionValue, value: QtiValue },
-      sessionValueKey,
-      tagged,
-    ),
-  );
-  const ItemSessionValueMultiple = named(
-    "Distinct values",
-    g.relation.generated(
-      "ItemSessionValueMultiple",
-      { ...sessionValue, count: g.natural, value: QtiValue },
-      [...sessionValueKey, "image"],
-      imaged,
-    ),
-  );
-  const ItemSessionValueOrdered = named(
-    "One value a place",
-    g.relation.generated(
-      "ItemSessionValueOrdered",
-      { ...sessionValue, place: g.natural, value: QtiValue },
-      [...sessionValueKey, "place"],
-      tagged,
-    ),
-  );
-
-  /**
-   * A start value's key's fields: its item session's by its stage, as a session value's, since the
-   * take that stores the session's values stores its start beside them, and the variable.
-   */
-  const startValue = {
-    child: LearnerId,
-    package: PackageName,
-    path: ItemPath,
-    stage: SittingKey,
-    variable: VariableName,
-  } as const;
-  const startValueKey = ["child", "stage", "package", "path", "variable"] as const;
-
-  /**
-   * A start record field's key's fields: its variable's, and the field.
-   */
-  const startFielded = { ...startValue, field: QtiIdentifier } as const;
-  const startFieldedKey = [...startValueKey, "field"] as const;
-
-  /**
-   * A variable of the record an item session begins with (COMPILE-AT-PUBLISH S): every variable
-   * that is no context of the machine's run of the session with no program, which its take runs
-   * once, beside the session's values, in their stratum (`#ledger/grade.ts` takeValuesOf), whose
-   * value rows its cell relations hold, inserted with it; a NULL one has its header and no value
-   * row.
-   */
-  const StartVariable = named(
-    "Start variable once",
-    g.relation("StartVariable", startValue, startValueKey),
-  );
-
-  const StartSingle = named(
-    "Single value",
-    g.relation.generated("StartSingle", { ...startValue, value: QtiValue }, startValueKey, tagged),
-  );
-  const StartMultiple = named(
-    "Distinct values",
-    g.relation.generated(
-      "StartMultiple",
-      { ...startValue, count: g.natural, value: QtiValue },
-      [...startValueKey, "image"],
-      imaged,
-    ),
-  );
-  const StartOrdered = named(
-    "One value a place",
-    g.relation.generated(
-      "StartOrdered",
-      { ...startValue, place: g.natural, value: QtiValue },
-      [...startValueKey, "place"],
-      tagged,
-    ),
-  );
-  const StartRecord = named(
-    "One value a field",
-    g.relation.generated(
-      "StartRecord",
-      { ...startFielded, value: QtiValue },
-      startFieldedKey,
-      tagged,
-    ),
-  );
-
-  /**
    * An evaluation's key's fields: its attempt's, the operator's place in the item's document, and
    * its clock.
    */
@@ -1064,7 +1067,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
   );
   const OperatorEvaluation = named(
     "Evaluation instant",
-    g.relation.generated(
+    g.relation(
       "OperatorEvaluation",
       {
         ...snapshotFields,
@@ -1072,13 +1075,32 @@ export const ledgerOf = (qti: RegistryLevel) => {
         evaluated: g.instant,
         grader: g.closedId(GraderVersion),
         operator: g.natural,
-        outcome: EvaluationOutcome,
+        request: g.sha256,
+        score: ReplyScore,
+      },
+      evaluationKey,
+    ),
+  );
+  /**
+   * A declined evaluation of a demanded application: the evaluator's call completed and the model
+   * declined, with why (`DeclineReason`). An operational fact (a redraw's cue, a cost's tally),
+   * never a grade's input: the application stays pending, and the evaluator asks again, each
+   * request's decline its own row.
+   */
+  const OperatorDecline = named(
+    "Evaluation instant",
+    g.relation(
+      "OperatorDecline",
+      {
+        ...snapshotFields,
+        class: g.closedId(OperatorClass),
+        evaluated: g.instant,
+        grader: g.closedId(GraderVersion),
+        operator: g.natural,
+        reason: g.closedId(DeclineReason),
         request: g.sha256,
       },
       evaluationKey,
-      (row) => ({
-        result: g.generated(g.closedId(EvaluationResult), EvaluationOutcome.tag(row.outcome)),
-      }),
     ),
   );
   const OperatorFeedback = named(
@@ -1088,22 +1110,6 @@ export const ledgerOf = (qti: RegistryLevel) => {
       { ...snapshotFields, evaluated: g.instant, feedback: Feedback, operator: g.natural },
       evaluationKey,
     ),
-  );
-
-  /**
-   * A rubric group as the ledger names it: the `id` of the scorer rubric block its applications
-   * name, as written.
-   */
-  const RubricName = Literal.fields.text;
-
-  /**
-   * A human demand's key's fields: its attempt's, and the rubric group.
-   */
-  const humanDemandKey = [...snapshotKey, "rubric"] as const;
-
-  const HumanDemand = named(
-    "One human demand a group",
-    g.relation("HumanDemand", { ...snapshotFields, rubric: RubricName }, humanDemandKey),
   );
 
   /**
@@ -1118,47 +1124,6 @@ export const ledgerOf = (qti: RegistryLevel) => {
       "ApplicationMaximum",
       { ...snapshotFields, maximum: QtiFloat, operator: g.natural },
       demandKey,
-    ),
-  );
-
-  /**
-   * The maximum a person's value of a rubric group the attempt's run asked a person for may take:
-   * the least of the maxima of the group's applications the run reached; no row is NULL.
-   */
-  const HumanDemandMaximum = named(
-    "One maximum a human demand",
-    g.relation(
-      "HumanDemandMaximum",
-      { ...snapshotFields, maximum: QtiFloat, rubric: RubricName },
-      humanDemandKey,
-    ),
-  );
-
-  /**
-   * A human value's key's fields: its attempt's, the rubric group, and the instant it was recorded.
-   */
-  const humanKey = [...snapshotKey, "rubric", "asserted"] as const;
-
-  const HumanOperatorValue = named(
-    "Human value instant",
-    g.relation(
-      "HumanOperatorValue",
-      {
-        ...snapshotFields,
-        asserted: g.instant,
-        rubric: RubricName,
-        score: g.float8,
-        scorer: ScorerId,
-      },
-      humanKey,
-    ),
-  );
-  const HumanOperatorFeedback = named(
-    "Human value instant",
-    g.relation(
-      "HumanOperatorFeedback",
-      { ...snapshotFields, asserted: g.instant, feedback: Feedback, rubric: RubricName },
-      humanKey,
     ),
   );
 
@@ -1191,382 +1156,15 @@ export const ledgerOf = (qti: RegistryLevel) => {
       "baseType",
     );
 
-  /**
-   * An item session's variables of a cardinality, by its package, the item's `identifier`, the
-   * variable's and its base type: what an item session's value of that cardinality names, of the
-   * kind its header's law holds, the value's generated `baseType` carried in the key.
-   */
-  const declaredOf = (cardinality: CardinalityName) =>
-    g.on(
-      g.select(ItemSessionVariable, (i) => i.eq(i.cardinality, cardinality)),
-      "package",
-      "path",
-      "identifier",
-      "baseType",
-    );
-
-  /**
-   * What template processing sets of a variable names an item session variable of the kind its rule
-   * sets, as the QTI 3.0.1 information model's TemplateRuleGroup names each rule's target: a
-   * template value a template variable (`qti-set-template-value`), a correct response "The response
-   * variable to have its correct value set" (table 6.51.5, `qti-set-correct-response`), declared or
-   * built in, and a default "The response variable or outcome variable to have its default value
-   * set" (table 6.51.4, `qti-set-default-value`), declared or built in.
-   */
-  const settable = (
-    kind: (typeof SessionValueKind.handles)[number],
-    declarations: readonly ("qti-template-declaration" | (typeof recorded)[number])[],
-  ) =>
-    named(
-      "Settable kind",
-      g.contained(
-        g.on(
-          g.select(ItemSessionValue, (s) => s.eq(s.kind, kind)),
-          "package",
-          "path",
-          "variable",
-        ),
-        g.on(
-          g.select(ItemSessionVariable, (i) => i.in(i.declarationKind, declarations)),
-          "package",
-          "path",
-          "identifier",
-        ),
-      ),
-    );
-
-  /**
-   * An outcome's assertion: the value a scorer gave one external-scored outcome of one attempt,
-   * after the attempt's response processing ran, at the instant the database stamped it, of one of
-   * QTI's two kinds of scorer ({@link ExternalScoring}). QTI 3.0.1 information model, Table 4.5.10,
-   * `external-scored`: "This identifies whether or not the value for this outcome is produced by
-   * human or by machine scoring"; Results Reporting, Table 2.7.7, `pendingExternalScoring`: "the
-   * response processing rules are processed, but the score is NOT final because the
-   * 'external-scored' property for the outcome variable was set". Its key is the attempt's value's,
-   * `(child, package, item, n, at, variable)`, and `asserted`, a clock whose child is that outcome
-   * of that attempt: the assertions of one outcome of one attempt are ordered as they committed,
-   * whatever the server's clock reads, and the latest is the one in force (the owner's ruling,
-   * 2026-11-19: "append-only, at the database's instant, the latest wins"). No role updates or
-   * deletes one: a regrade is a later assertion, and a report's "multiple results for the same
-   * instance of an item ... each item result must have a different datestamp" (Results Reporting,
-   * Table 2.4.5) reads each as one dated fact.
-   *
-   * - **OutcomeAssertion**: the header, with its `assessor`, a cell ({@link Assessor}) of one of the
-   *   two kinds: a `human` assertion's `scorer`, the person who scored ({@link ScorerId}: "a human
-   *   must score the Item", Table 8.21), or an `externalMachine` assertion's `grader`, a machine
-   *   grader at a version, a handle of the Registry's one roster of machine graders
-   *   (`GraderVersion`, whose facts its `Grader` holds), the roster an operator's evaluation names
-   *   its grader by too ("an external scoring system will be used to score the Item", Table 8.21).
-   *   A handle is one grader at one version, so a new model, prompt or setting is a new handle, and
-   *   its answers are later assertions. Its kind, `by`, the cell's tag, generated beside it, is the
-   *   declaration's own token, so a law holds it to the declaration's (the Delivery level's
-   *   `ExternallyScored`, one containment).
-   * - **AssertedSingle**: the asserted value, a cell whose tag is the outcome's base type, typed as
-   *   an attempt's single is (one cell, `QtiValue`, for both), named by the attempt's value's law
-   *   ({@link recordedOf}). No value row asserts NULL ("An item variable may have no value at all,
-   *   in which case it is said to have the special value NULL", §2.2.2). An outcome of another
-   *   cardinality is not asserted here: its item is admitted and left unserved for credit (the
-   *   Delivery level's `ExternallyScored` carries the cardinality), never refused (QTI 3.0
-   *   Conformance §3, the lead's J1).
-   */
-  const assertedFields = { ...snapshotValue, asserted: g.instant } as const;
-  /**
-   * An assertion's key: its attempt's value's, `(child, package, path, n, at, variable)`, and its
-   * own instant.
-   */
-  const assertedKey = ["child", "package", "path", "n", "at", "variable", "asserted"] as const;
-
-  /**
-   * Who asserted an outcome: a person (`human`, their {@link ScorerId}) or a machine grader at a
-   * version (`externalMachine`, a handle of the Registry's `GraderVersion`), one arm per kind of
-   * {@link ExternalScoring}.
-   */
-  const Assessor = g.variant("Assessor", ExternalScoring, {
-    externalMachine: { grader: g.closedId(GraderVersion) },
-    human: { scorer: ScorerId },
-  });
-  const OutcomeAssertion = named(
-    "Assertion instant",
-    g.relation.generated(
-      "OutcomeAssertion",
-      { ...assertedFields, assessor: Assessor },
-      assertedKey,
-      (row) => ({ by: g.generated(g.closedId(ExternalScoring), Assessor.tag(row.assessor)) }),
-    ),
-  );
-
-  const AssertedSingle = named(
-    "Single value",
-    g.relation.generated(
-      "AssertedSingle",
-      { ...assertedFields, value: QtiValue },
-      assertedKey,
-      tagged,
-    ),
-  );
-
-  /**
-   * The relations of outcomes' assertions, in the order the level lists them.
-   */
-  const assertions = [ExternalScoring, OutcomeAssertion, AssertedSingle] as const;
-
-  /**
-   * The laws of outcomes' assertions that read the ledger alone; the one that holds an assertion to
-   * its item's declaration reads pantry's views, so the Delivery level states it.
-   *
-   * - An assertion scores a recorded attempt: "the response processing rules are processed" (Results
-   *   Reporting, Table 2.7.7) before an external score is given.
-   * - Each value belongs to its assertion, and is of its outcome's declared cardinality and base
-   *   type, the law an attempt's single is held to ({@link recordedOf}).
-   */
-  const assertionLaws = [
-    named(
-      "Assertion of its attempt",
-      g.contained(
-        g.on(OutcomeAssertion, "child", "package", "path", "n", "at"),
-        snapshotOf("attempt"),
-      ),
-    ),
-    named(
-      "Value in its header",
-      g.contained(
-        g.on(AssertedSingle, "child", "package", "path", "n", "at", "variable", "asserted"),
-        g.on(OutcomeAssertion, "child", "package", "path", "n", "at", "variable", "asserted"),
-      ),
-    ),
-    named(
-      "Declared type",
-      g.contained(
-        g.on(AssertedSingle, "package", "path", "variable", "baseType"),
-        recordedOf("single"),
-      ),
-    ),
-  ] as const;
-
-  /**
-   * The machine's tokens for the facts of pantry a statement passes the SQL grader
-   * (`#ledger/grading.ts`'s flat entry): each a closed relation from a roster of pantry's to the
-   * token its heading's field holds, its rows the machine's own lists, so a node, an attribute or a
-   * declaration's type crosses as the text the machine reads, and one the machine reads none of
-   * crosses as no row. grizzle has no term for a closed id's name (W1, punted from tonight's pin).
-   */
-  const ProgramNodeKind = g.closed.relation(
-    "ProgramNodeKind",
-    { kind: g.closedId(NodeKind), token: ProgramNode.fields.kind },
-    ["kind"],
-    processingKinds.map((kind) => ({ kind, token: kind })),
-  );
-  const DeclarationNodeKind = g.closed.relation(
-    "DeclarationNodeKind",
-    { kind: g.closedId(NodeKind), token: DeclarationNode.fields.kind },
-    ["kind"],
-    declarationParts.map((kind) => ({ kind, token: kind })),
-  );
-  const GradedAttributeName = g.closed.relation(
-    "GradedAttributeName",
-    { name: g.closedId(AttributeName), token: DocumentAttribute.fields.name },
-    ["name"],
-    gradedAttributes.map((name) => ({ name, token: name })),
-  );
-  /**
-   * An item body's element nodes as response admission reads them (`admission_of`'s `body`): every
-   * element kind, by its name, the text pantry's roster spells it with; a node that is no element
-   * (character data, a comment) crosses as no row.
-   */
-  const BodyNodeKind = g.closed.relation(
-    "BodyNodeKind",
-    { kind: g.closedId(NodeKind), token: BodyNode.fields.kind },
-    ["kind"],
-    NodeKind.handles
-      .filter((kind) => Option.isSome(grammar.kinds.isElement.lookup({ kind })))
-      .map((kind) => ({ kind, token: kind })),
-  );
-  /**
-   * The attributes of the body's elements response admission reads (`admission_of`'s
-   * `body_attributes`), the machine's own list.
-   */
-  const AdmittedAttributeName = g.closed.relation(
-    "AdmittedAttributeName",
-    { name: g.closedId(AttributeName), token: BodyAttribute.fields.name },
-    ["name"],
-    admittedAttributes.map((name) => ({ name, token: name })),
-  );
-  /**
-   * The attribute each element that holds a value of its declaration's base type writes it in, by
-   * the element's kind: a map entry's `map-key` (information model §5.89.1), a match or
-   * interpolation table entry's `target-value` (§5.84.2, §5.68.2) and a lookup table's
-   * `default-value` (§4.5.13.1). Keyed by the kind, so an element's place names its one value.
-   */
-  const ValueHolder = g.closed.relation(
-    "ValueHolder",
-    { kind: g.closedId(NodeKind), name: g.closedId(AttributeName) },
-    ["kind"],
-    [
-      { kind: "qti-interpolation-table", name: "default-value" },
-      { kind: "qti-interpolation-table-entry", name: "target-value" },
-      { kind: "qti-map-entry", name: "map-key" },
-      { kind: "qti-match-table", name: "default-value" },
-      { kind: "qti-match-table-entry", name: "target-value" },
-    ],
-  );
-  const CardinalityToken = g.closed.relation(
-    "CardinalityToken",
-    { cardinality: g.closedId(Cardinality), token: DocVar.fields.card },
-    ["cardinality"],
-    Cardinality.handles.map((cardinality) => ({ cardinality, token: cardinality })),
-  );
-  /**
-   * QTI's completion status as the machine holds it, its built-in outcome's identifier value
-   * (`completionStatus`, §2.2.2.3), the text of the cell's identifier arm: what the grade write
-   * reads the run's end by, one query for all four.
-   */
-  const CompletionStatusToken = g.closed.relation(
-    "CompletionStatusToken",
-    { status: g.closedId(CompletionStatus), token: QtiValue.arms.identifier.value },
-    ["status"],
-    CompletionStatus.handles.map((status) => ({ status, token: status })),
-  );
-  const BaseTypeToken = g.closed.relation(
-    "BaseTypeToken",
-    { baseType: g.closedId(BaseType), token: DocBase.fields.base },
-    ["baseType"],
-    BaseType.handles.map((baseType) => ({ baseType, token: baseType })),
-  );
-  const VariableKindToken = g.closed.relation(
-    "VariableKindToken",
-    { declarationKind: g.closedId(DeclarationKind), token: DocVar.fields.kind },
-    ["declarationKind"],
-    [
-      { declarationKind: "qti-response-declaration", token: "response" },
-      { declarationKind: "qti-outcome-declaration", token: "outcome" },
-      { declarationKind: "qti-template-declaration", token: "template" },
-      { declarationKind: "qti-context-declaration", token: "context" },
-    ],
-  );
-  /**
-   * Each registered class the machine implements, by the machine's text of it (`table_binding`'s
-   * `class`): the registry's bindings reach the grading statement through it.
-   */
-  const OperatorClassToken = g.closed.relation(
-    "OperatorClassToken",
-    { class: g.closedId(OperatorClass), token: TableBinding.fields.class },
-    ["class"],
-    customOperators.flatMap((operator) =>
-      OperatorClass.handles.includes(operator.class)
-        ? [{ class: operator.class, token: operator.class }]
-        : [],
-    ),
-  );
-  /**
-   * Each role a primitive reads a seed table in, by the machine's text of it (`table_binding`'s
-   * `role`).
-   */
-  const TableRoleToken = g.closed.relation(
-    "TableRoleToken",
-    { role: g.closedId(TableRole), token: TableBinding.fields.role },
-    ["role"],
-    TableRole.handles.map((role) => ({ role, token: role })),
-  );
-  /**
-   * Each seed table, by the machine's text of its name (the `identifier` of `table_binding`,
-   * `table_entry` and `table_value`).
-   */
-  const RegistryTableName = g.closed.relation(
-    "RegistryTableName",
-    { name: RegistryText, table: g.closedId(RegistryTable) },
-    ["table"],
-    RegistryTable.handles.map((table) => ({ name: table, table })),
-  );
-  /**
-   * Each key a seed table holds, by the machine's text of it (the `key` of `table_entry` and
-   * `table_value`).
-   */
-  const RegistryWordText = g.closed.relation(
-    "RegistryWordText",
-    { key: g.closedId(RegistryWord), text: RegistryText },
-    ["key"],
-    RegistryWord.handles.map((word) => ({ key: word, text: word })),
-  );
-
-  /**
-   * What an item session's template processing set of a variable, by the machine's token of what
-   * the run's value of it holds: a template variable's value its `value`, a correct response its
-   * `correct`, a default its `default`.
-   */
-  const SessionValueHolds = g.closed.relation(
-    "SessionValueHolds",
-    { holds: DocVar.fields.holds, kind: g.closedId(SessionValueKind) },
-    ["kind"],
-    [
-      { holds: "value", kind: "template" },
-      { holds: "correct", kind: "correct" },
-      { holds: "default", kind: "default" },
-    ],
-  );
-
-  /**
-   * The published response processing templates (spec reading `built-in-templates`, pantry's
-   * `publishedTemplates`), whose rules the SQL grader runs where an item's processing names one and
-   * holds no rule of its own (§4.6.1, §4.6.2), and each one's document as the reference package
-   * stores it (**PublishedTemplateDocument**: `#ledger/template-package.ts`'s package,
-   * `<name>.xml`, whose root is the template's `qti-response-processing`), published as any package
-   * is: information model §4.6.1, "If a template identifier is given it may be used to locate an
-   * externally defined responseProcessing template", and a processor that knows a template "from
-   * the template identifier alone" ignores its `template-location` (§4.6.2).
-   */
-  const PublishedTemplate = g.closed.ordered("PublishedTemplate", publishedTemplates);
-  const PublishedTemplateDocument = g.closed.relation(
-    "PublishedTemplateDocument",
-    {
-      package: Package.fields.package,
-      path: Document.fields.path,
-      template: g.closedId(PublishedTemplate),
-    },
-    ["template"],
-    publishedTemplates.map((template) => ({
-      package: templatePackage,
-      path: `${template}.xml`,
-      template,
-    })),
-  );
-  /**
-   * Each `template` URI that names a published template, by its form: pantry's `urisOf`, each
-   * template's four, under either prefix with or without `.xml`, in the order it gives them.
-   */
-  const TemplateUriForm = g.closed.ordered("TemplateUriForm", [
-    "purl",
-    "purlXml",
-    "imsglobal",
-    "imsglobalXml",
-  ]);
-  const PublishedTemplateUri = g.closed.relation(
-    "PublishedTemplateUri",
-    {
-      form: g.closedId(TemplateUriForm),
-      template: g.closedId(PublishedTemplate),
-      uri: TemplateUri,
-    },
-    ["template", "form"],
-    publishedTemplates.flatMap((template) =>
-      urisOf([template]).flatMap((uri, at) => {
-        const form = TemplateUriForm.handles[at];
-
-        return form === undefined ? [] : [{ form, template, uri }];
-      }),
-    ),
-  );
-
   return g.schema.extend(
     [qti],
     "Ledger",
     [
       CompletionStatus,
       SnapshotKind,
-      SessionValueKind,
       CreditKind,
-      AdmissionCode,
-      ItemSession,
-      SessionSeed,
+      MarkKind,
+      ItemStage,
       TimingScope,
       LateTest,
       MemberControl,
@@ -1574,37 +1172,24 @@ export const ledgerOf = (qti: RegistryLevel) => {
       ValidatedMember,
       UnlimitedMember,
       StageControl,
-      ProgramNodeKind,
-      DeclarationNodeKind,
-      GradedAttributeName,
-      BodyNodeKind,
-      AdmittedAttributeName,
-      ValueHolder,
-      CardinalityToken,
-      CompletionStatusToken,
-      BaseTypeToken,
-      VariableKindToken,
-      OperatorClassToken,
-      TableRoleToken,
-      RegistryTableName,
-      RegistryWordText,
-      SessionValueHolds,
-      PublishedTemplate,
-      PublishedTemplateDocument,
-      TemplateUriForm,
-      PublishedTemplateUri,
-      ItemSessionValue,
-      ItemSessionValueSingle,
-      ItemSessionValueMultiple,
-      ItemSessionValueOrdered,
-      StartVariable,
-      StartSingle,
-      StartMultiple,
-      StartOrdered,
-      StartRecord,
+      CompileOutcome,
+      CompiledDocument,
+      CompileVerdict,
       ResponseSnapshot,
       ProcessedAttempt,
       DefaultSubmission,
+      AttemptCredit,
+      AttemptUnscored,
+      AttemptMark,
+      SubmittedSave,
+      GradedOn,
+      GradedFirst,
+      SavedOn,
+      SavedFirst,
+      GradedRead,
+      EndRead,
+      EndPending,
+      EndDuration,
       SnapshotGiven,
       SnapshotSingle,
       SnapshotMultiple,
@@ -1616,16 +1201,12 @@ export const ledgerOf = (qti: RegistryLevel) => {
       TestOutcomeMultiple,
       TestOutcomeOrdered,
       TestOutcomeRecord,
-      EvaluationResult,
       DeclineReason,
       ApplicationDemand,
       OperatorEvaluation,
       OperatorFeedback,
-      HumanDemand,
+      OperatorDecline,
       ApplicationMaximum,
-      HumanDemandMaximum,
-      HumanOperatorValue,
-      HumanOperatorFeedback,
       sittings.tables.TestSession,
       sittings.tables.TestMoment,
       sittings.tables.TestVisit,
@@ -1644,8 +1225,8 @@ export const ledgerOf = (qti: RegistryLevel) => {
       SessionVariableName,
       MaximumOutcome,
       MaximumNormal,
-      ...assertions,
-      ...gradingFunctions,
+      keyedDigest,
+      orderingRank,
     ],
     [
       /**
@@ -1654,139 +1235,177 @@ export const ledgerOf = (qti: RegistryLevel) => {
        * child queues nothing but the child's own calls (the read-committed cutover, 2026-11-23).
        */
       g.unit("Learner", { child: LearnerId }),
-      named("Item session key", g.key(g.on(ItemSession, "child", "stage", "package", "path"))),
+      named(
+        "Compiled at publication",
+        g.contained(
+          g.on(CompiledDocument, "package", "path"),
+          g.on(CompileVerdict, "package", "path"),
+        ),
+      ),
+      named(
+        "Compiled at publication",
+        g.contained(
+          g.on(CompileVerdict, "package", "path"),
+          g.on(CompiledDocument, "package", "path"),
+        ),
+      ),
       named(
         "Some attempt",
         g.check("Some_attempt", StageControl, (c) => c.ge(c.maxAttempts, 1n)),
       ),
       named(
-        "Session seed",
-        g.contained(
-          g.on(ItemSession, "child", "stage", "package", "path"),
-          g.on(SessionSeed, "child", "stage", "package", "path"),
-        ),
-      ),
-      named(
         "Item of the content",
-        g.contained(
-          g.on(ItemSession, "package", "path"),
-          g.on(ObjectIdentifier, "package", "path"),
-        ),
-      ),
-      named(
-        "Value of its session",
-        g.contained(
-          g.on(ItemSessionValue, "child", "stage", "package", "path"),
-          g.on(ItemSession, "child", "stage", "package", "path"),
-        ),
-      ),
-      settable("template", ["qti-template-declaration"]),
-      settable("correct", ["qti-response-declaration"]),
-      settable("default", recorded),
-      named(
-        "Value in its header",
-        g.contained(
-          g.on(ItemSessionValueSingle, "child", "stage", "package", "path", "kind", "variable"),
-          g.on(ItemSessionValue, "child", "stage", "package", "path", "kind", "variable"),
-        ),
-      ),
-      named(
-        "Declared type",
-        g.contained(
-          g.on(ItemSessionValueSingle, "package", "path", "variable", "baseType"),
-          declaredOf("single"),
-        ),
-      ),
-      named(
-        "Value in its header",
-        g.contained(
-          g.on(ItemSessionValueMultiple, "child", "stage", "package", "path", "kind", "variable"),
-          g.on(ItemSessionValue, "child", "stage", "package", "path", "kind", "variable"),
-        ),
-      ),
-      named(
-        "Declared type",
-        g.contained(
-          g.on(ItemSessionValueMultiple, "package", "path", "variable", "baseType"),
-          declaredOf("multiple"),
-        ),
-      ),
-      named(
-        "Some occurrence",
-        g.check("SomeOccurrence", ItemSessionValueMultiple, (m) => m.ge(m.count, 1n)),
-      ),
-      named(
-        "Value in its header",
-        g.contained(
-          g.on(ItemSessionValueOrdered, "child", "stage", "package", "path", "kind", "variable"),
-          g.on(ItemSessionValue, "child", "stage", "package", "path", "kind", "variable"),
-        ),
-      ),
-      named(
-        "Declared type",
-        g.contained(
-          g.on(ItemSessionValueOrdered, "package", "path", "variable", "baseType"),
-          declaredOf("ordered"),
-        ),
-      ),
-      named(
-        "Ordered gapless",
-        g.contained(
-          g.on(
-            ItemSessionValueOrdered,
-            "child",
-            "stage",
-            "package",
-            "path",
-            "kind",
-            "variable",
-            g.pred("place"),
-          ),
-          g.on(
-            ItemSessionValueOrdered,
-            "child",
-            "stage",
-            "package",
-            "path",
-            "kind",
-            "variable",
-            "place",
-          ),
-        ),
-      ),
-      named(
-        "Snapshot of its session",
-        g.contained(
-          g.on(ResponseSnapshot, "child", "package", "path", "n"),
-          g.on(ItemSession, "child", "package", "path", "n"),
-        ),
+        g.contained(g.on(ItemStage, "package", "path"), g.on(ObjectIdentifier, "package", "path")),
       ),
       named(
         "Given snapshot",
         g.contained(
-          g.on(SnapshotGiven, "child", "package", "path", "n", "at"),
-          g.on(ResponseSnapshot, "child", "package", "path", "n", "at"),
+          g.on(SnapshotGiven, "child", "stage", "package", "path", "at"),
+          g.on(ResponseSnapshot, "child", "stage", "package", "path", "at"),
         ),
       ),
       named(
         "Processed attempt",
         g.contained(
-          g.on(ProcessedAttempt, "child", "package", "path", "n", "at"),
+          g.on(ProcessedAttempt, "child", "stage", "package", "path", "at"),
           snapshotOf("attempt"),
         ),
       ),
       named(
         "Default submission",
         g.contained(
-          g.on(DefaultSubmission, "child", "package", "path", "n", "at"),
+          g.on(DefaultSubmission, "child", "stage", "package", "path", "at"),
           snapshotOf("attempt"),
+        ),
+      ),
+      named(
+        "Credit of a processed attempt",
+        g.contained(
+          g.on(AttemptCredit, "child", "stage", "package", "path", "at"),
+          g.on(ProcessedAttempt, "child", "stage", "package", "path", "at"),
+        ),
+      ),
+      named(
+        "Unscored a processed attempt",
+        g.contained(
+          g.on(AttemptUnscored, "child", "stage", "package", "path", "at"),
+          g.on(ProcessedAttempt, "child", "stage", "package", "path", "at"),
+        ),
+      ),
+      named(
+        "Marks of a processed attempt",
+        g.contained(
+          g.on(AttemptMark, "child", "stage", "package", "path", "at"),
+          g.on(ProcessedAttempt, "child", "stage", "package", "path", "at"),
+        ),
+      ),
+      named(
+        "Submitted by an attempt",
+        g.contained(
+          g.on(SubmittedSave, "child", "stage", "package", "path", "at"),
+          snapshotOf("attempt"),
+        ),
+      ),
+      named(
+        "Submitted save",
+        g.contained(
+          g.on(SubmittedSave, "child", "stage", "package", "path", "saved"),
+          snapshotOf("save"),
+        ),
+      ),
+      named(
+        "Graded after its prior",
+        g.contained(
+          g.on(GradedOn, "child", "stage", "package", "path", "at"),
+          snapshotOf("attempt"),
+        ),
+      ),
+      named(
+        "Graded after its prior",
+        g.contained(
+          g.on(GradedOn, "child", "stage", "package", "path", "prior"),
+          g.on(ProcessedAttempt, "child", "stage", "package", "path", "at"),
+        ),
+      ),
+      named(
+        "Graded after its prior",
+        g.contained(
+          g.on(GradedFirst, "child", "stage", "package", "path", "at"),
+          snapshotOf("attempt"),
+        ),
+      ),
+      named(
+        "Admission of a save",
+        g.contained(g.on(SavedOn, "child", "stage", "package", "path", "at"), snapshotOf("save")),
+      ),
+      named(
+        "Admission of a save",
+        g.contained(
+          g.on(SavedOn, "child", "stage", "package", "path", "prior"),
+          snapshotOf("attempt"),
+        ),
+      ),
+      named(
+        "Admission of a save",
+        g.contained(
+          g.on(SavedFirst, "child", "stage", "package", "path", "at"),
+          snapshotOf("save"),
+        ),
+      ),
+      named(
+        "Read of its attempt",
+        g.contained(
+          g.on(GradedRead, "child", "stage", "package", "path", "at"),
+          snapshotOf("attempt"),
+        ),
+      ),
+      named(
+        "Graded on a read",
+        g.contained(
+          snapshotOf("attempt"),
+          g.on(GradedRead, "child", "stage", "package", "path", "at"),
+        ),
+      ),
+      named(
+        "Read of an end",
+        g.contained(
+          g.on(EndRead, "child", "stage"),
+          g.on(sittings.tables.TestEnd, "child", "stage"),
+        ),
+      ),
+      named(
+        "Pending at its end",
+        g.contained(
+          g.on(EndPending, "child", "stage", "package", "path", "at"),
+          g.on(ApplicationDemand, "child", "stage", "package", "path", "at"),
+        ),
+      ),
+      named(
+        "Pending at its end",
+        g.contained(
+          g.on(EndPending, "child", "stage"),
+          g.on(sittings.tables.TestEnd, "child", "stage"),
+        ),
+      ),
+      named(
+        "Ended on a read",
+        g.contained(
+          g.on(sittings.tables.TestEnd, "child", "stage"),
+          g.on(EndRead, "child", "stage"),
+        ),
+      ),
+      named(
+        "Read of an end",
+        g.contained(
+          g.on(EndDuration, "child", "stage"),
+          g.on(sittings.tables.TestEnd, "child", "stage"),
         ),
       ),
       named(
         "Value in its header",
         g.contained(
-          g.on(SnapshotSingle, "child", "package", "path", "n", "at"),
-          g.on(ResponseSnapshot, "child", "package", "path", "n", "at"),
+          g.on(SnapshotSingle, "child", "stage", "package", "path", "at"),
+          g.on(ResponseSnapshot, "child", "stage", "package", "path", "at"),
         ),
       ),
       named(
@@ -1799,8 +1418,8 @@ export const ledgerOf = (qti: RegistryLevel) => {
       named(
         "Value in its header",
         g.contained(
-          g.on(SnapshotMultiple, "child", "package", "path", "n", "at"),
-          g.on(ResponseSnapshot, "child", "package", "path", "n", "at"),
+          g.on(SnapshotMultiple, "child", "stage", "package", "path", "at"),
+          g.on(ResponseSnapshot, "child", "stage", "package", "path", "at"),
         ),
       ),
       named(
@@ -1817,8 +1436,8 @@ export const ledgerOf = (qti: RegistryLevel) => {
       named(
         "Value in its header",
         g.contained(
-          g.on(SnapshotOrdered, "child", "package", "path", "n", "at"),
-          g.on(ResponseSnapshot, "child", "package", "path", "n", "at"),
+          g.on(SnapshotOrdered, "child", "stage", "package", "path", "at"),
+          g.on(ResponseSnapshot, "child", "stage", "package", "path", "at"),
         ),
       ),
       named(
@@ -1831,15 +1450,24 @@ export const ledgerOf = (qti: RegistryLevel) => {
       named(
         "Ordered gapless",
         g.contained(
-          g.on(SnapshotOrdered, "child", "package", "path", "n", "at", "variable", g.pred("place")),
-          g.on(SnapshotOrdered, "child", "package", "path", "n", "at", "variable", "place"),
+          g.on(
+            SnapshotOrdered,
+            "child",
+            "stage",
+            "package",
+            "path",
+            "at",
+            "variable",
+            g.pred("place"),
+          ),
+          g.on(SnapshotOrdered, "child", "stage", "package", "path", "at", "variable", "place"),
         ),
       ),
       named(
         "Value in its header",
         g.contained(
-          g.on(SnapshotRecord, "child", "package", "path", "n", "at"),
-          g.on(ResponseSnapshot, "child", "package", "path", "n", "at"),
+          g.on(SnapshotRecord, "child", "stage", "package", "path", "at"),
+          g.on(ResponseSnapshot, "child", "stage", "package", "path", "at"),
         ),
       ),
       named(
@@ -1855,97 +1483,9 @@ export const ledgerOf = (qti: RegistryLevel) => {
         ),
       ),
       named(
-        "Start of its session",
-        g.contained(
-          g.on(StartVariable, "child", "stage", "package", "path"),
-          g.on(ItemSession, "child", "stage", "package", "path"),
-        ),
-      ),
-      named(
-        "Start of every session",
-        g.contained(
-          g.on(ItemSession, "child", "stage", "package", "path"),
-          g.on(StartVariable, "child", "stage", "package", "path"),
-        ),
-      ),
-      named(
-        "Start variable declared",
-        g.contained(
-          g.on(StartVariable, "package", "path", "variable"),
-          g.on(SessionVariableName, "package", "path", "identifier"),
-        ),
-      ),
-      named(
-        "Value in its header",
-        g.contained(
-          g.on(StartSingle, "child", "stage", "package", "path", "variable"),
-          g.on(StartVariable, "child", "stage", "package", "path", "variable"),
-        ),
-      ),
-      named(
-        "Declared type",
-        g.contained(
-          g.on(StartSingle, "package", "path", "variable", "baseType"),
-          declaredOf("single"),
-        ),
-      ),
-      named(
-        "Value in its header",
-        g.contained(
-          g.on(StartMultiple, "child", "stage", "package", "path", "variable"),
-          g.on(StartVariable, "child", "stage", "package", "path", "variable"),
-        ),
-      ),
-      named(
-        "Declared type",
-        g.contained(
-          g.on(StartMultiple, "package", "path", "variable", "baseType"),
-          declaredOf("multiple"),
-        ),
-      ),
-      named(
-        "Some occurrence",
-        g.check("SomeOccurrence", StartMultiple, (m) => m.ge(m.count, 1n)),
-      ),
-      named(
-        "Value in its header",
-        g.contained(
-          g.on(StartOrdered, "child", "stage", "package", "path", "variable"),
-          g.on(StartVariable, "child", "stage", "package", "path", "variable"),
-        ),
-      ),
-      named(
-        "Declared type",
-        g.contained(
-          g.on(StartOrdered, "package", "path", "variable", "baseType"),
-          declaredOf("ordered"),
-        ),
-      ),
-      named(
-        "Ordered gapless",
-        g.contained(
-          g.on(StartOrdered, "child", "stage", "package", "path", "variable", g.pred("place")),
-          g.on(StartOrdered, "child", "stage", "package", "path", "variable", "place"),
-        ),
-      ),
-      named(
-        "Value in its header",
-        g.contained(
-          g.on(StartRecord, "child", "stage", "package", "path", "variable"),
-          g.on(StartVariable, "child", "stage", "package", "path", "variable"),
-        ),
-      ),
-      named(
-        "Record declared",
-        g.contained(
-          g.on(StartRecord, "package", "path", "variable"),
-          g.on(ItemRecordVariable, "package", "path", "identifier"),
-        ),
-      ),
-      named(
         "Demand of its attempt",
         g.contained(
-          g.on(ApplicationDemand, "child", "package", "path", "n", "at"),
+          g.on(ApplicationDemand, "child", "stage", "package", "path", "at"),
           snapshotOf("attempt"),
         ),
       ),
@@ -1959,19 +1499,38 @@ export const ledgerOf = (qti: RegistryLevel) => {
       named(
         "Evaluation of a demand",
         g.contained(
-          g.on(OperatorEvaluation, "child", "package", "path", "n", "at", "operator"),
-          g.on(ApplicationDemand, "child", "package", "path", "n", "at", "operator"),
+          g.on(OperatorEvaluation, "child", "stage", "package", "path", "at", "operator"),
+          g.on(ApplicationDemand, "child", "stage", "package", "path", "at", "operator"),
         ),
       ),
       named(
         "Evaluation key",
-        g.key(g.on(OperatorEvaluation, "child", "package", "path", "n", "at", "operator")),
+        g.key(g.on(OperatorEvaluation, "child", "stage", "package", "path", "at", "operator")),
       ),
       named(
         "Evaluation application",
         g.contained(
           g.on(OperatorEvaluation, "package", "path", "operator", "class"),
           g.on(RecordedApplication, "package", "path", "start", "class"),
+        ),
+      ),
+      named(
+        "One decline a request",
+        g.key(
+          g.on(OperatorDecline, "child", "stage", "package", "path", "at", "operator", "request"),
+        ),
+      ),
+      named(
+        "Decline of a demand",
+        g.contained(
+          g.on(OperatorDecline, "child", "stage", "package", "path", "at", "operator"),
+          g.on(ApplicationDemand, "child", "stage", "package", "path", "at", "operator"),
+        ),
+      ),
+      named(
+        "Decline grader",
+        g.check("Decline_grader", OperatorDecline, (d) =>
+          d.eq(Grader.at("class", d.grader), d.class),
         ),
       ),
       named(
@@ -1983,13 +1542,22 @@ export const ledgerOf = (qti: RegistryLevel) => {
       named(
         "Reply feedback",
         g.contained(
-          g.on(OperatorFeedback, "child", "package", "path", "n", "at", "operator", "evaluated"),
           g.on(
-            g.select(OperatorEvaluation, (e) => e.eq(e.result, "replied")),
+            OperatorFeedback,
             "child",
+            "stage",
             "package",
             "path",
-            "n",
+            "at",
+            "operator",
+            "evaluated",
+          ),
+          g.on(
+            OperatorEvaluation,
+            "child",
+            "stage",
+            "package",
+            "path",
             "at",
             "operator",
             "evaluated",
@@ -1997,51 +1565,10 @@ export const ledgerOf = (qti: RegistryLevel) => {
         ),
       ),
       named(
-        "Human demand of its attempt",
-        g.contained(
-          g.on(HumanDemand, "child", "package", "path", "n", "at"),
-          snapshotOf("attempt"),
-        ),
-      ),
-      named(
-        "Human demand rubric",
-        g.contained(
-          g.on(HumanDemand, "package", "path", "rubric"),
-          g.on(RubricGrader, "package", "path", "rubric"),
-        ),
-      ),
-      named(
         "Maximum of a demand",
         g.contained(
-          g.on(ApplicationMaximum, "child", "package", "path", "n", "at", "operator"),
-          g.on(ApplicationDemand, "child", "package", "path", "n", "at", "operator"),
-        ),
-      ),
-      named(
-        "Maximum of a human demand",
-        g.contained(
-          g.on(HumanDemandMaximum, "child", "package", "path", "n", "at", "rubric"),
-          g.on(HumanDemand, "child", "package", "path", "n", "at", "rubric"),
-        ),
-      ),
-      named(
-        "Value of a human demand",
-        g.contained(
-          g.on(HumanOperatorValue, "child", "package", "path", "n", "at", "rubric"),
-          g.on(HumanDemand, "child", "package", "path", "n", "at", "rubric"),
-        ),
-      ),
-      named(
-        "Human score",
-        g.check("Human_score", HumanOperatorValue, (h) =>
-          h.and([h.ge(h.score, 0), h.lt(h.score, Number.POSITIVE_INFINITY)]),
-        ),
-      ),
-      named(
-        "Human feedback",
-        g.contained(
-          g.on(HumanOperatorFeedback, "child", "package", "path", "n", "at", "rubric", "asserted"),
-          g.on(HumanOperatorValue, "child", "package", "path", "n", "at", "rubric", "asserted"),
+          g.on(ApplicationMaximum, "child", "stage", "package", "path", "at", "operator"),
+          g.on(ApplicationDemand, "child", "stage", "package", "path", "at", "operator"),
         ),
       ),
       named(
@@ -2098,14 +1625,6 @@ export const ledgerOf = (qti: RegistryLevel) => {
         ),
       ),
       ...sittings.laws,
-      named(
-        "Presented item session",
-        g.contained(
-          g.on(sittings.tables.TestPresented, "child", "stage", "package", "path"),
-          g.on(ItemSession, "child", "stage", "package", "path"),
-        ),
-      ),
-      ...assertionLaws,
     ],
   );
 };

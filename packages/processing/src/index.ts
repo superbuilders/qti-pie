@@ -8,7 +8,7 @@
  */
 export type { Digest, GradeProof, Instant, ResponsesRead } from "#processing/graded.ts";
 
-export { proofOf } from "#processing/grade.ts";
+export { admitSave, proofOf } from "#processing/grade.ts";
 
 export {
   compileItem,
@@ -26,7 +26,10 @@ export type {
   InlineOperator,
   OperandSpec,
   PresentOf,
+  DeclineReason,
+  RecordedAnswer,
   RecordedOperator,
+  RecordedReply,
   ResultOf,
   ResultSpec,
   TypeSpec,
@@ -36,7 +39,12 @@ export { alphaDefinitionPrefix, inlineOperator, recordedOperator } from "#proces
 
 export type { Definition } from "#processing/registry.ts";
 
-export { customOperatorOf, customOperators, registered } from "#processing/registry.ts";
+export {
+  customOperatorOf,
+  customOperators,
+  recordedReply,
+  registered,
+} from "#processing/registry.ts";
 
 export type { Credit, Mark } from "#processing/credit.ts";
 
@@ -65,7 +73,7 @@ export type {
   LookupTable,
 } from "#processing/program.ts";
 
-export type { Demand, ProcessingFailure } from "#processing/run.ts";
+export type { Demand, Evaluation, ProcessingFailure } from "#processing/run.ts";
 
 export type { Failed, ItemResult, Prior, Take } from "#processing/session.ts";
 

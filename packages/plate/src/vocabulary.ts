@@ -21,31 +21,6 @@ import type { ModuleKind } from "#plate/interactions/contract.ts";
 import type { Supports } from "#plate/supports.ts";
 
 /**
- * The eleven QTI base types, as the `base-type` attribute spells them.
- *
- * The value model holds all eleven; a `file` is its name, size and type, never its bytes
- * (`FileValue` in `#plate/model/values.ts`).
- */
-export const baseTypes = [
-  "identifier",
-  "boolean",
-  "integer",
-  "float",
-  "string",
-  "point",
-  "pair",
-  "directedPair",
-  "duration",
-  "file",
-  "uri",
-] as const;
-
-/**
- * A QTI base type.
- */
-export type BaseType = (typeof baseTypes)[number];
-
-/**
  * The four QTI cardinalities, as the `cardinality` attribute spells them.
  */
 export const cardinalities = ["single", "multiple", "ordered", "record"] as const;

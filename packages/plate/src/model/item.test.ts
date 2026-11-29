@@ -21,11 +21,11 @@ import type {
   AreaMapping,
   BodyNode,
   Item,
-  RecordDeclaration,
   TemplateDeclaration,
   TemplateVisibility,
 } from "#plate/model/item.ts";
-import type { RecordValue, Value } from "#plate/model/values.ts";
+import { container, isText, single, textValue } from "@qti-pie/processing/value.ts";
+import type { Text } from "@qti-pie/processing/value.ts";
 import { boxHolds } from "#plate/test/box.ts";
 import { float, integer } from "#plate/test/fixtures.ts";
 import {
@@ -36,6 +36,15 @@ import {
 } from "#plate/test/counted.ts";
 import { blockGrowth, blockGrowthLimit } from "#plate/test/growth.ts";
 import { attr, attrIn, declaration, doc, el, item, paragraph, text } from "#plate/test/source.ts";
+
+/**
+ * Give a test's text as a processing `Text`.
+ *
+ * @param written The text, not empty.
+ * @returns It.
+ */
+const nonEmpty = (written: string): Text =>
+  isText(written) ? written : assert.fail("a test's text is never empty");
 
 /**
  * The path of the item root, which every path in these tests starts with.
@@ -544,11 +553,7 @@ describe("buildItem", () => {
     assert.strictEqual(interaction.path, `${body}/qti-choice-interaction`);
     assert.deepStrictEqual(
       built.responses.get("RESPONSE")?.correct,
-      Option.some<Value>({
-        baseType: "identifier",
-        cardinality: "single",
-        values: [{ baseType: "identifier", value: "true" }],
-      }),
+      Option.some(textValue("identifier", "true")),
     );
     assert.deepStrictEqual(built.outcomes.get("SCORE")?.defaultValue, Option.some(float(1)));
     assert.deepStrictEqual(inline.body, built.body);
@@ -740,8 +745,8 @@ describe("buildItem", () => {
       ),
   );
 
-  it("shows an upload interaction as a notice and keeps the rest of the body", () => {
-    const built = admittedItem(
+  it('refuses base-type="file" wherever a declaration or a record field writes it, as it refuses a name outside the list, since no delivered item declares a file', () => {
+    const documents = [
       item({
         body: [
           el("p", [], [text("Photograph your working.")]),
@@ -754,22 +759,60 @@ describe("buildItem", () => {
         ],
         declarations: [declaration("qti-response-declaration", "RESPONSE", "file", "single", [])],
       }),
-    );
-    const path = `${body}/qti-upload-interaction`;
+      item({
+        body: [
+          el(
+            "qti-drawing-interaction",
+            [attr("response-identifier", "RESPONSE")],
+            [
+              el("qti-prompt", [], [text("Draw a square")]),
+              el(
+                "object",
+                [
+                  attr("data", "images/grid.png"),
+                  attr("height", "240"),
+                  attr("type", "image/png"),
+                  attr("width", "320"),
+                ],
+                [text("A grid")],
+              ),
+            ],
+          ),
+        ],
+        declarations: [declaration("qti-response-declaration", "RESPONSE", "file", "single", [])],
+      }),
+      item({
+        body: [
+          el(
+            "p",
+            [],
+            [el("qti-text-entry-interaction", [attr("response-identifier", "UPLOAD")], [])],
+          ),
+        ],
+        declarations: [
+          el(
+            "qti-response-declaration",
+            [attr("cardinality", "record"), attr("identifier", "UPLOAD")],
+            [el("qti-correct-response", [], [recordField("content", "file", "a.txt")])],
+          ),
+        ],
+      }),
+      item({
+        body: [paragraph],
+        declarations: [
+          declaration("qti-outcome-declaration", "TIME", "duration", "single", [
+            values("qti-default-value", "90.5"),
+          ]),
+          declaration("qti-outcome-declaration", "UPLOAD", "file", "single", []),
+        ],
+      }),
+    ];
 
-    assert.deepStrictEqual(built.body[1], {
-      feature: "qti-upload-interaction",
-      kind: "unsupported",
-      path,
-    });
-    assert.deepStrictEqual(
-      built.body.map((node) => node.kind),
-      ["element", "unsupported", "element"],
-    );
-    assert.deepStrictEqual(childrenOf(built.body[2]), [{ kind: "text", text: "After" }]);
-    assert.deepStrictEqual(built.unsupported, [
-      { feature: "qti-upload-interaction", path, shown: "notice" },
-    ]);
+    for (const document of documents) {
+      assert.throws(() => {
+        admittedItem(document);
+      }, "(attribute=base-type value=file)");
+    }
   });
 
   it('builds shuffle="true" with no unsupported feature and keeps the choices in document order', () => {
@@ -1264,41 +1307,6 @@ describe("buildItem", () => {
       ),
   );
 
-  it("shows a drawing interaction as a notice", () => {
-    const path = `${body}/qti-drawing-interaction`;
-    const built = admittedItem(
-      item({
-        body: [
-          el(
-            "qti-drawing-interaction",
-            [attr("response-identifier", "RESPONSE")],
-            [
-              el("qti-prompt", [], [text("Draw a square")]),
-              el(
-                "object",
-                [
-                  attr("data", "images/grid.png"),
-                  attr("height", "240"),
-                  attr("type", "image/png"),
-                  attr("width", "320"),
-                ],
-                [text("A grid")],
-              ),
-            ],
-          ),
-        ],
-        declarations: [declaration("qti-response-declaration", "RESPONSE", "file", "single", [])],
-      }),
-    );
-
-    assert.deepStrictEqual(built.body, [
-      { feature: "qti-drawing-interaction", kind: "unsupported", path },
-    ]);
-    assert.deepStrictEqual(built.unsupported, [
-      { feature: "qti-drawing-interaction", path, shown: "notice" },
-    ]);
-  });
-
   it("holds a qti-printed-variable as a printed-variable node with every attribute it carries, and lists no unsupported feature for it", () => {
     const built = admittedItem(
       item({
@@ -1741,59 +1749,6 @@ describe("buildItem", () => {
     assert.deepStrictEqual(built.unsupported, []);
   });
 
-  it("holds a record response with a file field, its field a file single of the written name, and builds the record-bound Text Entry with no mark", () => {
-    const built = admittedItem(
-      item({
-        body: [
-          el(
-            "p",
-            [],
-            [el("qti-text-entry-interaction", [attr("response-identifier", "UPLOAD")], [])],
-          ),
-        ],
-        declarations: [
-          el(
-            "qti-response-declaration",
-            [attr("cardinality", "record"), attr("identifier", "UPLOAD")],
-            [el("qti-correct-response", [], [recordField("content", "file", "a.txt")])],
-          ),
-        ],
-      }),
-    );
-
-    assert.deepStrictEqual(
-      built.records,
-      new Map<string, RecordDeclaration>([
-        [
-          "UPLOAD",
-          {
-            correct: Option.some<RecordValue>({
-              cardinality: "record",
-              fields: [
-                {
-                  identifier: "content",
-                  value: { baseType: "file", value: { name: "a.txt", size: 0, type: "" } },
-                },
-              ],
-            }),
-            defaultValue: Option.none(),
-            identifier: "UPLOAD",
-          },
-        ],
-      ]),
-    );
-    assert.strictEqual(built.unheld.size, 0);
-    assert.deepStrictEqual(
-      built.body
-        .flatMap((node) => (node.kind === "element" ? node.children : [node]))
-        .map((node) =>
-          node.kind === "text-entry" ? [node.baseType, node.cardinality] : node.kind,
-        ),
-      [["string", "record"]],
-    );
-    assert.deepStrictEqual(built.unsupported, []);
-  });
-
   it("reads a response's qti-default-value through the value model, none without", () => {
     const built = admittedItem(
       item({
@@ -1807,14 +1762,7 @@ describe("buildItem", () => {
       }),
     );
 
-    assert.deepStrictEqual(
-      built.responses.get("WITH")?.defaultValue,
-      Option.some<Value>({
-        baseType: "integer",
-        cardinality: "single",
-        values: [{ baseType: "integer", value: 7n }],
-      }),
-    );
+    assert.deepStrictEqual(built.responses.get("WITH")?.defaultValue, Option.some(integer(7n)));
     assert.deepStrictEqual(built.responses.get("WITHOUT")?.defaultValue, Option.none());
   });
 
@@ -1832,11 +1780,7 @@ describe("buildItem", () => {
 
     assert.deepStrictEqual(
       built.responses.get("RESPONSE")?.correct,
-      Option.some<Value>({
-        baseType: "integer",
-        cardinality: "single",
-        values: [{ baseType: "integer", value: 2n ** 53n + 1n }],
-      }),
+      Option.some(integer(2n ** 53n + 1n)),
     );
   });
 
@@ -1869,7 +1813,7 @@ describe("buildItem", () => {
         entries: [
           {
             caseSensitive: false,
-            key: { baseType: "integer", value: -(10n ** 30n) },
+            key: single("integer", -(10n ** 30n)),
             value: 1,
           },
         ],
@@ -1880,7 +1824,7 @@ describe("buildItem", () => {
   });
 
   it.effect(
-    `reads a duration qti-value as seconds in a double, INF, NaN and a negative included, and holds a file outcome beside it unmarked, over the duration box: ${String(DURATION_TEXTS)} texts`,
+    `reads a duration qti-value as seconds in a double, INF, NaN and a negative included, over the duration box: ${String(DURATION_TEXTS)} texts`,
     (ctx) =>
       Effect.andThen(
         boxHolds(durationText, DURATION_TEXTS),
@@ -1895,7 +1839,7 @@ describe("buildItem", () => {
               literal: Formatter.format,
               oracle: {
                 kind: "specification",
-                name: "reading `results-duration`: a duration's value is its seconds in xs:double's lexical space, INF, -INF, NaN and a negative among them, its outer whitespace formatting (reading `typed-value-whitespace`); each numeral of the box names a sum of halves and quarters, which a double holds exactly, so its seconds are that sum, computed here; a file outcome with no default holds none",
+                name: "reading `results-duration`: a duration's value is its seconds in xs:double's lexical space, INF, -INF, NaN and a negative among them, its outer whitespace formatting (reading `typed-value-whitespace`); each numeral of the box names a sum of halves and quarters, which a double holds exactly, so its seconds are that sum, computed here",
               },
               suite: "plate/item/durations",
             },
@@ -1910,28 +1854,17 @@ describe("buildItem", () => {
                       declaration("qti-outcome-declaration", "TIME", "duration", "single", [
                         values("qti-default-value", `${padding}${written}${padding}`),
                       ]),
-                      declaration("qti-outcome-declaration", "UPLOAD", "file", "single", []),
                     ],
                   }),
                 );
 
                 assert.deepStrictEqual(
                   [
-                    [...built.outcomes.keys()].toSorted(),
+                    [...built.outcomes.keys()],
                     built.outcomes.get("TIME")?.defaultValue,
-                    built.outcomes.get("UPLOAD")?.defaultValue,
                     built.unsupported,
                   ],
-                  [
-                    ["TIME", "UPLOAD"],
-                    Option.some({
-                      baseType: "duration",
-                      cardinality: "single",
-                      values: [{ baseType: "duration", value: seconds }],
-                    }),
-                    Option.none(),
-                    [],
-                  ],
+                  [["TIME"], Option.some(single("duration", seconds)), []],
                   JSON.stringify(written),
                 );
               }),
@@ -1996,14 +1929,7 @@ describe("buildItem", () => {
       {
         baseType: "string",
         cardinality: "multiple",
-        defaultValue: Option.some({
-          baseType: "string",
-          cardinality: "multiple",
-          values: [
-            { baseType: "string", value: "a" },
-            { baseType: "string", value: "b" },
-          ],
-        }),
+        defaultValue: Option.some(container("multiple", "string", [nonEmpty("a"), nonEmpty("b")])),
         identifier: "NAMES",
         mathVariable: true,
         paramVariable: false,
@@ -2119,10 +2045,10 @@ describe("buildItem", () => {
     assert.deepStrictEqual(
       built.outcomes.get("GRADE")?.lookupTable,
       Option.some({
-        defaultValue: Option.some({ baseType: "float", value: 0 }),
+        defaultValue: Option.some(single("float", 0)),
         entries: [
-          { sourceValue: 1n, targetValue: { baseType: "float", value: 0.5 } },
-          { sourceValue: -2n, targetValue: { baseType: "float", value: 10 } },
+          { sourceValue: 1n, targetValue: single("float", 0.5) },
+          { sourceValue: -2n, targetValue: single("float", 10) },
         ],
         kind: "match",
       }),
@@ -2177,17 +2103,17 @@ describe("buildItem", () => {
           {
             includeBoundary: true,
             sourceValue: 7.5,
-            targetValue: { baseType: "identifier", value: "HIGH" },
+            targetValue: textValue("identifier", "HIGH"),
           },
           {
             includeBoundary: false,
             sourceValue: 2,
-            targetValue: { baseType: "identifier", value: "MID" },
+            targetValue: textValue("identifier", "MID"),
           },
           {
             includeBoundary: true,
             sourceValue: 0,
-            targetValue: { baseType: "identifier", value: "LOW" },
+            targetValue: textValue("identifier", "LOW"),
           },
         ],
         kind: "interpolation",

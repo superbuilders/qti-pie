@@ -43,6 +43,10 @@ const scored = recordedOperator({
     { form: "expression", name: "essay", type: { base: "string", cardinality: "single" } },
     { form: "expression", name: "maximum", type: { base: "float", cardinality: "single" } },
   ],
+  reply: ({ maximum, score }) =>
+    Number.isFinite(score) && score >= 0 && score <= maximum
+      ? { kind: "reply", value: single("float", score) }
+      : { kind: "decline", reason: "out-of-range" },
   result: { base: "float", cardinality: "single" },
 });
 
@@ -133,12 +137,25 @@ describe("the custom-operator family", () => {
       },
     ]);
 
-    const answered = testRun(operators, {}, { recorded: new Map([[0, single("float", 3)]]) });
+    const answered = testRun(
+      operators,
+      {},
+      { recorded: new Map([[0, { kind: "answered", value: single("float", 3) }]]) },
+    );
     assert.deepStrictEqual(
       customOperators["custom-operator"].evaluate(essay, answered.run),
       single("float", 3),
     );
     assert.deepStrictEqual(answered.recorder.demands, []);
+    assert.deepStrictEqual(answered.recorder.declined, []);
+
+    const declined = testRun(operators, {}, { recorded: new Map([[0, { kind: "declined" }]]) });
+    assert.deepStrictEqual(
+      customOperators["custom-operator"].evaluate(essay, declined.run),
+      nullOf({ base: "float", cardinality: "single" }),
+    );
+    assert.deepStrictEqual(declined.recorder.demands, []);
+    assert.deepStrictEqual(declined.recorder.declined, [0]);
 
     const empty = nodeOf(
       "custom-operator",

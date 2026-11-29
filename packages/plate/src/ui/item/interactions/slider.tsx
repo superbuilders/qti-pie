@@ -14,7 +14,7 @@ import { Array as Arr, Option } from "effect";
 import type { ReactNode } from "react";
 import { message, messageText } from "#plate/messages.ts";
 import type { Locale } from "#plate/messages.ts";
-import { format } from "#plate/model/values.ts";
+import { writeValue } from "@qti-pie/processing/value.ts";
 import type { PayloadOf } from "#plate/model/interactions.ts";
 import type { Paired } from "#plate/payload.ts";
 import { flag } from "#plate/ui/attributes.ts";
@@ -118,7 +118,9 @@ const fractionOf = (
  * @returns The mark.
  */
 const valueMarkOf = (given: Option.Option<string>, marking: Marking): ControlMark =>
-  controlMarkOf(marking, Option.isSome(given), (missed) => Option.map(Arr.head(missed), format));
+  controlMarkOf(marking, Option.isSome(given), (missed) =>
+    Option.map(Arr.head(missed), writeValue),
+  );
 
 /**
  * Write the correct value after a value a review marks as not right.

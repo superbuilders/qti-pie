@@ -508,7 +508,7 @@ const readingEntries = {
   },
   "integer-lexical": {
     owner:
-      "every integer value read in `xs:integer`'s lexical space: the value domains' `integerPattern` (`src/grammar/domains.ts`), plate's `parseLexical`, the ledger's walks; a typed integer read by plate's `readTyped`; plate's codec reading each integer only as its canonical digits (`IntegerFromDigits`, `codec/values.ts`); no verdict moves",
+      "every integer value read in `xs:integer`'s lexical space: the value domains' `integerPattern` (`src/grammar/domains.ts`), processing's `readValue`, which plate reads every lexical form through, the ledger's walks; a typed integer read by plate's `readTyped`; plate's codec reading each integer only as its canonical digits (`IntegerFromDigits`, `codec/values.ts`); no verdict moves",
     status: "G",
   },
   "integer-unbounded": {
@@ -933,7 +933,7 @@ const readingEntries = {
   },
   "results-file-value": {
     owner:
-      "plate's `format` writes a file value as its name (`#plate/model/values.ts`), and the results report writes each value through it (`valueElement` and `fieldElement` in `#plate/results/results.ts`); pantry writes no results report",
+      "no file value reaches plate: a delivered item declares no file (`DeliveredBaseType`, `#plate/model/values.ts`), and processing's `writeValue` writes every other single; pantry writes no results report",
     status: "G",
   },
   "review-feedback-panels": {

@@ -27,6 +27,8 @@ import { processingSeed } from "#processing/stream.ts";
 import { element, text } from "#processing/test/run.ts";
 import { container, isText, nullOf, single, textValue } from "#processing/value.ts";
 import type { Text, Value } from "#processing/value.ts";
+import type { Evaluation } from "#processing/run.ts";
+import { everyMember } from "#processing/test/exhausted.ts";
 import type { XmlElement } from "#processing/xml.ts";
 
 const table = operatorTable;
@@ -420,7 +422,6 @@ describe("a sitting", () => {
         },
       ],
       context: new Map(),
-      endedBy: "system",
       pending: [],
       readAt: { microseconds: 3_000_000n },
       startedAt: { microseconds: 1_000_000n },
@@ -459,7 +460,7 @@ const outcome = (identifier: string, base: string, cardinality: string): XmlElem
 const closingOf = (
   identifier: string,
   session: ItemSession,
-  evaluations: ReadonlyMap<number, Value>,
+  evaluations: ReadonlyMap<number, Evaluation>,
 ): ClosingMember => ({
   evaluations,
   item: itemOf(false, [scoring]),
@@ -494,7 +495,6 @@ const twoMemberSitting = (): SittingInput => {
     carried: [],
     closing: [closingOf("q1", fresh(noTake), new Map()), closingOf("q2", fresh(noTake), new Map())],
     context: new Map(),
-    endedBy: "system",
     pending: [],
     readAt: { microseconds: 3_000_000n },
     startedAt: { microseconds: 1_000_000n },
@@ -523,7 +523,6 @@ const inputDigestOf = (input: SittingInput): string | undefined => {
 interface Departure {
   readonly context: boolean;
   readonly duration: boolean;
-  readonly endedBy: boolean;
   readonly evaluations: boolean;
   readonly numAttempts: boolean;
   readonly pending: boolean;
@@ -535,7 +534,7 @@ interface Departure {
 }
 
 /**
- * Every departure: each of its eleven fields either way.
+ * Every departure: each of its ten fields either way.
  */
 const departures: Gen<Departure> = (source) => {
   const bit = (): boolean => int(0, 1)(source) === 1;
@@ -543,7 +542,6 @@ const departures: Gen<Departure> = (source) => {
   return {
     context: bit(),
     duration: bit(),
-    endedBy: bit(),
     evaluations: bit(),
     numAttempts: bit(),
     pending: bit(),
@@ -566,7 +564,9 @@ const departed = (base: SittingInput, departure: Departure): SittingInput => {
   const q1 = closingOf(
     "q1",
     departure.duration ? { ...fresh(noTake), duration: 13 } : fresh(noTake),
-    departure.evaluations ? new Map([[7, single("float", 1)]]) : new Map(),
+    departure.evaluations
+      ? new Map<number, Evaluation>([[7, { kind: "answered", value: single("float", 1) }]])
+      : new Map(),
   );
   const q2 = closingOf(
     "q2",
@@ -580,7 +580,6 @@ const departed = (base: SittingInput, departure: Departure): SittingInput => {
     ...base,
     closing: departure.reordered ? members.toReversed() : members,
     context: departure.context ? new Map([["C", single("integer", 1n)]]) : base.context,
-    endedBy: departure.endedBy ? "candidate" : base.endedBy,
     pending: pendingQ2 ? [q2] : [],
     readAt: departure.readAt ? { microseconds: 3_000_001n } : base.readAt,
     startedAt: departure.startedAt ? { microseconds: 0n } : base.startedAt,
@@ -602,7 +601,7 @@ describe("a sitting's input digest (completePending's check)", () => {
         ctx,
         exhaust(
           {
-            box: "each of eleven fields of a two-member sitting either way",
+            box: "each of ten fields of a two-member sitting either way",
             caseHang: Duration.seconds(30),
             coverage: noCoverage,
             generator: departures,
@@ -615,7 +614,6 @@ describe("a sitting's input digest (completePending's check)", () => {
               const drifted =
                 departure.context ||
                 departure.duration ||
-                departure.endedBy ||
                 departure.numAttempts ||
                 (departure.pending && !departure.unpresented) ||
                 departure.readAt ||
@@ -640,6 +638,10 @@ const essayScore = recordedOperator({
     { form: "expression", name: "essay", type: { base: "string", cardinality: "single" } },
     { form: "expression", name: "maximum", type: { base: "float", cardinality: "single" } },
   ],
+  reply: ({ maximum, score }) =>
+    Number.isFinite(score) && score >= 0 && score <= maximum
+      ? { kind: "reply", value: single("float", score) }
+      : { kind: "decline", reason: "out-of-range" },
   result: { base: "float", cardinality: "single" },
 });
 
@@ -725,7 +727,7 @@ describe("a sitting with a pending member", () => {
       ]),
     };
     const ref = { identifier: "q1", occurrence: 1n };
-    const member = (evaluations: ReadonlyMap<number, Value>): ClosingMember => ({
+    const member = (evaluations: ReadonlyMap<number, Evaluation>): ClosingMember => ({
       evaluations,
       item,
       ref,
@@ -736,7 +738,6 @@ describe("a sitting with a pending member", () => {
       carried: [],
       closing: [],
       context: new Map(),
-      endedBy: "system",
       pending: [member(new Map())],
       readAt: { microseconds: 3_000_000n },
       startedAt: { microseconds: 1_000_000n },
@@ -759,7 +760,9 @@ describe("a sitting with a pending member", () => {
     assert.deepStrictEqual(demand.ref, ref);
     assert.strictEqual(demand.definition, essayScore.definition);
 
-    const evaluations = new Map([[demand.place, single("float", 0.75)]]);
+    const evaluations = new Map<number, Evaluation>([
+      [demand.place, { kind: "answered", value: single("float", 0.75) }],
+    ]);
     const completed = completePendingWith(table, {
       ...sitting,
       pending: [member(evaluations)],
@@ -816,12 +819,243 @@ describe("a sitting with a pending member", () => {
   });
 });
 
+/**
+ * An essay item of three draws: its `SCORE` the best replied draw's, `qti-max` over `qti-multiple`
+ * (which drops a NULL member), as the converter writes an essay graded over its replies.
+ *
+ * @returns The compiled item.
+ */
+const threeDrawItem = (): CompiledItem => {
+  const draw = element("qti-custom-operator", { definition: essayScore.definition }, [
+    variable("ESSAY"),
+    literal("float", "1"),
+  ]);
+  const compiled = compileItemOver(
+    element("qti-assessment-item", { adaptive: "false", identifier: "q1" }, [
+      element(
+        "qti-response-declaration",
+        { "base-type": "string", cardinality: "single", identifier: "ESSAY" },
+        [],
+      ),
+      element(
+        "qti-outcome-declaration",
+        { "base-type": "float", cardinality: "single", identifier: "SCORE" },
+        [],
+      ),
+      element("qti-response-processing", {}, [
+        setOutcome(
+          "SCORE",
+          element("qti-max", {}, [element("qti-multiple", {}, [draw, draw, draw])]),
+        ),
+      ]),
+    ]),
+    digest,
+    table,
+    (definition) => (definition === essayScore.definition ? essayScore : undefined),
+  );
+
+  return compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
+};
+
+/**
+ * What is in for one draw: nothing, its decline, or its reply.
+ */
+type DrawState = "absent" | "declined" | "replied";
+
+/**
+ * Every combination of what is in for three draws.
+ */
+const drawStates: readonly [DrawState[], ...DrawState[][]] = [
+  ["absent", "absent", "absent"],
+  ...(["absent", "declined", "replied"] as const)
+    .flatMap((first) =>
+      (["absent", "declined", "replied"] as const).flatMap((second) =>
+        (["absent", "declined", "replied"] as const).map((third) => [first, second, third]),
+      ),
+    )
+    .slice(1),
+];
+
+describe("an attempt whose draws decline", () => {
+  it.effect(
+    "waits while any draw is open, is unscored (every outcome NULL, completed) where every draw declined, and else scores its best reply, a declined draw NULL",
+    (ctx) => {
+      const item = threeDrawItem();
+      const essay: Submitted = {
+        kind: "posted",
+        values: new Map([["ESSAY", textValue("string", "An essay.")]]),
+      };
+      const answerWith = (evaluations: ReadonlyMap<number, Evaluation>) =>
+        gradeAnswerWith(table, {
+          answered: { item, kind: "item" },
+          context: new Map(),
+          evaluations,
+          readAt: { microseconds: 2_000_000n },
+          responses: essay,
+          session: fresh(noTake),
+        });
+      const asked = answerWith(new Map());
+      const places =
+        "failure" in asked || asked.result.kind !== "pending"
+          ? assert.fail("three demands")
+          : asked.result.demands.map((demand) => demand.place);
+
+      return everyMember(
+        ctx,
+        {
+          box: "every combination of absent, declined and replied over an essay's three draws",
+          members: drawStates,
+          oracle:
+            "metis main's ruling of 2026-11-28: unscored only where every draw declined; QTI's qti-multiple drops NULL",
+          suite: "processing/grade/declined-draws",
+        },
+        (states) => {
+          const evaluations = new Map<number, Evaluation>();
+          let best: number | undefined;
+          for (const [index, state] of states.entries()) {
+            const place = places[index] ?? assert.fail("a place a draw");
+            if (state === "declined") {
+              evaluations.set(place, { kind: "declined" });
+            } else if (state === "replied") {
+              const score = (index + 1) / 4;
+              best = Math.max(best ?? 0, score);
+              evaluations.set(place, { kind: "answered", value: single("float", score) });
+            }
+          }
+
+          const graded = answerWith(evaluations);
+          if ("failure" in graded) {
+            return assert.fail("graded");
+          }
+
+          const { result } = graded;
+          if (states.includes("absent")) {
+            assert.strictEqual(result.kind, "pending");
+          } else if (best === undefined) {
+            assert.deepStrictEqual(result, {
+              completionStatus: textValue("identifier", "completed"),
+              declined: places,
+              kind: "unscored",
+              marks: result.kind === "unscored" ? result.marks : new Map(),
+              numAttempts: 1n,
+              outcomes: new Map<string, Value>([
+                ["SCORE", nullOf({ base: "float", cardinality: "single" })],
+                ["completionStatus", textValue("identifier", "completed")],
+              ]),
+            });
+          } else {
+            assert.strictEqual(result.kind, "done");
+            assert.deepStrictEqual(
+              result.kind === "done" ? result.outcomes.get("SCORE") : undefined,
+              single("float", best),
+            );
+          }
+        },
+      );
+    },
+  );
+
+  it("asks nothing of an empty essay: a NULL operand makes no demand, so its attempt is done, not pending and not unscored, and scores what its document's rule gives (here NULL, as nothing guards it)", () => {
+    const graded = gradeAnswerWith(table, {
+      answered: { item: threeDrawItem(), kind: "item" },
+      context: new Map(),
+      evaluations: new Map(),
+      readAt: { microseconds: 2_000_000n },
+      responses: {
+        kind: "posted",
+        values: new Map([["ESSAY", nullOf({ base: "string", cardinality: "single" })]]),
+      },
+      session: fresh(noTake),
+    });
+    if ("failure" in graded || graded.result.kind !== "done") {
+      return assert.fail("done");
+    }
+
+    assert.deepStrictEqual(
+      graded.result.outcomes.get("SCORE"),
+      nullOf({ base: "float", cardinality: "single" }),
+    );
+  });
+
+  it("finalizes a sitting whose pending member's every draw declined: done, the member unscored, the test's outcomes as its outcome processing reads the NULL, and the completion matching its pending grade", () => {
+    const item = threeDrawItem();
+    const compiled = compileTestWith(
+      element("qti-assessment-test", { identifier: "t" }, [
+        outcome("TOTAL", "float", "single"),
+        outcome("COUNTED", "float", "single"),
+        element("qti-test-part", { identifier: "p" }, [
+          element("qti-assessment-item-ref", { href: "q1.xml", identifier: "q1" }, []),
+        ]),
+        element("qti-outcome-processing", {}, [
+          setOutcome("TOTAL", element("qti-sum", {}, [variable("q1.SCORE")])),
+          setOutcome(
+            "COUNTED",
+            element("qti-sum", {}, [
+              element("qti-test-variables", { "variable-identifier": "SCORE" }, []),
+            ]),
+          ),
+        ]),
+      ]),
+      digest,
+      new Map([["q1", item]]),
+      table,
+    );
+    const test = compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
+    const ref = { identifier: "q1", occurrence: 1n };
+    const member = (evaluations: ReadonlyMap<number, Evaluation>): ClosingMember => ({
+      evaluations,
+      item,
+      ref,
+      responses: { kind: "posted", values: new Map([["ESSAY", textValue("string", "An essay.")]]) },
+      session: fresh(noTake),
+    });
+    const sitting: SittingInput = {
+      carried: [],
+      closing: [],
+      context: new Map(),
+      pending: [member(new Map())],
+      readAt: { microseconds: 3_000_000n },
+      startedAt: { microseconds: 1_000_000n },
+      test,
+      testSeed: seed,
+      unpresented: [],
+    };
+    const pendingGrade = gradeSittingWith(table, sitting);
+    if ("failure" in pendingGrade || pendingGrade.kind !== "pending") {
+      return assert.fail("pending");
+    }
+
+    const declined = new Map<number, Evaluation>(
+      pendingGrade.demands.map((demand) => [demand.place, { kind: "declined" }]),
+    );
+    const completed = completePendingWith(table, {
+      ...sitting,
+      pending: [member(declined)],
+      pendingGrade,
+    });
+    if ("failure" in completed || completed.kind !== "done") {
+      return assert.fail("done");
+    }
+
+    assert.deepStrictEqual(completed.unscored, [ref]);
+    assert.strictEqual(completed.members[0]?.result.kind, "unscored");
+    assert.deepStrictEqual(
+      completed.test.get("TOTAL"),
+      nullOf({ base: "float", cardinality: "single" }),
+    );
+    assert.deepStrictEqual(
+      completed.test.get("COUNTED"),
+      nullOf({ base: "float", cardinality: "single" }),
+    );
+  });
+});
+
 describe("a pending answer with a hidden response", () => {
   it("proves the responses as graded, so the answer rebuilt from the map its write stored (every declared response, the hidden one NULL) digests alike and completes without mismatch", () => {
     const item = essayItem();
     const answerOf = (
       values: ReadonlyMap<string, Value>,
-      evaluations: ReadonlyMap<number, Value>,
+      evaluations: ReadonlyMap<number, Evaluation>,
     ) =>
       gradeAnswerWith(table, {
         answered: { item, kind: "item" },
@@ -853,7 +1087,12 @@ describe("a pending answer with a hidden response", () => {
       return assert.fail("a demand");
     }
 
-    const rebuilt = answerOf(first.responses, new Map([[demand.place, single("float", 0.5)]]));
+    const rebuilt = answerOf(
+      first.responses,
+      new Map<number, Evaluation>([
+        [demand.place, { kind: "answered", value: single("float", 0.5) }],
+      ]),
+    );
     if ("failure" in rebuilt || rebuilt.result.kind !== "done") {
       return assert.fail("completed");
     }
@@ -933,13 +1172,12 @@ const requiredItem = (): CompiledItem => {
 
 /**
  * A sitting of two closing members of {@link requiredItem}, its individual part validating
- * responses (§7.19.7): q1 posts
- * `HIDDEN` and no `PICK`, which validation refuses; q2 posts its `PICK`.
+ * responses (§7.19.7): q1 posts `HIDDEN` and no `PICK`, which validation would refuse of an
+ * answer; q2 posts its `PICK`.
  *
- * @param endedBy - Who ended the sitting.
  * @returns The sitting.
  */
-const requiredSitting = (endedBy: SittingInput["endedBy"]): SittingInput => {
+const requiredSitting = (): SittingInput => {
   const item = requiredItem();
   const compiled = compileTestWith(
     element("qti-assessment-test", { identifier: "t" }, [
@@ -987,7 +1225,6 @@ const requiredSitting = (endedBy: SittingInput["endedBy"]): SittingInput => {
       ),
     ],
     context: new Map(),
-    endedBy,
     pending: [],
     readAt: { microseconds: 3_000_000n },
     startedAt: { microseconds: 1_000_000n },
@@ -999,7 +1236,7 @@ const requiredSitting = (endedBy: SittingInput["endedBy"]): SittingInput => {
 
 describe("a sitting's admission", () => {
   it("hides a response in a sitting as in an answer: HIDDEN reaches processing as NULL (§5.148)", () => {
-    const graded = gradeSittingWith(table, requiredSitting("system"));
+    const graded = gradeSittingWith(table, requiredSitting());
     if ("failure" in graded || graded.kind !== "done") {
       return assert.fail("graded");
     }
@@ -1020,18 +1257,152 @@ describe("a sitting's admission", () => {
     );
   });
 
-  it("refuses a candidate's submission with a member validation refuses, naming each refused member and its reasons (§7.19.7)", () => {
-    const graded = gradeSittingWith(table, requiredSitting("candidate"));
-    if ("failure" in graded || graded.kind !== "refused") {
-      return assert.fail("refused");
+  it("never refuses at the sitting's end, validate-responses governing an answer alone (§7.19.7): the member validation would refuse is graded as it stands", () => {
+    const sitting = requiredSitting();
+    const graded = gradeSittingWith(table, sitting);
+    if ("failure" in graded || graded.kind !== "done") {
+      return assert.fail("done");
     }
 
     assert.deepStrictEqual(
-      graded.refusals.map(({ admission, ref }) => ({
-        codes: admission.reasons.map((reason) => reason.code),
-        ref,
-      })),
-      [{ codes: ["atLeast"], ref: { identifier: "q1", occurrence: 1n } }],
+      graded.members.map((member) => member.result.kind),
+      ["done", "done"],
+    );
+
+    const [q1] = sitting.closing;
+    const { test } = sitting;
+    const answered = gradeAnswerWith(table, {
+      answered: { kind: "member", ref: "q1", test },
+      context: new Map(),
+      evaluations: new Map(),
+      readAt: { microseconds: 2n },
+      responses: q1?.responses ?? assert.fail("q1"),
+      session: fresh(noTake),
+    });
+    assert.isTrue(
+      !("failure" in answered) && answered.result.kind === "refused",
+      "the same responses as the candidate's answer are refused, so the end's grade is no accident",
+    );
+  });
+
+  it("ends a sitting with a 3-word essay its 50-word pattern-mask would refuse of an answer under validate-responses: never refused, its demand made and its rubric's score its SCORE", () => {
+    const compiledItem = compileItemOver(
+      element("qti-assessment-item", { adaptive: "false", identifier: "q1" }, [
+        element(
+          "qti-response-declaration",
+          { "base-type": "string", cardinality: "single", identifier: "ESSAY" },
+          [],
+        ),
+        element(
+          "qti-outcome-declaration",
+          { "base-type": "float", cardinality: "single", identifier: "SCORE" },
+          [],
+        ),
+        element("qti-item-body", {}, [
+          element(
+            "qti-extended-text-interaction",
+            {
+              "pattern-mask": String.raw`(\S+\s+){49}\S+(\s+\S+)*`,
+              "response-identifier": "ESSAY",
+            },
+            [],
+          ),
+        ]),
+        element("qti-response-processing", {}, [
+          setOutcome(
+            "SCORE",
+            element("qti-custom-operator", { definition: essayScore.definition }, [
+              variable("ESSAY"),
+              literal("float", "1"),
+            ]),
+          ),
+        ]),
+      ]),
+      digest,
+      table,
+      (definition) => (definition === essayScore.definition ? essayScore : undefined),
+    );
+    const item = compiledItem.ok ? compiledItem.value : assert.fail(compiledItem.refusal.detail);
+    const compiled = compileTestWith(
+      element("qti-assessment-test", { identifier: "t" }, [
+        element(
+          "qti-test-part",
+          { identifier: "p", "navigation-mode": "linear", "submission-mode": "individual" },
+          [
+            element("qti-item-session-control", { "validate-responses": "true" }, []),
+            element("qti-assessment-item-ref", { href: "q1.xml", identifier: "q1" }, []),
+          ],
+        ),
+      ]),
+      digest,
+      new Map([["q1", item]]),
+      table,
+    );
+    const test = compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
+    const responses: Submitted = {
+      kind: "posted",
+      values: new Map([["ESSAY", textValue("string", "Three short words")]]),
+    };
+    const answered = gradeAnswerWith(table, {
+      answered: { kind: "member", ref: "q1", test },
+      context: new Map(),
+      evaluations: new Map(),
+      readAt: { microseconds: 2n },
+      responses,
+      session: fresh(noTake),
+    });
+    assert.deepStrictEqual(
+      "failure" in answered || answered.result.kind !== "refused"
+        ? undefined
+        : answered.result.admission.reasons.map((reason) => reason.code),
+      ["patternMismatch"],
+    );
+
+    const member = (evaluations: ReadonlyMap<number, Evaluation>): ClosingMember => ({
+      evaluations,
+      item,
+      ref: { identifier: "q1", occurrence: 1n },
+      responses,
+      session: fresh(noTake),
+    });
+    const sitting: SittingInput = {
+      carried: [],
+      closing: [member(new Map())],
+      context: new Map(),
+      pending: [],
+      readAt: { microseconds: 3_000_000n },
+      startedAt: { microseconds: 1_000_000n },
+      test,
+      testSeed: seed,
+      unpresented: [],
+    };
+    const pendingGrade = gradeSittingWith(table, sitting);
+    if ("failure" in pendingGrade || pendingGrade.kind !== "pending") {
+      return assert.fail("pending");
+    }
+
+    const completed = completePendingWith(table, {
+      ...sitting,
+      closing: [
+        member(
+          new Map<number, Evaluation>(
+            pendingGrade.demands.map((demand) => [
+              demand.place,
+              { kind: "answered", value: single("float", 0.4) },
+            ]),
+          ),
+        ),
+      ],
+      pendingGrade,
+    });
+    if ("failure" in completed || completed.kind !== "done") {
+      return assert.fail("done");
+    }
+
+    const [graded] = completed.members;
+    assert.deepStrictEqual(
+      graded?.result.kind === "done" ? graded.result.outcomes.get("SCORE") : undefined,
+      single("float", 0.4),
     );
   });
 
@@ -1067,7 +1438,7 @@ describe("a sitting's admission", () => {
   });
 
   it("validates nothing in a simultaneous part, a candidate's submission there graded as it stands (§7.19.7: only applicable in an individual part)", () => {
-    const sitting = requiredSitting("candidate");
+    const sitting = requiredSitting();
     const simultaneous = compileTestWith(
       element("qti-assessment-test", { identifier: "t" }, [
         element(
@@ -1091,11 +1462,6 @@ describe("a sitting's admission", () => {
       ...sitting,
       test: simultaneous.ok ? simultaneous.value : assert.fail(simultaneous.refusal.detail),
     });
-    assert.isTrue(!("failure" in graded) && graded.kind === "done");
-  });
-
-  it("grades every member as it stands where the system closed the sitting, validating none", () => {
-    const graded = gradeSittingWith(table, requiredSitting("system"));
     assert.isTrue(!("failure" in graded) && graded.kind === "done");
   });
 });
@@ -1153,7 +1519,6 @@ describe("a sitting's members", () => {
         },
       ],
       context: new Map(),
-      endedBy: "system",
       pending: [],
       readAt: { microseconds: 3_000_000n },
       startedAt: { microseconds: 1_000_000n },

@@ -11,7 +11,8 @@ import { Option, Predicate } from "effect";
 import type { Item } from "#plate/model/item.ts";
 import { isPackagePath } from "#plate/model/url.ts";
 import type { Asset, PackagePath } from "#plate/model/url.ts";
-import type { Value } from "#plate/model/values.ts";
+import { container, isText, single, textValue } from "@qti-pie/processing/value.ts";
+import type { Value } from "@qti-pie/processing/value.ts";
 
 /**
  * The `JSON.stringify` replacer the tests write a model value's JSON text with: a bigint, such as
@@ -64,11 +65,7 @@ export const assetsOf = (
  * @param value The integer.
  * @returns The value holding it.
  */
-export const integer = (value: bigint): Value => ({
-  baseType: "integer",
-  cardinality: "single",
-  values: [{ baseType: "integer", value }],
-});
+export const integer = (value: bigint): Value => single("integer", value);
 
 /**
  * Construct a single float value.
@@ -76,11 +73,7 @@ export const integer = (value: bigint): Value => ({
  * @param value The number.
  * @returns The value holding it.
  */
-export const float = (value: number): Value => ({
-  baseType: "float",
-  cardinality: "single",
-  values: [{ baseType: "float", value }],
-});
+export const float = (value: number): Value => single("float", value);
 
 /**
  * Construct a single identifier value.
@@ -88,11 +81,7 @@ export const float = (value: number): Value => ({
  * @param name The identifier.
  * @returns The value.
  */
-export const identifier = (name: string): Value => ({
-  baseType: "identifier",
-  cardinality: "single",
-  values: [{ baseType: "identifier", value: name }],
-});
+export const identifier = (name: string): Value => textValue("identifier", name);
 
 /**
  * Construct a multiple identifier value, NULL when it holds none.
@@ -100,11 +89,8 @@ export const identifier = (name: string): Value => ({
  * @param members Its members.
  * @returns The value.
  */
-export const identifiers = (...members: readonly string[]): Value => ({
-  baseType: "identifier",
-  cardinality: "multiple",
-  values: members.map((value) => ({ baseType: "identifier", value })),
-});
+export const identifiers = (...members: readonly string[]): Value =>
+  container("multiple", "identifier", members.filter(isText));
 
 /**
  * A BG007-shaped item, built by hand: an identifier `RESPONSE`, a float `SCORE` with default 1,
@@ -197,11 +183,7 @@ export const bg007Item: Item = {
         areaMapping: Option.none(),
         baseType: "identifier",
         cardinality: "single",
-        correct: Option.some<Value>({
-          baseType: "identifier",
-          cardinality: "single",
-          values: [{ baseType: "identifier", value: "true" }],
-        }),
+        correct: Option.some(identifier("true")),
         defaultValue: Option.none(),
         identifier: "RESPONSE",
         mapping: Option.none(),
