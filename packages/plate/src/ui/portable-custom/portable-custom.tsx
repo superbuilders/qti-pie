@@ -32,9 +32,10 @@
  *   takes the focus, so the child is not dropped onto the page (WCAG 2.4.3). What the PCI draws
  *   inside its frame is its own: plate's K–3 rules, its target sizes among them, cannot reach it.
  * - **Failure.** A frame that cannot run the PCI, or a frame page's URL that is no URL, shows the
- *   `failed` label, and the island tells the host's `<PciFailures>` the response, the type
- *   identifier and the failure's closed cause (`#plate/ui/portable-custom/failures.tsx`), which
- *   only the host can log.
+ *   `failed` label, a frame that refuses the page's `load` as stale the `stale` label, which asks
+ *   the child to reload the page, and the island tells the host's `<PciFailures>` the response, the
+ *   type identifier and the failure's closed cause (`#plate/ui/portable-custom/failures.tsx`),
+ *   which only the host can log.
  *
  * The parts:
  *
@@ -44,7 +45,8 @@
  * - `plate-prompt`, the prompt;
  * - `plate-portable-custom-stage`, which holds the frame, `plate-portable-custom-frame`, an `iframe`
  *   whose height is its `height` attribute;
- * - `plate-portable-custom-status`, the `loading` or `failed` label, empty once the PCI is ready;
+ * - `plate-portable-custom-status`, the `loading`, `failed` or `stale` label, empty once the PCI is
+ *   ready;
  * - `plate-portable-custom-source`, `hidden`: the markup as `plate-portable-custom-markup` and each
  *   template's content as `plate-portable-custom-template`, which the island sends the frame.
  *
@@ -124,10 +126,10 @@ export interface PortableCustomProps extends Authored<Group, ClassRoot> {
 }
 
 /**
- * Where the PCI stands: loading until it says it is ready, ready, or failed once its frame cannot
- * run it.
+ * Where the PCI stands: loading until it says it is ready, ready, failed once its frame cannot
+ * run it, or stale once its frame refused the page's `load` as built with another frame page.
  */
-type Phase = "failed" | "loading" | "ready";
+type Phase = "failed" | "loading" | "ready" | "stale";
 
 /**
  * The markup's part inside the source.
@@ -207,10 +209,12 @@ export const PortableCustom = (props: PortableCustomProps) => {
   const stage = useRef<HTMLDivElement>(null);
   const source = useRef<HTMLDivElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
-  const said = { failed: labels.failed, loading: labels.loading, ready: "" } satisfies Record<
-    Phase,
-    string
-  >;
+  const said = {
+    failed: labels.failed,
+    loading: labels.loading,
+    ready: "",
+    stale: labels.stale,
+  } satisfies Record<Phase, string>;
 
   /**
    * Give the response's value as the PCI is bound to it, the value the response holds now.
@@ -241,7 +245,7 @@ export const PortableCustom = (props: PortableCustomProps) => {
    * @param focused Whether the frame held the focus when it went.
    */
   const fail = useEffectEvent((failure: PciFailureCause, focused: boolean) => {
-    setPhase("failed");
+    setPhase(failure.cause === "stale" ? "stale" : "failed");
 
     if (focused) {
       status.current?.focus();
@@ -318,7 +322,7 @@ export const PortableCustom = (props: PortableCustomProps) => {
     <div
       {...root}
       {...naming}
-      data-failed={flag(phase === "failed")}
+      data-failed={flag(phase === "failed" || phase === "stale")}
       data-loading={flag(phase === "loading")}
       data-slot="plate-portable-custom"
     >

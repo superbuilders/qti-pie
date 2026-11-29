@@ -60,7 +60,7 @@ import { recordOf } from "@qti-pie/plate/test/records";
 import { Item, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf, Responses } from "@qti-pie/plate/ui/client";
-import { framePage } from "@qti-pie/plate/ui/pci-frame";
+import { frameDigest, framePage } from "@qti-pie/plate/ui/pci-frame";
 import {
   anchoredAt,
   besideParts,
@@ -1441,6 +1441,7 @@ const listen = (): void => {
  */
 type PageMessage =
   | {
+      readonly digest: string;
       readonly dir: string;
       readonly entry?: string;
       readonly kind: "load";
@@ -1901,6 +1902,7 @@ const startIn = (
       return made;
     });
     const load: PageMessage = {
+      digest: frameDigest,
       dir: hosted.dir,
       kind: "load",
       lang: hosted.lang,

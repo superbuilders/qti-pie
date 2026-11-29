@@ -18,6 +18,7 @@
  */
 import { afterEach, assert, beforeEach, describe, it, vi } from "vitest";
 import type { FrameToPage } from "#plate/pci/frame-protocol.ts";
+import { frameDigest } from "#plate/ui/portable-custom/frame-digest.ts";
 import { hostFrame } from "#plate/ui/portable-custom/host.ts";
 import type { HostedPci } from "#plate/ui/portable-custom/host.ts";
 import type { PciFailureCause } from "#plate/ui/portable-custom/failures.tsx";
@@ -320,13 +321,15 @@ describe("plate's island, as it answers its frame", () => {
     assert.deepStrictEqual(page.failures, [failure], "a closed cause is heard as it came");
   });
 
-  it("sends the frame its load with the page's device pixel ratio", () => {
+  it("sends the frame its load with the page's device pixel ratio and the digest of the frame page it was built with", () => {
     const page = hosted(null, plainly);
 
     assert.deepStrictEqual(
-      page.told.map((message) => (message.kind === "load" ? message.ratio : message.kind)),
-      [pageRatio],
-      "the frame's first posts take their step from the page's ratio",
+      page.told.map((message) =>
+        message.kind === "load" ? { digest: message.digest, ratio: message.ratio } : message.kind,
+      ),
+      [{ digest: frameDigest, ratio: pageRatio }],
+      "the frame's first posts take their step from the page's ratio, and the boot holds the digest to its own",
     );
   });
 
