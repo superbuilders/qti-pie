@@ -27,16 +27,28 @@
  * the median over mark-objects' MO6, 278 frames, on heaps of up to 279 MB. So the watch collects
  * the process's garbage, its compilation cache with it, before it starts each frame's coverage:
  * each frame compiles its own functions, and the start costs 4 ms after a collection of 38 ms.
+ * Coverage taken once per renderer at a suite's end, with no collection, holds neither way: a
+ * removed frame's counts go with it, and a function of an earlier frame reads as run in a later one
+ * (tap-point, 2026-11-29: blocks every case runs read as unrun, and `wholeOf`'s refusal as run).
+ *
+ * **What it costs.** A frame costs its collection (40 to 45 ms), its start (10 ms), the pause that
+ * takes it as it leaves (50 ms: the take 10 ms, its CSS 21 ms) and its session's going (8 ms, while
+ * the page goes on), about 110 ms of the watch's own work, and then what the collection and the
+ * coverage make the frame itself do: compile its boot and its module again (about 0.1 s) and run
+ * them counted (about 0.15 s). So a suite pays about 0.36 s a frame: mark-objects' MO6, 278 frames,
+ * 81 to 95 s alone and 161 to 208 s watched at a load average of 530 to 650 (2026-11-29).
  *
  * **Why a pause before a frame leaves.** A frame's counts live in its process and go with the
  * frame, so the watch takes them while the frame is still there: the page's script that removes a
  * frame pauses first in a function of the watch's ({@link frameCoverage}), and the watch takes the
- * leaving frame's coverage before it lets the page go on, and lets the frame go then: precise
- * coverage is its process's, and a session that leaves stops it there, so the leaving frame's
- * session goes before the next frame's starts it again, never after. Left to detach on its own,
- * a removed frame's session could leave after the next frame's coverage started, and stop it: the
- * one run in which tap-point read a function every case calls as unrun, under the load of eight
- * suites at once (2026-11-28), fits that. A context takes every frame's before it
+ * leaving frame's coverage before it lets the page go on, then lets the frame's session go: precise
+ * coverage is its process's, and a session that leaves stops it there, so the next frame of the
+ * page starts its coverage only once each session let go before it has gone, never before. Left to
+ * detach on its own, a removed frame's session could leave after the next frame's coverage
+ * started, and stop it: the one run in which tap-point read a function every case calls as unrun,
+ * under the load of eight suites at once (2026-11-28), fits that. The page goes on while the
+ * session goes, as the next frame is held before its first script anyway. A context takes every
+ * frame's before it
  * closes ({@link takeFrames}). A frame that leaves any other way, or a page whose own document is
  * opaque that closes before its context, is a loss the reader fails on, never a block unrun.
  *
@@ -90,24 +102,27 @@ export const frameCoverage = `if (window.origin === "null" && location.protocol.
 }`;
 
 /**
- * An expression that gives the CSS a document applies, as Chrome serializes it: each rule of each
- * sheet its `style` and `link` elements and its adopted sheets hold, its shadow roots' as well, and
- * a rule `x{…}` of each element's own style.
+ * An expression that gives the CSS a document applies, as Chrome serializes it, each text once: the
+ * rules of each sheet its `style` and `link` elements and its adopted sheets hold, its shadow
+ * roots' as well, and a rule `x{…}` of each element's own style. A sheet and a style are given
+ * apart, so the watch judges each distinct one once across every frame: a frame's own sheets are
+ * the frame page's, the same in every frame, and one text of them all, its styles among it, was a
+ * text no frame before had, read again in full each time (24 s of MO6's 278 frames, 2026-11-28).
  */
 const appliedCss = `(() => {
   const roots = [document, ...Array.from(document.querySelectorAll("*"), (element) => element.shadowRoot).filter((root) => root !== null)];
-  const texts = [];
+  const texts = new Set();
   for (const root of roots) {
-    for (const sheet of [...root.styleSheets, ...root.adoptedStyleSheets]) texts.push(Array.from(sheet.cssRules, (rule) => rule.cssText).join("\\n"));
-    for (const element of root.querySelectorAll("[style]")) texts.push("x{" + element.style.cssText + "}");
+    for (const sheet of [...root.styleSheets, ...root.adoptedStyleSheets]) texts.add(Array.from(sheet.cssRules, (rule) => rule.cssText).join("\\n"));
+    for (const element of root.querySelectorAll("[style]")) texts.add("x{" + element.style.cssText + "}");
   }
-  return texts.join("\\n");
+  return [...texts];
 })()`;
 
 /**
  * The value `Runtime.evaluate` gives of {@link appliedCss}.
  */
-const Applied = Schema.Struct({ result: Schema.Struct({ value: Schema.String }) });
+const Applied = Schema.Struct({ result: Schema.Struct({ value: Schema.Array(Schema.String) }) });
 
 /**
  * A message a frame's session sent through the page's: a reply to a command when it has an `id`,
@@ -257,20 +272,18 @@ export const frameWatch = (): FrameWatch => {
   const lackedStyles = new Set<string>();
 
   /**
-   * The digest of each CSS text read so far, so each is judged once.
+   * Each CSS text read so far, a sheet or an element's style, so each is judged once.
    */
   const judged = new Set<string>();
 
   /**
    * Judge the CSS a document applied against the floor, into {@link lackedStyles}.
    *
-   * @param css The CSS, as {@link appliedCss} gives it.
+   * @param css A sheet or an element's style, as {@link appliedCss} gives it.
    */
   const judge = (css: string): void => {
-    const digest = createHash("sha256").update(css).digest("hex");
-
-    if (!judged.has(digest)) {
-      judged.add(digest);
+    if (!judged.has(css)) {
+      judged.add(css);
 
       for (const use of lackedCssIn(css)) {
         lackedStyles.add(use);
@@ -368,6 +381,12 @@ export const frameWatch = (): FrameWatch => {
       { readonly reply: PromiseWithResolvers<unknown>; readonly sessionId: string }
     >();
     const state = { asked: 0, covered: false, finished: false };
+    const detaching = new Set<Promise<void>>();
+    const detached = async (sessionId: string): Promise<void> => {
+      await attempted(`let a frame's session go`, async () => {
+        await session.send("Target.detachFromTarget", { sessionId });
+      });
+    };
     const call = async <A>(
       sessionId: string,
       method: string,
@@ -396,7 +415,9 @@ export const frameWatch = (): FrameWatch => {
       );
 
       await kept(result);
-      judge(applied.result.value);
+      for (const css of applied.result.value) {
+        judge(css);
+      }
     };
     const takePage = async (): Promise<void> => {
       if (!state.covered) {
@@ -409,7 +430,9 @@ export const frameWatch = (): FrameWatch => {
       );
 
       await kept(result);
-      judge(applied.result.value);
+      for (const css of applied.result.value) {
+        judge(css);
+      }
     };
     const take = async (final: boolean): Promise<void> => {
       const each = [...frames.values()];
@@ -441,7 +464,7 @@ export const frameWatch = (): FrameWatch => {
       } else {
         await takeFrame(frame.sessionId);
         frames.delete(frameId);
-        await session.send("Target.detachFromTarget", { sessionId: frame.sessionId });
+        detaching.add(detached(frame.sessionId));
       }
     };
     const paused = async (
@@ -463,6 +486,8 @@ export const frameWatch = (): FrameWatch => {
     const attached = async (sessionId: string, type: string, url: string): Promise<void> => {
       if (type === "iframe") {
         await attempted(`start the coverage of the frame at ${url}`, async () => {
+          await Promise.all(detaching);
+          detaching.clear();
           await call(sessionId, "HeapProfiler.collectGarbage", {}, Done);
           await call(sessionId, "Profiler.enable", {}, Done);
           await call(
