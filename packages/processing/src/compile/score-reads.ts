@@ -85,9 +85,10 @@ const identifierOf = (element: XmlElement): string | undefined => {
 };
 
 /**
- * Every site of a list of rules, each guarded by the conditions that decide whether it runs: a
- * branch of a condition is guarded by its own condition and by every earlier branch's, which
- * decide whether it is reached, and each condition is a site itself.
+ * Every site of a list of rules, each guarded by the conditions that decide whether it runs: every
+ * branch of a condition is guarded by every condition of it, whatever order the branches are
+ * written in (the compiler runs an else last wherever it stands), and the conditions are a site
+ * themselves, since the run evaluates them whether or not a branch has rules.
  *
  * @param rules - The rules.
  * @param guards - The conditions guarding them.
@@ -110,16 +111,22 @@ const collectSites = (
         break;
       }
       case "qti-response-condition": {
-        let reached = guards;
-        for (const branch of qtiChildren(rule)) {
-          if (branch.local === "qti-response-else") {
-            collectSites(qtiChildren(branch), reached, sites);
-          } else {
-            const [condition, ...inside] = qtiChildren(branch);
-            reached = condition === undefined ? reached : [...reached, condition];
-            sites.push({ evaluated: [], guards: reached, kind: "guard", target: undefined });
-            collectSites(inside, reached, sites);
-          }
+        const branches = qtiChildren(rule);
+        const guarded = [
+          ...guards,
+          ...branches.flatMap((branch) =>
+            branch.local === "qti-response-else" ? [] : qtiChildren(branch).slice(0, 1),
+          ),
+        ];
+        sites.push({ evaluated: [], guards: guarded, kind: "guard", target: undefined });
+        for (const branch of branches) {
+          collectSites(
+            branch.local === "qti-response-else"
+              ? qtiChildren(branch)
+              : qtiChildren(branch).slice(1),
+            guarded,
+            sites,
+          );
         }
 
         break;

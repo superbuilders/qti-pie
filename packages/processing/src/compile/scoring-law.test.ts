@@ -571,6 +571,16 @@ describe("the scoring law", () => {
     );
 
     assert.strictEqual(
+      lawOf([
+        element("qti-response-condition", {}, [
+          element("qti-response-else", {}, [set("SCORE", one)]),
+          element("qti-response-if", {}, [isSixteen, feedback]),
+        ]),
+      ]),
+      "undeclared-scoring",
+    );
+
+    assert.strictEqual(
       lawOf([when(isSixteen, [feedback, element("qti-exit-response", {}, [])]), matched]),
       "undeclared-scoring",
     );

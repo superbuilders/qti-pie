@@ -6187,8 +6187,8 @@ C2: the oracle's own reader.)
      `qti-default`, `qti-base-value`, `qti-null`, `qti-map-response`, `qti-map-response-point`, `qti-match`,
      `qti-equal`, `qti-member`, `qti-is-null`, `qti-gt`, `qti-gte`, `qti-lt`, `qti-lte`, `qti-and`, `qti-or`,
      `qti-not`), none of which draws from the run's one random stream, calls a grader, builds a container or computes
-     a number that could fail the run; each branch's condition is weighed alone too, a branch with no rules among them,
-     since the run evaluates it either way. Every other rule reaches SCORE: an assignment of SCORE or of an outcome such
+     a number that could fail the run; every branch of a condition is guarded by all of its conditions, whatever
+     order they are written in, and the conditions are weighed alone too, since the run evaluates them either way. Every other rule reaches SCORE: an assignment of SCORE or of an outcome such
      a rule reads (closed over every outcome read, where every attribute value, each of its space-separated tokens and
      each `{X}` inside it counts as a name read, since `qti-index`'s `n`, `qti-repeat`'s `number-repeats`, a tolerance
      or a pattern can name a variable), a lookup, an exit, an unknown rule, and any rule or condition holding another
