@@ -382,6 +382,19 @@ export const bootFrame = (own: string): void => {
    */
   const host = window.parent;
 
+  /**
+   * The DOM's `Element` and `PointerEvent`, read once, before any script of the PCI's runs: a
+   * release the island hands on goes to an element by these, never by what a PCI's script put in
+   * their place.
+   *
+   * @constraint A classic script's top-level `var PointerEvent = …`, or `window.Element = …`, puts
+   *   its own value in place of the interface for every later read in the frame; read when a
+   *   release comes, the release could go to a PCI's stand-in rather than the element holding the
+   *   pointer.
+   */
+  const elementInterface = Element;
+  const pointerEventInterface = PointerEvent;
+
   const bridgeId = "qtiCustomInteractionContext";
   const commonJsNames = ["require", "exports", "module"] as const;
   /**
@@ -690,6 +703,20 @@ export const bootFrame = (own: string): void => {
     Array.isArray(node) && node.every((item) => isString(item));
 
   /**
+   * Report whether a message of the kind `release` carries the fields the frame reads of one.
+   *
+   * @param node The message.
+   * @returns Whether it does.
+   */
+  const isRelease = (node: Fields): boolean =>
+    (node["type"] === "pointerup" || node["type"] === "pointercancel") &&
+    isNumber(node["pointerId"]) &&
+    isString(node["pointerType"]) &&
+    isBoolean(node["isPrimary"]) &&
+    isNumber(node["x"]) &&
+    isNumber(node["y"]);
+
+  /**
    * Report whether an object that carries this frame's nonce is a message the island sends it, by
    * its kind and the fields the frame reads.
    *
@@ -725,6 +752,9 @@ export const bootFrame = (own: string): void => {
       }
       case "settled": {
         return isNumber(node["pixels"]) && isNumber(node["height"]);
+      }
+      case "release": {
+        return isRelease(node);
       }
       default: {
         return false;
@@ -2834,6 +2864,67 @@ export const bootFrame = (own: string): void => {
   new ResizeObserver(postHeight).observe(document.documentElement, { box: "border-box" });
 
   /**
+   * The element of the frame holding each pointer's capture, as the browser says it took and lost
+   * it: where a drag's release goes.
+   */
+  const captured = new Map<number, Element>();
+
+  document.addEventListener(
+    "gotpointercapture",
+    (event: PointerEvent) => {
+      if (event.target instanceof elementInterface) {
+        captured.set(event.pointerId, event.target);
+      }
+    },
+    { capture: true },
+  );
+  document.addEventListener(
+    "lostpointercapture",
+    (event: PointerEvent) => {
+      if (captured.get(event.pointerId) === event.target) {
+        captured.delete(event.pointerId);
+      }
+    },
+    { capture: true },
+  );
+
+  /**
+   * Hand a release the island heard outside the frame to the element holding that pointer's
+   * capture, as the release the browser would have given it, and end the capture: a pointer's
+   * capture does not reach across the frame's edge, so a drag begun in the frame and let go outside
+   * it ends where it was let go. A pointer no element holds is a release of no drag here, and
+   * nothing happens.
+   *
+   * @param message The release, in the frame's client coordinates.
+   */
+  const releaseHeard = (message: Extract<PageMessage, { readonly kind: "release" }>): void => {
+    const holder = captured.get(message.pointerId);
+
+    if (holder === undefined || !holder.hasPointerCapture(message.pointerId)) {
+      return;
+    }
+
+    holder.dispatchEvent(
+      new pointerEventInterface(message.type, {
+        bubbles: true,
+        button: message.type === "pointerup" ? 0 : -1,
+        buttons: 0,
+        cancelable: true,
+        clientX: message.x,
+        clientY: message.y,
+        composed: true,
+        isPrimary: message.isPrimary,
+        pointerId: message.pointerId,
+        pointerType: message.pointerType,
+      }),
+    );
+
+    if (holder.hasPointerCapture(message.pointerId)) {
+      holder.releasePointerCapture(message.pointerId);
+    }
+  };
+
+  /**
    * Act on a message from the island: only one from the parent window the frame booted under
    * (`host`), carrying this frame's nonce; a `load` only where it carries this page's digest, which
    * is checked before the message's shape, so a `load` of an island older than any field the frame
@@ -2879,6 +2970,10 @@ export const bootFrame = (own: string): void => {
       }
       case "settled": {
         settledAt(data);
+        break;
+      }
+      case "release": {
+        releaseHeard(data);
         break;
       }
     }

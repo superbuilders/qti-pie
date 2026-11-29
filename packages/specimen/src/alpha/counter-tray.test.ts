@@ -44,9 +44,12 @@
  *   script is another origin's than the frame's opaque one, loaded without CORS, so Chrome mutes
  *   its errors' messages).
  * - CT7, untouched: a tray the child never touched relays nothing, so the page posts no response.
- * - CT8, a drop is read where it lands: a drag let go beside the mat to its right or its left at the
- *   mat's height, between the mat and the tray, or below the tray, puts its counter back, and one
- *   let go on a counter of the other zone moves it there.
+ * - CT8, the drawn box is the drop area: a counter let go overlapping a zone's drawn box lands in
+ *   that zone, wherever its middle is: one let go a quarter of a counter past the mat's bottom
+ *   edge, or just beside the mat's left edge, lands on the mat, and one let go a quarter of a
+ *   counter past the tray's top edge, or just below it, lands in the tray; a counter touching
+ *   neither box (far beside the mat to its right, midway between the zones) goes back; and one let
+ *   go on a counter of the other zone moves it there.
  * - CT9, a drifting tap is a tap, by one rule for every button: a press that travels less than half a
  *   counter from where it went down chooses its counter, even when it ends past the counter's edge,
  *   so the next tap on the mat moves it, and one that travels further is a drag; and a press on the
@@ -279,7 +282,7 @@ const kills: readonly Kill[] = [
     write: "const tapCounter = (tapped) => { move(tapped.zone); return;",
   },
   {
-    at: /const over = zoneUnder\(event\);/gu,
+    at: /const over = zoneOfRelease\(at\);/gu,
     why: "a drag let go anywhere moving its counter",
     write:
       'const over = pressed.kind === "counter" && pressed.place.zone === "mat" ? "tray" : "mat";',
@@ -290,9 +293,14 @@ const kills: readonly Kill[] = [
     write: "cells.slice(tenFrameCells - count)",
   },
   {
-    at: /document\.elementFromPoint\(event\.clientX, event\.clientY\)/gu,
+    at: /at\.x > box\.left - reach &&\s*at\.x < box\.left \+ box\.width \+ reach &&/gu,
     why: "a drop read from the release point's height alone",
-    write: "document.elementFromPoint(board.getBoundingClientRect().left + 30, event.clientY)",
+    write: "",
+  },
+  {
+    at: "const reach = (counterSide + border) / 2;",
+    why: "a drop judged by the pointer against the box, not by the counter drawn there",
+    write: "const reach = border / 2;",
   },
   {
     at: "const tapTravel = face.side / 2;",
@@ -1141,7 +1149,8 @@ const ringGoes = (trays: Trays, played: Played) =>
  * drawn no taller than for ten, at its picture's
  * side and, at 64 px in the narrowest column, within it at least a touch target (CT16), and a 43 px
  * picture refused (CT11), and a finger drifting 30 px on a 48 px counter a drag (CT9);
- * CT4's drag let go over its own zone and choice let go, CT8's drop beside the mat, CT9's drifting
+ * CT4's drag let go over its own zone and choice let go, CT8's drops beside the mat and over its
+ * bottom edge, CT9's drifting
  * taps on a counter and on the mat's background, and CT10's completion mid-drag, by mouse, on
  * `open-mat`; and CT12 to CT14 on `open-mat`.
  *
@@ -1280,6 +1289,25 @@ const battery = (trays: Trays, module: string) =>
           ),
         );
         yield* stillAt(tray, 2, "dropped beside the mat");
+      }),
+    );
+
+    yield* Effect.scoped(
+      Effect.gen(function* edge() {
+        const tray = yield* running(trays, openMat, integer(2));
+
+        yield* Effect.orDie(
+          tray.drag(
+            { at: 0, kind: "counter", zone: "tray" },
+            { kind: "on the mat's bottom edge" },
+            "mouse",
+          ),
+        );
+        assert.strictEqual(
+          (yield* Effect.orDie(tray.look)).mat,
+          3,
+          "a counter let go over the mat's bottom edge lands on the mat",
+        );
       }),
     );
 
@@ -1774,19 +1802,29 @@ layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (i
   );
 
   it.effect(
-    "CT8: a drag let go outside both zones puts its counter back, and one let go on a counter of the other zone moves it",
+    "CT8: a counter let go overlapping a zone's drawn box lands in it, one touching neither box goes back, and one let go on a counter of the other zone moves it",
     () =>
       Effect.gen(function* dropRule() {
         const trays = yield* TraysService;
         const played = yield* Effect.all(
           ["open-mat", "ten-frame", "open-mat-rows"].map((id) => playing(trays, id, trays.module)),
         );
-        const outside: readonly Spot[] = [
-          { kind: "beside the mat, left" },
-          { kind: "beside the mat, right" },
-          { kind: "below the tray" },
-          { kind: "between the zones" },
+        /**
+         * Each spot, and the zone a counter let go there lands in by the drawn boxes: the zone
+         * whose box it overlaps, none when it touches neither.
+         */
+        const spots: readonly { readonly over: Zone | undefined; readonly to: Spot }[] = [
+          { over: "mat", to: { kind: "on the mat's bottom edge" } },
+          { over: "mat", to: { kind: "beside the mat, left" } },
+          { over: undefined, to: { kind: "beside the mat, right" } },
+          { over: undefined, to: { kind: "between the zones" } },
+          { over: "tray", to: { kind: "on the tray's top edge" } },
+          { over: "tray", to: { kind: "below the tray" } },
         ];
+        /**
+         * What a counter moved out of each zone does to the count on the mat, from the two there.
+         */
+        const leaving: Readonly<Record<Zone, number>> = { mat: -1, tray: 1 };
         const cases: readonly {
           readonly by: "mouse" | "touch";
           readonly each: Played;
@@ -1796,7 +1834,13 @@ layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (i
         }[] = played.flatMap((each) =>
           (["mouse", "touch"] as const).flatMap((by) => [
             ...(["tray", "mat"] as const).flatMap((from) =>
-              outside.map((to) => ({ by, each, expected: 2, from, to })),
+              spots.map(({ over, to }) => ({
+                by,
+                each,
+                expected: over === undefined || over === from ? 2 : 2 + leaving[from],
+                from,
+                to,
+              })),
             ),
             {
               by,
