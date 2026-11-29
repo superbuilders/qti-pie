@@ -100,7 +100,7 @@ const importersOf = (module: string): readonly string[] =>
  * @returns The compiled item.
  */
 const timeBack = (xml: string): CompiledItem => {
-  const item = compileTimeBackItem(rootOf(xml), { sha256: "5".repeat(64) });
+  const item = compileTimeBackItem(xml, rootOf, { sha256: "5".repeat(64) });
 
   return item.ok ? item.value : assert.fail(item.refusal.detail);
 };
@@ -183,7 +183,7 @@ describe("choice-identity-per-interaction (TimeBack's entry alone)", () => {
     );
     assert.notStrictEqual(xml, sharedIdentifiers(""));
 
-    const item = compileTimeBackItem(rootOf(xml), { sha256: "5".repeat(64) });
+    const item = compileTimeBackItem(xml, rootOf, { sha256: "5".repeat(64) });
     assert.strictEqual(item.ok ? undefined : item.refusal.code, "duplicate-identifier");
   });
 
@@ -197,7 +197,7 @@ describe("choice-identity-per-interaction (TimeBack's entry alone)", () => {
     const xml = sharedIdentifiers(
       `<p><qti-hottext identifier="h1">x</qti-hottext> <qti-hottext identifier="h1">y</qti-hottext></p>`,
     );
-    const item = compileTimeBackItem(rootOf(xml), { sha256: "5".repeat(64) });
+    const item = compileTimeBackItem(xml, rootOf, { sha256: "5".repeat(64) });
     assert.strictEqual(item.ok ? undefined : item.refusal.code, "duplicate-identifier");
   });
 });

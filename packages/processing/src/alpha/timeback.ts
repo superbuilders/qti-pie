@@ -6,17 +6,16 @@
  * {@link compileTimeBackItem} compiles an item as the core compiles it, after the dated TimeBack
  * fallbacks (docs/spec-readings.md, reading `dated-timeback-fallbacks`): readings of what
  * TimeBack's store holds that the old service tolerated and QTI 3.0.1 does not say, each applied in
- * memory to the item's tree, the stored item never written. They stand until
+ * memory to the item's text or tree, the stored item never written. They stand until
  * {@link removeLegacyMaximumBy}, when a test fails until they are removed and the store's content is
  * fixed in their place. The core stays strictly QTI 3.0.1: every fallback lives in `alpha/`,
  * applied here.
  *
- * Each is a pure function of the tree, so a host caches the compiled item by its document's
- * identifier, version and digest, one compile per item version.
+ * Each is a pure function of the stored text, so a host caches the compiled item by its
+ * document's identifier, version and digest, one compile per item version.
  *
  * @module
  */
-import { inferredMaximum } from "#processing/alpha/legacy-maximum.ts";
 import { timeBackNumberOperator } from "#processing/alpha/operators/timeback-number.ts";
 import { stringNumberComparison } from "#processing/alpha/timeback/string-number.ts";
 import {
@@ -26,14 +25,15 @@ import {
 } from "#processing/alpha/timeback/outside-grader-outcomes.ts";
 import { repeatedChoiceInInteraction } from "#processing/alpha/timeback/choice-scope.ts";
 import { valueLiterals } from "#processing/alpha/value-literals.ts";
+import { timeBackXml } from "#processing/alpha/timeback-xml.ts";
 import { compileItemOver } from "#processing/compile/document.ts";
 import { operatorTable } from "#processing/operators/table.ts";
 import { customOperatorIn, registered } from "#processing/registry.ts";
 import type { Digest } from "#processing/graded.ts";
 import type { Checked, RefusalCode } from "#processing/operators/operator.ts";
 import type { CompiledItem } from "#processing/program.ts";
-import { qtiChildren, qtiNamespace } from "#processing/xml.ts";
-import type { XmlAttribute, XmlElement, XmlNode } from "#processing/xml.ts";
+import { qtiNamespace } from "#processing/xml.ts";
+import type { XmlElement, XmlNode } from "#processing/xml.ts";
 import type { GraderReply } from "#processing/alpha/operators/grader-replies.ts";
 import type { Refused } from "#processing/grade.ts";
 import type { Failed, ItemResult } from "#processing/session.ts";
@@ -50,8 +50,6 @@ export {
 export type { GraderReply, GraderVerdict } from "#processing/alpha/operators/grader-replies.ts";
 
 export { externalApiReply, frqGraderReply } from "#processing/alpha/operators/grader-replies.ts";
-
-export { timeBackXml } from "#processing/alpha/timeback-xml.ts";
 
 export {
   textEntryNormal,
@@ -88,15 +86,6 @@ export const legacyFallbacksExpired = (today: string): boolean => today >= remov
 const externalApiScoreClass = "com.alpha-1edtech.ExternalApiScore";
 
 /**
- * The classes of the operators whose value a web service computes.
- */
-const outsideClasses: ReadonlySet<string> = new Set([
-  externalApiScoreClass,
-  "com.alpha-1edtech.FRQGraderScore",
-  "com.alpha-1edtech.AsyncScore",
-]);
-
-/**
  * The value of an element's attribute in no namespace.
  *
  * @param element - The element.
@@ -105,25 +94,6 @@ const outsideClasses: ReadonlySet<string> = new Set([
  */
 const attribute = (element: XmlElement, name: string): string | undefined =>
   element.attributes.find((each) => each.namespace === "" && each.local === name)?.value;
-
-/**
- * An element with an attribute in no namespace set: its value replaced where it writes one, else
- * added after its others.
- *
- * @param element - The element.
- * @param name - The attribute's name.
- * @param value - Its value.
- * @returns The element.
- */
-const withAttribute = (element: XmlElement, name: string, value: string): XmlElement => {
-  const set: XmlAttribute = { local: name, namespace: "", value };
-  const at = element.attributes.findIndex((each) => each.namespace === "" && each.local === name);
-
-  return {
-    ...element,
-    attributes: at === -1 ? [...element.attributes, set] : element.attributes.with(at, set),
-  };
-};
 
 /**
  * A tree with every element a function maps mapped, children first.
@@ -179,130 +149,6 @@ const outsideGraderOperands = (root: XmlElement): XmlElement =>
   );
 
 /**
- * A single numeric declaration's default as a number: its one `qti-value`'s.
- *
- * @param declaration - The declaration.
- * @returns The number, where it writes one.
- */
-const declaredNumber = (declaration: XmlElement): number | undefined => {
-  const [value] = qtiChildren(declaration)
-    .filter((child) => child.local === "qti-default-value")
-    .flatMap((written) => qtiChildren(written));
-  const text = value?.children.map((node) => (node.kind === "text" ? node.value : "")).join("");
-  const number = text === undefined || text.trim() === "" ? Number.NaN : Number(text);
-
-  return Number.isFinite(number) ? number : undefined;
-};
-
-/**
- * Fallback `outside-grader-scale`: an item an outside grader scores whose SCORE declares no
- * `normal-maximum`, and whose MAXSCORE declares no default above 0, declares SCORE out of 100, the
- * widest scale the old service read a grader's score on (a score in (1, 100] is out of 100, any
- * other out of 1: `external-api-score.ts:188-205`), so no grader's score is past the item's maximum
- * and the attempt is graded, never refused; {@link timeBackSummary} then gives the grader's own
- * verdict on its own scale.
- *
- * @param root - The item.
- * @returns The item, SCORE declared out of 100 where an outside grader scores it and it gives no
- *   maximum.
- */
-const outsideGraderScale = (root: XmlElement): XmlElement => {
-  const score = qtiChildren(root).find(
-    (child) =>
-      child.local === "qti-outcome-declaration" && attribute(child, "identifier") === "SCORE",
-  );
-  const maxscore = qtiChildren(root).find(
-    (child) =>
-      child.local === "qti-outcome-declaration" && attribute(child, "identifier") === "MAXSCORE",
-  );
-  const declared = maxscore === undefined ? undefined : declaredNumber(maxscore);
-  const scale =
-    score === undefined ||
-    attribute(score, "normal-maximum") !== undefined ||
-    (declared !== undefined && declared > 0) ||
-    !holds(root, (element) => isOperatorOf(element, outsideClasses))
-      ? undefined
-      : score;
-
-  return scale === undefined
-    ? root
-    : {
-        ...root,
-        children: root.children.map((child) =>
-          child === scale ? withAttribute(scale, "normal-maximum", "100") : child,
-        ),
-      };
-};
-
-/**
- * The full marks an item declares no `normal-maximum` for, as the old service read them where the
- * item gives them (process.ts:317-385, `summarize` and `fullMarks`): MAXSCORE's declared default,
- * where it is above 0; else 1, where an outside grader scores the item (the old service let the
- * grader's own verdict stand; its score is read against 1, the scale of the graders TimeBack's
- * items name).
- *
- * @param root - The item.
- * @returns The full marks, where the item gives them.
- */
-const legacyFullMarks = (root: XmlElement): number | undefined => {
-  const maxscore = qtiChildren(root).find(
-    (child) =>
-      child.local === "qti-outcome-declaration" && attribute(child, "identifier") === "MAXSCORE",
-  );
-  const declared = maxscore === undefined ? undefined : declaredNumber(maxscore);
-  if (declared !== undefined && declared > 0) {
-    return declared;
-  }
-
-  return holds(root, (element) => isOperatorOf(element, outsideClasses)) ? 1 : undefined;
-};
-
-/**
- * Whether SCORE declares a usable `normal-maximum`: a number above 0.
- *
- * @param score - SCORE's declaration.
- * @returns Whether it does.
- */
-const declaresMaximum = (score: XmlElement): boolean => {
-  const written = attribute(score, "normal-maximum")?.trim();
-  const value = written === undefined || written === "" ? Number.NaN : Number(written);
-
-  return Number.isFinite(value) && value > 0;
-};
-
-/**
- * Fallback `legacy-maximum`: SCORE's `normal-maximum` declared where the item declares none usable,
- * as the old service read its full marks: {@link legacyFullMarks}'s where the item gives them
- * (MAXSCORE's default, an outside grader's scale), else the ceiling RULE-FULL-MARKS's analysis
- * infers from the program (`#processing/alpha/legacy-maximum.ts`), so the core's scoring law, which
- * reads declarations alone, gives the credit the old service gave.
- *
- * @param root - The item.
- * @returns The item, SCORE's full marks declared where it declared none and they can be read.
- */
-const legacyMaximum = (root: XmlElement): XmlElement => {
-  const score = qtiChildren(root).find(
-    (child) =>
-      child.local === "qti-outcome-declaration" && attribute(child, "identifier") === "SCORE",
-  );
-  if (score !== undefined && declaresMaximum(score)) {
-    return root;
-  }
-
-  const fullMarks = legacyFullMarks(root);
-  if (score !== undefined && fullMarks !== undefined) {
-    return {
-      ...root,
-      children: root.children.map((child) =>
-        child === score ? withAttribute(score, "normal-maximum", String(fullMarks)) : child,
-      ),
-    };
-  }
-
-  return inferredMaximum(root) ?? root;
-};
-
-/**
  * Every dated TimeBack fallback, in the order applied.
  */
 const fallbacks: readonly ((root: XmlElement) => XmlElement)[] = [
@@ -311,19 +157,23 @@ const fallbacks: readonly ((root: XmlElement) => XmlElement)[] = [
   outsideGraderRecordField,
   outsideGraderUnreadDefault,
   outsideGraderNullScore,
-  outsideGraderScale,
-  legacyMaximum,
   stringNumberComparison,
 ];
 
 /**
- * An item's tree after every dated fallback.
+ * An item's tree as TimeBack's entry compiles it, from the text its store holds: the dated readings
+ * of the text first (`timeBackXml`: STORE-DECLARE's content rules, then its shims, full marks the
+ * last), so no host can reach the tree without them; then the host's reading of that text into a
+ * tree, and every dated fallback of the tree, in order. Full marks have one reading on this path:
+ * the shim's, at the text.
  *
- * @param root - The item's `qti-assessment-item`, as the store holds it.
+ * @param stored - The item's text, as the store holds it.
+ * @param read - The host's reading of a text into its `qti-assessment-item`, numbered; it throws
+ *   where the text is no XML document, as the host's parser does.
  * @returns The tree the core compiles.
  */
-export const timeBackTree = (root: XmlElement): XmlElement => {
-  let tree = root;
+export const timeBackTree = (stored: string, read: (xml: string) => XmlElement): XmlElement => {
+  let tree = read(timeBackXml(stored));
   for (const fallback of fallbacks) {
     tree = fallback(tree);
   }
@@ -339,16 +189,22 @@ export const timeBackTree = (root: XmlElement): XmlElement => {
 const timeBackOperator = customOperatorIn([...registered, timeBackNumberOperator]);
 
 /**
- * Compile an item TimeBack's service grades: the core's compile, after the dated fallbacks, its
+ * Compile an item TimeBack's service grades, from the text its store holds: the core's compile of
+ * {@link timeBackTree}, its
  * choice identifiers held to their interaction's law in place of the core entry's document-wide
  * one (`choice-identity-per-interaction`, `#processing/alpha/timeback/choice-scope.ts`).
  *
- * @param root - The item's `qti-assessment-item`, as the store holds it.
+ * @param stored - The item's text, as the store holds it.
+ * @param read - The host's reading of a text into its `qti-assessment-item`, numbered.
  * @param digest - The stored document's digest.
  * @returns The compiled item, or the first refusal.
  */
-export const compileTimeBackItem = (root: XmlElement, digest: Digest): Checked<CompiledItem> => {
-  const tree = timeBackTree(root);
+export const compileTimeBackItem = (
+  stored: string,
+  read: (xml: string) => XmlElement,
+  digest: Digest,
+): Checked<CompiledItem> => {
+  const tree = timeBackTree(stored, read);
   const repeated = repeatedChoiceInInteraction(tree);
 
   return repeated === undefined

@@ -100,16 +100,12 @@ type Compiled =
  * Compile an item over the registry and the synthetic grader, after a tree function.
  *
  * @param xml - The item's text.
- * @param tree - The tree function: TimeBack's fallbacks, or none.
+ * @param tree - The text's tree: as TimeBack's entry reads it, or as the core reads it, with or
+ *   without one fallback.
  * @returns The compiled item, or the refusal's code.
  */
-const compiled = (xml: string, tree: (root: XmlElement) => XmlElement): Compiled => {
-  const item = compileItemOver(
-    tree(rootOf(xml)),
-    { sha256: "5".repeat(64) },
-    operatorTable,
-    lookup,
-  );
+const compiled = (xml: string, tree: (xml: string) => XmlElement): Compiled => {
+  const item = compileItemOver(tree(xml), { sha256: "5".repeat(64) }, operatorTable, lookup);
 
   return item.ok
     ? { item: item.value, kind: "compiled" }
@@ -234,11 +230,13 @@ const [firstCase, ...otherCases] = [
 
 describe("TimeBack's AP essays, through the outside-grader outcome fallbacks", () => {
   it("are refused, or fail on every answer, without them", () => {
-    assert.strictEqual(refusalOf(compiled(lowercaseItem, (root) => root)), "attribute");
-    assert.strictEqual(refusalOf(compiled(emptyFieldItem, (root) => root)), "attribute");
-    assert.strictEqual(refusalOf(compiled(fieldAttributeItem, (root) => root)), "attribute");
+    assert.strictEqual(refusalOf(compiled(lowercaseItem, rootOf)), "attribute");
+    assert.strictEqual(refusalOf(compiled(emptyFieldItem, rootOf)), "attribute");
+    assert.strictEqual(refusalOf(compiled(fieldAttributeItem, rootOf)), "attribute");
 
-    const nullScoreOnly = compiled(lowercaseItem, (root) => outsideGraderUnreadDefault(root));
+    const nullScoreOnly = compiled(lowercaseItem, (text) =>
+      outsideGraderUnreadDefault(rootOf(text)),
+    );
     assert.strictEqual(
       nullScoreOnly.kind === "compiled"
         ? replied(nullScoreOnly.item, { outcomes: { API_RESPONSE: 0.8 } })
@@ -258,7 +256,7 @@ describe("TimeBack's AP essays, through the outside-grader outcome fallbacks", (
         suite: "processing/alpha/timeback-ap-essays",
       },
       ({ feedback, reply, score, xml }) => {
-        const item = compiled(xml, timeBackTree);
+        const item = compiled(xml, (text) => timeBackTree(text, rootOf));
         assert.deepStrictEqual(
           item.kind === "compiled" ? replied(item.item, reply) : item.code,
           oldSummary(score, feedback),
@@ -340,7 +338,7 @@ describe("outside-grader-record-field", () => {
       `<qti-outcome-declaration identifier="API_RESPONSE" cardinality="record"/><qti-outcome-declaration identifier="COPY" cardinality="record"/><qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/>`,
       `${askGrader}<qti-set-outcome-value identifier="COPY"><qti-variable identifier="API_RESPONSE" field="SCORE"/></qti-set-outcome-value><qti-set-outcome-value identifier="SCORE"><qti-variable identifier="API_RESPONSE" field="SCORE"/></qti-set-outcome-value><qti-response-condition><qti-response-if><qti-is-null><qti-variable identifier="API_RESPONSE" field="score"/></qti-is-null><qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="string">Grader failed</qti-base-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="string">Graded</qti-base-value></qti-set-outcome-value></qti-response-else></qti-response-condition>`,
     );
-    const outcome = compiled(xml, timeBackTree);
+    const outcome = compiled(xml, (text) => timeBackTree(text, rootOf));
     const item = outcome.kind === "compiled" ? outcome.item : assert.fail(outcome.code);
     const responses = new Map([["RESPONSE", textValue("string", "an essay")]]);
     const first = gradedOnce(item, responses, new Map());
@@ -370,11 +368,14 @@ describe("outside-grader-record-field", () => {
   });
 });
 
-describe("timeBackTree", () => {
-  it("reads an item once: a second application changes nothing", () => {
+describe("the outside grader's fallbacks", () => {
+  it("read an item once: a second application changes nothing", () => {
     for (const xml of [lowercaseItem, emptyFieldItem, fieldAttributeItem]) {
-      const once = timeBackTree(rootOf(xml));
-      assert.deepStrictEqual(timeBackTree(once), once);
+      const once = timeBackTree(xml, rootOf);
+      assert.deepStrictEqual(
+        outsideGraderNullScore(outsideGraderUnreadDefault(outsideGraderRecordField(once))),
+        once,
+      );
     }
   });
 });
@@ -398,7 +399,9 @@ describe("outside-grader-null-score and outside-grader-record-field", () => {
       ...element.children.flatMap((child) => (child.kind === "element" ? places(child) : [])),
     ];
     const before = Math.max(...places(root));
-    const after = places(timeBackTree(root));
+    const after = places(
+      outsideGraderNullScore(outsideGraderUnreadDefault(outsideGraderRecordField(root))),
+    );
     assert.strictEqual(new Set(after).size, after.length);
     assert.deepStrictEqual(
       after.filter((place) => place > before).toSorted((left, right) => left - right),

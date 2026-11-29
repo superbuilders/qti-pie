@@ -5880,19 +5880,19 @@ C2: the oracle's own reader.)
 
 ## Dated TimeBack fallbacks
 
-269. [`dated-timeback-fallbacks`] **TimeBack's entry point reads, until 2026-12-13, what its store holds that its old service
-     tolerated and QTI 3.0.1 does not say; nothing else reads it.** `compileTimeBackItem`
-     (`@qti-pie/processing/alpha/timeback.ts`, their entry point, every fallback in `alpha/`) applies each fallback to
-     the item's tree in memory, the stored item never written, then compiles it as the core does; AlphaTest compiles through the
-     core's `compileItem`, so no fallback reaches it. `removeLegacyMaximumBy` is the day they go: from it a test fails
-     until every fallback is removed and the store's content fixed in its place (Bjorn, 2026-11-29: shim or content, at
-     the lane's discretion, two weeks). The fallbacks:
-     - `outside-grader-scale` and `outside-grader-verdict` (DR-F3): an outside-graded item that declares no maximum is
-       declared out of 100, so no grader's score is past it, and `timeBackSummary` lets the grader's own verdict stand:
-       its score as sent, out of 100 for a score in (1, 100] or the free-response grader's, else out of 1, correct at
-       70 of 100 or 0.7 of 1 (`external-api-score.ts:188-205`, `context.ts:136-153`); `timeBackOutcomes` gives
-       MAXSCORE that scale. The permanent form is content (each such SCORE declaring its `mastery-value`) read by
-       reading `reply-summary`.
+269. [`dated-timeback-fallbacks`] **TimeBack's entry point reads, until 2026-12-13, what its store holds that its old
+     service tolerated and QTI 3.0.1 does not say; nothing else reads it.** `compileTimeBackItem`
+     (`@qti-pie/processing/alpha/timeback.ts`, in `alpha/`) takes the item's stored text, applies each fallback to the
+     text and then to the tree in memory, the stored item never written, then compiles it as the core does; AlphaTest
+     compiles through the core's `compileItem`, so no fallback reaches it. `removeLegacyMaximumBy` is the day they go:
+     from it a test fails until every fallback is removed and the store's content fixed in its place (Bjorn, 2026-11-29:
+     shim or content, at the lane's discretion, two weeks). The fallbacks:
+     - `outside-grader-verdict` (DR-F3): `timeBackSummary` lets an outside grader's own verdict stand: its score as
+       sent, out of 100 for a score in (1, 100] or the free-response grader's, else out of 1, correct at 70 of 100 or
+       0.7 of 1 (`external-api-score.ts:188-205`, `context.ts:136-153`); `timeBackOutcomes` gives MAXSCORE that scale.
+       The item's own full marks are the `full-marks` shim's (below): an ExternalApiScore item out of 1, the scale every
+       grader of the family replies on, a FRQGraderScore item out of 100. The permanent form is content (each such SCORE
+       declaring its `mastery-value`) read by reading `reply-summary`.
      - `value-literal`: a `qti-value` written in response processing where an expression stands, with its `base-type`,
        is read as the `qti-base-value` it spells (`src/alpha/value-literals.ts`); QTI 3.0.1's expression group has no
        `qti-value`, and the old service bound both names to one `baseValue` (`expressions/built-in.ts:31-32`), which
@@ -5926,16 +5926,6 @@ C2: the oracle's own reader.)
        whatever SCORE was (`context.ts`, `scoredBy`), as `timeBackSummary` lets it stand. TimeBack's AP essays set
        SCORE from the record's field `score`, which the grader's record (`SCORE`, `feedback`, `FEEDBACK`) never
        holds, so the core failed every attempt (score-bound) or refused the item for its defaults.
-     - `legacy-maximum`: where SCORE declares no usable `normal-maximum`, it is declared from MAXSCORE's declared
-       default above 0, else 1 where an outside grader scores the item, else as STORE-DECLARE's RULE-FULL-MARKS infers
-       the old service's full marks from the program (`src/alpha/legacy-maximum.ts`): every path of the program run
-       abstractly, each giving the ceiling the old service read on it (a positive MAXSCORE, else the first mapping's
-       maximum where a mapping ran, plus the area mappings SCORE was mapped through, else the largest literal SCORE,
-       else 1 where SCORE cannot pass 1), declared where every path that can score agrees, the item left as it is
-       where none does; a program that sets SCORE nowhere and decides by an and/or condition gains `SCORE = 1` after
-       each such condition, and SCORE's declaration where it has none, where that reproduces the old verdict on every
-       run (`process.ts`, `summarize` and `fullMarks`). So the core's scoring law, which reads declarations alone,
-       gives the credit the old service gave.
      - `text-entry-normalise` (DR-F1, DEV-RULINGS §1): a string response bound to a text-entry or extended-text
        interaction is bound after the old service's text normalisation (zero-width characters deleted, white-space
        runs one space and trimmed, curly quotes straight, dashes as `-`) and, where the whole text is arithmetic-like,

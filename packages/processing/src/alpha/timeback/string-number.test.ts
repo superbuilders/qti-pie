@@ -49,7 +49,7 @@ const greater = `<qti-gt><qti-variable identifier="RESPONSE"/><qti-base-value ba
  * @returns The compiled item.
  */
 const timeBack = (xml: string): CompiledItem => {
-  const item = compileTimeBackItem(rootOf(xml), { sha256: "5".repeat(64) });
+  const item = compileTimeBackItem(xml, rootOf, { sha256: "5".repeat(64) });
 
   return item.ok ? item.value : assert.fail(item.refusal.detail);
 };
@@ -137,7 +137,7 @@ describe("the dated fallback string-number-comparison", () => {
     const core = compileItem(rootOf(mappedItem(greater)), { sha256: "5".repeat(64) });
     assert.isFalse(core.ok);
     assert.strictEqual(core.ok ? undefined : core.refusal.code, "operand-type");
-    assert.isTrue(compileTimeBackItem(rootOf(mappedItem(greater)), { sha256: "5".repeat(64) }).ok);
+    assert.isTrue(compileTimeBackItem(mappedItem(greater), rootOf, { sha256: "5".repeat(64) }).ok);
   });
 
   it("grades a numeric comparison of a string as the old service did, the mapping untouched", () => {

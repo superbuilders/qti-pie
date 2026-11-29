@@ -8,7 +8,7 @@
  * - **Full marks**: what SCORE is out of: SCORE's `normal-maximum`, else MAXSCORE's declared default
  *   where it is above 0, else the scoring law's maximum, an all-or-nothing item's one positive
  *   SCORE constant read from the document; none where the item gives none (TimeBack's entry point
- *   declares its legacy maximum where it wrote none).
+ *   declares its old service's full marks where it wrote none, the `full-marks` shim).
  * - **Correct**: SCORE at or above SCORE's `mastery-value` where it declares one (QTI 3.0.1 §4.5.9,
  *   the value "above which" the candidate has mastered it, read as at or above; main's approval of
  *   2026-11-29); else SCORE at or above full marks, as TimeBack's old service read it (main's
@@ -135,7 +135,7 @@ const feedbackOf = (
  * An item's full marks, from its declarations: SCORE's `normal-maximum`, else the maximum the
  * scoring law read from the document (an all-or-nothing item's one positive SCORE constant,
  * `CompiledItem.maximum`). MAXSCORE is no declaration of full marks in QTI 3.0.1; TimeBack's entry
- * reads it, dated, where it declares SCORE's maximum from it (`legacy-maximum`).
+ * reads it, dated, where it declares SCORE's maximum from it (the `full-marks` shim).
  *
  * @param item - The item.
  * @returns Its full marks, or `undefined` where it declares neither.

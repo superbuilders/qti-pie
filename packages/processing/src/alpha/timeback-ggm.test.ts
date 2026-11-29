@@ -72,7 +72,7 @@ const line = widget(["_line_L1 _hotspot_0_0", "_line_L1 _hotspot_2_6"], "", [
  * @returns The compiled item.
  */
 const timeBack = (xml: string): CompiledItem => {
-  const compiled = compileTimeBackItem(rootOf(timeBackXml(xml)), { sha256: "7".repeat(64) });
+  const compiled = compileTimeBackItem(timeBackXml(xml), rootOf, { sha256: "7".repeat(64) });
 
   return compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
 };
@@ -150,7 +150,7 @@ describe("TimeBack's graph widgets", () => {
     assert.strictEqual(verdict(timeBack(whole), "_answer-point-A _hotspot_4_-2"), "right");
 
     const unkeyed = widget([], "", ["_hotspot_4_-2"]);
-    const read = compileTimeBackItem(rootOf(timeBackXml(unkeyed)), { sha256: "7".repeat(64) });
+    const read = compileTimeBackItem(timeBackXml(unkeyed), rootOf, { sha256: "7".repeat(64) });
     assert.strictEqual(read.ok ? "compiled" : read.refusal.code, "element");
   });
 });

@@ -1,15 +1,16 @@
 /**
- * The legacy maximum (`#processing/alpha/legacy-maximum.ts`), RULE-FULL-MARKS's analysis on the
- * package's tree, through TimeBack's entry point: an item that declares neither SCORE's
- * `normal-maximum` nor MAXSCORE, which the core refuses where its credit can be partial, compiles
- * with the full marks TimeBack's old service inferred, and its summary gives that service's
- * verdict. Every item here is synthetic; each expectation is the old service's (beyond-qti-2
- * 0f3d7b96, `process.ts`'s `summarize` and `fullMarks`), as STORE-DECLARE's rule and BQ2-SWAP's
- * self-test (`syn-choice-nomax`, `syn-map-nomax`, `syn-lit-nomax`, `syn-two-nomax`) state it.
+ * Full marks on TimeBack's entry, one reading: STORE-DECLARE's `full-marks` shim at the item's text
+ * (`timeBackXml`, the last of its rules), which `compileTimeBackItem` applies itself. An item that
+ * declares neither SCORE's `normal-maximum` nor MAXSCORE, which the core refuses where its credit
+ * can be partial, compiles with the full marks TimeBack's old service inferred, and its summary
+ * gives that service's verdict. Every item here is synthetic; each expectation is the old service's
+ * (beyond-qti-2 0f3d7b96, `process.ts`'s `summarize` and `fullMarks`), as STORE-DECLARE's rule and
+ * BQ2-SWAP's self-test (`syn-choice-nomax`, `syn-map-nomax`, `syn-lit-nomax`, `syn-two-nomax`)
+ * state it.
  */
 import { assert, describe, it } from "@effect/vitest";
-import { inferredMaximum } from "#processing/alpha/legacy-maximum.ts";
-import { compileTimeBackItem, timeBackTree } from "#processing/alpha/timeback.ts";
+import { timeBackXml } from "#processing/alpha/timeback-xml.ts";
+import { compileTimeBackItem } from "#processing/alpha/timeback.ts";
 import type { CompiledItem } from "#processing/program.ts";
 import { summaryOf } from "#processing/summary.ts";
 import type { Summary } from "#processing/summary.ts";
@@ -131,7 +132,7 @@ const feedbackOutcome =
  * @returns The item.
  */
 const timeBack = (xml: string): CompiledItem => {
-  const item = compileTimeBackItem(rootOf(xml), { sha256: "6".repeat(64) });
+  const item = compileTimeBackItem(xml, rootOf, { sha256: "6".repeat(64) });
 
   return item.ok ? item.value : assert.fail(item.refusal.detail);
 };
@@ -217,17 +218,18 @@ const gradesTheVerdict = (item: CompiledItem): void => {
 };
 
 /**
- * Assert the fallbacks change nothing more on a tree they already changed.
+ * Assert the readings change nothing more on a text they already changed, and declare its full
+ * marks.
  *
  * @param xml - The item's text.
  */
 const appliesOnce = (xml: string): void => {
-  const once = timeBackTree(rootOf(xml));
-  assert.deepStrictEqual(timeBackTree(once), once);
-  assert.isUndefined(inferredMaximum(once));
+  const once = timeBackXml(xml);
+  assert.strictEqual(timeBackXml(once), once);
+  assert.isDefined(declaredMaximum(rootOf(once)));
 };
 
-describe("the legacy maximum", () => {
+describe("full marks on TimeBack's entry", () => {
   it("declares match_correct's literal 1, and grades A right and B wrong", () => {
     const item = timeBack(choiceNoMax);
     assert.deepStrictEqual(verdictOf(summarised(item, chosen("RESPONSE", "A"))), [true, 1, 1]);
@@ -282,7 +284,7 @@ describe("the legacy maximum", () => {
     gradesTheVerdict(timeBack(undeclared));
   });
 
-  it("gives the same tree applied twice", () => {
+  it("gives the same text applied twice, its full marks declared", () => {
     appliesOnce(mapNoMax);
     appliesOnce(literalNoMax);
     appliesOnce(twoNoMax);
@@ -295,7 +297,6 @@ describe("the legacy maximum", () => {
       1,
       '<qti-response-processing><qti-response-condition><qti-response-if><qti-match><qti-variable identifier="RESPONSE"/><qti-base-value base-type="identifier">B</qti-base-value></qti-match><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">5</qti-base-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="SCORE"><qti-map-response identifier="RESPONSE"/></qti-set-outcome-value></qti-response-else></qti-response-condition></qti-response-processing>',
     );
-    assert.isUndefined(inferredMaximum(rootOf(xml)));
-    assert.isUndefined(declaredMaximum(timeBackTree(rootOf(xml))));
+    assert.isUndefined(declaredMaximum(rootOf(timeBackXml(xml))));
   });
 });

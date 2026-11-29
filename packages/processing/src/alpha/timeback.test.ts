@@ -101,7 +101,7 @@ const recordItem = itemXml(
  */
 const timeBack = (xml: string): CompiledItem => {
   const item = compileItemOver(
-    timeBackTree(rootOf(xml)),
+    timeBackTree(xml, rootOf),
     { sha256: "3".repeat(64) },
     operatorTable,
     lookup,
@@ -213,7 +213,7 @@ describe("the dated TimeBack fallbacks", () => {
     const core = compiledFrom(xml);
     assert.strictEqual(core.ok ? undefined : core.refusal.code, "undeclared-scoring");
 
-    const item = compileTimeBackItem(rootOf(xml), { sha256: "4".repeat(64) });
+    const item = compileTimeBackItem(xml, rootOf, { sha256: "4".repeat(64) });
     const compiled = item.ok ? item.value : assert.fail(item.refusal.detail);
     const right = gradedOnce(
       compiled,
@@ -235,9 +235,8 @@ describe("the dated TimeBack fallbacks", () => {
 
   it("grade an all-or-nothing item that declares no maximum out of the one constant it awards", () => {
     const item = compileTimeBackItem(
-      rootOf(
-        `<qti-assessment-item xmlns="${ns}" identifier="choice" title="T" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"><qti-correct-response><qti-value>A</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-item-body><qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-simple-choice identifier="A">A</qti-simple-choice><qti-simple-choice identifier="B">B</qti-simple-choice></qti-choice-interaction></qti-item-body><qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/></qti-assessment-item>`,
-      ),
+      `<qti-assessment-item xmlns="${ns}" identifier="choice" title="T" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"><qti-correct-response><qti-value>A</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-item-body><qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-simple-choice identifier="A">A</qti-simple-choice><qti-simple-choice identifier="B">B</qti-simple-choice></qti-choice-interaction></qti-item-body><qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/></qti-assessment-item>`,
+      rootOf,
       { sha256: "6".repeat(64) },
     );
     const compiled = item.ok ? item.value : assert.fail(item.refusal.detail);
@@ -270,9 +269,8 @@ describe("the dated TimeBack fallbacks", () => {
 
   it("grade an item whose mapping is a feedback bitmask out of MAXSCORE's default, its feedback chosen by the mapped sum (reading `score-read-mappings`)", () => {
     const item = compileTimeBackItem(
-      rootOf(
-        `<qti-assessment-item xmlns="${ns}" identifier="bitmask" title="T" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="identifier"><qti-correct-response><qti-value>C</qti-value><qti-value>D</qti-value></qti-correct-response><qti-mapping default-value="0" lower-bound="0" upper-bound="15"><qti-map-entry map-key="A" mapped-value="1"/><qti-map-entry map-key="B" mapped-value="2"/><qti-map-entry map-key="C" mapped-value="4"/><qti-map-entry map-key="D" mapped-value="8"/></qti-mapping></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>0</qti-value></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>1</qti-value></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/><qti-item-body><qti-choice-interaction response-identifier="RESPONSE" max-choices="0"><qti-simple-choice identifier="A">A</qti-simple-choice><qti-simple-choice identifier="B">B</qti-simple-choice><qti-simple-choice identifier="C">C</qti-simple-choice><qti-simple-choice identifier="D">D</qti-simple-choice></qti-choice-interaction></qti-item-body><qti-response-processing><qti-response-condition><qti-response-if><qti-equal><qti-map-response identifier="RESPONSE"/><qti-base-value base-type="float">1</qti-base-value></qti-equal><qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="identifier">FB_A</qti-base-value></qti-set-outcome-value></qti-response-if>${chosen("12", "FB_C_D")}${chosen("5", "FB_A_C")}</qti-response-condition><qti-response-condition><qti-response-if><qti-match><qti-variable identifier="RESPONSE"/><qti-correct identifier="RESPONSE"/></qti-match><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value></qti-response-else></qti-response-condition></qti-response-processing></qti-assessment-item>`,
-      ),
+      `<qti-assessment-item xmlns="${ns}" identifier="bitmask" title="T" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="identifier"><qti-correct-response><qti-value>C</qti-value><qti-value>D</qti-value></qti-correct-response><qti-mapping default-value="0" lower-bound="0" upper-bound="15"><qti-map-entry map-key="A" mapped-value="1"/><qti-map-entry map-key="B" mapped-value="2"/><qti-map-entry map-key="C" mapped-value="4"/><qti-map-entry map-key="D" mapped-value="8"/></qti-mapping></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>0</qti-value></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>1</qti-value></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/><qti-item-body><qti-choice-interaction response-identifier="RESPONSE" max-choices="0"><qti-simple-choice identifier="A">A</qti-simple-choice><qti-simple-choice identifier="B">B</qti-simple-choice><qti-simple-choice identifier="C">C</qti-simple-choice><qti-simple-choice identifier="D">D</qti-simple-choice></qti-choice-interaction></qti-item-body><qti-response-processing><qti-response-condition><qti-response-if><qti-equal><qti-map-response identifier="RESPONSE"/><qti-base-value base-type="float">1</qti-base-value></qti-equal><qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="identifier">FB_A</qti-base-value></qti-set-outcome-value></qti-response-if>${chosen("12", "FB_C_D")}${chosen("5", "FB_A_C")}</qti-response-condition><qti-response-condition><qti-response-if><qti-match><qti-variable identifier="RESPONSE"/><qti-correct identifier="RESPONSE"/></qti-match><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value></qti-response-else></qti-response-condition></qti-response-processing></qti-assessment-item>`,
+      rootOf,
       { sha256: "8".repeat(64) },
     );
     const compiled = item.ok ? item.value : assert.fail(item.refusal.detail);
@@ -316,7 +314,7 @@ describe("the dated TimeBack fallbacks", () => {
     const core = compiledFrom(valued(' base-type="string"'));
     assert.strictEqual(core.ok ? undefined : core.refusal.code, "undeclared-scoring");
 
-    const item = compileTimeBackItem(rootOf(valued(' base-type="string"')), {
+    const item = compileTimeBackItem(valued(' base-type="string"'), rootOf, {
       sha256: "5".repeat(64),
     });
     const compiled = item.ok ? item.value : assert.fail(item.refusal.detail);
@@ -346,7 +344,7 @@ describe("the dated TimeBack fallbacks", () => {
       score: 0,
     });
 
-    const untyped = compileTimeBackItem(rootOf(valued("")), { sha256: "5".repeat(64) });
+    const untyped = compileTimeBackItem(valued(""), rootOf, { sha256: "5".repeat(64) });
     assert.isFalse(untyped.ok);
 
     const declared = JSON.stringify(
@@ -363,11 +361,11 @@ describe("the dated TimeBack fallbacks", () => {
     assert.strictEqual(declared.split('"local":"qti-base-value"').length, 2);
   });
 
-  it("drop an ExternalApiScore's operands and declare its item's SCORE out of 100", () => {
-    const tree = timeBackTree(rootOf(legacyItem));
+  it("drop an ExternalApiScore's operands and declare its item's SCORE out of 1, its graders' scale", () => {
+    const tree = timeBackTree(legacyItem, rootOf);
     const text = JSON.stringify(tree);
     assert.notInclude(text, "a prompt the grader reads");
-    assert.include(text, '"local":"normal-maximum","namespace":"","value":"100"');
+    assert.include(text, '"local":"normal-maximum","namespace":"","value":"1"');
   });
 });
 
@@ -423,7 +421,7 @@ describe("com.alpha-1edtech.ExternalApiScore", () => {
           assert.deepStrictEqual(timeBackSummary(item, result, replies), {
             correct,
             feedback: { identifier: "FEEDBACK", value: read >= 1 ? "correct" : "incorrect" },
-            fullMarks: score === undefined ? 100 : scale,
+            fullMarks: score === undefined ? 1 : scale,
             kind: "graded",
             score: got,
           });
@@ -431,7 +429,7 @@ describe("com.alpha-1edtech.ExternalApiScore", () => {
             assert.deepStrictEqual(timeBackOutcomes(item, result, replies).get("MAXSCORE"), {
               base: "float",
               kind: "single",
-              value: score === undefined ? 100 : scale,
+              value: score === undefined ? 1 : scale,
             });
           }
         },
@@ -706,9 +704,8 @@ const blanks = (): CompiledItem => {
     )
     .join("");
   const item = compileTimeBackItem(
-    rootOf(
-      `<qti-assessment-item xmlns="${ns}" identifier="blanks" title="T" adaptive="false" time-dependent="false">${declarations}<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="3"/><qti-outcome-declaration identifier="KEY_WORK" cardinality="single" base-type="string" view="author tutor"/><qti-item-body><p>${entries}</p></qti-item-body><qti-response-processing><qti-set-outcome-value identifier="KEY_WORK"><qti-correct identifier="A"/></qti-set-outcome-value>${points}</qti-response-processing></qti-assessment-item>`,
-    ),
+    `<qti-assessment-item xmlns="${ns}" identifier="blanks" title="T" adaptive="false" time-dependent="false">${declarations}<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="3"/><qti-outcome-declaration identifier="KEY_WORK" cardinality="single" base-type="string" view="author tutor"/><qti-item-body><p>${entries}</p></qti-item-body><qti-response-processing><qti-set-outcome-value identifier="KEY_WORK"><qti-correct identifier="A"/></qti-set-outcome-value>${points}</qti-response-processing></qti-assessment-item>`,
+    rootOf,
     { sha256: "5".repeat(64) },
   );
 
@@ -767,12 +764,11 @@ describe("the summary of a grade", () => {
 
   it("is correct at full credit, never by exact float equality", () => {
     const item = compileTimeBackItem(
-      rootOf(
-        itemXml(
-          `<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="0.3"/>`,
-          `<qti-set-outcome-value identifier="SCORE"><qti-sum><qti-base-value base-type="float">0.1</qti-base-value><qti-base-value base-type="float">0.2</qti-base-value></qti-sum></qti-set-outcome-value>`,
-        ),
+      itemXml(
+        `<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="0.3"/>`,
+        `<qti-set-outcome-value identifier="SCORE"><qti-sum><qti-base-value base-type="float">0.1</qti-base-value><qti-base-value base-type="float">0.2</qti-base-value></qti-sum></qti-set-outcome-value>`,
       ),
+      rootOf,
       { sha256: "7".repeat(64) },
     );
     const compiled = item.ok ? item.value : assert.fail(item.refusal.detail);

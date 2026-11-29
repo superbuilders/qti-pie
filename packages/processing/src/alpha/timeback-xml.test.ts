@@ -197,7 +197,7 @@ const kept = (before: string, after: string): readonly [number, number] => {
  * @returns The item TimeBack's entry compiles.
  */
 const timeBack = (xml: string): CompiledItem => {
-  const compiled = compileTimeBackItem(rootOf(timeBackXml(xml)), { sha256: "7".repeat(64) });
+  const compiled = compileTimeBackItem(xml, rootOf, { sha256: "7".repeat(64) });
 
   return compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
 };

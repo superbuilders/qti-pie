@@ -73,7 +73,7 @@ const itemXml = (responseType: string, declarations: string, rules: string): str
  */
 const timeBack = (xml: string): CompiledItem => {
   const item = compileItemOver(
-    timeBackTree(rootOf(xml)),
+    timeBackTree(xml, rootOf),
     { sha256: "5".repeat(64) },
     operatorTable,
     lookup,
