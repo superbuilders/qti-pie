@@ -1,0 +1,410 @@
+/**
+ * The dated TimeBack fallbacks for the outcomes an outside grader's answer reaches
+ * (`outside-grader-outcomes.ts`), through TimeBack's whole path: an item written as XML, its
+ * fallbacks applied, compiled, its grader's demand answered by the reply decoder as the host
+ * answers it, graded and summarised. The items are synthetic look-alikes of TimeBack's AP essays
+ * (no live grader URL, no stored item), each expectation the old service's (beyond-qti-2 0f3d7b96,
+ * `external-api-score.ts`, `context.ts`'s `scoredBy`, `process.ts`'s `summarize`).
+ */
+import { assert, describe, it } from "@effect/vitest";
+import { externalApiReply } from "#processing/alpha/operators/grader-replies.ts";
+import type { GraderReply } from "#processing/alpha/operators/grader-replies.ts";
+import { outsideGrader } from "#processing/alpha/operators/outside-graders.ts";
+import {
+  outsideGraderNullScore,
+  outsideGraderRecordField,
+  outsideGraderUnreadDefault,
+} from "#processing/alpha/timeback/outside-grader-outcomes.ts";
+import { timeBackChoiceScope } from "#processing/alpha/timeback/choice-scope.ts";
+import { timeBackSummary, timeBackTree } from "#processing/alpha/timeback.ts";
+import { compileItemOver } from "#processing/compile/document.ts";
+import { operatorTable } from "#processing/operators/table.ts";
+import type { CompiledItem } from "#processing/program.ts";
+import { customOperatorIn, definitionDigest, registered } from "#processing/registry.ts";
+import type { Demand } from "#processing/run.ts";
+import type { Summary } from "#processing/summary.ts";
+import { everyMember } from "#processing/test/exhausted.ts";
+import { gradedOnce, rootOf } from "#processing/test/xml.ts";
+import { textValue } from "#processing/value.ts";
+import { qtiChildren } from "#processing/xml.ts";
+import type { XmlElement } from "#processing/xml.ts";
+
+/**
+ * QTI 3.0.1's namespace, as an item writes it.
+ */
+const ns = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
+
+/**
+ * A synthetic essay grader whose answer is a record, made up: no live endpoint appears here.
+ */
+const essayUrl = "https://grader.example/ap-essay";
+
+/**
+ * The registry, with the synthetic grader an instance of the outside-grader family.
+ */
+const lookup = customOperatorIn([
+  ...registered,
+  outsideGrader(definitionDigest(essayUrl), "test-ap-essay", { cardinality: "record" }),
+]);
+
+/**
+ * An extended-text item's text: one string response `RESPONSE`, the declarations and rules given.
+ *
+ * @param declarations - Its outcome declarations.
+ * @param rules - Its response processing's rules.
+ * @returns The item's text.
+ */
+const itemXml = (declarations: string, rules: string): string =>
+  `<qti-assessment-item xmlns="${ns}" identifier="essay-1" title="T" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/>${declarations}<qti-item-body><qti-extended-text-interaction response-identifier="RESPONSE"/></qti-item-body><qti-response-processing>${rules}</qti-response-processing></qti-assessment-item>`;
+
+/**
+ * The grader's operator, setting API_RESPONSE.
+ */
+const askGrader = `<qti-set-outcome-value identifier="API_RESPONSE"><qti-custom-operator class="com.alpha-1edtech.ExternalApiScore" definition="${essayUrl}"/></qti-set-outcome-value>`;
+
+/**
+ * An AP essay as the first form writes it: the record's default a `qti-value` naming no field,
+ * FEEDBACK_VISIBILITY's an identifier with no text, SCORE set to the record's field `score`, which
+ * the grader's record never holds.
+ */
+const lowercaseItem = itemXml(
+  `<qti-outcome-declaration identifier="API_RESPONSE" cardinality="record" base-type="string"><qti-default-value><qti-value/></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="FEEDBACK_VISIBILITY" cardinality="single" base-type="identifier"><qti-default-value><qti-value/></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="GENERATED_FEEDBACK" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-minimum="0" normal-maximum="1.0"><qti-default-value><qti-value>0</qti-value></qti-default-value></qti-outcome-declaration>`,
+  `${askGrader}<qti-set-outcome-value identifier="SCORE"><qti-field-value field-identifier="score"><qti-variable identifier="API_RESPONSE"/></qti-field-value></qti-set-outcome-value><qti-set-outcome-value identifier="GENERATED_FEEDBACK"><qti-field-value field-identifier="feedback"><qti-variable identifier="API_RESPONSE"/></qti-field-value></qti-set-outcome-value><qti-set-outcome-value identifier="FEEDBACK_VISIBILITY"><qti-base-value base-type="identifier">VISIBLE</qti-base-value></qti-set-outcome-value>`,
+);
+
+/**
+ * An AP essay as the second form writes it: the record's default float field with no text,
+ * SCORE's default no number at all, SCORE set to the record's field `SCORE` under a guard.
+ */
+const emptyFieldItem = itemXml(
+  `<qti-outcome-declaration identifier="API_RESPONSE" cardinality="record" base-type="string"><qti-default-value><qti-value base-type="string" field-identifier="feedback"/><qti-value base-type="float" field-identifier="SCORE"/></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-minimum="0" normal-maximum="1.0"><qti-default-value><qti-value>(a) a prompt left in the default</qti-value></qti-default-value></qti-outcome-declaration>`,
+  `${askGrader}<qti-set-outcome-value identifier="SCORE"><qti-field-value field-identifier="SCORE"><qti-variable identifier="API_RESPONSE"/></qti-field-value></qti-set-outcome-value>`,
+);
+
+/**
+ * An AP essay as the third form writes it: SCORE set from `<qti-variable ... field="SCORE"/>` (no
+ * QTI attribute) where the record is not NULL, FEEDBACK_VISIBILITY set in both branches.
+ */
+const fieldAttributeItem = itemXml(
+  `<qti-outcome-declaration identifier="API_RESPONSE" cardinality="record" base-type="string"><qti-default-value><qti-value/></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="FEEDBACK_VISIBILITY" cardinality="single" base-type="identifier"><qti-default-value><qti-value/></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="GENERATED_FEEDBACK" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-minimum="0" normal-maximum="1.0"><qti-default-value><qti-value>0</qti-value></qti-default-value></qti-outcome-declaration>`,
+  `${askGrader}<qti-response-condition><qti-response-if><qti-not><qti-is-null><qti-variable identifier="API_RESPONSE"/></qti-is-null></qti-not><qti-set-outcome-value identifier="SCORE"><qti-variable identifier="API_RESPONSE" field="SCORE"/></qti-set-outcome-value><qti-set-outcome-value identifier="GENERATED_FEEDBACK"><qti-variable identifier="API_RESPONSE" field="feedback"/></qti-set-outcome-value><qti-set-outcome-value identifier="FEEDBACK_VISIBILITY"><qti-base-value base-type="identifier">VISIBLE</qti-base-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="FEEDBACK_VISIBILITY"><qti-base-value base-type="identifier">VISIBLE</qti-base-value></qti-set-outcome-value></qti-response-else></qti-response-condition>`,
+);
+
+/**
+ * A compile's outcome: the item, or the refusal's code.
+ */
+type Compiled =
+  | { readonly item: CompiledItem; readonly kind: "compiled" }
+  | { readonly code: string; readonly kind: "refused" };
+
+/**
+ * Compile an item over the registry and the synthetic grader, after a tree function.
+ *
+ * @param xml - The item's text.
+ * @param tree - The tree function: TimeBack's fallbacks, or none.
+ * @returns The compiled item, or the refusal's code.
+ */
+const compiled = (xml: string, tree: (root: XmlElement) => XmlElement): Compiled => {
+  const item = compileItemOver(
+    tree(rootOf(xml)),
+    { sha256: "5".repeat(64) },
+    operatorTable,
+    lookup,
+    timeBackChoiceScope,
+  );
+
+  return item.ok
+    ? { item: item.value, kind: "compiled" }
+    : { code: item.refusal.code, kind: "refused" };
+};
+
+/**
+ * The code a compile was refused with; none where it compiled.
+ *
+ * @param outcome - The compile's outcome.
+ * @returns The code.
+ */
+const refusalOf = (outcome: Compiled): string | undefined =>
+  outcome.kind === "refused" ? outcome.code : undefined;
+
+/**
+ * The body of a grader's 2xx reply as JSON parses it, or none.
+ */
+type GraderBody =
+  | { readonly outcomes: Readonly<Record<string, number | string | null>> }
+  | undefined;
+
+/**
+ * The reply summary TimeBack's service gives an answer to an item: its one demand answered by the
+ * grader's reply as the decoder reads it, graded, summarised by `timeBackSummary`; or the failure.
+ *
+ * @param item - The item.
+ * @param reply - The grader's parsed 2xx body, or `undefined` for no reply.
+ * @returns The summary, or the failure's kind.
+ */
+const replied = (item: CompiledItem, reply: GraderBody): Summary | string => {
+  const responses = new Map([["RESPONSE", textValue("string", "an essay")]]);
+  const first = gradedOnce(item, responses, new Map());
+  if ("failure" in first || first.result.kind !== "pending") {
+    return assert.fail("the grader is demanded first");
+  }
+
+  const demand: Demand = first.result.demands[0] ?? assert.fail("one demand");
+  const read: GraderReply = externalApiReply(reply, demand);
+  const grade = gradedOnce(item, responses, new Map([[demand.place, read.answer]]));
+  if ("failure" in grade) {
+    return grade.failure.kind;
+  }
+
+  return timeBackSummary(item, grade.result, new Map([[demand.place, read]]));
+};
+
+/**
+ * The old service's reply summary to a grader's reply, on an item whose SCORE its rules leave
+ * NULL or a record: the grader's verdict where it gave a score (out of 100, correct at 70, for a
+ * score in (1, 100]; else out of 1, correct at 0.7), else 0, incorrect (`scoredBy`, `summarize`).
+ *
+ * @param score - The grader's score, `undefined` for none.
+ * @param feedback - The grader's feedback, if any.
+ * @returns The summary.
+ */
+const oldSummary = (score: number | undefined, feedback: string | undefined): Summary => {
+  const scale = score !== undefined && score > 1 && score <= 100 ? 100 : 1;
+  const correct = score !== undefined && score >= 0.7 * scale;
+
+  return {
+    correct,
+    feedback: {
+      identifier: correct ? "correct" : "incorrect",
+      value: feedback ?? (correct ? "Correct" : "Incorrect"),
+    },
+    fullMarks: scale,
+    kind: "graded",
+    score: score ?? 0,
+  };
+};
+
+/**
+ * One answer of the box: the grader's reply, and the score and feedback the old service read in it.
+ */
+interface Answer {
+  readonly feedback: string | undefined;
+  readonly reply: GraderBody;
+  readonly score: number | undefined;
+}
+
+/**
+ * The grader's answers the box tries on each form.
+ */
+const answers: readonly Answer[] = [
+  { feedback: undefined, reply: undefined, score: undefined },
+  { feedback: undefined, reply: { outcomes: { API_RESPONSE: null } }, score: undefined },
+  { feedback: undefined, reply: { outcomes: { API_RESPONSE: 0 } }, score: 0 },
+  { feedback: undefined, reply: { outcomes: { API_RESPONSE: 0.69 } }, score: 0.69 },
+  { feedback: undefined, reply: { outcomes: { API_RESPONSE: 0.7 } }, score: 0.7 },
+  { feedback: undefined, reply: { outcomes: { SCORE: 1 } }, score: 1 },
+  { feedback: undefined, reply: { outcomes: { score: 0.8 } }, score: 0.8 },
+  {
+    feedback: "Cite the passage.",
+    reply: { outcomes: { API_RESPONSE: 0.5, feedback: "Cite the passage." } },
+    score: 0.5,
+  },
+];
+
+/**
+ * Every form under every answer.
+ */
+/**
+ * A grader's scores out of 100, which the forms that leave SCORE NULL or a record take as the old
+ * service took them: its verdict stands, whatever SCORE's maximum.
+ */
+const hundreds: readonly Answer[] = [69, 70, 85, 100].map((score) => ({
+  feedback: undefined,
+  reply: { outcomes: { API_RESPONSE: score } },
+  score,
+}));
+
+/**
+ * Every form under every answer it takes as the old service did.
+ */
+const [firstCase, ...otherCases] = [
+  ...[lowercaseItem, fieldAttributeItem].flatMap((xml) =>
+    [...answers, ...hundreds].map((answer) => ({ ...answer, xml })),
+  ),
+  ...answers.map((answer) => ({ ...answer, xml: emptyFieldItem })),
+];
+
+describe("TimeBack's AP essays, through the outside-grader outcome fallbacks", () => {
+  it("are refused, or fail on every answer, without them", () => {
+    assert.strictEqual(refusalOf(compiled(lowercaseItem, (root) => root)), "attribute");
+    assert.strictEqual(refusalOf(compiled(emptyFieldItem, (root) => root)), "attribute");
+    assert.strictEqual(refusalOf(compiled(fieldAttributeItem, (root) => root)), "attribute");
+
+    const nullScoreOnly = compiled(lowercaseItem, (root) => outsideGraderUnreadDefault(root));
+    assert.strictEqual(
+      nullScoreOnly.kind === "compiled"
+        ? replied(nullScoreOnly.item, { outcomes: { API_RESPONSE: 0.8 } })
+        : nullScoreOnly.code,
+      "score-bound",
+    );
+  });
+
+  it.effect("reply as the old service replied, whatever the grader answers", (ctx) =>
+    everyMember(
+      ctx,
+      {
+        box: "each form × no reply, no score, both sides of 0.7, the scale's ends, a score under SCORE and under score, feedback, and (where SCORE is left NULL) scores out of 100",
+        members: [firstCase ?? assert.fail("a case"), ...otherCases],
+        oracle:
+          "beyond-qti-2 0f3d7b96: external-api-score.ts, context.ts scoredBy, process.ts summarize",
+        suite: "processing/alpha/timeback-ap-essays",
+      },
+      ({ feedback, reply, score, xml }) => {
+        const item = compiled(xml, timeBackTree);
+        assert.deepStrictEqual(
+          item.kind === "compiled" ? replied(item.item, reply) : item.code,
+          oldSummary(score, feedback),
+        );
+      },
+    ),
+  );
+});
+
+/**
+ * An item with no outside grader, its defaults and rules like the essays'.
+ */
+const noGraderItem = itemXml(
+  `<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>0</qti-value></qti-default-value></qti-outcome-declaration>`,
+  `<qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value>`,
+);
+
+/**
+ * The identifiers of the outcome declarations of a tree that keep a default.
+ *
+ * @param root - The item.
+ * @returns Them.
+ */
+const defaulted = (root: XmlElement): readonly string[] =>
+  qtiChildren(root)
+    .filter(
+      (child) =>
+        child.local === "qti-outcome-declaration" &&
+        qtiChildren(child).some((inner) => inner.local === "qti-default-value"),
+    )
+    .map(
+      (declaration) =>
+        declaration.attributes.find((each) => each.local === "identifier")?.value ?? "",
+    );
+
+describe("outside-grader-unread-default", () => {
+  it("keeps a default a rule may read by any attribute, or that an earlier exit leaves standing", () => {
+    const xml = itemXml(
+      `<qti-outcome-declaration identifier="API_RESPONSE" cardinality="record"><qti-default-value><qti-value/></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="LIMIT" cardinality="single" base-type="float"><qti-default-value><qti-value>0.7</qti-value></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="string"><qti-default-value><qti-value>Answer the prompt.</qti-value></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>0</qti-value></qti-default-value></qti-outcome-declaration>`,
+      `<qti-response-condition><qti-response-if><qti-is-null><qti-variable identifier="RESPONSE"/></qti-is-null><qti-exit-response/></qti-response-if></qti-response-condition>${askGrader}<qti-set-outcome-value identifier="SCORE"><qti-field-value field-identifier="SCORE"><qti-variable identifier="API_RESPONSE"/></qti-field-value></qti-set-outcome-value><qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="string">graded</qti-base-value></qti-set-outcome-value><qti-response-condition><qti-response-if><qti-equal tolerance-mode="absolute" tolerance="LIMIT"><qti-variable identifier="SCORE"/><qti-base-value base-type="float">1</qti-base-value></qti-equal><qti-set-outcome-value identifier="LIMIT"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="LIMIT"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value></qti-response-else></qti-response-condition>`,
+    );
+    assert.deepStrictEqual(defaulted(outsideGraderUnreadDefault(rootOf(xml))), [
+      "API_RESPONSE",
+      "LIMIT",
+      "FEEDBACK",
+      "SCORE",
+    ]);
+
+    const noExit = xml.replace(
+      `<qti-response-condition><qti-response-if><qti-is-null><qti-variable identifier="RESPONSE"/></qti-is-null><qti-exit-response/></qti-response-if></qti-response-condition>`,
+      "",
+    );
+    assert.notStrictEqual(noExit, xml);
+    assert.deepStrictEqual(defaulted(outsideGraderUnreadDefault(rootOf(noExit))), ["LIMIT"]);
+  });
+
+  it("drops only the defaults no grade reads", () => {
+    const xml = itemXml(
+      `<qti-outcome-declaration identifier="API_RESPONSE" cardinality="record"><qti-default-value><qti-value/></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="EARLY" cardinality="single" base-type="float"><qti-default-value><qti-value>2</qti-value></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="DEFAULTED" cardinality="single" base-type="float"><qti-default-value><qti-value>3</qti-value></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="HALF" cardinality="single" base-type="float"><qti-default-value><qti-value>4</qti-value></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>1</qti-value></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>0</qti-value></qti-default-value></qti-outcome-declaration>`,
+      `<qti-set-outcome-value identifier="SCORE"><qti-variable identifier="EARLY"/></qti-set-outcome-value>${askGrader}<qti-set-outcome-value identifier="EARLY"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value><qti-set-outcome-value identifier="DEFAULTED"><qti-default identifier="DEFAULTED"/></qti-set-outcome-value><qti-response-condition><qti-response-if><qti-is-null><qti-variable identifier="RESPONSE"/></qti-is-null><qti-set-outcome-value identifier="HALF"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-if></qti-response-condition><qti-set-outcome-value identifier="MAXSCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value>`,
+    );
+    assert.deepStrictEqual(defaulted(outsideGraderUnreadDefault(rootOf(xml))), [
+      "EARLY",
+      "DEFAULTED",
+      "HALF",
+      "MAXSCORE",
+    ]);
+    assert.strictEqual(
+      outsideGraderUnreadDefault(rootOf(noGraderItem)).children.length,
+      rootOf(noGraderItem).children.length,
+    );
+    assert.deepStrictEqual(defaulted(outsideGraderUnreadDefault(rootOf(noGraderItem))), ["SCORE"]);
+  });
+});
+
+describe("outside-grader-record-field", () => {
+  it("reads the whole record where the old service did, NULL only where a single outcome is set straight to it", () => {
+    const xml = itemXml(
+      `<qti-outcome-declaration identifier="API_RESPONSE" cardinality="record"/><qti-outcome-declaration identifier="COPY" cardinality="record"/><qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/>`,
+      `${askGrader}<qti-set-outcome-value identifier="COPY"><qti-variable identifier="API_RESPONSE" field="SCORE"/></qti-set-outcome-value><qti-set-outcome-value identifier="SCORE"><qti-variable identifier="API_RESPONSE" field="SCORE"/></qti-set-outcome-value><qti-response-condition><qti-response-if><qti-is-null><qti-variable identifier="API_RESPONSE" field="score"/></qti-is-null><qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="string">Grader failed</qti-base-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="string">Graded</qti-base-value></qti-set-outcome-value></qti-response-else></qti-response-condition>`,
+    );
+    const outcome = compiled(xml, timeBackTree);
+    const item = outcome.kind === "compiled" ? outcome.item : assert.fail(outcome.code);
+    const responses = new Map([["RESPONSE", textValue("string", "an essay")]]);
+    const first = gradedOnce(item, responses, new Map());
+    if ("failure" in first || first.result.kind !== "pending") {
+      return assert.fail("the grader is demanded first");
+    }
+
+    const demand: Demand = first.result.demands[0] ?? assert.fail("one demand");
+    const read = externalApiReply({ outcomes: { API_RESPONSE: 0.9 } }, demand);
+    const grade = gradedOnce(item, responses, new Map([[demand.place, read.answer]]));
+    if ("failure" in grade || grade.result.kind !== "done") {
+      return assert.fail("graded");
+    }
+
+    assert.deepStrictEqual(
+      grade.result.outcomes.get("COPY"),
+      grade.result.outcomes.get("API_RESPONSE"),
+    );
+    assert.deepStrictEqual(grade.result.outcomes.get("FEEDBACK"), textValue("string", "Graded"));
+    assert.deepStrictEqual(timeBackSummary(item, grade.result, new Map([[demand.place, read]])), {
+      correct: true,
+      feedback: { identifier: "FEEDBACK", value: "Graded" },
+      fullMarks: 1,
+      kind: "graded",
+      score: 0.9,
+    });
+  });
+});
+
+describe("timeBackTree", () => {
+  it("reads an item once: a second application changes nothing", () => {
+    for (const xml of [lowercaseItem, emptyFieldItem, fieldAttributeItem]) {
+      const once = timeBackTree(rootOf(xml));
+      assert.deepStrictEqual(timeBackTree(once), once);
+    }
+  });
+});
+
+describe("outside-grader-null-score and outside-grader-record-field", () => {
+  it("leave an item no outside grader scores as it is", () => {
+    const root = rootOf(noGraderItem);
+    assert.strictEqual(outsideGraderNullScore(root), root);
+    assert.strictEqual(outsideGraderRecordField(root), root);
+  });
+
+  it("place what they add past the document's last place, MathML's among them, each place once", () => {
+    const root = rootOf(
+      fieldAttributeItem.replace(
+        "</qti-assessment-item>",
+        `<qti-modal-feedback outcome-identifier="FEEDBACK_VISIBILITY" identifier="VISIBLE" show-hide="show"><math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>1</mn><mo>+</mo><mn>1</mn></mrow></math></qti-modal-feedback></qti-assessment-item>`,
+      ),
+    );
+    const places = (element: XmlElement): readonly number[] => [
+      element.start,
+      ...element.children.flatMap((child) => (child.kind === "element" ? places(child) : [])),
+    ];
+    const before = Math.max(...places(root));
+    const after = places(timeBackTree(root));
+    assert.strictEqual(new Set(after).size, after.length);
+    assert.deepStrictEqual(
+      after.filter((place) => place > before).toSorted((left, right) => left - right),
+      [1, 2, 3, 4, 5, 6].map((step) => before + step),
+    );
+  });
+});

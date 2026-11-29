@@ -8,7 +8,7 @@
  * TimeBack's store holds that the old service tolerated and QTI 3.0.1 does not say, each applied in
  * memory to the item's tree, the stored item never written. They stand until
  * {@link removeLegacyMaximumBy}, when a test fails until they are removed and the store's content is
- * fixed in their place. The core stays strictly QTI 3.0.1: every fallback lives in this module.
+ * fixed in their place. The core stays strictly QTI 3.0.1: every fallback lives in `alpha/`, applied here.
  *
  * Each is a pure function of the tree, so a host caches the compiled item by its document's
  * identifier, version and digest, one compile per item version.
@@ -16,6 +16,11 @@
  * @module
  */
 import { inferredMaximum } from "#processing/alpha/legacy-maximum.ts";
+import {
+  outsideGraderNullScore,
+  outsideGraderRecordField,
+  outsideGraderUnreadDefault,
+} from "#processing/alpha/timeback/outside-grader-outcomes.ts";
 import { timeBackChoiceScope } from "#processing/alpha/timeback/choice-scope.ts";
 import { compileItemOver } from "#processing/compile/document.ts";
 import { operatorTable } from "#processing/operators/table.ts";
@@ -298,6 +303,9 @@ const legacyMaximum = (root: XmlElement): XmlElement => {
  */
 const fallbacks: readonly ((root: XmlElement) => XmlElement)[] = [
   outsideGraderOperands,
+  outsideGraderRecordField,
+  outsideGraderUnreadDefault,
+  outsideGraderNullScore,
   outsideGraderScale,
   legacyMaximum,
 ];

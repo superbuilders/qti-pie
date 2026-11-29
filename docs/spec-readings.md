@@ -5882,8 +5882,8 @@ C2: the oracle's own reader.)
 
 269. [`dated-timeback-fallbacks`] **TimeBack's entry point reads, until 2026-12-13, what its store holds that its old service
      tolerated and QTI 3.0.1 does not say; nothing else reads it.** `compileTimeBackItem`
-     (`@qti-pie/processing/alpha/timeback.ts`, the one module of them, in `alpha/`) applies each fallback to the item's
-     tree in memory, the stored item never written, then compiles it as the core does; AlphaTest compiles through the
+     (`@qti-pie/processing/alpha/timeback.ts`, their entry point, every fallback in `alpha/`) applies each fallback to
+     the item's tree in memory, the stored item never written, then compiles it as the core does; AlphaTest compiles through the
      core's `compileItem`, so no fallback reaches it. `removeLegacyMaximumBy` is the day they go: from it a test fails
      until every fallback is removed and the store's content fixed in its place (Bjorn, 2026-11-29: shim or content, at
      the lane's discretion, two weeks). The fallbacks:
@@ -5896,6 +5896,20 @@ C2: the oracle's own reader.)
      - `outside-grader-operands`: an ExternalApiScore's operands are dropped; its items write the grader's prompt there
        for the grader to read in the item's XML, and the old service never evaluated them (`custom-operator.ts`,
        `graderOperands`).
+     - `outside-grader-record-field`, `outside-grader-unread-default`, `outside-grader-null-score`
+       (`@qti-pie/processing/alpha/timeback/outside-grader-outcomes.ts`), in an item whose response processing holds an
+       ExternalApiScore: a `qti-variable` of a record outcome writing a `field` attribute (no QTI attribute) reads the
+       whole record, and is NULL where a single outcome is set straight to it;
+       an outcome whose default no grade reads declares none (a top-level rule sets it whichever way it runs, before
+       which no rule may read it, by any attribute naming it, or end the processing; no `qti-default` reads it; not
+       MAXSCORE), so a default no value of its type can be (a record's `qti-value` naming no field, a float with no
+       number) no longer refuses the item; and SCORE left NULL by the rules is set to 0, last. The old service ignored
+       `field`, so set a single outcome to the whole record, unchecked (`response-rules.ts`, `setOutcomeValue`), kept a record
+       default's named fields alone and `parseFloat`ed a number's text (`assessment-item.ts`, `declaredDefault`), and
+       read a NULL or record SCORE as 0 (`process.ts`, `summarize`); where the grader gave a score its verdict stood
+       whatever SCORE was (`context.ts`, `scoredBy`), as `timeBackSummary` lets it stand. TimeBack's AP essays set
+       SCORE from the record's field `score`, which the grader's record (`SCORE`, `feedback`, `FEEDBACK`) never
+       holds, so the core failed every attempt (score-bound) or refused the item for its defaults.
      - `legacy-maximum`: where SCORE declares no usable `normal-maximum`, it is declared from MAXSCORE's declared
        default above 0, else 1 where an outside grader scores the item, else as STORE-DECLARE's RULE-FULL-MARKS infers
        the old service's full marks from the program (`src/alpha/legacy-maximum.ts`): every path of the program run
