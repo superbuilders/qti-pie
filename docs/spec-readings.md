@@ -6175,6 +6175,14 @@ C2: the oracle's own reader.)
        ("qti-or sub-expression is not a boolean", `boolean.ts` `toBooleanOrNull`), and on the rewritten item grades as
        qti-pie does; the engine that graded these answers in 2026-09 evaluated JavaScript `||` over the values and so
        credited the first-listed one alone.
+     - `grader-points`: an item whose SCORE an outside grader sets directly, on the grader's scale S (ExternalApiScore
+       1, FRQGraderScore 100), while the item declares its full marks N in points (MAXSCORE's default or SCORE's
+       `normal-maximum`, N other than S), gains a last rule setting SCORE to SCORE times N over S, and SCORE's
+       `normal-maximum` N where only MAXSCORE stated it; QTI 3.0.1 ASI OutcomeDeclaration `normal-maximum` gives full
+       marks in SCORE's own unit, and the item's program left SCORE in another; the old service let the grader's reply
+       decide the score and the verdict whatever SCORE held (`context.ts:136-153`, `scoredBy`), and required the grader
+       operator's parent to name the outcome it sets (`custom-operator.ts:62-68`), which the rule keeps, so the reply is
+       unchanged.
      - `multi-correct-outside` (shim: applied in memory only, never written): `multi-correct-single`'s rewrite applied
        to an item an outside grader (`com.alpha-1edtech.ExternalApiScore`) grades, which the content rule leaves as
        stored; the stored form departs from the same clauses (IM §8.17, §5.35); the old service sent the outside grader

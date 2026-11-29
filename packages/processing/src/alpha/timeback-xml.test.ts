@@ -267,6 +267,7 @@ const order = [
   "case-sensitive-explicit",
   "score-decl",
   "max-associations",
+  "grader-points",
   "match-value-list",
   "multi-correct-outside",
   "ggm-image",

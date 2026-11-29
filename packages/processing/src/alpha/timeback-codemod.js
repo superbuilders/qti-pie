@@ -198,24 +198,34 @@ __export(exports_rule23, {
   rule: () => rule23
 });
 
-// ../rules/match-value-list/rule.ts
+// ../rules/grader-points/rule.ts
 var exports_rule24 = {};
 __export(exports_rule24, {
+  analyze: () => analyze2,
   apply: () => apply19,
-  rule: () => rule24
+  rule: () => rule24,
+  scalingRule: () => scalingRule,
+  spell: () => spell2
+});
+
+// ../rules/match-value-list/rule.ts
+var exports_rule25 = {};
+__export(exports_rule25, {
+  apply: () => apply20,
+  rule: () => rule25
 });
 
 // ../rules/multi-correct-outside/rule.ts
-var exports_rule25 = {};
-__export(exports_rule25, {
+var exports_rule26 = {};
+__export(exports_rule26, {
   rule: () => outsideRule
 });
 
 // ../rules/ggm-image/rule.ts
-var exports_rule26 = {};
-__export(exports_rule26, {
-  apply: () => apply20,
-  rule: () => rule25
+var exports_rule27 = {};
+__export(exports_rule27, {
+  apply: () => apply21,
+  rule: () => rule26
 });
 
 // ../rules/entities/rule.ts
@@ -2849,6 +2859,7 @@ var literal = (set) => {
   const n = Number(v.text.trim());
   return Number.isFinite(n) ? n : undefined;
 };
+var keyed = (d) => d.children.some((c) => c.local === "qti-correct-response" && c.children.some((v) => v.local === "qti-value" && v.text.trim() !== ""));
 var scoreSets = (rules) => rules.filter((r) => r.local === "qti-set-outcome-value" && attr(r, "identifier") === "SCORE");
 var closeStart = (xml, el) => xml.lastIndexOf("</", el.end - 1);
 function apply11(xml) {
@@ -2873,7 +2884,7 @@ function apply11(xml) {
   const unread = parts.filter((d) => !read.has(attr(d, "identifier")));
   if (unread.length === 0)
     return null;
-  if (unread.some((d) => !d.children.some((c) => c.local === "qti-correct-response")))
+  if (unread.some((d) => !keyed(d)))
     return null;
   const match = (id) => `<${p}qti-match><${p}qti-variable identifier="${id}"/><${p}qti-correct identifier="${id}"/></${p}qti-match>`;
   const ids = unread.map((d) => attr(d, "identifier"));
@@ -4710,6 +4721,161 @@ var rule23 = {
   path: "content"
 };
 
+// ../rules/grader-points/rule.ts
+var GRADERS = new Set(["com.alpha-1edtech.ExternalApiScore", "com.alpha-1edtech.FRQGraderScore"]);
+var num = (s) => {
+  if (s === undefined || s.trim() === "")
+    return;
+  const v = Number(s.trim());
+  return Number.isFinite(v) && v > 0 ? v : undefined;
+};
+var kids3 = (el, local) => el.children.filter((c) => c.local === local);
+var outcome = (root, id) => kids3(root, "qti-outcome-declaration").filter((d) => attr(d, "identifier") === id);
+var defaultOf = (d) => {
+  const dv = kids3(d, "qti-default-value")[0];
+  const vs = dv ? kids3(dv, "qti-value") : [];
+  return vs.length === 1 ? num(vs[0].text) : undefined;
+};
+var spell2 = (n) => String(n);
+var scalingRule = (n, s) => `<qti-set-outcome-value identifier="SCORE"><qti-divide><qti-product><qti-variable identifier="SCORE"/><qti-base-value base-type="float">${spell2(n)}</qti-base-value></qti-product><qti-base-value base-type="float">${spell2(s)}</qti-base-value></qti-divide></qti-set-outcome-value>`;
+function analyze2(xml) {
+  if (!xml.includes("ExternalApiScore") && !xml.includes("FRQGraderScore"))
+    return { kind: "outside", why: "no outside grader" };
+  const root = parseXml(xml);
+  if (!root || root.local !== "qti-assessment-item")
+    return { kind: "outside", why: "not a readable item" };
+  const all = [...descendants(root)];
+  const graders = all.filter((e) => e.local === "qti-custom-operator" && GRADERS.has(attr(e, "class") ?? ""));
+  if (graders.length === 0)
+    return { kind: "outside", why: "no outside grader" };
+  const scores = outcome(root, "SCORE");
+  if (scores.length !== 1)
+    return { kind: "outside", why: "SCORE not declared once" };
+  const score = scores[0];
+  if ((attr(score, "cardinality") ?? "single") !== "single" || !["float", "integer"].includes(attr(score, "base-type") ?? ""))
+    return { kind: "outside", why: "SCORE not a single number" };
+  const programs = kids3(root, "qti-response-processing");
+  if (programs.length !== 1)
+    return { kind: "outside", why: "not exactly one response processing" };
+  const program = programs[0];
+  const records = new Set;
+  for (const g of graders) {
+    const p = g.parent;
+    if (p?.local !== "qti-set-outcome-value" || p.children.length !== 1)
+      return { kind: "outside", why: "an outside grader not assigned by qti-set-outcome-value" };
+    const target = attr(p, "identifier") ?? "";
+    if (target === "SCORE")
+      continue;
+    const decl = outcome(root, target);
+    if (decl.length !== 1 || attr(decl[0], "cardinality") !== "record")
+      return { kind: "outside", why: "an outside grader assigned to a non-record outcome other than SCORE" };
+    records.add(target);
+  }
+  const nm0 = num(attr(score, "normal-maximum")), mx0 = (() => {
+    const m = outcome(root, "MAXSCORE");
+    return m.length === 1 ? defaultOf(m[0]) : undefined;
+  })();
+  const n0 = nm0 ?? mx0, scale0 = graderScale(graders[0]) ?? 0;
+  const edits = [];
+  const why = [];
+  const fieldReads = new Set;
+  for (const v of all) {
+    if (v.local !== "qti-variable" || !records.has(attr(v, "identifier") ?? ""))
+      continue;
+    const f = attr(v, "field");
+    if (f === undefined)
+      continue;
+    if (v.children.length !== 0 || v.end === undefined)
+      return { kind: "outside", why: "a field read with content" };
+    const target = v.parent?.local === "qti-set-outcome-value" && v.parent.children.length === 1 ? attr(v.parent, "identifier") : undefined;
+    const targetDecl = target === undefined ? [] : outcome(root, target);
+    if (targetDecl.length !== 1 || (attr(targetDecl[0], "cardinality") ?? "single") !== "single")
+      continue;
+    const toScore = target === "SCORE";
+    if (toScore && f !== "SCORE" && f.toLowerCase() !== "score")
+      return { kind: "outside", why: `SCORE read from the record's field ${f}` };
+    const field = toScore ? "SCORE" : f;
+    edits.push({ at: v.start, end: v.end, text: `<qti-field-value field-identifier="${field.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")}"><qti-variable identifier="${attr(v, "identifier")}"/></qti-field-value>` });
+    fieldReads.add(v);
+    if (!why.includes("field-attribute"))
+      why.push("field-attribute");
+  }
+  const scoreSets = all.filter((e) => e.local === "qti-set-outcome-value" && attr(e, "identifier") === "SCORE");
+  const lastRule = program.children.at(-1);
+  for (const sv of scoreSets) {
+    if (sv === lastRule && n0 !== undefined && xml.slice(sv.start, sv.end) === scalingRule(n0, scale0))
+      continue;
+    const only = sv.children.length === 1 ? sv.children[0] : undefined;
+    if (only?.local === "qti-custom-operator" && GRADERS.has(attr(only, "class") ?? ""))
+      continue;
+    if (only?.local === "qti-base-value" && Number(only.text.trim()) === 0 && only.text.trim() !== "")
+      continue;
+    if (only && fieldReads.has(only))
+      continue;
+    const v = only?.local === "qti-field-value" && only.children.length === 1 ? only.children[0] : undefined;
+    if (!only || !v || v.local !== "qti-variable" || !records.has(attr(v, "identifier") ?? "")) {
+      if (sv.end > program.end || sv.start < program.start)
+        continue;
+      return { kind: "outside", why: "SCORE also set from something other than the grader" };
+    }
+    const f = only.attrs.find((x) => x.name === "field-identifier");
+    if (!f)
+      return { kind: "outside", why: "field-value without field-identifier" };
+    if (f.value !== "SCORE") {
+      if (f.value.toLowerCase() !== "score")
+        return { kind: "outside", why: `SCORE read from the record's field ${f.value}` };
+      edits.push({ at: f.valueStart, end: f.valueEnd, text: "SCORE" });
+      why.push("score-field");
+    }
+  }
+  if (records.size > 0 && !scoreSets.some((sv) => sv.children[0]?.local === "qti-field-value" || fieldReads.has(sv.children[0])))
+    return { kind: "outside", why: "a record grader whose score SCORE never reads" };
+  const scales = new Set(graders.map(graderScale));
+  if (scales.size !== 1)
+    return { kind: "outside", why: "outside graders on different scales" };
+  const scale = [...scales][0];
+  const nm = num(attr(score, "normal-maximum"));
+  const maxDecls = outcome(root, "MAXSCORE");
+  const mx = maxDecls.length === 1 ? defaultOf(maxDecls[0]) : undefined;
+  if (nm !== undefined && mx !== undefined && nm !== mx)
+    return { kind: "outside", why: "MAXSCORE and normal-maximum disagree" };
+  const n = nm ?? mx;
+  if (n !== undefined && n !== scale) {
+    if (all.some((e) => e.local === "qti-exit-response"))
+      return { kind: "outside", why: "qti-exit-response in the program" };
+    const last = program.children.at(-1);
+    if (!(last && xml.slice(last.start, last.end) === scalingRule(n, scale))) {
+      const insertAt = xml.lastIndexOf("</", program.end - 1);
+      if (insertAt < program.start)
+        return { kind: "outside", why: "self-closing program" };
+      edits.push({ at: insertAt, end: insertAt, text: scalingRule(n, scale) });
+      why.push("scale");
+      if (nm === undefined) {
+        edits.push({ at: score.attrsEnd, end: score.attrsEnd, text: ` normal-maximum="${spell2(n)}"` });
+        why.push("normal-maximum");
+      }
+    }
+  }
+  if (edits.length === 0)
+    return n !== undefined && n === scale ? { kind: "outside", why: "full marks equal the grader's scale" } : n === undefined ? { kind: "outside", why: "no full marks declared (full-marks declares the scale)" } : { kind: "done" };
+  return { kind: "fix", edits, n, scale, why };
+}
+function apply19(xml) {
+  const a = analyze2(xml);
+  if (a.kind !== "fix")
+    return null;
+  let out = xml;
+  for (const e of [...a.edits].sort((x, y) => y.at - x.at))
+    out = out.slice(0, e.at) + e.text + out.slice(e.end);
+  return out;
+}
+var rule24 = {
+  id: "grader-points",
+  clause: "QTI 3.0.1 ASI OutcomeDeclaration normal-maximum (full marks in SCORE's unit); qti-product / qti-divide (IM 6.9)",
+  apply: apply19,
+  path: "content"
+};
+
 // ../rules/match-value-list/rule.ts
 var xmlTrim = (s) => s.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "");
 var COUNT2 = /^[0-9]+$/;
@@ -4726,7 +4892,7 @@ var credits = (branch) => {
     return POSITIVE.test(t) && +t > 0;
   });
 };
-function apply19(xml) {
+function apply20(xml) {
   if (!xml.includes("qti-or"))
     return null;
   const root = parseXml(xml);
@@ -4802,10 +4968,10 @@ function apply19(xml) {
   }
   return out + xml.slice(from);
 }
-var rule24 = {
+var rule25 = {
   id: "match-value-list",
   clause: "QTI 3.0.1 IM 6.9.21 match (operands of one base type and cardinality) and 6.9.27 multiple; XSD qti-or takes logic operands",
-  apply: apply19,
+  apply: apply20,
   path: "content"
 };
 // ../rules/ggm-image/xml.ts
@@ -4993,7 +5159,7 @@ function* descendants6(el) {
 var GIF = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 var COUNT3 = /^\s*\+?([0-9]+)\s*$/;
 var esc = (v) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
-function apply20(xml) {
+function apply21(xml) {
   if (!xml.includes("graphic-gap-match-interaction"))
     return null;
   const root = parseXml6(xml);
@@ -5049,10 +5215,10 @@ function apply20(xml) {
     out = out.slice(0, e.at) + e.text + out.slice(e.at);
   return out;
 }
-var rule25 = {
+var rule26 = {
   id: "ggm-image",
   clause: "QTI 3.0.1 ASI XSD GraphicGapMatchInteractionDType (image 1, gap choice 1+), IM 5.60.7",
-  apply: apply20,
+  apply: apply21,
   path: "shim"
 };
 
@@ -5081,9 +5247,10 @@ var RULES2 = [
   asRule("case-sensitive-explicit", exports_rule21),
   asRule("score-decl", exports_rule22),
   asRule("max-associations", exports_rule23),
-  asRule("match-value-list", exports_rule24),
-  asRule("multi-correct-outside", exports_rule25),
-  asRule("ggm-image", exports_rule26),
+  asRule("grader-points", exports_rule24),
+  asRule("match-value-list", exports_rule25),
+  asRule("multi-correct-outside", exports_rule26),
+  asRule("ggm-image", exports_rule27),
   asRule("full-marks", exports_rule12)
 ];
 var MISSING = [];
@@ -5110,5 +5277,6 @@ export {
   MISSING,
   RULES2 as RULES,
   codemodContent,
-  codemodTimeBack
+  codemodTimeBack,
+  feedbackOnlyMappings
 };

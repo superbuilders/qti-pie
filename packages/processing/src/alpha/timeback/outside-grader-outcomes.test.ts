@@ -430,12 +430,12 @@ describe("outside-grader-null-score and outside-grader-record-field on every pat
       ),
   );
 
-  it("leaves refused an item a later rule of which reads the outcome a field read would set", () => {
+  it("compiles an item a later rule of which reads the outcome a field read sets, the read written as QTI's field value (content rule grader-points)", () => {
     const xml = itemXml(
       essayDeclarations,
       `${askGrader}${scoreByField}<qti-response-condition><qti-response-if><qti-is-null><qti-variable identifier="SCORE"/></qti-is-null><qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="string">No score</qti-base-value></qti-set-outcome-value></qti-response-if></qti-response-condition>`,
     );
-    assert.strictEqual(refusalOf(compiled(xml, (text) => timeBackTree(text, rootOf))), "set-type");
+    assert.isUndefined(refusalOf(compiled(xml, (text) => timeBackTree(text, rootOf))));
   });
 
   it("sets SCORE to 0 before an exit only once its response is read", () => {
