@@ -19,7 +19,6 @@ import {
   timeBackSummary,
   timeBackTree,
 } from "#processing/alpha/timeback.ts";
-import { timeBackChoiceScope } from "#processing/alpha/timeback/choice-scope.ts";
 import { compileItemOver } from "#processing/compile/document.ts";
 import { operatorTable } from "#processing/operators/table.ts";
 import type { CompiledItem } from "#processing/program.ts";
@@ -106,7 +105,6 @@ const timeBack = (xml: string): CompiledItem => {
     { sha256: "3".repeat(64) },
     operatorTable,
     lookup,
-    timeBackChoiceScope,
   );
 
   return item.ok ? item.value : assert.fail(item.refusal.detail);
@@ -187,7 +185,8 @@ describe("the dated TimeBack fallbacks", () => {
           "2026-12-14",
           "2027-12-13",
         ],
-        oracle: "Bjorn's ruling of 2026-11-29: the fallbacks go on 2026-12-13",
+        oracle:
+          "Bjorn's ruling of 2026-11-29: the fallbacks go on 2026-12-13, choice-identity-per-interaction (repeatedChoiceInInteraction) among them",
         suite: "processing/alpha/timeback-expiry",
       },
       (day) => {

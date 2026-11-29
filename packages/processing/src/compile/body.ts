@@ -25,7 +25,7 @@ import { checked } from "#processing/operators/operator.ts";
 import type { Checked, Refusal } from "#processing/operators/operator.ts";
 import type { Declaration } from "#processing/program.ts";
 import type { BaseType } from "#processing/value.ts";
-import { attributeOf } from "#processing/xml.ts";
+import { attributeOf, qtiChildren } from "#processing/xml.ts";
 import type { XmlElement } from "#processing/xml.ts";
 
 /**
@@ -1077,7 +1077,7 @@ const walk = (
  * identifier must not be used by any other" element of its class, reading
  * `choice-identifier-scope`).
  */
-const choiceClasses: ReadonlySet<string> = new Set([
+export const choiceClasses: ReadonlySet<string> = new Set([
   "qti-associable-hotspot",
   "qti-gap",
   "qti-gap-img",
@@ -1090,61 +1090,37 @@ const choiceClasses: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The element within which a choice's identifier must be its class's alone, given the item's body
- * and the nearest interaction holding the choice (`undefined` where none does): QTI 3.0.1's scope
- * is the document ({@link documentChoiceScope}, reading `choice-identifier-scope`); a dated
- * fallback of TimeBack's entry alone gives another (`#processing/alpha/timeback/choice-scope.ts`).
- */
-export type ChoiceScope = (body: XmlElement, interaction: XmlElement | undefined) => XmlElement;
-
-/**
- * QTI 3.0.1's scope of a choice's identifier: the document, whichever interaction holds the choice
- * (reading `choice-identifier-scope`). Every core compile uses it.
+ * The refusal of an item where two elements of one choice class in its body share an identifier:
+ * QTI 3.0.1's law, whose scope is the document (reading `choice-identifier-scope`). It is a law of
+ * the item's written body alone, so the core's entry checks it before it compiles the item, and
+ * each element's place is where it is written.
  *
- * @param body - The item's body.
- * @returns The body, the one scope of every choice.
+ * @param root - The item's `qti-assessment-item`.
+ * @returns The refusal, or `undefined` where every identifier is its class's alone.
  */
-export const documentChoiceScope: ChoiceScope = (body) => body;
-
-/**
- * The refusal of a body where two elements of one choice class share an identifier in one scope.
- *
- * @param body - The `qti-item-body`.
- * @param placeOf - Where each element stands.
- * @param scopeOf - The scope of a choice, by the nearest interaction holding it.
- * @returns The refusal, or `undefined` where every identifier is its class's alone in its scope.
- */
-const duplicateChoice = (
-  body: XmlElement,
-  placeOf: (element: XmlElement) => number,
-  scopeOf: ChoiceScope,
-): Refusal | undefined => {
-  const seen = new Map<XmlElement, Map<string, Set<string>>>();
-  const pending: { readonly element: XmlElement; readonly interaction: XmlElement | undefined }[] =
-    [{ element: body, interaction: undefined }];
+export const repeatedChoice = (root: XmlElement): Refusal | undefined => {
+  const seen = new Map<string, Set<string>>();
+  const pending = qtiChildren(root)
+    .filter((child) => child.local === "qti-item-body")
+    .slice(0, 1);
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    const { element } = next;
-    const interaction = element.local.endsWith("-interaction") ? element : next.interaction;
-    if (choiceClasses.has(element.local)) {
-      const identifier = written(element, "identifier") ?? "";
-      const scope = scopeOf(body, interaction);
-      const classes = seen.get(scope) ?? new Map<string, Set<string>>();
-      const held = classes.get(element.local) ?? new Set<string>();
+    if (choiceClasses.has(next.local)) {
+      const identifier = written(next, "identifier") ?? "";
+      const held = seen.get(next.local) ?? new Set<string>();
       if (held.has(identifier)) {
         return {
           code: "duplicate-identifier",
-          detail: `give each ${element.local} an identifier of its own: ${identifier} is borne twice (QTI 3.0.1 §5.7.1 and its siblings, "This identifier must not be used by any other" choice of its class)`,
-          place: placeOf(element),
+          detail: `give each ${next.local} an identifier of its own: ${identifier} is borne twice (QTI 3.0.1 §5.7.1 and its siblings, "This identifier must not be used by any other" choice of its class)`,
+          place: next.start,
         };
       }
 
       held.add(identifier);
-      classes.set(element.local, held);
-      seen.set(scope, classes);
+      seen.set(next.local, held);
     }
 
-    for (const child of elementChildren(element)) {
-      pending.push({ element: child, interaction });
+    for (const child of elementChildren(next)) {
+      pending.push(child);
     }
   }
 
@@ -1157,22 +1133,11 @@ const duplicateChoice = (
  * @param body - The `qti-item-body`, if the item has one.
  * @param declarations - The item's declarations.
  * @param placeOf - Where each element stands.
- * @param scopeOf - The scope of a choice's identifier ({@link documentChoiceScope}, QTI 3.0.1's).
  * @returns The interactions admission judges, in document order, or the first refusal.
  */
 export const interactionsOf = (
   body: XmlElement | undefined,
   declarations: ReadonlyMap<string, Declaration>,
   placeOf: (element: XmlElement) => number,
-  scopeOf: ChoiceScope,
-): Checked<readonly Interaction[]> => {
-  if (body === undefined) {
-    return checked([]);
-  }
-
-  const duplicate = duplicateChoice(body, placeOf, scopeOf);
-
-  return duplicate === undefined
-    ? walk(body, undefined, [], { declarations, placeOf })
-    : { ok: false, refusal: duplicate };
-};
+): Checked<readonly Interaction[]> =>
+  body === undefined ? checked([]) : walk(body, undefined, [], { declarations, placeOf });

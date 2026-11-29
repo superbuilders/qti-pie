@@ -5944,9 +5944,10 @@ C2: the oracle's own reader.)
        admission judges each response against its own interaction's choices, as before; two choices of one class in
        one interaction, or two that no interaction holds, still share no identifier. The old service bound each
        response to its own declaration and never compared choices (`process.ts`); TimeBack's players post those
-       identifiers, so the store's content cannot rename them without changing what is posted. The scope is the core
-       compile's argument (`ChoiceScope`), the document's on every core compile; TimeBack's entry alone passes
-       `timeBackChoiceScope` (`src/alpha/timeback/choice-scope.ts`).
+       identifiers, so the store's content cannot rename them without changing what is posted. The core's compile
+       takes no scope: QTI 3.0.1's document-wide law (`repeatedChoice`) is a step of the core's entry before it
+       compiles, and TimeBack's entry checks `repeatedChoiceInInteraction` (`src/alpha/timeback/choice-scope.ts`) in
+       its place, so removing the fallback leaves nothing behind in the core.
      - At the text, before the item is parsed, `timeBackXml` (`@qti-pie/processing/alpha/timeback-xml.ts`) applies
        STORE-DECLARE's composed codemod, vendored byte for byte as its build emits it (`alpha/timeback-codemod.js`, one
        dependency-free module, its SHA-256 pinned as `codemodSha256`): every STORE-DECLARE rule in the order its

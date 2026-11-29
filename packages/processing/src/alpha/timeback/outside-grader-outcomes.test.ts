@@ -15,7 +15,6 @@ import {
   outsideGraderRecordField,
   outsideGraderUnreadDefault,
 } from "#processing/alpha/timeback/outside-grader-outcomes.ts";
-import { timeBackChoiceScope } from "#processing/alpha/timeback/choice-scope.ts";
 import { timeBackSummary, timeBackTree } from "#processing/alpha/timeback.ts";
 import { compileItemOver } from "#processing/compile/document.ts";
 import { operatorTable } from "#processing/operators/table.ts";
@@ -110,7 +109,6 @@ const compiled = (xml: string, tree: (root: XmlElement) => XmlElement): Compiled
     { sha256: "5".repeat(64) },
     operatorTable,
     lookup,
-    timeBackChoiceScope,
   );
 
   return item.ok

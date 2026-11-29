@@ -8,7 +8,8 @@
  * TimeBack's store holds that the old service tolerated and QTI 3.0.1 does not say, each applied in
  * memory to the item's tree, the stored item never written. They stand until
  * {@link removeLegacyMaximumBy}, when a test fails until they are removed and the store's content is
- * fixed in their place. The core stays strictly QTI 3.0.1: every fallback lives in `alpha/`, applied here.
+ * fixed in their place. The core stays strictly QTI 3.0.1: every fallback lives in `alpha/`,
+ * applied here.
  *
  * Each is a pure function of the tree, so a host caches the compiled item by its document's
  * identifier, version and digest, one compile per item version.
@@ -21,7 +22,7 @@ import {
   outsideGraderRecordField,
   outsideGraderUnreadDefault,
 } from "#processing/alpha/timeback/outside-grader-outcomes.ts";
-import { timeBackChoiceScope } from "#processing/alpha/timeback/choice-scope.ts";
+import { repeatedChoiceInInteraction } from "#processing/alpha/timeback/choice-scope.ts";
 import { valueLiterals } from "#processing/alpha/value-literals.ts";
 import { compileItemOver } from "#processing/compile/document.ts";
 import { operatorTable } from "#processing/operators/table.ts";
@@ -328,16 +329,22 @@ export const timeBackTree = (root: XmlElement): XmlElement => {
 };
 
 /**
- * Compile an item TimeBack's service grades: the core's compile, after the dated fallbacks, each
- * choice's identifier scoped to its interaction (`choice-identity-per-interaction`,
- * `#processing/alpha/timeback/choice-scope.ts`).
+ * Compile an item TimeBack's service grades: the core's compile, after the dated fallbacks, its
+ * choice identifiers held to their interaction's law in place of the core entry's document-wide
+ * one (`choice-identity-per-interaction`, `#processing/alpha/timeback/choice-scope.ts`).
  *
  * @param root - The item's `qti-assessment-item`, as the store holds it.
  * @param digest - The stored document's digest.
  * @returns The compiled item, or the first refusal.
  */
-export const compileTimeBackItem = (root: XmlElement, digest: Digest): Checked<CompiledItem> =>
-  compileItemOver(timeBackTree(root), digest, operatorTable, customOperatorOf, timeBackChoiceScope);
+export const compileTimeBackItem = (root: XmlElement, digest: Digest): Checked<CompiledItem> => {
+  const tree = timeBackTree(root);
+  const repeated = repeatedChoiceInInteraction(tree);
+
+  return repeated === undefined
+    ? compileItemOver(tree, digest, operatorTable, customOperatorOf)
+    : { ok: false, refusal: repeated };
+};
 
 /**
  * The HTTP status the service answers a refused item with: 501 where the item is valid QTI the

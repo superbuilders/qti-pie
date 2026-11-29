@@ -7,6 +7,8 @@
  * reading `choice-identifier-scope`). The items here are synthetic: their shape is the store's,
  * their text made up.
  */
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { assert, describe, it } from "@effect/vitest";
 import { compileTimeBackItem } from "#processing/alpha/timeback.ts";
 import type { CompiledItem } from "#processing/program.ts";
@@ -69,6 +71,27 @@ const sharedIdentifiers = (body: string): string =>
     .join(
       "",
     )}<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"><qti-default-value><qti-value>0</qti-value></qti-default-value></qti-outcome-declaration><qti-item-body><p>One ${dropdown("A", 3)} two ${dropdown("B", 3)} three ${dropdown("C", 2)}</p>${body}</qti-item-body><qti-response-processing>${credit("A", "option_0", "0.5")}${credit("B", "option_2", "0.25")}${credit("C", "option_1", "0.25")}</qti-response-processing></qti-assessment-item>`;
+
+/**
+ * The package's source folder.
+ */
+const sources = path.resolve(import.meta.dirname, "..", "..");
+
+/**
+ * The package's TypeScript sources, this test aside, that import a module, relative to the source
+ * folder.
+ *
+ * @param module - The module's import specifier.
+ * @returns The importing files, sorted.
+ */
+const importersOf = (module: string): readonly string[] =>
+  readdirSync(sources, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".ts"))
+    .map((entry) => `${entry.parentPath}/${entry.name}`)
+    .filter((file) => file !== import.meta.filename)
+    .filter((file) => readFileSync(file, "utf8").includes(`"${module}"`))
+    .map((file) => path.relative(sources, file))
+    .toSorted();
 
 /**
  * The item on TimeBack's entry; the test fails with its refusal.
@@ -162,6 +185,12 @@ describe("choice-identity-per-interaction (TimeBack's entry alone)", () => {
 
     const item = compileTimeBackItem(rootOf(xml), { sha256: "5".repeat(64) });
     assert.strictEqual(item.ok ? undefined : item.refusal.code, "duplicate-identifier");
+  });
+
+  it("is reached through TimeBack's entry alone, so removing it leaves the core as QTI 3.0.1 says", () => {
+    assert.deepStrictEqual(importersOf("#processing/alpha/timeback/choice-scope.ts"), [
+      "alpha/timeback.ts",
+    ]);
   });
 
   it("still refuses a choice no interaction holds that repeats another such choice", () => {
