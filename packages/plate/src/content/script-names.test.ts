@@ -22,9 +22,11 @@
  * - FN8, the forms one structure is written in and the scripts beside a base: an exponent `mn` of
  *   "-3" is "to the negative three power" as the `mrow` of a minus and 3 is; an exponent that is a
  *   power is "raised to the exponent … end exponent"; carbon-14's `mmultiscripts` is "C pre sub 6
- *   and pre super 14", an empty script unsaid ("x sub 1"), two postscript pairs "with 2 postscripts
- *   …"; and x to the 0 is exactly "x to the zero power", since the reader also takes "zeroth" for
- *   0, which ClearSpeak never says.
+ *   and pre super 14", an empty script unsaid ("x sub 1", and x with 1 + 2 below and none above "x
+ *   sub 1 + 2 end sub", apart from x with 1 below then + 2), a base of more than one token said
+ *   "the quantity" first ("the quantity x + 1 pre sub 6 and pre super 14"), two postscript pairs
+ *   "with 2 postscripts …"; and x to the 0 is exactly "x to the zero power", since the reader also
+ *   takes "zeroth" for 0, which ClearSpeak never says.
  * - FN9, a large operator with limits: ∑ from i = 1 to n before i is "the sum from i = 1 to n of i",
  *   ∫ from 0 to 1 before x "the integral from 0 to 1 of x", ∏ over i before x "the product over i
  *   of x", ⋃ with limits and no term after it "the union from i = 1 to n".
@@ -40,7 +42,9 @@
  * power fails FN6 at `msubsup` of a + b, whose name then reads back as (a + b₄) to a power too; an
  * `mn` of "-3" read as its digits fails FN8, as do "raised to the exponent" said "raised to the …
  * power" and `mmultiscripts` read as bare tokens; a large operator read as an under- and
- * overscript ("∑ with i = 1 below and n above") fails FN9, as does its "of" dropped.
+ * overscript ("∑ with i = 1 below and n above") fails FN9, as does its "of" dropped; an
+ * `mmultiscripts` subscript left unended, or its base said without "the quantity", fails FN8
+ * (COLD's r4 and r5 on 078b14e7).
  *
  * @module
  */
@@ -886,6 +890,41 @@ describe("the spoken structure of powers, roots and scripts", () => {
     assert.strictEqual(
       formulaText(math(el("mmultiscripts", [token("mi", "x"), token("mn", "1"), el("none", [])]))),
       "x sub 1",
+    );
+    assert.strictEqual(
+      formulaText(
+        math(
+          el("mmultiscripts", [
+            token("mi", "x"),
+            el("mrow", [token("mn", "1"), token("mo", "+"), token("mn", "2")]),
+            el("none", []),
+          ]),
+        ),
+      ),
+      "x sub 1 + 2 end sub",
+    );
+    assert.strictEqual(
+      formulaText(
+        math(
+          el("mmultiscripts", [token("mi", "x"), token("mn", "1"), el("none", [])]),
+          token("mo", "+"),
+          token("mn", "2"),
+        ),
+      ),
+      "x sub 1 + 2",
+    );
+    assert.strictEqual(
+      formulaText(
+        math(
+          el("mmultiscripts", [
+            el("mrow", [token("mi", "x"), token("mo", "+"), token("mn", "1")]),
+            el("mprescripts", []),
+            token("mn", "6"),
+            token("mn", "14"),
+          ]),
+        ),
+      ),
+      "the quantity x + 1 pre sub 6 and pre super 14",
     );
     assert.strictEqual(
       formulaText(
