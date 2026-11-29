@@ -232,16 +232,19 @@ const mappedIn = (roots: readonly XmlElement[]): readonly string[] =>
  *   them.
  * @param elsewhere - The item's other processing (its `qti-template-processing`), every mapping
  *   it maps counted as read, since what it sets (a template variable, a default) SCORE may read.
+ * @param gated - The variables the item's body shows an interaction or a choice by
+ *   (`gatesOf`), read like SCORE, since what sets them decides what the next attempt can answer.
  * @returns The identifiers of the responses whose mapping SCORE reads.
  */
 export const scoreReadMappings = (
   rules: readonly XmlElement[],
   elsewhere: readonly XmlElement[],
+  gated: readonly string[],
 ): ReadonlySet<string> => {
   const sites: Site[] = [];
   collectSites(rules, [], sites);
 
-  const reaching = new Set<string>(["SCORE"]);
+  const reaching = new Set<string>(["SCORE", ...gated]);
   const relevant = new Set<Site>();
   for (let grown = true; grown;) {
     grown = false;

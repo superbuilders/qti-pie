@@ -256,6 +256,61 @@ const twoPartsOver = (processing: XmlElement): string => {
   return compiled.ok ? "ok" : compiled.refusal.code;
 };
 
+/**
+ * The law's code for an item whose B is answered only where its body shows B, or always: A's
+ * mapping, out of 16 with SCORE out of 1, opens FEEDBACK, and B's match scores 1.
+ */
+const gatedOf = (gated: boolean): string => {
+  const second = entry("B");
+  const opened = (isOpen: XmlElement) =>
+    when(
+      element("qti-gte", {}, [
+        element("qti-map-response", { identifier: "A" }, []),
+        element("qti-base-value", { "base-type": "float" }, [text("16")]),
+      ]),
+      [set("FEEDBACK", isOpen)],
+    );
+
+  return codeOf(
+    itemOf(
+      [
+        response("A", "a", [
+          element("qti-mapping", { "default-value": "0", "upper-bound": "16" }, [
+            element("qti-map-entry", { "map-key": "a", "mapped-value": "16" }, []),
+          ]),
+        ]),
+        response("B", "b", []),
+        score("1"),
+        element(
+          "qti-outcome-declaration",
+          { "base-type": "identifier", cardinality: "single", identifier: "FEEDBACK" },
+          [],
+        ),
+        element("qti-response-processing", {}, [
+          opened(element("qti-base-value", { "base-type": "identifier" }, [text("OPEN")])),
+          when(
+            element("qti-match", {}, [
+              element("qti-variable", { identifier: "B" }, []),
+              element("qti-correct", { identifier: "B" }, []),
+            ]),
+            [set("SCORE", element("qti-base-value", { "base-type": "float" }, [text("1")]))],
+          ),
+        ]),
+      ],
+      [
+        entry("A"),
+        gated
+          ? element(
+              "qti-feedback-block",
+              { identifier: "OPEN", "outcome-identifier": "FEEDBACK", "show-hide": "show" },
+              [second],
+            )
+          : second,
+      ],
+    ),
+  );
+};
+
 describe("the scoring law", () => {
   it("does not judge a writing item, whose verdict is an input (D8)", () => {
     const essay = element(
@@ -620,6 +675,11 @@ describe("the scoring law", () => {
       ]),
       "ok",
     );
+  });
+
+  it("counts a variable the body shows an interaction by as read by SCORE: a feedback block over an interaction is no feedback-only outcome (reading `score-read-mappings`)", () => {
+    assert.strictEqual(gatedOf(true), "undeclared-scoring");
+    assert.strictEqual(gatedOf(false), "ok");
   });
 
   it("refuses a multi-part item scored by a template or by rules that leave a part unread, and admits one that reads every part", () => {

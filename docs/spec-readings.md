@@ -6193,8 +6193,10 @@ C2: the oracle's own reader.)
      a rule reads (closed over every outcome read, where every attribute value, each of its space-separated tokens and
      each `{X}` inside it counts as a name read, since `qti-index`'s `n`, `qti-repeat`'s `number-repeats`, a tolerance
      or a pattern can name a variable), a lookup, an exit, an unknown rule, and any rule or condition holding another
-     operator; a fragment's rules are its parent's; and every mapping template processing maps counts as read, since a
-     template variable or a default it sets may reach SCORE (`src/compile/score-reads.ts`). The rest of the law is unchanged: an item that maps a response is partial-capable
+     operator; a fragment's rules are its parent's; every variable the item's body shows an interaction or a choice by is read
+     like SCORE, since a gate reads the outcomes the last attempt left and so decides what the next attempt can answer
+     (`gatesOf`); and every mapping template processing maps counts as read, since a template variable or a default it
+     sets may reach SCORE (`src/compile/score-reads.ts`). The rest of the law is unchanged: an item that maps a response is partial-capable
      and declares its `normal-maximum`. This binds the processing package's compiler; plate and pantry score nothing by
      it. This is not a case of documents in conflict. (Lane QPW-10, 2026-11-29, main's ruling on STORE-DECLARE's
      question 1: 1,292 of TimeBack's graded items map a feedback bitmask.)
