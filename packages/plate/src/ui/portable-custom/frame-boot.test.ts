@@ -5178,6 +5178,7 @@ interface RunEvent {
   readonly reason?: Error | string;
   readonly source?: object;
   readonly srcElement?: object;
+  readonly isTrusted?: boolean;
   readonly target?: object;
   readonly timeStamp?: number;
   readonly view?: object;
@@ -6340,8 +6341,8 @@ const wholeLife = async (run: Run): Promise<void> => {
   dispatch(run.on, "message", fromIsland(run, instantiateOf(typeIdentifier)));
   dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
   dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
-  dispatch(run.on, "pointerdown", atWindow(run, { timeStamp: 0 }));
-  dispatch(run.on, "keydown", atWindow(run, { timeStamp: 10 }));
+  dispatch(run.on, "pointerdown", atWindow(run, { isTrusted: true, timeStamp: 0 }));
+  dispatch(run.on, "keydown", atWindow(run, { isTrusted: true, timeStamp: 10 }));
   run.evaluate(changedWith("{}"));
   dispatch(run.onDocument, "pointerup", { view: run.global });
   ranOut(run);
@@ -6391,7 +6392,7 @@ const wholeLife = async (run: Run): Promise<void> => {
   dispatch(run.on, "pagehide", atWindow(run, { persisted: true }));
   dispatch(run.on, "message", fromIsland(run, { kind: "complete", nonce }));
   dispatch(run.on, "message", fromIsland(run, { kind: "complete", nonce }));
-  dispatch(run.on, "pointerdown", atWindow(run, { timeStamp: 60_000 }));
+  dispatch(run.on, "pointerdown", atWindow(run, { isTrusted: true, timeStamp: 60_000 }));
   dispatch(run.onDocument, "pointerup", { view: run.global });
   ranOut(run);
   run.evaluate(changedWith("{}"));
@@ -6893,23 +6894,38 @@ describe("the frame's boot, run", () => {
     );
   });
 
-  it("posts touched on each of the presence beacon's input events at its window, the one roster, at most once per beacon period", async () => {
+  it("posts touched on each of the presence beacon's input events the browser fires for the user at its window, but scroll, at most once per beacon period, and none for an event a script fires", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-    const touchesAt = (times: readonly number[], kinds: readonly string[]): number => {
+    const touchesBy = (
+      times: readonly number[],
+      kinds: readonly string[],
+      isTrusted: boolean,
+    ): number => {
       const run = ran(scriptOf(page.html), `#${nonce}`, true);
 
       for (const [index, timeStamp] of times.entries()) {
-        dispatch(run.on, kinds[index % kinds.length] ?? "", atWindow(run, { timeStamp }));
+        dispatch(
+          run.on,
+          kinds[index % kinds.length] ?? "",
+          atWindow(run, { isTrusted, timeStamp }),
+        );
       }
 
       return run.posted.filter(({ kind }) => kind === "touched").length;
     };
+    const touchesAt = (times: readonly number[], kinds: readonly string[]): number =>
+      touchesBy(times, kinds, true);
     const period = presenceBeaconPeriodMillis;
 
     assert.deepStrictEqual(
       presenceInputEvents.map((kind) => touchesAt([0], [kind])),
-      presenceInputEvents.map(() => 1),
-      "each of the roster's events at the frame's window posts touched",
+      presenceInputEvents.map((kind) => (kind === "scroll" ? 0 : 1)),
+      "each of the roster's events the user causes at the frame's window posts touched, but scroll, which a script's scrolling fires as trusted too",
+    );
+    assert.deepStrictEqual(
+      presenceInputEvents.map((kind) => touchesBy([0], [kind], false)),
+      presenceInputEvents.map(() => 0),
+      "an event a PCI's script fires, element.click() or a dispatched one, posts nothing",
     );
     assert.strictEqual(touchesAt([0], ["keyup"]), 0, "an event off the roster posts nothing");
     assert.strictEqual(
