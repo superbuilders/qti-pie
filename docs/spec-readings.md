@@ -5976,14 +5976,19 @@ C2: the oracle's own reader.)
        normalisation before its comparison; a `qti-equal` with a `tolerance-mode` keeps QTI 3.0.1's tolerance where the
        old service compared exactly, so it is as lenient or more, never stricter. The permanent form is content: each such comparison written over a numeric response or
        a `read-number` of the text.
-     - `gap-capacity`: a Gap Match's gap holds as many choices as its written `match-max` says (0 for no bound), where
-       the interaction's correct response fills that gap more than once; every other gap holds one. QTI 3.0.1 fills a
+     - `gap-capacity`: a Gap Match gap that writes `match-max` and that the interaction's correct response fills more
+       than once holds that many choices (`match-max="0"`: up to the interaction's `max-associations`). QTI 3.0.1 fills a
        gap with one choice (the ASI XSD's `GapDType` declares no `match-max`, and admission refuses a second,
        `gapMatchGapFull`), so no content rule can write a capacity; TimeBack's store holds sorting items written as gap
        matches whose gaps are bins (`<qti-gap identifier="g1" match-max="2"/>`, keyed `L2 g1`, `L3 g1`: 1,150 items,
-       5 graded), and the old service never read the body, so it graded their keys as written. The capacity is a field
-       of the compiled gap, 1 on every core compile; TimeBack's entry alone raises it after compiling
-       (`timeBackGapCapacity`, `src/alpha/timeback/gap-capacity.ts`).
+       5 graded), and the old service never read the body, so it graded their keys as written. The core holds every gap
+       to one choice and knows nothing of this: TimeBack's entry reads such a gap `G` of capacity `n` as `n` one-choice
+       gaps, `G` and `tbcap.G.2` .. `tbcap.G.n` (`gapCapacity`, `src/alpha/timeback/gap-capacity.ts`), and gives the
+       pairs naming `G` slots by one function (`slotted`: by source, in turn; pairs past the last slot keep `G`, so they
+       still overfill it) for the key, the mapping (each entry repeated per slot), the item's own directed-pair literals
+       and the posted answer (`timeBackResponses`). It reads so only where that is exact: `match_correct`, `map_response`
+       where no source is placed twice, or the item's own rules over an interaction of one source; any other item is
+       left as written.
      - At the text, before the item is parsed, `timeBackXml` (`@qti-pie/processing/alpha/timeback-xml.ts`) applies
        STORE-DECLARE's composed codemod, vendored byte for byte as its build emits it (`alpha/timeback-codemod.js`, one
        dependency-free module, its SHA-256 pinned as `codemodSha256`): every STORE-DECLARE rule in the order its

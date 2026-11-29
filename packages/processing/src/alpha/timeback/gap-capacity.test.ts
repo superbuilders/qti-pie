@@ -1,19 +1,17 @@
 /**
  * Dated TimeBack fallback `gap-capacity`: a sorting item written as a Gap Match whose gaps are bins
- * (`<qti-gap match-max="2"/>`, the key filling each twice), as TimeBack's store holds it, grades
- * its key right on TimeBack's entry, as the old service (beyond-qti-2 0f3d7b96) graded it, while
- * the core still refuses a second choice in one gap (`gapMatchGapFull`, QTI 3.0.1 fills a gap with
- * one choice). A gap's `match-max` counts only where the key needs it. The items here are
- * synthetic: their shape is the store's, their text made up.
+ * (`<qti-gap match-max="2"/>`, the key filling each twice), as TimeBack's store holds it, grades on
+ * TimeBack's entry as the old service (beyond-qti-2 0f3d7b96) graded it, while the core still
+ * refuses a second choice in one gap (`gapMatchGapFull`, QTI 3.0.1 fills a gap with one choice).
+ * The entry reads such a gap as one-choice slots, the posted answer bound to them by
+ * `timeBackResponses`; the core holds every gap to one choice. The items here are synthetic: their
+ * shape is the store's, their text made up.
  */
 import { assert, describe, it } from "@effect/vitest";
-import { compileTimeBackItem } from "#processing/alpha/timeback.ts";
+import { compileTimeBackItem, timeBackResponses } from "#processing/alpha/timeback.ts";
 import type { CompiledItem } from "#processing/program.ts";
 import { summaryOf } from "#processing/summary.ts";
 import { compiledFrom, gradedOnce, rootOf } from "#processing/test/xml.ts";
-import { containerOfSingles } from "#processing/compile/declarations.ts";
-import { readValue } from "#processing/lexical.ts";
-import type { Value } from "#processing/value.ts";
 
 /**
  * No outside grader's feedback: these items call none.
@@ -33,27 +31,48 @@ const noGraderHost = (): boolean => false;
 const ns = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
 
 /**
- * A sorting item: words W1..W4 into bins g1 and g2, each bin writing a `match-max`, scored by
- * match_correct.
+ * The published templates' prefix.
+ */
+const templates = "https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/";
+
+/**
+ * A sorting item: words into bins g1 and g2, each bin writing a `match-max`.
  *
  * @param keys - The key's pairs, `word bin`.
  * @param capacities - Each bin's written `match-max`, g1's then g2's (empty for none written).
+ * @param options - The words offered, each word's `match-max`, and the scoring: a response
+ *   processing element, and a mapping in the declaration.
+ * @param options.words - The words offered.
+ * @param options.wordMax - Each word's `match-max`.
+ * @param options.processing - The response processing element.
+ * @param options.mapping - The declaration's mapping, or empty.
  * @returns Its text.
  */
-const sorting = (keys: readonly string[], capacities: readonly [string, string]): string =>
+const sorting = (
+  keys: readonly string[],
+  capacities: readonly [string, string],
+  {
+    mapping = "",
+    processing = `<qti-response-processing template="${templates}match_correct"/>`,
+    wordMax = "1",
+    words = ["W1", "W2", "W3", "W4"],
+  }: {
+    readonly mapping?: string;
+    readonly processing?: string;
+    readonly wordMax?: string;
+    readonly words?: readonly string[];
+  } = {},
+): string =>
   `<qti-assessment-item xmlns="${ns}" identifier="sort" title="T" adaptive="false" time-dependent="false">` +
   `<qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="directedPair"><qti-correct-response>${keys
     .map((key) => `<qti-value>${key}</qti-value>`)
     .join(
       "",
-    )}</qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"><qti-default-value><qti-value>0</qti-value></qti-default-value></qti-outcome-declaration>` +
-  `<qti-item-body><qti-gap-match-interaction response-identifier="RESPONSE" max-associations="10">${[
-    "W1",
-    "W2",
-    "W3",
-    "W4",
-  ]
-    .map((word) => `<qti-gap-text identifier="${word}" match-max="1">${word}</qti-gap-text>`)
+    )}</qti-correct-response>${mapping}</qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"><qti-default-value><qti-value>0</qti-value></qti-default-value></qti-outcome-declaration>` +
+  `<qti-item-body><qti-gap-match-interaction response-identifier="RESPONSE" max-associations="10">${words
+    .map(
+      (word) => `<qti-gap-text identifier="${word}" match-max="${wordMax}">${word}</qti-gap-text>`,
+    )
     .join("")}<p>Bin one: ${capacities
     .map(
       (capacity, index) =>
@@ -61,7 +80,7 @@ const sorting = (keys: readonly string[], capacities: readonly [string, string])
     )
     .join(
       " Bin two: ",
-    )}</p></qti-gap-match-interaction></qti-item-body><qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct"/></qti-assessment-item>`;
+    )}</p></qti-gap-match-interaction></qti-item-body>${processing}</qti-assessment-item>`;
 
 /**
  * The bins sort W1 and W4 into g1, W2 and W3 into g2.
@@ -78,31 +97,30 @@ const itemOf = (compiled: ReturnType<typeof compiledFrom>): CompiledItem =>
   compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
 
 /**
- * An answer of directed pairs.
+ * Compiled on TimeBack's entry, or the test fails.
  *
- * @param pairs - Its pairs, `word bin`.
- * @returns The value.
+ * @param xml - The item's text, as the store holds it.
+ * @returns The item.
  */
-const answer = (pairs: readonly string[]): Value =>
-  containerOfSingles(
-    "multiple",
-    "directedPair",
-    pairs.map((pair) => {
-      const read = readValue("directedPair", pair);
-
-      return read.kind === "read" && read.value.kind === "single" ? read.value : assert.fail(pair);
-    }),
-  );
+const timeBack = (xml: string): CompiledItem =>
+  itemOf(compileTimeBackItem(xml, rootOf, { sha256: "7".repeat(64) }, noGraderHost));
 
 /**
- * An answer's verdict: right, wrong, or the codes admission refused it with.
+ * An answer posted as TimeBack posts it, bound by `timeBackResponses` and graded: right, wrong, the
+ * score where asked, or the codes admission refused it with.
  *
  * @param item - The item.
- * @param pairs - The answer's pairs.
+ * @param pairs - The answer's pairs, `word bin`.
+ * @param score - Whether to give the score instead of the verdict.
  * @returns The verdict.
  */
-const verdict = (item: CompiledItem, pairs: readonly string[]): string => {
-  const graded = gradedOnce(item, new Map([["RESPONSE", answer(pairs)]]), new Map());
+const verdict = (item: CompiledItem, pairs: readonly string[], score = false): string => {
+  const bound = timeBackResponses(item, { RESPONSE: pairs });
+  if (bound.kind === "refused") {
+    return bound.refused.map((each) => each.code).join(",");
+  }
+
+  const graded = gradedOnce(item, bound.values, new Map());
   if ("failure" in graded) {
     return assert.fail("graded");
   }
@@ -116,17 +134,48 @@ const verdict = (item: CompiledItem, pairs: readonly string[]): string => {
     return summary.kind;
   }
 
+  if (score) {
+    return String(summary.score);
+  }
+
   return summary.correct ? "right" : "wrong";
 };
 
 /**
- * Compiled on TimeBack's entry, or the test fails.
- *
- * @param xml - The item's text.
- * @returns The item.
+ * Rules that credit a third for exactly three of one sandwich in each of three plates (one source,
+ * placed many times), as the store's own-rules sorting items score.
  */
-const timeBack = (xml: string): CompiledItem =>
-  itemOf(compileTimeBackItem(xml, rootOf, { sha256: "7".repeat(64) }, noGraderHost));
+const exactlyThree = `<qti-response-processing><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value>${[
+  "g1",
+  "g2",
+]
+  .map(
+    (gap) =>
+      `<qti-response-condition><qti-response-if><qti-and><qti-contains><qti-variable identifier="RESPONSE"/><qti-multiple>${'<qti-base-value base-type="directedPair">S GAP</qti-base-value>'
+        .repeat(3)
+        .replaceAll(
+          "GAP",
+          gap,
+        )}</qti-multiple></qti-contains><qti-not><qti-contains><qti-variable identifier="RESPONSE"/><qti-multiple>${'<qti-base-value base-type="directedPair">S GAP</qti-base-value>'
+        .repeat(4)
+        .replaceAll(
+          "GAP",
+          gap,
+        )}</qti-multiple></qti-contains></qti-not></qti-and><qti-set-outcome-value identifier="SCORE"><qti-sum><qti-variable identifier="SCORE"/><qti-base-value base-type="float">0.5</qti-base-value></qti-sum></qti-set-outcome-value></qti-response-if></qti-response-condition>`,
+  )
+  .join("")}</qti-response-processing>`;
+
+/**
+ * One sandwich placed on two plates.
+ *
+ * @param one - How many on g1.
+ * @param two - How many on g2.
+ * @returns The answer's pairs.
+ */
+const placed = (one: number, two: number): readonly string[] => [
+  ...Array.from({ length: one }, () => "S g1"),
+  ...Array.from({ length: two }, () => "S g2"),
+];
 
 describe("gap-capacity", () => {
   it("grades a bin key right on TimeBack's entry, which the core refuses as overfilling a gap", () => {
@@ -138,15 +187,12 @@ describe("gap-capacity", () => {
 
     const item = timeBack(xml);
     assert.strictEqual(verdict(item, binKey), "right");
+    assert.strictEqual(verdict(item, ["W4 g1", "W3 g2", "W1 g1", "W2 g2"]), "right", "any order");
     assert.strictEqual(verdict(item, ["W2 g1", "W4 g1", "W1 g2", "W3 g2"]), "wrong");
-    assert.strictEqual(
-      verdict(item, ["W1 g1", "W2 g1", "W3 g1", "W4 g2"]),
-      "gapMatchGapFull",
-      "past the written match-max",
-    );
+    assert.strictEqual(verdict(item, ["W1 g1", "W2 g1", "W3 g1", "W4 g2"]), "gapMatchGapFull");
   });
 
-  it("reads match-max 0 as no bound", () => {
+  it("reads match-max 0 as bounded by max-associations alone", () => {
     const item = timeBack(sorting(binKey, ["0", "0"]));
     assert.strictEqual(verdict(item, binKey), "right");
     assert.strictEqual(verdict(item, ["W1 g1", "W2 g1", "W3 g1", "W4 g1"]), "wrong");
@@ -161,11 +207,37 @@ describe("gap-capacity", () => {
   it("holds one choice in a gap that writes no match-max, even where the key fills it twice", () => {
     const item = timeBack(sorting(binKey, ["2", ""]));
     assert.strictEqual(verdict(item, binKey), "gapMatchGapFull");
-    assert.deepStrictEqual(
-      item.interactions.flatMap((interaction) =>
-        interaction.kind === "gap-match" ? interaction.gaps.map((gap) => gap.capacity) : [],
-      ),
-      [2n, 1n],
+  });
+
+  it("maps each pair of a map_response item, the bins' slots mapped alike", () => {
+    const mapping = `<qti-mapping default-value="0" lower-bound="0">${binKey
+      .map((key) => `<qti-map-entry map-key="${key}" mapped-value="0.25"/>`)
+      .join("")}</qti-mapping>`;
+    const item = timeBack(
+      sorting(binKey, ["2", "2"], {
+        mapping,
+        processing: `<qti-response-processing template="${templates}map_response"/>`,
+      }),
     );
+    assert.strictEqual(verdict(item, binKey, true), "1");
+    assert.strictEqual(verdict(item, ["W4 g1", "W3 g1", "W2 g2", "W1 g2"], true), "0.5");
+  });
+
+  it("grades an item's own rules over one source placed many times", () => {
+    const item = timeBack(
+      sorting(["S g1", "S g1", "S g1", "S g2", "S g2", "S g2"], ["7", "7"], {
+        processing: exactlyThree,
+        wordMax: "0",
+        words: ["S"],
+      }),
+    );
+    assert.strictEqual(verdict(item, placed(3, 3)), "right");
+    assert.strictEqual(verdict(item, placed(3, 4), true), "0.5");
+    assert.strictEqual(verdict(item, placed(2, 3), true), "0.5");
+  });
+
+  it("leaves an item whose own rules read several sources as written", () => {
+    const item = timeBack(sorting(binKey, ["2", "2"], { processing: exactlyThree }));
+    assert.strictEqual(verdict(item, binKey), "gapMatchGapFull,gapMatchGapFull");
   });
 });

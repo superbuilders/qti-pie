@@ -120,13 +120,6 @@ export type Interaction =
     })
   | (Common<"gap-match"> & {
       readonly gaps: readonly (Choice & {
-        /**
-         * How many choices the gap holds: one on every core compile, as QTI 3.0.1 has it (a gap is
-         * filled by one choice, and the ASI XSD's `GapDType` declares no `match-max`); only
-         * TimeBack's dated `gap-capacity` reading (`#processing/alpha/timeback/gap-capacity.ts`)
-         * writes more, 0 for no bound.
-         */
-        readonly capacity: bigint;
         readonly matchGroup: readonly string[];
         readonly place: number;
         readonly required: boolean;
@@ -728,7 +721,6 @@ const readGapMatch: Reader = ({ common, element, reading }) => ({
   gaps: descendants(element)
     .filter((child) => child.local === "qti-gap")
     .map((child) => ({
-      capacity: 1n,
       gate: gateOf(child),
       identifier: written(child, "identifier") ?? "",
       matchGroup: (written(child, "match-group") ?? "").split(" ").filter((token) => token !== ""),

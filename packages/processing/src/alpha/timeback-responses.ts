@@ -33,6 +33,7 @@
  * @module
  */
 import { regex } from "arkregex";
+import { slotsOf, slotted } from "#processing/alpha/timeback/gap-capacity.ts";
 import type { Interaction } from "#processing/compile/body.ts";
 import { containerOfSingles } from "#processing/compile/declarations.ts";
 import { readValue } from "#processing/lexical.ts";
@@ -412,6 +413,13 @@ export const timeBackResponses = (
       )
       .map((interaction) => interaction.response),
   );
+  const gapSlots = new Map(
+    item.interactions.flatMap((interaction: Interaction) =>
+      interaction.kind === "gap-match"
+        ? [[interaction.response, slotsOf(interaction.gaps.map((gap) => gap.identifier))] as const]
+        : [],
+    ),
+  );
   const values = new Map<string, Value>();
   const refused: RefusedResponse[] = [];
   for (const declaration of item.declarations.values()) {
@@ -431,7 +439,7 @@ export const timeBackResponses = (
             offeredChoices(item, identifier),
             given,
           )
-        : given;
+        : slotted(given, gapSlots.get(identifier) ?? new Map());
     if (type.cardinality === "record" || texts.length === 0) {
       continue;
     }
