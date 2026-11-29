@@ -13,7 +13,9 @@
  * @module
  * @see https://www.w3.org/TR/accname-1.2/#comp_name_from_content
  */
+import { regex } from "arkregex";
 import { Option } from "effect";
+import { fractionName } from "#plate/content/fraction-names.ts";
 import { message, numeral } from "#plate/messages.ts";
 import type { Locale } from "#plate/messages.ts";
 import { bodyAttributeOf } from "#plate/model/attributes.ts";
@@ -31,11 +33,59 @@ const hidden = (attributes: readonly BodyAttribute[]): boolean =>
   Option.contains(bodyAttributeOf(attributes, "aria-hidden"), "true");
 
 /**
+ * Decimal digits, and nothing else.
+ */
+const digits = regex("^[0-9]+$", "u");
+
+/**
+ * Give the whole number an operand of a fraction writes: an `mn`, alone or as the one child of an
+ * `mrow`, whose text is decimal digits alone; none for any other operand.
+ *
+ * @param operand The operand.
+ * @returns The number, undefined where it writes none.
+ */
+const wholeOf = (operand: MathChild<unknown> | undefined): number | undefined => {
+  if (operand?.kind !== "element") {
+    return undefined;
+  }
+
+  const inner = operand.children.filter(
+    (child) => !(child.kind === "text" && child.text.trim() === ""),
+  );
+
+  if (operand.local === "mrow") {
+    return inner.length === 1 ? wholeOf(inner[0]) : undefined;
+  }
+
+  const text = inner.length === 1 && inner[0]?.kind === "text" ? inner[0].text.trim() : "";
+
+  return operand.local === "mn" && digits.test(text) ? Number(text) : undefined;
+};
+
+/**
+ * Name an `mfrac` by its children, a common fraction's numerator and denominator, as one says it
+ * (`fractionName` in `#plate/content/fraction-names.ts`): "three fourths" for 3 over 4, where its
+ * tokens would say "3 4". None for a fraction whose operands are not each a whole number the table
+ * names.
+ *
+ * @param children The `mfrac`'s children.
+ * @returns The name, undefined where the table names none.
+ */
+const fractionNameOf = (children: readonly MathChild<unknown>[]): string | undefined => {
+  const operands = children.filter((child) => child.kind !== "text");
+  const [numerator, denominator] = operands.map(wholeOf);
+
+  return operands.length === 2 && numerator !== undefined && denominator !== undefined
+    ? fractionName(numerator, denominator)
+    : undefined;
+};
+
+/**
  * Give the words of a formula's tokens, in document order, which is the order MathML reads them in:
  * each text collapsed, one of spaces alone dropped, a no-break space among them (TeX's `\ `). An
- * `annotation` and an `annotation-xml` are another encoding of the formula, never read, and an
+ * `annotation` and an `annotation-xml` are another encoding of the formula, never read, an
  * `maction` says the child its `selection` names (MathML 3 §3.7.1, from 1, the first by default),
- * the child it draws.
+ * the child it draws, and a common fraction says its name ({@link fractionNameOf}).
  *
  * @param children The formula's children.
  * @returns The words.
@@ -50,6 +100,12 @@ const tokensOf = (children: readonly MathChild<unknown>[]): readonly string[] =>
 
     if (child.kind !== "element" || child.local === "annotation") {
       return [];
+    }
+
+    if (child.local === "mfrac") {
+      const named = fractionNameOf(child.children);
+
+      return named === undefined ? tokensOf(child.children) : [named];
     }
 
     if (child.local !== "maction") {
@@ -67,8 +123,8 @@ const tokensOf = (children: readonly MathChild<unknown>[]): readonly string[] =>
 /**
  * Give the text a formula says: its `alttext`, collapsed and not blank, the text MathML gives a
  * formula for a reader that does not render it (MathML 3 §2.2.1); else its tokens' words, one space
- * between each, as AlphaTest's player named a choice holding one (a fraction's choice was "1250 ×
- * 2 4 × 60"). It is every formula's accessible name on the page (`content` in
+ * between each, a common fraction said by its name, "three fourths", as its recording says it,
+ * never by its digits, "3 4". It is every formula's accessible name on the page (`content` in
  * `#plate/ui/item/contents/mathml.tsx`), so a name Chrome computes from content holding a formula,
  * an option's, a label's, a prompt's, says it: Chrome reads no MathML into such a name, `alttext`
  * included, but it reads an element's `aria-label`.
