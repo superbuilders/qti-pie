@@ -53,6 +53,7 @@ import {
   listening,
   meantFor,
   nameOf,
+  pciFrameOf,
   pressInto,
   probedAt,
   strokeInto,
@@ -1040,7 +1041,7 @@ export const ringPage: Effect.Effect<RingPage, MarkObjectsFailure, Scope.Scope> 
      * The frame's document, the one frame of the page but its own.
      */
     const framed = Effect.flatMap(
-      Effect.sync(() => page.frames().find((each) => each !== page.mainFrame())),
+      attempt("find the frame", () => pciFrameOf(page)),
       (found) =>
         found === undefined
           ? Effect.fail(new MarkObjectsFailure({ cause: "no frame", step: "find the frame" }))

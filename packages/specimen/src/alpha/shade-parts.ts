@@ -57,6 +57,7 @@ import {
   listening,
   meantFor,
   nameOf,
+  pciFrameOf,
   pressInto,
   probedAt,
   settledFor,
@@ -1105,7 +1106,7 @@ export const shadePage: Effect.Effect<ShadePage, ShadePartsFailure, Scope.Scope>
      *
      * @returns The frame.
      */
-    const inner = Effect.sync(() => page.frames().find((each) => each !== page.mainFrame())).pipe(
+    const inner = attempt("find the frame", () => pciFrameOf(page)).pipe(
       Effect.flatMap((found) =>
         found === undefined
           ? Effect.fail(new ShadePartsFailure({ cause: "no frame", step: "find the frame" }))
