@@ -45,17 +45,15 @@ import type { XmlElement, XmlNode } from "#processing/xml.ts";
 import type { GraderReply } from "#processing/alpha/operators/grader-replies.ts";
 import type { Refused } from "#processing/grade.ts";
 import type { Failed, ItemResult } from "#processing/session.ts";
-import { candidateOutcomes, summaryOf } from "#processing/summary.ts";
+import { summaryOf } from "#processing/summary.ts";
 import type { Summary } from "#processing/summary.ts";
-import { single } from "#processing/value.ts";
-import type { Value } from "#processing/value.ts";
 
 export {
   algebraicallyEquivalent,
   algebraicEquivalenceClass,
 } from "#processing/alpha/operators/algebraic-equivalence.ts";
 
-export type { GraderReply, GraderVerdict } from "#processing/alpha/operators/grader-replies.ts";
+export type { GraderReply } from "#processing/alpha/operators/grader-replies.ts";
 
 export { externalApiReply, frqGraderReply } from "#processing/alpha/operators/grader-replies.ts";
 
@@ -251,25 +249,27 @@ export const refusalStatus = (code: RefusalCode): 422 | 501 =>
     : 422;
 
 /**
- * The reply whose verdict stands: the last, by place, of the outside graders that gave a score.
+ * The feedback text of the outside graders that answered: the last, by place, that wrote one, as
+ * the last grader the old service's walk reached wrote the reply's feedback (`context.ts`,
+ * `scoredBy`).
  *
  * @param replies - Each outside grader's reply, by the place of the operator it answered.
- * @returns The reply, where any grader gave a score.
+ * @returns Its text, where any grader wrote one.
  */
-const deciding = (replies: ReadonlyMap<number, GraderReply>): GraderReply | undefined =>
+const graderFeedback = (replies: ReadonlyMap<number, GraderReply>): string | undefined =>
   [...replies]
-    .filter(([, reply]) => reply.verdict !== undefined)
+    .filter(([, reply]) => reply.feedback !== undefined)
     .toSorted(([left], [right]) => left - right)
-    .at(-1)?.[1];
+    .at(-1)?.[1].feedback;
 
 /**
- * The reply summary of an answer TimeBack's service grades: the core's `summaryOf`, but where an
- * outside grader gave a score, the dated fallback `outside-grader-verdict`: its verdict stands, as
- * the old service let it stand (`context.ts:136-153`, `scoredBy`; `external-api-score.ts:188-205`):
- * the score as the grader sent it, out of its scale (100 for a score in (1, 100] and for the
- * free-response grader, else 1), correct at 70 of 100 or 0.7 of 1, and the grader's feedback where
- * FEEDBACK holds no text. The last grader by place that gave a score decides, as the last the old
- * service's walk reached did. An item no grader scored is the core's summary.
+ * The reply summary of an answer TimeBack's service grades: the core's `summaryOf`, one rule for
+ * every item (main's binding ruling, 2026-11-29): the score the item's SCORE in points, its full
+ * marks the item's own in the same unit, correct at SCORE's `mastery-value` where it declares one,
+ * else at full credit; and where FEEDBACK holds no text, the feedback text the last outside grader
+ * wrote. An outside grader's score reaches the reply only through the SCORE the item's rules set
+ * from it (an item that scores a grader's verdict out of N points says so in its rules: content
+ * rule `grader-points`).
  *
  * @param item - The item.
  * @param result - Its result, or the failure grading it gave.
@@ -280,53 +280,4 @@ export const timeBackSummary = (
   item: CompiledItem,
   result: Failed | ItemResult | Refused,
   replies: ReadonlyMap<number, GraderReply>,
-): Summary => {
-  const decided = deciding(replies);
-  const summary = summaryOf(item, result, decided?.feedback);
-  const verdict = decided?.verdict;
-  if (verdict === undefined || summary.kind !== "graded") {
-    return summary;
-  }
-
-  const feedback =
-    summary.feedback.identifier === "FEEDBACK"
-      ? summary.feedback
-      : {
-          identifier: verdict.correct ? "correct" : "incorrect",
-          value: decided?.feedback ?? (verdict.correct ? "Correct" : "Incorrect"),
-        };
-
-  return {
-    correct: verdict.correct,
-    feedback,
-    fullMarks: verdict.scale,
-    kind: "graded",
-    score: verdict.score,
-  };
-};
-
-/**
- * The outcomes a done grade of an item TimeBack's service grades shows its candidate: the core's
- * `candidateOutcomes`; where an outside grader gave a score, SCORE its score as it sent it and
- * MAXSCORE its scale ({@link timeBackSummary}'s score and full marks), as the old service showed
- * them, whatever scale the item's rules read the score on (`onScale`).
- *
- * @param item - The item.
- * @param result - The done result.
- * @param replies - Each outside grader's reply, by the place of the operator it answered.
- * @returns The outcomes, by identifier.
- */
-export const timeBackOutcomes = (
-  item: CompiledItem,
-  result: Extract<ItemResult, { readonly kind: "done" }>,
-  replies: ReadonlyMap<number, GraderReply>,
-): ReadonlyMap<string, Value> => {
-  const shown = new Map(candidateOutcomes(item, result));
-  const verdict = deciding(replies)?.verdict;
-  if (verdict !== undefined) {
-    shown.set("SCORE", single("float", verdict.score));
-    shown.set("MAXSCORE", single("float", verdict.scale));
-  }
-
-  return shown;
-};
+): Summary => summaryOf(item, result, graderFeedback(replies));

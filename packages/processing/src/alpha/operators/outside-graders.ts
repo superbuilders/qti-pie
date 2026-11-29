@@ -692,17 +692,30 @@ export const asyncScoreOperator = recordedOperator({
  * instance of the family has its census row (`outside-graders.census.test.ts` holds both ways), so
  * an instance with none is a defect of this module, refused where it loads.
  */
-const scales: ReadonlyMap<string, 1 | 100> = new Map([
-  ...instances.map(([digest, name]): readonly [string, 1 | 100] => {
-    const row = censusOperators.find((each) => each.digest === digest);
-    invariant(row !== undefined, `outside grader ${name} has a census row, so a scale`);
+const scales: ReadonlyMap<string, 1 | 100> = (() => {
+  const byName = new Map<string, 1 | 100>();
+  const named: readonly (readonly [string, 1 | 100])[] = [
+    ...instances.map(([digest, name]): readonly [string, 1 | 100] => {
+      const row = censusOperators.find((each) => each.digest === digest);
+      invariant(row !== undefined, `outside grader ${name} has a census row, so a scale`);
 
-    return [name, row.scale];
-  }),
-  ...censusOperators
-    .filter((row) => row.digest === undefined)
-    .map((row): readonly [string, 1 | 100] => [row.class, row.scale]),
-]);
+      return [name, row.scale];
+    }),
+    ...censusOperators
+      .filter((row) => row.digest === undefined)
+      .map((row): readonly [string, 1 | 100] => [row.class, row.scale]),
+  ];
+  for (const [name, scale] of named) {
+    // Several instances may share a generic name; they must share its scale, which the name keys.
+    invariant(
+      (byName.get(name) ?? scale) === scale,
+      `outside graders named ${name} share one scale`,
+    );
+    byName.set(name, scale);
+  }
+
+  return byName;
+})();
 
 /**
  * What an outside grader's score is out of, as its contract states it: 1 or 100.

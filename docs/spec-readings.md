@@ -5895,12 +5895,6 @@ C2: the oracle's own reader.)
      compiles through the core's `compileItem`, so no fallback reaches it. `removeLegacyMaximumBy` is the day they go:
      from it a test fails until every fallback is removed and the store's content fixed in its place (Bjorn, 2026-11-29:
      shim or content, at the lane's discretion, two weeks). The fallbacks:
-     - `outside-grader-verdict` (DR-F3): `timeBackSummary` lets an outside grader's own verdict stand: its score as
-       sent, out of 100 for a score in (1, 100] or the free-response grader's, else out of 1, correct at 70 of 100 or
-       0.7 of 1 (`external-api-score.ts:188-205`, `context.ts:136-153`); `timeBackOutcomes` gives MAXSCORE that scale.
-       The item's own full marks are the `full-marks` shim's (below): an ExternalApiScore item out of 1, the scale every
-       grader of the family replies on, a FRQGraderScore item out of 100. The permanent form is content (each such SCORE
-       declaring its `mastery-value`) read by reading `reply-summary`.
      - `value-literal`: a `qti-value` written in response processing where an expression stands, with its `base-type`,
        is read as the `qti-base-value` it spells (`src/alpha/value-literals.ts`); QTI 3.0.1's expression group has no
        `qti-value`, and the old service bound both names to one `baseValue` (`expressions/built-in.ts:31-32`), which
@@ -5908,15 +5902,19 @@ C2: the oracle's own reader.)
      - `outside-grader-held-score` and `outside-grader-number` (DR-F3, `src/alpha/operators/grader-replies.ts`):
        the score an outside grader's operator hands the item's rules is held to [0, the grader's own scale]
        (`onScale`; the scale its contract states, from GRADER-FAMILY's registry: every ExternalApiScore instance 1,
-       the free-response grader 100, `graderScale` by the census row's `scale`), so a reply past its grader's
-       contract (an 85 from a grader out of 1) never puts SCORE past the item's `normal-maximum`, which the core fails
-       as `score-bound` and the service answers 422, where the old service let the verdict stand; held, not rescaled,
-       because every rule TimeBack's items write on such a SCORE compares it with 1 or less (`SCORE >= 1`), which a
-       held score passes exactly where the raw one did. The verdict, the reply's score and the SCORE and MAXSCORE
-       `timeBackOutcomes` shows stay the grader's own. And a score that is no JSON number is read through ECMAScript's
-       `Number`, as the old service read it (`external-api-score.ts:186-191`: `"0.85"` 0.85, `"85"` 85, `true` 1, `""`
-       0, `"abc"` NaN, which passes no threshold; a number that is not finite stands as 0 in the score). The permanent
-       form is content: each such SCORE declaring its grader's scale as `normal-maximum` and graders answering numbers.
+       the free-response grader 100, `graderScale` by the census row's `scale`), NaN as 0, so a reply past its
+       grader's contract (an 85 from a grader out of 1) never puts SCORE past what the item's rules scale it to,
+       which the core fails as `score-bound` and the service answers 422; held, not rescaled, because every rule
+       TimeBack's items write on such a SCORE compares it with 1 or less (`SCORE >= 1`, `SCORE > 0`), which a held
+       score passes exactly where the raw one did. A score that is no JSON number is read through ECMAScript's
+       `Number`, as the old service read it (`external-api-score.ts:186-191`: `"0.85"` 0.85, `"85"` 85, `true` 1,
+       `""` 0, `"abc"` NaN). The old service's threshold (70 of a score in (1, 100] or the free-response grader's,
+       else 0.7) survives only where that service wrote it into the rules: the Correct or Incorrect a record answer
+       carries where the grader wrote no feedback. The reply itself is reading `reply-summary`'s, one rule for every
+       item (main's binding ruling, 2026-11-29): SCORE in points, the item's full marks, correct at its
+       `mastery-value` or full credit, an outside grader's own text as feedback where FEEDBACK holds none; an item
+       that scores a grader's verdict out of N points says so in its rules (STORE-DECLARE's content rule
+       `grader-points`). The permanent form is content: graders answering numbers within their scale.
      - `outside-grader-operands`: an ExternalApiScore's operands are dropped; its items write the grader's prompt there
        for the grader to read in the item's XML, and the old service never evaluated them (`custom-operator.ts`,
        `graderOperands`).
@@ -5933,7 +5931,8 @@ C2: the oracle's own reader.)
        `field`, so set a single outcome to the whole record, unchecked (`response-rules.ts`, `setOutcomeValue`), kept a record
        default's named fields alone and `parseFloat`ed a number's text (`assessment-item.ts`, `declaredDefault`), and
        read a NULL or record SCORE as 0 (`process.ts`, `summarize`); where the grader gave a score its verdict stood
-       whatever SCORE was (`context.ts`, `scoredBy`), as `timeBackSummary` lets it stand. TimeBack's AP essays set
+       whatever SCORE was (`context.ts`, `scoredBy`), which TimeBack's reply no longer lets stand (one reply rule,
+       above): the item's SCORE decides. TimeBack's AP essays set
        SCORE from the record's field `score`, which the grader's record (`SCORE`, `feedback`, `FEEDBACK`) never
        holds, so the core failed every attempt (score-bound) or refused the item for its defaults.
      - `text-entry-normalise` (DR-F1, DEV-RULINGS §1): a string response bound to a text-entry or extended-text

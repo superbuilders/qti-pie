@@ -155,17 +155,17 @@ const replied = (item: CompiledItem, reply: GraderBody): Summary | string => {
 };
 
 /**
- * The old service's reply summary to a grader's reply, on an item whose SCORE its rules leave
- * NULL or a record: the grader's verdict where it gave a score (out of 100, correct at 70, for a
- * score in (1, 100]; else out of 1, correct at 0.7), else 0, incorrect (`scoredBy`, `summarize`).
+ * The reply TimeBack's service gives, by the one reply rule (main's binding ruling of 2026-11-29):
+ * the item's SCORE, the grader's score held to its scale of 1, out of the item's 1, correct at full
+ * credit, the grader's own text as feedback, else Correct or Incorrect.
  *
- * @param score - The grader's score, `undefined` for none.
- * @param feedback - The grader's feedback, if any.
+ * @param score - The grader's score, none where it gave none.
+ * @param feedback - The grader's text, none where it wrote none.
  * @returns The summary.
  */
-const oldSummary = (score: number | undefined, feedback: string | undefined): Summary => {
-  const scale = score !== undefined && score > 1 && score <= 100 ? 100 : 1;
-  const correct = score !== undefined && score >= 0.7 * scale;
+const oneRuleSummary = (score: number | undefined, feedback: string | undefined): Summary => {
+  const read = Math.min(Math.max(score ?? 0, 0), 1);
+  const correct = read >= 1;
 
   return {
     correct,
@@ -173,9 +173,9 @@ const oldSummary = (score: number | undefined, feedback: string | undefined): Su
       identifier: correct ? "correct" : "incorrect",
       value: feedback ?? (correct ? "Correct" : "Incorrect"),
     },
-    fullMarks: scale,
+    fullMarks: 1,
     kind: "graded",
-    score: score ?? 0,
+    score: read,
   };
 };
 
@@ -246,21 +246,21 @@ describe("TimeBack's AP essays, through the outside-grader outcome fallbacks", (
     );
   });
 
-  it.effect("reply as the old service replied, whatever the grader answers", (ctx) =>
+  it.effect("reply by the one reply rule, whatever the grader answers", (ctx) =>
     everyMember(
       ctx,
       {
         box: "each form × no reply, no score, both sides of 0.7, the scale's ends, a score under SCORE and under score, feedback, and (where SCORE is left NULL) scores out of 100",
         members: [firstCase ?? assert.fail("a case"), ...otherCases],
         oracle:
-          "beyond-qti-2 0f3d7b96: external-api-score.ts, context.ts scoredBy, process.ts summarize",
+          "main's binding ruling 2026-11-29 (reading reply-summary); the grader's reply read as beyond-qti-2 0f3d7b96's external-api-score.ts read it",
         suite: "processing/alpha/timeback-ap-essays",
       },
       ({ feedback, reply, score, xml }) => {
         const item = compiled(xml, (text) => timeBackTree(text, rootOf));
         assert.deepStrictEqual(
           item.kind === "compiled" ? replied(item.item, reply) : item.code,
-          oldSummary(score, feedback),
+          oneRuleSummary(score, feedback),
         );
       },
     ),
@@ -360,7 +360,7 @@ describe("outside-grader-record-field", () => {
     );
     assert.deepStrictEqual(grade.result.outcomes.get("FEEDBACK"), textValue("string", "Graded"));
     assert.deepStrictEqual(timeBackSummary(item, grade.result, new Map([[demand.place, read]])), {
-      correct: true,
+      correct: false,
       feedback: { identifier: "FEEDBACK", value: "Graded" },
       fullMarks: 1,
       kind: "graded",
@@ -401,33 +401,31 @@ const [firstExit, ...otherExits] = [
 ].flatMap((rules) => [undefined, 0.69, 0.7, 85].map((score) => ({ rules, score })));
 
 describe("outside-grader-null-score and outside-grader-record-field on every path", () => {
-  it.effect(
-    "reply as the old service replied where the processing exits after SCORE is set",
-    (ctx) =>
-      everyMember(
-        ctx,
-        {
-          box: "an exit last, inside a condition, after an authored NULL-to-0 rule, and inside a fragment (at the top and in a branch) × no score, both sides of 0.7, and 85",
-          members: [firstExit ?? assert.fail("a case"), ...otherExits],
-          oracle:
-            "beyond-qti-2 0f3d7b96: process.ts summarize runs whichever way the processing ends",
-          suite: "processing/alpha/timeback-ap-essay-exits",
-        },
-        ({ rules, score }) => {
-          const outcome = compiled(itemXml(essayDeclarations, rules), (text) =>
-            timeBackTree(text, rootOf),
-          );
-          assert.deepStrictEqual(
-            outcome.kind === "compiled"
-              ? replied(
-                  outcome.item,
-                  score === undefined ? undefined : { outcomes: { API_RESPONSE: score } },
-                )
-              : outcome.code,
-            oldSummary(score, noGraderFeedback),
-          );
-        },
-      ),
+  it.effect("reply by the one reply rule where the processing exits after SCORE is set", (ctx) =>
+    everyMember(
+      ctx,
+      {
+        box: "an exit last, inside a condition, after an authored NULL-to-0 rule, and inside a fragment (at the top and in a branch) × no score, both sides of 0.7, and 85",
+        members: [firstExit ?? assert.fail("a case"), ...otherExits],
+        oracle:
+          "beyond-qti-2 0f3d7b96: process.ts summarize runs whichever way the processing ends",
+        suite: "processing/alpha/timeback-ap-essay-exits",
+      },
+      ({ rules, score }) => {
+        const outcome = compiled(itemXml(essayDeclarations, rules), (text) =>
+          timeBackTree(text, rootOf),
+        );
+        assert.deepStrictEqual(
+          outcome.kind === "compiled"
+            ? replied(
+                outcome.item,
+                score === undefined ? undefined : { outcomes: { API_RESPONSE: score } },
+              )
+            : outcome.code,
+          oneRuleSummary(score, noGraderFeedback),
+        );
+      },
+    ),
   );
 
   it("compiles an item a later rule of which reads the outcome a field read sets, the read written as QTI's field value (content rule grader-points)", () => {

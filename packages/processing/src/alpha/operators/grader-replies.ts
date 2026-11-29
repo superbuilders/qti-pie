@@ -19,7 +19,7 @@
 import { graderScale } from "#processing/alpha/operators/outside-graders.ts";
 import type { Demand, Evaluation } from "#processing/run.ts";
 import { recordOf, single, textValue } from "#processing/value.ts";
-import type { RecordField, Value } from "#processing/value.ts";
+import type { RecordField } from "#processing/value.ts";
 
 /**
  * Whether a value is a JSON object: not NULL, no array.
@@ -50,119 +50,89 @@ const present = (value: unknown): unknown => (value === null ? undefined : value
 
 /**
  * What a grader's reply gives: the answer the host hands in at the operator's place, and the
- * feedback the grader gave (its own text, else Correct or Incorrect as the service's threshold
- * reads its score), which the reply's feedback carries (`summaryOf`'s `graderFeedback`); none where
- * it gave no score.
+ * feedback text the grader wrote, which the reply's feedback carries where FEEDBACK holds none
+ * (`summaryOf`'s `graderFeedback`); none where it wrote none. The reply's score, full marks and
+ * correctness are the item's own, from the SCORE its rules leave (`summaryOf`), never the grader's.
  */
 export interface GraderReply {
   readonly answer: Evaluation;
   readonly feedback: string | undefined;
-  /**
-   * The old service's verdict of the grader's score (`external-api-score.ts:188-205`,
-   * `frq-grader-score.ts`, `context.ts`'s `scoredBy`): the score as sent, the scale it is on, and
-   * whether it passes, at 70 of 100 or 0.7 of 1; none where the grader gave no score.
-   */
-  readonly verdict: GraderVerdict | undefined;
 }
 
 /**
- * The old service's verdict of an outside grader's score.
+ * The score of a grader that gave none.
  */
-export interface GraderVerdict {
-  readonly correct: boolean;
-  readonly scale: number;
-  readonly score: number;
-}
+const noScore: number | undefined = undefined;
 
 /**
- * The feedback of a grader that gave no score: none.
+ * The text of a grader that wrote none.
  */
 const noFeedback: string | undefined = undefined;
 
 /**
- * The verdict of a grader that gave no score: none.
- */
-const noVerdict: GraderVerdict | undefined = undefined;
-
-/**
- * The verdict the service gives a score: correct at 70 of a score in
- * (1, 100], or at 0.7 of any other, else Incorrect (`external-api-score.ts`); the free-response
- * grader's at 70 (`frq-grader-score.ts`).
+ * Whether the old service's threshold passes a grader's score: 70 of a score in (1, 100] or of the
+ * free-response grader's, else 0.7 (`external-api-score.ts:188-191`, `frq-grader-score.ts`). It
+ * reaches only the Correct or Incorrect a record answer carries for the item's rules to read where
+ * the grader wrote no feedback, as the old service wrote it there (`context.ts`, `scoredBy`).
  *
- * @param score - The grader's score.
- * @param hundred - Whether the score is on a scale of 100 whatever its value (the free-response
- *   grader's).
- * @returns The verdict.
+ * @param score - The grader's score, as `Number` reads it.
+ * @param hundred - Whether the score is out of 100 whatever its value (the free-response grader's).
+ * @returns Whether it passes.
  */
-const verdictOf = (score: number, hundred: boolean): GraderVerdict => {
-  const scale = hundred || (score > 1 && score <= 100) ? 100 : 1;
-
-  return {
-    correct: scale === 100 ? score >= 70 : score >= 0.7,
-    scale,
-    score: Number.isFinite(score) ? score : 0,
-  };
-};
+const passes = (score: number, hundred: boolean): boolean =>
+  hundred || (score > 1 && score <= 100) ? score >= 70 : score >= 0.7;
 
 /**
  * A score as the item's rules read it: the grader's score held to [0, the grader's own scale] (its
- * contract's, `graderScale`). A score within its grader's contract is unchanged; an 85 from a
- * grader out of 1 is 1, so no reply puts SCORE past an item's maximum (a `score-bound` failure,
- * which the service answers 422) where the old service let the verdict stand. Held, not rescaled:
- * every rule TimeBack's items write on such a SCORE compares it with 1 or less (`SCORE >= 1` on
- * the 0-1 graders), and a held score passes each exactly where the old service's raw one did. The
- * verdict, the reply's score and its full marks stay the grader's own (`timeBackSummary`).
+ * contract's, `graderScale`), NaN as 0. A score within its grader's contract is unchanged; an 85
+ * from a grader out of 1 is 1, so no reply puts SCORE past what the item's rules scale it to (a
+ * `score-bound` failure, which the service answers 422). Held, not rescaled: every rule TimeBack's
+ * items write on such a SCORE compares it with 1 or less (`SCORE >= 1`, `SCORE > 0`), and a held
+ * score passes each exactly where the old service's raw one did.
  *
- * @param verdict - The old service's verdict of the score.
+ * @param score - The grader's score, as `Number` reads it.
  * @param scale - The grader's scale.
  * @returns The score the rules read.
  */
-export const onScale = (verdict: GraderVerdict, scale: number): number =>
-  Math.min(Math.max(verdict.score, 0), scale);
+export const onScale = (score: number, scale: number): number =>
+  Number.isNaN(score) ? 0 : Math.min(Math.max(score, 0), scale);
 
 /**
- * The feedback a verdict carries where the grader gave none: Correct or Incorrect.
- *
- * @param verdict - The verdict.
- * @returns The feedback.
- */
-const verdictFeedback = (verdict: GraderVerdict): string =>
-  verdict.correct ? "Correct" : "Incorrect";
-
-/**
- * The answer an outside grader's operator takes: its score as its demanded type has it, held to
- * the grader's own scale ({@link onScale}), so the item's rules read a score within the grader's
- * contract whatever number it sent.
+ * The answer an outside grader's operator takes: its score held to the grader's own scale
+ * ({@link onScale}) as its demanded type has it, and where that is a record, its `FEEDBACK` and
+ * `feedback` the grader's text, else Correct or Incorrect by the old service's threshold.
  *
  * @param demand - The operator's demand.
- * @param score - The grader's score, 0 where it gave none.
- * @param feedback - Its feedback, none where it gave no score.
- * @param verdict - The old service's verdict of its score, none where it gave none.
- * @returns The answer, the feedback and the verdict.
+ * @param score - The grader's score as `Number` reads it, none where it gave none.
+ * @param feedback - The grader's own text, none where it wrote none.
+ * @param hundred - Whether the score is out of 100 whatever its value (the free-response grader's).
+ * @returns The answer and the grader's text.
  */
 const answered = (
   demand: Demand,
-  score: number,
+  score: number | undefined,
   feedback: string | undefined,
-  verdict: GraderVerdict | undefined,
+  hundred: boolean,
 ): GraderReply => {
   const scored = single(
     "float",
-    verdict === undefined ? score : onScale(verdict, graderScale(demand.operator)),
+    score === undefined ? 0 : onScale(score, graderScale(demand.operator)),
   );
   if (demand.result.cardinality !== "record") {
-    return { answer: { kind: "answered", value: scored }, feedback, verdict };
+    return { answer: { kind: "answered", value: scored }, feedback };
   }
 
-  const text = feedback === undefined ? undefined : textValue("string", feedback);
+  const said =
+    score === undefined
+      ? undefined
+      : (feedback ?? (passes(score, hundred) ? "Correct" : "Incorrect"));
+  const text = said === undefined ? undefined : textValue("string", said);
   const fields: RecordField[] = [{ name: "SCORE", value: scored }];
   if (text?.kind === "single") {
     fields.push({ name: "FEEDBACK", value: text }, { name: "feedback", value: text });
   }
 
-  const value: Value = recordOf(fields);
-
-  return { answer: { kind: "answered", value }, feedback, verdict };
+  return { answer: { kind: "answered", value: recordOf(fields) }, feedback };
 };
 
 /**
@@ -183,7 +153,7 @@ export const externalApiReply = (reply: unknown, demand: Demand): GraderReply =>
       present(member(outcomes, "score")))
     : undefined;
   if (score === undefined || !isObject(outcomes)) {
-    return answered(demand, 0, noFeedback, noVerdict);
+    return answered(demand, noScore, noFeedback, false);
   }
 
   const feedback = present(member(outcomes, "FEEDBACK")) ?? present(member(outcomes, "feedback"));
@@ -191,14 +161,12 @@ export const externalApiReply = (reply: unknown, demand: Demand): GraderReply =>
   // A score that is no JSON number is read as the old service read it, through ECMAScript's
   // Number (external-api-score.ts:186, "A score that is not a number compares as JavaScript
   // compares it with a number"): "0.85" is 0.85, "85" 85, true 1, "" and false 0, "abc" and an
-  // object NaN, which passes no threshold. verdictOf carries a score that is not finite as 0.
-  const verdict = verdictOf(Number(score), false);
-
+  // object NaN.
   return answered(
     demand,
-    verdict.score,
-    typeof feedback === "string" && feedback !== "" ? feedback : verdictFeedback(verdict),
-    verdict,
+    Number(score),
+    typeof feedback === "string" && feedback !== "" ? feedback : noFeedback,
+    false,
   );
 };
 
@@ -240,7 +208,7 @@ const rationaleText = (rationale: unknown): string => {
 export const frqGraderReply = (reply: unknown, demand: Demand): GraderReply => {
   const score = isObject(reply) ? member(reply, "score") : undefined;
   if (typeof score !== "number" || !Number.isFinite(score) || !isObject(reply)) {
-    return answered(demand, 0, noFeedback, noVerdict);
+    return answered(demand, noScore, noFeedback, true);
   }
 
   const outcomes = member(reply, "outcomes");
@@ -251,7 +219,5 @@ export const frqGraderReply = (reply: unknown, demand: Demand): GraderReply => {
         )
       : undefined;
 
-  const verdict = verdictOf(score, true);
-
-  return answered(demand, score, rationales?.join("\n") ?? verdictFeedback(verdict), verdict);
+  return answered(demand, score, rationales?.join("\n"), true);
 };

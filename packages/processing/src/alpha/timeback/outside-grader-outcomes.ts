@@ -16,11 +16,11 @@
  *   (`assessment-item.ts`'s `declaredDefault`: record fields kept only where written with a
  *   `field-identifier`, a number's text by `parseFloat`) and the core refuses.
  * - `outside-grader-null-score`: SCORE left NULL by the rules is set to 0, last, as the old service's
- *   summary read a NULL SCORE (`process.ts`'s `summarize`: `toNumberOrNull(SCORE) ?? 0`); where the
- *   grader gave a score, its verdict stands whatever SCORE is (`timeBackSummary`). TimeBack's AP
- *   essays set SCORE to the field `score` of the grader's record, which holds `SCORE`, `feedback`
- *   and `FEEDBACK`, so SCORE is NULL on every attempt; the core reads a NULL SCORE of an item with
- *   a maximum as a failure (score-bound).
+ *   summary read a NULL SCORE (`process.ts`'s `summarize`: `toNumberOrNull(SCORE) ?? 0`); the reply
+ *   is the item's SCORE out of its full marks (`timeBackSummary`). TimeBack's AP essays set SCORE
+ *   to the field `score` of the grader's record, which holds `SCORE`, `feedback` and `FEEDBACK`, so
+ *   SCORE is NULL on every attempt; the core reads a NULL SCORE of an item with a maximum as a
+ *   failure (score-bound).
  *
  * Each is a pure function of the tree and touches only items whose response processing holds an
  * ExternalApiScore operator.
@@ -400,13 +400,13 @@ const isFieldRead = (element: XmlElement, records: ReadonlySet<string>): boolean
  * expression a `qti-set-outcome-value` of an outcome that is no record sets, the old service stored
  * the record there unchecked (`response-rules.ts`'s `setOutcomeValue`), a value no QTI expression
  * can give, and read it as no number: its summary read such a SCORE as 0 (`toNumberOrNull`), and
- * where the grader gave a score its verdict stood whatever SCORE was (`scoredBy`), as
- * `timeBackSummary` lets it stand. There, where no rule reads the outcome (only the summary and
- * the reply's outcomes see it), it is NULL, which gives those replies on every grader score, 85 out
- * of 100 among them, where reading the field would set SCORE past its maximum; the reply's
+ * where the grader gave a score its verdict stood whatever SCORE was (`scoredBy`); TimeBack's reply
+ * is the item's SCORE (`timeBackSummary`), which STORE-DECLARE's content rule `grader-points` reads
+ * from the record's SCORE field. There, where no rule reads the outcome (only the summary and the
+ * reply's outcomes see it), it is NULL, so no grader score sets SCORE past its maximum; the reply's
  * `outcomes` show no value there, where the old service showed the record. Where a rule reads the
- * outcome, which a record answers otherwise than NULL (`qti-is-null`), the item stays refused, as
- * a field read in an operand stays (a record no operator takes).
+ * outcome, which a record answers otherwise than NULL (`qti-is-null`), the item stays refused, as a
+ * field read in an operand stays (a record no operator takes).
  *
  * @param root - The item.
  * @returns The item, each such variable read so.
