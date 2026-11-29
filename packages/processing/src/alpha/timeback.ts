@@ -21,13 +21,20 @@ import type { Checked, RefusalCode } from "#processing/operators/operator.ts";
 import type { CompiledItem } from "#processing/program.ts";
 import { qtiChildren, qtiNamespace } from "#processing/xml.ts";
 import type { XmlAttribute, XmlElement, XmlNode } from "#processing/xml.ts";
+import type { GraderReply } from "#processing/alpha/operators/grader-replies.ts";
+import type { Refused } from "#processing/grade.ts";
+import type { Failed, ItemResult } from "#processing/session.ts";
+import { candidateOutcomes, summaryOf } from "#processing/summary.ts";
+import type { Summary } from "#processing/summary.ts";
+import { single } from "#processing/value.ts";
+import type { Value } from "#processing/value.ts";
 
 export {
   algebraicallyEquivalent,
   algebraicEquivalenceClass,
 } from "#processing/alpha/operators/algebraic-equivalence.ts";
 
-export type { GraderReply } from "#processing/alpha/operators/grader-replies.ts";
+export type { GraderReply, GraderVerdict } from "#processing/alpha/operators/grader-replies.ts";
 
 export { externalApiReply, frqGraderReply } from "#processing/alpha/operators/grader-replies.ts";
 
@@ -167,6 +174,46 @@ const declaredNumber = (declaration: XmlElement): number | undefined => {
 };
 
 /**
+ * Fallback `outside-grader-scale`: an item an outside grader scores whose SCORE declares no
+ * `normal-maximum`, and whose MAXSCORE declares no default above 0, declares SCORE out of 100, the
+ * widest scale the old service read a grader's score on (a score in (1, 100] is out of 100, any
+ * other out of 1: `external-api-score.ts:188-205`), so no grader's score is past the item's maximum
+ * and the attempt is graded, never refused; {@link timeBackSummary} then gives the grader's own
+ * verdict on its own scale.
+ *
+ * @param root - The item.
+ * @returns The item, SCORE declared out of 100 where an outside grader scores it and it gives no
+ *   maximum.
+ */
+const outsideGraderScale = (root: XmlElement): XmlElement => {
+  const score = qtiChildren(root).find(
+    (child) =>
+      child.local === "qti-outcome-declaration" && attribute(child, "identifier") === "SCORE",
+  );
+  const maxscore = qtiChildren(root).find(
+    (child) =>
+      child.local === "qti-outcome-declaration" && attribute(child, "identifier") === "MAXSCORE",
+  );
+  const declared = maxscore === undefined ? undefined : declaredNumber(maxscore);
+  const scale =
+    score === undefined ||
+    attribute(score, "normal-maximum") !== undefined ||
+    (declared !== undefined && declared > 0) ||
+    !holds(root, (element) => isOperatorOf(element, outsideClasses))
+      ? undefined
+      : score;
+
+  return scale === undefined
+    ? root
+    : {
+        ...root,
+        children: root.children.map((child) =>
+          child === scale ? withAttribute(scale, "normal-maximum", "100") : child,
+        ),
+      };
+};
+
+/**
  * The full marks an item declares no `normal-maximum` for, as the old service read them where the
  * item gives them (process.ts:317-385, `summarize` and `fullMarks`): MAXSCORE's declared default,
  * where it is above 0; else 1, where an outside grader scores the item (the old service let the
@@ -222,6 +269,7 @@ const legacyMaximum = (root: XmlElement): XmlElement => {
  */
 const fallbacks: readonly ((root: XmlElement) => XmlElement)[] = [
   outsideGraderOperands,
+  outsideGraderScale,
   legacyMaximum,
 ];
 
@@ -263,3 +311,82 @@ export const refusalStatus = (code: RefusalCode): 422 | 501 =>
   code === "unknown-operator" || code === "unknown-template" || code === "template-location"
     ? 501
     : 422;
+
+/**
+ * The reply whose verdict stands: the last, by place, of the outside graders that gave a score.
+ *
+ * @param replies - Each outside grader's reply, by the place of the operator it answered.
+ * @returns The reply, where any grader gave a score.
+ */
+const deciding = (replies: ReadonlyMap<number, GraderReply>): GraderReply | undefined =>
+  [...replies]
+    .filter(([, reply]) => reply.verdict !== undefined)
+    .toSorted(([left], [right]) => left - right)
+    .at(-1)?.[1];
+
+/**
+ * The reply summary of an answer TimeBack's service grades: the core's `summaryOf`, but where an
+ * outside grader gave a score, the dated fallback `outside-grader-verdict`: its verdict stands, as
+ * the old service let it stand (`context.ts:136-153`, `scoredBy`; `external-api-score.ts:188-205`):
+ * the score as the grader sent it, out of its scale (100 for a score in (1, 100] and for the
+ * free-response grader, else 1), correct at 70 of 100 or 0.7 of 1, and the grader's feedback where
+ * FEEDBACK holds no text. The last grader by place that gave a score decides, as the last the old
+ * service's walk reached did. An item no grader scored is the core's summary.
+ *
+ * @param item - The item.
+ * @param result - Its result, or the failure grading it gave.
+ * @param replies - Each outside grader's reply, by the place of the operator it answered.
+ * @returns The summary.
+ */
+export const timeBackSummary = (
+  item: CompiledItem,
+  result: Failed | ItemResult | Refused,
+  replies: ReadonlyMap<number, GraderReply>,
+): Summary => {
+  const decided = deciding(replies);
+  const summary = summaryOf(item, result, decided?.feedback);
+  const verdict = decided?.verdict;
+  if (verdict === undefined || summary.kind !== "graded") {
+    return summary;
+  }
+
+  const feedback =
+    summary.feedback.identifier === "FEEDBACK"
+      ? summary.feedback
+      : {
+          identifier: verdict.correct ? "correct" : "incorrect",
+          value: decided?.feedback ?? (verdict.correct ? "Correct" : "Incorrect"),
+        };
+
+  return {
+    correct: verdict.correct,
+    feedback,
+    fullMarks: verdict.scale,
+    kind: "graded",
+    score: verdict.score,
+  };
+};
+
+/**
+ * The outcomes a done grade of an item TimeBack's service grades shows its candidate: the core's
+ * `candidateOutcomes`, MAXSCORE the outside grader's scale where one gave a score
+ * ({@link timeBackSummary}'s full marks).
+ *
+ * @param item - The item.
+ * @param result - The done result.
+ * @param replies - Each outside grader's reply, by the place of the operator it answered.
+ * @returns The outcomes, by identifier.
+ */
+export const timeBackOutcomes = (
+  item: CompiledItem,
+  result: Extract<ItemResult, { readonly kind: "done" }>,
+  replies: ReadonlyMap<number, GraderReply>,
+): ReadonlyMap<string, Value> => {
+  const shown = new Map(candidateOutcomes(item, result));
+  const verdict = deciding(replies)?.verdict;
+  if (verdict !== undefined) {
+    shown.set("MAXSCORE", single("float", verdict.scale));
+  }
+
+  return shown;
+};

@@ -592,6 +592,44 @@ const roles = {
 const isDeclaration = (local: string): local is keyof typeof roles => Object.hasOwn(roles, local);
 
 /**
+ * An outcome declaration's bounds and audience: its `normal-maximum`, `normal-minimum` and
+ * `mastery-value`, each an `xs:double` where written, and whether a candidate may see it.
+ *
+ * @param element - The declaration.
+ * @param place - Its place.
+ * @returns The four, or the first refusal.
+ */
+const outcomeAttributes = (
+  element: XmlElement,
+  place: number,
+): Checked<Pick<Declaration, "candidate" | "masteryValue" | "normalMaximum" | "normalMinimum">> => {
+  const normalMaximum = doubleAttribute(element, "normal-maximum", noBound, place);
+  const normalMinimum = doubleAttribute(element, "normal-minimum", noBound, place);
+  const masteryValue = doubleAttribute(element, "mastery-value", noBound, place);
+  const candidate = candidateView(element, place);
+  if (!normalMaximum.ok) {
+    return normalMaximum;
+  }
+
+  if (!normalMinimum.ok) {
+    return normalMinimum;
+  }
+
+  if (!masteryValue.ok) {
+    return masteryValue;
+  }
+
+  return candidate.ok
+    ? checked({
+        candidate: candidate.value,
+        masteryValue: masteryValue.value,
+        normalMaximum: normalMaximum.value,
+        normalMinimum: normalMinimum.value,
+      })
+    : candidate;
+};
+
+/**
  * One declaration.
  *
  * @param element - The declaration element.
@@ -633,42 +671,22 @@ const declarationOf = (
       : mappingOf(mappingElement, base, placeOf);
   const areaMapping = declaredAreaMapping(element, identifier, areas, placeOf);
   const lookup = role === "outcome" ? lookupOf(element, type.value, placeOf) : absent;
-  const normalMaximum = doubleAttribute(element, "normal-maximum", noBound, place);
-  const normalMinimum = doubleAttribute(element, "normal-minimum", noBound, place);
-  const candidate = candidateView(element, place);
-  for (const part of [
-    declared,
-    correct,
-    mapping,
-    areaMapping,
-    lookup,
-    normalMaximum,
-    normalMinimum,
-    candidate,
-  ]) {
+  const outcome = outcomeAttributes(element, place);
+  for (const part of [declared, correct, mapping, areaMapping, lookup, outcome]) {
     if (!part.ok) {
       return part;
     }
   }
 
-  return declared.ok &&
-    correct.ok &&
-    mapping.ok &&
-    areaMapping.ok &&
-    lookup.ok &&
-    normalMaximum.ok &&
-    normalMinimum.ok &&
-    candidate.ok
+  return declared.ok && correct.ok && mapping.ok && areaMapping.ok && lookup.ok && outcome.ok
     ? checked({
+        ...outcome.value,
         areaMapping: areaMapping.value,
-        candidate: candidate.value,
         correct: correct.value,
         default: declared.value,
         identifier,
         lookup: lookup.value,
         mapping: mapping.value,
-        normalMaximum: normalMaximum.value,
-        normalMinimum: normalMinimum.value,
         role,
         type: type.value,
       })
@@ -690,6 +708,7 @@ const builtIn = (identifier: string, type: ValueType): Declaration => ({
   identifier,
   lookup: undefined,
   mapping: undefined,
+  masteryValue: undefined,
   normalMaximum: undefined,
   normalMinimum: undefined,
   role: "built-in",

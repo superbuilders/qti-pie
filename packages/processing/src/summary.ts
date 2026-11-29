@@ -9,10 +9,12 @@
  *   where it is above 0, else the scoring law's maximum, an all-or-nothing item's one positive
  *   SCORE constant read from the document; none where the item gives none (TimeBack's entry point
  *   declares its legacy maximum where it wrote none).
- * - **Correct**: SCORE at or above full marks, as TimeBack's old service read it (main's ruling of
- *   2026-11-29, from REV-SWAP: full credit, never exact float equality, so 0.1 + 0.2 against 0.3 is
- *   correct); a SCORE above the item's maximum, which the core refuses as no grade (`score-bound`),
- *   is summarised as such, correct.
+ * - **Correct**: SCORE at or above SCORE's `mastery-value` where it declares one (QTI 3.0.1 §4.5.9,
+ *   the value "above which" the candidate has mastered it, read as at or above; main's approval of
+ *   2026-11-29); else SCORE at or above full marks, as TimeBack's old service read it (main's
+ *   ruling of 2026-11-29, from REV-SWAP: full credit, never exact float equality, so 0.1 + 0.2
+ *   against 0.3 is correct); a SCORE above the item's maximum, which the core refuses as no grade
+ *   (`score-bound`), is summarised as such, correct.
  * - **Feedback**: FEEDBACK's text where it holds one (a number or a boolean as ECMAScript's `String`
  *   writes it, 0 and false none), identified `FEEDBACK`; else the outside grader's feedback, where
  *   one gave a score (TimeBack's callers key on it); else Correct or Incorrect, identified
@@ -169,7 +171,8 @@ export const summaryOf = (
         return { failure, kind: "failed" };
       }
 
-      const correct = failure.score >= failure.maximum;
+      const mastery = item.declarations.get("SCORE")?.masteryValue;
+      const correct = failure.score >= (mastery ?? failure.maximum);
 
       return {
         correct,
@@ -193,7 +196,9 @@ export const summaryOf = (
     case "done": {
       const score = numberOf(result.outcomes.get("SCORE")) ?? 0;
       const fullMarks = fullMarksOf(item);
-      const correct = fullMarks !== undefined && score >= fullMarks;
+      const mastery = item.declarations.get("SCORE")?.masteryValue;
+      const correct =
+        mastery === undefined ? fullMarks !== undefined && score >= fullMarks : score >= mastery;
 
       return {
         correct,

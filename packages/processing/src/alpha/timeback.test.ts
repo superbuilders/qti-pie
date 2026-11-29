@@ -14,6 +14,8 @@ import {
   compileTimeBackItem,
   legacyFallbacksExpired,
   refusalStatus,
+  timeBackOutcomes,
+  timeBackSummary,
   timeBackTree,
 } from "#processing/alpha/timeback.ts";
 import { compileItemOver } from "#processing/compile/document.ts";
@@ -241,11 +243,11 @@ describe("the dated TimeBack fallbacks", () => {
     });
   });
 
-  it("drop an ExternalApiScore's operands and declare its item's SCORE out of 1", () => {
+  it("drop an ExternalApiScore's operands and declare its item's SCORE out of 100", () => {
     const tree = timeBackTree(rootOf(legacyItem));
     const text = JSON.stringify(tree);
     assert.notInclude(text, "a prompt the grader reads");
-    assert.include(text, '"local":"normal-maximum","namespace":"","value":"1"');
+    assert.include(text, '"local":"normal-maximum","namespace":"","value":"100"');
   });
 });
 
@@ -266,38 +268,54 @@ describe("com.alpha-1edtech.ExternalApiScore", () => {
     );
   });
 
-  it.effect("sets SCORE to its grader's score, correct where it equals full marks", (ctx) =>
-    everyMember(
-      ctx,
-      {
-        box: "scores at and around full marks, and no score at all",
-        members: [undefined, 0, 0.5, 0.99, 1],
-        oracle:
-          "main's score contract of 2026-11-29: score = SCORE, isCorrect = SCORE equals full marks",
-        suite: "processing/alpha/timeback-external-api",
-      },
-      (score) => {
-        const item = timeBack(legacyItem);
-        const demand = onlyDemand(item);
-        const reply = externalApiReply(
-          score === undefined ? undefined : { outcomes: { SCORE: score } },
-          demand,
-        );
-        const { summary } = summarised(
-          item,
-          new Map([[demand.place, reply.answer]]),
-          reply.feedback,
-        );
-        const got = score ?? 0;
-        assert.deepStrictEqual(summary, {
-          correct: got === 1,
-          feedback: { identifier: "FEEDBACK", value: got >= 1 ? "correct" : "incorrect" },
-          fullMarks: 1,
-          kind: "graded",
-          score: got,
-        });
-      },
-    ),
+  it.effect(
+    "lets its grader's verdict stand: its score on its own scale, correct at 70 of 100 or 0.7 of 1",
+    (ctx) =>
+      everyMember(
+        ctx,
+        {
+          box: "no score, both thresholds and their neighbours on both scales, the scales' ends, and past 100",
+          members: [undefined, 0, 0.69, 0.7, 0.85, 1, 1.5, 69, 69.99, 70, 85, 100, 100.5],
+          oracle:
+            "DR-F3 (RULINGS §13): the old service's external-api-score.ts:188-205 and context.ts:136-153",
+          suite: "processing/alpha/timeback-external-api",
+        },
+        (score) => {
+          const item = timeBack(legacyItem);
+          const demand = onlyDemand(item);
+          const reply = externalApiReply(
+            score === undefined ? undefined : { outcomes: { SCORE: score } },
+            demand,
+          );
+          const replies = new Map([[demand.place, reply]]);
+          const grade = gradedOnce(
+            item,
+            new Map([["RESPONSE", textValue("string", "an answer")]]),
+            new Map([[demand.place, reply.answer]]),
+          );
+          const result = "failure" in grade ? grade : grade.result;
+          const got = score ?? 0;
+          const scale = score !== undefined && score > 1 && score <= 100 ? 100 : 1;
+          const correct = score !== undefined && (scale === 100 ? score >= 70 : score >= 0.7);
+          assert.deepStrictEqual(timeBackSummary(item, result, replies), {
+            correct,
+            feedback:
+              result.kind === "failed"
+                ? { identifier: "correct", value: "Correct" }
+                : { identifier: "FEEDBACK", value: got >= 1 ? "correct" : "incorrect" },
+            fullMarks: score === undefined ? 100 : scale,
+            kind: "graded",
+            score: got,
+          });
+          if (result.kind === "done") {
+            assert.deepStrictEqual(timeBackOutcomes(item, result, replies).get("MAXSCORE"), {
+              base: "float",
+              kind: "single",
+              value: score === undefined ? 100 : scale,
+            });
+          }
+        },
+      ),
   );
 
   it("sets a record outcome to a record of its score and feedback, and 0 alone where it gave none", () => {
@@ -325,23 +343,32 @@ describe("com.alpha-1edtech.ExternalApiScore", () => {
     });
   });
 
-  it("is correct where its score passes full marks, as the old service read it", () => {
-    const item = timeBack(legacyItem);
+  it("grades a free-response grader's 75 correct, out of 100", () => {
+    const item = timeBack(
+      itemXml(
+        `<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>`,
+        `<qti-set-outcome-value identifier="SCORE"><qti-custom-operator class="com.alpha-1edtech.FRQGraderScore"/></qti-set-outcome-value>`,
+      ),
+    );
     const demand = onlyDemand(item);
-    const reply = externalApiReply({ outcomes: { SCORE: 85 } }, demand);
+    const reply = frqGraderReply({ score: 75 }, demand);
     const grade = gradedOnce(
       item,
-      new Map([["RESPONSE", textValue("string", "an answer")]]),
+      new Map([["RESPONSE", textValue("string", "an essay")]]),
       new Map([[demand.place, reply.answer]]),
     );
     assert.deepStrictEqual(
-      summaryOf(item, "failure" in grade ? grade : grade.result, reply.feedback),
+      timeBackSummary(
+        item,
+        "failure" in grade ? grade : grade.result,
+        new Map([[demand.place, reply]]),
+      ),
       {
         correct: true,
         feedback: { identifier: "correct", value: "Correct" },
-        fullMarks: 1,
+        fullMarks: 100,
         kind: "graded",
-        score: 85,
+        score: 75,
       },
     );
   });

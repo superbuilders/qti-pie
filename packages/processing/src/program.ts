@@ -72,6 +72,11 @@ export interface Declaration {
    */
   readonly mapping: Mapping | undefined;
   /**
+   * An outcome's `mastery-value`, the value at or above which its candidate has mastered what it
+   * measures (QTI 3.0.1 §4.5.9, reading `reply-summary`).
+   */
+  readonly masteryValue: number | undefined;
+  /**
    * An outcome's `normal-maximum`.
    */
   readonly normalMaximum: number | undefined;

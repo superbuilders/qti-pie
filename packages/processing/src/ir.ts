@@ -12,6 +12,7 @@
  *
  * @module
  */
+import type { Matcher } from "@bjornpagen/grizzle-text/regex/match";
 import type { BoundOperator, InlineEntry, RecordedEntry } from "#processing/operator.ts";
 import type { OperatorSite } from "#processing/run.ts";
 import type { BaseType, Null, Single, Value, ValueType } from "#processing/value.ts";
@@ -435,7 +436,13 @@ export interface AttributesOf {
     readonly outcome: string;
     readonly weight: string | undefined;
   };
-  readonly "pattern-match": { readonly pattern: LiteralOr<string> };
+  readonly "pattern-match": {
+    /**
+     * Its pattern: a literal's matcher, built once when the document is compiled, or the variable
+     * whose string is read and matched at run time.
+     */
+    readonly pattern: LiteralOr<Matcher>;
+  };
   readonly power: object;
   readonly product: object;
   readonly random: object;

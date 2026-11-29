@@ -5868,7 +5868,8 @@ C2: the oracle's own reader.)
 268. [`reply-summary`] **A grading service's reply reports SCORE, full marks from declarations, and full credit, and shows
      the candidate only the outcomes a candidate may see.** `summaryOf` (`src/summary.ts`): the score is SCORE in points (0
      where NULL); full marks are SCORE's `normal-maximum`, else MAXSCORE's declared default above 0, else the scoring
-     law's maximum, an all-or-nothing item's one positive SCORE constant read from the document (§5.108); the answer is correct where SCORE is at or above full marks, full credit as
+     law's maximum, an all-or-nothing item's one positive SCORE constant read from the document (§5.108); the answer is correct where SCORE is at or above SCORE's `mastery-value`, where it declares one (§4.5.9's
+     "above which" read as at or above; main's approval of 2026-11-29), else at or above full marks, full credit as
      TimeBack's old service read it (main's ruling of 2026-11-29: never exact float equality), a SCORE past the item's
      maximum, which the core refuses as no grade, summarised as correct. `candidateOutcomes` drops every outcome whose
      `view` (an `xs:list` of QTI's View vocabulary, each token refused where it names no view) does not list `candidate`, so `view="author"` and `view="author tutor"`
@@ -5885,6 +5886,12 @@ C2: the oracle's own reader.)
      core's `compileItem`, so no fallback reaches it. `removeLegacyMaximumBy` is the day they go: from it a test fails
      until every fallback is removed and the store's content fixed in its place (Bjorn, 2026-11-29: shim or content, at
      the lane's discretion, two weeks). The fallbacks:
+     - `outside-grader-scale` and `outside-grader-verdict` (DR-F3): an outside-graded item that declares no maximum is
+       declared out of 100, so no grader's score is past it, and `timeBackSummary` lets the grader's own verdict stand:
+       its score as sent, out of 100 for a score in (1, 100] or the free-response grader's, else out of 1, correct at
+       70 of 100 or 0.7 of 1 (`external-api-score.ts:188-205`, `context.ts:136-153`); `timeBackOutcomes` gives
+       MAXSCORE that scale. The permanent form is content (each such SCORE declaring its `mastery-value`) read by
+       reading `reply-summary`.
      - `outside-grader-operands`: an ExternalApiScore's operands are dropped; its items write the grader's prompt there
        for the grader to read in the item's XML, and the old service never evaluated them (`custom-operator.ts`,
        `graderOperands`).

@@ -56,6 +56,21 @@ const present = (value: unknown): unknown => (value === null ? undefined : value
 export interface GraderReply {
   readonly answer: Evaluation;
   readonly feedback: string | undefined;
+  /**
+   * The old service's verdict of the grader's score (`external-api-score.ts:188-205`,
+   * `frq-grader-score.ts`, `context.ts`'s `scoredBy`): the score as sent, the scale it is on, and
+   * whether it passes, at 70 of 100 or 0.7 of 1; none where the grader gave no score.
+   */
+  readonly verdict: GraderVerdict | undefined;
+}
+
+/**
+ * The old service's verdict of an outside grader's score.
+ */
+export interface GraderVerdict {
+  readonly correct: boolean;
+  readonly scale: number;
+  readonly score: number;
 }
 
 /**
@@ -64,20 +79,34 @@ export interface GraderReply {
 const noFeedback: string | undefined = undefined;
 
 /**
- * The feedback the service gives a score with none of its own: Correct at 70 of a score in
+ * The verdict of a grader that gave no score: none.
+ */
+const noVerdict: GraderVerdict | undefined = undefined;
+
+/**
+ * The verdict the service gives a score: correct at 70 of a score in
  * (1, 100], or at 0.7 of any other, else Incorrect (`external-api-score.ts`); the free-response
  * grader's at 70 (`frq-grader-score.ts`).
  *
  * @param score - The grader's score.
  * @param hundred - Whether the score is on a scale of 100 whatever its value (the free-response
  *   grader's).
+ * @returns The verdict.
+ */
+const verdictOf = (score: number, hundred: boolean): GraderVerdict => {
+  const scale = hundred || (score > 1 && score <= 100) ? 100 : 1;
+
+  return { correct: scale === 100 ? score >= 70 : score >= 0.7, scale, score };
+};
+
+/**
+ * The feedback a verdict carries where the grader gave none: Correct or Incorrect.
+ *
+ * @param verdict - The verdict.
  * @returns The feedback.
  */
-const defaultFeedback = (score: number, hundred: boolean): string => {
-  const correct = hundred || (score > 1 && score <= 100) ? score >= 70 : score >= 0.7;
-
-  return correct ? "Correct" : "Incorrect";
-};
+const verdictFeedback = (verdict: GraderVerdict): string =>
+  verdict.correct ? "Correct" : "Incorrect";
 
 /**
  * The answer an outside grader's operator takes: its score as its demanded type has it.
@@ -85,12 +114,18 @@ const defaultFeedback = (score: number, hundred: boolean): string => {
  * @param demand - The operator's demand.
  * @param score - The grader's score, 0 where it gave none.
  * @param feedback - Its feedback, none where it gave no score.
- * @returns The answer, and the feedback.
+ * @param verdict - The old service's verdict of its score, none where it gave none.
+ * @returns The answer, the feedback and the verdict.
  */
-const answered = (demand: Demand, score: number, feedback: string | undefined): GraderReply => {
+const answered = (
+  demand: Demand,
+  score: number,
+  feedback: string | undefined,
+  verdict: GraderVerdict | undefined,
+): GraderReply => {
   const scored = single("float", score);
   if (demand.result.cardinality !== "record") {
-    return { answer: { kind: "answered", value: scored }, feedback };
+    return { answer: { kind: "answered", value: scored }, feedback, verdict };
   }
 
   const text = feedback === undefined ? undefined : textValue("string", feedback);
@@ -101,7 +136,7 @@ const answered = (demand: Demand, score: number, feedback: string | undefined): 
 
   const value: Value = recordOf(fields);
 
-  return { answer: { kind: "answered", value }, feedback };
+  return { answer: { kind: "answered", value }, feedback, verdict };
 };
 
 /**
@@ -122,15 +157,18 @@ export const externalApiReply = (reply: unknown, demand: Demand): GraderReply =>
       present(member(outcomes, "score")))
     : undefined;
   if (typeof score !== "number" || !Number.isFinite(score) || !isObject(outcomes)) {
-    return answered(demand, 0, noFeedback);
+    return answered(demand, 0, noFeedback, noVerdict);
   }
 
   const feedback = present(member(outcomes, "FEEDBACK")) ?? present(member(outcomes, "feedback"));
 
+  const verdict = verdictOf(score, false);
+
   return answered(
     demand,
     score,
-    typeof feedback === "string" && feedback !== "" ? feedback : defaultFeedback(score, false),
+    typeof feedback === "string" && feedback !== "" ? feedback : verdictFeedback(verdict),
+    verdict,
   );
 };
 
@@ -172,7 +210,7 @@ const rationaleText = (rationale: unknown): string => {
 export const frqGraderReply = (reply: unknown, demand: Demand): GraderReply => {
   const score = isObject(reply) ? member(reply, "score") : undefined;
   if (typeof score !== "number" || !Number.isFinite(score) || !isObject(reply)) {
-    return answered(demand, 0, noFeedback);
+    return answered(demand, 0, noFeedback, noVerdict);
   }
 
   const outcomes = member(reply, "outcomes");
@@ -183,5 +221,7 @@ export const frqGraderReply = (reply: unknown, demand: Demand): GraderReply => {
         )
       : undefined;
 
-  return answered(demand, score, rationales?.join("\n") ?? defaultFeedback(score, true));
+  const verdict = verdictOf(score, true);
+
+  return answered(demand, score, rationales?.join("\n") ?? verdictFeedback(verdict), verdict);
 };
