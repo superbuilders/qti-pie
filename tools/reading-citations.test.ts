@@ -248,6 +248,15 @@ const slugsOf = (register: string): ReadonlySet<string> =>
   );
 
 /**
+ * Files vendored byte for byte and pinned by their SHA-256, which a test of their own holds: their
+ * text is their upstream's, changed only by a new build and a new pin, so they are no citations of
+ * this repository's register.
+ */
+const vendored: ReadonlySet<string> = new Set([
+  "packages/processing/src/alpha/timeback-codemod.js",
+]);
+
+/**
  * Every text file git tracks, by its path from the root, with its text: a file whose bytes hold a
  * NUL, or that is not UTF-8, is no text and cites nothing.
  *
@@ -259,6 +268,7 @@ const trackedTexts = (): readonly (readonly [string, string])[] =>
     .filter(
       (file) =>
         file !== "" &&
+        !vendored.has(file) &&
         statSync(path.join(root, file), { throwIfNoEntry: false })?.isFile() === true,
     )
     .flatMap((file): readonly (readonly [string, string])[] => {

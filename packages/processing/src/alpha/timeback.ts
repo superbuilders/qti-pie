@@ -124,16 +124,6 @@ const isOperatorOf = (element: XmlElement, classes: ReadonlySet<string>): boolea
   classes.has(attribute(element, "class") ?? "");
 
 /**
- * Whether a tree holds an element a test passes.
- *
- * @param element - The tree's root.
- * @param test - The test.
- * @returns Whether it does.
- */
-const holds = (element: XmlElement, test: (element: XmlElement) => boolean): boolean =>
-  test(element) || element.children.some((child) => child.kind === "element" && holds(child, test));
-
-/**
  * Fallback `outside-grader-operands`: an ExternalApiScore's operands are dropped. Its items write
  * the grader's prompt as an operand for the grader to read in the item's XML, which the host posts
  * it; the old service never evaluated them (custom-operator.ts:52-61, `graderOperands`, reads the
