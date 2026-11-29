@@ -39,6 +39,12 @@ export type { GraderReply, GraderVerdict } from "#processing/alpha/operators/gra
 export { externalApiReply, frqGraderReply } from "#processing/alpha/operators/grader-replies.ts";
 
 export {
+  textEntryNormal,
+  timeBackResponses,
+  typedNumber,
+} from "#processing/alpha/timeback-responses.ts";
+
+export {
   asyncScoreClass,
   frqGraderScoreClass,
 } from "#processing/alpha/operators/outside-graders.ts";

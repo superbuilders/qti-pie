@@ -5898,3 +5898,13 @@ C2: the oracle's own reader.)
      - `legacy-maximum`: where SCORE declares no `normal-maximum`, it is declared from MAXSCORE's declared default above
        0, else 1 where an outside grader scores the item, as the old service read full marks (`process.ts`, `summarize`
        and `fullMarks`), so the core's scoring law, which reads declarations alone, gives the credit the old service gave.
+     - `text-entry-normalise` (DR-F1, DEV-RULINGS §1): a string response bound to a text-entry or extended-text
+       interaction is bound after the old service's text normalisation (zero-width characters deleted, white-space
+       runs one space and trimmed, curly quotes straight, dashes as `-`) and, where the whole text is arithmetic-like,
+       its arithmetic spelling (spaces around brackets and signs deleted, whole thousands groups without commas, `×`
+       and `·` as `*`, `÷` as `/`) (`normalize-text.ts:18-40`, `:85-110`); the core's comparison stays exact
+       (`timeBackResponses`, `src/alpha/timeback-responses.ts`).
+     - `typed-number-reading` (DR-F2, DEV-RULINGS §2): an integer or float response's text is read as the old
+       service's `canonicalNumeric` (`values.ts:294-315`): a whole thousands grouping loses its commas, an integer with
+       an all-zero fraction is that integer; a text that is no such number refuses the answer (`typed-number`), never
+       binds NULL.
