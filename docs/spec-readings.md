@@ -5893,6 +5893,10 @@ C2: the oracle's own reader.)
        70 of 100 or 0.7 of 1 (`external-api-score.ts:188-205`, `context.ts:136-153`); `timeBackOutcomes` gives
        MAXSCORE that scale. The permanent form is content (each such SCORE declaring its `mastery-value`) read by
        reading `reply-summary`.
+     - `value-literal`: a `qti-value` written in response processing where an expression stands, with its `base-type`,
+       is read as the `qti-base-value` it spells (`src/alpha/value-literals.ts`); QTI 3.0.1's expression group has no
+       `qti-value`, and the old service bound both names to one `baseValue` (`expressions/built-in.ts:31-32`), which
+       refuses one without a `base-type`, as the core still does.
      - `outside-grader-operands`: an ExternalApiScore's operands are dropped; its items write the grader's prompt there
        for the grader to read in the item's XML, and the old service never evaluated them (`custom-operator.ts`,
        `graderOperands`).
@@ -5926,6 +5930,7 @@ C2: the oracle's own reader.)
        compile's argument (`ChoiceScope`), the document's on every core compile; TimeBack's entry alone passes
        `timeBackChoiceScope` (`src/alpha/timeback/choice-scope.ts`).
      - At the text, before the item is parsed, `timeBackXml` (`@qti-pie/processing/alpha/timeback-xml.ts`) applies
++++++++ qtqxvuvt beb489af "fix(processing): the core's full marks read SCORE's normal-maximum and the scoring law alone; MAXSCORE stays TimeBack's dated reading" (rebase destination)
        STORE-DECLARE's composed codemod, vendored byte for byte as its build emits it (`alpha/timeback-codemod.js`, one
        dependency-free module, its SHA-256 pinned as `codemodSha256`): every STORE-DECLARE rule in the order its
        `compose.ts` composes them (`entities`, `identifiers`, `template-url`, `math-equal`, `rp-declare`,
@@ -5938,3 +5943,22 @@ C2: the oracle's own reader.)
        rules are the very function TimeBack's store writes carry and are idempotent as a whole, so an item as written
        and the item as authored read alike, by construction, not by a port kept equal by a test. A new rule reaches
        TimeBack only as a new build and a new pin.
+
+## The scoring law's reach
+
+270. [`score-read-mappings`] **The scoring law bounds a mapping SCORE reads; a mapping SCORE reads by no path keeps its own
+     bounds.** The information model gives a mapping's bounds to the value it maps a response to: "The lower bound for
+     the result of mapping a container" and "The upper bound for the result of mapping a container" (sections 5.88.1
+     and 5.88.2, Mapping), and SCORE's `normal-maximum` to the outcome (section 5.108); it relates the two nowhere. The
+     scoring law (the ruling of 2026-11-28) relates them so that an item's credit cannot leave [0, `normal-maximum`]
+     through a mapping (reading `mapping-bounds`). A mapping whose value reaches SCORE by no path cannot move credit, so
+     the law has nothing to bound in it: a feedback bitmask (a container mapped to powers of two, compared in conditions
+     that choose a feedback outcome) keeps an `upper-bound` above the maximum. A mapping counts as read by SCORE where a
+     `qti-map-response` or `qti-map-response-point` of its response stands in what an assignment of SCORE evaluates, or
+     of an outcome such an assignment reads (closed over every outcome read), or in a condition guarding one (a branch's
+     own condition and every earlier branch's of its condition), or guarding a `qti-exit-response` (which can skip a
+     later assignment), or in any element standing where a rule stands that is none the reading knows
+     (`src/compile/score-reads.ts`). The rest of the law is unchanged: an item that maps a response is partial-capable
+     and declares its `normal-maximum`. This binds the processing package's compiler; plate and pantry score nothing by
+     it. This is not a case of documents in conflict. (Lane QPW-10, 2026-11-29, main's ruling on STORE-DECLARE's
+     question 1: 1,292 of TimeBack's graded items map a feedback bitmask.)

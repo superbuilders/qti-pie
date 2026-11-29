@@ -17,6 +17,7 @@
  */
 import { inferredMaximum } from "#processing/alpha/legacy-maximum.ts";
 import { timeBackChoiceScope } from "#processing/alpha/timeback/choice-scope.ts";
+import { valueLiterals } from "#processing/alpha/value-literals.ts";
 import { compileItemOver } from "#processing/compile/document.ts";
 import { operatorTable } from "#processing/operators/table.ts";
 import { customOperatorOf } from "#processing/registry.ts";
@@ -297,6 +298,7 @@ const legacyMaximum = (root: XmlElement): XmlElement => {
  * Every dated TimeBack fallback, in the order applied.
  */
 const fallbacks: readonly ((root: XmlElement) => XmlElement)[] = [
+  valueLiterals,
   outsideGraderOperands,
   outsideGraderScale,
   legacyMaximum,

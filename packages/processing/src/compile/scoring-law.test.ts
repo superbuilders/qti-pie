@@ -99,6 +99,18 @@ const itemOf = (children: readonly XmlElement[], body: readonly XmlElement[]) =>
 const codeOf = (compiled: ReturnType<typeof itemOf>): string =>
   compiled.ok ? "ok" : compiled.refusal.code;
 
+/**
+ * An outcome set to a value.
+ */
+const set = (identifier: string, value: XmlElement): XmlElement =>
+  element("qti-set-outcome-value", { identifier }, [value]);
+
+/**
+ * Rules run where a condition holds.
+ */
+const when = (condition: XmlElement, rules: readonly XmlElement[]): XmlElement =>
+  element("qti-response-condition", {}, [element("qti-response-if", {}, [condition, ...rules])]);
+
 describe("the scoring law", () => {
   it("does not judge a writing item, whose verdict is an input (D8)", () => {
     const essay = element(
@@ -181,6 +193,85 @@ describe("the scoring law", () => {
     assert.strictEqual(mapped("-1", "1"), "undeclared-scoring");
     assert.strictEqual(mapped("0", "2"), "undeclared-scoring");
     assert.strictEqual(mapped("0", "1"), "ok");
+  });
+
+  it("bounds only a mapping SCORE reads: a feedback bitmask keeps its own bounds, a mapping that reaches SCORE through a value, an outcome, a guard or an exit is bounded (reading `score-read-mappings`)", () => {
+    const bitmask = element("qti-mapping", { "default-value": "0", "upper-bound": "31" }, [
+      element("qti-map-entry", { "map-key": "a", "mapped-value": "16" }, []),
+    ]);
+    const mapped = element("qti-map-response", { identifier: "RESPONSE" }, []);
+    const isSixteen = element("qti-equal", {}, [
+      mapped,
+      element("qti-base-value", { "base-type": "float" }, [text("16")]),
+    ]);
+    const feedback = set(
+      "FEEDBACK",
+      element("qti-base-value", { "base-type": "identifier" }, [text("SIXTEEN")]),
+    );
+    const one = element("qti-base-value", { "base-type": "float" }, [text("1")]);
+    const matched = when(
+      element("qti-match", {}, [
+        element("qti-variable", { identifier: "RESPONSE" }, []),
+        element("qti-correct", { identifier: "RESPONSE" }, []),
+      ]),
+      [set("SCORE", one)],
+    );
+    const lawOf = (rules: readonly XmlElement[], declared: readonly XmlElement[] = []) =>
+      codeOf(
+        itemOf(
+          [
+            response("RESPONSE", "a", [bitmask]),
+            score("1"),
+            element(
+              "qti-outcome-declaration",
+              { "base-type": "identifier", cardinality: "single", identifier: "FEEDBACK" },
+              [],
+            ),
+            ...declared,
+            element("qti-response-processing", {}, rules),
+          ],
+          [entry("RESPONSE")],
+        ),
+      );
+    const part = element(
+      "qti-outcome-declaration",
+      { "base-type": "float", cardinality: "single", identifier: "PART" },
+      [],
+    );
+
+    assert.strictEqual(lawOf([when(isSixteen, [feedback]), matched]), "ok");
+    assert.strictEqual(
+      lawOf([
+        element("qti-response-processing-fragment", {}, [when(isSixteen, [feedback])]),
+        matched,
+      ]),
+      "ok",
+    );
+    assert.strictEqual(lawOf([when(isSixteen, [set("SCORE", one)])]), "undeclared-scoring");
+    assert.strictEqual(
+      lawOf([when(isSixteen, [feedback]), set("SCORE", mapped)]),
+      "undeclared-scoring",
+    );
+    assert.strictEqual(
+      lawOf(
+        [set("PART", mapped), set("SCORE", element("qti-variable", { identifier: "PART" }, []))],
+        [part],
+      ),
+      "undeclared-scoring",
+    );
+    assert.strictEqual(
+      lawOf([when(isSixteen, [feedback, element("qti-exit-response", {}, [])]), matched]),
+      "undeclared-scoring",
+    );
+    assert.strictEqual(
+      lawOf([
+        element("qti-response-condition", {}, [
+          element("qti-response-if", {}, [isSixteen, feedback]),
+          element("qti-response-else", {}, [set("SCORE", one)]),
+        ]),
+      ]),
+      "undeclared-scoring",
+    );
   });
 
   it("refuses a multi-part item scored by a template or by rules that leave a part unread, and admits one that reads every part", () => {
