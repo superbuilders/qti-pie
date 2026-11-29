@@ -105,36 +105,38 @@
  * resolution, the `module` attribute and the `qti-interaction-module`'s path, and the type
  * identifier only names the factory among those the loaded modules register.
  *
- * Its kills, each a slip planted in the module's file as a page loads it, which the rules catch:
- * the count read from the tray, a running count drawn on the board, the mat drawn differently once
- * it holds some counters, one tap moving a counter, a drag let go anywhere moving it, the ten frame
- * filled from its last cell, a drop read from the release point's height alone, a press that is a
- * drag as soon as it moves, a background's tap that tolerates less drift than a counter's (the
+ * Its kills, each a slip planted in the module's file as a page loads it, each caught by the
+ * assertion of the one check it names among the rules' checks a kill is held to; the rule runs each
+ * check its kills name once on the module's own file, which it passes, and each kill's own check
+ * once on its planted file, so its work is the checks named and the kills, never every check per
+ * kill: the count read from the tray, a running count drawn on the board, the mat drawn differently
+ * once it holds some counters, one tap moving a counter, a drag let go anywhere moving it, the ten
+ * frame filled from its last cell, a drop read from the release point's height alone, a press that
+ * is a drag as soon as it moves, a background's tap that tolerates less drift than a counter's (the
  * browser's own click, about 15 px on touch), a tap's drift measured on the board so it shrinks
  * with the board's scale, a release far from its press with no move between read as a tap, a press
  * ignored while another finger rests on the screen, a second finger's tap on a counter dropped, a
- * press left standing when its release is lost before it moves, a press left standing when its
- * pointer loses the board's capture, the chosen ring left behind when its counter is dragged, a
- * completion that leaves the tray listening, one that leaves the drag under way, the tray laid
- * in one group three and four rows high past ten, a second group drawn with no ten frame's gap
- * from the first, a board past ten drawn smaller so as to be no wider than ten's, a board that
- * keeps its greatest width in a column narrower, a counter's picture of 32 pixels taken, a
- * zone's rows centred as if a group were three and four rows high, the open mat's counters laid in
- * one group's width, a tap's travel a whole picture's side, and a tray
- * not interacting that takes input, takes it
- * in any status but review, does not say it is disabled, keeps its tab stops, offers a hand, or
- * fires a change for a stored answer it cannot read, and a tray interacting whose counters are no
- * tab stops.
+ * press left standing when its release is lost before it moves, a lost release heard only on the
+ * board, not where the pointer first moves, a press left standing when its pointer loses the
+ * board's capture, the chosen ring left behind when its counter is dragged, a completion that
+ * leaves the tray listening, one that leaves the drag under way, the tray laid in one group three
+ * and four rows high past ten, a second group drawn with no ten frame's gap from the first, a board
+ * past ten drawn smaller so as to be no wider than ten's, a board that keeps its greatest width in
+ * a column narrower, a counter's picture of 32 pixels taken, a zone's rows centred as if a group
+ * were three and four rows high, the open mat's counters laid in one group's width, a tap's travel
+ * a whole picture's side, and a tray not interacting that takes input, takes it in any status but
+ * review, does not say it is disabled, keeps its tab stops, offers a hand, or fires a change for a
+ * stored answer it cannot read, and a tray interacting whose counters are no tab stops.
  *
  * @module
  */
 import { availableParallelism } from "node:os";
-import { assert, layer } from "@effect/vitest";
+import { assert, chai, layer, test } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { noCoverage, requiredInSpace } from "@bjornpagen/testing/features";
 import { element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Context, Duration, Effect, Exit, Layer, Option } from "effect";
+import { Cause, Context, Duration, Effect, Exit, Layer, Option, Record as Rec, Ref } from "effect";
 import { countPlacements } from "@qti-pie/plate/alpha/pci-modules";
 import { counterTrays, numberWords } from "#specimen/alpha/counter-tray.ts";
 import { caseName, contractOf, judge } from "#specimen/alpha/pci-contract.ts";
@@ -243,216 +245,6 @@ const responseOf = (count: number): Bound => (count === 0 ? empty : integer(coun
  * The text a numeral or a number word stands in, any of them.
  */
 const countWords = new RegExp(`[0-9]|\\b(?:${numberWords.join("|")})\\b`, "iu");
-
-/**
- * A slip planted in the module's file: the text it changes, as a pattern matching exactly once,
- * and what it writes there. The file is Node's type stripping of the module, which blanks each
- * type annotation where it stood, so a pattern spans those blanks with `\s*`.
- */
-interface Kill {
-  readonly at: RegExp | string;
-  readonly why: string;
-  readonly write: string;
-}
-
-/**
- * The kills: each a slip a change to the module could make, written into its file's text.
- */
-const kills: readonly Kill[] = [
-  {
-    at: /\{ base: \{ integer: placed \} \}/gu,
-    why: "the count read from the tray",
-    write: "{ base: { integer: supply - placed } }",
-  },
-  {
-    at: /const draw = \(\)\s*=> \{/gu,
-    why: "a running count drawn on the board",
-    write:
-      'const draw = () => { board.querySelector("text")?.remove(); const shown = svg("text", { x: 8, y: 24 }); shown.textContent = String(placed); board.append(shown);',
-  },
-  {
-    at: /const draw = \(\)\s*=> \{/gu,
-    why: "the mat drawn differently once it holds three counters",
-    write: 'const draw = () => { matZone.setAttribute("stroke", placed >= 3 ? "#16a34a" : "#333");',
-  },
-  {
-    at: /const tapCounter = \(tapped\s*\)\s*=> \{/gu,
-    why: "one tap moving a counter",
-    write: "const tapCounter = (tapped) => { move(tapped.zone); return;",
-  },
-  {
-    at: /const over = zoneUnder\(event\);/gu,
-    why: "a drag let go anywhere moving its counter",
-    write:
-      'const over = pressed.kind === "counter" && pressed.place.zone === "mat" ? "tray" : "mat";',
-  },
-  {
-    at: /cells\.slice\(0, count\)/gu,
-    why: "the ten frame filled from its last cell",
-    write: "cells.slice(tenFrameCells - count)",
-  },
-  {
-    at: /document\.elementFromPoint\(event\.clientX, event\.clientY\)/gu,
-    why: "a drop read from the release point's height alone",
-    write: "document.elementFromPoint(board.getBoundingClientRect().left + 30, event.clientY)",
-  },
-  {
-    at: "const tapTravel = face.side / 2;",
-    why: "a press that is a drag as soon as it moves",
-    write: "const tapTravel = 0;",
-  },
-  {
-    at: /Math\.hypot\(event\.clientX - press\.start\.x, event\.clientY - press\.start\.y\) > tapTravel/gu,
-    why: "a background's tap that tolerates less drift than a counter's",
-    write:
-      'Math.hypot(event.clientX - press.start.x, event.clientY - press.start.y) > (press.pressed.kind === "zone" ? 15 : tapTravel)',
-  },
-  {
-    at: /Math\.hypot\(event\.clientX - press\.start\.x, event\.clientY - press\.start\.y\) > tapTravel/gu,
-    why: "a tap's drift measured on the board, shrinking with its scale",
-    write:
-      "Math.hypot(event.clientX - press.start.x, event.clientY - press.start.y) > tapTravel * (board.getBoundingClientRect().width / board.viewBox.baseVal.width)",
-  },
-  {
-    at: /const travelled = press\.travelled \|\| pastTap\(event\);/gu,
-    why: "a release far from its press with no move between read as a tap",
-    write: "const travelled = press.travelled;",
-  },
-  {
-    at: /pressed === undefined \|\|\s*event\.button !== 0 \|\|/gu,
-    why: "a press ignored while another finger rests on the screen",
-    write: "pressed === undefined || !event.isPrimary || event.button !== 0 ||",
-  },
-  {
-    at: /event\.buttons !== 0\) \{\s*return false;\s*\}\s*endPress\(\);/gu,
-    why: "a press left standing when its release is lost before it moves",
-    write: "event.buttons !== 0) { return false; } return false;",
-  },
-  {
-    at: /board\.ownerDocument\.addEventListener\(\s*"pointermove",[\s\S]*?\{ signal \},\s*\);/gu,
-    why: "a lost release heard only on the board, not where the pointer first moves",
-    write: "",
-  },
-  {
-    at: /board\.addEventListener\("lostpointercapture", endUnseen, \{ signal \}\);[\s\S]*?"contextmenu",[\s\S]*?\{ signal \},\s*\);/gu,
-    why: "a press left standing when its pointer loses the board's capture",
-    write: "",
-  },
-  {
-    at: /\} else if \(!travelled\) \{\n {10}tapCounter\(pressed\.place\);/gu,
-    why: "a second finger's tap on a counter dropped",
-    write: "} else if (!travelled) {\n          if (event.isPrimary) tapCounter(pressed.place);",
-  },
-  {
-    at: /isChosen \? "inherit" : "hidden"/gu,
-    why: "the chosen ring left behind when its counter is dragged",
-    write: 'isChosen ? "visible" : "hidden"',
-  },
-  {
-    at: "if (!interacting) {",
-    why: "a tray that takes input in review",
-    write: "if (false) {",
-  },
-  {
-    at: 'const interacting = configuration.status === "interacting";',
-    why: "a tray that takes input in any status but review",
-    write: 'const interacting = configuration.status !== "review";',
-  },
-  {
-    at: 'board.setAttribute("aria-disabled", "true");',
-    why: "a tray not interacting that does not say it is disabled",
-    write: "",
-  },
-  {
-    at: 'role: "button",\n        tabindex: interacting ? 0 : -1,',
-    why: "a tray not interacting whose counters keep their tab stops",
-    write: 'role: "button", tabindex: 0,',
-  },
-  {
-    at: 'role: "button",\n        tabindex: interacting ? 0 : -1,',
-    why: "a tray interacting whose counters are no tab stops",
-    write: 'role: "button", tabindex: -1,',
-  },
-  {
-    at: '[data-board][aria-disabled="true"], [data-board][aria-disabled="true"] * { cursor: default; }',
-    why: "a tray not interacting whose parts offer a hand",
-    write: "",
-  },
-  {
-    at: "if (interacting && bound.unreadable) {",
-    why: "a tray not interacting that fires a change for a stored answer it cannot read",
-    write: "if (bound.unreadable) {",
-  },
-  {
-    at: /oncompleted: \(\) => \{\s*listening\.abort\(\);/gu,
-    why: "a completion that leaves the tray listening",
-    write: "oncompleted: () => {",
-  },
-  {
-    at: /endPress\(\);\s*choice = undefined;\s*draw\(\);\s*\},/gu,
-    why: "a completion that leaves the drag under way",
-    write: "choice = undefined; draw(); },",
-  },
-  {
-    at: "const groupsOf = (count        , inside        )                   => {",
-    why: "the tray laid in one group three and four rows high past ten",
-    write: "const groupsOf = (count, inside, perGroup = count, groupRows = count) => {",
-  },
-  {
-    at: "group * (groupWidth + frameGap)",
-    why: "a second group drawn with no ten frame's gap from the first",
-    write: "group * (groupWidth + gap)",
-  },
-  {
-    at: "String((width * face.side) / counterSide)",
-    why: "a board past ten drawn smaller, so as to be no wider than ten's",
-    write: "String((width * face.side * Math.min(1, 744 / width)) / counterSide)",
-  },
-  {
-    at: "width: 100%; max-width: ",
-    why: "a board that keeps its greatest width in a column narrower",
-    write: "width: ",
-  },
-  {
-    at: "{ greatest: 64, least: 44 }",
-    why: "a counter's picture of 32 pixels taken, under a finger's touch target",
-    write: "{ greatest: 64, least: 32 }",
-  },
-  {
-    at: "const rowsHigh = Math.min(groupRows, Math.ceil(count / perRow));",
-    why: "a zone's rows centred as if a group were three and four rows high, out of the zone",
-    write: "const rowsHigh = Math.ceil(count / perRow);",
-  },
-  {
-    at: "top: matTop + inset,\n      width: groupZoneWidth - 2 * inset,",
-    why: "the open mat's counters laid in one group's width, off the board past ten",
-    write: "top: matTop + inset,\n      width: groupWidth,",
-  },
-  {
-    at: "const tapTravel = face.side / 2;",
-    why: "a tap's travel a whole picture's side, so a drag of most of a counter taps",
-    write: "const tapTravel = face.side;",
-  },
-];
-
-/**
- * Plant a kill's slip in the module's file, failing the rule when its pattern does not match
- * exactly once, so no kill is vacuous.
- *
- * @param module The module's file.
- * @param kill The kill.
- * @returns The file's text with the slip.
- */
-const planted = (module: string, kill: Kill): string => {
-  const matches =
-    kill.at instanceof RegExp
-      ? [...module.matchAll(kill.at)].length
-      : module.split(kill.at).length - 1;
-
-  assert.strictEqual(matches, 1, `${kill.why}: its pattern matches the module's file once`);
-
-  return module.replace(kill.at, kill.write);
-};
 
 /**
  * The trays the rules drive, Chrome, the page server and the opened items held for the whole
@@ -1146,141 +938,156 @@ const ringGoes = (trays: Trays, played: Played) =>
   );
 
 /**
- * The rules' checks a kill is held to, on one module file: CT1 and CT2 on `open-mat` by mouse taps
- * to three counters and back to two; CT1 and CT3 on the double ten frame (`ten-frame`) to three and
- * a counter taken back from the middle, each tray's supply in groups of ten, and the double ten
- * frame's tray of more than ten in groups of ten inside its zone, and the open mat full of 13 so,
- * drawn no taller than for ten, at its picture's
- * side and, at 64 px in the narrowest column, within it at least a touch target (CT16), and a 43 px
- * picture refused (CT11), and a finger drifting 30 px on a 48 px counter a drag (CT9);
- * CT4's drag let go over its own zone and choice let go, CT8's drop beside the mat, CT9's drifting
- * taps on a counter and on the mat's background, and CT10's completion mid-drag, by mouse, on
- * `open-mat`; and CT12 to CT14 on `open-mat`.
+ * One check a kill is held to: a scenario of the rules on one module file, which plays the items it
+ * needs with that file and dies at its first failing assertion.
+ */
+type Check = (trays: Trays, module: string) => Effect.Effect<void>;
+
+/**
+ * A child's mouse taps.
+ */
+const mouseTaps: Way = { by: "mouse", kind: "taps" };
+
+/**
+ * A child's mouse drag.
+ */
+const mouseDrag: Way = { by: "mouse", kind: "drag" };
+
+/**
+ * A check on `open-mat`, the item played with the check's module file.
+ *
+ * @param hold What it holds of the item as played.
+ * @returns The check.
+ */
+const onOpenMat =
+  (hold: (trays: Trays, openMat: Played) => Effect.Effect<void>): Check =>
+  (trays, module) =>
+    Effect.andThen(playing(trays, "open-mat", module), (openMat) => hold(trays, openMat));
+
+/**
+ * CT1 and CT2 on an item by mouse taps to three counters and a counter taken back from the middle
+ * to two, its tray's supply as it starts in groups of ten inside its zone (CT16), and on the double
+ * ten frame CT3 after every move.
+ *
+ * @param id The item's id.
+ * @returns The check.
+ */
+const countedOn =
+  (id: string): Check =>
+  (trays, module) =>
+    Effect.scoped(
+      Effect.gen(function* counted() {
+        const played = yield* playing(trays, id, module);
+        const tray = yield* running(trays, played, empty);
+        const firstLook = yield* Effect.orDie(tray.look);
+
+        heldIn(
+          firstLook.trayCentres,
+          firstLook.zones.tray,
+          `${played.item.id}'s tray at the start`,
+        );
+
+        for (const placed of [1, 2, 3]) {
+          yield* movedTo(tray, played, mouseTaps, "tray", placed, firstLook);
+        }
+
+        yield* Effect.orDie(
+          tray.tap(
+            played.tenFrame ? { at: 1, kind: "cell" } : { at: 1, kind: "counter", zone: "mat" },
+            "mouse",
+          ),
+        );
+        yield* Effect.orDie(tray.tap({ kind: "zone", zone: "tray" }, "mouse"));
+
+        const look = yield* Effect.orDie(tray.look);
+
+        assert.strictEqual(look.mat, 2, `${played.item.id}: one taken back from the middle`);
+
+        if (played.tenFrame) {
+          firstCells(look, `${played.item.id}, one taken back from the middle`);
+        }
+      }),
+    );
+
+/**
+ * Look at a tray as it starts, as CT16 draws it, its page closed once looked at.
  *
  * @param trays The trays.
- * @param module The module file's text.
- * @returns The checks, dying at the first that fails.
+ * @param sized The item as drawn.
+ * @returns The look.
  */
-const battery = (trays: Trays, module: string) =>
-  Effect.gen(function* checks() {
-    const taps: Way = { by: "mouse", kind: "taps" };
-    const drag: Way = { by: "mouse", kind: "drag" };
-    const openMat = yield* playing(trays, "open-mat", module);
-    const tenFrame = yield* playing(trays, "ten-frame", module);
+const startLook = (trays: Trays, sized: Sized) =>
+  Effect.scoped(
+    Effect.gen(function* started() {
+      return yield* Effect.orDie(lookIn(yield* running(trays, sized.played, empty), sized));
+    }),
+  );
 
-    for (const played of [openMat, tenFrame]) {
-      yield* Effect.scoped(
-        Effect.gen(function* counted() {
-          const tray = yield* running(trays, played, empty);
-          const firstLook = yield* Effect.orDie(tray.look);
+/**
+ * CT16 on the double ten frame at one size: its counters drawn at that size, its tray of more than
+ * ten as it starts in groups of ten inside its zone, and the board no taller than a tray of ten's.
+ *
+ * @param sizeOf The size, of the item as played.
+ * @returns The check.
+ */
+const sizedLook =
+  (sizeOf: (tenFrame: Played) => Sized): Check =>
+  (trays, module) =>
+    Effect.gen(function* sized() {
+      const tenFrame = yield* playing(trays, "ten-frame", module);
+      const drawn = sizeOf(tenFrame);
+      const where = `${tenFrame.item.id} at ${String(drawn.side)} px${drawn.narrow ? " in the narrowest column" : ""}`;
+      const look = yield* startLook(trays, drawn);
+      const ofTen = yield* startLook(trays, { ...drawn, played: withSupply(drawn.played, 10) });
 
-          heldIn(
-            firstLook.trayCentres,
-            firstLook.zones.tray,
-            `${played.item.id}'s tray at the start`,
-          );
-
-          for (const placed of [1, 2, 3]) {
-            yield* movedTo(tray, played, taps, "tray", placed, firstLook);
-          }
-
-          yield* Effect.orDie(
-            tray.tap(
-              played.tenFrame ? { at: 1, kind: "cell" } : { at: 1, kind: "counter", zone: "mat" },
-              "mouse",
-            ),
-          );
-          yield* Effect.orDie(tray.tap({ kind: "zone", zone: "tray" }, "mouse"));
-
-          const look = yield* Effect.orDie(tray.look);
-
-          assert.strictEqual(look.mat, 2, `${played.item.id}: one taken back from the middle`);
-
-          if (played.tenFrame) {
-            firstCells(look, `${played.item.id}, one taken back from the middle`);
-          }
-        }),
-      );
-    }
-
-    const startLook = (sized: Sized) =>
-      Effect.scoped(
-        Effect.gen(function* started() {
-          return yield* Effect.orDie(lookIn(yield* running(trays, sized.played, empty), sized));
-        }),
-      );
-
-    for (const sized of [
-      { narrow: false, played: tenFrame, side: sideOf(tenFrame) },
-      { narrow: true, played: pictured(tenFrame, 64), side: 64 },
-    ]) {
-      const where = `${tenFrame.item.id} at ${String(sized.side)} px${sized.narrow ? " in the narrowest column" : ""}`;
-      const look = yield* startLook(sized);
-      const ofTen = yield* startLook({ ...sized, played: withSupply(sized.played, 10) });
-
-      drawnAt(look, sized, where);
+      drawnAt(look, drawn, where);
       heldIn(look.trayCentres, look.zones.tray, `${where}, the tray`);
       assert.isAtMost(
         look.boardHeight,
         ofTen.boardHeight + 0.5,
         `${where}: CT16, a tray of ${String(tenFrame.supply)} drawn no taller than one of ten`,
       );
-    }
+    });
 
-    yield* Effect.scoped(
-      Effect.gen(function* fullMat() {
-        const look = yield* Effect.orDie(
-          (yield* running(trays, withSupply(openMat, 13), integer(13))).look,
-        );
+/**
+ * CT4 on `open-mat` bound to two counters: a gesture from the tray that moves nothing leaves the
+ * tray as it was bound and fires no change.
+ *
+ * @param gesture The gesture.
+ * @param way How the child makes it.
+ * @returns The check.
+ */
+const stillAfter = (gesture: Gesture, way: Way): Check =>
+  onOpenMat((trays, openMat) =>
+    Effect.scoped(
+      Effect.gen(function* still() {
+        const tray = yield* running(trays, openMat, integer(2));
 
-        heldIn(look.matCentres, look.zones.mat, `${openMat.item.id}'s mat of 13, full`);
+        yield* Effect.orDie(tray.act(gesture, "tray", way));
+        yield* stillAt(tray, 2, gesture);
       }),
-    );
-    yield* Effect.scoped(
-      Effect.gen(function* farDrift() {
-        const tray = yield* running(trays, openMat, empty);
-        const drift = sideOf(openMat) * 0.625;
+    ),
+  );
 
-        yield* Effect.orDie(
-          tray.drift({ at: 0, kind: "counter", zone: "tray" }, 0, drift, "touch"),
-        );
-        yield* Effect.orDie(tray.tap({ kind: "zone", zone: "mat" }, "touch"));
-        assert.strictEqual(
-          (yield* Effect.orDie(tray.look)).mat,
-          0,
-          `${openMat.item.id}: CT9, a finger drifting ${String(drift)} px, past half the picture's side, drags`,
-        );
-      }),
-    );
-    yield* Effect.scoped(
-      Effect.gen(function* underTarget() {
-        const started = yield* Effect.orDie(
-          trays.start(pictured(openMat, touchTarget - 1).hosted, empty),
-        );
-
-        assert.strictEqual(
-          started.kind,
-          "failed",
-          `${openMat.item.id}: CT11, a picture under a touch target is refused`,
-        );
-      }),
-    );
-
-    for (const [gesture, way] of [
-      ["back", drag],
-      ["release", taps],
-    ] as const) {
-      yield* Effect.scoped(
-        Effect.gen(function* still() {
-          const tray = yield* running(trays, openMat, integer(2));
-
-          yield* Effect.orDie(tray.act(gesture, "tray", way));
-          yield* stillAt(tray, 2, gesture);
-        }),
-      );
-    }
-
-    yield* Effect.scoped(
+/**
+ * The checks a kill is held to, by name, each a scenario of its own on one module file: CT1 and CT2
+ * on `open-mat`, and CT1 and CT3 on the double ten frame (`ten-frame`), by mouse taps to three
+ * counters and a counter taken back from the middle, each tray's supply in groups of ten; the
+ * double ten frame at its picture's side and at 64 px in the narrowest column, its tray of more
+ * than ten in groups of ten inside its zone, drawn no taller than for ten, within the column and at
+ * least a touch target, and the open mat full of 13 in groups of ten inside its zone (CT16); a 43
+ * px picture refused (CT11); a finger drifting 30 px on a 48 px counter a drag (CT9); CT4's drag
+ * let go over its own zone and choice let go, CT8's drop beside the mat, CT9's drifting taps on a
+ * counter and on the mat's background, and CT10's completion mid-drag, by mouse, on `open-mat`; and
+ * on `open-mat` CT12, CT17 closed, CT13's unseen end and lost release, CT9's release with no move
+ * between and drift on a narrow page, and CT14.
+ */
+const checks = {
+  /**
+   * CT8: a mouse drag of a tray counter let go beside the mat, to its right, moves nothing.
+   */
+  beside: onOpenMat((trays, openMat) =>
+    Effect.scoped(
       Effect.gen(function* beside() {
         const tray = yield* running(trays, openMat, integer(2));
 
@@ -1293,9 +1100,34 @@ const battery = (trays: Trays, module: string) =>
         );
         yield* stillAt(tray, 2, "dropped beside the mat");
       }),
-    );
+    ),
+  ),
+  /**
+   * CT10: completed while a mouse carries a tray counter to the mat, the tray moves nothing.
+   */
+  completed: onOpenMat((trays, openMat) =>
+    Effect.scoped(
+      Effect.gen(function* completed() {
+        const tray = yield* running(trays, openMat, integer(2));
 
-    yield* Effect.scoped(
+        yield* completedStill(tray, "mouse");
+      }),
+    ),
+  ),
+  /**
+   * CT1 and CT2 on `open-mat` ({@link countedOn}).
+   */
+  countedOpenMat: countedOn("open-mat"),
+  /**
+   * CT1, CT2 and CT3 on the double ten frame ({@link countedOn}).
+   */
+  countedTenFrame: countedOn("ten-frame"),
+  /**
+   * CT9: a mouse press on a tray counter that drifts past its edge chooses it, and one on the mat's
+   * background that drifts 18 px takes the chosen counter.
+   */
+  drifted: onOpenMat((trays, openMat) =>
+    Effect.scoped(
       Effect.gen(function* drifted() {
         const tray = yield* running(trays, openMat, empty);
 
@@ -1310,24 +1142,447 @@ const battery = (trays: Trays, module: string) =>
           "a drifting tap on the mat's background takes the chosen counter",
         );
       }),
-    );
+    ),
+  ),
+  /**
+   * CT9: a finger drifting past half the picture's side on a tray counter drags, so the next tap on
+   * the mat moves nothing.
+   */
+  farDrift: onOpenMat((trays, openMat) =>
+    Effect.scoped(
+      Effect.gen(function* farDrift() {
+        const tray = yield* running(trays, openMat, empty);
+        const drift = sideOf(openMat) * 0.625;
 
-    yield* Effect.scoped(
-      Effect.gen(function* completed() {
-        const tray = yield* running(trays, openMat, integer(2));
-
-        yield* completedStill(tray, "mouse");
+        yield* Effect.orDie(
+          tray.drift({ at: 0, kind: "counter", zone: "tray" }, 0, drift, "touch"),
+        );
+        yield* Effect.orDie(tray.tap({ kind: "zone", zone: "mat" }, "touch"));
+        assert.strictEqual(
+          (yield* Effect.orDie(tray.look)).mat,
+          0,
+          `${openMat.item.id}: CT9, a finger drifting ${String(drift)} px, past half the picture's side, drags`,
+        );
       }),
-    );
+    ),
+  ),
+  /**
+   * CT16: the open mat full of 13 holds them in groups of ten inside its zone.
+   */
+  fullMat: onOpenMat((trays, openMat) =>
+    Effect.scoped(
+      Effect.gen(function* fullMat() {
+        const look = yield* Effect.orDie(
+          (yield* running(trays, withSupply(openMat, 13), integer(13))).look,
+        );
 
-    yield* restingFinger(trays, openMat, { kind: "beside the mat, right" });
-    yield* notInteracting(trays, openMat, "closed");
-    yield* unseenEnd(trays, openMat);
-    yield* lostEnd(trays, openMat, 1);
-    yield* jumped(trays, openMat);
-    yield* narrowDrift(trays, openMat, 200, 18);
-    yield* ringGoes(trays, openMat);
-  });
+        heldIn(look.matCentres, look.zones.mat, `${openMat.item.id}'s mat of 13, full`);
+      }),
+    ),
+  ),
+  /**
+   * CT9's release rule ({@link jumped}).
+   */
+  jumped: onOpenMat(jumped),
+  /**
+   * CT13's lost release, the pointer then moving once ({@link lostEnd}).
+   */
+  lostEnd: onOpenMat((trays, openMat) => lostEnd(trays, openMat, 1)),
+  /**
+   * CT9's screen rule on a page 200 px wide, a finger drifting 18 px ({@link narrowDrift}).
+   */
+  narrowDrift: onOpenMat((trays, openMat) => narrowDrift(trays, openMat, 200, 18)),
+  /**
+   * CT17 on a closed tray ({@link notInteracting}).
+   */
+  notInteracting: onOpenMat((trays, openMat) => notInteracting(trays, openMat, "closed")),
+  /**
+   * CT12 with a finger resting beside the mat, to its right ({@link restingFinger}).
+   */
+  restingFinger: onOpenMat((trays, openMat) =>
+    restingFinger(trays, openMat, { kind: "beside the mat, right" }),
+  ),
+  /**
+   * CT14 ({@link ringGoes}).
+   */
+  ringGoes: onOpenMat(ringGoes),
+  /**
+   * CT16 on the double ten frame at 64 px in the narrowest column ({@link sizedLook}).
+   */
+  sizedNarrow: sizedLook((tenFrame) => ({
+    narrow: true,
+    played: pictured(tenFrame, 64),
+    side: 64,
+  })),
+  /**
+   * CT16 on the double ten frame at its picture's side on the harness's page ({@link sizedLook}).
+   */
+  sizedOwn: sizedLook((tenFrame) => ({ narrow: false, played: tenFrame, side: sideOf(tenFrame) })),
+  /**
+   * CT4: a mouse drag of a tray counter let go over the tray moves nothing ({@link stillAfter}).
+   */
+  stillBack: stillAfter("back", mouseDrag),
+  /**
+   * CT4: a tray counter chosen by a mouse tap and let go by a tap on the tray, its own zone, moves
+   * nothing ({@link stillAfter}).
+   */
+  stillRelease: stillAfter("release", mouseTaps),
+  /**
+   * CT11: a picture a pixel under a touch target is refused.
+   */
+  underTarget: onOpenMat((trays, openMat) =>
+    Effect.scoped(
+      Effect.gen(function* underTarget() {
+        const started = yield* Effect.orDie(
+          trays.start(pictured(openMat, touchTarget - 1).hosted, empty),
+        );
+
+        assert.strictEqual(
+          started.kind,
+          "failed",
+          `${openMat.item.id}: CT11, a picture under a touch target is refused`,
+        );
+      }),
+    ),
+  ),
+  /**
+   * CT13's unseen end ({@link unseenEnd}).
+   */
+  unseenEnd: onOpenMat(unseenEnd),
+} satisfies Readonly<Record<string, Check>>;
+
+/**
+ * A check's name in {@link checks}.
+ */
+type CheckName = keyof typeof checks;
+
+/**
+ * A slip planted in the module's file: the text it changes, as a pattern matching exactly once,
+ * what it writes there, and the check whose assertion catches it. The file is Node's type
+ * stripping of the module, which blanks each type annotation where it stood, so a pattern spans
+ * those blanks with `\s*`.
+ */
+interface Kill {
+  readonly at: RegExp | string;
+  readonly caughtBy: CheckName;
+  readonly why: string;
+  readonly write: string;
+}
+
+/**
+ * The kills: each a slip a change to the module could make, written into its file's text, and the
+ * check that catches it, read from a run of every check on every kill's file: of the checks whose
+ * assertion fails on it, the one its `why` describes, or where none does the cheapest.
+ */
+const kills: readonly Kill[] = [
+  {
+    at: /\{ base: \{ integer: placed \} \}/gu,
+    caughtBy: "countedOpenMat",
+    why: "the count read from the tray",
+    write: "{ base: { integer: supply - placed } }",
+  },
+  {
+    at: /const draw = \(\)\s*=> \{/gu,
+    caughtBy: "countedOpenMat",
+    why: "a running count drawn on the board",
+    write:
+      'const draw = () => { board.querySelector("text")?.remove(); const shown = svg("text", { x: 8, y: 24 }); shown.textContent = String(placed); board.append(shown);',
+  },
+  {
+    at: /const draw = \(\)\s*=> \{/gu,
+    caughtBy: "countedOpenMat",
+    why: "the mat drawn differently once it holds three counters",
+    write: 'const draw = () => { matZone.setAttribute("stroke", placed >= 3 ? "#16a34a" : "#333");',
+  },
+  {
+    at: /const tapCounter = \(tapped\s*\)\s*=> \{/gu,
+    caughtBy: "stillRelease",
+    why: "one tap moving a counter",
+    write: "const tapCounter = (tapped) => { move(tapped.zone); return;",
+  },
+  {
+    at: /const over = zoneUnder\(event\);/gu,
+    caughtBy: "beside",
+    why: "a drag let go anywhere moving its counter",
+    write:
+      'const over = pressed.kind === "counter" && pressed.place.zone === "mat" ? "tray" : "mat";',
+  },
+  {
+    at: /cells\.slice\(0, count\)/gu,
+    caughtBy: "countedTenFrame",
+    why: "the ten frame filled from its last cell",
+    write: "cells.slice(tenFrameCells - count)",
+  },
+  {
+    at: /document\.elementFromPoint\(event\.clientX, event\.clientY\)/gu,
+    caughtBy: "beside",
+    why: "a drop read from the release point's height alone",
+    write: "document.elementFromPoint(board.getBoundingClientRect().left + 30, event.clientY)",
+  },
+  {
+    at: "const tapTravel = face.side / 2;",
+    caughtBy: "drifted",
+    why: "a press that is a drag as soon as it moves",
+    write: "const tapTravel = 0;",
+  },
+  {
+    at: /Math\.hypot\(event\.clientX - press\.start\.x, event\.clientY - press\.start\.y\) > tapTravel/gu,
+    caughtBy: "drifted",
+    why: "a background's tap that tolerates less drift than a counter's",
+    write:
+      'Math.hypot(event.clientX - press.start.x, event.clientY - press.start.y) > (press.pressed.kind === "zone" ? 15 : tapTravel)',
+  },
+  {
+    at: /Math\.hypot\(event\.clientX - press\.start\.x, event\.clientY - press\.start\.y\) > tapTravel/gu,
+    caughtBy: "narrowDrift",
+    why: "a tap's drift measured on the board, shrinking with its scale",
+    write:
+      "Math.hypot(event.clientX - press.start.x, event.clientY - press.start.y) > tapTravel * (board.getBoundingClientRect().width / board.viewBox.baseVal.width)",
+  },
+  {
+    at: /const travelled = press\.travelled \|\| pastTap\(event\);/gu,
+    caughtBy: "jumped",
+    why: "a release far from its press with no move between read as a tap",
+    write: "const travelled = press.travelled;",
+  },
+  {
+    at: /pressed === undefined \|\|\s*event\.button !== 0 \|\|/gu,
+    caughtBy: "restingFinger",
+    why: "a press ignored while another finger rests on the screen",
+    write: "pressed === undefined || !event.isPrimary || event.button !== 0 ||",
+  },
+  {
+    at: /event\.buttons !== 0\) \{\s*return false;\s*\}\s*endPress\(\);/gu,
+    caughtBy: "lostEnd",
+    why: "a press left standing when its release is lost before it moves",
+    write: "event.buttons !== 0) { return false; } return false;",
+  },
+  {
+    at: /board\.ownerDocument\.addEventListener\(\s*"pointermove",[\s\S]*?\{ signal \},\s*\);/gu,
+    caughtBy: "lostEnd",
+    why: "a lost release heard only on the board, not where the pointer first moves",
+    write: "",
+  },
+  {
+    at: /board\.addEventListener\("lostpointercapture", endUnseen, \{ signal \}\);[\s\S]*?"contextmenu",[\s\S]*?\{ signal \},\s*\);/gu,
+    caughtBy: "unseenEnd",
+    why: "a press left standing when its pointer loses the board's capture",
+    write: "",
+  },
+  {
+    at: /\} else if \(!travelled\) \{\n {10}tapCounter\(pressed\.place\);/gu,
+    caughtBy: "restingFinger",
+    why: "a second finger's tap on a counter dropped",
+    write: "} else if (!travelled) {\n          if (event.isPrimary) tapCounter(pressed.place);",
+  },
+  {
+    at: /isChosen \? "inherit" : "hidden"/gu,
+    caughtBy: "ringGoes",
+    why: "the chosen ring left behind when its counter is dragged",
+    write: 'isChosen ? "visible" : "hidden"',
+  },
+  {
+    at: "if (!interacting) {",
+    caughtBy: "notInteracting",
+    why: "a tray that takes input in review",
+    write: "if (false) {",
+  },
+  {
+    at: 'const interacting = configuration.status === "interacting";',
+    caughtBy: "notInteracting",
+    why: "a tray that takes input in any status but review",
+    write: 'const interacting = configuration.status !== "review";',
+  },
+  {
+    at: 'board.setAttribute("aria-disabled", "true");',
+    caughtBy: "notInteracting",
+    why: "a tray not interacting that does not say it is disabled",
+    write: "",
+  },
+  {
+    at: 'role: "button",\n        tabindex: interacting ? 0 : -1,',
+    caughtBy: "notInteracting",
+    why: "a tray not interacting whose counters keep their tab stops",
+    write: 'role: "button", tabindex: 0,',
+  },
+  {
+    at: 'role: "button",\n        tabindex: interacting ? 0 : -1,',
+    caughtBy: "restingFinger",
+    why: "a tray interacting whose counters are no tab stops",
+    write: 'role: "button", tabindex: -1,',
+  },
+  {
+    at: '[data-board][aria-disabled="true"], [data-board][aria-disabled="true"] * { cursor: default; }',
+    caughtBy: "notInteracting",
+    why: "a tray not interacting whose parts offer a hand",
+    write: "",
+  },
+  {
+    at: "if (interacting && bound.unreadable) {",
+    caughtBy: "notInteracting",
+    why: "a tray not interacting that fires a change for a stored answer it cannot read",
+    write: "if (bound.unreadable) {",
+  },
+  {
+    at: /oncompleted: \(\) => \{\s*listening\.abort\(\);/gu,
+    caughtBy: "completed",
+    why: "a completion that leaves the tray listening",
+    write: "oncompleted: () => {",
+  },
+  {
+    at: /endPress\(\);\s*choice = undefined;\s*draw\(\);\s*\},/gu,
+    caughtBy: "completed",
+    why: "a completion that leaves the drag under way",
+    write: "choice = undefined; draw(); },",
+  },
+  {
+    at: "const groupsOf = (count        , inside        )                   => {",
+    caughtBy: "sizedOwn",
+    why: "the tray laid in one group three and four rows high past ten",
+    write: "const groupsOf = (count, inside, perGroup = count, groupRows = count) => {",
+  },
+  {
+    at: "group * (groupWidth + frameGap)",
+    caughtBy: "sizedOwn",
+    why: "a second group drawn with no ten frame's gap from the first",
+    write: "group * (groupWidth + gap)",
+  },
+  {
+    at: "String((width * face.side) / counterSide)",
+    caughtBy: "sizedOwn",
+    why: "a board past ten drawn smaller, so as to be no wider than ten's",
+    write: "String((width * face.side * Math.min(1, 744 / width)) / counterSide)",
+  },
+  {
+    at: "width: 100%; max-width: ",
+    caughtBy: "sizedNarrow",
+    why: "a board that keeps its greatest width in a column narrower",
+    write: "width: ",
+  },
+  {
+    at: "{ greatest: 64, least: 44 }",
+    caughtBy: "underTarget",
+    why: "a counter's picture of 32 pixels taken, under a finger's touch target",
+    write: "{ greatest: 64, least: 32 }",
+  },
+  {
+    at: "const rowsHigh = Math.min(groupRows, Math.ceil(count / perRow));",
+    caughtBy: "sizedOwn",
+    why: "a zone's rows centred as if a group were three and four rows high, out of the zone",
+    write: "const rowsHigh = Math.ceil(count / perRow);",
+  },
+  {
+    at: "top: matTop + inset,\n      width: groupZoneWidth - 2 * inset,",
+    caughtBy: "fullMat",
+    why: "the open mat's counters laid in one group's width, off the board past ten",
+    write: "top: matTop + inset,\n      width: groupWidth,",
+  },
+  {
+    at: "const tapTravel = face.side / 2;",
+    caughtBy: "farDrift",
+    why: "a tap's travel a whole picture's side, so a drag of most of a counter taps",
+    write: "const tapTravel = face.side;",
+  },
+];
+
+/**
+ * Plant a kill's slip in the module's file, failing the rule when its pattern does not match
+ * exactly once, so no kill is vacuous.
+ *
+ * @param module The module's file.
+ * @param kill The kill.
+ * @returns The file's text with the slip.
+ */
+const planted = (module: string, kill: Kill): string => {
+  const matches =
+    kill.at instanceof RegExp
+      ? [...module.matchAll(kill.at)].length
+      : module.split(kill.at).length - 1;
+
+  assert.strictEqual(matches, 1, `${kill.why}: its pattern matches the module's file once`);
+
+  return module.replace(kill.at, kill.write);
+};
+
+/**
+ * One run of the kills rule: a check on the module's own file, which it must pass, or a kill's own
+ * check on the kill's planted file, which its assertion must fail.
+ */
+type KillRun =
+  | { readonly check: CheckName; readonly kind: "clean" }
+  | { readonly check: CheckName; readonly kill: Kill; readonly kind: "planted" };
+
+/**
+ * The kills rule's runs: each check a kill names, once on the module's own file, then each kill's
+ * own check, once on its planted file.
+ *
+ * @param of The kills.
+ * @returns The runs.
+ */
+const killRuns = (of: readonly Kill[]): readonly KillRun[] => [
+  ...Array.from(new Set(of.map((kill) => kill.caughtBy)), (check): KillRun => ({
+    check,
+    kind: "clean",
+  })),
+  ...of.map((kill): KillRun => ({ check: kill.caughtBy, kill, kind: "planted" })),
+];
+
+/**
+ * The kills rule as it was, the suite's mutant for the rule's bound: every check on the module's
+ * own file, then every check on each kill's planted file.
+ *
+ * @param of The kills.
+ * @returns The runs.
+ */
+const batteryRuns = (of: readonly Kill[]): readonly KillRun[] => [
+  ...Rec.keys(checks).map((check): KillRun => ({ check, kind: "clean" })),
+  ...of.flatMap((kill) =>
+    Rec.keys(checks).map((check): KillRun => ({ check, kill, kind: "planted" })),
+  ),
+];
+
+/**
+ * The runs the kills rule makes: each check its kills name, and each kill.
+ *
+ * @param of The kills.
+ * @returns How many runs.
+ */
+const killRunBound = (of: readonly Kill[]): number =>
+  new Set(of.map((kill) => kill.caughtBy)).size + of.length;
+
+/**
+ * What a kill's check did on its planted file when its assertion did not catch the slip: it
+ * passed, or it died by something else, the harness's own failure among them.
+ *
+ * @param exit The check's exit.
+ * @returns Nothing when an assertion caught the slip, else what the check did.
+ */
+const uncaught = (exit: Exit.Exit<void>): Option.Option<string> => {
+  if (Exit.isSuccess(exit)) {
+    return Option.some("it passed");
+  }
+
+  const squashed = Cause.squash(exit.cause);
+
+  return squashed instanceof chai.AssertionError
+    ? Option.none()
+    : Option.some(`it died with no assertion: ${String(squashed)}`);
+};
+
+test("the kills rule's work is the checks its kills name and the kills, never every check per kill", () => {
+  const bound = killRunBound(kills);
+
+  assert.strictEqual(
+    killRuns(kills).length,
+    bound,
+    "the rule's runs: each check its kills name, once on the module's own file, and each kill's own check, once",
+  );
+  assert.isAbove(
+    batteryRuns(kills).length,
+    bound,
+    "the rule as it was, every check on the module's own file and on each kill's, exceeds the bound, which refuses it",
+  );
+});
 
 layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (it) => {
   it.effect(
@@ -2202,23 +2457,45 @@ layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (i
   );
 
   it.effect(
-    "its kills: each slip planted in the module's file is caught",
+    "its kills: each slip planted in the module's file is caught by the assertion of the check it names",
     () =>
       Effect.gen(function* killsRule() {
         const trays = yield* TraysService;
-
-        yield* battery(trays, trays.module);
-
+        const made = yield* Ref.make(0);
         const survivors = yield* Effect.forEach(
-          kills,
-          (kill) =>
-            Effect.map(Effect.exit(battery(trays, planted(trays.module, kill))), (exit) =>
-              Exit.isFailure(exit) ? [] : [kill.why],
-            ),
+          killRuns(kills),
+          (run) =>
+            Effect.gen(function* ran() {
+              yield* Ref.update(made, (count) => count + 1);
+
+              if (run.kind === "clean") {
+                yield* checks[run.check](trays, trays.module);
+
+                return Option.none();
+              }
+
+              const exit = yield* Effect.exit(
+                checks[run.check](trays, planted(trays.module, run.kill)),
+              );
+
+              return Option.map(
+                uncaught(exit),
+                (did) => `${run.kill.why}, by ${run.check}: ${did}`,
+              );
+            }),
           { concurrency: trayCount },
         );
 
-        assert.deepStrictEqual(survivors.flat(), [], "every slip is caught");
+        assert.strictEqual(
+          yield* Ref.get(made),
+          killRunBound(kills),
+          "the rule runs each check its kills name once on the module's own file, and each kill's own check once",
+        );
+        assert.deepStrictEqual(
+          survivors.flatMap(Option.toArray),
+          [],
+          "every slip is caught by the assertion of the check it names",
+        );
       }),
     ruleHang,
   );
