@@ -85,10 +85,11 @@ const identifierOf = (element: XmlElement): string | undefined => {
 };
 
 /**
- * Every site of a list of rules, each guarded by the conditions that decide whether it runs: every
- * branch of a condition is guarded by every condition of it, whatever order the branches are
- * written in (the compiler runs an else last wherever it stands), and the conditions are a site
- * themselves, since the run evaluates them whether or not a branch has rules.
+ * Every site of a list of rules, each guarded by the conditions that decide whether it runs: a
+ * branch by its own condition and every earlier branch's, an else by all of them, in the order
+ * QTI fixes and the compiler holds (reading `condition-order`); and a condition's conditions
+ * together are a site of their own, since the run may evaluate any of them whether or not a branch
+ * has rules.
  *
  * @param rules - The rules.
  * @param guards - The conditions guarding them.
@@ -112,21 +113,24 @@ const collectSites = (
       }
       case "qti-response-condition": {
         const branches = qtiChildren(rule);
-        const guarded = [
-          ...guards,
-          ...branches.flatMap((branch) =>
-            branch.local === "qti-response-else" ? [] : qtiChildren(branch).slice(0, 1),
-          ),
-        ];
-        sites.push({ evaluated: [], guards: guarded, kind: "guard", target: undefined });
+        const conditions = branches.flatMap((branch) =>
+          branch.local === "qti-response-else" ? [] : qtiChildren(branch).slice(0, 1),
+        );
+        sites.push({
+          evaluated: [],
+          guards: [...guards, ...conditions],
+          kind: "guard",
+          target: undefined,
+        });
+        let reached = guards;
         for (const branch of branches) {
-          collectSites(
-            branch.local === "qti-response-else"
-              ? qtiChildren(branch)
-              : qtiChildren(branch).slice(1),
-            guarded,
-            sites,
-          );
+          if (branch.local === "qti-response-else") {
+            collectSites(qtiChildren(branch), [...guards, ...conditions], sites);
+          } else {
+            const [condition, ...inside] = qtiChildren(branch);
+            reached = condition === undefined ? reached : [...reached, condition];
+            collectSites(inside, reached, sites);
+          }
         }
 
         break;
