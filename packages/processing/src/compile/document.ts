@@ -10,7 +10,7 @@ import { collapsed } from "@bjornpagen/grizzle-text/text";
 import { regex } from "arkregex";
 import type { Digest } from "#processing/graded.ts";
 import type { Expression, ExpressionKind, VariableRef } from "#processing/ir.ts";
-import { interactionsOf, repeatedChoice } from "#processing/compile/body.ts";
+import { gatesOf, interactionsOf, repeatedChoice } from "#processing/compile/body.ts";
 import { resolveArea } from "#processing/compile/area.ts";
 import type { ImageSize } from "#processing/compile/area.ts";
 import type { Interaction } from "#processing/compile/body.ts";
@@ -444,7 +444,16 @@ const scoringOf = (
 
   return allOrNothing
     ? awardOf(positive[0], score.normalMaximum, processing)
-    : partialMaximumOf(score.normalMaximum, declarations, scoreReadMappings(written), processing);
+    : partialMaximumOf(
+        score.normalMaximum,
+        declarations,
+        scoreReadMappings(
+          written,
+          childrenNamed(root, "qti-template-processing"),
+          interactions.flatMap((interaction) => gatesOf(interaction).map((gate) => gate.variable)),
+        ),
+        processing,
+      );
 };
 
 /**

@@ -16,6 +16,21 @@
 import { regex } from "arkregex";
 import { Option } from "effect";
 import { fractionName, mixedName } from "#plate/content/fraction-names.ts";
+import {
+  largeOperandWord,
+  largeOperatorNames,
+  largeOperatorWords,
+  multiscriptWords,
+  powerWords,
+  quantityWords,
+  rootEndWords,
+  rootWords,
+  scriptWords,
+  subscriptEndWords,
+  subscriptWord,
+  superscriptEndWords,
+} from "#plate/content/script-names.ts";
+import type { Order, ScriptPair } from "#plate/content/script-names.ts";
 import { message, numeral } from "#plate/messages.ts";
 import type { Locale } from "#plate/messages.ts";
 import { bodyAttributeOf } from "#plate/model/attributes.ts";
@@ -172,6 +187,314 @@ const rowElements: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Read the words of MathML children, as {@link tokensOf} reads them, whether a row's terms.
+ */
+type Reader = (children: readonly MathChild<unknown>[], row: boolean) => readonly string[];
+
+/**
+ * The MathML token elements, each of which says its own text.
+ */
+const tokenElements: ReadonlySet<string> = new Set(["mi", "mn", "mo", "ms", "mtext"]);
+
+/**
+ * A single letter, an identifier an order names by "-th" ("the n-th root", "to the n-th power").
+ */
+const letter = regex("^[A-Za-z]$", "u");
+
+/**
+ * A negative whole number written in one `mn`, its minus a hyphen-minus or U+2212: "-3".
+ */
+const negativeDigits = regex("^[-\u2212](?<magnitude>[0-9]+)$", "u");
+
+/**
+ * Give the text of a token element, its spaces trimmed, empty for any other node.
+ *
+ * @param child The node.
+ * @param local The token's local name.
+ * @returns The text.
+ */
+const tokenText = (child: MathChild<unknown> | undefined, local: string): string => {
+  if (child?.kind !== "element" || child.local !== local) {
+    return "";
+  }
+
+  const [only, ...rest] = child.children.filter((each) => !blank(each));
+
+  return rest.length === 0 && only?.kind === "text" ? only.text.trim() : "";
+};
+
+/**
+ * Tell whether MathML children are said as one word or one fraction's name, a token or a common
+ * fraction (or an `mrow` of one), which need no "the quantity" before them as a base and no end
+ * after them as a subscript or a radicand: ClearSpeak's simple operand, where speech pauses
+ * briefly.
+ *
+ * @param children The children.
+ * @returns Whether they are one such operand.
+ */
+const sayAlone = (children: readonly MathChild<unknown>[]): boolean => {
+  const [only, ...rest] = children.filter((each) => !blank(each));
+
+  if (only?.kind !== "element" || rest.length > 0) {
+    return false;
+  }
+
+  if (only.local === "mrow") {
+    return sayAlone(only.children);
+  }
+
+  return (
+    tokenElements.has(only.local) || (only.local === "mfrac" && fractionNameOf(only) !== undefined)
+  );
+};
+
+/**
+ * Tell whether an exponent is a power or a row holding one, which ClearSpeak says "raised to the
+ * exponent … end exponent".
+ *
+ * @param operand The exponent.
+ * @returns Whether it is or holds a power.
+ */
+const holdsPower = (operand: MathChild<unknown>): boolean =>
+  operand.kind === "element" &&
+  (["msup", "msubsup"].includes(operand.local) ||
+    (operand.local === "mrow" &&
+      operand.children.some(
+        (each) => each.kind === "element" && ["msup", "msubsup"].includes(each.local),
+      )));
+
+/**
+ * Read an exponent or an index as its words decide (`Order` in `#plate/content/script-names.ts`):
+ * a whole number ({@link wholeOf}); a negative one, an `mn` of "-3" or an `mrow` of a minus `mo`
+ * and a whole number; a single letter, an `mi`; one that is or holds a power by its own words, as
+ * an exponent; anything else by its own words.
+ *
+ * @param operand The exponent or the index.
+ * @param read The reader of the words of anything else.
+ * @returns Its order.
+ */
+const orderOf = (operand: MathChild<unknown>, read: Reader): Order => {
+  const whole = wholeOf(operand);
+
+  if (whole !== undefined) {
+    return { kind: "whole", n: whole };
+  }
+
+  const name = tokenText(operand, "mi");
+
+  if (letter.test(name)) {
+    return { kind: "letter", letter: name };
+  }
+
+  const written = negativeDigits.exec(tokenText(operand, "mn"))?.groups.magnitude;
+
+  if (written !== undefined) {
+    return { kind: "negative", n: Number(written) };
+  }
+
+  const inner =
+    operand.kind === "element" && operand.local === "mrow"
+      ? operand.children.filter((each) => !blank(each))
+      : [];
+  const [sign, magnitude, ...rest] = inner;
+  const n = rest.length === 0 ? wholeOf(magnitude) : undefined;
+
+  if (n !== undefined && ["-", "\u2212"].includes(tokenText(sign, "mo"))) {
+    return { kind: "negative", n };
+  }
+
+  return {
+    kind: holdsPower(operand) ? "exponent" : "words",
+    words: read([operand], false),
+  };
+};
+
+/**
+ * Pair one side of an `mmultiscripts`'s scripts, a subscript then a superscript each.
+ *
+ * @param side The side's scripts.
+ * @returns The pairs, undefined for an odd number of scripts.
+ */
+const paired = (
+  side: readonly MathChild<unknown>[],
+): readonly (readonly [MathChild<unknown>, MathChild<unknown>])[] | undefined =>
+  side.length % 2 === 0
+    ? side.flatMap((sub, at) => {
+        const sup = side[at + 1];
+
+        return at % 2 === 0 && sup !== undefined ? [[sub, sup] as const] : [];
+      })
+    : undefined;
+
+/**
+ * Pair an `mmultiscripts`'s scripts, a subscript then a superscript each: its postscripts, then,
+ * after `mprescripts`, its prescripts.
+ *
+ * @param scripts The children after the base.
+ * @returns The pairs, undefined where a side holds an odd number of scripts.
+ */
+const scriptPairs = (
+  scripts: readonly MathChild<unknown>[],
+):
+  | {
+      readonly post: readonly (readonly [MathChild<unknown>, MathChild<unknown>])[];
+      readonly pre: readonly (readonly [MathChild<unknown>, MathChild<unknown>])[];
+    }
+  | undefined => {
+  const split = scripts.findIndex(
+    (each) => each.kind === "element" && each.local === "mprescripts",
+  );
+  const post = split === -1 ? scripts : scripts.slice(0, split);
+  const pre = split === -1 ? [] : scripts.slice(split + 1);
+  const postPairs = paired(post);
+  const prePairs = paired(pre);
+
+  return postPairs === undefined || prePairs === undefined
+    ? undefined
+    : { post: postPairs, pre: prePairs };
+};
+
+/**
+ * Give the name of a large operator with limits (`largeOperatorNames` in
+ * `#plate/content/script-names.ts`): an `munderover` or an `msubsup` of three operands, or an
+ * `munder` or an `msub` of two, whose base is an `mo` of a large operator.
+ *
+ * @param element The element.
+ * @param element.children Its children.
+ * @param element.local Its local name.
+ * @returns The operator's name's words, undefined where it is no such element.
+ */
+const largeOperatorOf = (element: {
+  readonly children: readonly MathChild<unknown>[];
+  readonly local: string;
+}): readonly string[] | undefined => {
+  const operands = element.children.filter((each) => each.kind === "element");
+  const limits = ["munderover", "msubsup"].includes(element.local) ? 2 : 1;
+  const scripted = ["munderover", "msubsup", "munder", "msub"].includes(element.local);
+
+  return scripted && operands.length === limits + 1
+    ? largeOperatorNames.get(tokenText(operands[0], "mo"))
+    : undefined;
+};
+
+/**
+ * Give the words of a power, a root or a script by its spoken structure
+ * (`#plate/content/script-names.ts`): a power's base then its power words, a subscript's base,
+ * "sub" and its subscript, a root's words before its radicand, an under- or overscript's base then
+ * "with … below" or "with … above", pre- and postscripts after their base; a base of more than one
+ * token said "the quantity" first, a subscript or a radicand of more than one token ended "end sub"
+ * or "end root", and the subscript of such a base ended "end sub" where a power follows it, so the
+ * power belongs to the whole and not to a subscript inside the quantity; none for any other
+ * element, or one whose children are not the operands its schema takes, which is read token by
+ * token.
+ *
+ * @param element The element.
+ * @param element.children Its children.
+ * @param element.local Its local name.
+ * @param read The reader of its operands' words.
+ * @returns The words, undefined where it is no such schema.
+ */
+const scriptedTokens = (
+  element: { readonly children: readonly MathChild<unknown>[]; readonly local: string },
+  read: Reader,
+): readonly string[] | undefined => {
+  const operands = element.children.filter((each) => each.kind === "element");
+  const wordsOf = (operand: MathChild<unknown>): readonly string[] => read([operand], false);
+  const baseOf = (operand: MathChild<unknown>): readonly string[] =>
+    sayAlone([operand]) ? wordsOf(operand) : [...quantityWords, ...wordsOf(operand)];
+  const ended = (
+    children: readonly MathChild<unknown>[],
+    end: readonly string[],
+    row: boolean,
+  ): readonly string[] =>
+    sayAlone(children) ? read(children, row) : [...read(children, row), ...end];
+  const subscriptOf = (sub: MathChild<unknown>, bounded: boolean): readonly string[] => [
+    subscriptWord,
+    ...(bounded ? [...wordsOf(sub), ...subscriptEndWords] : ended([sub], subscriptEndWords, false)),
+  ];
+  const scriptOf = (
+    script: MathChild<unknown>,
+    end: readonly string[],
+  ): readonly string[] | undefined =>
+    script.kind === "element" && script.local === "none" ? undefined : ended([script], end, false);
+  const pairOf = ([sub, sup]: readonly [MathChild<unknown>, MathChild<unknown>]): ScriptPair => [
+    scriptOf(sub, subscriptEndWords),
+    scriptOf(sup, superscriptEndWords),
+  ];
+
+  if (element.local === "msqrt") {
+    return [...rootWords({ kind: "whole", n: 2 }), ...ended(element.children, rootEndWords, true)];
+  }
+
+  const limited = largeOperatorOf(element);
+
+  if (limited !== undefined) {
+    const [, lower, upper] = operands;
+
+    if (lower === undefined) {
+      return undefined;
+    }
+
+    return upper === undefined
+      ? largeOperatorWords(limited, { lower: wordsOf(lower) })
+      : largeOperatorWords(limited, { lower: wordsOf(lower), upper: wordsOf(upper) });
+  }
+
+  /**
+   * Each schema's words, by its local name, from its operands, none where it holds other than the
+   * operands its schema takes.
+   */
+  const schemata = {
+    mmultiscripts: ([base, ...scripts]) => {
+      const pairs = scriptPairs(scripts);
+
+      return base === undefined || pairs === undefined
+        ? undefined
+        : [
+            ...baseOf(base),
+            ...multiscriptWords({ post: pairs.post.map(pairOf), pre: pairs.pre.map(pairOf) }),
+          ];
+    },
+    mover: ([base, over, ...rest]) =>
+      base === undefined || over === undefined || rest.length > 0
+        ? undefined
+        : [...baseOf(base), ...scriptWords({ over: wordsOf(over) })],
+    mroot: ([radicand, index, ...rest]) =>
+      radicand === undefined || index === undefined || rest.length > 0
+        ? undefined
+        : [...rootWords(orderOf(index, read)), ...ended([radicand], rootEndWords, false)],
+    msub: ([base, sub, ...rest]) =>
+      base === undefined || sub === undefined || rest.length > 0
+        ? undefined
+        : [...baseOf(base), ...subscriptOf(sub, false)],
+    msubsup: ([base, sub, sup, ...rest]) =>
+      base === undefined || sub === undefined || sup === undefined || rest.length > 0
+        ? undefined
+        : [
+            ...baseOf(base),
+            ...subscriptOf(sub, !sayAlone([base])),
+            ...powerWords(orderOf(sup, read)),
+          ],
+    msup: ([base, exponent, ...rest]) =>
+      base === undefined || exponent === undefined || rest.length > 0
+        ? undefined
+        : [...baseOf(base), ...powerWords(orderOf(exponent, read))],
+    munder: ([base, under, ...rest]) =>
+      base === undefined || under === undefined || rest.length > 0
+        ? undefined
+        : [...baseOf(base), ...scriptWords({ under: wordsOf(under) })],
+    munderover: ([base, under, over, ...rest]) =>
+      base === undefined || under === undefined || over === undefined || rest.length > 0
+        ? undefined
+        : [...baseOf(base), ...scriptWords({ over: wordsOf(over), under: wordsOf(under) })],
+  } satisfies Readonly<
+    Record<string, (operands: readonly MathChild<unknown>[]) => readonly string[] | undefined>
+  >;
+
+  return Object.entries(schemata).find(([name]) => name === element.local)?.[1](operands);
+};
+
+/**
  * Give the words of a formula's tokens, in document order, which is the order MathML reads them in:
  * each text collapsed, one of spaces alone dropped, a no-break space among them (TeX's `\ `). An
  * `annotation` and an `annotation-xml` are another encoding of the formula, never read, an
@@ -180,7 +503,8 @@ const rowElements: ReadonlySet<string> = new Set([
  * terms of a row alone ({@link rowElements}), a whole number right before one says a mixed number's
  * ({@link mixedAt}): never among a schema's positional operands, where 2 and one half below an
  * `msup` are a base and its exponent, "2 to the one half", and below an `mfrac` a numerator and its
- * denominator.
+ * denominator. Among a row's terms, too, a large operator with limits ({@link largeOperatorOf})
+ * says "of" before the term after it, "the sum from i = 1 to n of i".
  *
  * @param children The children.
  * @param row Whether they are a row's terms: the `math` element's, or a {@link rowElements}' own.
@@ -216,6 +540,12 @@ const tokensOf = (children: readonly MathChild<unknown>[], row: boolean): readon
       return named === undefined ? tokensOf(child.children, false) : [named];
     }
 
+    const scripted = scriptedTokens(child, tokensOf);
+
+    if (scripted !== undefined) {
+      return scripted;
+    }
+
     if (child.local !== "maction") {
       return tokensOf(child.children, rowElements.has(child.local));
     }
@@ -227,8 +557,15 @@ const tokensOf = (children: readonly MathChild<unknown>[], row: boolean): readon
 
     return selected === undefined ? [] : tokensOf([selected], row);
   })();
+  const operand =
+    row &&
+    child.kind === "element" &&
+    largeOperatorOf(child) !== undefined &&
+    rest.some((each) => each.kind === "element")
+      ? [largeOperandWord]
+      : [];
 
-  return [...own, ...tokensOf(rest, row)];
+  return [...own, ...operand, ...tokensOf(rest, row)];
 };
 
 /**

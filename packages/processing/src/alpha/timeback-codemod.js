@@ -51,142 +51,164 @@ __export(exports_rule4, {
   rule: () => rule4
 });
 
-// ../rules/math-equal/rule.ts
+// ../rules/integer-lexical/rule.ts
 var exports_rule5 = {};
 __export(exports_rule5, {
-  ALGEBRAIC_EQUIVALENCE: () => ALGEBRAIC_EQUIVALENCE,
-  MATH_EQUAL: () => MATH_EQUAL,
+  apply: () => apply3,
+  oldReading: () => oldReading,
   rule: () => rule5
 });
 
-// ../rules/rp-placement/rule.ts
+// ../rules/math-equal/rule.ts
 var exports_rule6 = {};
 __export(exports_rule6, {
-  apply: () => apply3,
+  ALGEBRAIC_EQUIVALENCE: () => ALGEBRAIC_EQUIVALENCE,
+  MATH_EQUAL: () => MATH_EQUAL,
   rule: () => rule6
 });
 
-// ../rules/dup-choice-within/rule.ts
+// ../rules/body-close/rule.ts
 var exports_rule7 = {};
 __export(exports_rule7, {
   apply: () => apply4,
   rule: () => rule7
 });
 
-// ../rules/rp-declare/rule.ts
+// ../rules/rp-placement/rule.ts
 var exports_rule8 = {};
 __export(exports_rule8, {
-  MATCH_CORRECT: () => MATCH_CORRECT,
   apply: () => apply5,
-  generatedProgram: () => generatedProgram,
   rule: () => rule8
 });
 
-// ../rules/score-from-verdict/rule.ts
+// ../rules/dup-choice-within/rule.ts
+var exports_rule9 = {};
+__export(exports_rule9, {
+  apply: () => apply6,
+  rule: () => rule9
+});
+
+// ../rules/rp-declare/rule.ts
 var exports_rule10 = {};
 __export(exports_rule10, {
+  MATCH_CORRECT: () => MATCH_CORRECT,
   apply: () => apply7,
+  generatedProgram: () => generatedProgram,
   rule: () => rule10
 });
 
-// ../rules/full-marks/rule.ts
-var exports_rule9 = {};
-__export(exports_rule9, {
-  analyze: () => analyze,
-  apply: () => apply6,
-  feedbackOnlyMappings: () => feedbackOnlyMappings,
-  feedbackOnlyResponses: () => feedbackOnlyResponses,
-  graderScale: () => graderScale,
-  oldFullMarks: () => oldFullMarks,
-  rule: () => rule9,
-  spell: () => spell,
-  verdictRewrite: () => verdictRewrite
-});
-
-// ../rules/part-read/rule.ts
-var exports_rule11 = {};
-__export(exports_rule11, {
-  apply: () => apply8,
-  rule: () => rule11
-});
-
-// ../rules/null-not-correct/rule.ts
+// ../rules/score-from-verdict/rule.ts
 var exports_rule12 = {};
 __export(exports_rule12, {
   apply: () => apply9,
   rule: () => rule12
 });
 
-// ../rules/map-no-mapping/rule.ts
+// ../rules/full-marks/rule.ts
+var exports_rule11 = {};
+__export(exports_rule11, {
+  analyze: () => analyze,
+  apply: () => apply8,
+  feedbackOnlyMappings: () => feedbackOnlyMappings,
+  feedbackOnlyResponses: () => feedbackOnlyResponses,
+  graderScale: () => graderScale,
+  oldFullMarks: () => oldFullMarks,
+  rule: () => rule11,
+  spell: () => spell,
+  verdictRewrite: () => verdictRewrite
+});
+
+// ../rules/part-read/rule.ts
 var exports_rule13 = {};
 __export(exports_rule13, {
+  apply: () => apply10,
   rule: () => rule13
 });
 
-// ../rules/text-entry-single/rule.ts
+// ../rules/null-not-correct/rule.ts
 var exports_rule14 = {};
 __export(exports_rule14, {
-  apply: () => apply10,
+  apply: () => apply11,
   rule: () => rule14
 });
 
-// ../rules/multi-correct-single/rule.ts
+// ../rules/map-no-mapping/rule.ts
 var exports_rule15 = {};
 __export(exports_rule15, {
+  rule: () => rule15
+});
+
+// ../rules/text-entry-single/rule.ts
+var exports_rule16 = {};
+__export(exports_rule16, {
+  apply: () => apply12,
+  rule: () => rule16
+});
+
+// ../rules/multi-correct-single/rule.ts
+var exports_rule17 = {};
+__export(exports_rule17, {
   Unhandled: () => Unhandled,
   numericSpelling: () => numericSpelling,
   outsideRule: () => outsideRule,
   rewrite: () => rewrite,
-  rule: () => rule15,
+  rule: () => rule17,
   textOf: () => textOf2,
   unhandled: () => unhandled
 });
 
 // ../rules/string-numeric/rule.ts
-var exports_rule16 = {};
-__export(exports_rule16, {
-  apply: () => apply11,
-  rule: () => rule16
-});
-
-// ../rules/empty-default/rule.ts
-var exports_rule17 = {};
-__export(exports_rule17, {
-  apply: () => apply12,
-  rule: () => rule17
-});
-
-// ../rules/case-sensitive-explicit/rule.ts
 var exports_rule18 = {};
 __export(exports_rule18, {
   apply: () => apply13,
   rule: () => rule18
 });
 
-// ../rules/score-decl/rule.ts
+// ../rules/empty-default/rule.ts
 var exports_rule19 = {};
 __export(exports_rule19, {
+  apply: () => apply14,
   rule: () => rule19
 });
 
-// ../rules/max-associations/rule.ts
+// ../rules/case-sensitive-explicit/rule.ts
 var exports_rule20 = {};
 __export(exports_rule20, {
   apply: () => apply15,
   rule: () => rule20
 });
 
-// ../rules/multi-correct-outside/rule.ts
+// ../rules/score-decl/rule.ts
 var exports_rule21 = {};
 __export(exports_rule21, {
+  rule: () => rule21
+});
+
+// ../rules/max-associations/rule.ts
+var exports_rule22 = {};
+__export(exports_rule22, {
+  apply: () => apply17,
+  rule: () => rule22
+});
+
+// ../rules/match-value-list/rule.ts
+var exports_rule23 = {};
+__export(exports_rule23, {
+  apply: () => apply18,
+  rule: () => rule23
+});
+
+// ../rules/multi-correct-outside/rule.ts
+var exports_rule24 = {};
+__export(exports_rule24, {
   rule: () => outsideRule
 });
 
 // ../rules/ggm-image/rule.ts
-var exports_rule22 = {};
-__export(exports_rule22, {
-  apply: () => apply16,
-  rule: () => rule21
+var exports_rule25 = {};
+__export(exports_rule25, {
+  apply: () => apply19,
+  rule: () => rule24
 });
 
 // ../rules/entities/rule.ts
@@ -1153,6 +1175,150 @@ var rule4 = {
   }
 };
 
+// ../rules/integer-lexical/scan.ts
+var isSpace = (c) => c === " " || c === "\t" || c === `
+` || c === "\r";
+function tags(xml) {
+  const out = [];
+  const open = [];
+  let i = 0;
+  for (;; ) {
+    const lt = xml.indexOf("<", i);
+    if (lt < 0)
+      break;
+    const skip = (prefix, close) => {
+      if (!xml.startsWith(prefix, lt))
+        return null;
+      const e = xml.indexOf(close, lt + prefix.length);
+      return e < 0 ? -1 : e + close.length;
+    };
+    const skipped = skip("<!--", "-->") ?? skip("<![CDATA[", "]]>") ?? skip("<?", "?>") ?? skip("<!", ">");
+    if (skipped !== null) {
+      if (skipped < 0)
+        return null;
+      i = skipped;
+      continue;
+    }
+    let j = lt + 1;
+    const isEnd = xml[j] === "/";
+    if (isEnd)
+      j++;
+    const nameAt = j;
+    while (j < xml.length && !isSpace(xml[j]) && xml[j] !== "/" && xml[j] !== ">" && xml[j] !== "<")
+      j++;
+    const name = xml.slice(nameAt, j);
+    if (name === "")
+      return null;
+    const attrsAt = j;
+    let quote = "";
+    while (j < xml.length) {
+      const c = xml[j];
+      if (quote) {
+        if (c === quote)
+          quote = "";
+      } else if (c === '"' || c === "'")
+        quote = c;
+      else if (c === ">" || c === "<")
+        break;
+      j++;
+    }
+    if (j >= xml.length || xml[j] !== ">")
+      return null;
+    const empty = !isEnd && xml[j - 1] === "/" && j - 1 >= attrsAt;
+    const attrs = xml.slice(attrsAt, empty ? j - 1 : j);
+    const tag = { kind: isEnd ? "end" : empty ? "empty" : "start", name, attrs, start: lt, end: j + 1 };
+    if (isEnd) {
+      if (open.pop() !== name || attrs.trim() !== "")
+        return null;
+    } else if (!empty)
+      open.push(name);
+    out.push(tag);
+    i = j + 1;
+  }
+  return open.length === 0 ? out : null;
+}
+function attribute(attrs, name) {
+  let j = 0;
+  while (j < attrs.length) {
+    while (j < attrs.length && isSpace(attrs[j]))
+      j++;
+    const at = j;
+    while (j < attrs.length && attrs[j] !== "=" && !isSpace(attrs[j]))
+      j++;
+    const key = attrs.slice(at, j);
+    while (j < attrs.length && isSpace(attrs[j]))
+      j++;
+    if (attrs[j] !== "=") {
+      if (key === "")
+        return;
+      continue;
+    }
+    j++;
+    while (j < attrs.length && isSpace(attrs[j]))
+      j++;
+    const q = attrs[j];
+    if (q !== '"' && q !== "'")
+      return;
+    const e = attrs.indexOf(q, j + 1);
+    if (e < 0)
+      return;
+    if (key === name)
+      return attrs.slice(j + 1, e);
+    j = e + 1;
+  }
+  return;
+}
+
+// ../rules/integer-lexical/rule.ts
+var NUMERIC = new Set(["qti-equal", "qti-equal-rounded", "qti-gt", "qti-lt", "qti-gte", "qti-lte"]);
+var LEXICAL = /^[ \t\r\n]*[+-]?[0-9]+[ \t\r\n]*$/;
+function oldReading(text) {
+  const n = parseInt(text, 10);
+  if (!Number.isSafeInteger(n))
+    return null;
+  return String(n === 0 ? 0 : n);
+}
+function apply3(xml) {
+  const all = tags(xml);
+  if (all === null)
+    return null;
+  const edits = [];
+  const parents = [];
+  for (let k = 0;k < all.length; k++) {
+    const t = all[k];
+    if (t.kind === "end") {
+      parents.pop();
+      continue;
+    }
+    if (t.kind === "empty")
+      continue;
+    const close = all[k + 1];
+    if (t.name === "qti-base-value" && close?.kind === "end" && attribute(t.attrs, "base-type") === "integer" && NUMERIC.has(parents.at(-1) ?? "")) {
+      const text = xml.slice(t.end, close.start);
+      if (!text.includes("<") && !text.includes("&") && !LEXICAL.test(text)) {
+        const read = oldReading(text);
+        if (read !== null)
+          edits.push([t.end, close.start, read]);
+      }
+    }
+    parents.push(t.name);
+  }
+  if (edits.length === 0)
+    return null;
+  let out = "", at = 0;
+  for (const [a, b, s] of edits) {
+    out += xml.slice(at, a) + s;
+    at = b;
+  }
+  return out + xml.slice(at);
+}
+var rule5 = {
+  id: "integer-lexical",
+  clause: "QTI 3.0.1 IM 6.9.2 baseValue; XSD 1.1 Part 2 xs:integer lexical space [+-]?[0-9]+",
+  apply: apply3,
+  path: "content"
+};
+
 // ../rules/math-equal/xml.ts
 var NAME3 = /[A-Za-z_:À-￿][-A-Za-z0-9_:.·À-￿]*/y;
 var SPACE3 = /[ \t\r\n]*/y;
@@ -1337,7 +1503,7 @@ function* descendants2(el) {
 // ../rules/math-equal/rule.ts
 var MATH_EQUAL = "math.equal";
 var ALGEBRAIC_EQUIVALENCE = "com.alpha-1edtech.AlgebraicEquivalence";
-var rule5 = {
+var rule6 = {
   id: "math-equal",
   clause: "QTI 3.0.1 ASI §5.37 CustomOperator (class: 'simple sub-classes ... tool specific'): rename an unimplemented sub-class to the registered one of the same meaning",
   path: "content",
@@ -1383,6 +1549,58 @@ var rule5 = {
   }
 };
 
+// ../rules/body-close/rule.ts
+var ROOT_CHILDREN = new Set([
+  "qti-context-declaration",
+  "qti-response-declaration",
+  "qti-outcome-declaration",
+  "qti-template-declaration",
+  "qti-template-processing",
+  "qti-assessment-stimulus-ref",
+  "qti-companion-materials-info",
+  "qti-stylesheet",
+  "qti-item-body",
+  "qti-catalog-info",
+  "qti-response-processing",
+  "qti-modal-feedback"
+]);
+var isInteraction = (e) => e.local.startsWith("qti-") && e.local.endsWith("-interaction");
+var within2 = (e, a) => {
+  for (let p = e;p; p = p.parent)
+    if (p === a)
+      return true;
+  return false;
+};
+function apply4(xml) {
+  const root = parseXml(xml);
+  if (!root || root.local !== "qti-assessment-item")
+    return null;
+  const bodies = root.children.filter((c) => c.local === "qti-item-body");
+  if (bodies.length !== 1)
+    return null;
+  const body = bodies[0];
+  const run = [];
+  for (const c of root.children.slice(root.children.indexOf(body) + 1)) {
+    if (ROOT_CHILDREN.has(c.local))
+      break;
+    run.push(c);
+  }
+  const outside = [...descendants(root)].filter((e) => isInteraction(e) && !within2(e, body));
+  if (outside.length === 0 || !outside.every((e) => run.some((r) => within2(e, r))))
+    return null;
+  if (xml.slice(body.start, body.end).endsWith("/>"))
+    return null;
+  const endTag = xml.lastIndexOf("</", body.end - 1);
+  const last = run[run.length - 1];
+  return xml.slice(0, endTag) + xml.slice(body.end, last.end) + xml.slice(endTag, body.end) + xml.slice(last.end);
+}
+var rule7 = {
+  id: "body-close",
+  clause: "QTI 3.0.1 ASI §5.66 ItemBody (XSD AssessmentItem sequence): interactions are content of qti-item-body, not children of qti-assessment-item",
+  apply: apply4,
+  path: "content"
+};
+
 // ../rules/rp-placement/rule.ts
 var leadingSpace = (xml, at) => {
   let i = at;
@@ -1390,7 +1608,7 @@ var leadingSpace = (xml, at) => {
     i--;
   return i;
 };
-function apply3(xml) {
+function apply5(xml) {
   const root = parseXml(xml);
   if (!root || root.local !== "qti-assessment-item")
     return null;
@@ -1407,17 +1625,17 @@ function apply3(xml) {
     return null;
   return xml.slice(0, cutFrom) + xml.slice(rp.end, lead) + moved + xml.slice(lead);
 }
-var rule6 = {
+var rule8 = {
   id: "rp-placement",
   clause: "QTI 3.0.1 ASI §5.113 ResponseProcessing: a child of qti-assessment-item after qti-item-body (XSD AssessmentItem sequence)",
-  apply: apply3,
+  apply: apply5,
   path: "content"
 };
 
 // ../rules/dup-choice-within/rule.ts
 var CHOICE = new Set(["qti-associable-hotspot", "qti-gap", "qti-gap-img", "qti-gap-text", "qti-hotspot-choice", "qti-hottext", "qti-inline-choice", "qti-simple-associable-choice", "qti-simple-choice"]);
 var NUMBERED = /^(.*?)(\d+)$/;
-function apply4(xml) {
+function apply6(xml) {
   const root = parseXml(xml);
   if (!root || root.local !== "qti-assessment-item")
     return null;
@@ -1487,10 +1705,10 @@ function apply4(xml) {
   }
   return out + xml.slice(from);
 }
-var rule7 = {
+var rule9 = {
   id: "dup-choice-within",
   clause: 'QTI 3.0.1 ASI §5.7.1 / §5.55.1 / §5.67.1 / §5.131.1 choice identifier: "must not be used by any other choice"',
-  apply: apply4,
+  apply: apply6,
   path: "content"
 };
 
@@ -1509,7 +1727,7 @@ var leadingSpace2 = (xml, at) => {
     i--;
   return xml.slice(i, at);
 };
-function apply5(xml) {
+function apply7(xml) {
   if (/<(?:[A-Za-z_][-\w.]*:)?qti-response-processing[\s/>]/.test(xml))
     return null;
   const root = parseXml(xml);
@@ -1529,10 +1747,10 @@ function apply5(xml) {
   const at = target - ws.length;
   return xml.slice(0, at) + ws + program + xml.slice(at);
 }
-var rule8 = {
+var rule10 = {
   id: "rp-declare",
   clause: "QTI 3.0.1 ASI §5.113 ResponseProcessing (AssessmentItem [0..1]; XSD sequence after qti-item-body), §2.5.1 match_correct template URL",
-  apply: apply5,
+  apply: apply7,
   path: "content"
 };
 
@@ -2367,7 +2585,7 @@ var declareScore = (xml) => {
   const at = last ? last.end : xml.indexOf(">", root.attrsEnd) + 1;
   return `${xml.slice(0, at)}<${prefix}qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>${xml.slice(at)}`;
 };
-function apply6(xml) {
+function apply8(xml) {
   const a = analyze(xml);
   if (a.kind === "declare")
     return declare(xml, a.maximum);
@@ -2384,15 +2602,15 @@ function apply6(xml) {
   }
   return null;
 }
-var rule9 = {
+var rule11 = {
   id: "full-marks",
   clause: "QTI 3.0.1 ASI Information Model, OutcomeDeclaration.normalMaximum (Float [0..1], 'must be a positive value'); XSD qti-outcome-declaration/@normal-maximum; qti-pie spec-readings 16",
-  apply: apply6
+  apply: apply8
 };
 
 // ../rules/score-from-verdict/rule.ts
 var SCORE_DECL = `<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>`;
-function apply7(xml) {
+function apply9(xml) {
   const root = parseXml(xml);
   if (!root)
     return null;
@@ -2404,10 +2622,10 @@ function apply7(xml) {
   const v = verdictRewrite(xml.slice(0, at) + SCORE_DECL + xml.slice(at));
   return v ? v.xml.slice(0, at) + v.xml.slice(at + SCORE_DECL.length) : null;
 }
-var rule10 = {
+var rule12 = {
   id: "score-from-verdict",
   clause: "QTI 3.0.1 ASI §5.130 SetOutcomeValue and §5.108 SCORE (an item's score is what its rules set; no verdict reading)",
-  apply: apply7,
+  apply: apply9,
   path: "content"
 };
 
@@ -2421,7 +2639,7 @@ var literal = (set) => {
 };
 var scoreSets = (rules) => rules.filter((r) => r.local === "qti-set-outcome-value" && attr(r, "identifier") === "SCORE");
 var closeStart = (xml, el) => xml.lastIndexOf("</", el.end - 1);
-function apply8(xml) {
+function apply10(xml) {
   if (!xml.includes("response-processing"))
     return null;
   const root = parseXml(xml);
@@ -2490,10 +2708,10 @@ function apply8(xml) {
   const at = closeStart(xml, rp);
   return xml.slice(0, at) + program + xml.slice(at);
 }
-var rule11 = {
+var rule13 = {
   id: "part-read",
   clause: "QTI 3.0.1 ASI §5.113 ResponseProcessing (outcomes assigned from the responses) as qti-pie reads it: every scored part is read",
-  apply: apply8,
+  apply: apply10,
   path: "content"
 };
 
@@ -2517,7 +2735,7 @@ var literalScore = (rules) => {
   }
   return v;
 };
-function apply9(xml) {
+function apply11(xml) {
   if (!xml.includes("qti-not"))
     return null;
   const root = parseXml(xml);
@@ -2556,10 +2774,10 @@ function apply9(xml) {
   }
   return out + xml.slice(from);
 }
-var rule12 = {
+var rule14 = {
   id: "null-not-correct",
   clause: "QTI 3.0.1 ASI §6.38.2 ResponseIf (a NULL condition is not true), §6.9.3 and, §6.9.39 not; §4.2 NULL = no response",
-  apply: apply9,
+  apply: apply11,
   path: "content"
 };
 
@@ -2751,7 +2969,7 @@ var prefixOf = (el) => el.name.slice(0, el.name.length - el.local.length);
 var attrText = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;").replace(/\t/g, "&#9;").replace(/\n/g, "&#10;").replace(/\r/g, "&#13;");
 var escapeId = (s) => attrText(s);
 var templateName = (uri) => collapse2(uri).replace(/^.*\//, "").replace(/\.xml$/, "");
-var rule13 = {
+var rule15 = {
   id: "map-no-mapping",
   clause: "QTI 3.0.1 IM §6.9.47 qti-map-response (mapping must be declared), §5.88 Mapping, §2.5 match_correct template",
   apply(xml) {
@@ -2896,7 +3114,7 @@ var SINGLE_VALUED = new Set([
 ]);
 var READERS = new Set(["qti-variable", "qti-correct", "qti-default", "qti-map-response"]);
 var card = (d) => (attr(d, "cardinality") ?? "single").trim();
-function apply10(xml) {
+function apply12(xml) {
   if (!/cardinality\s*=\s*["']\s*(multiple|ordered)/.test(xml))
     return null;
   const root = parseXml(xml);
@@ -2987,10 +3205,10 @@ function apply10(xml) {
   }
   return out + xml.slice(from);
 }
-var rule14 = {
+var rule16 = {
   id: "text-entry-single",
   clause: "QTI 3.0.1 ASI §5.15.7 TextEntryInteraction: its response variable is of single cardinality",
-  apply: apply10,
+  apply: apply12,
   path: "content"
 };
 
@@ -3410,7 +3628,7 @@ function run(xml, mode) {
   }
 }
 var CLAUSE = "QTI 3.0.1 IM §8.17 CardinalityEnum (single: a single value), §5.35 CorrectResponse; §2.11.3 qti-or/qti-match";
-var rule15 = { id: "multi-correct-single", clause: CLAUSE, path: "content", apply: (xml) => rewrite(xml, "store") };
+var rule17 = { id: "multi-correct-single", clause: CLAUSE, path: "content", apply: (xml) => rewrite(xml, "store") };
 var outsideRule = { id: "multi-correct-outside", clause: CLAUSE, path: "shim", apply: (xml) => rewrite(xml, "memory") };
 
 // ../rules/string-numeric/rule.ts
@@ -3448,7 +3666,7 @@ function readsIn(xml) {
   }
   return reads;
 }
-function apply11(xml) {
+function apply13(xml) {
   let reads = null;
   const edits = [];
   for (const m of xml.matchAll(RESP)) {
@@ -3487,10 +3705,10 @@ function apply11(xml) {
   }
   return out + xml.slice(at);
 }
-var rule16 = {
+var rule18 = {
   id: "string-numeric",
   clause: "QTI 3.0.1 IM 6.9.13-6.9.18 (numeric comparison operands are single float/integer); BaseTypeEnum float on a text-entry response",
-  apply: apply11,
+  apply: apply13,
   path: "content"
 };
 
@@ -3499,7 +3717,7 @@ var DECL = /<qti-(outcome|template)-declaration\b([^>]*?)(\/?)>/g;
 var BASE_TYPE = /\bbase-type\s*=\s*(?:"([^"]*)"|'([^']*)')/;
 var DEFAULT = /<qti-default-value\b[^>]*?(?:\/>|>([\s\S]*?)<\/qti-default-value\s*>)/y;
 var NO_VALUE = /^(?:\s|<!--[\s\S]*?-->|<qti-value\b[^>]*?\/>|<qti-value\b[^>]*?>\s*<\/qti-value\s*>)*$/;
-function apply12(xml) {
+function apply14(xml) {
   const cuts = [];
   for (const m of xml.matchAll(DECL)) {
     if (m[3] === "/")
@@ -3537,10 +3755,10 @@ function apply12(xml) {
   }
   return out + xml.slice(at);
 }
-var rule17 = {
+var rule19 = {
   id: "empty-default",
   clause: "QTI 3.0.1 ASI OutcomeDeclaration/TemplateDeclaration DefaultValue (1..* Value of the base type; absent default = NULL)",
-  apply: apply12,
+  apply: apply14,
   path: "content"
 };
 
@@ -3551,7 +3769,7 @@ var cased = (s) => {
       return true;
   return false;
 };
-function apply13(xml) {
+function apply15(xml) {
   if (!xml.includes("qti-string-match") && !xml.includes("qti-map-entry"))
     return null;
   const root = parseXml(xml);
@@ -3587,10 +3805,10 @@ function apply13(xml) {
   }
   return out + xml.slice(from);
 }
-var rule18 = {
+var rule20 = {
   id: "case-sensitive-explicit",
   clause: "QTI 3.0.1 ASI §7.21.3 MapEntry.caseSensitive (default false) and XSD qti-string-match/@case-sensitive (required)",
-  apply: apply13,
+  apply: apply15,
   path: "content"
 };
 
@@ -3729,7 +3947,7 @@ function leadOf(xml, at) {
   return nl < 0 ? run : run.slice(nl > 0 && run[nl - 1] === "\r" ? nl - 1 : nl);
 }
 var CREDIT_OUTCOMES = ["SCORE", "MAXSCORE"];
-function apply14(xml) {
+function apply16(xml) {
   const tags = scan2(xml);
   if (!tags)
     return null;
@@ -3969,10 +4187,10 @@ function otherOutcomes(xml, tags, children, rp, rpClose) {
   }
   return out;
 }
-var rule19 = {
+var rule21 = {
   id: "score-decl",
   clause: "QTI 3.0.1 ASI §5.130.2 SetOutcomeValue (declared outcome, matching base-type and cardinality); AssessmentItem.Type sequence",
-  apply: apply14
+  apply: apply16
 };
 
 // ../rules/max-associations/xml.ts
@@ -4240,7 +4458,7 @@ function interactionEdits(el, key, edits) {
       setCount(c, "match-max", Math.max(p, u, count(attr7(c, "match-min")) ?? 0), edits);
   }
 }
-function apply15(xml) {
+function apply17(xml) {
   if (!/max-associations|-interaction/.test(xml))
     return null;
   const root = parseXml5(xml);
@@ -4273,10 +4491,109 @@ function apply15(xml) {
     out = out.slice(0, e.at) + e.text + out.slice(e.end);
   return out;
 }
-var rule20 = {
+var rule22 = {
   id: "max-associations",
   clause: "QTI 3.0.1 ASI XSD max-associations/max-choices default 1 (IM 5.8.2, 5.57.3, 5.59.2, 5.60.2, 5.89.2, 5.30.2, 5.66.2, 5.68.1), match-max (5.7.8)",
-  apply: apply15,
+  apply: apply17,
+  path: "content"
+};
+
+// ../rules/match-value-list/rule.ts
+var xmlTrim = (s) => s.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "");
+var COUNT2 = /^[0-9]+$/;
+var POSITIVE = /^[+]?[0-9]*\.?[0-9]+$/;
+var BRANCH = new Set(["qti-response-if", "qti-response-else-if"]);
+var HIDING = /^qti-(template|feedback)(-|$)/;
+var credits = (branch) => {
+  const sets = branch.children.filter((c) => c.local === "qti-set-outcome-value" && attr(c, "identifier") === "SCORE");
+  return sets.length > 0 && sets.every((c) => {
+    const v = c.children[0];
+    if (c.children.length !== 1 || v.local !== "qti-base-value" || v.children.length !== 0)
+      return false;
+    const t = xmlTrim(v.text);
+    return POSITIVE.test(t) && +t > 0;
+  });
+};
+function apply18(xml) {
+  if (!xml.includes("qti-or"))
+    return null;
+  const root = parseXml(xml);
+  if (!root || root.local !== "qti-assessment-item")
+    return null;
+  const all = [...descendants(root)];
+  const posts = (r, key) => {
+    const b = all.filter((el) => attr(el, "response-identifier") === r);
+    if (b.length !== 1 || b[0].local !== "qti-choice-interaction")
+      return false;
+    const ci = b[0];
+    let body = false;
+    for (let up = ci.parent;up; up = up.parent) {
+      if (HIDING.test(up.local))
+        return false;
+      if (up.local === "qti-item-body" && up.parent === root)
+        body = true;
+    }
+    if (!body)
+      return false;
+    const max = attr(ci, "max-choices") ?? "1", min = attr(ci, "min-choices") ?? "0";
+    if (!COUNT2.test(max) || !COUNT2.test(min))
+      return false;
+    if (+max !== 0 && +max < key.length || +min > key.length)
+      return false;
+    const offered = new Set(ci.children.filter((c) => c.local === "qti-simple-choice" && attr(c, "template-identifier") === undefined && attr(c, "show-hide") === undefined).map((c) => attr(c, "identifier")));
+    return key.every((k) => offered.has(k));
+  };
+  const keyOf = (r) => {
+    const ds = root.children.filter((d) => d.local === "qti-response-declaration" && attr(d, "identifier") === r);
+    if (ds.length !== 1)
+      return;
+    const d = ds[0];
+    if (attr(d, "cardinality") !== "multiple" || attr(d, "base-type") !== "identifier")
+      return;
+    const cr = d.children.find((c) => c.local === "qti-correct-response");
+    const key = cr?.children.filter((v) => v.local === "qti-value").map((v) => xmlTrim(v.text));
+    return key && key.length > 0 && new Set(key).size === key.length ? key : undefined;
+  };
+  const edits = [];
+  for (const el of all) {
+    if (el.local !== "qti-or" || el.attrs.length > 0)
+      continue;
+    const m = el.parent;
+    if (!m || m.local !== "qti-match" || m.children.length !== 2)
+      continue;
+    if (!m.parent || !BRANCH.has(m.parent.local) || m.parent.children[0] !== m || !credits(m.parent))
+      continue;
+    const v = m.children.find((c) => c !== el);
+    if (v.local !== "qti-variable")
+      continue;
+    const r = attr(v, "identifier") ?? "";
+    const key = keyOf(r);
+    if (!key || !posts(r, key))
+      continue;
+    if (!el.children.every((c) => c.local === "qti-base-value" && attr(c, "base-type") === "identifier" && c.children.length === 0))
+      continue;
+    const vals = new Set(el.children.map((c) => xmlTrim(c.text)));
+    if (vals.size !== el.children.length || vals.size !== key.length || !key.every((k) => vals.has(k)))
+      continue;
+    const name = el.name.slice(0, el.name.length - el.local.length) + "qti-multiple";
+    const close = xml.lastIndexOf(`</${el.name}`, el.end);
+    if (close < el.start)
+      continue;
+    edits.push([el.start + 1, el.start + 1 + el.name.length, name], [close + 2, close + 2 + el.name.length, name]);
+  }
+  if (edits.length === 0 || edits.length / 2 !== all.filter((el) => el.local === "qti-or" || el.local === "qti-and").length)
+    return null;
+  let out = "", from = 0;
+  for (const [s, e, t] of edits) {
+    out += xml.slice(from, s) + t;
+    from = e;
+  }
+  return out + xml.slice(from);
+}
+var rule23 = {
+  id: "match-value-list",
+  clause: "QTI 3.0.1 IM 6.9.21 match (operands of one base type and cardinality) and 6.9.27 multiple; XSD qti-or takes logic operands",
+  apply: apply18,
   path: "content"
 };
 // ../rules/ggm-image/xml.ts
@@ -4462,9 +4779,9 @@ function* descendants6(el) {
 
 // ../rules/ggm-image/rule.ts
 var GIF = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
-var COUNT2 = /^\s*\+?([0-9]+)\s*$/;
+var COUNT3 = /^\s*\+?([0-9]+)\s*$/;
 var esc = (v) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
-function apply16(xml) {
+function apply19(xml) {
   if (!xml.includes("graphic-gap-match-interaction"))
     return null;
   const root = parseXml6(xml);
@@ -4501,7 +4818,7 @@ function apply16(xml) {
     const at = prompt && kids[0] === prompt ? prompt.end : g.contentStart;
     let text = "";
     if (!hasImage) {
-      const w = COUNT2.exec(attr8(g, "data-layout-width") ?? ""), h = COUNT2.exec(attr8(g, "data-layout-height") ?? "");
+      const w = COUNT3.exec(attr8(g, "data-layout-width") ?? ""), h = COUNT3.exec(attr8(g, "data-layout-height") ?? "");
       text += `<${p}img src="${GIF}" alt=""${w && h ? ` width="${w[1]}" height="${h[1]}"` : ""}/>`;
     }
     if (!hasChoice)
@@ -4520,10 +4837,10 @@ function apply16(xml) {
     out = out.slice(0, e.at) + e.text + out.slice(e.at);
   return out;
 }
-var rule21 = {
+var rule24 = {
   id: "ggm-image",
   clause: "QTI 3.0.1 ASI XSD GraphicGapMatchInteractionDType (image 1, gap choice 1+), IM 5.60.7",
-  apply: apply16,
+  apply: apply19,
   path: "shim"
 };
 
@@ -4534,24 +4851,27 @@ var RULES = [
   asRule("qti2-attribute-names", exports_rule2),
   asRule("identifiers", exports_rule3),
   asRule("template-url", exports_rule4),
-  asRule("math-equal", exports_rule5),
-  asRule("rp-placement", exports_rule6),
-  asRule("dup-choice-within", exports_rule7),
-  asRule("rp-declare", exports_rule8),
-  asRule("score-from-verdict", exports_rule10),
-  asRule("part-read", exports_rule11),
-  asRule("null-not-correct", exports_rule12),
-  asRule("map-no-mapping", exports_rule13),
-  asRule("text-entry-single", exports_rule14),
-  asRule("multi-correct-single", exports_rule15),
-  asRule("string-numeric", exports_rule16),
-  asRule("empty-default", exports_rule17),
-  asRule("case-sensitive-explicit", exports_rule18),
-  asRule("score-decl", exports_rule19),
-  asRule("max-associations", exports_rule20),
-  asRule("multi-correct-outside", exports_rule21),
-  asRule("ggm-image", exports_rule22),
-  asRule("full-marks", exports_rule9)
+  asRule("integer-lexical", exports_rule5),
+  asRule("math-equal", exports_rule6),
+  asRule("body-close", exports_rule7),
+  asRule("rp-placement", exports_rule8),
+  asRule("dup-choice-within", exports_rule9),
+  asRule("rp-declare", exports_rule10),
+  asRule("score-from-verdict", exports_rule12),
+  asRule("part-read", exports_rule13),
+  asRule("null-not-correct", exports_rule14),
+  asRule("map-no-mapping", exports_rule15),
+  asRule("text-entry-single", exports_rule16),
+  asRule("multi-correct-single", exports_rule17),
+  asRule("string-numeric", exports_rule18),
+  asRule("empty-default", exports_rule19),
+  asRule("case-sensitive-explicit", exports_rule20),
+  asRule("score-decl", exports_rule21),
+  asRule("max-associations", exports_rule22),
+  asRule("match-value-list", exports_rule23),
+  asRule("multi-correct-outside", exports_rule24),
+  asRule("ggm-image", exports_rule25),
+  asRule("full-marks", exports_rule11)
 ];
 var MISSING = [];
 var pathOf = (r) => r.path ?? (r.id === "full-marks" ? "shim" : "content");

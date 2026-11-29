@@ -83,6 +83,14 @@ import { heldOf, Responses } from "@qti-pie/plate/ui/client";
 import { framePage, landHeight } from "@qti-pie/plate/ui/pci-frame";
 
 /**
+ * The digest of the frame page this build writes, as `framePage` computes it, which the host's
+ * facts carry and the harness's page hands the frame as plate's island does.
+ */
+const { digest: frameDigest } = await Effect.runPromise(
+  framePage.pipe(Effect.provide(Digest.layerWebCrypto)),
+);
+
+/**
  * A step of the harness failed: Chrome, the server, a file of the fixture, or a page's script.
  */
 export class HostedPciFailure extends Data.TaggedError("HostedPciFailure")<{
@@ -273,7 +281,7 @@ export const hostedItem = Effect.fn("hostedItem")(function* hostedItem(
   const configuration = yield* Effect.orDie(configure({ assets: [], seed: "" }));
   const props: ItemProps = {
     configuration,
-    host: { pci: { loader, modules: new Map([[pci.response, routes]]) } },
+    host: { pci: { digest: frameDigest, loader, modules: new Map([[pci.response, routes]]) } },
     instance: "hosted",
     item: accepted,
     mode: "answering",
@@ -361,7 +369,7 @@ window.startPci = (start) => new Promise((settle) => {
     const message = event.data;
     if (event.source !== ours.contentWindow || message === null || typeof message !== "object" || message.nonce !== nonce) return;
     window.frameMessages.push(message);
-    if (message.kind === "booted") post({ kind: "load", markup: start.markup, templates: [], routes: start.routes, entry: start.entry, lang: "en-US", dir: "ltr", title: start.title, ratio: devicePixelRatio });
+    if (message.kind === "booted") post({ kind: "load", digest: ${JSON.stringify(frameDigest)}, markup: start.markup, templates: [], routes: start.routes, entry: start.entry, lang: "en-US", dir: "ltr", title: start.title, ratio: devicePixelRatio });
     if (message.kind === "registered") post({ kind: "instantiate", typeIdentifier: start.typeIdentifier, configuration: start.configuration, state: start.state });
     if (message.kind === "height") landHeight(ours, message.pixels, Math.max(1200, message.pixels), post);
     if (message.kind === "ready" || message.kind === "failed") settle(message);
@@ -411,7 +419,12 @@ const harnessServer = (
       } else if (pathname === "/frame.html") {
         response.writeHead(200, frame.headers).end(frame.html);
       } else if (pathname === `/${module.path}`) {
-        response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" }).end(script);
+        response
+          .writeHead(200, {
+            "access-control-allow-origin": "*",
+            "content-type": "text/javascript; charset=utf-8",
+          })
+          .end(script);
       } else {
         response.writeHead(404).end();
       }
@@ -450,7 +463,7 @@ const chrome = chromeFor((step, cause) => new HostedPciFailure({ cause, step }))
  */
 export interface FrameMessage {
   readonly kind: string;
-  readonly reason?: string;
+  readonly failure?: unknown;
   readonly response?: unknown;
   readonly state?: unknown;
   readonly value?: unknown;

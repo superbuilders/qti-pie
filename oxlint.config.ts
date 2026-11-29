@@ -509,6 +509,7 @@ export default defineConfig({
               "packages/plate/src/ui/item/interactions/index.tsx",
               "packages/plate/src/ui/item/interactions/labels.ts",
               "packages/plate/src/ui/item/item.tsx",
+              "packages/plate/src/ui/portable-custom/island.test.tsx",
               "packages/plate/src/ui/position-object/position-object.tsx",
               "packages/plate/src/ui/select-point/select-point.tsx",
             ],

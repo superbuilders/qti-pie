@@ -470,7 +470,7 @@ const running = (trays: Trays, played: Played, bound: Bound) =>
     const started: Started = yield* Effect.orDie(trays.start(played.hosted, bound));
 
     if (started.kind === "failed") {
-      return assert.fail(`${played.item.id} cannot run: ${started.reason}`);
+      return assert.fail(`${played.item.id} cannot run: ${JSON.stringify(started.failure)}`);
     }
 
     assert.deepStrictEqual(

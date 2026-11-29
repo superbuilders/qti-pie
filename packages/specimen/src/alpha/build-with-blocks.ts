@@ -28,7 +28,7 @@
  * child's finger lands, and a drag a press, a move and a release.
  *
  * The page notes what the frame tells it as JSON in its body's `data-*` attributes (`started`,
- * `reason`, `registered`, `relayed`, `last`, `completed`), which the harness reads and decodes. It
+ * `failure`, `registered`, `relayed`, `last`, `completed`), which the harness reads and decodes. It
  * also hears, at its window before its own relay does, each change the frame posts, and after the
  * relay, in the same task, whether the relay gave it on, so a change that reaches the page and is
  * not relayed fails at once as "not relayed" ({@link NotRelayed}). The
@@ -97,6 +97,14 @@ import { chromeFor, unboundedPrimaryWait } from "#specimen/ui/chrome.ts";
 import { clientExports } from "#specimen/ui/clients.ts";
 import { islandsIn } from "#specimen/ui/rendered.ts";
 import type { Island } from "#specimen/ui/rendered.ts";
+
+/**
+ * The digest of the frame page this build writes, as `framePage` computes it, which the host's
+ * facts carry and the harness's page hands the frame as plate's island does.
+ */
+const { digest: frameDigest } = await Effect.runPromise(
+  framePage.pipe(Effect.provide(Digest.layerWebCrypto)),
+);
 
 /**
  * A kind of base-ten piece, as the item's supply names it.
@@ -406,7 +414,11 @@ export const blocksHosted = Effect.fn("specimen.blocks.hosted")(function* blocks
     (file) => blocksPackage.has(file),
   );
   const host: HostFacts = {
-    pci: { loader, modules: new Map([[pci.response, resolution.routes.map(servedRoute)]]) },
+    pci: {
+      digest: frameDigest,
+      loader,
+      modules: new Map([[pci.response, resolution.routes.map(servedRoute)]]),
+    },
   };
   const configuration = yield* Effect.orDie(configure({ assets: [], seed: "" }));
   const props: ItemProps = {
@@ -531,7 +543,7 @@ window.addEventListener("message", (event) => {
   if (event.source !== frame.contentWindow || message === null || message.nonce !== nonce) return;
   if (message.kind === "booted") {
     const absolute = (url) => url === undefined ? undefined : new URL(url, location.href).href;
-    post({ kind: "load", markup: setup.markup, templates: [], entry: setup.frame.entry,
+    post({ kind: "load", digest: ${JSON.stringify(frameDigest)}, markup: setup.markup, templates: [], entry: setup.frame.entry,
       routes: setup.frame.routes.map((route) => ({ ...route, primary: absolute(route.primary),
         fallback: route.fallback === undefined ? undefined
           : { ...route.fallback, location: absolute(route.fallback.location) } })),
@@ -543,7 +555,7 @@ window.addEventListener("message", (event) => {
         status: "interacting", templateVariables: {}, contextVariables: {},
         boundTo: { [setup.response]: setup.bound } } });
   } else if (message.kind === "ready" || message.kind === "failed") {
-    note("reason", message.reason ?? "");
+    note("failure", message.failure ?? null);
     note("started", message.kind);
   } else if (message.kind === "changed") {
     relayed.push(message.value);
@@ -616,7 +628,11 @@ const serveWith =
       response.writeHead(404).end();
     } else {
       response
-        .writeHead(200, { "content-type": typeOf(pathname), "x-content-type-options": "nosniff" })
+        .writeHead(200, {
+          "access-control-allow-origin": "*",
+          "content-type": typeOf(pathname),
+          "x-content-type-options": "nosniff",
+        })
         .end(file);
     }
   };

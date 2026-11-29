@@ -191,6 +191,50 @@ export type Interaction =
  * The response bindings each interaction element takes: the cardinalities, and but for a record the
  * base types (the SQL grader's `module` table).
  */
+/**
+ * Every gate an interaction's content or one of its members shows by: the gates of the content
+ * that holds it, and each choice's, gap's, source's or target's own. A gate reads its variable from
+ * the outcomes the last attempt left, so what sets that variable decides what the next attempt
+ * can answer (reading `score-read-mappings`). Every kind is named, so a new one says where its
+ * gates are before it compiles.
+ *
+ * @param interaction - The interaction.
+ * @returns Its gates.
+ */
+export const gatesOf = (interaction: Interaction): readonly Gate[] => {
+  const held = (members: readonly { readonly gate: Gate | undefined }[]): readonly Gate[] =>
+    members.flatMap((member) => (member.gate === undefined ? [] : [member.gate]));
+  switch (interaction.kind) {
+    case "choice":
+    case "hotspot":
+    case "hottext":
+    case "inline-choice":
+    case "order": {
+      return [...interaction.gates, ...held(interaction.choices)];
+    }
+    case "gap-match": {
+      return [...interaction.gates, ...held(interaction.gaps), ...held(interaction.sources)];
+    }
+    case "match": {
+      return [...interaction.gates, ...held(interaction.sources), ...held(interaction.targets)];
+    }
+    case "associate":
+    case "end-attempt":
+    case "extended-text":
+    case "graphic-associate":
+    case "graphic-gap-match":
+    case "graphic-order":
+    case "media":
+    case "portable-custom":
+    case "position-object":
+    case "select-point":
+    case "slider":
+    case "text-entry": {
+      return interaction.gates;
+    }
+  }
+};
+
 const bindings = {
   "qti-associate-interaction": {
     bases: ["pair"],

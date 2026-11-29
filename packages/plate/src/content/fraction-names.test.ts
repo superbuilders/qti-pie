@@ -19,7 +19,8 @@
  *   with an `mo` between keeps its digits and its operator.
  * - FN5, rows alone: a whole number then a fraction as the two children of each row element is a
  *   mixed number, and as the two operands of each positional schema (`msup`, `mfrac`, `mroot`, a
- *   script) is no mixed number: 2 to the one half, 2 over three fourths.
+ *   script) is no mixed number, its 2 said apart: 2 raised to the three fourths power, the three
+ *   fourths root of 2.
  *
  * Kills: a mixed number formed among a schema's operands fails FN5 at `mfrac`; saying a mixed
  * number's whole number by its digits beside its fraction ("2 three fourths")
@@ -350,6 +351,38 @@ const schemata = wordOf(
 );
 
 /**
+ * What a row element says of 2 then three fourths as its children, a mixed number: a square root's
+ * radicand of two terms said between "the square root of" and "end root"
+ * (`#plate/content/script-names.ts`), every other row's bare.
+ *
+ * @param schema The row element.
+ * @returns Its words.
+ */
+const rowSaid = (schema: string): string =>
+  schema === "msqrt"
+    ? "the square root of two and three fourths end root"
+    : "two and three fourths";
+
+/**
+ * What each positional schema says of 2 then three fourths as its two operands, its 2 said apart:
+ * a script's or a root's spoken structure where its schema takes two operands
+ * (`#plate/content/script-names.ts`), its tokens in order where it takes other than two.
+ */
+const operandsSaid: ReadonlyMap<string, string> = new Map(
+  Object.entries({
+    mfrac: "2 three fourths",
+    mmultiscripts: "2 three fourths",
+    mover: "2 with three fourths above",
+    mroot: "the three fourths root of 2",
+    msub: "2 sub three fourths",
+    msubsup: "2 three fourths",
+    msup: "2 raised to the three fourths power",
+    munder: "2 with three fourths below",
+    munderover: "2 three fourths",
+  } satisfies Record<string, string>),
+);
+
+/**
  * The cases of {@link schemata}: nine row elements and nine positional schemata.
  */
 const SCHEMATA = 18;
@@ -541,7 +574,7 @@ describe("the names of common fractions", () => {
 
                 assert.strictEqual(
                   said,
-                  rows.has(schema) ? "two and three fourths" : "2 three fourths",
+                  rows.has(schema) ? rowSaid(schema) : operandsSaid.get(schema),
                   schema,
                 );
               }),

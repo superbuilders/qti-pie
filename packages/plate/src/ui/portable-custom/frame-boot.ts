@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 /**
  * The frame side of a Portable Custom Interaction's (Q-16) host: the one script the frame page
  * runs (`#plate/ui/portable-custom/frame-page.ts`), as one function, {@link bootFrame}, whose
@@ -33,6 +34,11 @@
  *    as it is when the page navigates away or the island's frame is removed with no time left to
  *    ask. A document the cache keeps may come back, so its PCI stays as it was.
  *
+ * The child's input inside the frame counts as the child's presence: on each of the presence
+ * beacon's input events at the frame's window (`presenceInputEvents` in
+ * `#plate/ui/presence/beacon.ts`, the one roster), it posts `touched`, at most once per beacon
+ * period, which the island hands the beacon, whose own listeners are on the page's window alone.
+ *
  * Its height follows its content: a `ResizeObserver` on the document's root element posts the whole
  * pixels of its border box's block size, which the island writes as the frame's `height` attribute.
  * The boot's own stylesheet, put first in the head before any PCI code, pins the root's geometry
@@ -42,12 +48,17 @@
  * reaches its own by a line through two echoes, and content sized from the viewport's own height,
  * which no height fits, stops within two posts and scrolls the rest.
  *
- * Failure travels as a `failed` message while the PCI is not yet running: a route that exhausts
- * its locations, a module that names a dependency no route defines, no factory for the identifier
+ * Failure travels as a `failed` message while the PCI is not yet running, by a closed cause
+ * (`FrameFailure` in `#plate/pci/frame-protocol.ts`), never a sentence: a route that exhausts its
+ * locations, a module that names a dependency no route defines, no interaction from the factory
  * the island chose, an anonymous `define` no module script of the frame's runs, or an uncaught
- * error in the frame. An uncaught error a module script throws as it runs is its location's
+ * error in the frame, with its message, file and line where the browser gives them, and named
+ * masked where it does not. An uncaught error a module script throws as it runs is its location's
  * failure, set aside once that location's load is decided; any other is the frame's. Once
  * `getInstance` has given the PCI, an uncaught error is the PCI's own and leaves it running.
+ *
+ * It names the DOM's lib itself (`/// <reference lib="dom" />`), so a program that reaches it
+ * through `framePage` on a server, whose own libs hold no DOM, types it as the browser code it is.
  *
  * **Why one function.** The page writes `bootFrame`'s source text, `Function.prototype.toString`'s,
  * as its inline script, so the text is the code whatever compiled this module: Node's type
@@ -66,8 +77,16 @@
  * @see https://github.com/amdjs/amdjs-api/blob/master/AMD.md
  * @see https://www.imsglobal.org/spec/qti/v3p0/impl
  */
-import type { FrameToPage, PciFrameRoute } from "#plate/pci/frame-protocol.ts";
+import type {
+  FrameFailure,
+  FrameToPage,
+  PciFrameRoute,
+  RouteFailure,
+  ScriptUrl,
+  ThrewFailure,
+} from "#plate/pci/frame-protocol.ts";
 import type { BoundConfiguration, PageMessage } from "#plate/ui/portable-custom/protocol.ts";
+import type { presenceBeaconPeriodMillis, presenceInputEvents } from "#plate/ui/presence/beacon.ts";
 
 /**
  * Any function a PCI's code hands the loader or the bridge: an AMD factory, a `require` callback,
@@ -179,25 +198,36 @@ interface AmdDefinition {
 }
 
 /**
- * What loading one location, or one route, came to.
+ * What loading one location, or one route, came to: loaded, or failed by its closed cause.
  */
-type Outcome = { readonly kind: "loaded" } | { readonly kind: "failed"; readonly reason: string };
+type Outcome =
+  | { readonly kind: "loaded" }
+  | { readonly kind: "failed"; readonly failure: RouteFailure };
 
 /**
- * What resolving a module id came to: its exported value, or the first dependency no route
- * defines, with the module that asked for it, none for the module asked for first.
+ * How the loader runs a module's factory: the function, and what it returned alone in a list, or
+ * an empty list where it threw and its throw was reported.
+ */
+type Runner = (call: () => unknown) => readonly unknown[];
+
+/**
+ * What resolving a module id came to: its exported value; the first dependency no route defines,
+ * with the module that asked for it, none for the module asked for first; or a factory that threw,
+ * whose error the frame has reported.
  */
 type Resolution =
   | { readonly kind: "missing"; readonly from: string | undefined; readonly id: string }
-  | { readonly kind: "resolved"; readonly value: unknown };
+  | { readonly kind: "resolved"; readonly value: unknown }
+  | { readonly kind: "threw" };
 
 /**
  * One location's script, as the loader made it: its route's module id, which an anonymous `define`
- * the script runs takes; how its load settles, an uncaught error the script throws as it runs
- * among the ways; and whether its load is still undecided.
+ * the script runs takes; its URL; how its load settles, an uncaught error the script throws as it
+ * runs among the ways; and whether its load is still undecided.
  */
 interface ScriptLoad {
   readonly id: string;
+  readonly url: string;
   loading: boolean;
   readonly settle: (outcome: Outcome) => void;
 }
@@ -318,12 +348,18 @@ interface Fields {
 /**
  * Run a Portable Custom Interaction's frame: install the AMD loader and the bridge, then load,
  * instantiate, relay and complete the PCI as the island asks (the module doc). It does nothing in
- * a frame whose URL names no nonce, since no message of its could be trusted.
+ * a frame whose URL names no nonce, since no message of its could be trusted. It takes only a
+ * `load` that carries its page's digest: one with another, or none, it refuses by the closed cause
+ * `stale` and loads nothing, so an island built with another frame page, a tab opened before a
+ * deploy, fails by name.
  *
  * It reaches nothing but the frame's globals, so its source text runs as it stands: see the
  * module doc.
+ *
+ * @param own The digest of the page the boot is written into (`FrameDigest` in
+ *   `#plate/ui/portable-custom/protocol.ts`), which `framePage` writes as its argument.
  */
-export const bootFrame = (): void => {
+export const bootFrame = (own: string): void => {
   const nonce = decodeURIComponent(location.hash.slice(1));
 
   if (nonce === "") {
@@ -348,6 +384,28 @@ export const bootFrame = (): void => {
 
   const bridgeId = "qtiCustomInteractionContext";
   const commonJsNames = ["require", "exports", "module"] as const;
+  /**
+   * The window events that are the child's input, the presence beacon's one roster
+   * (`presenceInputEvents` in `#plate/ui/presence/beacon.ts`), which the frame relays as
+   * `touched`. Its type is the roster's own, so a roster that gains, loses or reorders an event
+   * fails to compile here until this list is the same: the boot imports no value.
+   */
+  const presenceEvents: typeof presenceInputEvents = [
+    "pointermove",
+    "pointerdown",
+    "click",
+    "keydown",
+    "beforeinput",
+    "input",
+    "scroll",
+    "touchstart",
+  ];
+  /**
+   * The beacon's period (`presenceBeaconPeriodMillis` in `#plate/ui/presence/beacon.ts`), the
+   * least time between two `touched` posts: the beacon reads the child's last input at each tick,
+   * so one post a period is all it can hear. Its type is the beacon's constant's own.
+   */
+  const touchPeriodMs: typeof presenceBeaconPeriodMillis = 1000;
   const inputEvents = ["change", "click", "drop", "input", "keyup", "pointerup"] as const;
   /**
    * The events by which an element's own content changes without a mutation of the document: a
@@ -450,7 +508,15 @@ export const bootFrame = (): void => {
    *   the viewport's, and while it is `visible` the body's is, so a PCI's `overflow: hidden` on
    *   either would leave unreachable the content the frame cannot fit, which content sized from the
    *   viewport's own height always is (the boot's `postHeight`). The viewport takes `visible` as
-   *   `auto` (CSS Overflow 3, §3.3), so this is the value a page that sets neither already has.
+   *   `auto` (CSS Overflow 3, §3.3), so this is the value a page that sets neither already has;
+   * - `overscroll-behavior-x: none`, so a sideways swipe in the frame never chains out of it: the
+   *   root's `overscroll-behavior` is the viewport's (CSS Overscroll Behavior 1, §3), and at `none`
+   *   a horizontal scroll that reaches the frame's edge, or a frame that cannot scroll sideways at
+   *   all, moves neither the host's page nor its history (Chrome's swipe back). A PCI whose own
+   *   parts take a touch as `touch-action: manipulation`, or any value but `none`, leaves the pan
+   *   to the browser, which would chain it out of the frame: this holds it per page, for every PCI.
+   *   This is the one pin that is not the property's initial value, `auto`, and it sets no
+   *   geometry.
    *
    * The pins are the boot's own `style` element, the first stylesheet of the head, each declaration
    * `!important` and in an anonymous cascade layer, `@layer { … }`, the page's first. Among
@@ -486,9 +552,10 @@ export const bootFrame = (): void => {
    * inner context sorts before element-attached styles. That is the PCI's code, not its stylesheet;
    * a height it moves the boot stops at its echo. The root cannot host a shadow root.
    *
-   * The values are the properties' initial ones, `overflow-y` the viewport's own, so the page lays
-   * out as it would without them unless a PCI would have moved one, and they carry no look: no
-   * colour, type or spacing of anything a host's theme styles.
+   * The values are the properties' initial ones, `overflow-y` the viewport's own and
+   * `overscroll-behavior-x` the frame's hold on a sideways swipe, so the page lays out as it would
+   * without them unless a PCI would have moved one, and they carry no look: no colour, type or
+   * spacing of anything a host's theme styles.
    *
    * The body's geometry is pinned as the root's is: its writing mode, the one the
    * root takes as its used writing mode; and its `height`, `min-height` and `max-height`, so a
@@ -513,6 +580,7 @@ export const bootFrame = (): void => {
    * @see https://drafts.csswg.org/css-cascade-5/#unnamed-layers
    * @see https://drafts.csswg.org/css-contain-2/#containment-size
    * @see https://drafts.csswg.org/css-overflow-3/#overflow-propagation
+   * @see https://drafts.csswg.org/css-overscroll-1/#overscroll-behavior-properties
    */
   const pinSheet = `@layer{html{
     contain:none!important;
@@ -523,6 +591,7 @@ export const bootFrame = (): void => {
     min-height:auto!important;
     offset-path:none!important;
     overflow-y:auto!important;
+    overscroll-behavior-x:none!important;
     position:static!important;
     rotate:none!important;
     scale:none!important;
@@ -621,17 +690,13 @@ export const bootFrame = (): void => {
     Array.isArray(node) && node.every((item) => isString(item));
 
   /**
-   * Report whether a value is a message the island sends this frame, by its kind and the fields
-   * the frame reads.
+   * Report whether an object that carries this frame's nonce is a message the island sends it, by
+   * its kind and the fields the frame reads.
    *
-   * @param node The value.
+   * @param node The object.
    * @returns Whether it is.
    */
-  const isPageMessage = (node: unknown): node is PageMessage => {
-    if (!isObject(node) || !isString(node["nonce"])) {
-      return false;
-    }
-
+  const isPageMessage = (node: Fields): node is Fields & PageMessage => {
     switch (node["kind"]) {
       case "complete": {
         return true;
@@ -706,13 +771,14 @@ export const bootFrame = (): void => {
   };
 
   /**
-   * Give up on the PCI before it runs: tell the island why, in one sentence for its host's log.
+   * Give up on the PCI before it runs: tell the island why, by its closed cause, which the island
+   * formats for its host's log.
    *
-   * @param reason The sentence.
+   * @param failure The cause, and what it names.
    */
-  const fail = (reason: string): void => {
+  const fail = (failure: FrameFailure): void => {
     if (instance === undefined) {
-      post({ kind: "failed", nonce, reason });
+      post({ failure, kind: "failed", nonce });
     }
   };
 
@@ -743,16 +809,57 @@ export const bootFrame = (): void => {
   };
 
   /**
+   * Run a function as a listener of an event of the frame's own, which the browser runs inside its
+   * own dispatch: what it returns, or nothing where it threw, its error reported at the window as
+   * an uncaught one, with its message, file and line, and the dispatch going on.
+   *
+   * @param run The function.
+   * @returns What it returned, alone in the list; an empty list where it threw.
+   * @constraint A factory runs after every script loaded, in the boot's own task, where an error
+   *   it throws would reject the load's promise and reach the frame as a rejection with no file or
+   *   line. DOM's dispatch "reports the exception" a listener throws and goes on, which fires the
+   *   window's `error` with the error's own location, unmasked for a module fetched with CORS.
+   * @see https://dom.spec.whatwg.org/#concept-event-listener-inner-invoke
+   * @see https://html.spec.whatwg.org/multipage/webappapis.html#report-an-exception
+   */
+  const runReporting = (run: () => unknown): readonly unknown[] => {
+    const returned: unknown[] = [];
+    const runner = new EventTarget();
+
+    runner.addEventListener("run", () => {
+      returned.push(run());
+    });
+    runner.dispatchEvent(new Event("run"));
+
+    return returned;
+  };
+
+  /**
+   * Run a function as any call runs it: what it returns, alone in the list, its throw going to
+   * the caller.
+   *
+   * @param call The function.
+   * @returns What it returned, alone in the list.
+   */
+  const runDirect = (call: () => unknown): readonly unknown[] => [call()];
+
+  /**
    * Run a module and every dependency it names, once, and give its exported value.
    * `qtiCustomInteractionContext` and `require` are the loader's own; `exports` and `module` are
    * fresh per module, and a factory that returns nothing exports its `exports`. A dependency cycle
-   * resolves to `undefined`, as AMD has it.
+   * resolves to `undefined`, as AMD has it. Each factory, the module's and its dependencies', runs
+   * as `run` runs it.
    *
    * @param id The module id.
    * @param chain The ids being resolved above this one, outermost first.
-   * @returns The module's value, or the first dependency no route defined.
+   * @param run How a factory runs: `runReporting` where the boot itself resolves the PCI's modules,
+   *   so a throw is reported as uncaught and named by the frame's `error` listener; `runDirect`
+   *   where the PCI's own `require` resolves one, so a throw reaches the PCI's code that called it,
+   *   which may catch it, as it would with any AMD loader. A factory that returns a promise which
+   *   later rejects is no throw: its rejection reaches the frame as `rejected`, with no file.
+   * @returns The module's value, the first dependency no route defined, or a factory's throw.
    */
-  const resolveModule = (id: string, chain: readonly string[]): Resolution => {
+  const resolveModule = (id: string, chain: readonly string[], run: Runner): Resolution => {
     if (builtins.has(id)) {
       return { kind: "resolved", value: builtins.get(id) };
     }
@@ -781,9 +888,9 @@ export const bootFrame = (): void => {
       } else if (dependency === "module") {
         values.push(moduleRecord);
       } else {
-        const resolved = resolveModule(dependency, next);
+        const resolved = resolveModule(dependency, next, run);
 
-        if (resolved.kind === "missing") {
+        if (resolved.kind !== "resolved") {
           return resolved;
         }
 
@@ -791,9 +898,14 @@ export const bootFrame = (): void => {
       }
     }
 
-    const returned = isCallable(definition.factory)
-      ? definition.factory(...values)
-      : definition.factory;
+    const { factory } = definition;
+    const ran = isCallable(factory) ? run(() => factory(...values)) : [factory];
+
+    if (ran.length === 0) {
+      return { kind: "threw" };
+    }
+
+    const [returned] = ran;
     const value = returned === undefined ? moduleRecord.exports : returned;
 
     exported.set(id, value);
@@ -812,7 +924,7 @@ export const bootFrame = (): void => {
    */
   const requireModule = (...[ids, onResolved]: RequireArguments): unknown => {
     const valueOf = (id: string): unknown => {
-      const resolved = resolveModule(id, []);
+      const resolved = resolveModule(id, [], runDirect);
 
       return resolved.kind === "resolved" ? resolved.value : undefined;
     };
@@ -879,9 +991,7 @@ export const bootFrame = (): void => {
       const id = definition.kind === "named" ? definition.id : running?.id;
 
       if (id === undefined) {
-        fail(
-          "An anonymous define() ran outside every module script this frame loaded, in a later task or in a script the PCI added itself, so it names no module and was refused. Define a module while its own script runs, and list each script that defines one anonymously among the PCI's modules.",
-        );
+        fail({ cause: "anonymous-define" });
       } else if (running?.loading !== false) {
         definitions.set(id, {
           dependencies: definition.dependencies,
@@ -928,6 +1038,13 @@ export const bootFrame = (): void => {
    * @param waitSeconds How long to wait before the fallback loads instead, 0 for no limit, as for
    *   every location but a primary with a fallback.
    * @returns How the load came out.
+   * @constraint Every module script is fetched in CORS mode, `crossOrigin = "anonymous"`: the frame's
+   *   origin is opaque, so every module is of another origin, and a classic script of another origin
+   *   fetched without CORS has every error it throws masked as `Script error.` with no file and no
+   *   line ("muted errors"), which no host can report. A host must serve its modules with
+   *   `Access-Control-Allow-Origin` (`*`, as the frame's requests carry `Origin: null` and no
+   *   credentials); one that does not has the script fail to load, which the frame names as the
+   *   location's `load` failure.
    * @constraint A module is defined while its script runs, or not at all: the load is decided at
    *   the script's `load`, so a module whose script defines it only in a later task, a timer's, or a
    *   promise's that settles in a later task (after a fetch, say), is refused by name, "defined no
@@ -937,6 +1054,7 @@ export const bootFrame = (): void => {
    * @source RequireJS 2.3.7, `require.js`: `onScriptLoad` runs `completeLoad` at the script's
    *   `load`, which takes the `define` calls made by then and, under `enforceDefine`, fails a module
    *   that made none, "No define call for" it, or loads its path fallback.
+   * @see https://html.spec.whatwg.org/multipage/webappapis.html#muted-errors
    * @see https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#timers
    * @see https://github.com/requirejs/requirejs/blob/2.3.7/require.js
    */
@@ -956,30 +1074,32 @@ export const bootFrame = (): void => {
         clearTimeout(timer);
         resolve(outcome);
       },
+      url,
     };
     const { settle } = scriptLoad;
 
     scriptLoads.set(script, scriptLoad);
     script.addEventListener("error", () => {
-      settle({ kind: "failed", reason: `The module script at ${url} did not load.` });
+      settle({ failure: { cause: "load", module: id, url }, kind: "failed" });
     });
     script.addEventListener("load", () => {
       settle(
         definitions.has(id)
           ? { kind: "loaded" }
-          : { kind: "failed", reason: `The module script at ${url} defined no module "${id}".` },
+          : { failure: { cause: "undefined-module", module: id, url }, kind: "failed" },
       );
     });
 
     if (waitSeconds > 0 && waitSeconds * 1000 <= longestTimerMs) {
       timer = setTimeout(() => {
         settle({
+          failure: { cause: "timeout", module: id, url, waitSeconds },
           kind: "failed",
-          reason: `The module script at ${url} did not load within ${String(waitSeconds)} seconds.`,
         });
       }, waitSeconds * 1000);
     }
 
+    script.crossOrigin = "anonymous";
     script.src = url;
     document.head.append(script);
 
@@ -991,8 +1111,9 @@ export const bootFrame = (): void => {
    * fallback when the primary fails, waited for however long it takes. A route with no location
    * loads nothing and is no failure; a route with no fallback has no second chance, so its
    * primary is waited for however long it takes too. A route whose fallback fails as well fails
-   * with both reasons, the primary's first, so an author reads why the primary was left (its wait
-   * run out, its script not loaded, or no module defined) beside why the fallback failed.
+   * with the fallback's cause and the primary's beside it, so an author reads why the primary was
+   * left (its wait run out, its script not loaded, no module defined, or a throw) beside why the
+   * fallback failed.
    *
    * @param route The route.
    * @returns How the route came out.
@@ -1011,7 +1132,7 @@ export const bootFrame = (): void => {
 
     return first === undefined || second.kind === "loaded"
       ? second
-      : { kind: "failed", reason: `${first.reason} ${second.reason}` };
+      : { failure: { ...second.failure, primary: first.failure }, kind: "failed" };
   };
 
   /**
@@ -1124,7 +1245,7 @@ export const bootFrame = (): void => {
     const outcome = await loadRoutes(entryFirst);
 
     if (outcome.kind === "failed") {
-      fail(outcome.reason);
+      fail(outcome.failure);
 
       return;
     }
@@ -1133,17 +1254,19 @@ export const bootFrame = (): void => {
       entry === undefined
         ? routes.map((route) => route.id).filter((id) => definitions.has(id))
         : [entry];
-    const missing = ids
-      .map((id) => resolveModule(id, []))
-      .find((resolution) => resolution.kind === "missing");
+    const unresolved = ids
+      .map((id) => resolveModule(id, [], runReporting))
+      .find((resolution) => resolution.kind !== "resolved");
 
-    if (missing?.kind === "missing") {
+    if (unresolved?.kind === "missing") {
       fail(
-        missing.from === undefined
-          ? `The entry module "${missing.id}" was not defined by any route.`
-          : `The module "${missing.from}" depends on "${missing.id}", which no route defines.`,
+        unresolved.from === undefined
+          ? { cause: "undefined-entry", module: unresolved.id }
+          : { cause: "dependency", from: unresolved.from, module: unresolved.id },
       );
+    }
 
+    if (unresolved !== undefined) {
       return;
     }
 
@@ -1215,32 +1338,91 @@ export const bootFrame = (): void => {
     if (isInstance(made)) {
       instance = made;
     } else {
-      fail(
-        `No registered factory serves the type identifier "${message.typeIdentifier}", or its getInstance returned no interaction.`,
-      );
+      fail({ cause: "no-instance", typeIdentifier: message.typeIdentifier });
     }
   };
 
   builtins.set(bridgeId, bridge);
   builtins.set("require", requireModule);
   Object.assign(window, { define, qtiCustomInteractionContext: bridge });
-  window.addEventListener("error", (event: ErrorEvent) => {
-    const reason = event.message === "" ? "A script in the frame threw." : event.message;
+
+  /**
+   * Report whether a value is the file an unmasked error was thrown in: an absolute URL, its
+   * scheme before a colon.
+   *
+   * @param node The value.
+   * @returns Whether it is.
+   */
+  const isScriptUrl = (node: unknown): node is ScriptUrl => isString(node) && node.includes(":");
+
+  /**
+   * Read an `error` event at the window as the throw it reports: its message, and the file, line
+   * and column it was thrown at, where the event carries them all, as the browser's `ErrorEvent`
+   * for an unmasked error does; none for a masked error, whose file is empty, or for any event a
+   * script dispatched itself, a plain `Event` that carries none. The one maker of a `threw`, so the
+   * frame never posts one the island refuses.
+   *
+   * @param event The event.
+   * @returns The throw, none where the event names no file.
+   */
+  const thrownOf = (event: Event): ThrewFailure | undefined => {
+    const fields: unknown = event;
+
+    return isObject(fields) &&
+      isScriptUrl(fields["filename"]) &&
+      isNumber(fields["lineno"]) &&
+      isNumber(fields["colno"]) &&
+      isString(fields["message"])
+      ? {
+          cause: "threw",
+          column: fields["colno"],
+          line: fields["lineno"],
+          message: fields["message"],
+          url: fields["filename"],
+        }
+      : undefined;
+  };
+
+  /**
+   * Fail the PCI, or the location whose script is running, for a script's uncaught error at the
+   * window: the window's own `error` alone, as {@link thrownOf} reads it. A picture's, a medium's or
+   * a script element's failure to load fires an `error` that does not bubble but that a capturing
+   * listener at the window hears on its way to the element, and that is the PCI's content, never
+   * the frame's failure. Listened for in capture, before any PCI code runs, so no PCI's listener at
+   * the window can stop it first.
+   *
+   * @param event The `error` event.
+   * @see https://html.spec.whatwg.org/multipage/webappapis.html#report-an-exception
+   */
+  const onError = (event: Event): void => {
+    if (event.target !== event.currentTarget) {
+      return;
+    }
+
     const running = runningLoad();
+    const thrown = thrownOf(event);
 
     if (running === undefined) {
-      fail(reason);
+      fail(thrown ?? { cause: "masked" });
     } else {
-      running.settle({ kind: "failed", reason });
+      running.settle({
+        failure:
+          thrown === undefined
+            ? { cause: "masked", module: running.id, url: running.url }
+            : { ...thrown, module: running.id },
+        kind: "failed",
+      });
     }
-  });
+  };
+
+  window.addEventListener("error", onError, { capture: true });
   window.addEventListener("unhandledrejection", (event: PromiseRejectionEvent) => {
     const cause: unknown = event.reason;
 
     fail(
       isObject(cause) && isString(cause["message"])
-        ? cause["message"]
-        : "A promise in the frame was rejected.",
+        ? { cause: "rejected", message: cause["message"] }
+        : { cause: "rejected" },
     );
   });
   window.addEventListener("pagehide", (event: PageTransitionEvent) => {
@@ -2653,14 +2835,28 @@ export const bootFrame = (): void => {
 
   /**
    * Act on a message from the island: only one from the parent window the frame booted under
-   * (`host`), carrying this frame's nonce.
+   * (`host`), carrying this frame's nonce; a `load` only where it carries this page's digest, which
+   * is checked before the message's shape, so a `load` of an island older than any field the frame
+   * reads now is refused as stale, not passed over.
    *
    * @param event The message event.
    */
   const onMessage = (event: MessageEvent): void => {
     const data: unknown = event.data;
 
-    if (event.source !== host || !isPageMessage(data) || data.nonce !== nonce) {
+    if (event.source !== host || !isObject(data) || data["nonce"] !== nonce) {
+      return;
+    }
+
+    if (data["kind"] === "load" && data["digest"] !== own) {
+      const carried = data["digest"];
+
+      fail(isString(carried) ? { cause: "stale", digest: carried } : { cause: "stale" });
+
+      return;
+    }
+
+    if (!isPageMessage(data)) {
       return;
     }
 
@@ -2689,11 +2885,39 @@ export const bootFrame = (): void => {
   };
 
   if (pins.sheet === null) {
-    fail(
-      "The frame page's content-security policy refused the boot's own stylesheet, the pins of the root's geometry, so no height the frame posts could be trusted: its style-src must allow 'unsafe-inline', with no nonce or hash in style-src (which would make it ignored), as PCIs' own inline styles need.",
-    );
+    fail({ cause: "pins" });
 
     return;
+  }
+
+  let touchedAt = Number.NEGATIVE_INFINITY;
+
+  /**
+   * Tell the island the child's input reached the frame, at most once per beacon period, by the
+   * input event's own time, until the PCI has completed, after which the frame relays nothing and
+   * the island removes it. Only an event the browser fires for the user's own action counts
+   * (`isTrusted`): a PCI's script that calls `click()` or dispatches an event is no child.
+   *
+   * @param event One of the child's input events, at the frame's window.
+   * @constraint A frame runs arbitrary PCI code, which the page beside it does not: an
+   *   `element.click()` or a dispatched event there would hold the beacon up after the child has
+   *   gone, past its idle limit (RED's B3). A `scroll` is trusted whatever moved the scroller,
+   *   a script's `scrollIntoView` or a ticker as well as a finger, so the frame relays none: the
+   *   wheel, the touch and the keys that scroll by hand come with their own roster events.
+   *   What this does not stop: a PCI's code runs in the frame's realm, reads the nonce in the
+   *   frame's URL and can post a `touched` of its own to the island, as it can post any message;
+   *   presence relayed from a PCI rests on the PCI's good faith.
+   * @see https://dom.spec.whatwg.org/#dom-event-istrusted
+   */
+  const touched = (event: Event): void => {
+    if (!completed && event.isTrusted && event.timeStamp - touchedAt >= touchPeriodMs) {
+      touchedAt = event.timeStamp;
+      post({ kind: "touched", nonce });
+    }
+  };
+
+  for (const name of presenceEvents.filter((each) => each !== "scroll")) {
+    window.addEventListener(name, touched, { capture: true, passive: true });
   }
 
   window.addEventListener("message", onMessage);

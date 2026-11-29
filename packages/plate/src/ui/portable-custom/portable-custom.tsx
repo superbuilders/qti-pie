@@ -22,6 +22,9 @@
  * - **Lazy.** The frame is made only once the island has hydrated, as no message could be trusted
  *   before, and loads lazily, when the child nears it; until the PCI is ready the island says it is
  *   loading. The shell renders the island inside a Suspense boundary of its own.
+ * - **Presence.** Each `touched` the frame relays, the child's input inside it, is handed to the
+ *   presence beacon's `touch` (`usePresenceTouch` in `#plate/ui/presence/beacon.ts`), since the
+ *   beacon's own listeners on the page's window cannot hear inside the frame.
  * - **Teardown.** When the island's effect is cleaned up, the PCI is asked to complete, its
  *   `oncompleted()` among it, before its frame goes.
  * - **Access.** The island's root is the group `naming` names, which the server resolved: by the
@@ -32,9 +35,10 @@
  *   takes the focus, so the child is not dropped onto the page (WCAG 2.4.3). What the PCI draws
  *   inside its frame is its own: plate's K–3 rules, its target sizes among them, cannot reach it.
  * - **Failure.** A frame that cannot run the PCI, or a frame page's URL that is no URL, shows the
- *   `failed` label, and the island tells the host's `<PciFailures>` the response, the type
- *   identifier and the reason (`#plate/ui/portable-custom/failures.tsx`), which only the host can
- *   log.
+ *   `failed` label, a frame that refuses the page's `load` as stale the `stale` label, which asks
+ *   the child to reload the page, and the island tells the host's `<PciFailures>` the response, the
+ *   type identifier and the failure's closed cause (`#plate/ui/portable-custom/failures.tsx`),
+ *   which only the host can log.
  *
  * The parts:
  *
@@ -44,7 +48,8 @@
  * - `plate-prompt`, the prompt;
  * - `plate-portable-custom-stage`, which holds the frame, `plate-portable-custom-frame`, an `iframe`
  *   whose height is its `height` attribute;
- * - `plate-portable-custom-status`, the `loading` or `failed` label, empty once the PCI is ready;
+ * - `plate-portable-custom-status`, the `loading`, `failed` or `stale` label, empty once the PCI is
+ *   ready;
  * - `plate-portable-custom-source`, `hidden`: the markup as `plate-portable-custom-markup` and each
  *   template's content as `plate-portable-custom-template`, which the island sends the frame.
  *
@@ -67,11 +72,14 @@ import { sameResponse } from "#plate/held.ts";
 import type { Authored, ClassRoot } from "#plate/ui/attributes.ts";
 import type { Group } from "#plate/ui/item/interactions/group.ts";
 import { usePciFailed } from "#plate/ui/portable-custom/failures.tsx";
+import type { PciFailureCause } from "#plate/ui/portable-custom/failures.tsx";
 import { hostFrame } from "#plate/ui/portable-custom/host.ts";
 import type { FrameFacts } from "#plate/ui/portable-custom/host.ts";
 import type { Labels } from "#plate/ui/item/interactions/labels.ts";
-import type { portableCustomKeys } from "#plate/ui/portable-custom/labels.ts";
+import { failedPhase, statusText } from "#plate/ui/portable-custom/labels.ts";
+import type { PortableCustomPhase, portableCustomKeys } from "#plate/ui/portable-custom/labels.ts";
 import type { PciDeclared } from "#plate/ui/portable-custom/response.ts";
+import { usePresenceTouch } from "#plate/ui/presence/beacon.ts";
 import { PromptPart } from "#plate/ui/prompt.tsx";
 import type { Prompt } from "#plate/ui/prompt.tsx";
 import { useResponseValue } from "#plate/ui/responses.tsx";
@@ -121,12 +129,6 @@ export interface PortableCustomProps extends Authored<Group, ClassRoot> {
    */
   readonly typeIdentifier: string;
 }
-
-/**
- * Where the PCI stands: loading until it says it is ready, ready, or failed once its frame cannot
- * run it.
- */
-type Phase = "failed" | "loading" | "ready";
 
 /**
  * The markup's part inside the source.
@@ -202,14 +204,11 @@ export const PortableCustom = (props: PortableCustomProps) => {
   } = props;
   const [value, set] = useResponseValue(posted);
   const failed = usePciFailed();
-  const [phase, setPhase] = useState<Phase>("loading");
+  const touch = usePresenceTouch();
+  const [phase, setPhase] = useState<PortableCustomPhase>("loading");
   const stage = useRef<HTMLDivElement>(null);
   const source = useRef<HTMLDivElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
-  const said = { failed: labels.failed, loading: labels.loading, ready: "" } satisfies Record<
-    Phase,
-    string
-  >;
 
   /**
    * Give the response's value as the PCI is bound to it, the value the response holds now.
@@ -234,19 +233,19 @@ export const PortableCustom = (props: PortableCustomProps) => {
 
   /**
    * Show that the frame cannot run the PCI, take the focus where the frame held it, and tell the
-   * host why ({@link usePciFailed}).
+   * host why, by its closed cause ({@link usePciFailed}).
    *
-   * @param reason One English sentence for the host's log, never shown to the child.
+   * @param failure Why, never shown to the child.
    * @param focused Whether the frame held the focus when it went.
    */
-  const fail = useEffectEvent((reason: string, focused: boolean) => {
-    setPhase("failed");
+  const fail = useEffectEvent((failure: PciFailureCause, focused: boolean) => {
+    setPhase(failedPhase(failure));
 
     if (focused) {
       status.current?.focus();
     }
 
-    failed({ reason, response: responseIdentifier, typeIdentifier });
+    failed({ failure, response: responseIdentifier, typeIdentifier });
   });
 
   /**
@@ -265,7 +264,7 @@ export const PortableCustom = (props: PortableCustomProps) => {
     setPhase("loading");
 
     if (page === null) {
-      fail(`The frame page's URL "${frame.loader}" is no URL.`, false);
+      fail({ cause: "loader", loader: frame.loader }, false);
 
       return undefined;
     }
@@ -293,14 +292,17 @@ export const PortableCustom = (props: PortableCustomProps) => {
       },
       {
         bound: () => bound(),
-        failed: (reason, focused) => {
-          fail(reason, focused);
+        failed: (failure, focused) => {
+          fail(failure, focused);
         },
         ready: () => {
           setPhase("ready");
         },
         response: (read) => {
           respond(read);
+        },
+        touched: () => {
+          touch();
         },
       },
     );
@@ -317,14 +319,14 @@ export const PortableCustom = (props: PortableCustomProps) => {
     <div
       {...root}
       {...naming}
-      data-failed={flag(phase === "failed")}
+      data-failed={flag(phase === "failed" || phase === "stale")}
       data-loading={flag(phase === "loading")}
       data-slot="plate-portable-custom"
     >
       <PromptPart prompt={prompt} />
       <div data-slot="plate-portable-custom-stage" ref={stage} />
       <p data-slot="plate-portable-custom-status" ref={status} role="status" tabIndex={-1}>
-        {said[phase]}
+        {statusText(phase, labels)}
       </p>
       <div data-slot="plate-portable-custom-source" hidden ref={source}>
         <div data-slot="plate-portable-custom-markup">{markup}</div>

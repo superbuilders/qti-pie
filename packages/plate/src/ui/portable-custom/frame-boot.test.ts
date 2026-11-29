@@ -25,12 +25,13 @@
  *
  * @module
  */
+import { createHash } from "node:crypto";
 import type { Profiler } from "node:inspector";
 import { Session } from "node:inspector/promises";
 import { setImmediate } from "node:timers/promises";
 import { createContext, runInContext } from "node:vm";
 import { regex } from "arkregex";
-import { Brand, Effect, Predicate } from "effect";
+import { Brand, Effect, Predicate, Result } from "effect";
 import { Digest } from "effect/crypto";
 import { parseSync, Visitor } from "oxc-parser/src-js";
 import type {
@@ -43,7 +44,7 @@ import type {
   ParamPattern,
 } from "oxc-parser/src-js";
 import { afterEach, assert, beforeEach, describe, it, vi } from "vitest";
-import type { FrameToPage, PciFrameRoute } from "#plate/pci/frame-protocol.ts";
+import type { FrameFailure, FrameToPage, PciFrameRoute } from "#plate/pci/frame-protocol.ts";
 import { bootFrame } from "#plate/ui/portable-custom/frame-boot.ts";
 import { framePage } from "#plate/ui/portable-custom/frame-page.ts";
 import {
@@ -52,12 +53,22 @@ import {
   reachedMembers,
   removeLaterMembers,
 } from "#plate/test/browser-floor.ts";
+import { presenceBeaconPeriodMillis, presenceInputEvents } from "#plate/ui/presence/beacon.ts";
 import type {
+  FrameDigest,
   FrameNonce,
   PageLanded,
   PageLoad,
   PageMessage,
 } from "#plate/ui/portable-custom/protocol.ts";
+
+/**
+ * The digest of the frame page this build writes, as `framePage` computes it, which every load the
+ * test sends carries.
+ */
+const { digest: frameDigest } = await Effect.runPromise(
+  framePage.pipe(Effect.provide(Digest.layerWebCrypto)),
+);
 
 /**
  * The frame's nonce, its URL's fragment.
@@ -94,6 +105,24 @@ interface Island {
   readonly posted: FrameToPage[];
   readonly postMessage: (message: FrameToPage) => void;
 }
+
+/**
+ * An uncaught error as the frame's window's `error` listener is handed it: its message, and the
+ * file, line and column it was thrown at, unmasked.
+ */
+interface ThrownEvent {
+  readonly colno: number;
+  readonly filename: string;
+  readonly lineno: number;
+  readonly currentTarget: object;
+  readonly message: string;
+  readonly target: object;
+}
+
+/**
+ * The file every uncaught error a case throws is thrown in.
+ */
+const thrower = "https://frame.example/modules/thrower.js";
 
 /**
  * An element of the test's document: the listeners the frame adds to it, by type, and the
@@ -133,7 +162,7 @@ interface LoaderFrame {
   readonly document: ScriptedDocument<LoaderElement>;
   readonly head: LoaderElement;
   readonly island: Island;
-  readonly thrown: (message: string) => void;
+  readonly thrown: (message: string, file: string) => void;
   readonly window: LoaderWindow;
 }
 
@@ -188,10 +217,7 @@ const routedFrame = (routes: readonly PciFrameRoute[], entry: string | null): Lo
     },
     posted,
   };
-  const listeners = new Map<
-    string,
-    (event: IslandMessage | { readonly message: string }) => void
-  >();
+  const listeners = new Map<string, (event: IslandMessage | ThrownEvent) => void>();
   const head = elementOf();
   const frameWindow: LoaderWindow = {};
   const frameDocument: ScriptedDocument<LoaderElement> = { currentScript: null };
@@ -200,10 +226,7 @@ const routedFrame = (routes: readonly PciFrameRoute[], entry: string | null): Lo
   vi.stubGlobal(
     "window",
     Object.assign(frameWindow, {
-      addEventListener: (
-        type: string,
-        listener: (event: IslandMessage | { readonly message: string }) => void,
-      ) => {
+      addEventListener: (type: string, listener: (event: IslandMessage | ThrownEvent) => void) => {
         listeners.set(type, listener);
       },
       parent: island,
@@ -227,9 +250,10 @@ const routedFrame = (routes: readonly PciFrameRoute[], entry: string | null): Lo
   vi.stubGlobal("ResizeObserver", NotedObserver);
   vi.stubGlobal("MutationObserver", NotedObserver);
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
-  bootFrame();
+  bootFrame(frameDigest);
 
   const loaded: PageLoad = {
+    digest: frameDigest,
     dir: "ltr",
     kind: "load",
     lang: "en",
@@ -250,8 +274,15 @@ const routedFrame = (routes: readonly PciFrameRoute[], entry: string | null): Lo
     document: frameDocument,
     head,
     island,
-    thrown: (message) => {
-      listeners.get("error")?.({ message });
+    thrown: (message, file) => {
+      listeners.get("error")?.({
+        colno: 7,
+        currentTarget: frameWindow,
+        filename: file,
+        lineno: 3,
+        message,
+        target: frameWindow,
+      });
     },
     window: frameWindow,
   };
@@ -366,13 +397,13 @@ const failedIn = (frame: LoaderFrame): boolean =>
   frame.island.posted.some(({ kind }) => kind === "failed");
 
 /**
- * The reason of each failure the frame has told the island, in order.
+ * The closed cause of each failure the frame has told the island, in order.
  *
  * @param frame The frame.
- * @returns The reasons.
+ * @returns The causes.
  */
-const failuresIn = (frame: LoaderFrame): readonly string[] =>
-  frame.island.posted.flatMap((message) => (message.kind === "failed" ? [message.reason] : []));
+const failuresIn = (frame: LoaderFrame): readonly FrameFailure[] =>
+  frame.island.posted.flatMap((message) => (message.kind === "failed" ? [message.failure] : []));
 
 /**
  * Whether the frame has told the island its modules registered, so the route loaded.
@@ -411,8 +442,7 @@ const twoRoutes: readonly PciFrameRoute[] = [
  * What the frame tells the island of an anonymous `define` that no module script of the frame's
  * runs.
  */
-const unnamedDefine =
-  "An anonymous define() ran outside every module script this frame loaded, in a later task or in a script the PCI added itself, so it names no module and was refused. Define a module while its own script runs, and list each script that defines one anonymously among the PCI's modules.";
+const unnamedDefine: FrameFailure = { cause: "anonymous-define" };
 
 /**
  * Boot a frame with RED i4's two routes and let route `a`'s primary run out its wait, its fallback
@@ -514,7 +544,7 @@ describe("a PCI frame's wait for a module script", () => {
     await vi.advanceTimersByTimeAsync(longestTimerMs + 1);
     assert.deepStrictEqual(
       failuresIn(frame),
-      [`The module script at ${primary} defined no module "a".`, unnamedDefine],
+      [{ cause: "undefined-module", module: "a", url: primary }, unnamedDefine],
       "refused at its script's load, and the define that came after, which no script runs, refused by name",
     );
     assert.isFalse(registeredIn(frame), "the define that came after registers nothing");
@@ -575,9 +605,14 @@ describe("a PCI frame's wait for a module script", () => {
     assert.deepStrictEqual(
       failuresIn(frame),
       [
-        `The module script at ${primary} did not load within 1 seconds. The module script at ${fallbackAt} did not load.`,
+        {
+          cause: "load",
+          module: "a",
+          primary: { cause: "timeout", module: "a", url: primary, waitSeconds: 1 },
+          url: fallbackAt,
+        },
       ],
-      "one failure, the primary's reason first",
+      "one failure, the fallback's cause with the primary's beside it",
     );
   });
 
@@ -608,7 +643,7 @@ describe("a PCI frame's wait for a module script", () => {
     await vi.advanceTimersByTimeAsync(0);
     assert.deepStrictEqual(
       failuresIn(frame),
-      [`The module script at ${secondAt} defined no module "b".`],
+      [{ cause: "undefined-module", module: "b", url: secondAt }],
       "`b`'s own script defined nothing, so `b` fails by name: the late primary's module is `a`'s, set aside as its wait ran out, and never stands under `b`",
     );
     assert.isFalse(registeredIn(frame), "nothing registered");
@@ -634,7 +669,7 @@ describe("a PCI frame's wait for a module script", () => {
     const frame = await lateAfterFallback();
 
     runAs(frame, 0, () => {
-      frame.thrown("thrown by the late primary");
+      frame.thrown("thrown by the late primary", thrower);
     });
     arriveRegistering(frame, 2, "urn:qti-pie:test:b");
     await vi.advanceTimersByTimeAsync(0);
@@ -649,7 +684,7 @@ describe("a PCI frame's wait for a module script", () => {
     });
 
     runAs(frame, 0, () => {
-      frame.thrown("thrown as it ran");
+      frame.thrown("thrown as it ran", thrower);
     });
     await vi.advanceTimersByTimeAsync(0);
     assert.deepStrictEqual(
@@ -663,6 +698,43 @@ describe("a PCI frame's wait for a module script", () => {
     assert.isFalse(failedIn(frame), "and never failed");
   });
 
+  it("names a location's throw by its message, file and line, and one the browser masked, with no file, as masked, never as a throw", async () => {
+    const frame = loadingFrame({
+      fallback: { location: fallbackAt, primaryWaitSeconds: 30 },
+      primary,
+    });
+
+    runAs(frame, 0, () => {
+      frame.thrown("thrown as it ran", thrower);
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    runAs(frame, 1, () => {
+      frame.thrown("Script error.", "");
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    frame.thrown("Script error.", "");
+    assert.deepStrictEqual(
+      failuresIn(frame),
+      [
+        {
+          cause: "masked",
+          module: "a",
+          primary: {
+            cause: "threw",
+            column: 7,
+            line: 3,
+            message: "thrown as it ran",
+            module: "a",
+            url: thrower,
+          },
+          url: fallbackAt,
+        },
+        { cause: "masked" },
+      ],
+      "the route fails as its fallback's masked error, the primary's throw beside it with its file, line and column; a masked error no script of the frame's runs is the frame's, masked, with no file to name",
+    );
+  });
+
   it("fails the frame, by name, for an anonymous define or an uncaught error that no script of the frame's runs, and leaves the route loading its own", async () => {
     const frame = loadingFrame({
       fallback: { location: fallbackAt, primaryWaitSeconds: 30 },
@@ -670,11 +742,14 @@ describe("a PCI frame's wait for a module script", () => {
     });
 
     frame.window.define?.(() => ({}));
-    frame.thrown("thrown in a timer");
+    frame.thrown("thrown in a timer", thrower);
     await vi.advanceTimersByTimeAsync(0);
     assert.deepStrictEqual(
       failuresIn(frame),
-      [unnamedDefine, "thrown in a timer"],
+      [
+        unnamedDefine,
+        { cause: "threw", column: 7, line: 3, message: "thrown in a timer", url: thrower },
+      ],
       "the define and the error are the frame's, each named",
     );
     assert.deepStrictEqual(
@@ -1070,7 +1145,7 @@ const booted = (
   vi.stubGlobal("requestAnimationFrame", (rendered: () => void) => {
     rendered();
   });
-  bootFrame();
+  bootFrame(frameDigest);
 
   return {
     animations,
@@ -1178,6 +1253,7 @@ const parentTaking =
  * and no markup.
  */
 const loadOfA: PageLoad = {
+  digest: frameDigest,
   dir: "ltr",
   entry: "a",
   kind: "load",
@@ -3046,6 +3122,25 @@ describe("the frame's height, followed post by post as the island writes it", ()
       posted.map(({ heights, name }) => `${name}: ${heights.join(", ")}`),
       posted.map(({ expected, name }) => `${name}: ${expected.join(", ")}`),
       "each case posts once, the height the document takes in the frame: that post changes no box the frame observes, so nothing is clipped and no post follows",
+    );
+  });
+
+  it("pins the root's sideways overscroll to none, which no PCI sheet moves, so a horizontal swipe never chains out of the frame", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const pci: Sourced = {
+      body: new Map(),
+      root: declarationsOf("overscroll-behavior-x: auto !important"),
+    };
+
+    assert.deepStrictEqual(
+      pinnedOf(page.html).root.get("overscroll-behavior-x"),
+      { important: true, value: "none" },
+      "the boot's pins hold the root's overscroll-behavior-x at none, important, in their first layer",
+    );
+    assert.strictEqual(
+      styleOf(pinnedOf(page.html), pci, declaredNone)("root", "overscroll-behavior-x"),
+      "none",
+      "a PCI's stylesheet that sets the root's overscroll-behavior-x back to auto, even !important, leaves it none",
     );
   });
 });
@@ -5087,15 +5182,21 @@ describe("content sized from its own viewport, which no height fits", () => {
  * `persisted`.
  */
 interface RunEvent {
+  readonly colno?: number;
   readonly composedPath?: () => readonly object[];
   readonly currentTarget?: object;
   readonly data?: object | number | undefined;
+  readonly filename?: string;
+  readonly lineno?: number;
   readonly message?: string;
   readonly persisted?: boolean;
   readonly reason?: Error | string;
   readonly source?: object;
   readonly srcElement?: object;
+  readonly isTrusted?: boolean;
   readonly target?: object;
+  readonly timeStamp?: number;
+  readonly stopImmediatePropagation?: () => void;
   readonly view?: object;
 }
 
@@ -5104,6 +5205,7 @@ interface RunEvent {
  * members it writes, its document, and a way for the run's own scripts to fire it an event.
  */
 interface RunElement {
+  crossOrigin?: string;
   readonly addEventListener: (type: string, listener: (event: RunEvent) => void) => void;
   readonly append: (...children: readonly unknown[]) => void;
   readonly before: (moved: SheetOwner) => void;
@@ -5118,10 +5220,18 @@ interface RunElement {
 }
 
 /**
+ * An event the frame dispatches at a target of its own in a run, by its type.
+ */
+interface RunDispatched {
+  readonly type: string;
+}
+
+/**
  * Listeners by event type, each type's in the order they were added, and the object they were
  * added to.
  */
 interface Listeners extends Map<string, ((event: RunEvent) => void)[]> {
+  readonly capturing: WeakSet<(event: RunEvent) => void>;
   owner: object;
 }
 
@@ -5130,7 +5240,8 @@ interface Listeners extends Map<string, ((event: RunEvent) => void)[]> {
  *
  * @returns The listeners, their owner to be set once the object is made.
  */
-const listenersOf = (): Listeners => Object.assign(new Map(), { owner: {} });
+const listenersOf = (): Listeners =>
+  Object.assign(new Map(), { capturing: new WeakSet(), owner: {} });
 
 /**
  * A run of the frame page's script in a `node:vm` context of its own, a realm with no member of the
@@ -5196,27 +5307,54 @@ interface RunSheet {
 const bootFile = "frame-boot.js";
 
 /**
- * Add a listener to a list of listeners by type.
+ * Add a listener to a list of listeners by type, noting whether it was added in capture.
  *
  * @param listeners The listeners, by type.
  * @param type The type.
  * @param listener The listener.
  */
-const listen = (listeners: Listeners, type: string, listener: (event: RunEvent) => void): void => {
+const listen = (
+  listeners: Listeners,
+  type: string,
+  listener: (event: RunEvent) => void,
+  options: AddEventListenerOptions | boolean | undefined,
+): void => {
+  const capture = options === true || (options !== false && options?.capture === true);
+
+  if (capture) {
+    listeners.capturing.add(listener);
+  }
+
   listeners.set(type, [...(listeners.get(type) ?? []), listener]);
 };
 
 /**
- * Dispatch an event to the listeners of a type, each called as a browser calls it, with its
- * `this` the listeners' owner, the object they were added to.
+ * Dispatch an event to the listeners of a type at their owner, its target, each called as a browser
+ * calls it, with its `this` the listeners' owner: those added in capture first, then the others,
+ * each in the order added, as DOM runs a target's listeners; none after one that called
+ * `stopImmediatePropagation`.
  *
  * @param listeners The listeners, by type, and their owner.
  * @param type The type.
  * @param event The event.
  */
 const dispatch = (listeners: Listeners, type: string, event: RunEvent): void => {
-  for (const listener of listeners.get(type) ?? []) {
-    listener.call(listeners.owner, event);
+  const added = listeners.get(type) ?? [];
+  const stopped = { now: false };
+  const seen: RunEvent = {
+    ...event,
+    stopImmediatePropagation: () => {
+      stopped.now = true;
+    },
+  };
+
+  for (const listener of [
+    ...added.filter((each) => listeners.capturing.has(each)),
+    ...added.filter((each) => !listeners.capturing.has(each)),
+  ]) {
+    if (!stopped.now) {
+      listener.call(listeners.owner, seen);
+    }
   }
 };
 
@@ -5281,6 +5419,41 @@ const ran = (script: string, hash: string, styled: boolean): Run => {
     CustomEvent: class {
       detail: unknown = undefined;
     },
+    Event: class {
+      readonly type: string;
+
+      constructor(type: string) {
+        this.type = type;
+      }
+    },
+    EventTarget: class {
+      readonly listeners: ((event: RunDispatched) => void)[] = [];
+
+      addEventListener(_type: string, listener: (event: RunDispatched) => void): void {
+        this.listeners.push(listener);
+      }
+
+      dispatchEvent(event: RunDispatched): boolean {
+        for (const listener of this.listeners) {
+          Result.try(() => {
+            listener(event);
+          }).pipe(
+            Result.mapError((thrown) => {
+              dispatch(on, "error", {
+                colno: 1,
+                currentTarget: sandbox,
+                filename: "https://frame.example/module.js",
+                lineno: 1,
+                message: `Uncaught ${String(thrown)}`,
+                target: sandbox,
+              });
+            }),
+          );
+        }
+
+        return true;
+      }
+    },
     MutationObserver: class {
       readonly observed: Document[] = [];
 
@@ -5303,8 +5476,12 @@ const ran = (script: string, hash: string, styled: boolean): Run => {
         this.observed.push(target);
       }
     },
-    addEventListener: (type: string, listener: (event: RunEvent) => void) => {
-      listen(on, type, listener);
+    addEventListener: (
+      type: string,
+      listener: (event: RunEvent) => void,
+      options: AddEventListenerOptions | boolean | undefined,
+    ) => {
+      listen(on, type, listener, options);
     },
     clearTimeout: (id: number) => {
       timers.delete(id);
@@ -5333,8 +5510,12 @@ const ran = (script: string, hash: string, styled: boolean): Run => {
   const faces = [{ loaded: Promise.resolve(null), status: "loading" }];
   const scripted: ScriptedDocument<RunElement> = { currentScript: null };
   const documentOf = {
-    addEventListener: (type: string, listener: (event: RunEvent) => void) => {
-      listen(onDocument, type, listener);
+    addEventListener: (
+      type: string,
+      listener: (event: RunEvent) => void,
+      options: AddEventListenerOptions | boolean | undefined,
+    ) => {
+      listen(onDocument, type, listener, options);
     },
     body: { append: () => {}, ownerDocument: {} },
     createElement: (tag: string): RunElement => {
@@ -5592,6 +5773,7 @@ const atWindow = (run: Run, event: RunEvent): RunEvent => ({
  */
 const loadOf = (routes: readonly PciFrameRoute[], entry: string | null): PageMessage => {
   const load: PageLoad = {
+    digest: frameDigest,
     dir: "ltr",
     kind: "load",
     lang: "en",
@@ -6212,6 +6394,8 @@ const wholeLife = async (run: Run): Promise<void> => {
   dispatch(run.on, "message", fromIsland(run, instantiateOf(typeIdentifier)));
   dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
   dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  dispatch(run.on, "pointerdown", atWindow(run, { isTrusted: true, timeStamp: 0 }));
+  dispatch(run.on, "keydown", atWindow(run, { isTrusted: true, timeStamp: 10 }));
   run.evaluate(changedWith("{}"));
   dispatch(run.onDocument, "pointerup", { view: run.global });
   ranOut(run);
@@ -6245,7 +6429,11 @@ const wholeLife = async (run: Run): Promise<void> => {
     }),
   );
 
-  dispatch(run.on, "error", atWindow(run, { message: "thrown" }));
+  dispatch(
+    run.on,
+    "error",
+    atWindow(run, { colno: 1, filename: thrower, lineno: 1, message: "thrown" }),
+  );
   dispatch(run.on, "unhandledrejection", atWindow(run, { reason: new Error("rejected") }));
   run.evaluate(
     'fire("unhandledrejection", { currentTarget: window, reason: new Error("rejected"), target: window });',
@@ -6257,6 +6445,7 @@ const wholeLife = async (run: Run): Promise<void> => {
   dispatch(run.on, "pagehide", atWindow(run, { persisted: true }));
   dispatch(run.on, "message", fromIsland(run, { kind: "complete", nonce }));
   dispatch(run.on, "message", fromIsland(run, { kind: "complete", nonce }));
+  dispatch(run.on, "pointerdown", atWindow(run, { isTrusted: true, timeStamp: 60_000 }));
   dispatch(run.onDocument, "pointerup", { view: run.global });
   ranOut(run);
   run.evaluate(changedWith("{}"));
@@ -6351,23 +6540,92 @@ const missingEntry = async (run: Run): Promise<void> => {
 };
 
 /**
- * Drive a run in which a route's script throws as it runs, then, with no script running, one
- * throws with no message, an anonymous `define` names no module, and a promise is rejected, with
- * no error, before the PCI runs.
+ * Drive a run in which a route's primary throws an error the browser masks as it runs, and its
+ * fallback one unmasked; then, with no script running, one throws masked and one unmasked, a script
+ * dispatches an `error` of its own that names no file, a picture fails to load, whose `error` the
+ * window hears only in capture, an anonymous `define` names no module, and a
+ * promise is rejected, with no error, before the PCI runs.
  *
  * @param run The run.
  * @returns Once driven.
  */
 const thrownEarly = async (run: Run): Promise<void> => {
-  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  dispatch(run.on, "message", fromIsland(run, loadOf([fallingBackOf("a", 0)], "a")));
   run.ranAs(
-    'fire("error", { currentTarget: window, message: "thrown while loading", target: window });',
+    'fire("error", { colno: 0, currentTarget: window, filename: "", lineno: 0, message: "Script error.", target: window });',
     lastScript(run),
   );
   await setImmediate();
-  dispatch(run.on, "error", atWindow(run, { message: "" }));
+  run.ranAs(
+    'fire("error", { colno: 7, currentTarget: window, filename: "https://frame.example/modules/fallback.js", lineno: 3, message: "thrown while loading", target: window });',
+    lastScript(run),
+  );
+  await setImmediate();
+  dispatch(
+    run.on,
+    "error",
+    atWindow(run, { colno: 0, filename: "", lineno: 0, message: "Script error." }),
+  );
+  dispatch(
+    run.on,
+    "error",
+    atWindow(run, { colno: 5, filename: thrower, lineno: 9, message: "thrown in a timer" }),
+  );
+  dispatch(run.on, "error", atWindow(run, {}));
+  dispatch(run.on, "error", { currentTarget: run.global, target: {} });
   run.evaluate("define(function () {});");
   dispatch(run.on, "unhandledrejection", atWindow(run, { reason: "no error" }));
+};
+
+/**
+ * Drive a run whose island's `load` names another frame page by its digest, and then one that
+ * names none and carries no other field the frame reads now, as an island built before the page
+ * carried a digest: an older tab's.
+ *
+ * @param run The run.
+ * @returns Once driven.
+ */
+const staleLoad = async (run: Run): Promise<void> => {
+  dispatch(
+    run.on,
+    "message",
+    fromIsland(run, { ...loadOfA, digest: Brand.nominal<FrameDigest>()("another") }),
+  );
+  dispatch(run.on, "message", fromIsland(run, { kind: "load", nonce }));
+  await setImmediate();
+};
+
+/**
+ * Drive a run whose entry module's factory throws as the frame runs it, after its script loaded.
+ *
+ * @param run The run.
+ * @returns Once driven.
+ */
+const factoryThrew = async (run: Run): Promise<void> => {
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.ranAs(
+    'define(["b"], function () {}); define("b", function () { throw new Error("thrown in its factory"); });',
+    lastScript(run),
+  );
+  lastScript(run)?.fire("load", {});
+  await setImmediate();
+};
+
+/**
+ * Drive a run whose entry module's factory requires a module whose factory throws, and catches the
+ * throw, as a PCI does to test for an optional feature.
+ *
+ * @param run The run.
+ * @returns Once driven.
+ */
+const caughtRequire = async (run: Run): Promise<void> => {
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.ranAs(
+    'define("b", function () { throw new Error("no webgl"); }); define(["require", "qtiCustomInteractionContext"], function (require, context) { var b; try { b = require("b"); } catch (e) { b = "fallback"; } context.register({ getInstance: function () { return {}; }, typeIdentifier: "urn:qti-pie:test:optional" }); });',
+    lastScript(run),
+  );
+  lastScript(run)?.fire("load", {});
+  await setImmediate();
 };
 
 /**
@@ -6495,6 +6753,9 @@ const lives: readonly {
   { drive: missingDependency, hash: `#${nonce}`, name: "a missing dependency", styled: true },
   { drive: missingEntry, hash: `#${nonce}`, name: "a missing entry", styled: true },
   { drive: thrownEarly, hash: `#${nonce}`, name: "errors before the PCI runs", styled: true },
+  { drive: factoryThrew, hash: `#${nonce}`, name: "a factory that throws", styled: true },
+  { drive: caughtRequire, hash: `#${nonce}`, name: "a require's throw caught", styled: true },
+  { drive: staleLoad, hash: `#${nonce}`, name: "a stale load", styled: true },
   { drive: noInteraction, hash: `#${nonce}`, name: "no interaction", styled: true },
   { drive: async () => {}, hash: `#${nonce}`, name: "a policy refusing the pins", styled: false },
   {
@@ -6578,15 +6839,15 @@ const inlineScript = regex("<script>(?<text>[\\s\\S]*)</script>", "u");
 const scriptOf = (html: string): string => inlineScript.exec(html)?.groups.text ?? "";
 
 /**
- * Write what a run posted, as the posts test lists it: a failure with its reason, a height with
- * its pixels, any other message by its kind.
+ * Write what a run posted, as the posts test lists it: a failure with its closed cause as JSON, a
+ * height with its pixels, any other message by its kind.
  *
  * @param message The message.
  * @returns Its text.
  */
 const postedAs = (message: FrameToPage): string => {
   if (message.kind === "failed") {
-    return `failed (${message.reason})`;
+    return `failed ${JSON.stringify(message.failure)}`;
   }
 
   return message.kind === "height" ? `height ${String(message.pixels)}` : message.kind;
@@ -6650,7 +6911,156 @@ describe("the frame's boot, run", () => {
     );
   });
 
-  it("posts what its whole life posts, each failure by name", async () => {
+  it("refuses a load that names another frame page by its digest, or none, as stale, and loads no script for it", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const run = ran(scriptOf(page.html), `#${nonce}`, true);
+
+    await staleLoad(run);
+    assert.deepStrictEqual(
+      run.posted.map(postedAs),
+      ["booted", 'failed {"cause":"stale","digest":"another"}', 'failed {"cause":"stale"}'],
+      "each load is refused by the closed cause stale, with the digest it carried where it carried one",
+    );
+    assert.deepStrictEqual(
+      run.elements.filter(({ tag }) => tag === "script" || tag === "div"),
+      [],
+      "and the frame wrote no markup and loaded no module script for either",
+    );
+  });
+
+  it("names its page by its digest, the SHA-256 of the page's HTML as this build writes it, its own digest written empty, which the boot holds as its own", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const unsigned = page.html.replace(`(${JSON.stringify(page.digest)});`, () => '("");');
+    const run = ran(scriptOf(page.html), `#${nonce}`, true);
+
+    assert.include(
+      page.html,
+      `(${JSON.stringify(page.digest)});`,
+      "the page writes it as the boot's argument",
+    );
+    assert.strictEqual(
+      page.digest,
+      createHash("sha256").update(unsigned).digest("hex"),
+      "the digest is the page's own HTML's, whatever text of the boot this build writes",
+    );
+    dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+    assert.deepStrictEqual(
+      run.posted.map(postedAs),
+      ["booted"],
+      "and the boot takes a load that carries it",
+    );
+  });
+
+  it("posts touched on each of the presence beacon's input events the browser fires for the user at its window, but scroll, at most once per beacon period, and none for an event a script fires", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const touchesBy = (
+      times: readonly number[],
+      kinds: readonly string[],
+      isTrusted: boolean,
+    ): number => {
+      const run = ran(scriptOf(page.html), `#${nonce}`, true);
+
+      for (const [index, timeStamp] of times.entries()) {
+        dispatch(
+          run.on,
+          kinds[index % kinds.length] ?? "",
+          atWindow(run, { isTrusted, timeStamp }),
+        );
+      }
+
+      return run.posted.filter(({ kind }) => kind === "touched").length;
+    };
+    const touchesAt = (times: readonly number[], kinds: readonly string[]): number =>
+      touchesBy(times, kinds, true);
+    const period = presenceBeaconPeriodMillis;
+
+    assert.deepStrictEqual(
+      presenceInputEvents.map((kind) => touchesAt([0], [kind])),
+      presenceInputEvents.map((kind) => (kind === "scroll" ? 0 : 1)),
+      "each of the roster's events the user causes at the frame's window posts touched, but scroll, which a script's scrolling fires as trusted too",
+    );
+    assert.deepStrictEqual(
+      presenceInputEvents.map((kind) => touchesBy([0], [kind], false)),
+      presenceInputEvents.map(() => 0),
+      "an event a PCI's script fires, element.click() or a dispatched one, posts nothing",
+    );
+    assert.strictEqual(touchesAt([0], ["keyup"]), 0, "an event off the roster posts nothing");
+    assert.strictEqual(
+      touchesAt(
+        Array.from({ length: 50 }, (_unused, step) => step * (period / 10)),
+        presenceInputEvents,
+      ),
+      5,
+      "a stream of input, ten events a period for five periods, posts once a period",
+    );
+    assert.strictEqual(
+      touchesAt([0, period - 1, period, 2 * period + 1], ["pointermove"]),
+      3,
+      "input a period apart posts each time, and input within a period of the last post does not",
+    );
+  });
+
+  it("throws a factory's error into the PCI's own require, which may catch it, and fails the frame only for a throw the boot's own resolution meets", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const run = ran(scriptOf(page.html), `#${nonce}`, true);
+
+    await caughtRequire(run);
+    assert.deepStrictEqual(
+      run.posted.map(postedAs),
+      ["booted", "registered"],
+      "a module whose factory catches the throw of a module it requires registers, and nothing fails",
+    );
+  });
+
+  it("names a script's uncaught error though a PCI's own listener at the window, in capture, stops it at once", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const run = ran(scriptOf(page.html), `#${nonce}`, true);
+
+    run.evaluate(
+      'addEventListener("error", function (event) { event.stopImmediatePropagation(); }, true);',
+    );
+    dispatch(
+      run.on,
+      "error",
+      atWindow(run, { colno: 2, filename: thrower, lineno: 4, message: "thrown past a stopper" }),
+    );
+    assert.deepStrictEqual(
+      run.posted.map(postedAs),
+      [
+        "booted",
+        `failed {"cause":"threw","column":2,"line":4,"message":"thrown past a stopper","url":"${thrower}"}`,
+      ],
+      "the boot's listener, added in capture before any PCI code, runs first at the window, so no PCI's listener can hide an error from it",
+    );
+  });
+
+  it("loads every module script it makes in CORS mode, crossOrigin anonymous, so no error a module throws is masked", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const script = scriptOf(page.html);
+    const made = await Effect.runPromise(
+      Effect.forEach(lives, (life) =>
+        Effect.promise(async () => {
+          const run = ran(script, life.hash, life.styled);
+
+          await life.drive(run);
+
+          return run.elements
+            .filter(({ tag }) => tag === "script")
+            .map((each) => each.crossOrigin ?? "none");
+        }),
+      ),
+    );
+    const scripts = made.flat();
+
+    assert.isNotEmpty(scripts, "the lives load module scripts");
+    assert.deepStrictEqual(
+      scripts,
+      scripts.map(() => "anonymous"),
+      "every module script the frame makes is fetched with crossOrigin anonymous",
+    );
+  });
+
+  it("posts what its whole life posts, each failure by its closed cause", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
     const script = scriptOf(page.html);
     const posts = await Effect.runPromise(
@@ -6667,15 +7077,18 @@ describe("the frame's boot, run", () => {
 
     assert.deepStrictEqual(posts, [
       "no nonce: ",
-      'its whole life: booted, registered, failed (No registered factory serves the type identifier "urn:qti-pie:test:unregistered", or its getInstance returned no interaction.), ready, changed, changed, changed, changed, changed, done, height 216, height 240, height 258, height 343, height 360, height 375, height 400, height 500, height 520, height 520, height 520, height 530, height 600, height 610, height 900, height 888, height 5, height 7, height 1100, height 1300, height 1500, height 1540, height 1600, height 1610, height 2050, height 2125, height 2350, height 2238, height 3000, height 3100, height 3200, height 3700, height 4200, height 4534, height 4600, height 5000, height 5200, height 10598, height 6000, height 6100, height 6300, height 6299, height 6300, height 6299, height 6298, height 7200, height 8000, height 8100, height 8300, height 500, height 600, height 599, height 598, height 600, height 800, height 900, height 3000, height 3100, height 3200, height 3700, height 4200, height 4534, height 4600, height 4650, height 9000, height 9100, height 9300, height 9310, height 372, height 444, height 443, height 444, height 443, height 700, completed',
+      'its whole life: booted, touched, registered, failed {"cause":"no-instance","typeIdentifier":"urn:qti-pie:test:unregistered"}, ready, changed, changed, changed, changed, changed, done, height 216, height 240, height 258, height 343, height 360, height 375, height 400, height 500, height 520, height 520, height 520, height 530, height 600, height 610, height 900, height 888, height 5, height 7, height 1100, height 1300, height 1500, height 1540, height 1600, height 1610, height 2050, height 2125, height 2350, height 2238, height 3000, height 3100, height 3200, height 3700, height 4200, height 4534, height 4600, height 5000, height 5200, height 10598, height 6000, height 6100, height 6300, height 6299, height 6300, height 6299, height 6298, height 7200, height 8000, height 8100, height 8300, height 500, height 600, height 599, height 598, height 600, height 800, height 900, height 3000, height 3100, height 3200, height 3700, height 4200, height 4534, height 4600, height 4650, height 9000, height 9100, height 9300, height 9310, height 372, height 444, height 443, height 444, height 443, height 700, completed',
       "a fallback: booted, registered, completed",
-      "a route exhausted: booted, failed (The module script at modules/a.js did not load.)",
-      'a wait run out: booted, failed (The module script at modules/a.js did not load within 5 seconds. The module script at modules/fallback.js defined no module "a".)',
-      'a missing dependency: booted, failed (The module "a" depends on "missing", which no route defines.)',
-      'a missing entry: booted, failed (The entry module "x" was not defined by any route.)',
-      "errors before the PCI runs: booted, failed (thrown while loading), failed (A script in the frame threw.), failed (An anonymous define() ran outside every module script this frame loaded, in a later task or in a script the PCI added itself, so it names no module and was refused. Define a module while its own script runs, and list each script that defines one anonymously among the PCI's modules.), failed (A promise in the frame was rejected.)",
-      'no interaction: booted, registered, failed (No registered factory serves the type identifier "urn:qti-pie:test:none", or its getInstance returned no interaction.)',
-      "a policy refusing the pins: failed (The frame page's content-security policy refused the boot's own stylesheet, the pins of the root's geometry, so no height the frame posts could be trusted: its style-src must allow 'unsafe-inline', with no nonce or hash in style-src (which would make it ignored), as PCIs' own inline styles need.)",
+      'a route exhausted: booted, failed {"cause":"load","module":"a","url":"modules/a.js"}',
+      'a wait run out: booted, failed {"cause":"undefined-module","module":"a","url":"modules/fallback.js","primary":{"cause":"timeout","module":"a","url":"modules/a.js","waitSeconds":5}}',
+      'a missing dependency: booted, failed {"cause":"dependency","from":"a","module":"missing"}',
+      'a missing entry: booted, failed {"cause":"undefined-entry","module":"x"}',
+      'errors before the PCI runs: booted, failed {"cause":"threw","column":7,"line":3,"message":"thrown while loading","url":"https://frame.example/modules/fallback.js","module":"a","primary":{"cause":"masked","module":"a","url":"modules/a.js"}}, failed {"cause":"masked"}, failed {"cause":"threw","column":5,"line":9,"message":"thrown in a timer","url":"https://frame.example/modules/thrower.js"}, failed {"cause":"masked"}, failed {"cause":"anonymous-define"}, failed {"cause":"rejected"}',
+      'a factory that throws: booted, failed {"cause":"threw","column":1,"line":1,"message":"Uncaught Error: thrown in its factory","url":"https://frame.example/module.js"}',
+      "a require's throw caught: booted, registered",
+      'a stale load: booted, failed {"cause":"stale","digest":"another"}, failed {"cause":"stale"}',
+      'no interaction: booted, registered, failed {"cause":"no-instance","typeIdentifier":"urn:qti-pie:test:none"}',
+      'a policy refusing the pins: failed {"cause":"pins"}',
       "content toggled at each look: booted, height 300, height 320",
       "a host moving the frame back and forth: booted, height 300",
     ]);

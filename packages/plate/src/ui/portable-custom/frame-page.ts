@@ -4,10 +4,12 @@
  * `PciHostFacts` in `#plate/pci/host.ts`), with the response headers {@link framePage} gives. The
  * page holds no item's data: the island sends the PCI's content and routes once the frame has
  * booted (`#plate/ui/portable-custom/protocol.ts`), so one static page serves every PCI and a host
- * may cache it. The entry gives the island's acknowledgment of each height the frame posts too,
- * {@link landHeight} (`#plate/ui/portable-custom/landing.ts`), which plate's island runs and a page
- * that stands in for the island in a test writes into its own script, so no island acknowledges
- * otherwise than plate's.
+ * may cache it by its whole URL: the island loads it with its digest as the `digest` query
+ * parameter, which the host ignores in serving it and a cache keys on, so a new island never gets
+ * an old page from a cache. The entry gives the island's acknowledgment of each height the frame
+ * posts too, {@link landHeight} (`#plate/ui/portable-custom/landing.ts`), which plate's island runs
+ * and a page that stands in for the island in a test writes into its own script, so no island
+ * acknowledges otherwise than plate's.
  *
  * Its one script is the frame boot (`#plate/ui/portable-custom/frame-boot.ts`), inline, allowed by
  * its SHA-256 hash in the page's own content-security policy, with `'strict-dynamic'`, so the
@@ -17,6 +19,21 @@
  * `sandbox allow-scripts` keeps the page's origin opaque even when it is opened outside a frame,
  * so it never runs as the host's origin, and `frame-ancestors 'self'` lets only the host's own
  * pages frame it.
+ *
+ * The page knows its own digest, the SHA-256 of its HTML as this build writes it, its digest
+ * written empty ({@link framePage} computes it beside the policy's hash of the boot), which the
+ * host hands the island beside the page's URL (`PciHostFacts` in `#plate/pci/host.ts`) and the
+ * island loads the page under and sends in its `load`: a boot refuses a `load` with another digest,
+ * or none, by the closed cause `stale`, so a tab open across a deploy that changed the page fails
+ * by name and asks the child to reload, never runs a protocol it half speaks. The boot is written
+ * only here, with its digest as its argument: the package exports `framePage`, never the boot, and
+ * the digest's type (`FrameDigest`) has `framePage` for its one maker, so no host writes the boot
+ * without its digest or hands an island one that is not its page's.
+ *
+ * The boot fetches every module script in CORS mode (`crossOrigin = "anonymous"`), so an error a
+ * module throws reaches the frame with its message, file and line rather than masked: a host
+ * serves its module files with `Access-Control-Allow-Origin: *`, the frame's origin being opaque,
+ * and a module served without it fails to load, by name.
  *
  * What a PCI may fetch is held to `https:` (and `data:` and `blob:` URLs for images, media and
  * fonts): its stylesheets, images, media, fonts and its own requests. Its inline styles apply:
@@ -45,10 +62,13 @@
  * @see https://www.w3.org/TR/css-color-adjust-1/#color-scheme-effect
  * @see https://html.spec.whatwg.org/multipage/semantics.html#meta-color-scheme
  */
-import { Effect } from "effect";
+import { Brand, Effect } from "effect";
 import { Digest } from "effect/crypto";
-import { Base64 } from "effect/encoding";
+import { Base64, Hex } from "effect/encoding";
 import { bootFrame } from "#plate/ui/portable-custom/frame-boot.ts";
+import type { FrameDigest } from "#plate/ui/portable-custom/protocol.ts";
+
+export type { FrameDigest } from "#plate/ui/portable-custom/protocol.ts";
 
 export { landHeight } from "#plate/ui/portable-custom/landing.ts";
 
@@ -57,6 +77,12 @@ export { landHeight } from "#plate/ui/portable-custom/landing.ts";
  * content-security policy among them.
  */
 export interface FramePage {
+  /**
+   * The page's digest ({@link FrameDigest}), which the host hands the island beside the page's URL,
+   * and which its
+   * boot holds and the island's `load` must carry.
+   */
+  readonly digest: FrameDigest;
   /**
    * The response headers, by name, each to be sent as written: the content type, the
    * content-security policy that allows the boot by its hash, `X-Content-Type-Options: nosniff`
@@ -70,11 +96,16 @@ export interface FramePage {
 }
 
 /**
- * The boot as the page writes it: the function's source text, run once in strict mode, as the
- * PCI contract asks of the context a PCI's code runs in. The text holds no `</script` and no
- * `<!--`, which would end or bend the script element: the boot's source has neither.
+ * Write the boot as the page writes it: the function's source text, run once in strict mode, as
+ * the PCI contract asks of the context a PCI's code runs in, handed the page's digest. The text
+ * holds no `</script` and no `<!--`, which would end or bend the script element: the boot's source
+ * has neither, and a digest is hexadecimal.
+ *
+ * @param digest The page's digest, as JSON.
+ * @returns The script's text.
  */
-const script = `"use strict";(${String(bootFrame)})();`;
+const scriptOf = (digest: string): string =>
+  `"use strict";(${String(bootFrame)})(${JSON.stringify(digest)});`;
 
 /**
  * Write the frame page's content-security policy, with the boot's hash as its one script source.
@@ -98,43 +129,62 @@ const policyOf = (hash: string): string =>
   ].join("; ");
 
 /**
- * The frame page's HTML, its boot the inline script at the end of its body, where the boot finds
- * the body it writes the PCI's `dom` into. Its colour schemes are a `meta`, which the page reads
- * before any stylesheet a PCI loads, "to aid user agents in rendering the page background with the
- * desired color scheme immediately (rather than waiting for all CSS in the page to load)". It
- * holds no stylesheet of its own: the boot puts its pins of the root's and the body's geometry
+ * Write the frame page's HTML, its boot the inline script at the end of its body, where the boot
+ * finds the body it writes the PCI's `dom` into. Its colour schemes are a `meta`, which the page
+ * reads before any stylesheet a PCI loads, "to aid user agents in rendering the page background
+ * with the desired color scheme immediately (rather than waiting for all CSS in the page to load)".
+ * It holds no stylesheet of its own: the boot puts its pins of the root's and the body's geometry
  * first in the head before any PCI code runs (`pinSheet` in
  * `#plate/ui/portable-custom/frame-boot.ts`), which the page's policy allows: its `style-src`
  * carries `'unsafe-inline'`.
+ *
+ * @param script The boot's text.
+ * @returns The page's HTML.
  */
-const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title></title></head><body><script>${script}</script></body></html>`;
+const htmlOf = (script: string): string =>
+  `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title></title></head><body><script>${script}</script></body></html>`;
+
+/**
+ * Brand a page's hexadecimal SHA-256 as its digest: Effect's unchecked constructor, used by
+ * {@link framePage} alone.
+ */
+const digestOf = Brand.nominal<FrameDigest>();
 
 /**
  * Give the frame page a host serves for every Portable Custom Interaction, at the URL it names as
  * the `loader` of its `pci` facts: the HTML, and the headers to serve it with. The page is the
- * same on every call, so a host may cache it, and serves it to any request: it holds nothing of
+ * same on every call, so a host may cache it by its whole URL, query included, and serves it to any
+ * request, whatever its query: it holds nothing of
  * an item or a candidate.
  *
  * @example
  *   const page = yield * framePage;
  *   return new Response(page.html, { headers: page.headers });
  *
- * @returns The page, its policy allowing the boot by the boot's SHA-256, which the host's
- *   `Digest` service computes (`Digest.layerWebCrypto` from `effect/crypto`).
+ * @returns The page, its policy allowing the boot by the boot's SHA-256, and its digest, the
+ *   SHA-256 of its HTML with its own digest written empty, both of which the host's `Digest`
+ *   service computes (`Digest.layerWebCrypto` from `effect/crypto`).
  */
 export const framePage: Effect.Effect<FramePage, never, Digest.Digest> = Effect.gen(
   function* writeFramePage() {
-    const digest = yield* Digest.Digest;
-    const hash = yield* digest.digest(Digest.sha256, new TextEncoder().encode(script));
+    const digests = yield* Digest.Digest;
+    const unsigned = yield* digests.digest(
+      Digest.sha256,
+      new TextEncoder().encode(htmlOf(scriptOf(""))),
+    );
+    const digest = digestOf(Hex.encode(unsigned));
+    const script = scriptOf(digest);
+    const hash = yield* digests.digest(Digest.sha256, new TextEncoder().encode(script));
 
     return {
+      digest,
       headers: {
         "Content-Security-Policy": policyOf(Base64.encode(hash)),
         "Content-Type": "text/html; charset=utf-8",
         "Referrer-Policy": "no-referrer",
         "X-Content-Type-Options": "nosniff",
       },
-      html,
+      html: htmlOf(script),
     };
   },
 );

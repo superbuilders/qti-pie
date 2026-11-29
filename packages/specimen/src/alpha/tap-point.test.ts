@@ -391,7 +391,7 @@ const started = Effect.fnUntraced(function* started(
 ) {
   const ready = yield* Effect.orDie(page.start(item, start));
 
-  assert.strictEqual(ready.kind, "ready", `the PCI runs: ${ready.reason ?? ""}`);
+  assert.strictEqual(ready.kind, "ready", `the PCI runs: ${JSON.stringify(ready.failure)}`);
 
   return yield* Effect.orDie(page.read(readFigure));
 });

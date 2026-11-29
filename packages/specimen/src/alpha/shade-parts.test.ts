@@ -526,7 +526,7 @@ const started = Effect.fnUntraced(function* started(
 ) {
   const ready = yield* Effect.orDie(page.start(item, start));
 
-  assert.strictEqual(ready.kind, "ready", `the PCI runs: ${ready.reason ?? ""}`);
+  assert.strictEqual(ready.kind, "ready", `the PCI runs: ${JSON.stringify(ready.failure)}`);
 });
 
 /**
@@ -592,7 +592,11 @@ layer(ShadeLayer)("the shade-parts PCI", (it) => {
             { elements: golden.figure.kind === "set" ? ["img"] : [], text: "" },
             `${golden.name}'s frame shows its markup alone while its module loads`,
           );
-          assert.strictEqual(settled.kind, "ready", `the PCI runs: ${settled.reason ?? ""}`);
+          assert.strictEqual(
+            settled.kind,
+            "ready",
+            `the PCI runs: ${JSON.stringify(settled.failure)}`,
+          );
 
           const drawn = yield* Effect.orDie(page.drawn);
 
@@ -828,12 +832,12 @@ layer(ShadeLayer)("the shade-parts PCI", (it) => {
       assert.strictEqual(
         elsewhere.kind,
         "ready",
-        `a set's picture at the delivery system's own URL starts: ${elsewhere.reason ?? ""}`,
+        `a set's picture at the delivery system's own URL starts: ${JSON.stringify(elsewhere.failure)}`,
       );
       assert.strictEqual(
         passedOver.kind,
         "ready",
-        `the properties the schema declares on the element are passed over: ${passedOver.reason ?? ""}`,
+        `the properties the schema declares on the element are passed over: ${JSON.stringify(passedOver.failure)}`,
       );
     }),
   );

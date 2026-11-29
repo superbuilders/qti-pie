@@ -23,6 +23,12 @@
  * - **Teardown.** The island asks the PCI to complete, `oncompleted()` among it, and the frame is
  *   removed once the frame says it has, or after {@link completionGraceMs}. When React removes the
  *   island's markup with the frame inside, the frame boot completes the PCI on its own `pagehide`.
+ * - **The page's version.** The frame's `src` is the host's frame page with that page's digest, as
+ *   the host told the server, as its `digest` query parameter, so no cache keyed by URL hands the
+ *   island another page, and its `load` carries the same digest, which the boot holds to its own.
+ * - **Presence.** The frame posts `touched` on the child's input inside it, at most once per beacon
+ *   period, and the island hands it the presence beacon (`touched`), whose own listeners are on the
+ *   page's window alone, so a child working inside the PCI stays present.
  * - **Focus.** Mounting moves no focus. A frame that fails is removed, and when it held the focus the
  *   island is told, so it can take the focus rather than leave it on the page's body (WCAG 2.4.3).
  *   Tab moves into a running frame and out of it as the browser moves it; a PCI that keeps the
@@ -43,19 +49,23 @@ import { landHeight } from "#plate/ui/portable-custom/landing.ts";
 import type {
   BoundConfiguration,
   Checked,
+  FrameDigest,
   FrameNonce,
   PageLoad,
   PageMessage,
 } from "#plate/ui/portable-custom/protocol.ts";
+import type { PciFailureCause } from "#plate/ui/portable-custom/failures.tsx";
 import type { PciDeclared } from "#plate/ui/portable-custom/response.ts";
 
 /**
- * Where the PCI runs, as the host told the server: the URL of its frame page, the routes of the
+ * Where the PCI runs, as the host told the server: the URL of its frame page and that page's
+ * digest (`FrameDigest` in `#plate/ui/portable-custom/protocol.ts`), the routes of the
  * modules the frame loads, in order, and the entry module's id when the PCI names one. Each URL
  * is absolute or relative to the page's base URL; {@link hostFrame} is handed the frame page's
  * URL parsed.
  */
 export interface FrameFacts {
+  readonly digest: FrameDigest;
   readonly entry?: string;
   readonly loader: string;
   readonly routes: readonly PciFrameRoute[];
@@ -104,10 +114,17 @@ export interface FrameEvents {
   /**
    * Hear that the frame cannot serve the PCI, and that it is gone.
    *
-   * @param reason One English sentence for the host's log, never shown to the child.
+   * @param failure Why, by its closed cause: the frame's, or the island's own choice of factory
+   *   finding none.
    * @param focused Whether the frame held the focus when it went.
    */
-  readonly failed: (reason: string, focused: boolean) => void;
+  readonly failed: (failure: PciFailureCause, focused: boolean) => void;
+  /**
+   * Hear that the child's input reached the frame, at most once per beacon period: the child is
+   * at the PCI, which the presence beacon counts as at the page (`usePresenceTouch` in
+   * `#plate/ui/presence/beacon.ts`).
+   */
+  readonly touched: () => void;
   /**
    * Hear that the PCI is rendered in its frame, and how its factory was chosen.
    *
@@ -137,6 +154,20 @@ const completionGraceMs = 3000;
  * @template T The type.
  */
 type Building<T> = { -readonly [K in keyof T]: T[K] };
+
+/**
+ * The query parameter the frame's `src` carries the digest of the frame page the host told the
+ * island it serves in (`FrameDigest` in `#plate/ui/portable-custom/protocol.ts`).
+ *
+ * @constraint The frame page is one static document a host may cache (`framePage`), at the URL its
+ *   facts name. With that URL alone, a cache would hand an island built with a new page the page it
+ *   held before, the boot would refuse the island's `load` as stale, and a reload would meet the same
+ *   cached page: a stale no reload clears (RED's B4). With the digest in the URL, the cache's key is
+ *   the page the island's host served it with, so a new island fetches its own page and only an
+ *   island older than the page the host serves is refused. A host serves the page at its URL whatever the
+ *   query, as it serves any static file.
+ */
+const digestParameter = "digest";
 
 /**
  * The part marker the frame carries.
@@ -190,6 +221,96 @@ const isNumber = (node: unknown): node is number =>
   typeof node === "number" && Number.isFinite(node);
 
 /**
+ * Report whether a value is an uncaught error's failure, unmasked: its message, its line and
+ * column, and the file it was thrown in, which a masked error has none of, so a `threw` with no
+ * file is refused here as the frame never posts one.
+ *
+ * @param node The value.
+ * @returns Whether it is a `ThrewFailure` of `#plate/pci/frame-protocol.ts`.
+ */
+const isThrew = (node: Fields): boolean =>
+  node["cause"] === "threw" &&
+  isString(node["message"]) &&
+  isString(node["url"]) &&
+  node["url"].includes(":") &&
+  isNumber(node["line"]) &&
+  isNumber(node["column"]);
+
+/**
+ * Report whether a value is how one location of a module failed, by its cause and what that cause
+ * names.
+ *
+ * @param node The value.
+ * @returns Whether it is a `LocationFailure` of `#plate/pci/frame-protocol.ts`.
+ */
+const isLocationFailure = (node: Fields): boolean => {
+  if (!isString(node["module"])) {
+    return false;
+  }
+
+  switch (node["cause"]) {
+    case "load":
+    case "masked":
+    case "undefined-module": {
+      return isString(node["url"]);
+    }
+    case "timeout": {
+      return isString(node["url"]) && isNumber(node["waitSeconds"]);
+    }
+    case "threw": {
+      return isThrew(node);
+    }
+    default: {
+      return false;
+    }
+  }
+};
+
+/**
+ * Report whether a value is why the frame cannot serve the PCI, by its closed cause and what that
+ * cause names: a route's failure, with its primary's where one is given, or one of the frame's own.
+ *
+ * @param node The value.
+ * @returns Whether it is a `FrameFailure` of `#plate/pci/frame-protocol.ts`.
+ */
+const isFrameFailure = (node: Fields): boolean => {
+  if (isLocationFailure(node)) {
+    const before = node["primary"];
+
+    return before === undefined || (isObject(before) && isLocationFailure(before));
+  }
+
+  switch (node["cause"]) {
+    case "anonymous-define":
+    case "masked":
+    case "pins": {
+      return true;
+    }
+    case "dependency": {
+      return isString(node["from"]) && isString(node["module"]);
+    }
+    case "no-instance": {
+      return isString(node["typeIdentifier"]);
+    }
+    case "rejected": {
+      return node["message"] === undefined || isString(node["message"]);
+    }
+    case "stale": {
+      return node["digest"] === undefined || isString(node["digest"]);
+    }
+    case "threw": {
+      return isThrew(node);
+    }
+    case "undefined-entry": {
+      return isString(node["module"]);
+    }
+    default: {
+      return false;
+    }
+  }
+};
+
+/**
  * Report whether a value is a message the frame sends, by its kind and the fields the island
  * reads of it.
  *
@@ -205,14 +326,15 @@ const isFrameMessage = (node: unknown): node is FrameToPage => {
     case "booted":
     case "completed":
     case "done":
-    case "ready": {
+    case "ready":
+    case "touched": {
       return true;
     }
     case "changed": {
       return isString(node["responseIdentifier"]);
     }
     case "failed": {
-      return isString(node["reason"]);
+      return isObject(node["failure"]) && isFrameFailure(node["failure"]);
     }
     case "height": {
       return isNumber(node["pixels"]);
@@ -347,16 +469,16 @@ export const hostFrame = (
   };
 
   /**
-   * Give up on the PCI: remove its frame, and tell the island, with whether the frame held the
+   * Give up on the PCI: remove its frame, and tell the island why, with whether the frame held the
    * focus.
    *
-   * @param reason One English sentence for the host's log.
+   * @param failure Why, by its closed cause.
    */
-  const fail = (reason: string): void => {
+  const fail = (failure: PciFailureCause): void => {
     const focused = frame.ownerDocument.activeElement === frame;
 
     remove();
-    events.failed(reason, focused);
+    events.failed(failure, focused);
   };
 
   /**
@@ -369,11 +491,11 @@ export const hostFrame = (
     const choice = factoryFor(pci.typeIdentifier, typeIdentifiers);
 
     if (choice.kind === "none") {
-      fail(
-        typeIdentifiers.length === 0
-          ? "The interaction's modules registered no factory."
-          : `No registered factory serves the type identifier "${pci.typeIdentifier}", and ${String(typeIdentifiers.length)} registered, so none is the only one.`,
-      );
+      fail({
+        cause: "no-factory",
+        registered: typeIdentifiers,
+        typeIdentifier: pci.typeIdentifier,
+      });
 
       return;
     }
@@ -400,6 +522,7 @@ export const hostFrame = (
     switch (message.kind) {
       case "booted": {
         const load: Building<PageLoad> = {
+          digest: pci.facts.digest,
           dir: pci.placed.dir,
           kind: "load",
           lang: pci.placed.lang,
@@ -450,7 +573,11 @@ export const hostFrame = (
         break;
       }
       case "failed": {
-        fail(message.reason);
+        fail(message.failure);
+        break;
+      }
+      case "touched": {
+        events.touched();
         break;
       }
       case "done": {
@@ -459,6 +586,7 @@ export const hostFrame = (
     }
   };
 
+  source.searchParams.set(digestParameter, pci.facts.digest);
   source.hash = nonce;
   frame.dataset["slot"] = framePart;
   frame.loading = "lazy";

@@ -130,6 +130,31 @@ const processed = (attributes: Readonly<Record<string, string>>) =>
     operatorTable,
   );
 
+/**
+ * SCORE set to a float.
+ *
+ * @param written - The float, as written.
+ * @returns The rule.
+ */
+const scored = (written: string): XmlElement =>
+  element("qti-set-outcome-value", { identifier: "SCORE" }, [float(written)]);
+
+/**
+ * The compile's code for an item whose response processing is one condition of the parts given.
+ */
+const conditionCode = (parts: readonly XmlElement[]): string => {
+  const compiled = compileItemWith(
+    item([
+      ...declarations,
+      element("qti-response-processing", {}, [element("qti-response-condition", {}, parts)]),
+    ]),
+    digest,
+    table,
+  );
+
+  return compiled.ok ? "ok" : compiled.refusal.code;
+};
+
 describe("the document compiler", () => {
   it("reads declarations with QTI's defaults: a mapping's bounds, an entry's case sensitivity, a table's boundaries, an empty string NULL", () => {
     const compiled = compileItemWith(item(declarations), digest, table);
@@ -165,6 +190,21 @@ describe("the document compiler", () => {
       base: "integer",
       cardinality: "single",
     });
+  });
+
+  it("refuses a condition whose parts leave QTI's order, one if, any else-if, at most one else, last, and drops none (reading `condition-order`)", () => {
+    const ifPart = element("qti-response-if", {}, [truth(false), scored("1")]);
+    const elseIf = element("qti-response-else-if", {}, [truth(true), scored("0.5")]);
+    const elsePart = element("qti-response-else", {}, [scored("0")]);
+
+    assert.strictEqual(conditionCode([ifPart, elseIf, elsePart]), "ok");
+    assert.strictEqual(conditionCode([ifPart]), "ok");
+    assert.strictEqual(conditionCode([elsePart, ifPart]), "element");
+    assert.strictEqual(conditionCode([ifPart, elsePart, elseIf]), "element");
+    assert.strictEqual(conditionCode([ifPart, elsePart, elsePart]), "element");
+    assert.strictEqual(conditionCode([ifPart, ifPart]), "element");
+    assert.strictEqual(conditionCode([elseIf, elsePart]), "element");
+    assert.strictEqual(conditionCode([]), "element");
   });
 
   it("compiles response rules in order, a fragment spliced where it stands and a condition's branches kept (§4.6, reading `fragment-placement`)", () => {

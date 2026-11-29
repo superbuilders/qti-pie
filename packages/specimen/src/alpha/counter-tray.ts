@@ -91,6 +91,14 @@ import { islandsIn } from "#specimen/ui/rendered.ts";
 import type { Island } from "#specimen/ui/rendered.ts";
 
 /**
+ * The digest of the frame page this build writes, as `framePage` computes it, which the host's
+ * facts carry and the harness's page hands the frame as plate's island does.
+ */
+const { digest: frameDigest } = await Effect.runPromise(
+  framePage.pipe(Effect.provide(Digest.layerWebCrypto)),
+);
+
+/**
  * A step of the harness failed: Chrome, the page's server, the page, or plate on the way there.
  */
 export class CounterTrayFailure extends Data.TaggedError("CounterTrayFailure")<{
@@ -252,7 +260,7 @@ const FrameMessageJson = Schema.Union([
     typeIdentifiers: Schema.Array(Schema.String),
   }),
   Schema.Struct({ kind: Schema.Literal("ready") }),
-  Schema.Struct({ kind: Schema.Literal("failed"), reason: Schema.String }),
+  Schema.Struct({ failure: Schema.Unknown, kind: Schema.Literal("failed") }),
   Schema.Struct({ kind: Schema.Literal("changed"), value: BoundJson }),
   Schema.Struct({ kind: Schema.Literal("completed"), response: BoundJson }),
 ]);
@@ -316,6 +324,7 @@ const serveWith =
     } else {
       response
         .writeHead(200, {
+          "access-control-allow-origin": "*",
           "content-type": "text/javascript; charset=utf-8",
           "x-content-type-options": "nosniff",
         })
@@ -573,6 +582,7 @@ const hostIn = (
       return `${base}/modules/${key}.js`;
     };
     const host: PciHostFacts = {
+      digest: frameDigest,
       loader: `${base}/frame`,
       modules: new Map([
         [
@@ -1440,6 +1450,7 @@ const listen = (): void => {
  */
 type PageMessage =
   | {
+      readonly digest: string;
       readonly dir: string;
       readonly entry?: string;
       readonly kind: "load";
@@ -1861,11 +1872,11 @@ const act = (
 
 /**
  * What the frame said when the harness started a counter tray: it runs, with the factories its
- * module registered; or it cannot, with the frame's reason and the messages of every error the
- * page threw, as Chrome's devtools read them.
+ * module registered; or it cannot, with the frame's closed cause and the messages of every error
+ * the page threw, as Chrome's devtools read them.
  */
 export type Started =
-  | { readonly kind: "failed"; readonly reason: string; readonly thrown: readonly string[] }
+  | { readonly failure: unknown; readonly kind: "failed"; readonly thrown: readonly string[] }
   | { readonly kind: "running"; readonly registered: readonly string[]; readonly running: Running };
 
 /**
@@ -1900,6 +1911,7 @@ const startIn = (
       return made;
     });
     const load: PageMessage = {
+      digest: frameDigest,
       dir: hosted.dir,
       kind: "load",
       lang: hosted.lang,
@@ -1919,7 +1931,7 @@ const startIn = (
     const registered = yield* awaited(page, ["registered", "failed"]);
 
     if (registered.kind === "failed") {
-      return { kind: "failed", reason: registered.reason, thrown } satisfies Started;
+      return { failure: registered.failure, kind: "failed", thrown } satisfies Started;
     }
 
     const instantiate: PageMessage = {
@@ -1941,7 +1953,7 @@ const startIn = (
     const ready = yield* awaited(page, ["ready", "failed"]);
 
     if (ready.kind === "failed") {
-      return { kind: "failed", reason: ready.reason, thrown } satisfies Started;
+      return { failure: ready.failure, kind: "failed", thrown } satisfies Started;
     }
 
     const complete: PageMessage = { kind: "complete", nonce };

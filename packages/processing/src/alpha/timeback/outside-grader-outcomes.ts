@@ -79,8 +79,8 @@ const processingOf = (root: XmlElement): XmlElement | undefined =>
  * identifier as its value, or as a `{...}` reference within it (a `qti-variable`, `qti-default`,
  * `qti-correct`, a lookup, and every attribute the core resolves against a declared variable:
  * `tolerance`, `figures`, `n`, `number-repeats`, `min`, `max`, `pattern`, ...), but the
- * `identifier` of a `qti-set-outcome-value` (which sets it) and a `field-identifier` (a record's
- * field's name).
+ * `identifier` of a `qti-set-outcome-value` (which sets it) and a `field-identifier` or `field` (a
+ * record's field's name).
  *
  * @param element - The tree's root.
  * @param identifier - The variable's identifier.
@@ -91,6 +91,7 @@ const reads = (element: XmlElement, identifier: string): boolean =>
     (each) =>
       each.namespace === "" &&
       each.local !== "field-identifier" &&
+      each.local !== "field" &&
       !(element.local === "qti-set-outcome-value" && each.local === "identifier") &&
       (each.value === identifier || each.value.includes(`{${identifier}}`)),
   ) || qtiChildren(element).some((child) => reads(child, identifier));
@@ -220,6 +221,19 @@ const lastPlace = (element: XmlElement): number =>
   );
 
 /**
+ * The number of a tree's nodes below its root, of every kind: an element's place is its pre-order
+ * position among them, so no node of the tree has a place past its root's by more.
+ *
+ * @param element - The tree's root.
+ * @returns The number.
+ */
+const nodeCount = (element: XmlElement): number =>
+  element.children.reduce(
+    (count, child) => count + 1 + (child.kind === "element" ? nodeCount(child) : 0),
+    0,
+  );
+
+/**
  * A QTI element, its attributes in no namespace.
  *
  * @param start - Its place.
@@ -276,7 +290,9 @@ const isNullScoreRule = (rule: XmlElement): boolean => {
 
 /**
  * Fallback `outside-grader-null-score`: an item holding an ExternalApiScore operator and declaring
- * SCORE a single number sets SCORE to 0, last, where its rules leave it NULL.
+ * SCORE a single number sets SCORE to 0 where its rules leave it NULL: before each
+ * `qti-exit-response` and last, so on every path, since the old service summarised whichever way
+ * the processing ended.
  *
  * @param root - The item.
  * @returns The item, that rule added after its others.
@@ -293,30 +309,72 @@ export const outsideGraderNullScore = (root: XmlElement): XmlElement => {
     processing === undefined ||
     !single ||
     (base !== "float" && base !== "integer") ||
-    !holdsGrader(processing) ||
-    qtiChildren(processing).some((rule) => isNullScoreRule(rule))
+    !holdsGrader(processing)
   ) {
     return root;
   }
 
-  // Places past the document's last, so no place the item names moves or is shared.
-  const past = lastPlace(root);
-  const zero = qti(past + 6, "qti-base-value", { "base-type": base }, [
-    { kind: "text", value: "0" },
-  ]);
-  const rule = qti(past + 1, "qti-response-condition", {}, [
-    qti(past + 2, "qti-response-if", {}, [
-      qti(past + 3, "qti-is-null", {}, [
-        qti(past + 4, "qti-variable", { identifier: "SCORE" }, []),
+  // Places past every node's of the document (pantry numbers its text and other nodes too), so no
+  // place the item names moves or is shared.
+  let past = Math.max(lastPlace(root), root.start + nodeCount(root));
+  const zeroRule = (): XmlElement => {
+    const at = past;
+    past += 6;
+
+    return qti(at + 1, "qti-response-condition", {}, [
+      qti(at + 2, "qti-response-if", {}, [
+        qti(at + 3, "qti-is-null", {}, [qti(at + 4, "qti-variable", { identifier: "SCORE" }, [])]),
+        qti(at + 5, "qti-set-outcome-value", { identifier: "SCORE" }, [
+          qti(at + 6, "qti-base-value", { "base-type": base }, [{ kind: "text", value: "0" }]),
+        ]),
       ]),
-      qti(past + 5, "qti-set-outcome-value", { identifier: "SCORE" }, [zero]),
-    ]),
-  ]);
+    ]);
+  };
+
+  // Every path of the processing ends at a `qti-exit-response` or at its end: the rule stands
+  // before each exit, at any depth (in a condition's branches and in a fragment), and last, once
+  // each (so a second application adds none).
+  const guarded = (rules: readonly XmlNode[], last: boolean): readonly XmlNode[] => {
+    const out: XmlNode[] = [];
+    const previous = (): XmlNode | undefined => out.findLast((node) => node.kind === "element");
+    for (const node of rules) {
+      if (node.kind !== "element") {
+        out.push(node);
+      } else if (node.local === "qti-exit-response") {
+        const before = previous();
+        out.push(
+          ...(before?.kind === "element" && isNullScoreRule(before) ? [] : [zeroRule()]),
+          node,
+        );
+      } else if (node.local === "qti-response-processing-fragment") {
+        // A fragment's rules run in its place (the core's `spliced`, the old service's
+        // response-rules.ts), so an exit inside it ends the processing too.
+        out.push({ ...node, children: guarded(node.children, false) });
+      } else if (node.local === "qti-response-condition") {
+        out.push({
+          ...node,
+          children: node.children.map((branch): XmlNode =>
+            branch.kind === "element"
+              ? { ...branch, children: guarded(branch.children, false) }
+              : branch,
+          ),
+        });
+      } else {
+        out.push(node);
+      }
+    }
+
+    const end = previous();
+
+    return last && !(end?.kind === "element" && isNullScoreRule(end)) ? [...out, zeroRule()] : out;
+  };
 
   return {
     ...root,
     children: root.children.map((child): XmlNode =>
-      child === processing ? { ...processing, children: [...processing.children, rule] } : child,
+      child === processing
+        ? { ...processing, children: guarded(processing.children, true) }
+        : child,
     ),
   };
 };
@@ -343,8 +401,12 @@ const isFieldRead = (element: XmlElement, records: ReadonlySet<string>): boolean
  * the record there unchecked (`response-rules.ts`'s `setOutcomeValue`), a value no QTI expression
  * can give, and read it as no number: its summary read such a SCORE as 0 (`toNumberOrNull`), and
  * where the grader gave a score its verdict stood whatever SCORE was (`scoredBy`), as
- * `timeBackSummary` lets it stand. There it is NULL, which gives those replies on every grader
- * score, 85 out of 100 among them, where reading the field would set SCORE past its maximum.
+ * `timeBackSummary` lets it stand. There, where no rule reads the outcome (only the summary and
+ * the reply's outcomes see it), it is NULL, which gives those replies on every grader score, 85 out
+ * of 100 among them, where reading the field would set SCORE past its maximum; the reply's
+ * `outcomes` show no value there, where the old service showed the record. Where a rule reads the
+ * outcome, which a record answers otherwise than NULL (`qti-is-null`), the item stays refused, as
+ * a field read in an operand stays (a record no operator takes).
  *
  * @param root - The item.
  * @returns The item, each such variable read so.
@@ -363,7 +425,9 @@ export const outsideGraderRecordField = (root: XmlElement): XmlElement => {
     return root;
   }
 
-  const read = (element: XmlElement): XmlElement => {
+  // Each element is read with the rules that run from its top-level rule on, its own among them:
+  // the rules that can read what it sets.
+  const read = (element: XmlElement, from: readonly XmlElement[]): XmlElement => {
     if (isFieldRead(element, records)) {
       return {
         ...element,
@@ -380,7 +444,8 @@ export const outsideGraderRecordField = (root: XmlElement): XmlElement => {
       expression !== undefined &&
       rest.length === 0 &&
       isFieldRead(expression, records) &&
-      !records.has(target)
+      !records.has(target) &&
+      !from.some((rule) => reads(rule, target))
     ) {
       return {
         ...element,
@@ -393,15 +458,23 @@ export const outsideGraderRecordField = (root: XmlElement): XmlElement => {
     return {
       ...element,
       children: element.children.map((child): XmlNode =>
-        child.kind === "element" ? read(child) : child,
+        child.kind === "element" ? read(child, from) : child,
       ),
     };
   };
 
+  const rules = qtiChildren(processing);
+  const rewritten: XmlElement = {
+    ...processing,
+    children: processing.children.map((child): XmlNode =>
+      child.kind === "element"
+        ? read(child, rules.slice(Math.max(0, rules.indexOf(child))))
+        : child,
+    ),
+  };
+
   return {
     ...root,
-    children: root.children.map((child): XmlNode =>
-      child === processing ? read(processing) : child,
-    ),
+    children: root.children.map((child): XmlNode => (child === processing ? rewritten : child)),
   };
 };

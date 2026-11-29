@@ -172,15 +172,103 @@ export interface FrameHeight {
 }
 
 /**
- * The frame cannot serve the PCI: a route exhausted its locations, a module named a dependency no
- * route defines, no factory served the type identifier the page chose, or a script threw. The
- * reason is one English sentence for the page's host to log; the page says again that the PCI
- * cannot run.
+ * How one location of a module failed, which the frame names by its cause: its script did not
+ * load (`load`: a network failure, a refused response, a host that served it without
+ * `Access-Control-Allow-Origin`), its wait before the fallback ran out (`timeout`), it loaded
+ * defining no module of its route's id (`undefined-module`), or it threw as it ran (`threw`, where
+ * the error is unmasked, and its URL the file it was thrown in; `masked`, where the browser masked
+ * it, a script fetched without CORS, and its URL the location's). Each names the route's module id.
+ */
+export type LocationFailure =
+  | { readonly cause: "load"; readonly module: string; readonly url: string }
+  | {
+      readonly cause: "timeout";
+      readonly module: string;
+      readonly url: string;
+      readonly waitSeconds: number;
+    }
+  | { readonly cause: "undefined-module"; readonly module: string; readonly url: string }
+  | { readonly cause: "masked"; readonly module: string; readonly url: string }
+  | (ThrewFailure & { readonly module: string });
+
+/**
+ * An uncaught error a script of the frame threw, unmasked: its message, and the file, line and
+ * column it was thrown at, which the browser gives only for a script fetched with CORS or of the
+ * frame's own. A masked error, which has no file, is never one ({@link FrameFailure}'s `masked`).
+ */
+export interface ThrewFailure {
+  readonly cause: "threw";
+  readonly column: number;
+  readonly line: number;
+  readonly message: string;
+  readonly url: ScriptUrl;
+}
+
+/**
+ * The URL of the file a script's error was thrown in, as the browser gives it for an error it does
+ * not mask: absolute, so a scheme and a colon before the rest. The empty file name of a masked
+ * error, or the none of an `error` event a script dispatched itself, is no `ScriptUrl`, so a
+ * `ThrewFailure` cannot be built from one.
+ */
+export type ScriptUrl = `${string}:${string}`;
+
+/**
+ * Why a route failed: how its last location failed, and, where a fallback followed a primary that
+ * failed, how the primary did, so an author reads why the primary was left beside why the fallback
+ * failed.
+ */
+export type RouteFailure = LocationFailure & { readonly primary?: LocationFailure };
+
+/**
+ * Why the frame cannot serve the PCI, as a closed cause the host can report and the island
+ * formats, never a sentence of the frame's:
+ *
+ * - A route's failure ({@link RouteFailure});
+ * - `dependency`: a module names a dependency no route defines;
+ * - `undefined-entry`: the entry module the PCI names, which no route defines;
+ * - `anonymous-define`: an anonymous `define` no module script of the frame's ran, so it names no
+ *   module;
+ * - `no-instance`: the factory the island chose gave no interaction;
+ * - `threw`: an uncaught error, unmasked, before the PCI ran ({@link ThrewFailure});
+ * - `masked`: an uncaught error the browser masked, of a script the PCI added itself without CORS,
+ *   which carries no message, file or line;
+ * - `rejected`: an unhandled promise rejection before the PCI ran, its error's message where it is an
+ *   error with one;
+ * - `pins`: the frame page's content-security policy refused the boot's own stylesheet;
+ * - `stale`: the island's `load` named another frame page than this one by its digest, or none, a tab
+ *   opened before the host served a new frame page; the digest it carried, where it carried one as
+ *   a string.
+ */
+export type FrameFailure =
+  | RouteFailure
+  | ThrewFailure
+  | { readonly cause: "anonymous-define" }
+  | { readonly cause: "dependency"; readonly from: string; readonly module: string }
+  | { readonly cause: "masked" }
+  | { readonly cause: "no-instance"; readonly typeIdentifier: string }
+  | { readonly cause: "pins" }
+  | { readonly cause: "rejected"; readonly message?: string }
+  | { readonly cause: "stale"; readonly digest?: string }
+  | { readonly cause: "undefined-entry"; readonly module: string };
+
+/**
+ * The frame cannot serve the PCI, and says why by its closed cause ({@link FrameFailure}); the
+ * page says again that the PCI cannot run.
  */
 export interface FrameFailed {
+  readonly failure: FrameFailure;
   readonly kind: "failed";
   readonly nonce: string;
-  readonly reason: string;
+}
+
+/**
+ * The child's input reached the frame: one of the window events that are the child's input
+ * (`presenceInputEvents` in `#plate/ui/presence/beacon.ts`), at most once per beacon period, so a
+ * child working inside the PCI alone counts as present (`touch` of the beacon's).
+ */
+export interface FrameTouched {
+  readonly kind: "touched";
+  readonly nonce: string;
 }
 
 /**
@@ -194,7 +282,8 @@ export type FrameToPage =
   | FrameFailed
   | FrameHeight
   | FrameReady
-  | FrameRegistered;
+  | FrameRegistered
+  | FrameTouched;
 
 /**
  * The page chose a factory: instantiate the PCI through the bridge with this type identifier,
