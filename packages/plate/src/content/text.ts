@@ -15,7 +15,7 @@
  */
 import { regex } from "arkregex";
 import { Option } from "effect";
-import { fractionName } from "#plate/content/fraction-names.ts";
+import { fractionName, mixedName } from "#plate/content/fraction-names.ts";
 import { message, numeral } from "#plate/messages.ts";
 import type { Locale } from "#plate/messages.ts";
 import { bodyAttributeOf } from "#plate/model/attributes.ts";
@@ -70,6 +70,31 @@ const wholeOf = (operand: MathChild<unknown> | undefined): number | undefined =>
 };
 
 /**
+ * Give an `mfrac`'s numerator and denominator where it is a common fraction: two operands, each a
+ * whole number ({@link wholeOf}), drawn with a line ({@link noLine}).
+ *
+ * @param fraction The `mfrac`.
+ * @param fraction.attributes Its attributes.
+ * @param fraction.children Its children.
+ * @returns Its numerator and denominator, undefined where it is no common fraction.
+ */
+const fractionTerms = (fraction: {
+  readonly attributes: readonly { readonly name: string; readonly value: string }[];
+  readonly children: readonly MathChild<unknown>[];
+}): readonly [number, number] | undefined => {
+  const operands = fraction.children.filter((child) => child.kind !== "text");
+  const [numerator, denominator] = operands.map(wholeOf);
+  const thickness = fraction.attributes.find(({ name }) => name === "linethickness")?.value;
+
+  return operands.length === 2 &&
+    numerator !== undefined &&
+    denominator !== undefined &&
+    !(thickness !== undefined && noLine.test(thickness.trim()))
+    ? [numerator, denominator]
+    : undefined;
+};
+
+/**
  * Name an `mfrac` by its children, a common fraction's numerator and denominator, as one says it
  * (`fractionName` in `#plate/content/fraction-names.ts`): "three fourths" for 3 over 4, where its
  * tokens would say "3 4". None for one whose operands are not each a whole number the table names,
@@ -84,16 +109,47 @@ const fractionNameOf = (fraction: {
   readonly attributes: readonly { readonly name: string; readonly value: string }[];
   readonly children: readonly MathChild<unknown>[];
 }): string | undefined => {
-  const operands = fraction.children.filter((child) => child.kind !== "text");
-  const [numerator, denominator] = operands.map(wholeOf);
-  const thickness = fraction.attributes.find(({ name }) => name === "linethickness")?.value;
+  const terms = fractionTerms(fraction);
 
-  return operands.length === 2 &&
-    numerator !== undefined &&
-    denominator !== undefined &&
-    !(thickness !== undefined && noLine.test(thickness.trim()))
-    ? fractionName(numerator, denominator)
-    : undefined;
+  return terms === undefined ? undefined : fractionName(terms[0], terms[1]);
+};
+
+/**
+ * Tell whether a child of a MathML element is text of spaces alone, which separates nothing.
+ *
+ * @param child The child.
+ * @returns Whether it is such text.
+ */
+const blank = (child: MathChild<unknown>): boolean =>
+  child.kind === "text" && child.text.trim() === "";
+
+/**
+ * Give a mixed number's name where children begin with one: an `mn` of a whole number whose next
+ * sibling but spaces is a common fraction, with no operator between, which MathML writes a mixed
+ * number as and a listener hears as "two and three fourths" (`mixedName` in
+ * `#plate/content/fraction-names.ts`), never "2 three fourths", which could be 2 times three
+ * fourths; with the children after the fraction.
+ *
+ * @param first The first child.
+ * @param rest The children after it.
+ * @returns The name and the children after the fraction, undefined where the children begin with
+ *   no mixed number the table names.
+ */
+const mixedAt = (
+  first: MathChild<unknown>,
+  rest: readonly MathChild<unknown>[],
+): readonly [string, readonly MathChild<unknown>[]] | undefined => {
+  const whole = first.kind === "element" && first.local === "mn" ? wholeOf(first) : undefined;
+  const at = rest.findIndex((child) => !blank(child));
+  const next = rest[at];
+  const terms =
+    whole !== undefined && next?.kind === "element" && next.local === "mfrac"
+      ? fractionTerms(next)
+      : undefined;
+  const named =
+    whole === undefined || terms === undefined ? undefined : mixedName(whole, terms[0], terms[1]);
+
+  return named === undefined ? undefined : [named, rest.slice(at + 1)];
 };
 
 /**
@@ -101,13 +157,26 @@ const fractionNameOf = (fraction: {
  * each text collapsed, one of spaces alone dropped, a no-break space among them (TeX's `\ `). An
  * `annotation` and an `annotation-xml` are another encoding of the formula, never read, an
  * `maction` says the child its `selection` names (MathML 3 §3.7.1, from 1, the first by default),
- * the child it draws, and a common fraction says its name ({@link fractionNameOf}).
+ * the child it draws, a common fraction says its name ({@link fractionNameOf}), and a whole number
+ * right before one says a mixed number's ({@link mixedAt}).
  *
  * @param children The formula's children.
  * @returns The words.
  */
-const tokensOf = (children: readonly MathChild<unknown>[]): readonly string[] =>
-  children.flatMap((child): readonly string[] => {
+const tokensOf = (children: readonly MathChild<unknown>[]): readonly string[] => {
+  const [child, ...rest] = children;
+
+  if (child === undefined) {
+    return [];
+  }
+
+  const mixed = mixedAt(child, rest);
+
+  if (mixed !== undefined) {
+    return [mixed[0], ...tokensOf(mixed[1])];
+  }
+
+  const own = ((): readonly string[] => {
     if (child.kind === "text") {
       const text = collapsedText(child.text);
 
@@ -134,7 +203,10 @@ const tokensOf = (children: readonly MathChild<unknown>[]): readonly string[] =>
     const selected = child.children.filter((each) => each.kind === "element")[selection - 1];
 
     return selected === undefined ? [] : tokensOf([selected]);
-  });
+  })();
+
+  return [...own, ...tokensOf(rest)];
+};
 
 /**
  * Give the text a formula says: its `alttext`, collapsed and not blank, the text MathML gives a

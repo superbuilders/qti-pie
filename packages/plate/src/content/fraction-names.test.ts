@@ -14,8 +14,12 @@
  *   other thickness is a fraction; an operand alone in an `mrow` is read as itself; and the
  *   recordings' own names: 3 over 4 is "three fourths", 1 over 2 "one half", 2 over 3 "two
  *   thirds".
+ * - FN4, a mixed number: every whole number 0 to 999 written as an `mn` right before a fraction, with
+ *   no operator between, is said "<whole> and <fraction>", read back to its whole number, and one
+ *   with an `mo` between keeps its digits and its operator.
  *
- * Kills: saying a fraction by its tokens, "3 4", fails FN1 at its first case; a misspelt ten
+ * Kills: saying a mixed number's whole number by its digits beside its fraction ("2 three fourths")
+ * fails FN4; saying a fraction by its tokens, "3 4", fails FN1 at its first case; a misspelt ten
  * ("fourty") fails FN1 at its numerator 40; a table past its reach (1000) or one without the `mrow`
  * read or the line's thickness read fails FN2.
  *
@@ -270,6 +274,33 @@ const thicknesses: Gen<readonly Thickness[]> = (source) => {
 const THICKNESSES = 1 + 3 + 5 * 10;
 
 /**
+ * Every whole number the table names before a fraction, 0 to 999.
+ */
+const wholes: Gen<readonly [number, "blank" | "none"]> = (source) => [
+  int(0, 999)(source),
+  element(["none", "blank"] as const)(source),
+];
+
+/**
+ * The cases of {@link wholes}: every whole number, with nothing and with blank text between it and
+ * its fraction.
+ */
+const WHOLES = 1000 * 2;
+
+/**
+ * A formula of a whole number, what stands between, and a fraction, as the MathML module reads
+ * it: an `mn`, the children between, then 3 over 4.
+ *
+ * @param whole The whole number's text.
+ * @param between The children between it and the fraction.
+ * @returns The `math` element.
+ */
+const mixedOf = (whole: string, between: readonly MathChild<never>[]) => ({
+  attributes: [],
+  children: [mn(whole), ...between, ...fraction("3", "4").children],
+});
+
+/**
  * Every numerator of the table, 0 to 999.
  */
 const numerators = Array.from({ length: 1000 }, (_, at) => at);
@@ -366,6 +397,54 @@ describe("the names of common fractions", () => {
                 const drawn = number.every((digits) => Number(digits) !== 0);
 
                 assert.strictEqual(said, drawn ? "five halves" : "5 2", JSON.stringify(written));
+              }),
+          ),
+        ),
+      ),
+  );
+
+  it.effect(
+    `FN4: a whole number right before a fraction is a mixed number, said with "and": ${String(WHOLES)}`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(wholes, WHOLES),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "every mn of 0 to 999 right before an mfrac of 3 over 4, with nothing and with blank text between",
+              caseHang: Duration.seconds(30),
+              coverage: noCoverage,
+              generator: wholes,
+              literal: ([whole, between]) => `${String(whole)} 3/4 (${between})`,
+              oracle: {
+                kind: "specification",
+                name: "English's reading of a mixed number, its whole number's cardinal, \"and\", then its fraction's name, so a listener tells two and three fourths from 2 times three fourths",
+              },
+              suite: "plate/content/fraction-names-mixed",
+            },
+            ([whole, between]) =>
+              Effect.sync(() => {
+                const said = formulaText(
+                  mixedOf(String(whole), between === "none" ? [] : [{ kind: "text", text: " " }]),
+                );
+                const [words = "", fractionPart] = said.split(" and ");
+
+                assert.notMatch(said, regex("[0-9]", "u"), `said by its digits: ${said}`);
+                assert.strictEqual(cardinal(words.split(" ")), whole, said);
+                assert.strictEqual(fractionPart, "three fourths", said);
+
+                const operator: MathChild<never> = {
+                  attributes: [],
+                  children: [{ kind: "text", text: "+" }],
+                  kind: "element",
+                  local: "mo",
+                };
+
+                assert.strictEqual(
+                  formulaText(mixedOf(String(whole), [operator])),
+                  `${String(whole)} + three fourths`,
+                );
               }),
           ),
         ),

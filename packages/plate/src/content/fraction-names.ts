@@ -158,3 +158,26 @@ export const fractionName = (numerator: number, denominator: number): string | u
   numerator <= largestNumerator && denominator >= 2 && denominator <= largestDenominator
     ? [...cardinalWords(numerator), denominatorWord(denominator, numerator !== 1)].join(" ")
     : undefined;
+
+/**
+ * Name a mixed number: its whole number's cardinal, "and", then its fraction's name ("two and three
+ * fourths", "one and one half"), as one says it and its recording says it; none where the table
+ * names no such fraction, or the whole number is past {@link largestNumerator}. No fraction's name
+ * holds "and", so a mixed number's name is no fraction's.
+ *
+ * @param whole The whole number, as `mn` digits read.
+ * @param numerator The fraction's numerator.
+ * @param denominator The fraction's denominator.
+ * @returns The name, undefined where the table names none.
+ */
+export const mixedName = (
+  whole: number,
+  numerator: number,
+  denominator: number,
+): string | undefined => {
+  const fraction = fractionName(numerator, denominator);
+
+  return fraction === undefined || whole > largestNumerator
+    ? undefined
+    : [...cardinalWords(whole), "and", fraction].join(" ");
+};
