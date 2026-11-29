@@ -17,11 +17,14 @@
  *   score from.
  *
  * An operator with no operands states no maximum: the item's SCORE declaration bounds its score
- * (its `normal-maximum`, read by the scoring law).
+ * (its `normal-maximum`, read by the scoring law), which the caller hands in as a reply's maximum.
+ * A reply whose score is not finite, is negative or exceeds that bound is a decline, no input.
  *
  * @module
  */
-import { recordedOperator } from "#processing/operator.ts";
+import { declineOf, recordedOperator } from "#processing/operator.ts";
+import type { RecordedAnswer, RecordedReply } from "#processing/operator.ts";
+import { recordOf, single, textValue } from "#processing/value.ts";
 
 /**
  * A grader whose score is a float.
@@ -34,6 +37,39 @@ const floatScore = { base: "float", cardinality: "single" } as const;
 const recordReply = { cardinality: "record" } as const;
 
 /**
+ * A float grader's reply: its score, or its decline.
+ *
+ * @param reply - The reply.
+ * @returns The recorded value, or the decline.
+ */
+const floatAnswer = (reply: RecordedReply): RecordedAnswer =>
+  declineOf(reply) ?? { kind: "reply", value: single("float", reply.score) };
+
+/**
+ * A record grader's reply: a record of its `SCORE` and, where it wrote any, its `feedback`, or its
+ * decline.
+ *
+ * @param reply - The reply.
+ * @returns The recorded value, or the decline.
+ */
+const recordAnswer = (reply: RecordedReply): RecordedAnswer => {
+  const declined = declineOf(reply);
+  if (declined !== undefined) {
+    return declined;
+  }
+
+  const written = textValue("string", reply.feedback);
+
+  return {
+    kind: "reply",
+    value: recordOf([
+      { name: "SCORE", value: single("float", reply.score) },
+      ...(written.kind === "single" ? [{ name: "feedback", value: written }] : []),
+    ]),
+  };
+};
+
+/**
  * The submit grader's entry.
  */
 export const essaySubmitOperator = recordedOperator({
@@ -44,6 +80,7 @@ export const essaySubmitOperator = recordedOperator({
   },
   maximum: undefined,
   operands: [],
+  reply: floatAnswer,
   result: floatScore,
 });
 
@@ -58,6 +95,7 @@ export const essayAiGradingOperator = recordedOperator({
   },
   maximum: undefined,
   operands: [],
+  reply: floatAnswer,
   result: floatScore,
 });
 
@@ -72,6 +110,7 @@ export const essayApGradeOperator = recordedOperator({
   },
   maximum: undefined,
   operands: [],
+  reply: recordAnswer,
   result: recordReply,
 });
 
@@ -86,6 +125,7 @@ export const essayApGradeRubricOperator = recordedOperator({
   },
   maximum: undefined,
   operands: [],
+  reply: recordAnswer,
   result: recordReply,
 });
 
@@ -100,5 +140,6 @@ export const essayCsAutogradeOperator = recordedOperator({
   },
   maximum: undefined,
   operands: [],
+  reply: recordAnswer,
   result: recordReply,
 });

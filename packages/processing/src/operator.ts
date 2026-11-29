@@ -188,9 +188,52 @@ export interface InlineOperator<
 }
 
 /**
- * A recorded operator as its module writes it: its operands and result type, and which operand is
- * the most its answer may score. A literal operand is checked by its `parse` at publication, as an
- * inline operator's is, and its value as written is carried into the demand.
+ * A grader's reply to a recorded operator's demand: the score it gave, the most the answer may
+ * score, and its feedback. The most is the demand's maximum, or, for an operator whose operands
+ * state none, the item's SCORE bound (its `normal-maximum`), `undefined` where it declares none.
+ */
+export interface RecordedReply {
+  readonly feedback: string;
+  readonly maximum: number | undefined;
+  readonly score: number;
+}
+
+/**
+ * Why a reply is a decline, each a fact of the reply the caller can report: a score that is no
+ * finite number, or one outside [0, the most it may score].
+ */
+export type DeclineReason = "not-finite" | "out-of-range";
+
+/**
+ * What a grader's reply is to a recorded operator: its recorded value, which the run reads; or a
+ * decline, which is no input, so the demand keeps waiting.
+ */
+export type RecordedAnswer =
+  | { readonly kind: "decline"; readonly reason: DeclineReason }
+  | { readonly kind: "reply"; readonly value: Value };
+
+/**
+ * A reply's score checked: the decline it is, or none where it is a finite number in [0, the most
+ * it may score] (no upper bound where none is stated).
+ *
+ * @param reply - The reply.
+ * @returns The decline, or `undefined` where the score stands.
+ */
+export const declineOf = (reply: RecordedReply): RecordedAnswer | undefined => {
+  if (!Number.isFinite(reply.score)) {
+    return { kind: "decline", reason: "not-finite" };
+  }
+
+  return reply.score < 0 || (reply.maximum !== undefined && reply.score > reply.maximum)
+    ? { kind: "decline", reason: "out-of-range" }
+    : undefined;
+};
+
+/**
+ * A recorded operator as its module writes it: its operands and result type, which operand is the
+ * most its answer may score, and how a grader's reply becomes its recorded value. A literal operand
+ * is checked by its `parse` at publication, as an inline operator's is, and its value as written is
+ * carried into the demand.
  */
 export interface RecordedOperator<
   Key extends OperatorKey,
@@ -205,6 +248,11 @@ export interface RecordedOperator<
    */
   readonly maximum: number | undefined;
   readonly operands: Operands;
+  /**
+   * A grader's reply as the operator's recorded value, of its result type, or the decline it is (a
+   * score that is no finite number, or out of range), which is no input.
+   */
+  readonly reply: (reply: RecordedReply) => RecordedAnswer;
   readonly result: R;
 }
 
@@ -260,6 +308,10 @@ export interface RecordedEntry<Key extends OperatorKey = OperatorKey> {
    */
   readonly name: string;
   readonly operands: readonly OperandSpec[];
+  /**
+   * A grader's reply as its recorded value, or its decline.
+   */
+  readonly reply: (reply: RecordedReply) => RecordedAnswer;
   readonly result: ValueType;
 }
 
@@ -452,5 +504,6 @@ export const recordedOperator = <
   maximum: operator.maximum,
   name: keyName(operator.key),
   operands: operator.operands,
+  reply: operator.reply,
   result: operator.result,
 });

@@ -23,10 +23,13 @@ export {
 export type {
   ArgumentsOf,
   CustomOperator,
+  DeclineReason,
   InlineOperator,
   OperandSpec,
   PresentOf,
+  RecordedAnswer,
   RecordedOperator,
+  RecordedReply,
   ResultOf,
   ResultSpec,
   TypeSpec,
@@ -36,7 +39,12 @@ export { alphaDefinitionPrefix, inlineOperator, recordedOperator } from "#proces
 
 export type { Definition } from "#processing/registry.ts";
 
-export { customOperatorOf, customOperators, registered } from "#processing/registry.ts";
+export {
+  customOperatorOf,
+  customOperators,
+  recordedReply,
+  registered,
+} from "#processing/registry.ts";
 
 export type { Credit, Mark } from "#processing/credit.ts";
 
