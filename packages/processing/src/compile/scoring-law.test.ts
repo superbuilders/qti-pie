@@ -7,8 +7,12 @@
  * normal-maximum] is a failure, never a grade.
  */
 import { assert, describe, it } from "@effect/vitest";
+import { compileItemOver } from "#processing/compile/document.ts";
 import { compileItem, gradeAnswer } from "#processing/entries.ts";
 import type { ItemSession } from "#processing/grade.ts";
+import { alphaDefinitionPrefix, recordedOperator } from "#processing/operator.ts";
+import type { CustomOperator } from "#processing/operator.ts";
+import { operatorTable } from "#processing/operators/table.ts";
 import { processingSeed } from "#processing/stream.ts";
 import { element, text } from "#processing/test/run.ts";
 import { textValue } from "#processing/value.ts";
@@ -162,6 +166,95 @@ const pointOf = (rules: readonly XmlElement[]): string =>
       ],
     ),
   );
+
+/**
+ * A recorded operator of the tests' with no operands: its service is posted the item whole, so it
+ * reads every part.
+ */
+const wholeItemScore = recordedOperator({
+  handoff: false,
+  key: { definition: `${alphaDefinitionPrefix}test-whole`, kind: "uri" },
+  maximum: undefined,
+  operands: [],
+  result: { base: "float", cardinality: "single" },
+});
+
+/**
+ * A recorded operator of the tests' with an operand: it reads only the part its operand names.
+ */
+const partScore = recordedOperator({
+  handoff: false,
+  key: { definition: `${alphaDefinitionPrefix}test-part`, kind: "uri" },
+  maximum: undefined,
+  operands: [
+    { form: "expression", name: "essay", type: { base: "string", cardinality: "single" } },
+  ],
+  result: { base: "float", cardinality: "single" },
+});
+
+const testOperators = new Map<string, CustomOperator>(
+  [wholeItemScore, partScore].map((operator) => [operator.key.definition, operator] as const),
+);
+
+/**
+ * A response processing that sets SCORE to one expression.
+ *
+ * @param expression - The expression.
+ * @returns The processing.
+ */
+const scoredBy = (expression: XmlElement): XmlElement =>
+  element("qti-response-processing", {}, [
+    element("qti-set-outcome-value", { identifier: "SCORE" }, [expression]),
+  ]);
+
+/**
+ * A rule adding 1 to SCORE where a part, its space normalised, matches its key: a computed custom
+ * operator reading that part alone.
+ *
+ * @param part - The part.
+ * @returns The rule.
+ */
+const spacedPoint = (part: string): XmlElement =>
+  element("qti-response-condition", {}, [
+    element("qti-response-if", {}, [
+      element("qti-match", {}, [
+        element("qti-custom-operator", { definition: `${alphaDefinitionPrefix}normalize-space` }, [
+          element("qti-variable", { identifier: part }, []),
+        ]),
+        element("qti-correct", { identifier: part }, []),
+      ]),
+      element("qti-set-outcome-value", { identifier: "SCORE" }, [
+        element("qti-sum", {}, [
+          element("qti-variable", { identifier: "SCORE" }, []),
+          element("qti-base-value", { "base-type": "float" }, [text("1")]),
+        ]),
+      ]),
+    ]),
+  ]);
+
+/**
+ * The refusal code, or ok, of an item of two parts A and B, compiled against the tests' recorded
+ * operators.
+ *
+ * @param processing - Its response processing.
+ * @returns The code.
+ */
+const twoPartsOver = (processing: XmlElement): string => {
+  const compiled = compileItemOver(
+    element("qti-assessment-item", { adaptive: "false", identifier: "law" }, [
+      response("A", "a", []),
+      response("B", "b", []),
+      score("2"),
+      processing,
+      element("qti-item-body", {}, [entry("A"), entry("B")]),
+    ]),
+    { sha256: "7".repeat(64) },
+    operatorTable,
+    ({ definition }) => (definition === undefined ? undefined : testOperators.get(definition)),
+  );
+
+  return compiled.ok ? "ok" : compiled.refusal.code;
+};
 
 describe("the scoring law", () => {
   it("does not judge a writing item, whose verdict is an input (D8)", () => {
@@ -489,5 +582,45 @@ describe("the scoring law", () => {
       maximum: 1,
       score: 2,
     });
+  });
+
+  it("admits a multi-part item an operator answered from the item whole scores, and no other unread part: not one read by an operator with operands, recorded or computed", () => {
+    assert.strictEqual(
+      twoPartsOver(
+        scoredBy(element("qti-custom-operator", { definition: wholeItemScore.key.definition }, [])),
+      ),
+      "ok",
+    );
+    assert.strictEqual(
+      twoPartsOver(
+        scoredBy(
+          element("qti-custom-operator", { definition: partScore.key.definition }, [
+            element("qti-variable", { identifier: "A" }, []),
+          ]),
+        ),
+      ),
+      "undeclared-scoring",
+    );
+
+    const declared = [response("A", "a", []), response("B", "b", []), score("2")];
+    const body = [entry("A"), entry("B")];
+    assert.strictEqual(
+      codeOf(
+        itemOf([...declared, element("qti-response-processing", {}, [spacedPoint("A")])], body),
+      ),
+      "undeclared-scoring",
+    );
+    assert.strictEqual(
+      codeOf(
+        itemOf(
+          [
+            ...declared,
+            element("qti-response-processing", {}, [spacedPoint("A"), spacedPoint("B")]),
+          ],
+          body,
+        ),
+      ),
+      "ok",
+    );
   });
 });
