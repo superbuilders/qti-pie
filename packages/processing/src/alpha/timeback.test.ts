@@ -28,7 +28,7 @@ import { candidateOutcomes, summaryOf } from "#processing/summary.ts";
 import type { Summary } from "#processing/summary.ts";
 import { everyMember } from "#processing/test/exhausted.ts";
 import { compiledFrom, gradedOnce, rootOf } from "#processing/test/xml.ts";
-import { textValue } from "#processing/value.ts";
+import { container, isText, textValue } from "#processing/value.ts";
 import type { Value } from "#processing/value.ts";
 
 /**
@@ -171,6 +171,16 @@ const valued = (attributes: string): string =>
     `<qti-response-condition><qti-response-if><qti-match><qti-variable identifier="RESPONSE"/><qti-value${attributes}>4.6</qti-value></qti-match><qti-set-outcome-value identifier="SCORE"><qti-value${attributes.replace("string", "float")}>1</qti-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="SCORE"><qti-value${attributes.replace("string", "float")}>0</qti-value></qti-set-outcome-value></qti-response-else></qti-response-condition>`,
   );
 
+/**
+ * A branch choosing a feedback by the bitmask a response maps to.
+ *
+ * @param sum - The mapped sum.
+ * @param feedback - The feedback's identifier.
+ * @returns The branch's text.
+ */
+const chosen = (sum: string, feedback: string): string =>
+  `<qti-response-else-if><qti-equal><qti-map-response identifier="RESPONSE"/><qti-base-value base-type="float">${sum}</qti-base-value></qti-equal><qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="identifier">${feedback}</qti-base-value></qti-set-outcome-value></qti-response-else-if>`;
+
 describe("the dated TimeBack fallbacks", () => {
   it.effect("expire on their day and after, never before", (ctx) =>
     everyMember(
@@ -256,6 +266,50 @@ describe("the dated TimeBack fallbacks", () => {
       kind: "graded",
       score: 0,
     });
+  });
+
+  it("grade an item whose mapping is a feedback bitmask out of MAXSCORE's default, its feedback chosen by the mapped sum (reading `score-read-mappings`)", () => {
+    const item = compileTimeBackItem(
+      rootOf(
+        `<qti-assessment-item xmlns="${ns}" identifier="bitmask" title="T" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="identifier"><qti-correct-response><qti-value>C</qti-value><qti-value>D</qti-value></qti-correct-response><qti-mapping default-value="0" lower-bound="0" upper-bound="15"><qti-map-entry map-key="A" mapped-value="1"/><qti-map-entry map-key="B" mapped-value="2"/><qti-map-entry map-key="C" mapped-value="4"/><qti-map-entry map-key="D" mapped-value="8"/></qti-mapping></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>0</qti-value></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>1</qti-value></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/><qti-item-body><qti-choice-interaction response-identifier="RESPONSE" max-choices="0"><qti-simple-choice identifier="A">A</qti-simple-choice><qti-simple-choice identifier="B">B</qti-simple-choice><qti-simple-choice identifier="C">C</qti-simple-choice><qti-simple-choice identifier="D">D</qti-simple-choice></qti-choice-interaction></qti-item-body><qti-response-processing><qti-response-condition><qti-response-if><qti-equal><qti-map-response identifier="RESPONSE"/><qti-base-value base-type="float">1</qti-base-value></qti-equal><qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="identifier">FB_A</qti-base-value></qti-set-outcome-value></qti-response-if>${chosen("12", "FB_C_D")}${chosen("5", "FB_A_C")}</qti-response-condition><qti-response-condition><qti-response-if><qti-match><qti-variable identifier="RESPONSE"/><qti-correct identifier="RESPONSE"/></qti-match><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value></qti-response-else></qti-response-condition></qti-response-processing></qti-assessment-item>`,
+      ),
+      { sha256: "8".repeat(64) },
+    );
+    const compiled = item.ok ? item.value : assert.fail(item.refusal.detail);
+    const graded = (choices: readonly string[]) => {
+      const grade = gradedOnce(
+        compiled,
+        new Map([["RESPONSE", container("multiple", "identifier", choices.filter(isText))]]),
+        new Map(),
+      );
+      if ("failure" in grade || grade.result.kind !== "done") {
+        return assert.fail("graded");
+      }
+
+      return {
+        feedback: grade.result.outcomes.get("FEEDBACK"),
+        summary: summaryOf(compiled, grade.result, noGraderFeedback),
+      };
+    };
+    const right = graded(["C", "D"]);
+    assert.deepStrictEqual(
+      [
+        right.summary.kind === "graded" && right.summary.score,
+        right.summary.kind === "graded" && right.summary.correct,
+      ],
+      [1, true],
+    );
+    assert.deepStrictEqual(right.feedback, textValue("identifier", "FB_C_D"));
+
+    const wrong = graded(["A", "C"]);
+    assert.deepStrictEqual(
+      [
+        wrong.summary.kind === "graded" && wrong.summary.score,
+        wrong.summary.kind === "graded" && wrong.summary.correct,
+      ],
+      [0, false],
+    );
+    assert.deepStrictEqual(wrong.feedback, textValue("identifier", "FB_A_C"));
   });
 
   it("read a qti-value written where an expression stands as the qti-base-value it spells, one without a base-type left refused", () => {
