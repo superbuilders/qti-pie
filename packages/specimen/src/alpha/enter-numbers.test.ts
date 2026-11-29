@@ -9,7 +9,13 @@
  * - EN1, the screen: the markup's lines, each keeping its read-aloud mark, a box at each mark (a
  *   fraction two stacked over a bar, a mixed number three, its whole-number box dashed), each box
  *   at least 44 px both ways and empty, a fraction's numerator chosen first, else the first box;
- *   the keypad's keys 0 to 9 and backspace, the point key on a decimal entry only.
+ *   the keypad's keys 0 to 9 and backspace, the point key on a decimal entry only. Every name is
+ *   the item's property, as written (the suite's items take synthetic names, `withNames` in
+ *   `#specimen/alpha/pci-contract.ts`): each box its own (`data-numerator-name`,
+ *   `data-first-box-name`, ...), the keypad `data-keypad-name`, backspace `data-backspace-name`; a
+ *   digit key and the point key are named by the text they show. The module says no word of its
+ *   own. Its kills: each slip planted in the module's file that names a box, the keypad or
+ *   backspace in a word of its own fails it.
  * - EN2, refusals at entry: a key that would leave a box no beginning of a number its kind admits
  *   changes nothing (a zero as a denominator's first digit, a second point, a digit past the box's
  *   digits); the point pressed in an empty decimal box writes `0.`, and a digit pressed in a box
@@ -25,7 +31,8 @@
  * - EN5, coming back: bound to a value the boxes show it (a mixed entry's whole number in its
  *   whole-number box alone); with a state writing the same value, the state's spelling; with a
  *   state writing another, the bound value.
- * - EN6, refusals: an item whose properties or markup the PCI cannot read fails to run.
+ * - EN6, refusals: an item whose properties or markup the PCI cannot read fails to run, a name left
+ *   out, padded, another entry's or past the marks among them.
  * - EN7, the keyboard: a box is a tab stop, digits type, `/` moves from a numerator to its
  *   denominator, Backspace deletes.
  * - EN8, review: a PCI not interacting takes no key and no tap.
@@ -36,8 +43,10 @@
  *   `@qti-pie/plate/alpha/pci-modules` (`enterNumbers.properties`) admits and the entry's rule
  *   accepts (at most 4 digits a box for a fraction or a mixed number), the PCI runs, on markup of
  *   its kind's marks; a property outside the record is refused naming it and every name the record
- *   holds; a property left out is refused naming it; and a value just outside its property's
- *   grammar is refused (`#specimen/alpha/pci-contract.ts`).
+ *   holds; a property left out, or one of another entry's, is refused naming it; a value just
+ *   outside its property's grammar is refused (`#specimen/alpha/pci-contract.ts`); and on every set
+ *   that runs, each accessible name is the property its part reads, as written. A whole entry's
+ *   markup marks as many boxes as the set names.
  *
  * @module
  */
@@ -45,10 +54,22 @@ import { assert, layer } from "@effect/vitest";
 import { noCoverage } from "@bjornpagen/testing/features";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Context, Effect, Layer } from "effect";
+import { Context, Effect, Exit, Layer } from "effect";
 import { enterNumbers } from "@qti-pie/plate/alpha/pci-modules";
-import { caseName, contractOf, judge } from "#specimen/alpha/pci-contract.ts";
-import { hostedItem, hostedPage } from "#specimen/alpha/hosted-pci.ts";
+import {
+  caseName,
+  contractOf,
+  judge,
+  namedAs,
+  readLabelled,
+} from "#specimen/alpha/pci-contract.ts";
+import type { Labelled, Written } from "#specimen/alpha/pci-contract.ts";
+import {
+  hostedItem,
+  hostedPage,
+  hostedPageServing,
+  moduleScript,
+} from "#specimen/alpha/hosted-pci.ts";
 import type { HostedItem, HostedPage, Point, Start } from "#specimen/alpha/hosted-pci.ts";
 
 /**
@@ -57,7 +78,8 @@ import type { HostedItem, HostedPage, Point, Start } from "#specimen/alpha/hoste
 const target = 44;
 
 /**
- * One box or key as the frame shows it.
+ * One box or key as the frame shows it, its `label` its accessible name: its `aria-label`, or else
+ * the text it shows.
  */
 interface Control {
   readonly centre: Point;
@@ -77,6 +99,10 @@ interface Control {
  */
 interface Screen {
   readonly boxes: readonly Control[];
+  /**
+   * The keypad's accessible name.
+   */
+  readonly keypad: string;
   readonly keys: readonly Control[];
   readonly lines: readonly string[];
   readonly marks: readonly (string | null)[];
@@ -102,14 +128,14 @@ const readScreen = (): Screen => {
             ? element.disabled
             : element.getAttribute("aria-disabled") === "true",
         height: box.height,
-        label: element.getAttribute("aria-label") ?? "",
+        label: element.getAttribute("aria-label") ?? element.textContent,
         ringed: style.borderTopColor === "rgb(29, 111, 209)",
         text: element.textContent,
         visible: style.visibility !== "hidden",
         width: box.width,
       };
     });
-  const keypad = dom?.querySelector('[role="group"][aria-label="Number keypad"]');
+  const keypad = dom?.querySelector('[role="group"][data-enter="keypad"]');
   const lines = [...(keypad?.previousElementSibling?.children ?? [])].map((line) => {
     const copy = line.cloneNode(true);
 
@@ -140,6 +166,7 @@ const readScreen = (): Screen => {
 
   return {
     boxes: controls('[role="textbox"]'),
+    keypad: keypad?.getAttribute("aria-label") ?? "",
     keys: controls("button"),
     lines,
     marks,
@@ -159,7 +186,7 @@ type ItemName =
 
 /**
  * One synthetic item: its name, the boxes it shows, the line's text without them, whether its
- * keypad has the point key, and the box labels in order.
+ * keypad has the point key, and the property naming each box, in order.
  */
 interface Golden {
   readonly boxes: readonly string[];
@@ -174,42 +201,42 @@ interface Golden {
  */
 const goldens: readonly Golden[] = [
   {
-    boxes: ["numerator", "denominator"],
+    boxes: ["numeratorName", "denominatorName"],
     lines: ["2/7 + 3/7 ="],
     marks: [null],
     name: "fraction-sum",
     point: false,
   },
   {
-    boxes: ["whole number", "numerator", "denominator"],
+    boxes: ["wholeName", "numeratorName", "denominatorName"],
     lines: ["3 × 5/6 ="],
     marks: [null],
     name: "mixed-product",
     point: false,
   },
   {
-    boxes: ["number"],
+    boxes: ["numberName"],
     lines: ["1.25 + 2.5 ="],
     marks: ["computer-read-aloud"],
     name: "decimal-sum",
     point: true,
   },
   {
-    boxes: ["box 1 of 2", "box 2 of 2"],
+    boxes: ["firstBoxName", "secondBoxName"],
     lines: ["1,234 ÷ 5 = R"],
     marks: [null],
     name: "quotient-remainder",
     point: false,
   },
   {
-    boxes: ["box 1 of 2", "box 2 of 2"],
+    boxes: ["firstBoxName", "secondBoxName"],
     lines: ["1 × 36", "2 × 18", "3 × 12", "×", "6 × 6"],
     marks: [null, null, null, null, null],
     name: "factor-pair",
     point: false,
   },
   {
-    boxes: ["box 1 of 2", "box 2 of 2"],
+    boxes: ["firstBoxName", "secondBoxName"],
     lines: ["(, )"],
     marks: [null],
     name: "ordered-pair",
@@ -348,16 +375,153 @@ const writtenValue = (texts: readonly string[]): readonly number[] => {
 };
 
 /**
- * The module's property contract, drawn from its record, with the entry's rule: at most 4 digits a
- * box for a fraction or a mixed number.
+ * The module's property contract, drawn from its record, with the entry's rules: at most 4 digits a
+ * box for a fraction or a mixed number, and a whole entry's fourth box named only beside its third
+ * (its markup marks as many boxes as it names, {@link wholeMarkup}).
  */
-const propertyContract = contractOf(
-  enterNumbers,
-  (properties) =>
-    properties["entry"] === "whole" ||
-    properties["entry"] === "decimal" ||
-    Number(properties["digits"]) <= 4,
-);
+const propertyContract = contractOf(enterNumbers, (properties) => {
+  if (properties["entry"] === "whole") {
+    return properties["fourthBoxName"] === undefined || properties["thirdBoxName"] !== undefined;
+  }
+
+  return properties["entry"] === "decimal" || Number(properties["digits"]) <= 4;
+});
+
+/**
+ * The boxes' names of a whole entry, in box order.
+ *
+ * @formatConstant
+ */
+const wholeBoxNames = ["firstBoxName", "secondBoxName", "thirdBoxName", "fourthBoxName"] as const;
+
+/**
+ * Give a whole entry's markup for a property set: one line marking as many boxes as the set names,
+ * at least two.
+ *
+ * @param properties The property set.
+ * @returns The markup.
+ */
+const wholeMarkup = (properties: Written): string =>
+  `<p>${Array.from(
+    {
+      length: Math.max(2, wholeBoxNames.filter((name) => properties[name] !== undefined).length),
+    },
+    () => '<span class="alpha-entry"></span>',
+  ).join(" and ")}</p>`;
+
+/**
+ * Give the property each labelled element of an entry's frame reads its name from: a box by its
+ * kind, a whole entry's by its place among the boxes; the keypad; backspace. A digit key and the
+ * point key carry no label: the text they show names them.
+ *
+ * @param labelled Each labelled element of the frame, in document order.
+ * @returns The property an element at a place reads.
+ */
+const entryNameFor = (labelled: readonly Labelled[]) => {
+  const plain = labelled.filter((part) => part.data["box"] === "plain");
+
+  return (part: Labelled): string | undefined => {
+    const { box, enter, key } = part.data;
+
+    if (enter === "keypad") {
+      return "keypadName";
+    }
+
+    if (key === "backspace") {
+      return "backspaceName";
+    }
+
+    if (box === "denominator" || box === "numerator" || box === "whole") {
+      return `${box}Name`;
+    }
+
+    return plain.length === 1 && labelled.every((each) => each.data["box"] !== "numerator")
+      ? "numberName"
+      : wholeBoxNames[plain.indexOf(part)];
+  };
+};
+
+/**
+ * A slip planted in the module's file: `original` stands once in it, and `replacement` takes its
+ * place.
+ */
+interface Kill {
+  readonly original: string;
+  readonly replacement: string;
+  readonly why: string;
+}
+
+/**
+ * The names' kills: each a slip a change to the module could make, written into its file, that
+ * says a part in a word of its own.
+ */
+const kills: readonly Kill[] = [
+  {
+    original: 'button.setAttribute("aria-label", backspaceName);',
+    replacement: 'button.setAttribute("aria-label", "Backspace");',
+    why: "backspace named by the module",
+  },
+  {
+    original: 'keypad.setAttribute("aria-label", keypadName);',
+    replacement: 'keypad.setAttribute("aria-label", "Number keypad");',
+    why: "the keypad named by the module",
+  },
+  {
+    original: 'name: nameOf(properties, "numeratorName"),',
+    replacement: 'name: "numerator",',
+    why: "a numerator box named by the module",
+  },
+  {
+    original: "name: nameOf(properties, name),",
+    replacement: 'name: "box " + name,',
+    why: "a whole entry's box named by the module",
+  },
+  {
+    original: 'name: nameOf(properties, "numberName"),',
+    replacement: 'name: "number",',
+    why: "a decimal's box named by the module",
+  },
+];
+
+/**
+ * The module's file with a kill's slip planted in it.
+ *
+ * @param script The module's file.
+ * @param planted The kill.
+ * @returns The planted file.
+ */
+const plantedIn = (script: string, planted: Kill): string => {
+  assert.strictEqual(
+    script.split(planted.original).length,
+    2,
+    `${planted.why}: its original stands once in the module's file`,
+  );
+
+  return script.replace(planted.original, planted.replacement);
+};
+
+/**
+ * Require the names of a fraction, a mixed number, a decimal and a whole entry to be the items'.
+ *
+ * @param page The page, serving the module or a planted one.
+ * @returns Once required.
+ */
+const entryNames = (page: HostedPage) =>
+  Effect.forEach(
+    ["fraction-sum", "mixed-product", "decimal-sum", "quotient-remainder"] as const,
+    (name) =>
+      Effect.gen(function* named() {
+        const item = yield* Effect.orDie(hostedItem(enterNumbers, name));
+        const ready = yield* Effect.orDie(page.start(item, {}));
+
+        assert.strictEqual(ready.kind, "ready", `${name} runs: ${JSON.stringify(ready.failure)}`);
+
+        const labelled = yield* Effect.orDie(page.read(readLabelled));
+
+        namedAs(enterNumbers, item.properties, labelled, entryNameFor(labelled), name);
+      }),
+    { discard: true },
+  );
 
 /**
  * The page the rules drive, held for the whole file.
@@ -475,7 +639,7 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
             "each line keeps the read-aloud mark the markup gives it",
           );
 
-          const opening = Math.max(0, golden.boxes.indexOf("numerator"));
+          const opening = Math.max(0, golden.boxes.indexOf("numeratorName"));
           assert.deepStrictEqual(
             shown.boxes.map((box) => box.ringed),
             golden.boxes.map((_, at) => at === opening),
@@ -483,13 +647,15 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
           );
           assert.deepStrictEqual(
             shown.boxes.map((box) => box.dashed),
-            golden.boxes.map((label) => label === "whole number"),
+            golden.boxes.map((name) => name === "wholeName"),
             "only a mixed number's whole-number box, which may stay empty, is dashed",
           );
           assert.deepStrictEqual(
             shown.boxes.map((box) => box.label),
-            golden.boxes,
+            golden.boxes.map((name) => item.properties[name]),
+            "each box is named by its property",
           );
+          assert.strictEqual(shown.keypad, item.properties["keypadName"], "the keypad's name");
           assert.isTrue(
             shown.boxes.every((box) => box.text === ""),
             "every box starts empty",
@@ -512,8 +678,9 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
               "9",
               ...(golden.point ? ["."] : []),
               "0",
-              "Backspace",
+              item.properties["backspaceName"],
             ],
+            "each key named by the text it shows, backspace by data-backspace-name",
           );
           assert.isTrue(
             shown.keys
@@ -612,7 +779,7 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
       yield* started(page, item, {});
 
       const screen = yield* Effect.orDie(page.read(readScreen));
-      const backspace = screen.keys.find((key) => key.label === "Backspace");
+      const backspace = screen.keys.find((key) => key.label === item.properties["backspaceName"]);
 
       assert.isDefined(backspace);
       yield* typed(page, ["5", "7"]);
@@ -698,6 +865,10 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
         ["digits with a leading zero", withProperties(item, { digits: "03" }), {}],
         ["a fraction of five digits", withProperties(item, { digits: "5" }), {}],
         ["an unknown property", withProperties(item, { target: "5" }), {}],
+        ["a box's name left out", withProperties(item, { numeratorName: undefined }), {}],
+        ["a padded name", withProperties(item, { keypadName: "keys " }), {}],
+        ["another entry's name", withProperties(item, { numberName: "a number" }), {}],
+        ["a box named past the marks", withProperties(pair, { thirdBoxName: "a box" }), {}],
         [
           "two marks for a fraction",
           {
@@ -842,6 +1013,29 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
     }),
   );
 
+  it.effect("EN1's kills: each slip planted in the module's file fails the names", () =>
+    Effect.gen(function* killed() {
+      const script = yield* Effect.orDie(moduleScript(enterNumbers));
+
+      yield* entryNames(yield* Hosted);
+
+      const survivors = yield* Effect.forEach(kills, (planted) =>
+        Effect.scoped(
+          Effect.gen(function* survives() {
+            const page = yield* Effect.orDie(
+              hostedPageServing(enterNumbers, plantedIn(script, planted)),
+            );
+            const exit = yield* Effect.exit(entryNames(page));
+
+            return Exit.isFailure(exit) ? [] : [planted.why];
+          }),
+        ),
+      );
+
+      assert.deepStrictEqual(survivors.flat(), [], "every slip is caught");
+    }),
+  );
+
   it.effect(
     `EN10: the module holds to its record of properties: every set it admits runs, and a stray or a missing property is refused naming it, ${String(propertyContract.count)} cases`,
     (ctx) =>
@@ -873,12 +1067,12 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
             },
             (contractCase) =>
               Effect.gen(function* refusedOrRun() {
+                const { properties } = contractCase;
                 const outcome = yield* Effect.orDie(
                   page.start(
-                    {
-                      ...(contractCase.properties["entry"] === "whole" ? boxes : line),
-                      properties: contractCase.properties,
-                    },
+                    properties["entry"] === "whole"
+                      ? { ...boxes, markup: wholeMarkup(properties), properties }
+                      : { ...line, properties },
                     {},
                   ),
                 );
@@ -889,6 +1083,18 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
                   outcome.kind === "ready" ? "ready" : "failed",
                   yield* Effect.orDie(page.thrown),
                 );
+
+                if (contractCase.kind === "boots") {
+                  const labelled = yield* Effect.orDie(page.read(readLabelled));
+
+                  namedAs(
+                    enterNumbers,
+                    properties,
+                    labelled,
+                    entryNameFor(labelled),
+                    caseName(contractCase),
+                  );
+                }
               }),
           ),
         );

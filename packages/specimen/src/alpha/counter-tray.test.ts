@@ -96,8 +96,13 @@
  * - CT18, the property contract: on every property set the module's record in
  *   `@qti-pie/plate/alpha/pci-modules` (`countPlacements.properties`) admits, the tray runs; a
  *   property outside the record is refused naming it and every name the record holds; and a
- *   property left out is refused naming it; and a value just outside its property's grammar is
- *   refused (`#specimen/alpha/pci-contract.ts`).
+ *   property left out is refused naming it; a value just outside its property's grammar is refused
+ *   (`#specimen/alpha/pci-contract.ts`); and on every set that runs, each accessible name is the
+ *   property its part reads, as written.
+ * - The names: every accessible name is the item's property, as written (the suite's items take
+ *   synthetic names, `withNames` in `#specimen/alpha/pci-contract.ts`): the mat `data-mat-name`,
+ *   the tray `data-tray-name`, each counter on the mat `data-mat-counter-name` and in the tray
+ *   `data-tray-counter-name`. The module says no word of its own.
  *
  * Every item is opened by plate's admission, its module resolved to its package's file with no
  * notice, and its frame's module registers exactly the identifier the item writes, so plate's
@@ -105,24 +110,25 @@
  * resolution, the `module` attribute and the `qti-interaction-module`'s path, and the type
  * identifier only names the factory among those the loaded modules register.
  *
- * Its kills, each a slip planted in the module's file as a page loads it, which the rules catch:
- * the count read from the tray, a running count drawn on the board, the mat drawn differently once
- * it holds some counters, one tap moving a counter, a drag let go anywhere moving it, the ten frame
- * filled from its last cell, a drop read from the release point's height alone, a press that is a
- * drag as soon as it moves, a background's tap that tolerates less drift than a counter's (the
- * browser's own click, about 15 px on touch), a tap's drift measured on the board so it shrinks
- * with the board's scale, a release far from its press with no move between read as a tap, a press
- * ignored while another finger rests on the screen, a second finger's tap on a counter dropped, a
- * press left standing when its pointer loses the board's capture, the chosen ring left behind when
- * its counter is dragged, a completion that leaves the tray listening, one that leaves the drag
- * under way, the tray laid in one group three and four rows high past ten, a second group drawn
- * with no ten frame's gap from the first, a board past ten drawn smaller so as to be no wider than
- * ten's, a board that keeps its greatest width in a column narrower, a counter's picture of 32
- * pixels taken, a zone's rows centred as if a group were three and four rows high, the open mat's
- * counters laid in one group's width, a tap's travel a whole picture's side, and a tray not
- * interacting that takes input, takes it in any status but review, does not say it is disabled,
- * keeps its tab stops, offers a hand, or fires a change for a stored answer it cannot read, and a
- * tray interacting whose counters are no tab stops.
+ * Its kills, each a slip planted in the module's file as a page loads it, which the rules catch: a
+ * counter on the mat or the tray named in the module's own words, the count read from the tray, a
+ * running count drawn on the board, the mat drawn differently once it holds some counters, one tap
+ * moving a counter, a drag let go anywhere moving it, the ten frame filled from its last cell, a
+ * drop read from the release point's height alone, a press that is a drag as soon as it moves, a
+ * background's tap that tolerates less drift than a counter's (the browser's own click, about 15 px
+ * on touch), a tap's drift measured on the board so it shrinks with the board's scale, a release
+ * far from its press with no move between read as a tap, a press ignored while another finger rests
+ * on the screen, a second finger's tap on a counter dropped, a press left standing when its pointer
+ * loses the board's capture, the chosen ring left behind when its counter is dragged, a completion
+ * that leaves the tray listening, one that leaves the drag under way, the tray laid in one group
+ * three and four rows high past ten, a second group drawn with no ten frame's gap from the first, a
+ * board past ten drawn smaller so as to be no wider than ten's, a board that keeps its greatest
+ * width in a column narrower, a counter's picture of 32 pixels taken, a zone's rows centred as if a
+ * group were three and four rows high, the open mat's counters laid in one group's width, a tap's
+ * travel a whole picture's side, and a tray not interacting that takes input, takes it in any
+ * status but review, does not say it is disabled, keeps its tab stops, offers a hand, or fires a
+ * change for a stored answer it cannot read, and a tray interacting whose counters are no tab
+ * stops.
  *
  * @module
  */
@@ -135,7 +141,8 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { Context, Duration, Effect, Exit, Layer, Option } from "effect";
 import { countPlacements } from "@qti-pie/plate/alpha/pci-modules";
 import { counterTrays, numberWords } from "#specimen/alpha/counter-tray.ts";
-import { caseName, contractOf, judge } from "#specimen/alpha/pci-contract.ts";
+import { caseName, contractOf, judge, namedAs } from "#specimen/alpha/pci-contract.ts";
+import type { Labelled } from "#specimen/alpha/pci-contract.ts";
 import type {
   Bound,
   Box,
@@ -238,6 +245,27 @@ const propertyContract = contractOf(countPlacements, () => true);
 const responseOf = (count: number): Bound => (count === 0 ? empty : integer(count));
 
 /**
+ * The `name` property each named part of the board reads: a zone's background by its zone, a
+ * counter by the zone it stands in.
+ *
+ * @param part The labelled element.
+ * @returns The property's dataset name, none for an element that is no zone and no counter.
+ */
+const trayNameFor = (part: Labelled): string | undefined => {
+  const { zone, zoneOf } = part.data;
+
+  if (zone !== undefined) {
+    return zone === "mat" ? "matName" : "trayName";
+  }
+
+  if (zoneOf === undefined) {
+    return undefined;
+  }
+
+  return zoneOf === "mat" ? "matCounterName" : "trayCounterName";
+};
+
+/**
  * The text a numeral or a number word stands in, any of them.
  */
 const countWords = new RegExp(`[0-9]|\\b(?:${numberWords.join("|")})\\b`, "iu");
@@ -257,6 +285,16 @@ interface Kill {
  * The kills: each a slip a change to the module could make, written into its file's text.
  */
 const kills: readonly Kill[] = [
+  {
+    at: "counter: matCounterName, zone: matName",
+    why: "a counter on the mat named in the module's own words",
+    write: 'counter: "a counter on the mat", zone: matName',
+  },
+  {
+    at: "counter: trayCounterName, zone: trayName",
+    why: "the tray named in the module's own words",
+    write: 'counter: trayCounterName, zone: "the tray"',
+  },
   {
     at: /\{ base: \{ integer: placed \} \}/gu,
     why: "the count read from the tray",
@@ -1162,6 +1200,13 @@ const battery = (trays: Trays, module: string) =>
           const tray = yield* running(trays, played, empty);
           const firstLook = yield* Effect.orDie(tray.look);
 
+          namedAs(
+            countPlacements,
+            played.hosted.properties,
+            firstLook.labelled,
+            trayNameFor,
+            `${played.item.id}'s names`,
+          );
           heldIn(
             firstLook.trayCentres,
             firstLook.zones.tray,
@@ -2280,6 +2325,16 @@ layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (i
                     started.kind === "running" ? "ready" : "failed",
                     started.kind === "failed" ? started.thrown : [],
                   );
+
+                  if (started.kind === "running") {
+                    namedAs(
+                      countPlacements,
+                      contractCase.properties,
+                      (yield* Effect.orDie(started.running.look)).labelled,
+                      trayNameFor,
+                      caseName(contractCase),
+                    );
+                  }
                 }),
               ),
           ),

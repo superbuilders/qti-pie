@@ -11,14 +11,17 @@
  * - Each module's entry is the one {@link alphaPciModule} writes from its id, a kebab-case name, so
  *   its id, path and type identifier agree.
  * - Each module file writes the board style every module shares ({@link alphaPciBoardStyle}).
- * - Each module's properties are a well-formed record: each grammar admits a value, and at most one
- *   property, an enumeration always written, decides the others' presence, by its own values. The
- *   types derived from a record are its property sets, pinned exactly, each closed over the record;
- *   and the compiler itself (`#plate/test/refusals.ts`) refuses an object literal with a stray
- *   property (TS2353), and a literal or a typed object with another form's property or a group
- *   written in part (TS2322), assigned to a module's `PropertiesOf` or to a host's union, while
- *   each whole set compiles. The module holds to its record in its suite (`@qti-pie/specimen`'s
- *   `src/alpha/`), which boots it on the record's sets.
+ * - Each module's properties are a well-formed record: each grammar admits a value, a `names`
+ *   property's count is a whole number its record always writes, and at most one property, an
+ *   enumeration always written, decides the others' presence, by its own values. The types derived
+ *   from a record are its property sets, pinned exactly, each closed over the record, every
+ *   accessible name a module writes among them as a `name` property; and the compiler itself
+ *   (`#plate/test/refusals.ts`) refuses an object literal with a stray property (TS2353), one
+ *   lacking a property its form or a group it writes holds, a name among them (TS2741, TS2739), and
+ *   a literal or a typed object with another form's property or a group written in part (TS2322),
+ *   assigned to a module's `PropertiesOf` or to a host's union, while each whole set compiles. The
+ *   module holds to its record in its suite (`@qti-pie/specimen`'s `src/alpha/`), which boots it on
+ *   the record's sets.
  * - The modules that drag, build-with-blocks and count-placements, each hold the one press
  *   recognizer, `pci-press.part`, byte for byte between its marks, and no module follows a pointer
  *   (its moves, its release, or HTML's drag and drop) anywhere else.
@@ -127,24 +130,65 @@ const excessProperty = 2353;
 const missingProperty = 2741;
 
 /**
+ * TypeScript's diagnostic for an object lacking several properties its target's type requires.
+ */
+const missingProperties = 2739;
+
+/**
  * TypeScript's diagnostic for a value not assignable to its target's type.
  */
 const notAssignable = 2322;
 
 /**
- * Whether a grammar admits a value: an enumeration of values none written twice, or a range whose
- * least is no more than its most, from 0 for an integer and from 1 for a text.
+ * Whether a grammar admits a value: an enumeration of values none written twice, a range whose
+ * least is no more than its most, from 0 for an integer and from 1 for a text, or a name, which
+ * admits every text of a character or more.
  *
  * @param grammar The grammar.
  * @returns Whether it admits one.
  */
-const admitsAValue = (grammar: AlphaPciGrammar): boolean =>
-  grammar.kind === "enumeration"
-    ? new Set(grammar.values).size === grammar.values.length
-    : Number.isSafeInteger(grammar.least) &&
-      Number.isSafeInteger(grammar.most) &&
-      grammar.least >= (grammar.kind === "integer" ? 0 : 1) &&
-      grammar.least <= grammar.most;
+const admitsAValue = (grammar: AlphaPciGrammar): boolean => {
+  switch (grammar.kind) {
+    case "enumeration": {
+      return new Set(grammar.values).size === grammar.values.length;
+    }
+    case "name":
+    case "names": {
+      return true;
+    }
+    case "integer":
+    case "text": {
+      return (
+        Number.isSafeInteger(grammar.least) &&
+        Number.isSafeInteger(grammar.most) &&
+        grammar.least >= (grammar.kind === "integer" ? 0 : 1) &&
+        grammar.least <= grammar.most
+      );
+    }
+  }
+};
+
+/**
+ * Whether a property a `names` property counts by is a whole number its record always writes: an
+ * integer, or an enumeration of whole numbers, always written.
+ *
+ * @param record The record.
+ * @param count The counting property's dataset name.
+ * @returns Whether it is.
+ */
+const countsWhole = (record: AlphaPciProperties, count: string): boolean => {
+  const counted = record[count];
+
+  if (counted?.presence.kind !== "required") {
+    return false;
+  }
+
+  return (
+    counted.grammar.kind === "integer" ||
+    (counted.grammar.kind === "enumeration" &&
+      counted.grammar.values.every((value) => regex("^[1-9]\\d*$", "u").test(value)))
+  );
+};
 
 /**
  * A factory as a module registers it with the bridge, as far as this suite reads one.
@@ -235,6 +279,15 @@ describe("Alpha's PCI modules", () => {
         assert.isTrue(admitsAValue(grammar), `${id}: ${name}'s grammar admits a value`);
       }
 
+      for (const count of Object.values(record).flatMap(({ grammar }) =>
+        grammar.kind === "names" ? [grammar.count] : [],
+      )) {
+        assert.isTrue(
+          countsWhole(record, count),
+          `${id}: a names property's count, ${count}, is a whole number its record always writes`,
+        );
+      }
+
       assert.isAtMost(deciders.size, 1, `${id}: at most one property decides presence`);
 
       for (const decider of deciders) {
@@ -269,95 +322,244 @@ describe("Alpha's PCI modules", () => {
   it("type each module's property sets exactly, each a whole form closed over its record", () => {
     expectTypeOf<PropertiesOf<"build-with-blocks">>().toEqualTypeOf<
       | {
+          readonly cubeInTrayName: string;
+          readonly cubeOnMatName: string;
+          readonly flatInTrayName?: never;
+          readonly flatOnMatName?: never;
+          readonly matName: string;
+          readonly rodInTrayName: string;
+          readonly rodOnMatName: string;
           readonly supplyCubes: `${bigint}`;
           readonly supplyFlats?: never;
           readonly supplyRods: `${bigint}`;
+          readonly trayName: string;
         }
       | {
+          readonly cubeInTrayName: string;
+          readonly cubeOnMatName: string;
+          readonly flatInTrayName: string;
+          readonly flatOnMatName: string;
+          readonly matName: string;
+          readonly rodInTrayName: string;
+          readonly rodOnMatName: string;
           readonly supplyCubes: `${bigint}`;
           readonly supplyFlats: `${bigint}`;
           readonly supplyRods: `${bigint}`;
+          readonly trayName: string;
         }
     >();
     expectTypeOf<PropertiesOf<"count-placements">>().toEqualTypeOf<{
       readonly mat: "double-ten-frame" | "open";
+      readonly matCounterName: string;
+      readonly matName: string;
       readonly supply: `${bigint}`;
+      readonly trayCounterName: string;
+      readonly trayName: string;
     }>();
-    expectTypeOf<PropertiesOf<"enter-numbers">>().toEqualTypeOf<{
-      readonly digits: `${bigint}`;
-      readonly entry: "decimal" | "fraction" | "mixed" | "whole";
-    }>();
+    expectTypeOf<PropertiesOf<"enter-numbers">>().toEqualTypeOf<
+      | {
+          readonly backspaceName: string;
+          readonly denominatorName?: never;
+          readonly digits: `${bigint}`;
+          readonly entry: "decimal";
+          readonly firstBoxName?: never;
+          readonly fourthBoxName?: never;
+          readonly keypadName: string;
+          readonly numberName: string;
+          readonly numeratorName?: never;
+          readonly secondBoxName?: never;
+          readonly thirdBoxName?: never;
+          readonly wholeName?: never;
+        }
+      | {
+          readonly backspaceName: string;
+          readonly denominatorName: string;
+          readonly digits: `${bigint}`;
+          readonly entry: "fraction";
+          readonly firstBoxName?: never;
+          readonly fourthBoxName?: never;
+          readonly keypadName: string;
+          readonly numberName?: never;
+          readonly numeratorName: string;
+          readonly secondBoxName?: never;
+          readonly thirdBoxName?: never;
+          readonly wholeName?: never;
+        }
+      | {
+          readonly backspaceName: string;
+          readonly denominatorName: string;
+          readonly digits: `${bigint}`;
+          readonly entry: "mixed";
+          readonly firstBoxName?: never;
+          readonly fourthBoxName?: never;
+          readonly keypadName: string;
+          readonly numberName?: never;
+          readonly numeratorName: string;
+          readonly secondBoxName?: never;
+          readonly thirdBoxName?: never;
+          readonly wholeName: string;
+        }
+      | {
+          readonly backspaceName: string;
+          readonly denominatorName?: never;
+          readonly digits: `${bigint}`;
+          readonly entry: "whole";
+          readonly firstBoxName: string;
+          readonly fourthBoxName?: never;
+          readonly keypadName: string;
+          readonly numberName?: never;
+          readonly numeratorName?: never;
+          readonly secondBoxName: string;
+          readonly thirdBoxName?: never;
+          readonly wholeName?: never;
+        }
+      | {
+          readonly backspaceName: string;
+          readonly denominatorName?: never;
+          readonly digits: `${bigint}`;
+          readonly entry: "whole";
+          readonly firstBoxName: string;
+          readonly fourthBoxName: string;
+          readonly keypadName: string;
+          readonly numberName?: never;
+          readonly numeratorName?: never;
+          readonly secondBoxName: string;
+          readonly thirdBoxName?: never;
+          readonly wholeName?: never;
+        }
+      | {
+          readonly backspaceName: string;
+          readonly denominatorName?: never;
+          readonly digits: `${bigint}`;
+          readonly entry: "whole";
+          readonly firstBoxName: string;
+          readonly fourthBoxName?: never;
+          readonly keypadName: string;
+          readonly numberName?: never;
+          readonly numeratorName?: never;
+          readonly secondBoxName: string;
+          readonly thirdBoxName: string;
+          readonly wholeName?: never;
+        }
+      | {
+          readonly backspaceName: string;
+          readonly denominatorName?: never;
+          readonly digits: `${bigint}`;
+          readonly entry: "whole";
+          readonly firstBoxName: string;
+          readonly fourthBoxName: string;
+          readonly keypadName: string;
+          readonly numberName?: never;
+          readonly numeratorName?: never;
+          readonly secondBoxName: string;
+          readonly thirdBoxName: string;
+          readonly wholeName?: never;
+        }
+    >();
     expectTypeOf<PropertiesOf<"mark-objects">>().toEqualTypeOf<
       | { readonly layout: "rows"; readonly objects: `${bigint}`; readonly perRow: `${bigint}` }
       | { readonly layout: "scatter"; readonly objects: `${bigint}`; readonly perRow?: never }
     >();
     expectTypeOf<PropertiesOf<"shade-parts">>().toEqualTypeOf<
       | {
+          readonly partNames: string;
           readonly parts: ShadeParts;
           readonly rows?: never;
+          readonly shownName?: never;
           readonly shownParts?: never;
           readonly shownRows?: never;
           readonly shownShaded?: never;
           readonly whole: "circle";
+          readonly wholeName: string;
         }
       | {
+          readonly partNames: string;
           readonly parts: ShadeParts;
           readonly rows?: never;
+          readonly shownName: string;
           readonly shownParts: "2" | "3" | "4";
           readonly shownRows?: never;
           readonly shownShaded: `${bigint}`;
           readonly whole: "circle";
+          readonly wholeName: string;
         }
       | {
+          readonly partNames: string;
           readonly parts: ShadeParts;
           readonly rows: ShadeRows;
+          readonly shownName?: never;
           readonly shownParts?: never;
           readonly shownRows?: never;
           readonly shownShaded?: never;
           readonly whole: "rectangle";
+          readonly wholeName: string;
         }
       | {
+          readonly partNames: string;
           readonly parts: ShadeParts;
           readonly rows: ShadeRows;
+          readonly shownName: string;
           readonly shownParts: "2" | "3" | "4";
           readonly shownRows: `${bigint}`;
           readonly shownShaded: `${bigint}`;
           readonly whole: "rectangle";
+          readonly wholeName: string;
         }
       | {
+          readonly partNames: string;
           readonly parts: ShadeParts;
           readonly rows?: never;
+          readonly shownName?: never;
           readonly shownParts?: never;
           readonly shownRows?: never;
           readonly shownShaded?: never;
           readonly whole: "set";
+          readonly wholeName: string;
         }
     >();
     expectTypeOf<PropertiesOf<"tap-point">>().toEqualTypeOf<
       | {
           readonly end: `${bigint}`;
+          readonly endTickName: string;
           readonly kind: "line";
+          readonly markedName: string;
           readonly parts: `${bigint}`;
+          readonly pointName?: never;
           readonly size?: never;
           readonly start: `${bigint}`;
+          readonly startTickName: string;
+          readonly tickName: string;
+          readonly unmarkedName: string;
           readonly xTitle?: never;
           readonly yTitle?: never;
         }
       | {
           readonly end?: never;
+          readonly endTickName?: never;
           readonly kind: "grid";
+          readonly markedName: string;
           readonly parts?: never;
+          readonly pointName: string;
           readonly size: `${bigint}`;
           readonly start?: never;
+          readonly startTickName?: never;
+          readonly tickName?: never;
+          readonly unmarkedName: string;
           readonly xTitle?: never;
           readonly yTitle?: never;
         }
       | {
           readonly end?: never;
+          readonly endTickName?: never;
           readonly kind: "grid";
+          readonly markedName: string;
           readonly parts?: never;
+          readonly pointName: string;
           readonly size: `${bigint}`;
           readonly start?: never;
+          readonly startTickName?: never;
+          readonly tickName?: never;
+          readonly unmarkedName: string;
           readonly xTitle: string;
           readonly yTitle: string;
         }
@@ -385,57 +587,72 @@ describe("Alpha's PCI modules", () => {
         const head = [
           'import type { AlphaPciModuleId, PropertiesOf } from "#plate/alpha/pci-modules.ts";',
           "type Hosted = { readonly [Id in AlphaPciModuleId]: { readonly module: Id; readonly properties: PropertiesOf<Id> } }[AlphaPciModuleId];",
-          'const widened = { parts: "4", shownParts: "2", whole: "circle" } as const;',
-          'const widenedWhole = { parts: "4", shownParts: "2", shownShaded: "1", whole: "circle" } as const;',
+          'const widened = { parts: "4", shownParts: "2", whole: "circle", partNames: "a|b|c|d", wholeName: "a" } as const;',
+          'const widenedWhole = { parts: "4", shownParts: "2", shownShaded: "1", whole: "circle", partNames: "a|b|c|d", wholeName: "a", shownName: "a" } as const;',
         ];
         const whole = [
-          'export const w1: PropertiesOf<"count-placements"> = { mat: "open", supply: "5" };',
-          'export const w2: PropertiesOf<"build-with-blocks"> = { supplyCubes: "9", supplyRods: "9" };',
-          'export const w3: PropertiesOf<"build-with-blocks"> = { supplyCubes: "9", supplyFlats: "1", supplyRods: "9" };',
-          'export const w4: PropertiesOf<"enter-numbers"> = { digits: "2", entry: "whole" };',
+          'export const w1: PropertiesOf<"count-placements"> = { mat: "open", supply: "5", matCounterName: "a", matName: "a", trayCounterName: "a", trayName: "a" };',
+          'export const w2: PropertiesOf<"build-with-blocks"> = { supplyCubes: "9", supplyRods: "9", cubeInTrayName: "a", cubeOnMatName: "a", matName: "a", rodInTrayName: "a", rodOnMatName: "a", trayName: "a" };',
+          'export const w3: PropertiesOf<"build-with-blocks"> = { supplyCubes: "9", supplyFlats: "1", supplyRods: "9", cubeInTrayName: "a", cubeOnMatName: "a", matName: "a", rodInTrayName: "a", rodOnMatName: "a", trayName: "a", flatInTrayName: "a", flatOnMatName: "a" };',
+          'export const w4: PropertiesOf<"enter-numbers"> = { digits: "2", entry: "whole", backspaceName: "a", firstBoxName: "a", secondBoxName: "a", keypadName: "a" };',
           'export const w5: PropertiesOf<"mark-objects"> = { layout: "rows", objects: "5", perRow: "5" };',
           'export const w6: PropertiesOf<"mark-objects"> = { layout: "scatter", objects: "5" };',
-          'export const w7: PropertiesOf<"shade-parts"> = { parts: "4", whole: "circle" };',
-          'export const w8: PropertiesOf<"shade-parts"> = { parts: "4", shownParts: "2", shownShaded: "1", whole: "circle" };',
-          'export const w9: PropertiesOf<"shade-parts"> = { parts: "4", rows: "1", shownParts: "2", shownRows: "1", shownShaded: "1", whole: "rectangle" };',
-          'export const w10: PropertiesOf<"shade-parts"> = { parts: "4", whole: "set" };',
-          'export const w11: PropertiesOf<"tap-point"> = { end: "5", kind: "line", parts: "5", start: "0" };',
-          'export const w12: PropertiesOf<"tap-point"> = { kind: "grid", size: "5" };',
-          'export const w13: PropertiesOf<"tap-point"> = { kind: "grid", size: "5", xTitle: "x", yTitle: "y" };',
+          'export const w7: PropertiesOf<"shade-parts"> = { parts: "4", whole: "circle", partNames: "a|b|c|d", wholeName: "a" };',
+          'export const w8: PropertiesOf<"shade-parts"> = { parts: "4", shownParts: "2", shownShaded: "1", whole: "circle", partNames: "a|b|c|d", wholeName: "a", shownName: "a" };',
+          'export const w9: PropertiesOf<"shade-parts"> = { parts: "4", rows: "1", shownParts: "2", shownRows: "1", shownShaded: "1", whole: "rectangle", partNames: "a|b|c|d", wholeName: "a", shownName: "a" };',
+          'export const w10: PropertiesOf<"shade-parts"> = { parts: "4", whole: "set", partNames: "a|b|c|d", wholeName: "a" };',
+          'export const w11: PropertiesOf<"tap-point"> = { end: "5", kind: "line", parts: "5", start: "0", endTickName: "a", markedName: "a", startTickName: "a", tickName: "a", unmarkedName: "a" };',
+          'export const w12: PropertiesOf<"tap-point"> = { kind: "grid", size: "5", markedName: "a", pointName: "a", unmarkedName: "a" };',
+          'export const w13: PropertiesOf<"tap-point"> = { kind: "grid", size: "5", xTitle: "x", yTitle: "y", markedName: "a", pointName: "a", unmarkedName: "a" };',
           'export const w14: PropertiesOf<"shade-parts"> = widenedWhole;',
-          'export const w15: Hosted = { module: "tap-point", properties: { kind: "grid", size: "5", xTitle: "x", yTitle: "y" } };',
+          'export const w15: Hosted = { module: "tap-point", properties: { kind: "grid", size: "5", xTitle: "x", yTitle: "y", markedName: "a", pointName: "a", unmarkedName: "a" } };',
         ];
         const strays = [
-          'export const s1: PropertiesOf<"count-placements"> = { mat: "open", supply: "5", target: "7" };',
-          'export const s2: PropertiesOf<"build-with-blocks"> = { supplyCubes: "9", supplyRods: "9", supplyTens: "9" };',
-          'export const s3: PropertiesOf<"enter-numbers"> = { digits: "2", entry: "whole", ssml: "x" };',
-          'export const s4: PropertiesOf<"shade-parts"> = { colour: "red", parts: "4", whole: "circle" };',
-          'export const s5: Hosted = { module: "count-placements", properties: { mat: "open", supply: "5", target: "7" } };',
+          'export const s1: PropertiesOf<"count-placements"> = { mat: "open", supply: "5", target: "7", matCounterName: "a", matName: "a", trayCounterName: "a", trayName: "a" };',
+          'export const s2: PropertiesOf<"build-with-blocks"> = { supplyCubes: "9", supplyRods: "9", supplyTens: "9", cubeInTrayName: "a", cubeOnMatName: "a", matName: "a", rodInTrayName: "a", rodOnMatName: "a", trayName: "a" };',
+          'export const s3: PropertiesOf<"enter-numbers"> = { digits: "2", entry: "whole", ssml: "x", backspaceName: "a", firstBoxName: "a", secondBoxName: "a", keypadName: "a" };',
+          'export const s4: PropertiesOf<"shade-parts"> = { colour: "red", parts: "4", whole: "circle", partNames: "a|b|c|d", wholeName: "a" };',
+          'export const s5: Hosted = { module: "count-placements", properties: { mat: "open", supply: "5", target: "7", matCounterName: "a", matName: "a", trayCounterName: "a", trayName: "a" } };',
         ];
         const lacking = [
-          'export const p3: PropertiesOf<"tap-point"> = { kind: "grid", size: "5", xTitle: "x" };',
+          'export const p3: PropertiesOf<"tap-point"> = { kind: "grid", size: "5", xTitle: "x", markedName: "a", pointName: "a", unmarkedName: "a" };',
+          'export const l1: PropertiesOf<"count-placements"> = { mat: "open", supply: "5", matCounterName: "a", matName: "a", trayName: "a" };',
+          'export const p12: PropertiesOf<"build-with-blocks"> = { supplyCubes: "9", supplyRods: "9", cubeInTrayName: "a", cubeOnMatName: "a", matName: "a", rodInTrayName: "a", rodOnMatName: "a", trayName: "a", flatInTrayName: "a", flatOnMatName: "a" };',
+          'export const p14: PropertiesOf<"shade-parts"> = { parts: "4", shownParts: "2", shownShaded: "1", whole: "circle", partNames: "a|b|c|d", wholeName: "a" };',
+        ];
+        const lackingSeveral = [
+          'export const p1: PropertiesOf<"shade-parts"> = { parts: "4", shownParts: "2", whole: "circle", partNames: "a|b|c|d", wholeName: "a" };',
+          'export const p2: PropertiesOf<"shade-parts"> = { parts: "4", rows: "2", shownRows: "1", whole: "rectangle", partNames: "a|b|c|d", wholeName: "a" };',
+          'export const p4: PropertiesOf<"shade-parts"> = { parts: "4", rows: "1", shownParts: "2", shownShaded: "1", whole: "rectangle", partNames: "a|b|c|d", wholeName: "a" };',
+          'export const p11: PropertiesOf<"shade-parts"> = widened;',
         ];
         const parted = [
-          'export const p1: PropertiesOf<"shade-parts"> = { parts: "4", shownParts: "2", whole: "circle" };',
-          'export const p2: PropertiesOf<"shade-parts"> = { parts: "4", rows: "2", shownRows: "1", whole: "rectangle" };',
-          'export const p4: PropertiesOf<"shade-parts"> = { parts: "4", rows: "1", shownParts: "2", shownShaded: "1", whole: "rectangle" };',
+          'export const l2: PropertiesOf<"tap-point"> = { kind: "grid", size: "5", markedName: "a", unmarkedName: "a" };',
+          'export const l3: PropertiesOf<"enter-numbers"> = { digits: "2", entry: "fraction", backspaceName: "a", denominatorName: "a", keypadName: "a" };',
           'export const p5: PropertiesOf<"mark-objects"> = { layout: "scatter", objects: "5", perRow: "5" };',
-          'export const p6: PropertiesOf<"tap-point"> = { kind: "grid", parts: "4", size: "5" };',
-          'export const p7: Hosted = { module: "shade-parts", properties: { parts: "4", shownParts: "2", whole: "circle" } };',
-          'export const p8: Hosted = { module: "shade-parts", properties: { parts: "4", rows: "2", shownRows: "1", whole: "rectangle" } };',
-          'export const p9: Hosted = { module: "tap-point", properties: { kind: "grid", size: "5", xTitle: "x" } };',
-          'export const p10: Hosted = { module: "shade-parts", properties: { parts: "4", rows: "1", shownParts: "2", shownShaded: "1", whole: "rectangle" } };',
-          'export const p11: PropertiesOf<"shade-parts"> = widened;',
+          'export const p6: PropertiesOf<"tap-point"> = { kind: "grid", parts: "4", size: "5", markedName: "a", pointName: "a", unmarkedName: "a" };',
+          'export const p7: Hosted = { module: "shade-parts", properties: { parts: "4", shownParts: "2", whole: "circle", partNames: "a|b|c|d", wholeName: "a" } };',
+          'export const p8: Hosted = { module: "shade-parts", properties: { parts: "4", rows: "2", shownRows: "1", whole: "rectangle", partNames: "a|b|c|d", wholeName: "a" } };',
+          'export const p9: Hosted = { module: "tap-point", properties: { kind: "grid", size: "5", xTitle: "x", markedName: "a", pointName: "a", unmarkedName: "a" } };',
+          'export const p10: Hosted = { module: "shade-parts", properties: { parts: "4", rows: "1", shownParts: "2", shownShaded: "1", whole: "rectangle", partNames: "a|b|c|d", wholeName: "a" } };',
+          'export const p13: PropertiesOf<"enter-numbers"> = { digits: "2", entry: "fraction", backspaceName: "a", firstBoxName: "a", denominatorName: "a", keypadName: "a", numeratorName: "a" };',
         ];
 
         assert.deepStrictEqual(
-          yield* refusedCalls(head, [...whole, ...strays, ...lacking, ...parted]),
+          yield* refusedCalls(head, [
+            ...whole,
+            ...strays,
+            ...lacking,
+            ...lackingSeveral,
+            ...parted,
+          ]),
           [
             ...strays.map((line) => ({ code: excessProperty, line })),
             ...lacking.map((line) => ({ code: missingProperty, line })),
+            ...lackingSeveral.map((line) => ({ code: missingProperties, line })),
             ...parted.map((line) => ({ code: notAssignable, line })),
           ],
-          "each whole set compiles; each stray is an excess property (TS2353); a grid's one title lacks the other, which the member it is read against holds (TS2741); and each other set with another form's property or part of a group is assignable to no member (TS2322)",
+          "each whole set compiles; each stray is an excess property (TS2353); a set lacking one property the member it is read against holds (a grid's other title, a counter's name, a group's last property) lacks it (TS2741), and one lacking several lacks them (TS2739); and each other set with another form's property, part of a group or no name a form always writes is assignable to no member (TS2322)",
         );
       }),
   );

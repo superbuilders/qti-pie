@@ -11,17 +11,15 @@
  *   the end's under the last, grouped in threes with a comma from 1,000, and no other text, every
  *   numeral inside the drawing; a grid shows every unit numbered on both axes and its two titles
  *   where the item gives them, and no word where it gives none. Nothing is marked.
- * - TP1a, the names: a grid is named by exactly the labels it prints, read from the drawing, "a grid,
- *   labelled " and its x numerals, its y numerals and its titles, each as drawn, ", " between them
- *   and " and " before the last; every intersection is "a point"; its mark is "no point marked" or
- *   "a point marked". No intersection's name and no mark carries a digit, and a tap never changes
- *   an intersection's name. A line is named "a number line, labelled " and the numerals drawn under
- *   its ends, " and " between them, and never its parts; each end tick is "a tick, labelled " and
- *   the numeral drawn under it, and every other tick "a tick"; its mark is "no tick marked" or "a
- *   tick marked". No digit is in any of its names but in the numerals they say, and a tap never
- *   changes a tick's name. Its kills: each slip planted in the module's file that names a tick by
- *   its place, says the parts, says which tick is marked, names an end ungrouped, leaves an end
- *   tick unnamed, or reads an empty line's mark as the grid's fails it.
+ * - TP1a, the names: every accessible name is the property the item gives it, as written (the suite's
+ *   items take synthetic names, `withNames` in `#specimen/alpha/pci-contract.ts`): the figure is
+ *   `data-unmarked-name` with nothing marked and `data-marked-name` with a point marked; a line's
+ *   first tick `data-start-tick-name`, its last `data-end-tick-name` and every other
+ *   `data-tick-name`; a grid's every intersection `data-point-name`; and a tap never changes a
+ *   point's name. What the names say is the item's: the module says no word of its own. Its kills:
+ *   each slip planted in the module's file that writes a tick's, an intersection's or the marked
+ *   figure's name of its own, joins a word to the unmarked figure's, or names the start tick by the
+ *   end's, fails it.
  * - TP2, tapping: a tap within 20 px of a tick or an intersection (inside its 44 px target) marks it;
  *   a tap on the marked one takes the mark away; a tap on another moves it. One mark at most.
  * - TP3, the response: a line's tick place `{ base: { integer: k } }`, a grid's `{ list: { integer:
@@ -30,7 +28,7 @@
  * - TP4, coming back: bound to a point the PCI marks it and gives it back; NULL, or a grid's empty
  *   list (an empty container is NULL), marks none.
  * - TP5, refusals: properties it cannot read, the other kind's property, one title without the other,
- *   or markup fail it.
+ *   a name left out or padded, or markup fail it.
  * - TP6, the keyboard: the figure is a tab stop, the arrows move, Enter or Space taps.
  * - TP7, review: a PCI not interacting takes no tap.
  * - TP8, the property contract: on every property set the module's record in
@@ -38,7 +36,8 @@
  *   (a line's end past its start), the PCI runs; a property outside the record is refused naming it
  *   and every name the record holds; and a property the kind always writes left out, one title
  *   without the other, or one of the other kind's, is refused naming it; and a value just outside
- *   its property's grammar is refused (`#specimen/alpha/pci-contract.ts`).
+ *   its property's grammar is refused (`#specimen/alpha/pci-contract.ts`); and on every set that
+ *   runs, each accessible name is the property its part reads, as written.
  *
  * @module
  */
@@ -46,10 +45,16 @@ import { assert, layer } from "@effect/vitest";
 import { noCoverage } from "@bjornpagen/testing/features";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { searched } from "@bjornpagen/testing/vitest";
-import { regex } from "arkregex";
 import { Context, Effect, Exit, Layer } from "effect";
 import { tapPoint } from "@qti-pie/plate/alpha/pci-modules";
-import { caseName, contractOf, judge } from "#specimen/alpha/pci-contract.ts";
+import {
+  caseName,
+  contractOf,
+  judge,
+  namedAs,
+  readLabelled,
+} from "#specimen/alpha/pci-contract.ts";
+import type { Written } from "#specimen/alpha/pci-contract.ts";
 import {
   hostedItem,
   hostedPage,
@@ -176,108 +181,75 @@ const placeOf = (figure: Figure, [x, y]: readonly [number, number]): Point => {
 };
 
 /**
- * The clause of a picture's printed labels: each as printed, ", " between them and " and " before
- * the last, none shortened.
+ * Give a name property's value, as the item writes it.
  *
- * @param labels The labels, in order.
- * @returns The clause.
+ * @param properties The item's properties.
+ * @param name The property's dataset name.
+ * @returns Its value.
  */
-const clauseOf = (labels: readonly string[]): string =>
-  labels.length < 2
-    ? labels.join("")
-    : `${labels.slice(0, -1).join(", ")} and ${labels.at(-1) ?? ""}`;
+const nameIn = (properties: Written, name: string): string =>
+  properties[name] ?? assert.fail(`the item writes ${name}`);
 
 /**
- * A grid's name as its drawing prints it: its x numerals, its y numerals, then every other text
- * (its titles) in the order drawn.
+ * Require a grid's names to be its item's: every intersection `data-point-name`, one per
+ * intersection; the figure `data-marked-name` with a point marked and `data-unmarked-name` without.
  *
  * @param figure What is drawn.
- * @returns The name, without its mark.
- */
-const printedName = (figure: Figure): string => {
-  const numerals = new Set([
-    ...figure.columns.map((column) => column.text),
-    ...figure.rows.map((row) => row.text),
-  ]);
-
-  return `a grid, labelled ${clauseOf([
-    ...figure.columns.map((column) => column.text),
-    ...figure.rows.map((row) => row.text),
-    ...figure.texts.filter((text) => !numerals.has(text)),
-  ])}`;
-};
-
-/**
- * Whether a name carries a digit.
- *
- * @param name The name.
- * @returns Whether it does.
- */
-const hasDigit = (name: string): boolean => regex("\\d", "u").test(name);
-
-/**
- * Require a grid's names: its intersections each "a point", digit-free, one per intersection; its
- * figure named by its printed labels and then its mark, which carries no digit.
- *
- * @param figure What is drawn.
- * @param size The grid's size.
+ * @param properties The item's properties.
  * @param marked Whether a point is marked.
  * @param why The case.
  */
-const assertGridNames = (figure: Figure, size: number, marked: boolean, why: string): void => {
+const assertGridNames = (
+  figure: Figure,
+  properties: Written,
+  marked: boolean,
+  why: string,
+): void => {
   assert.deepStrictEqual(
     figure.targets,
-    Array.from({ length: (size + 1) ** 2 }, () => "a point"),
-    `${why}: every intersection is "a point"`,
-  );
-  assert.isFalse(figure.targets.some(hasDigit), `${why}: no intersection's name has a digit`);
-
-  const mark = marked ? "a point marked" : "no point marked";
-
-  assert.strictEqual(figure.name, `${printedName(figure)}; ${mark}`, `${why}: the figure's name`);
-  assert.isFalse(hasDigit(figure.name.slice(figure.name.lastIndexOf(";"))), `${why}: the mark`);
-};
-
-/**
- * A name with the labels it says taken out: its ", labelled " clause, up to the mark's "; ".
- *
- * @param name The name.
- * @returns The name without its labels.
- */
-const unlabelled = (name: string): string => name.replace(regex(", labelled [^;]*", "u"), "");
-
-/**
- * Require a line's names: each end tick "a tick, labelled " and the numeral drawn under it, every
- * other tick "a tick", one per tick; its figure named by the numerals drawn at its ends and then
- * its mark, "no tick marked" or "a tick marked"; and no digit in any name but in the labels it
- * says.
- *
- * @param figure What is drawn.
- * @param parts The line's parts.
- * @param marked Whether a tick is marked.
- * @param why The case.
- */
-const assertLineNames = (figure: Figure, parts: number, marked: boolean, why: string): void => {
-  const ends = figure.columns.map((column) => column.text);
-  const mark = marked ? "a tick marked" : "no tick marked";
-
-  assert.deepStrictEqual(
-    figure.targets,
-    [
-      `a tick, labelled ${ends[0] ?? ""}`,
-      ...Array.from({ length: parts - 1 }, () => "a tick"),
-      `a tick, labelled ${ends[1] ?? ""}`,
-    ],
-    `${why}: each end tick named by its numeral, every other tick "a tick"`,
+    Array.from({ length: (Number(properties["size"]) + 1) ** 2 }, () =>
+      nameIn(properties, "pointName"),
+    ),
+    `${why}: every intersection is named by data-point-name`,
   );
   assert.strictEqual(
     figure.name,
-    `a number line, labelled ${clauseOf(ends)}; ${mark}`,
-    `${why}: the figure's name`,
+    nameIn(properties, marked ? "markedName" : "unmarkedName"),
+    `${why}: the figure is named by data-${marked ? "marked" : "unmarked"}-name`,
   );
-  assert.isFalse(
-    [figure.name, ...figure.targets].map(unlabelled).some(hasDigit),
-    `${why}: no digit in a name but in the labels it says`,
+};
+
+/**
+ * Require a line's names to be its item's: its first tick `data-start-tick-name`, its last
+ * `data-end-tick-name` and every other `data-tick-name`, one per tick; the figure
+ * `data-marked-name` with a tick marked and `data-unmarked-name` without.
+ *
+ * @param figure What is drawn.
+ * @param properties The item's properties.
+ * @param marked Whether a tick is marked.
+ * @param why The case.
+ */
+const assertLineNames = (
+  figure: Figure,
+  properties: Written,
+  marked: boolean,
+  why: string,
+): void => {
+  assert.deepStrictEqual(
+    figure.targets,
+    [
+      nameIn(properties, "startTickName"),
+      ...Array.from({ length: Number(properties["parts"]) - 1 }, () =>
+        nameIn(properties, "tickName"),
+      ),
+      nameIn(properties, "endTickName"),
+    ],
+    `${why}: each tick named by its property`,
+  );
+  assert.strictEqual(
+    figure.name,
+    nameIn(properties, marked ? "markedName" : "unmarkedName"),
+    `${why}: the figure is named by data-${marked ? "marked" : "unmarked"}-name`,
   );
 };
 
@@ -293,46 +265,40 @@ interface Kill {
 }
 
 /**
- * The line's names' kills: each a slip a change to the module could make, written into its file.
+ * The names' kills: each a slip a change to the module could make, written into its file, that says
+ * a part in a word of its own.
  */
 const kills: readonly Kill[] = [
   {
     file: "packages/plate/src/alpha/pci-modules/tap-point.js",
-    original: 'return printed.length === 0 ? "a tick" :',
-    replacement: 'return printed.length === 0 ? "a tick, " + String(x) :',
-    why: "an inner tick named by its place",
+    original: "return x === figure.parts ? figure.names.end : figure.names.tick;",
+    replacement: 'return x === figure.parts ? figure.names.end : "a tick";',
+    why: "an inner tick named by the module",
   },
   {
     file: "packages/plate/src/alpha/pci-modules/tap-point.js",
-    original: "clauseOf(lineLabels(figure).map(({ numeral }) => numeral))",
+    original: "return figure.names.point;",
+    replacement: 'return "a point";',
+    why: "an intersection named by the module",
+  },
+  {
+    file: "packages/plate/src/alpha/pci-modules/tap-point.js",
+    original: 'mark.kind === "none" ? figure.names.unmarked : figure.names.marked,',
     replacement:
-      'clauseOf(lineLabels(figure).map(({ numeral }) => numeral)).concat(" in ", String(figure.parts), " equal parts")',
-    why: "the figure saying its parts",
+      'mark.kind === "none" ? figure.names.unmarked + "; no point marked" : figure.names.marked,',
+    why: "the module's words joined to the figure's name",
   },
   {
     file: "packages/plate/src/alpha/pci-modules/tap-point.js",
-    original: "markNames[figure.kind][mark.kind]",
-    replacement:
-      'markNames[figure.kind][mark.kind] + (mark.kind === "at" ? ", " + String(mark.point[0]) : "")',
-    why: "the mark saying which tick",
+    original: 'mark.kind === "none" ? figure.names.unmarked : figure.names.marked,',
+    replacement: 'mark.kind === "none" ? figure.names.unmarked : "a point marked",',
+    why: "the marked figure named by the module",
   },
   {
     file: "packages/plate/src/alpha/pci-modules/tap-point.js",
-    original: 'none: "no tick marked"',
-    replacement: 'none: "no point marked"',
-    why: "an empty line's mark reading the grid's",
-  },
-  {
-    file: "packages/plate/src/alpha/pci-modules/tap-point.js",
-    original: "clauseOf(lineLabels(figure).map(({ numeral }) => numeral))",
-    replacement: "clauseOf([String(figure.start), String(figure.end)])",
-    why: "the figure naming its ends ungrouped",
-  },
-  {
-    file: "packages/plate/src/alpha/pci-modules/tap-point.js",
-    original: ".filter(({ tick }) => tick === x)",
-    replacement: ".filter(({ tick }) => tick === x && tick === 0)",
-    why: "the end tick left unnamed",
+    original: "return figure.names.start;",
+    replacement: "return figure.names.end;",
+    why: "the start tick named by the end's name",
   },
 ];
 
@@ -481,44 +447,37 @@ const plantedIn = (script: string, planted: Kill): string => {
 };
 
 /**
- * Require the names of a fraction line and a whole-number line, untouched and with a tick marked.
+ * Require the names of a line and a grid, untouched and with a point marked, to be the items'.
  *
  * @param page The page, serving the module or a planted one.
  * @returns Once required.
  */
-const lineNames = (page: HostedPage) =>
+const pointNames = (page: HostedPage) =>
   Effect.forEach(
-    [
-      ["line-0-1-5", 5],
-      ["line-40000-50000-10", 10],
-    ] as const,
-    ([name, parts]) =>
+    ["line-0-1-5", "line-40000-50000-10", "grid-5"] as const,
+    (name) =>
       Effect.gen(function* named() {
         const item = yield* Effect.orDie(hostedItem(tapPoint, name));
         const figure = yield* started(page, item, {});
+        const assertNames = item.properties["kind"] === "grid" ? assertGridNames : assertLineNames;
 
-        assertLineNames(figure, parts, false, name);
-        yield* tapped(page, figure, [[2, 0]]);
+        assertNames(figure, item.properties, false, name);
+        yield* tapped(page, figure, [item.properties["kind"] === "grid" ? [2, 2] : [2, 0]]);
 
         const after = yield* Effect.orDie(page.read(readFigure));
 
-        assertLineNames(after, parts, true, `${name}, a tick marked`);
+        assertNames(after, item.properties, true, `${name}, a point marked`);
         assert.deepStrictEqual(after.targets, figure.targets, `${name}: no name moved`);
       }),
     { discard: true },
   );
 
 layer(HostedLayer)("the tap-point PCI", (it) => {
-  for (const [name, parts, ends, said] of [
-    ["line-0-1-5", 5, ["0", "1"], "a number line, labelled 0 and 1"],
-    ["line-0-2-8", 8, ["0", "2"], "a number line, labelled 0 and 2"],
-    ["line-40000-50000-10", 10, ["40,000", "50,000"], "a number line, labelled 40,000 and 50,000"],
-    [
-      "line-990000-1000000-10",
-      10,
-      ["990,000", "1,000,000"],
-      "a number line, labelled 990,000 and 1,000,000",
-    ],
+  for (const [name, parts, ends] of [
+    ["line-0-1-5", 5, ["0", "1"]],
+    ["line-0-2-8", 8, ["0", "2"]],
+    ["line-40000-50000-10", 10, ["40,000", "50,000"]],
+    ["line-990000-1000000-10", 10, ["990,000", "1,000,000"]],
   ] as const) {
     it.effect(
       `TP1: ${name} draws its ticks evenly with numerals at its ends alone, nothing marked`,
@@ -552,8 +511,7 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
           assert.deepStrictEqual(figure.marks, [], "nothing marked");
           assert.isTrue(figure.fits, "the whole line fits AlphaTest's frame");
           assert.isTrue(figure.inside, "every numeral inside the drawing");
-          assert.strictEqual(figure.name, `${said}; no tick marked`);
-          assertLineNames(figure, parts, false, name);
+          assertLineNames(figure, item.properties, false, name);
           if (ends.every((end) => end.length <= 2)) {
             assert.strictEqual(
               figure.box,
@@ -565,20 +523,10 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
     );
   }
 
-  for (const [name, size, titles, said] of [
-    [
-      "grid-10",
-      10,
-      ["Days", "Pages read"],
-      "a grid, labelled 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, Days and Pages read",
-    ],
-    [
-      "grid-5",
-      5,
-      ["Steps", "Height"],
-      "a grid, labelled 0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, Steps and Height",
-    ],
-    ["grid-6-untitled", 6, [], "a grid, labelled 0, 1, 2, 3, 4, 5, 6, 0, 1, 2, 3, 4, 5 and 6"],
+  for (const [name, size, titles] of [
+    ["grid-10", 10, ["Days", "Pages read"]],
+    ["grid-5", 5, ["Steps", "Height"]],
+    ["grid-6-untitled", 6, []],
   ] as const) {
     it.effect(
       `TP1: ${name} numbers every unit on both axes and draws its titles alone, nothing marked`,
@@ -602,8 +550,7 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
             [...units, ...units, ...titles],
             "the numerals of both axes and its titles, no other word",
           );
-          assert.strictEqual(figure.name, `${said}; no point marked`);
-          assertGridNames(figure, size, false, name);
+          assertGridNames(figure, item.properties, false, name);
           assert.isTrue(figure.inside, "every numeral and title inside the drawing");
           assert.isTrue(
             figure.rows.every(
@@ -665,7 +612,7 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
                 expected === null ? 0 : 1,
                 `${why}: one mark at most`,
               );
-              assertLineNames(after, 5, expected !== null, why);
+              assertLineNames(after, item.properties, expected !== null, why);
               assert.deepStrictEqual(after.targets, figure.targets, `${why}: no name moved`);
 
               if (expected !== null) {
@@ -697,11 +644,11 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
       }),
   );
 
-  it.effect("TP1a's kills: each slip planted in the module's file fails the line's names", () =>
+  it.effect("TP1a's kills: each slip planted in the module's file fails the names", () =>
     Effect.gen(function* killed() {
       const script = yield* Effect.orDie(moduleScript(tapPoint));
 
-      yield* lineNames(yield* Hosted);
+      yield* pointNames(yield* Hosted);
 
       const survivors = yield* Effect.forEach(kills, (planted) =>
         Effect.scoped(
@@ -709,7 +656,7 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
             const page = yield* Effect.orDie(
               hostedPageServing(tapPoint, plantedIn(script, planted)),
             );
-            const exit = yield* Effect.exit(lineNames(page));
+            const exit = yield* Effect.exit(pointNames(page));
 
             return Exit.isFailure(exit) ? [] : [planted.why];
           }),
@@ -769,7 +716,7 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
                 expected === null ? 0 : 1,
                 `${why}: one dot at most`,
               );
-              assertGridNames(after, 10, expected !== null, why);
+              assertGridNames(after, item.properties, expected !== null, why);
               assert.deepStrictEqual(after.targets, figure.targets, `${why}: no name moved`);
 
               if (expected !== null) {
@@ -809,13 +756,13 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
       const lineFigure = yield* started(page, line, { boundTo: { base: { integer: 2 } } });
 
       assert.strictEqual(lineFigure.marks.length, 1);
-      assertLineNames(lineFigure, 5, true, "bound to a tick");
+      assertLineNames(lineFigure, line.properties, true, "bound to a tick");
       assert.deepStrictEqual((yield* finished(page)).response, lineJson(2));
 
       const gridFigure = yield* started(page, grid, { boundTo: { list: { integer: [3, 6] } } });
       const at = placeOf(gridFigure, [3, 6]);
 
-      assertGridNames(gridFigure, 10, true, "bound to a point");
+      assertGridNames(gridFigure, grid.properties, true, "bound to a point");
 
       assert.isBelow(
         Math.hypot((gridFigure.marks[0]?.x ?? 0) - at.x, (gridFigure.marks[0]?.y ?? 0) - at.y),
@@ -852,6 +799,9 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
         ["a grouped end", withProperties(line, { end: "4,300", start: "4200" }), {}],
         ["a start of a million", withProperties(line, { end: "1000000", start: "1000000" }), {}],
         ["a line's property on a grid", withProperties(grid, { parts: "4" }), {}],
+        ["a property it does not read", withProperties(line, { colour: "red" }), {}],
+        ["a tick's name left out", withProperties(line, { tickName: undefined }), {}],
+        ["a padded name", withProperties(grid, { pointName: " a point" }), {}],
         ["markup", { ...line, markup: "<p>0</p>" }, {}],
         ["a bound tick past the end", line, { boundTo: { base: { integer: 6 } } }],
         ["a bound pair on a line", line, { boundTo: { list: { integer: [3, 0] } } }],
@@ -927,7 +877,7 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
       const at = placeOf(figure, [3, 6]);
       const after = yield* Effect.orDie(page.read(readFigure));
 
-      assertGridNames(after, 10, true, "in review");
+      assertGridNames(after, grid.properties, true, "in review");
       assert.strictEqual(after.marks.length, 1);
       assert.isBelow(
         Math.hypot((after.marks[0]?.x ?? 0) - at.x, (after.marks[0]?.y ?? 0) - at.y),
@@ -976,6 +926,32 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
                   outcome.kind === "ready" ? "ready" : "failed",
                   yield* Effect.orDie(page.thrown),
                 );
+
+                if (contractCase.kind === "boots") {
+                  const { properties } = contractCase;
+
+                  namedAs(
+                    tapPoint,
+                    properties,
+                    yield* Effect.orDie(page.read(readLabelled)),
+                    (element) => {
+                      if (element.data["tap"] === "figure") {
+                        return "unmarkedName";
+                      }
+
+                      if (properties["kind"] === "grid") {
+                        return "pointName";
+                      }
+
+                      if (element.data["x"] === "0") {
+                        return "startTickName";
+                      }
+
+                      return element.data["x"] === properties["parts"] ? "endTickName" : "tickName";
+                    },
+                    caseName(contractCase),
+                  );
+                }
               }),
           ),
         );
