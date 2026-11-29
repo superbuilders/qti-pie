@@ -1810,8 +1810,8 @@ layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (i
           ["open-mat", "ten-frame", "open-mat-rows"].map((id) => playing(trays, id, trays.module)),
         );
         /**
-         * Each spot, and the zone a counter let go there lands in by the drawn boxes: the zone whose
-         * box it overlaps, none when it touches neither.
+         * Each spot, and the zone a counter let go there lands in by the drawn boxes: the zone
+         * whose box it overlaps, none when it touches neither.
          */
         const spots: readonly { readonly over: Zone | undefined; readonly to: Spot }[] = [
           { over: "mat", to: { kind: "on the mat's bottom edge" } },
@@ -1821,6 +1821,10 @@ layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (i
           { over: "tray", to: { kind: "on the tray's top edge" } },
           { over: "tray", to: { kind: "below the tray" } },
         ];
+        /**
+         * What a counter moved out of each zone does to the count on the mat, from the two there.
+         */
+        const leaving: Readonly<Record<Zone, number>> = { mat: -1, tray: 1 };
         const cases: readonly {
           readonly by: "mouse" | "touch";
           readonly each: Played;
@@ -1833,7 +1837,7 @@ layer(TraysLayer, { timeout: Duration.millis(ruleHang) })("the counter tray", (i
               spots.map(({ over, to }) => ({
                 by,
                 each,
-                expected: over === undefined || over === from ? 2 : from === "tray" ? 3 : 1,
+                expected: over === undefined || over === from ? 2 : 2 + leaving[from],
                 from,
                 to,
               })),

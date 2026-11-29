@@ -149,6 +149,66 @@ class NotedObserver {
 }
 
 /**
+ * A pointer event the boot makes in a run, as the DOM's `PointerEvent` makes one: its type and the
+ * fields of its init the boot gives.
+ */
+class RunPointerEvent {
+  readonly button: number;
+  readonly clientX: number;
+  readonly clientY: number;
+  readonly pointerId: number;
+  readonly type: string;
+
+  constructor(
+    type: string,
+    init: {
+      readonly button: number;
+      readonly clientX: number;
+      readonly clientY: number;
+      readonly pointerId: number;
+    },
+  ) {
+    this.type = type;
+    this.button = init.button;
+    this.clientX = init.clientX;
+    this.clientY = init.clientY;
+    this.pointerId = init.pointerId;
+  }
+}
+
+/**
+ * An element of a run that can hold a pointer's capture, as the DOM's `Element` holds one: the
+ * pointers it holds, the events dispatched at it, and what dispatching one does to its capture.
+ */
+class RunCapturing {
+  readonly captured = new Set<number>();
+  readonly heard: RunPointerEvent[] = [];
+  readonly releaseOnHeard: boolean;
+
+  constructor(releaseOnHeard: boolean) {
+    this.releaseOnHeard = releaseOnHeard;
+  }
+
+  dispatchEvent(event: RunPointerEvent): boolean {
+    this.heard.push(event);
+
+    if (this.releaseOnHeard) {
+      this.captured.delete(event.pointerId);
+    }
+
+    return true;
+  }
+
+  hasPointerCapture(pointerId: number): boolean {
+    return this.captured.has(pointerId);
+  }
+
+  releasePointerCapture(pointerId: number): void {
+    this.captured.delete(pointerId);
+  }
+}
+
+/**
  * An element of the test's document.
  *
  * @returns The element.
@@ -226,6 +286,8 @@ const routedFrame = (routes: readonly PciFrameRoute[], entry: string | null): Lo
   );
   vi.stubGlobal("ResizeObserver", NotedObserver);
   vi.stubGlobal("MutationObserver", NotedObserver);
+  vi.stubGlobal("Element", RunCapturing);
+  vi.stubGlobal("PointerEvent", RunPointerEvent);
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   bootFrame();
 
@@ -1048,6 +1110,8 @@ const booted = (
     }),
   );
   vi.stubGlobal("ResizeObserver", observer);
+  vi.stubGlobal("Element", RunCapturing);
+  vi.stubGlobal("PointerEvent", RunPointerEvent);
   vi.stubGlobal("getComputedStyle", computedOf);
   vi.stubGlobal(
     "MutationObserver",
@@ -5088,6 +5152,7 @@ describe("content sized from its own viewport, which no height fits", () => {
  */
 interface RunEvent {
   readonly composedPath?: () => readonly object[];
+  readonly pointerId?: number;
   readonly currentTarget?: object;
   readonly data?: object | number | undefined;
   readonly message?: string;
@@ -5281,6 +5346,7 @@ const ran = (script: string, hash: string, styled: boolean): Run => {
     CustomEvent: class {
       detail: unknown = undefined;
     },
+    Element: RunCapturing,
     MutationObserver: class {
       readonly observed: Document[] = [];
 
@@ -5292,6 +5358,7 @@ const ran = (script: string, hash: string, styled: boolean): Run => {
         this.observed.push(target);
       }
     },
+    PointerEvent: RunPointerEvent,
     ResizeObserver: class {
       readonly observed: Element[] = [];
 
@@ -6481,6 +6548,90 @@ const toggledLife = async (run: Run): Promise<void> => {
  * a page whose policy refuses the boot's inline pins, content that toggles at each of the frame's
  * looks, and a host that moves the frame back and forth every frame, each in a context of its own.
  */
+/**
+ * A release as the island would send it to the frame, or with one field of the wrong kind, which
+ * the frame must not take as one.
+ */
+interface ReleaseData {
+  readonly isPrimary: boolean | string;
+  readonly kind: "release";
+  readonly nonce: string;
+  readonly pointerId: number | string;
+  readonly pointerType: number | string;
+  readonly type: string;
+  readonly x: number | string;
+  readonly y: number | string;
+}
+
+/**
+ * A mouse's release the island hands on, 12 px right of the frame's left edge and 14 px above it.
+ *
+ * @param type The event's type.
+ * @param pointerId The pointer.
+ * @returns The message.
+ */
+const releaseOf = (type: string, pointerId: number | string = 1): ReleaseData => ({
+  isPrimary: true,
+  kind: "release",
+  nonce,
+  pointerId,
+  pointerType: "mouse",
+  type,
+  x: 12,
+  y: -14,
+});
+
+/**
+ * Drive a run through releases the island hands on, a drag begun in the frame and let go outside
+ * it: messages that are no release, a release no element's capture waits for, captures taken and
+ * lost by elements and by what is no element, a release given to the element holding its pointer,
+ * whose capture the boot then ends, and a cancellation whose dispatch ended the capture itself.
+ *
+ * @param run The run.
+ */
+const releasedLife = async (run: Run): Promise<void> => {
+  const tell = (data: IslandData): void => {
+    dispatch(run.on, "message", fromIsland(run, data));
+  };
+  const holder = new RunCapturing(false);
+  const selfReleasing = new RunCapturing(true);
+
+  for (const data of [
+    releaseOf("click"),
+    releaseOf("pointerup", "1"),
+    { ...releaseOf("pointerup"), pointerType: 1 },
+    { ...releaseOf("pointerup"), isPrimary: "yes" },
+    { ...releaseOf("pointerup"), x: "12" },
+    { ...releaseOf("pointerup"), y: "-14" },
+    releaseOf("pointerup"),
+  ]) {
+    tell(data);
+  }
+
+  dispatch(run.onDocument, "gotpointercapture", { pointerId: 1, target: {} });
+  dispatch(run.onDocument, "gotpointercapture", { pointerId: 1, target: holder });
+  tell(releaseOf("pointerup"));
+  assert.lengthOf(holder.heard, 0, "a release whose pointer no element holds goes nowhere");
+  holder.captured.add(1);
+  tell(releaseOf("pointerup"));
+  assert.deepStrictEqual(
+    holder.heard.map(({ button, clientX, clientY, type }) => ({ button, clientX, clientY, type })),
+    [{ button: 0, clientX: 12, clientY: -14, type: "pointerup" }],
+    "the release goes to the element holding its pointer, at its place in the frame",
+  );
+  assert.isFalse(holder.hasPointerCapture(1), "the boot ends the capture the release ended");
+  dispatch(run.onDocument, "gotpointercapture", { pointerId: 1, target: selfReleasing });
+  selfReleasing.captured.add(1);
+  tell(releaseOf("pointercancel"));
+  assert.strictEqual(selfReleasing.heard[0]?.button, -1, "a cancellation presses no button");
+  dispatch(run.onDocument, "lostpointercapture", { pointerId: 1, target: holder });
+  dispatch(run.onDocument, "lostpointercapture", { pointerId: 1, target: selfReleasing });
+  selfReleasing.captured.add(1);
+  tell(releaseOf("pointerup"));
+  assert.lengthOf(selfReleasing.heard, 1, "a capture the browser said was lost takes no release");
+  await setImmediate();
+};
+
 const lives: readonly {
   readonly drive: (run: Run) => Promise<void>;
   readonly hash: string;
@@ -6496,6 +6647,7 @@ const lives: readonly {
   { drive: missingEntry, hash: `#${nonce}`, name: "a missing entry", styled: true },
   { drive: thrownEarly, hash: `#${nonce}`, name: "errors before the PCI runs", styled: true },
   { drive: noInteraction, hash: `#${nonce}`, name: "no interaction", styled: true },
+  { drive: releasedLife, hash: `#${nonce}`, name: "a drag let go outside the frame", styled: true },
   { drive: async () => {}, hash: `#${nonce}`, name: "a policy refusing the pins", styled: false },
   {
     drive: toggledLife,
@@ -6675,6 +6827,7 @@ describe("the frame's boot, run", () => {
       'a missing entry: booted, failed (The entry module "x" was not defined by any route.)',
       "errors before the PCI runs: booted, failed (thrown while loading), failed (A script in the frame threw.), failed (An anonymous define() ran outside every module script this frame loaded, in a later task or in a script the PCI added itself, so it names no module and was refused. Define a module while its own script runs, and list each script that defines one anonymously among the PCI's modules.), failed (A promise in the frame was rejected.)",
       'no interaction: booted, registered, failed (No registered factory serves the type identifier "urn:qti-pie:test:none", or its getInstance returned no interaction.)',
+      "a drag let go outside the frame: booted",
       "a policy refusing the pins: failed (The frame page's content-security policy refused the boot's own stylesheet, the pins of the root's geometry, so no height the frame posts could be trusted: its style-src must allow 'unsafe-inline', with no nonce or hash in style-src (which would make it ignored), as PCIs' own inline styles need.)",
       "content toggled at each look: booted, height 300, height 320",
       "a host moving the frame back and forth: booted, height 300",

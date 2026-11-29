@@ -141,4 +141,22 @@ export interface PageSettled {
  * content and routes, the factory chosen, an acknowledgment of each height the frame posts and
  * its word once that height has settled, and the request to complete before the frame goes.
  */
-export type PageMessage = PageBind | PageClose | PageLanded | PageLoad | PageSettled;
+/**
+ * A pointer's release or cancellation the page heard and the frame could not: one that happened
+ * outside the frame, which a frame's pointer capture does not reach across the frame's edge. Its
+ * place is given in the frame's own client coordinates, and the frame boot hands it to the element
+ * of the frame holding that pointer's capture, if any, so a drag begun in the frame ends wherever
+ * on the page it is let go.
+ */
+export interface PageRelease {
+  readonly isPrimary: boolean;
+  readonly kind: "release";
+  readonly nonce: FrameNonce;
+  readonly pointerId: number;
+  readonly pointerType: string;
+  readonly type: "pointercancel" | "pointerup";
+  readonly x: number;
+  readonly y: number;
+}
+
+export type PageMessage = PageBind | PageClose | PageLanded | PageLoad | PageRelease | PageSettled;

@@ -43,13 +43,12 @@
  *   (half the picture's width, in CSS pixels) from where it went down, read on every move and at
  *   the release. Past that, a press on a counter is a drag, which moves the counter when it is let
  *   go over the other zone and puts it back anywhere else; a press on a background that travels is
- *   no gesture. A tap
- *   on a counter of the other zone while one is chosen counts as a tap on that zone. The board
- *   takes every touch that starts on it as the child's (`touch-action: none`), so a finger's drag
- *   moves a counter rather than the page. Each counter, and each zone, is a button for the keyboard
- *   (Enter or Space taps it).
- * - **The drawn box is the drop area.** A drag is let go over a zone when the counter, as it is
- *   drawn under the pointer (centred on it), touches the zone's drawn box, its outline included: a
+ *   no gesture. A tap on a counter of the other zone while one is chosen counts as a tap on that
+ *   zone. The board takes every touch that starts on it as the child's (`touch-action: none`), so a
+ *   finger's drag moves a counter rather than the page. Each counter, and each zone, is a button
+ *   for the keyboard (Enter or Space taps it).
+ * - **The drawn box is the drop area.** A drag is let go over a zone when the counter, as it is drawn
+ *   under the pointer (centred on it), touches the zone's drawn box, its outline included: a
  *   counter set down overlapping any edge of the mat lands on the mat, wherever its middle is. The
  *   test is the board's own geometry, the one rectangle each zone's outline is drawn on and the
  *   counter's side, never an element under the pointer or a margin of its own; the zones stand

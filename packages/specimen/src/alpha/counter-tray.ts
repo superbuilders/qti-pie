@@ -834,12 +834,12 @@ const pointOf = (page: Page, spot: Spot): Effect.Effect<Point, CounterTrayFailur
         return { x: mat.x + 30, y: (mat.y + mat.height + tray.y) / 2 };
       }
       case "on the mat's bottom edge": {
-        const side = (yield* boxOf(page, "[data-zone-of][display=\"inline\"]", 0)).height;
+        const side = (yield* boxOf(page, '[data-zone-of][display="inline"]', 0)).height;
 
         return { x: mat.x + mat.width / 2, y: mat.y + mat.height + side / 4 };
       }
       case "on the tray's top edge": {
-        const side = (yield* boxOf(page, "[data-zone-of][display=\"inline\"]", 0)).height;
+        const side = (yield* boxOf(page, '[data-zone-of][display="inline"]', 0)).height;
 
         return { x: tray.x + tray.width / 2, y: tray.y - side / 4 };
       }

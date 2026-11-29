@@ -35,8 +35,8 @@
  *   first, as when a child takes a piece back and then picks another from the tray. A swallowed tap
  *   changes nothing and the child taps again, where a tap read as a double tap's second could move
  *   a piece the child never meant to move.
- * - **A lost release is no move.** A drag whose release the frame never hears (the pointer let go
- *   outside the frame, the window left) moves nothing: the piece stays where it lay.
+ * - **A lost release is no move.** A drag whose release the frame never hears (the window left, or a
+ *   host that forwards none) moves nothing: the piece stays where it lay.
  * - **Tidy groups, fixed slots.** Pieces sit in slots by kind: flats in rows of the square root of
  *   their supply rounded up, rods in rows of ten, cubes in rows of five, the rods and cubes beside
  *   each other on one floor under the flats. Each kind's slots on each mat lie in an area of their
@@ -51,7 +51,9 @@
  * - **No line the child cannot see.** A drag is let go on the mat its piece is drawn over, judged by
  *   the piece's middle, not the pointer, and the drawing divides between the two mats only at the
  *   middle of the gap between them: a piece let go anywhere over a mat, at any of its edges or past
- *   its outer edge, lands on that mat.
+ *   its outer edge, lands on that mat, while its copy touches the mat's drawn box. A piece let go
+ *   touching neither mat's box goes back to where it lay. The frame host hands the frame a release
+ *   that falls outside it (plate's frame boot), so this holds wherever on the page it is let go.
  * - **Nothing counts.** No numeral, count or word is drawn, and the mat looks the same whether the
  *   number is reached or not. The pieces and mats have names for a screen reader alone ("rod in the
  *   tray", "mat"), none with a count.
@@ -268,6 +270,11 @@ define(["qtiCustomInteractionContext"], (context) => {
    * The viewBox units a cube's side takes, so the outlines' widths read as pixels at that size.
    */
   const unit = 20;
+  /**
+   * The width of each mat's outline, in the drawing's units: part of the mat's drawn box, which a
+   * piece let go must touch to land.
+   */
+  const outline = 3;
   /**
    * The most CSS pixels a cube's side takes, however wide the frame is.
    */
@@ -636,7 +643,7 @@ define(["qtiCustomInteractionContext"], (context) => {
           role: "button",
           rx: unit,
           stroke: colours.mat,
-          "stroke-width": 3,
+          "stroke-width": outline,
           tabindex: 0,
           width: matWidth * unit,
           x: corners.mat * unit,
@@ -654,7 +661,7 @@ define(["qtiCustomInteractionContext"], (context) => {
           role: "button",
           rx: unit,
           stroke: colours.tray,
-          "stroke-width": 3,
+          "stroke-width": outline,
           tabindex: 0,
           width: matWidth * unit,
           x: 0,
@@ -1049,19 +1056,28 @@ define(["qtiCustomInteractionContext"], (context) => {
      * Give where a dragged piece is let go: the corner its copy is drawn at, in cubes, and the
      * place its middle lies on, the drawing divided between the mats at {@link divide}, so a piece
      * is set down on the mat the child sees it over, wherever on that mat and wherever the pointer
-     * holds it.
+     * holds it; none when the copy, as drawn, touches neither mat's drawn box (its outline
+     * included), so a piece let go far from both goes back to where it lay.
      *
      * @param piece The piece.
      * @param point The pointer, in the drawing's units.
      * @param grab The offset from the piece's corner to the pointer, in the drawing's units.
-     * @returns The place and the corner.
+     * @returns The place and the corner, the place none when the piece touches neither mat.
      */
     const letGo = (piece: Piece, point: Point, grab: Point) => {
       const at = { x: (point.x - grab.x) / unit, y: (point.y - grab.y) / unit };
+      const { height, width } = extents[piece.kind];
+      const stroke = outline / 2 / unit;
+      const touches = places.some(
+        (each) =>
+          at.x < corners[each] + matWidth + stroke &&
+          at.x + width > corners[each] - stroke &&
+          at.y < matHeight + stroke &&
+          at.y + height > -stroke,
+      );
+      const side: Place = at.x + width / 2 >= divide ? "mat" : "tray";
 
-      const place: Place = at.x + extents[piece.kind].width / 2 >= divide ? "mat" : "tray";
-
-      return { at, place };
+      return { at, place: touches ? side : undefined };
     };
 
     /**
@@ -1185,7 +1201,11 @@ define(["qtiCustomInteractionContext"], (context) => {
       } else if (target.kind === "piece") {
         const { at, place } = letGo(target.piece, point, grab);
 
-        move(target.piece, place, { kind: "empty" }, at);
+        if (place === undefined) {
+          layout();
+        } else {
+          move(target.piece, place, { kind: "empty" }, at);
+        }
       }
     });
 

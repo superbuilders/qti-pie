@@ -295,6 +295,14 @@ const absoluteRoute = (route: PciFrameRoute): PciFrameRoute => {
 };
 
 /**
+ * The fields of a pointer event the island reads to hand a release on to the frame.
+ */
+export type HeardRelease = Pick<
+  PointerEvent,
+  "clientX" | "clientY" | "isPrimary" | "pointerId" | "pointerType" | "type"
+>;
+
+/**
  * Host one PCI in its own sandboxed frame, appended to `stage`: build the frame, accept its
  * messages by source and nonce, send it the PCI's content and routes once it has booted, choose
  * the factory once its modules registered, bind the response, follow its height and tell the
@@ -476,6 +484,34 @@ export const hostFrame = (
     },
     { signal: listening.signal },
   );
+  /**
+   * Hand the frame a release the page heard: a pointer let go or cancelled outside the frame,
+   * which the frame cannot hear, in the frame's client coordinates.
+   *
+   * @param event The pointer event.
+   */
+  const forward = (event: HeardRelease): void => {
+    const box = frame.getBoundingClientRect();
+
+    tell({
+      isPrimary: event.isPrimary,
+      kind: "release",
+      nonce,
+      pointerId: event.pointerId,
+      pointerType: event.pointerType,
+      type: event.type === "pointercancel" ? "pointercancel" : "pointerup",
+      x: event.clientX - box.left - frame.clientLeft,
+      y: event.clientY - box.top - frame.clientTop,
+    });
+  };
+
+  for (const type of ["pointerup", "pointercancel"] as const) {
+    frame.ownerDocument.addEventListener(type, forward, {
+      capture: true,
+      signal: listening.signal,
+    });
+  }
+
   frame.src = source.href;
   stage.append(frame);
 
