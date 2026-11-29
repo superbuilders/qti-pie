@@ -1,17 +1,22 @@
 /**
  * TimeBack's dated content readings at the text of a stored item, over generated synthetic items of
- * each class: the core refuses each as stored, and compiles it as `timeBackXml` reads it; each
- * reading is idempotent, never its own input, and keeps every byte outside its edits. The oracle of
- * each reading's output is its STORE-DECLARE content rule itself: the differential over every
- * census item of TimeBack's store runs outside this public repository (lane QP-TB-OPS, car 4),
- * since the census is real content.
+ * each class: the core refuses each as stored, and compiles it as `timeBackXml` reads it. The
+ * readings are STORE-DECLARE's composed codemod, vendored: its bytes are the pinned build, it
+ * imports nothing, it applies the rules in `compose.ts`'s order, content rules before the
+ * full-marks shim, and an item as the store will write it reads exactly as the item as authored.
+ * The differential of the vendored build against STORE-DECLARE's rules over every graded item of
+ * TimeBack's store runs outside this public repository (lane QPW-01), since that content is real.
  */
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { assert, describe, it } from "@effect/vitest";
-import { identifiers } from "#processing/alpha/timeback-xml/identifiers.ts";
-import { multiCorrectSingle } from "#processing/alpha/timeback-xml/multi-correct-single.ts";
-import { scoreDecl } from "#processing/alpha/timeback-xml/score-decl.ts";
-import { templateUrl } from "#processing/alpha/timeback-xml/template-url.ts";
-import { timeBackXml } from "#processing/alpha/timeback-xml.ts";
+import {
+  codemodContent,
+  codemodTimeBack,
+  MISSING,
+  RULES,
+} from "#processing/alpha/timeback-codemod.js";
+import { codemodSha256, timeBackXml } from "#processing/alpha/timeback-xml.ts";
 import { compileTimeBackItem } from "#processing/alpha/timeback.ts";
 import { everyMember } from "#processing/test/exhausted.ts";
 import { compiledFrom, gradedOnce, rootOf } from "#processing/test/xml.ts";
@@ -112,6 +117,15 @@ const cases: readonly {
     ),
   })),
   {
+    code: "compiled",
+    name: "a literal SCORE of 2 and no declared maximum",
+    xml: item(
+      `${choiceResponse}${floatScore}`,
+      choiceBody,
+      `<qti-response-processing><qti-response-condition><qti-response-if><qti-match><qti-variable identifier="RESPONSE"/><qti-correct identifier="RESPONSE"/></qti-match><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">2</qti-base-value></qti-set-outcome-value></qti-response-if></qti-response-condition></qti-response-processing>`,
+    ),
+  },
+  {
     code: "response-binding",
     name: "a text entry bound to an identifier response",
     xml: item(
@@ -163,16 +177,85 @@ const timeBack = (xml: string): CompiledItem => {
  */
 const [first = assert.fail("cases"), ...rest] = cases;
 
+/**
+ * The ids of STORE-DECLARE's rules, in the order its `compose.ts` composes them.
+ */
+const order = [
+  "entities",
+  "qti2-attribute-names",
+  "identifiers",
+  "template-url",
+  "math-equal",
+  "rp-placement",
+  "dup-choice-within",
+  "rp-declare",
+  "score-from-verdict",
+  "part-read",
+  "null-not-correct",
+  "map-no-mapping",
+  "text-entry-single",
+  "multi-correct-single",
+  "string-numeric",
+  "empty-default",
+  "case-sensitive-explicit",
+  "score-decl",
+  "max-associations",
+  "multi-correct-outside",
+  "ggm-image",
+  "full-marks",
+] as const;
+
+/**
+ * An item's summary for one choice.
+ *
+ * @param compiled - The item.
+ * @param choice - The choice posted.
+ * @returns The summary.
+ */
+const summaryFor = (compiled: CompiledItem, choice: string) => {
+  const graded = gradedOnce(
+    compiled,
+    new Map([["RESPONSE", textValue("identifier", choice)]]),
+    new Map(),
+  );
+
+  return "failure" in graded
+    ? assert.fail("graded")
+    : summaryOf(compiled, graded.result, noGraderFeedback);
+};
+
 describe("TimeBack's dated content readings", () => {
+  it("are STORE-DECLARE's build, byte for byte, and import nothing", () => {
+    const bytes = readFileSync(new URL("timeback-codemod.js", import.meta.url));
+    assert.strictEqual(createHash("sha256").update(bytes).digest("hex"), codemodSha256);
+
+    const text = bytes.toString("utf8");
+    assert.isFalse(
+      text.split("\n").some((line) => line.trimStart().startsWith("import")),
+      "a static import",
+    );
+    assert.notInclude(text, "import(");
+    assert.notInclude(text, "require(");
+  });
+
+  it("apply every rule in compose.ts's order, the content rules before the shim", () => {
+    assert.deepStrictEqual(
+      RULES.map((rule) => [rule.id, rule.path ?? (rule.id === "full-marks" ? "shim" : "content")]),
+      order.map((id, at) => [id, at < order.length - 3 ? "content" : "shim"]),
+    );
+    assert.deepStrictEqual(MISSING, []);
+  });
+
   it.effect(
     "compile every generated item of their classes, which the core refuses as stored",
     (ctx) =>
       everyMember(
         ctx,
         {
-          box: "every generated item of the four classes: template spellings, several keys under one and two choices, SCORE integer and undeclared, a text entry bound to an identifier",
+          box: "every generated item: template spellings, several keys under one and two choices, SCORE integer and undeclared, no declared maximum, a text entry bound to an identifier",
           members: [first, ...rest],
-          oracle: "STORE-DECLARE's content rules: the item as written compiles on qti-pie",
+          oracle:
+            "STORE-DECLARE's content rules and full-marks shim: the item as read compiles on qti-pie",
           suite: "processing/alpha/timeback-xml-compiles",
         },
         (each) => {
@@ -183,60 +266,72 @@ describe("TimeBack's dated content readings", () => {
       ),
   );
 
-  it.effect("are idempotent, never their own input, and keep the item's head and end", (ctx) =>
-    everyMember(
-      ctx,
-      {
-        box: "every generated item through each reading",
-        members: [
-          { name: "identifiers", reading: identifiers, xml: first.xml },
-          ...cases.flatMap((each) =>
-            [
-              { name: "identifiers", reading: identifiers },
-              { name: "template-url", reading: templateUrl },
-              { name: "multi-correct-single", reading: multiCorrectSingle },
-              { name: "score-decl", reading: scoreDecl },
-            ].map((reading) => ({ ...reading, xml: each.xml })),
-          ),
-        ],
-        oracle: "STORE-DECLARE's rule interface: idempotent, byte-minimal, CR bytes kept",
-        suite: "processing/alpha/timeback-xml-idempotent",
-      },
-      ({ name, reading, xml }) => {
-        const once = reading(xml) ?? xml;
-        assert.isUndefined(reading(once), name);
-        assert.strictEqual(timeBackXml(timeBackXml(xml)), timeBackXml(xml), name);
+  it.effect(
+    "read an item as written exactly as the item as authored, idempotently, keeping its head and end",
+    (ctx) =>
+      everyMember(
+        ctx,
+        {
+          box: "every generated item",
+          members: [first, ...rest],
+          oracle:
+            "STORE-DECLARE's rule interface: the content rules are idempotent as a whole and byte-minimal; the shim runs after them",
+          suite: "processing/alpha/timeback-xml-written",
+        },
+        ({ name, xml }) => {
+          const read = timeBackXml(xml);
+          const written = codemodContent(xml)?.xml ?? xml;
+          assert.strictEqual(timeBackXml(written), read, name);
+          assert.isNull(codemodContent(written), name);
+          assert.isNull(codemodTimeBack(read), name);
+          assert.strictEqual(timeBackXml(read), read, name);
+          assert.notStrictEqual(read, xml, name);
 
-        const [prefix, suffix] = once === xml ? [xml.length, xml.length] : kept(xml, once);
-        assert.isAtLeast(
-          prefix,
-          Math.min(once.length, xml.indexOf("<qti-response-declaration")),
-          name,
-        );
-        assert.isAtLeast(suffix, Math.min(once.length, "\r\n</qti-assessment-item>".length), name);
-      },
-    ),
+          const [prefix, suffix] = kept(xml, read);
+          assert.isAtLeast(
+            prefix,
+            Math.min(read.length, xml.indexOf("<qti-response-declaration")),
+            name,
+          );
+          assert.isAtLeast(
+            suffix,
+            Math.min(read.length, "\r\n</qti-assessment-item>".length),
+            name,
+          );
+        },
+      ),
   );
+
+  it("grade full marks as the old service inferred them where the item declares none", () => {
+    const compiled = timeBack(
+      cases.find((each) => each.name === "a literal SCORE of 2 and no declared maximum")?.xml ?? "",
+    );
+    assert.include(
+      timeBackXml(
+        cases.find((each) => each.name === "a literal SCORE of 2 and no declared maximum")?.xml ??
+          "",
+      ),
+      '<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="2"/>',
+    );
+
+    const right = summaryFor(compiled, "A");
+    assert.deepStrictEqual(
+      right.kind === "graded" ? [right.score, right.fullMarks, right.correct] : [],
+      [2, 2, true],
+    );
+
+    const wrong = summaryFor(compiled, "B");
+    assert.strictEqual(wrong.kind === "graded" ? wrong.correct : undefined, false);
+  });
 
   it("grade a key the old service listed among several as right, and another as wrong", () => {
     const compiled = timeBack(
       cases.find((each) => each.name.startsWith("several keys A,B under max-choices 1"))?.xml ?? "",
     );
-    const grade = (choice: string) => {
-      const graded = gradedOnce(
-        compiled,
-        new Map([["RESPONSE", textValue("identifier", choice)]]),
-        new Map(),
-      );
-
-      return "failure" in graded
-        ? assert.fail("graded")
-        : summaryOf(compiled, graded.result, noGraderFeedback);
-    };
-    const right = grade("B");
+    const right = summaryFor(compiled, "B");
     assert.strictEqual(right.kind === "graded" ? right.correct : undefined, true);
 
-    const wrong = grade("C");
+    const wrong = summaryFor(compiled, "C");
     assert.strictEqual(wrong.kind === "graded" ? wrong.correct : undefined, false);
   });
 });

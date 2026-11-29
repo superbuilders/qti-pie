@@ -5916,21 +5916,19 @@ C2: the oracle's own reader.)
        an all-zero fraction is that integer; a text that is no such number refuses the answer (`typed-number`), never
        binds NULL.
      - At the text, before the item is parsed, `timeBackXml` (`@qti-pie/processing/alpha/timeback-xml.ts`) applies
-       STORE-DECLARE's content rules in their composition order, each ported in its algorithm (the same scan and
-       splice), so an item the store holds as written reads exactly as the rule will write it:
-       - `identifiers`: an identifier response only text interactions bind is a string, its compared identifier
-         values strings; an interaction's undeclared response binds the one unbound response that fits, or, for a
-         Media or End Attempt interaction, is declared; the old service bound by declaration and never checked a
-         binding (`process.ts:441-465`) and compared identifiers as text (`normalize-text.ts:18-40`).
-       - `template-url`: a published template named by a spelling QTI 3.0.1 does not give it is named by its QTI 3.0.1
-         URI; the old service named a template by its last path segment (`templates.ts:47-53`).
-       - `multi-correct-single`, its in-memory mode: a single response with several correct values keeps its first
-         non-empty one, and each match against it matches any of them (`qti-or`), a match template written inline; one
-         bound to an interaction taking several values is declared multiple; the old service matched any listed value
-         and read the first numerically (`process.ts:276-305`, `comparison.ts:168-181`, `values.ts:170-176`).
-       - `score-decl`: SCORE and MAXSCORE, and any outcome the rules set undeclared, are declared, SCORE and MAXSCORE as
-         single floats, integer or numeric-string literals assigned to them floats; the old service read an unset SCORE
-         as 0 (`process.ts`, `summarize`) and set undeclared outcomes (`response-rules.ts:139`).
+       STORE-DECLARE's composed codemod, vendored byte for byte as its build emits it (`alpha/timeback-codemod.js`, one
+       dependency-free module, its SHA-256 pinned as `codemodSha256`): every STORE-DECLARE rule in the order its
+       `compose.ts` composes them (`entities`, `qti2-attribute-names`, `identifiers`, `template-url`, `math-equal`,
+       `rp-placement`, `dup-choice-within`, `rp-declare`, `score-from-verdict`, `part-read`, `null-not-correct`,
+       `map-no-mapping`, `text-entry-single`, `multi-correct-single`, `string-numeric`, `empty-default`,
+       `case-sensitive-explicit`, `score-decl`, `max-associations`), then the shims `multi-correct-outside` and
+       `ggm-image`, and last the shim `full-marks`, which is never written: SCORE's `normal-maximum` declared as the old
+       service's inferred ceiling where the item declares none (MAXSCORE above 0, else the mapping's maximum, else the
+       largest literal SCORE, else 1: `process.ts:317-332`, `:371-437`). Each rule is a pure function of the text that
+       splices the original string, and keeps the old service's verdict on its own output; what each reads and why is in
+       STORE-DECLARE's rule READMEs. The content rules are the very function TimeBack's store writes carry and are
+       idempotent as a whole, so an item as written and the item as authored read alike, by construction, not by a port
+       kept equal by a test. A new rule reaches TimeBack only as a new build and a new pin.
      - `choice-scope`: an Inline Choice identifier repeated across interactions is read, in each later interaction, as
        `tbdup.<response>.<identifier>`, in its choices, its response's declared values and mapping keys, and the
        identifier literals a `qti-match` or `qti-member` compares that response with; a posted identifier reads as its
