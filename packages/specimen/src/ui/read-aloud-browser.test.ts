@@ -106,11 +106,12 @@
  * - RM1, a formula drawn once and voiced once: on each formula item, a formula in its said stem, a
  *   table's cell, a Choice's said prompt and choices and a Gap Match's gap text, hydrated and then
  *   re-rendered as a press loads a said part's recording and its control turns pressed, the page
- *   holds one drawing (`plate-math-drawing`) per `math`, each hidden from assistive technology,
- *   none inside a `math` or inside another formula, no element of MathJax's own (`mjx-*`, its
- *   `mjx-assistive-mml` among them), and every `math` native MathML in the accessibility tree,
- *   hidden by no ancestor: before the press and after it. The drawing is the server's alone, so a
- *   second drawing pass or a client typesetter breaks it.
+ *   holds in each formula (`plate-math`) exactly one drawing (`plate-math-drawing`) and one `math`,
+ *   no `math` outside one, each drawing hidden from assistive technology and in no `math`, no
+ *   formula inside another, no element of MathJax's own (`mjx-*`, its `mjx-assistive-mml` among
+ *   them), and every `math` native MathML in the accessibility tree, hidden by no ancestor's
+ *   `aria-hidden`, `hidden` or `display: none`: before the press and after it. The drawing is the
+ *   server's alone, so a second drawing pass or a client typesetter breaks it.
  *
  * And rules of the harness's own: its count of a recording's requests against Chrome's
  * connections to its host, held both ways, and its account of a recording's failure.
@@ -807,33 +808,45 @@ const formulasHeld = (page: Driven, step: string) =>
     catch: (cause) => new DrivingFailure({ step: `${step}: read the formulas: ${String(cause)}` }),
     try: () =>
       page.page.evaluate(() => {
-        const drawings = [...document.querySelectorAll('[data-slot="plate-math-drawing"]')];
+        const drawn = [...document.querySelectorAll('[data-slot="plate-math"]')];
         const maths = [...document.querySelectorAll("math")];
-        const own = [...document.querySelectorAll("*")].filter((element) =>
+        const mathJax = [...document.querySelectorAll("*")].filter((element) =>
           element.localName.startsWith("mjx-"),
         );
 
         return [
-          ...(drawings.length === maths.length
+          ...drawn.flatMap((formula, at) => {
+            const drawings = formula.querySelectorAll('[data-slot="plate-math-drawing"]');
+            const own = formula.querySelectorAll("math");
+
+            return [
+              ...(drawings.length === 1 && own.length === 1
+                ? []
+                : [
+                    `formula ${String(at)} holds ${String(drawings.length)} drawings and ${String(own.length)} maths`,
+                  ]),
+              ...[...drawings].flatMap((drawing) => [
+                ...(drawing.getAttribute("aria-hidden") === "true" ? [] : ["a drawing is voiced"]),
+                ...(drawing.closest("math") === null ? [] : ["a drawing stands in a math"]),
+              ]),
+              ...(formula.parentElement?.closest('[data-slot="plate-math"]') === null
+                ? []
+                : ["a formula stands in another formula"]),
+            ];
+          }),
+          ...(maths.length === drawn.length
             ? []
-            : [`${String(drawings.length)} drawings of ${String(maths.length)} formulas`]),
-          ...drawings.flatMap((drawing) => [
-            ...(drawing.getAttribute("aria-hidden") === "true" ? [] : ["a drawing is voiced"]),
-            ...(drawing.closest("math") === null ? [] : ["a drawing stands in a math"]),
-            ...(drawing
-              .closest('[data-slot="plate-math"]')
-              ?.parentElement?.closest('[data-slot="plate-math"]') === null
-              ? []
-              : ["a drawing stands in another formula"]),
-          ]),
-          ...(own.length === 0
+            : [`${String(maths.length)} maths of ${String(drawn.length)} formulas`]),
+          ...(mathJax.length === 0
             ? []
-            : [`MathJax's own ${own.map((each) => each.localName).join(" ")}`]),
+            : [`MathJax's own ${mathJax.map((each) => each.localName).join(" ")}`]),
           ...maths.flatMap((math) => [
             ...(math.namespaceURI === "http://www.w3.org/1998/Math/MathML"
               ? []
               : ["a math not MathML"]),
-            ...(math.closest('[aria-hidden="true"]') === null ? [] : ["a math hidden"]),
+            ...(math.closest('[aria-hidden="true"], [hidden]') === null && math.checkVisibility()
+              ? []
+              : ["a math hidden"]),
           ]),
         ];
       }),
