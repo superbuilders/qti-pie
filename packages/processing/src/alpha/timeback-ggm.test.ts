@@ -21,6 +21,13 @@ import { compiledFrom, gradedOnce, rootOf } from "#processing/test/xml.ts";
 import type { CompiledItem } from "#processing/program.ts";
 
 /**
+ * A service that hands no attempt off: these items hold no AsyncScore.
+ *
+ * @returns No.
+ */
+const noGraderHost = (): boolean => false;
+
+/**
  * QTI 3.0.1's namespace.
  */
 const ns = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
@@ -72,7 +79,12 @@ const line = widget(["_line_L1 _hotspot_0_0", "_line_L1 _hotspot_2_6"], "", [
  * @returns The compiled item.
  */
 const timeBack = (xml: string): CompiledItem => {
-  const compiled = compileTimeBackItem(timeBackXml(xml), rootOf, { sha256: "7".repeat(64) });
+  const compiled = compileTimeBackItem(
+    timeBackXml(xml),
+    rootOf,
+    { sha256: "7".repeat(64) },
+    noGraderHost,
+  );
 
   return compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
 };
@@ -150,7 +162,12 @@ describe("TimeBack's graph widgets", () => {
     assert.strictEqual(verdict(timeBack(whole), "_answer-point-A _hotspot_4_-2"), "right");
 
     const unkeyed = widget([], "", ["_hotspot_4_-2"]);
-    const read = compileTimeBackItem(timeBackXml(unkeyed), rootOf, { sha256: "7".repeat(64) });
+    const read = compileTimeBackItem(
+      timeBackXml(unkeyed),
+      rootOf,
+      { sha256: "7".repeat(64) },
+      noGraderHost,
+    );
     assert.strictEqual(read.ok ? "compiled" : read.refusal.code, "element");
   });
 });

@@ -12,8 +12,9 @@
  * with more than six variables, is no equivalence.
  *
  * The operator takes two expression operands of any type, each reduced to one text as the service
- * reduces it (a text single as written, a number as ECMAScript's `String` writes it, a container of
- * exactly one member as that member); any other value is no equivalence. QTI's NULL law holds: a
+ * reduces it (a text single as written, a number or duration as ECMAScript's `String` writes it, a
+ * pair or point as its two parts with a space between, a container of exactly one member as that
+ * member); any other value is no equivalence. QTI's NULL law holds: a
  * NULL operand gives NULL, where the service answered false (the two differ under `qti-not` alone).
  *
  * It is keyed by its `class`, as the service's items write it (`#processing/registry.ts`).
@@ -236,8 +237,10 @@ export const algebraicallyEquivalent = (a: string, b: string): boolean => {
 };
 
 /**
- * A single's text as the service reduces an operand: a text as written, a number as ECMAScript's
- * `String` writes it; none for any other base type.
+ * A single's text as the service reduces an operand: a text as written; a number, and a duration
+ * (the service held it as its seconds), as ECMAScript's `String` writes it; a pair, a directed pair
+ * and a point as the service held them, their two parts with a space between (so the expression
+ * reads them as a product); none for a boolean or a file, which the service gave no text.
  *
  * @param value - The single.
  * @returns Its text.
@@ -249,16 +252,22 @@ const singleText = (value: Single): string | undefined => {
     case "uri": {
       return value.value;
     }
+    case "duration":
     case "float":
     case "integer": {
       return String(value.value);
     }
-    case "boolean":
-    case "directedPair":
-    case "duration":
-    case "file":
-    case "pair":
+    case "pair": {
+      return `${value.value.first} ${value.value.second}`;
+    }
+    case "directedPair": {
+      return `${value.value.source} ${value.value.target}`;
+    }
     case "point": {
+      return `${value.value.x} ${value.value.y}`;
+    }
+    case "boolean":
+    case "file": {
       return undefined;
     }
   }

@@ -14,6 +14,13 @@ import { gradedOnce, rootOf } from "#processing/test/xml.ts";
 import type { Value } from "#processing/value.ts";
 
 /**
+ * A service that hands no attempt off: these items hold no AsyncScore.
+ *
+ * @returns No.
+ */
+const noGraderHost = (): boolean => false;
+
+/**
  * QTI 3.0.1's namespace, as an item writes it.
  */
 const ns = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
@@ -36,6 +43,7 @@ const itemOf = (base: string, key: string): CompiledItem => {
     `<qti-assessment-item xmlns="${ns}" identifier="i" title="T" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="${base}"><qti-correct-response><qti-value>${key}</qti-value></qti-correct-response></qti-response-declaration><qti-response-declaration identifier="P" cardinality="single" base-type="pair"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-item-body><p><qti-text-entry-interaction response-identifier="RESPONSE"/></p></qti-item-body><qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/></qti-assessment-item>`,
     rootOf,
     { sha256: "8".repeat(64) },
+    noGraderHost,
   );
 
   return item.ok ? item.value : assert.fail(item.refusal.detail);
@@ -155,6 +163,7 @@ const oneAnswer = (): CompiledItem => {
     `<qti-assessment-item xmlns="${ns}" identifier="c" title="T" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"><qti-correct-response><qti-value>A</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-item-body><qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-simple-choice identifier="A">a</qti-simple-choice><qti-simple-choice identifier="B">b</qti-simple-choice><qti-simple-choice identifier="C">c</qti-simple-choice><qti-simple-choice identifier="D">d</qti-simple-choice></qti-choice-interaction></qti-item-body><qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/></qti-assessment-item>`,
     rootOf,
     { sha256: "7".repeat(64) },
+    noGraderHost,
   );
 
   return item.ok ? item.value : assert.fail(item.refusal.detail);
@@ -188,6 +197,7 @@ const negatedMatch = (): CompiledItem => {
     `<qti-assessment-item xmlns="${ns}" identifier="n" title="T" adaptive="false" time-dependent="false">${integerResponse("R_HOUR", "12")}${integerResponse("R_MIN", "40")}<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/><qti-item-body><p><qti-text-entry-interaction response-identifier="R_HOUR"/><qti-text-entry-interaction response-identifier="R_MIN"/></p></qti-item-body><qti-response-processing><qti-response-condition><qti-response-if><qti-not><qti-and>${matchesKey("R_HOUR")}${matchesKey("R_MIN")}</qti-and></qti-not><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-else></qti-response-condition></qti-response-processing></qti-assessment-item>`,
     rootOf,
     { sha256: "6".repeat(64) },
+    noGraderHost,
   );
 
   return item.ok ? item.value : assert.fail(item.refusal.detail);
@@ -265,6 +275,7 @@ describe("timeback-overfull", () => {
       `<qti-assessment-item xmlns="${ns}" identifier="m" title="T" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="ordered" base-type="identifier"><qti-correct-response><qti-value>A</qti-value><qti-value>B</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-item-body><qti-order-interaction response-identifier="RESPONSE"><qti-simple-choice identifier="A">a</qti-simple-choice><qti-simple-choice identifier="B">b</qti-simple-choice></qti-order-interaction></qti-item-body><qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/></qti-assessment-item>`,
       rootOf,
       { sha256: "5".repeat(64) },
+      noGraderHost,
     );
     const bound = several.ok
       ? timeBackResponses(several.value, { RESPONSE: ["A", "A", "B"] })

@@ -22,6 +22,13 @@ import type { Value } from "#processing/value.ts";
 import type { XmlElement } from "#processing/xml.ts";
 
 /**
+ * A service that hands no attempt off: these items hold no AsyncScore.
+ *
+ * @returns No.
+ */
+const noGraderHost = (): boolean => false;
+
+/**
  * QTI 3.0.1's namespace, as an item writes it.
  */
 const ns = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
@@ -49,7 +56,7 @@ const greater = `<qti-gt><qti-variable identifier="RESPONSE"/><qti-base-value ba
  * @returns The compiled item.
  */
 const timeBack = (xml: string): CompiledItem => {
-  const item = compileTimeBackItem(xml, rootOf, { sha256: "5".repeat(64) });
+  const item = compileTimeBackItem(xml, rootOf, { sha256: "5".repeat(64) }, noGraderHost);
 
   return item.ok ? item.value : assert.fail(item.refusal.detail);
 };
@@ -137,7 +144,9 @@ describe("the dated fallback string-number-comparison", () => {
     const core = compileItem(rootOf(mappedItem(greater)), { sha256: "5".repeat(64) });
     assert.isFalse(core.ok);
     assert.strictEqual(core.ok ? undefined : core.refusal.code, "operand-type");
-    assert.isTrue(compileTimeBackItem(mappedItem(greater), rootOf, { sha256: "5".repeat(64) }).ok);
+    assert.isTrue(
+      compileTimeBackItem(mappedItem(greater), rootOf, { sha256: "5".repeat(64) }, noGraderHost).ok,
+    );
   });
 
   it("grades a numeric comparison of a string as the old service did, the mapping untouched", () => {

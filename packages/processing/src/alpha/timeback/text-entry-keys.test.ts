@@ -15,6 +15,13 @@ import { everyMember } from "#processing/test/exhausted.ts";
 import { gradedOnce, rootOf } from "#processing/test/xml.ts";
 
 /**
+ * A service that hands no attempt off: these items hold no AsyncScore.
+ *
+ * @returns No.
+ */
+const noGraderHost = (): boolean => false;
+
+/**
  * QTI 3.0.1's namespace, as an item writes it.
  */
 const ns = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
@@ -60,7 +67,7 @@ const mapped = `<qti-set-outcome-value identifier="SCORE"><qti-map-response iden
  * @returns It, compiled.
  */
 const compiled = (xml: string): CompiledItem => {
-  const item = compileTimeBackItem(xml, rootOf, { sha256: "9".repeat(64) });
+  const item = compileTimeBackItem(xml, rootOf, { sha256: "9".repeat(64) }, noGraderHost);
 
   return item.ok ? item.value : assert.fail(item.refusal.detail);
 };

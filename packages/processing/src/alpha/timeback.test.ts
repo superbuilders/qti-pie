@@ -21,6 +21,7 @@ import {
 } from "#processing/alpha/timeback.ts";
 import { compileItemOver } from "#processing/compile/document.ts";
 import { operatorTable } from "#processing/operators/table.ts";
+import type { Checked } from "#processing/operators/operator.ts";
 import type { CompiledItem } from "#processing/program.ts";
 import { customOperatorIn, definitionDigest, registered } from "#processing/registry.ts";
 import type { Demand, Evaluation } from "#processing/run.ts";
@@ -28,7 +29,7 @@ import { candidateOutcomes, summaryOf } from "#processing/summary.ts";
 import type { Summary } from "#processing/summary.ts";
 import { everyMember } from "#processing/test/exhausted.ts";
 import { compiledFrom, gradedOnce, rootOf } from "#processing/test/xml.ts";
-import { container, isText, textValue } from "#processing/value.ts";
+import { container, isText, nullOf, textValue } from "#processing/value.ts";
 import type { Value } from "#processing/value.ts";
 
 /**
@@ -62,6 +63,15 @@ const lookup = customOperatorIn([
   }),
   outsideGrader(definitionDigest(recordUrl), "test-essay", { cardinality: "record" }),
 ]);
+
+/**
+ * The grader hosts the tests' service hands attempts off to: made up, no live endpoint.
+ *
+ * @param host - A host name.
+ * @returns Whether it is one.
+ */
+const graderHosts = (host: string): boolean =>
+  host === "grader.example" || host.endsWith(".grader-host.example");
 
 /**
  * A text-entry item's text: one string response `RESPONSE`, the declarations and rules given.
@@ -213,7 +223,7 @@ describe("the dated TimeBack fallbacks", () => {
     const core = compiledFrom(xml);
     assert.strictEqual(core.ok ? undefined : core.refusal.code, "undeclared-scoring");
 
-    const item = compileTimeBackItem(xml, rootOf, { sha256: "4".repeat(64) });
+    const item = compileTimeBackItem(xml, rootOf, { sha256: "4".repeat(64) }, graderHosts);
     const compiled = item.ok ? item.value : assert.fail(item.refusal.detail);
     const right = gradedOnce(
       compiled,
@@ -238,6 +248,7 @@ describe("the dated TimeBack fallbacks", () => {
       `<qti-assessment-item xmlns="${ns}" identifier="choice" title="T" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"><qti-correct-response><qti-value>A</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-item-body><qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-simple-choice identifier="A">A</qti-simple-choice><qti-simple-choice identifier="B">B</qti-simple-choice></qti-choice-interaction></qti-item-body><qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/></qti-assessment-item>`,
       rootOf,
       { sha256: "6".repeat(64) },
+      graderHosts,
     );
     const compiled = item.ok ? item.value : assert.fail(item.refusal.detail);
     const graded = (choice: string) => {
@@ -272,6 +283,7 @@ describe("the dated TimeBack fallbacks", () => {
       `<qti-assessment-item xmlns="${ns}" identifier="bitmask" title="T" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="identifier"><qti-correct-response><qti-value>C</qti-value><qti-value>D</qti-value></qti-correct-response><qti-mapping default-value="0" lower-bound="0" upper-bound="15"><qti-map-entry map-key="A" mapped-value="1"/><qti-map-entry map-key="B" mapped-value="2"/><qti-map-entry map-key="C" mapped-value="4"/><qti-map-entry map-key="D" mapped-value="8"/></qti-mapping></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>0</qti-value></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>1</qti-value></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/><qti-item-body><qti-choice-interaction response-identifier="RESPONSE" max-choices="0"><qti-simple-choice identifier="A">A</qti-simple-choice><qti-simple-choice identifier="B">B</qti-simple-choice><qti-simple-choice identifier="C">C</qti-simple-choice><qti-simple-choice identifier="D">D</qti-simple-choice></qti-choice-interaction></qti-item-body><qti-response-processing><qti-response-condition><qti-response-if><qti-equal><qti-map-response identifier="RESPONSE"/><qti-base-value base-type="float">1</qti-base-value></qti-equal><qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="identifier">FB_A</qti-base-value></qti-set-outcome-value></qti-response-if>${chosen("12", "FB_C_D")}${chosen("5", "FB_A_C")}</qti-response-condition><qti-response-condition><qti-response-if><qti-match><qti-variable identifier="RESPONSE"/><qti-correct identifier="RESPONSE"/></qti-match><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value></qti-response-else></qti-response-condition></qti-response-processing></qti-assessment-item>`,
       rootOf,
       { sha256: "8".repeat(64) },
+      graderHosts,
     );
     const compiled = item.ok ? item.value : assert.fail(item.refusal.detail);
     const graded = (choices: readonly string[]) => {
@@ -314,9 +326,14 @@ describe("the dated TimeBack fallbacks", () => {
     const core = compiledFrom(valued(' base-type="string"'));
     assert.strictEqual(core.ok ? undefined : core.refusal.code, "undeclared-scoring");
 
-    const item = compileTimeBackItem(valued(' base-type="string"'), rootOf, {
-      sha256: "5".repeat(64),
-    });
+    const item = compileTimeBackItem(
+      valued(' base-type="string"'),
+      rootOf,
+      {
+        sha256: "5".repeat(64),
+      },
+      graderHosts,
+    );
     const compiled = item.ok ? item.value : assert.fail(item.refusal.detail);
     const graded = (answer: string) => {
       const grade = gradedOnce(
@@ -344,7 +361,12 @@ describe("the dated TimeBack fallbacks", () => {
       score: 0,
     });
 
-    const untyped = compileTimeBackItem(valued(""), rootOf, { sha256: "5".repeat(64) });
+    const untyped = compileTimeBackItem(
+      valued(""),
+      rootOf,
+      { sha256: "5".repeat(64) },
+      graderHosts,
+    );
     assert.isFalse(untyped.ok);
 
     const declared = JSON.stringify(
@@ -681,6 +703,237 @@ describe("the class-keyed operators", () => {
 });
 
 /**
+ * SCORE out of 1, as an AlgebraicEquivalence item declares it.
+ */
+const scoreOutOfOne = `<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"><qti-default-value><qti-value>0</qti-value></qti-default-value></qti-outcome-declaration>`;
+
+/**
+ * SCORE 1 where a condition holds, else 0.
+ *
+ * @param condition - The condition.
+ * @returns The rules.
+ */
+const oneWhere = (condition: string): string =>
+  `<qti-response-condition><qti-response-if>${condition}<qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value></qti-response-else></qti-response-condition>`;
+
+/**
+ * An AlgebraicEquivalence operator over some operands.
+ *
+ * @param operands - Its operands, as written.
+ * @returns The operator.
+ */
+const equivalence = (operands: string): string =>
+  `<qti-custom-operator class="com.alpha-1edtech.AlgebraicEquivalence">${operands}</qti-custom-operator>`;
+
+/**
+ * The SCORE an item's grade leaves for an answer, or for none.
+ *
+ * @param item - The item.
+ * @param answer - The response's text; none where it is unanswered.
+ * @returns SCORE.
+ */
+const scoreFor = (item: CompiledItem, answer?: string): number | undefined => {
+  const grade = gradedOnce(
+    item,
+    new Map([
+      [
+        "RESPONSE",
+        answer === undefined
+          ? nullOf({ base: "string", cardinality: "single" })
+          : textValue("string", answer),
+      ],
+    ]),
+    new Map(),
+  );
+  if ("failure" in grade) {
+    return assert.fail(`failed: ${grade.failure.kind}`);
+  }
+
+  const summary = summaryOf(item, grade.result, noGraderFeedback);
+
+  return summary.kind === "graded" ? summary.score : undefined;
+};
+
+/**
+ * An item handed off to the grader at a definition (none where undefined), a second AsyncScore
+ * after it, compiled as TimeBack's service compiles it.
+ *
+ * @param definition - The first AsyncScore's definition, as written.
+ * @param hosts - The grader hosts the service hands off to.
+ * @returns The compiled item, or its refusal.
+ */
+const handingOff = (
+  definition: string | undefined,
+  hosts: (host: string) => boolean = graderHosts,
+): Checked<CompiledItem> =>
+  compileTimeBackItem(
+    itemXml(
+      scoreOutOfOne,
+      `<qti-set-outcome-value identifier="SCORE"><qti-custom-operator class="com.alpha-1edtech.AsyncScore"${definition === undefined ? "" : ` definition="${definition}"`}/></qti-set-outcome-value><qti-set-outcome-value identifier="SCORE"><qti-custom-operator class="com.alpha-1edtech.AsyncScore" definition="https://grader.example/second"/></qti-set-outcome-value>`,
+    ),
+    rootOf,
+    { sha256: "6".repeat(64) },
+    hosts,
+  );
+
+describe("the old service's reading of its own operators", () => {
+  it("drops AsyncScore's and FRQGraderScore's operands, which the old service never read", () => {
+    const url = "https://grader.example/async";
+    const asyncItem = timeBack(
+      itemXml(
+        scoreOutOfOne,
+        `<qti-set-outcome-value identifier="SCORE"><qti-custom-operator class="com.alpha-1edtech.AsyncScore" definition="${url}"><qti-variable identifier="RESPONSE"/></qti-custom-operator></qti-set-outcome-value>`,
+      ),
+    );
+    assert.strictEqual(onlyDemand(asyncItem).site.definition, url);
+
+    const frqItem = timeBack(
+      itemXml(
+        `<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="100"/>`,
+        `<qti-set-outcome-value identifier="SCORE"><qti-custom-operator class="com.alpha-1edtech.FRQGraderScore"><qti-variable identifier="RESPONSE"/><qti-base-value base-type="string">a rubric</qti-base-value></qti-custom-operator></qti-set-outcome-value>`,
+      ),
+    );
+    assert.strictEqual(onlyDemand(frqItem).operator, "com.alpha-1edtech.FRQGraderScore");
+  });
+
+  it("hands an AsyncScore item off to its first AsyncScore's grader, whatever else it holds", () => {
+    const first = "https://grader.example/first";
+    // Rules the core refuses (no SCORE above 0 is ever set: undeclared-scoring), a second grader,
+    // and the hand-off unreachable: the old service handed off before it read any of them.
+    const xml = itemXml(
+      `<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>`,
+      `<qti-response-condition><qti-response-if><qti-is-null><qti-base-value base-type="string">x</qti-base-value></qti-is-null><qti-set-outcome-value identifier="SCORE"><qti-custom-operator class="com.alpha-1edtech.AsyncScore" definition="${first}"><qti-variable identifier="RESPONSE"/></qti-custom-operator></qti-set-outcome-value></qti-response-if></qti-response-condition><qti-response-condition><qti-response-if><qti-not><qti-match><qti-custom-operator class="com.alpha-1edtech.AsyncScore" definition="https://grader.example/second"/><qti-variable identifier="UNDECLARED"/></qti-match></qti-not><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value></qti-response-if></qti-response-condition>`,
+    );
+    const item = timeBack(xml);
+    const demand = onlyDemand(item);
+    assert.deepStrictEqual(demand, item.handoff);
+    assert.strictEqual(demand.site.definition, first);
+    assert.strictEqual(demand.operator, "com.alpha-1edtech.AsyncScore");
+  });
+
+  it("hands off whatever SCORE the item declares, or none", () => {
+    const url = "https://grader.example/async";
+    const rules = `<qti-set-outcome-value identifier="SCORE"><qti-custom-operator class="com.alpha-1edtech.AsyncScore" definition="${url}"/></qti-set-outcome-value>`;
+    for (const declarations of [
+      "",
+      `<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="integer"/>`,
+      `<qti-outcome-declaration identifier="SCORE" cardinality="multiple" base-type="string"/>`,
+    ]) {
+      const demand = onlyDemand(timeBack(itemXml(declarations, rules)));
+      assert.strictEqual(demand.site.definition, url);
+    }
+  });
+
+  it("refuses at compile each grader URL the old service refused before it handed off", () => {
+    for (const refused of [
+      undefined,
+      "",
+      "no url",
+      "http://grader.example/async",
+      "https://10.0.0.1/async",
+      "https://[::1]/async",
+      "https://LocalHost/async",
+      "https://127.1/async",
+      "https://0x7f.0.0.1/async",
+      "https://user@grader.example/async",
+      "https:// grader.example/async",
+      "https://unlisted.example/async",
+      "https://grader.example:99999/async",
+    ]) {
+      // Every host allowed, so each refusal is the URL's own, never the host list's.
+      const item = handingOff(
+        refused,
+        refused?.includes("unlisted") === true ? graderHosts : () => true,
+      );
+      assert.strictEqual(item.ok ? "compiled" : item.refusal.code, "attribute", String(refused));
+      assert.strictEqual(item.ok ? undefined : refusalStatus(item.refusal.code), 422);
+    }
+
+    const named = handingOff("https://grader.example/async");
+    assert.strictEqual(
+      named.ok ? named.value.handoff?.site.definition : undefined,
+      "https://grader.example/async",
+    );
+  });
+
+  it("is false, never NULL, where an AlgebraicEquivalence operand is NULL", () => {
+    const not = timeBack(
+      itemXml(
+        scoreOutOfOne,
+        oneWhere(
+          `<qti-not>${equivalence(`<qti-variable identifier="RESPONSE"/><qti-base-value base-type="string">3m+21</qti-base-value>`)}</qti-not>`,
+        ),
+      ),
+    );
+    // Unanswered: not equivalent, so its negation holds, as the old service graded it.
+    assert.strictEqual(scoreFor(not), 1);
+    assert.strictEqual(scoreFor(not, "3(m+7)"), 0);
+    assert.strictEqual(scoreFor(not, "3m+7"), 1);
+
+    const plain = timeBack(
+      itemXml(
+        scoreOutOfOne,
+        oneWhere(
+          equivalence(
+            `<qti-variable identifier="RESPONSE"/><qti-base-value base-type="string">3m+21</qti-base-value>`,
+          ),
+        ),
+      ),
+    );
+    assert.strictEqual(scoreFor(plain), 0);
+    assert.strictEqual(scoreFor(plain, "3(m+7)"), 1);
+
+    const second = timeBack(
+      itemXml(
+        scoreOutOfOne,
+        oneWhere(
+          `<qti-not>${equivalence(`<qti-base-value base-type="string">3m+21</qti-base-value><qti-variable identifier="RESPONSE"/>`)}</qti-not>`,
+        ),
+      ),
+    );
+    assert.strictEqual(scoreFor(second), 1);
+    assert.strictEqual(scoreFor(second, "3(m+7)"), 0);
+  });
+
+  it("demands an outside grader inside an AlgebraicEquivalence operand once", () => {
+    const item = timeBack(
+      itemXml(
+        scoreOutOfOne,
+        oneWhere(
+          equivalence(
+            `<qti-custom-operator class="com.alpha-1edtech.ExternalApiScore" definition="${graderUrl}"/><qti-base-value base-type="string">1</qti-base-value>`,
+          ),
+        ),
+      ),
+    );
+    assert.strictEqual(onlyDemand(item).site.definition, graderUrl);
+  });
+
+  it("reads AlgebraicEquivalence's first two operands, and is false with fewer", () => {
+    const three = timeBack(
+      itemXml(
+        scoreOutOfOne,
+        oneWhere(
+          equivalence(
+            `<qti-variable identifier="RESPONSE"/><qti-base-value base-type="string">x^2+2x+1</qti-base-value><qti-base-value base-type="string">ignored</qti-base-value>`,
+          ),
+        ),
+      ),
+    );
+    assert.strictEqual(scoreFor(three, "(x+1)^2"), 1);
+    assert.strictEqual(scoreFor(three, "ignored"), 0);
+
+    const one = timeBack(
+      itemXml(
+        scoreOutOfOne,
+        oneWhere(`<qti-not>${equivalence(`<qti-variable identifier="RESPONSE"/>`)}</qti-not>`),
+      ),
+    );
+    assert.strictEqual(scoreFor(one, "x"), 1);
+  });
+});
+
+/**
  * Three blanks, a point each, full marks declared 3, as AlphaTest's rewrite writes them; FEEDBACK
  * unset, and a working outcome only an author may see.
  *
@@ -707,6 +960,7 @@ const blanks = (): CompiledItem => {
     `<qti-assessment-item xmlns="${ns}" identifier="blanks" title="T" adaptive="false" time-dependent="false">${declarations}<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="3"/><qti-outcome-declaration identifier="KEY_WORK" cardinality="single" base-type="string" view="author tutor"/><qti-item-body><p>${entries}</p></qti-item-body><qti-response-processing><qti-set-outcome-value identifier="KEY_WORK"><qti-correct identifier="A"/></qti-set-outcome-value>${points}</qti-response-processing></qti-assessment-item>`,
     rootOf,
     { sha256: "5".repeat(64) },
+    graderHosts,
   );
 
   return item.ok ? item.value : assert.fail(item.refusal.detail);
@@ -770,6 +1024,7 @@ describe("the summary of a grade", () => {
       ),
       rootOf,
       { sha256: "7".repeat(64) },
+      graderHosts,
     );
     const compiled = item.ok ? item.value : assert.fail(item.refusal.detail);
     const grade = gradedOnce(

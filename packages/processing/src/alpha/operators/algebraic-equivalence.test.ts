@@ -13,7 +13,7 @@ import {
 import { customOperatorOf } from "#processing/registry.ts";
 import { everyMember } from "#processing/test/exhausted.ts";
 import { container, isText, nullOf, single, textValue } from "#processing/value.ts";
-import type { Value } from "#processing/value.ts";
+import type { Text, Value } from "#processing/value.ts";
 
 /**
  * The service's table: each pair and its verdict.
@@ -112,6 +112,14 @@ const applied = (first: Value, second: Value): Value => {
   return bound === undefined ? assert.fail("binds") : bound.evaluate([first, second]);
 };
 
+/**
+ * A text that is not empty, for a pair's parts.
+ *
+ * @param written - The text.
+ * @returns It.
+ */
+const text = (written: string): Text => (isText(written) ? written : assert.fail("a text"));
+
 describe("com.alpha-1edtech.AlgebraicEquivalence", () => {
   it.effect("gives every verdict TimeBack's service states, either way round", (ctx) =>
     everyMember(
@@ -171,6 +179,24 @@ describe("com.alpha-1edtech.AlgebraicEquivalence", () => {
       no,
     );
     assert.deepStrictEqual(applied(single("boolean", true), textValue("string", "1")), no);
+    // The service held a pair, a directed pair and a point as their text: two names side by side
+    // read as a product, two numbers side by side as no expression.
+    assert.deepStrictEqual(
+      applied(single("pair", { first: text("A"), second: text("B") }), textValue("string", "B*A")),
+      yes,
+    );
+    assert.deepStrictEqual(
+      applied(single("point", { x: 3n, y: 4n }), textValue("string", "12")),
+      no,
+    );
+    assert.deepStrictEqual(applied(single("duration", 2.5), textValue("string", "5/2")), yes);
+    assert.deepStrictEqual(
+      applied(
+        single("directedPair", { source: text("x"), target: text("y") }),
+        textValue("string", "x*y"),
+      ),
+      yes,
+    );
     assert.deepStrictEqual(
       applied(nullOf({ base: "string", cardinality: "single" }), textValue("string", "1")),
       nullOf({ base: "boolean", cardinality: "single" }),

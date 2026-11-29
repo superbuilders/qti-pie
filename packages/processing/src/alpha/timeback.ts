@@ -25,6 +25,12 @@ import {
 } from "#processing/alpha/timeback/outside-grader-outcomes.ts";
 import { repeatedChoiceInInteraction } from "#processing/alpha/timeback/choice-scope.ts";
 import { textEntryKeys } from "#processing/alpha/timeback/text-entry-keys.ts";
+import {
+  algebraicEquivalenceOperands,
+  asyncScoreHandoff,
+  handoffRefusal,
+} from "#processing/alpha/timeback/class-keyed-operators.ts";
+import type { GraderHosts } from "#processing/alpha/timeback/class-keyed-operators.ts";
 import { valueLiterals } from "#processing/alpha/value-literals.ts";
 import { timeBackXml } from "#processing/alpha/timeback-xml.ts";
 import { compileItemOver } from "#processing/compile/document.ts";
@@ -62,6 +68,10 @@ export {
   asyncScoreClass,
   frqGraderScoreClass,
 } from "#processing/alpha/operators/outside-graders.ts";
+
+export { handoffRefusal } from "#processing/alpha/timeback/class-keyed-operators.ts";
+
+export type { GraderHosts } from "#processing/alpha/timeback/class-keyed-operators.ts";
 
 /**
  * The day the dated TimeBack fallbacks must be gone (Bjorn, 2026-11-29: two weeks, the constant
@@ -124,30 +134,41 @@ const isOperatorOf = (element: XmlElement, classes: ReadonlySet<string>): boolea
   classes.has(attribute(element, "class") ?? "");
 
 /**
- * Fallback `outside-grader-operands`: an ExternalApiScore's operands are dropped. Its items write
- * the grader's prompt as an operand for the grader to read in the item's XML, which the host posts
- * it; the old service never evaluated them (custom-operator.ts:52-61, `graderOperands`, reads the
- * operator's parent and item, never its children), and the family's operators take no operands.
+ * The classes of the operators whose value a web service computes.
+ */
+const outsideClasses: ReadonlySet<string> = new Set([
+  externalApiScoreClass,
+  "com.alpha-1edtech.FRQGraderScore",
+  "com.alpha-1edtech.AsyncScore",
+]);
+
+/**
+ * Fallback `outside-grader-operands`: an outside grader's operands are dropped, ExternalApiScore's,
+ * FRQGraderScore's and AsyncScore's alike. Their items write the grader's prompt, or the response
+ * it grades, as an operand for the grader to read in the item's XML, which the host posts it; the
+ * old service never evaluated them (custom-operator.ts:52-61, `graderOperands`, reads the
+ * operator's parent and item, never its children; async-score.ts hands the attempt off reading only
+ * the operator's `class` and `definition`), and the three take no operands.
  *
  * @param root - The item.
- * @returns The item, its ExternalApiScore operators without operands.
+ * @returns The item, its outside graders' operators without operands.
  */
 const outsideGraderOperands = (root: XmlElement): XmlElement =>
   mapped(root, (element) =>
-    isOperatorOf(element, new Set([externalApiScoreClass]))
-      ? { ...element, children: [] }
-      : element,
+    isOperatorOf(element, outsideClasses) ? { ...element, children: [] } : element,
   );
 
 /**
  * Every dated TimeBack fallback, in the order applied.
  */
 const fallbacks: readonly ((root: XmlElement) => XmlElement)[] = [
+  asyncScoreHandoff,
   valueLiterals,
   outsideGraderOperands,
   outsideGraderRecordField,
   outsideGraderUnreadDefault,
   outsideGraderNullScore,
+  algebraicEquivalenceOperands,
   stringNumberComparison,
   textEntryKeys,
 ];
@@ -184,19 +205,28 @@ const timeBackOperator = customOperatorIn([...registered, timeBackNumberOperator
  * Compile an item TimeBack's service grades, from the text its store holds: the core's compile of
  * {@link timeBackTree}, its
  * choice identifiers held to their interaction's law in place of the core entry's document-wide
- * one (`choice-identity-per-interaction`, `#processing/alpha/timeback/choice-scope.ts`).
+ * one (`choice-identity-per-interaction`, `#processing/alpha/timeback/choice-scope.ts`); an item
+ * whose hand-off names a grader URL the service does not hand off to is refused
+ * ({@link handoffRefusal}).
  *
  * @param stored - The item's text, as the store holds it.
  * @param read - The host's reading of a text into its `qti-assessment-item`, numbered.
  * @param digest - The stored document's digest.
+ * @param graderHosts - The grader hosts the service hands attempts off to.
  * @returns The compiled item, or the first refusal.
  */
 export const compileTimeBackItem = (
   stored: string,
   read: (xml: string) => XmlElement,
   digest: Digest,
+  graderHosts: GraderHosts,
 ): Checked<CompiledItem> => {
   const tree = timeBackTree(stored, read);
+  const handoff = handoffRefusal(tree, graderHosts);
+  if (handoff !== undefined) {
+    return { ok: false, refusal: handoff };
+  }
+
   const repeated = repeatedChoiceInInteraction(tree);
 
   return repeated === undefined

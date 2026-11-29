@@ -17,6 +17,13 @@ import { compiledFrom, gradedOnce, rootOf } from "#processing/test/xml.ts";
 import { textValue } from "#processing/value.ts";
 
 /**
+ * A service that hands no attempt off: these items hold no AsyncScore.
+ *
+ * @returns No.
+ */
+const noGraderHost = (): boolean => false;
+
+/**
  * No outside grader's feedback: these items call none.
  */
 const noGraderFeedback: string | undefined = undefined;
@@ -100,7 +107,7 @@ const importersOf = (module: string): readonly string[] =>
  * @returns The compiled item.
  */
 const timeBack = (xml: string): CompiledItem => {
-  const item = compileTimeBackItem(xml, rootOf, { sha256: "5".repeat(64) });
+  const item = compileTimeBackItem(xml, rootOf, { sha256: "5".repeat(64) }, noGraderHost);
 
   return item.ok ? item.value : assert.fail(item.refusal.detail);
 };
@@ -183,7 +190,7 @@ describe("choice-identity-per-interaction (TimeBack's entry alone)", () => {
     );
     assert.notStrictEqual(xml, sharedIdentifiers(""));
 
-    const item = compileTimeBackItem(xml, rootOf, { sha256: "5".repeat(64) });
+    const item = compileTimeBackItem(xml, rootOf, { sha256: "5".repeat(64) }, noGraderHost);
     assert.strictEqual(item.ok ? undefined : item.refusal.code, "duplicate-identifier");
   });
 
@@ -197,7 +204,7 @@ describe("choice-identity-per-interaction (TimeBack's entry alone)", () => {
     const xml = sharedIdentifiers(
       `<p><qti-hottext identifier="h1">x</qti-hottext> <qti-hottext identifier="h1">y</qti-hottext></p>`,
     );
-    const item = compileTimeBackItem(xml, rootOf, { sha256: "5".repeat(64) });
+    const item = compileTimeBackItem(xml, rootOf, { sha256: "5".repeat(64) }, noGraderHost);
     assert.strictEqual(item.ok ? undefined : item.refusal.code, "duplicate-identifier");
   });
 });

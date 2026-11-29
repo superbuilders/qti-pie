@@ -25,6 +25,13 @@ import { textValue } from "#processing/value.ts";
 import type { CompiledItem } from "#processing/program.ts";
 
 /**
+ * A service that hands no attempt off: these items hold no AsyncScore.
+ *
+ * @returns No.
+ */
+const noGraderHost = (): boolean => false;
+
+/**
  * QTI 3.0.1's namespace.
  */
 const ns = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
@@ -197,7 +204,7 @@ const kept = (before: string, after: string): readonly [number, number] => {
  * @returns The item TimeBack's entry compiles.
  */
 const timeBack = (xml: string): CompiledItem => {
-  const compiled = compileTimeBackItem(xml, rootOf, { sha256: "7".repeat(64) });
+  const compiled = compileTimeBackItem(xml, rootOf, { sha256: "7".repeat(64) }, noGraderHost);
 
   return compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
 };
