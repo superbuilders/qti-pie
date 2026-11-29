@@ -36,7 +36,7 @@ import { inspect } from "node:util";
 import { Brand, Data, Effect, Function, Option, Predicate, Schema } from "effect";
 import type { Scope } from "effect";
 import { Digest } from "effect/crypto";
-import type { BrowserContext, ConsoleMessage, Page } from "playwright-core";
+import type { BrowserContext, ConsoleMessage, Frame, Page, Request } from "playwright-core";
 import { chromeFor, floorRealm } from "#specimen/ui/chrome.ts";
 import { Activity, createElement } from "react";
 import { renderToString } from "react-dom/server";
@@ -530,6 +530,12 @@ const answerEndless = (response: ServerResponse): void => {
 };
 
 /**
+ * How long the server's broken endless answer (`ending`) runs before it ends cleanly, in
+ * milliseconds: as RED h6's END50T ended the next endless answer of a host.
+ */
+const brokenAfter = 50;
+
+/**
  * Tell whether a text is a run of decimal digits, empty included.
  *
  * @param text The text.
@@ -611,10 +617,12 @@ const answerRange = (request: IncomingMessage, response: ServerResponse, bytes: 
 
 /**
  * A recording the server holds back, as the server knows it: whether it was asked for, the
- * suite's release of it, and whether an answer began to reach the page.
+ * suite's release of it, and whether an answer began to reach the page; and, for one it redirects,
+ * the recordings its next requests are redirected to, in turn.
  */
 interface Held {
   readonly delivered: PromiseWithResolvers<boolean>;
+  readonly redirects: string[];
   readonly release: PromiseWithResolvers<void>;
   readonly requested: PromiseWithResolvers<void>;
 }
@@ -641,6 +649,7 @@ const heldAt = (held: HeldRecordings, key: string): Held => {
 
   const made: Held = {
     delivered: Promise.withResolvers(),
+    redirects: [],
     release: Promise.withResolvers(),
     requested: Promise.withResolvers(),
   };
@@ -651,12 +660,16 @@ const heldAt = (held: HeldRecordings, key: string): Held => {
 };
 
 /**
- * How the server answers a synthetic recording, as its path names it: `tone`, a tone of its
- * length, at once; `endless`, a tone that never ends ({@link answerEndless}), at once; `held`, a
- * tone that never ends, once the suite releases it; and `held-refused`, a 404, once released.
+ * How the server answers a synthetic recording, as its path names it: `tone`, a tone of its length,
+ * at once; `endless`, a tone that never ends ({@link answerEndless}), at once; `ending`, an
+ * endless answer's header and a second of its tone, ended cleanly 50 ms in, a broken endless answer
+ * a rule makes on purpose; `held`, a tone that never ends, once the suite releases it;
+ * `held-refused`, a 404, once released; and `redirected`, a 302 to an `endless` address on its
+ * recording's host, the recording's own or the next the suite named, as a CDN or a signed address
+ * answers.
  */
 type Answered =
-  | { readonly kind: "endless" | "held" | "held-refused" }
+  | { readonly kind: "endless" | "ending" | "held" | "held-refused" | "redirected" }
   | { readonly kind: "tone"; readonly milliseconds: number };
 
 /**
@@ -672,10 +685,15 @@ interface RecordingPath {
 /**
  * The ways the server answers a recording of no stated length, each by its path's segment.
  */
-const unlengthedKinds: ReadonlyMap<string, "endless" | "held" | "held-refused"> = new Map([
+const unlengthedKinds: ReadonlyMap<
+  string,
+  "endless" | "ending" | "held" | "held-refused" | "redirected"
+> = new Map([
+  ["ending", "ending"],
   ["endless", "endless"],
   ["held", "held"],
   ["held-refused", "held-refused"],
+  ["redirected", "redirected"],
 ]);
 
 /**
@@ -737,8 +755,9 @@ const recordingPath = (url: string): Option.Option<RecordingPath> => {
 };
 
 /**
- * Tell whether an address names a synthetic recording the server answers endlessly: at once
- * (`endless`) or once released (`held`).
+ * Tell whether an address names a synthetic recording the server answers as endless: at once
+ * (`endless`), once released (`held`), or broken on purpose (`ending`), whose end the harness
+ * names ({@link EndedEndless}).
  *
  * @param address The address, as a page holds it; empty where an element names none yet.
  * @returns Whether it names an endless recording.
@@ -747,8 +766,20 @@ export const endlessAddress = (address: string): boolean =>
   address !== "" &&
   Option.exists(
     recordingPath(new URL(address).pathname),
-    ({ answered }) => answered.kind === "endless" || answered.kind === "held",
+    ({ answered }) =>
+      answered.kind === "endless" || answered.kind === "ending" || answered.kind === "held",
   );
+
+/**
+ * The host a page's recording is served from: its name under the page's segment under
+ * `localhost`, which Chrome resolves to the loopback itself.
+ *
+ * @param name The recording's name.
+ * @param page The page's segment.
+ * @returns The host's name.
+ * @see {@link https://www.rfc-editor.org/rfc/rfc6761#section-6.3 | RFC 6761 §6.3, localhost names}
+ */
+const recordingHost = (name: string, page: string): string => `${name}.${page}.localhost`;
 
 /**
  * Answer a request for a synthetic recording, as its path says: a tone of a length as a file the
@@ -778,6 +809,30 @@ const answerRecording = (
 
   if (answered.kind === "endless") {
     answerEndless(response);
+
+    return;
+  }
+
+  if (answered.kind === "redirected") {
+    const target = heldAt(held, `${asked.page}/${asked.name}`).redirects.shift() ?? asked.name;
+    const port = String(request.socket.localPort);
+
+    response
+      .writeHead(302, {
+        location: `//${recordingHost(target, asked.page)}:${port}/recording/endless/${asked.page}/${target}${wav}`,
+      })
+      .end();
+
+    return;
+  }
+
+  if (answered.kind === "ending") {
+    response.writeHead(200, { "content-type": "audio/wav" });
+    response.write(endlessHeader);
+    response.write(toneSecond);
+    setTimeout(() => {
+      response.end();
+    }, brokenAfter);
 
     return;
   }
@@ -873,6 +928,18 @@ const notedAnswer = (
 const pciLoader = "/pci/frame.html";
 
 /**
+ * The address the pages' server gives a service worker that passes every request of the pages it
+ * controls through to the network, a rule's own, which a page registers for its own address and
+ * unregisters once the rule is done: it claims the page at once.
+ */
+export const passThroughWorker = "/pass-through-worker.js";
+
+/**
+ * The pass-through worker's script ({@link passThroughWorker}).
+ */
+const passThroughScript = `self.addEventListener("install", () => { void self.skipWaiting(); }); self.addEventListener("activate", (event) => { event.waitUntil(self.clients.claim()); }); self.addEventListener("fetch", (event) => { event.respondWith(fetch(event.request)); });`;
+
+/**
  * The pages' server on a port of the loopback the system chose, closed with its scope: each page
  * at `/page/<n>`, each synthetic recording at `/recording/…` ({@link recordingPath}), each of its
  * answers noted on its page's wire, plate's PCI frame page at {@link pciLoader} with plate's
@@ -902,6 +969,13 @@ const pageServer = (
     }
 
     const asked = Option.getOrUndefined(recordingPath(request.url ?? ""));
+
+    if (request.url === passThroughWorker) {
+      response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+      response.end(passThroughScript);
+
+      return;
+    }
 
     if (asked !== undefined) {
       notedAnswer(traffic, asked, request, response);
@@ -1183,9 +1257,10 @@ export const connectionsPerHost = 6;
  * host ({@link connectionsPerHost}), so the one past them waits for a connection, and the rule with
  * it, for good: whoever made it, an item's control, a host's media or a rule's own script. Counted
  * from Chrome's own request event, which fires for the request held back too, until the first of
- * its end (`requestfinished`, `requestfailed`) and its element letting its load go (`abort`,
- * `emptied`, `error`), its data come or not, which the page reports through the harness's binding
- * before it starts its next load: Chrome reports a new load's request before the end of the one it
+ * its end (`requestfinished`, `requestfailed`) and its element letting its load go (its
+ * `emptied`, or the call that ends a resumed load), its data come or not, where the harness
+ * credited the load that request, which the page reports through the harness's binding before it
+ * starts its next load: Chrome reports a new load's request before the end of the one it
  * replaces, which never waits on it, so its end alone would count both.
  */
 export class CrowdedRecording extends Data.TaggedError("CrowdedRecording")<{
@@ -1200,6 +1275,169 @@ export class CrowdedRecording extends Data.TaggedError("CrowdedRecording")<{
     return `Chrome was asked for ${String(this.open)} requests of recording ${this.name} open at once on one page, more than the ${String(connectionsPerHost)} connections it opens to one host (${this.host}), so the one past them would wait for good, and the rule's step that asked for it is refused. Give one page at most ${String(connectionsPerHost)} streams of ${this.name} at once, and name another recording for the rest.`;
   }
 }
+
+/**
+ * Give the key of the ledger of an address that a frame's account keeps, by the account's id for
+ * the frame's document.
+ *
+ * @param realm The account's id for the frame's document.
+ * @param address The address.
+ * @returns The key.
+ */
+const ledgerOf = (realm: string, address: string): string => `${realm} ${address}`;
+
+/**
+ * Give the key of the endless requests of an address made to a host: the address of their
+ * chain's first hop, the one the page told, and the host, with its port, they were made to.
+ *
+ * @param address The address.
+ * @param host The host.
+ * @returns The key.
+ */
+const streamOf = (address: string, host: string): string => `${address} ${host}`;
+
+/**
+ * Give the request that began a request's redirect chain: the request itself where Chrome followed
+ * no redirect to it. The page told the chain's first address, and Playwright reports each hop as a
+ * request of its own, the hop before it its `redirectedFrom()`.
+ *
+ * @param request The request.
+ * @returns The chain's first request.
+ * @see https://playwright.dev/docs/api/class-request#request-redirected-from
+ */
+const firstHop = (request: Request): Request => {
+  const from = request.redirectedFrom();
+
+  return from === null ? request : firstHop(from);
+};
+
+/**
+ * Tell whether the harness counts a request: a frame's own, never a navigation, which no recording
+ * is and whose frame may not exist yet, nor a service worker's. A page whose worker passes its
+ * media through asks the worker, and the worker asks the network, two requests Playwright reports
+ * for one stream: the page's is counted, which its frame made and its account told, and the
+ * worker's is not, so each stream counts once. What it leaves: a worker that asks the network on
+ * its own, or keeps its fetch past the page's let-go, holds connections no request of the page's
+ * shows, an undercount no rule of the harness's makes.
+ *
+ * @param request The request.
+ * @returns Whether it counts.
+ * @constraint Playwright reports a service worker's own request with its worker and a frame's
+ *   request with none, a frame's request to a controlling worker included, and `request.frame()`
+ *   throws for a navigation request issued before its frame exists.
+ * @source Playwright 1.65.1's `Request.serviceWorker()` and `Request.frame()`
+ *   (https://playwright.dev/docs/api/class-request); RED h6's probe of a worker passing media
+ *   through (qp-red-h6.md, FORM-AUDIO's reviews), each stream counted twice before; RC44 of
+ *   `#specimen/ui/read-aloud-browser.test.ts` holds it on every run.
+ * @verified 2026-11-27
+ */
+const counted = (request: Request): boolean =>
+  !request.isNavigationRequest() && request.serviceWorker() === null;
+
+/**
+ * A recording the harness answers endlessly has ended: the page knows its length, finite, or Chrome
+ * reported its request finished, or failed otherwise than as aborted. The harness's endless answer
+ * broke, so no reading of the page can tell the page's silence from the recording's own end, and
+ * the count of a host's requests, which credits each endless load the one request it holds open
+ * until the page lets it go, would discount a stream still live at that load's let-go. Every read
+ * of a page's account refuses the first, and the harness's wire the second.
+ */
+export class EndedEndless extends Data.TaggedError("EndedEndless")<{
+  readonly end: string;
+  readonly name: string;
+}> {
+  /**
+   * The recording and how its end showed.
+   */
+  override get message(): string {
+    return `Recording ${this.name} was to be endless, but ${this.end}: the harness's endless answer broke, so no reading of the page can tell the page's doing from the recording's end, nor the count a live stream from an ended one. Mend the endless answer (answerEndless in #specimen/ui/hydrated.ts).`;
+  }
+}
+
+/**
+ * A request of an endless recording that a frame made where the page's account had told of no load
+ * of that frame and address that may still ask for one: a load began by a call the account does
+ * not wrap, a parser's entry point or a realm it never hooks, or the page asked for the address by
+ * itself. The harness tells whose a request is by elimination over the loads the page told of, so
+ * such a request could be credited to a load that never asked: the rule fails naming the request,
+ * before any count rests on it.
+ *
+ * It fires by design on a page's own `fetch` of an endless recording, or a
+ * `<link rel="preload" as="audio">` of one: each holds a connection no told load asked for (RC49).
+ * A redirect's chain is read as one request, placed by its first hop's address, the one the page
+ * told, and checked at its endless hop.
+ *
+ * What it cannot see:
+ *
+ * - An untold request that comes while a told load of the same frame and address waits. Elimination
+ *   credits it to that load, and where the load is let go before it asks, its let-go discounts the
+ *   untold stream, which still holds its connection: an undercount, the unsafe direction. So the
+ *   count rests on every load start being told, which the account's wrappers hold and this rule
+ *   checks only where the ledger is empty;
+ * - A request from a frame between its navigation and the next word of its scripts, within the
+ *   document or to a new one: the rule is paused for that frame until the word, since a new
+ *   document's requests before its account speaks would be read against the old document's ledgers.
+ *   A missed failure, never a false one, bounded by that frame's next word; no count rests on it.
+ */
+export class UntoldRequest extends Data.TaggedError("UntoldRequest")<{
+  readonly address: string;
+  readonly name: string;
+}> {
+  /**
+   * The request, why it fails the rule, and the repair.
+   */
+  override get message(): string {
+    return `Chrome was asked for ${this.address}, recording ${this.name}, by a frame whose account told of no load of that address that may still ask, so the harness cannot tell whose request it is and the rule is refused. Start the load by a call the page's account follows, or wrap the call that started it in #specimen/ui/hydrate-account.ts.`;
+  }
+}
+
+/**
+ * A route a rule tried to put on the harness's context or one of its pages, refused: request
+ * interception makes Playwright report each request at the browser's `Fetch.requestPaused`, in no
+ * order with the page's words, and the harness tells whose a recording's request is by that order.
+ */
+export class RouteRefused extends Data.TaggedError("RouteRefused")<{
+  readonly on: string;
+  readonly what: string;
+}> {
+  /**
+   * What was refused and where, why, and what a rule does instead.
+   */
+  override get message(): string {
+    return `The harness refuses ${this.what} on ${this.on}: request interception would report each request in no order with the page's words about its loads, which the count of a recording's requests reads in order. Serve what the rule needs from the harness's own server, by a recording or a page.`;
+  }
+}
+
+/**
+ * Refuse every way a rule could turn on request interception in the harness's context or one of
+ * its pages, each failing with {@link RouteRefused}: a route, by `route` or `routeFromHAR`, on
+ * either, and HTTP credentials, by the context's `setHTTPCredentials`, which a page does not have.
+ *
+ * @param target The context or the page.
+ * @param on What it is, as the failure names it.
+ * @param names The members refused, each with what the failure calls it.
+ */
+const refusingInterception = (
+  target: BrowserContext | Page,
+  on: string,
+  names: readonly (readonly [string, string])[],
+): void => {
+  for (const [name, what] of names) {
+    Object.defineProperty(target, name, {
+      configurable: false,
+      value: () => Promise.reject(new RouteRefused({ on, what })),
+      writable: false,
+    });
+  }
+};
+
+/**
+ * The routes a page or a context could take, each with what a refusal calls it.
+ */
+const routing = [
+  ["route", "a route"],
+  ["routeFromHAR", "a route from a HAR"],
+] as const;
 
 /**
  * Change a count by one.
@@ -1218,24 +1456,26 @@ const stepped = (counts: Map<string, number>, key: string, change: 1 | -1): numb
 };
 
 /**
- * The arguments the page's binding is called with: the address of the load it let go, and how many
- * of the page's other elements load that address and may hold a request of it.
+ * The arguments the page's binding is called with as it lets a load go: its address, the number
+ * the page gave it, and the account's id for its document.
  */
 const LetGoArguments = Schema.Tuple([
   Schema.String,
   Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  Schema.String,
 ]);
 
 /**
- * The host a page's recording is served from: its name under the page's segment under
- * `localhost`, which Chrome resolves to the loopback itself.
- *
- * @param name The recording's name.
- * @param page The page's segment.
- * @returns The host's name.
- * @see {@link https://www.rfc-editor.org/rfc/rfc6761#section-6.3 | RFC 6761 §6.3, localhost names}
+ * The arguments the page's binding is called with as a load begins, as Chrome defers it, and as a
+ * call is about to resume a deferred load, and as a load's `source` fails: the load's address, the
+ * number the page gave it, which, and the account's id for its document.
  */
-const recordingHost = (name: string, page: string): string => `${name}.${page}.localhost`;
+const LoadArguments = Schema.Tuple([
+  Schema.String,
+  Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  Schema.Literals(["begun", "deferred", "failed", "resuming"]),
+  Schema.String,
+]);
 
 /**
  * Read a host's name as a recording's ({@link recordingHost}): its name and its page's segment.
@@ -1305,6 +1545,14 @@ export interface Recordings {
    */
   readonly endless: (name: Endless) => string;
   /**
+   * Give a recording's address: a tone answered as one that never ends, whose answer the server
+   * ends cleanly 50 ms in, so the harness names the endless answer's end ({@link EndedEndless}).
+   *
+   * @param name Its name.
+   * @returns Its address.
+   */
+  readonly ending: (name: Endless) => string;
+  /**
    * Give a recording's address: a tone that never ends, which the server holds back until the
    * suite releases it.
    *
@@ -1312,6 +1560,16 @@ export interface Recordings {
    * @returns Its address.
    */
   readonly held: (name: Endless) => string;
+  /**
+   * Give a recording's address: one the server answers with a 302 to an endless recording's
+   * address on that recording's host, a stream of two hops: each request to the next of the
+   * recordings named, in turn, and then to the recording's own.
+   *
+   * @param name Its name.
+   * @param to The recordings its next requests are redirected to.
+   * @returns Its address.
+   */
+  readonly redirected: (name: Endless, ...to: readonly Endless[]) => string;
   /**
    * Give a recording's address: one the server refuses, with a 404, once the suite releases it.
    *
@@ -1351,7 +1609,7 @@ export interface HydratedScene extends Hydrated {
    * Fail once Chrome has been asked for more requests of one of the page's recordings open at once
    * than it opens connections to its host: a wait raced with it ends at the request held back.
    */
-  readonly crowded: Effect.Effect<never, CrowdedRecording>;
+  readonly crowded: Effect.Effect<never, CrowdedRecording | EndedEndless | UntoldRequest>;
   readonly recordings: Recordings;
   /**
    * Read what the page's recordings met on the wire, in order: every answer the server gave one,
@@ -1388,8 +1646,14 @@ const recordingsOf = (base: string, page: string, held: HeldRecordings): Recordi
 
   return {
     delivered: (name) => Effect.promise(() => heldNamed(name).delivered.promise),
+    ending: (name) => at(name, "ending", page),
     endless: (name) => at(name, "endless", page),
     held: (name) => at(name, "held", page),
+    redirected: (name, ...to) => {
+      heldNamed(name).redirects.push(...to);
+
+      return at(name, "redirected", page);
+    },
     refused: (name) => at(name, "held-refused", page),
     release: (name) =>
       Effect.sync(() => {
@@ -1412,8 +1676,8 @@ const harness = Effect.gen(function* harness() {
   const pages = new Map<string, Written>();
   const held: HeldRecordings = new Map();
   const traffic: Traffic = new Map();
-  const frame = yield* framePage.pipe(Effect.provide(Digest.layerWebCrypto));
-  const base = yield* pageServer(server, pages, held, traffic, frame);
+  const pciFrame = yield* framePage.pipe(Effect.provide(Digest.layerWebCrypto));
+  const base = yield* pageServer(server, pages, held, traffic, pciFrame);
   const context = yield* launched.context(yield* chrome, {
     viewport: { height: 900, width: 1200 },
   });
@@ -1430,32 +1694,219 @@ const harness = Effect.gen(function* harness() {
    * Each page's crowding, by its segment: settled at the first request of one of its recordings
    * past Chrome's connections to its host.
    */
-  const crowdings = new Map<string, PromiseWithResolvers<CrowdedRecording>>();
+  const crowdings = new Map<
+    string,
+    PromiseWithResolvers<CrowdedRecording | EndedEndless | UntoldRequest>
+  >();
   /**
-   * The requests open to each recording's address, as Chrome reports them.
+   * The endless requests open to each recording's address and host, as Chrome reports them, each
+   * under the address of its redirect chain's first hop ({@link firstHop}), the one the page told,
+   * and the host, with its port, it was made to, which a redirect may move off the first hop's
+   * ({@link streamOf}).
    */
-  const openByAddress = new Map<string, number>();
+  const openByStream = new Map<string, number>();
   /**
-   * Of those, by address, the ones the page has let go, whose end Chrome has yet to report.
+   * Of those, by address and host, the ones the page has let go, whose end Chrome has yet to
+   * report.
    */
-  const letGoByAddress = new Map<string, number>();
+  const letGoByStream = new Map<string, number>();
+  /**
+   * The host, with its port, each redirect chain's endless request was made to, by the chain's
+   * first request.
+   */
+  const hostOfChain = new WeakMap<Request, string>();
+  /**
+   * The requests that began a redirect chain each ledger heard since it last credited its loads
+   * ({@link waiting}): a load credited is credited one of them.
+   */
+  const heardByLedger = new Map<string, readonly Request[]>();
+  /**
+   * The requests that began a redirect chain where their frame's account had told of no load of
+   * their address that may still ask: an endless request at the end of such a chain is untold
+   * ({@link UntoldRequest}).
+   */
+  const unplaced = new WeakSet<Request>();
   /**
    * The requests each recording's host, with its port, holds for a page that still wants them:
    * made, and neither ended nor let go.
    */
   const liveByHost = new Map<string, number>();
+  /**
+   * The loads the page told of, each by its address and the number the page gave it: the frame
+   * whose script told of it, whether a call resumed it from deferral, and the redirect chains the
+   * harness may have credited it, every one its ledger heard since it last credited
+   * ({@link heardByLedger}): none where it credited the load no request.
+   *
+   * @constraint Chrome's request events carry no element, so the harness tells whose a request is
+   *   by elimination, from what the page told: every load its account sees begin, every load
+   *   Chrome defers, which asks for nothing until a call resumes it, and every call about to
+   *   resume one, `play()` or a change of its `preload` ({@link waiting}). A request is a load's
+   *   only where every told load of its frame and address that may still ask has asked: as many
+   *   requests have come as such loads wait, the one waiting load credited the next request, and
+   *   two or more credited together once as many have come. An endless recording's answer offers
+   *   no ranges, so each of its loads asks once ({@link answerEndless}). A load let go while a
+   *   request of its fellows stands unclaimed is credited none, and one fewer request is held as
+   *   unclaimed, which keeps the count of unclaimed requests at most the count of waiting loads
+   *   that asked. A sandboxed PCI frame can run in another renderer (site isolation), so an
+   *   out-of-order report between a frame's request and the page's binding call is a real case:
+   *   the two reach the harness on separate sessions, in no order between them, and the page's
+   *   account never tells the frame's loads. So a request is credited only among loads told from
+   *   its own frame, Playwright giving the frame of each request and of each binding call. A
+   *   resumed load credited none is not discounted at its let-go: its request, if any, counts
+   *   until Chrome reports its end, an overcount, never a discount of another element's stream;
+   *   so is a load of a same-origin helper frame's realm, its request the helper frame's and its
+   *   words the page's.
+   * @source RED h6's seven timing variants and B3 probes (qp-red-h6.md, FORM-AUDIO's reviews,
+   *   repoH6bh and repoH6fh) and COLD h6's probes (h6-b2.mjs, h6e-b2.mjs, h6g-steal.py,
+   *   h6b3-cold.py): a deferred element played at its `suspend` and let go in that task or a
+   *   microtask made no request, every run; played some frames after its `suspend`, it made its
+   *   request inside `play()`, and played at its `suspend`, in a task Chrome posts, before a
+   *   message channel's next task; another element's load of the address begun in the same task
+   *   made its request in a later task; a deferred element resumed at another's `suspend` by a
+   *   document's capture listener, ahead of the account's own, found the other still waiting; a
+   *   sandboxed frame (`sandbox="allow-scripts"`, its own CDP target) let 26 of 600 of its requests
+   *   be reported while a page's `play()` ran (FORM-AUDIO's logs-h, h6h-probe). RC25 to RC46 of
+   *   `#specimen/ui/read-aloud-browser.test.ts` hold it on every run.
+   * @verified 2026-11-27
+   */
+  const loads = new Map<
+    string,
+    {
+      readonly chains: readonly Request[];
+      readonly frame: Frame;
+      readonly realm: string;
+      readonly resumed: boolean;
+    }
+  >();
+  /**
+   * The told loads of each frame and address that may still ask, by the account's id for the
+   * frame's document and the address, and how many requests of theirs have come that the harness
+   * cannot yet tell apart. The id names one frame: the account makes it as it installs in a
+   * document, and tells it only through that document's window, whose binding calls Playwright
+   * gives that frame; so a frame's requests meet only its own document's loads.
+   *
+   * @constraint The harness reads one frame's requests and the words of its scripts in the
+   *   renderer's order, which holds under two conditions: no request interception in the context,
+   *   since a route, HTTP credentials or proxy credentials make Playwright hold each request until
+   *   the browser's `Fetch.requestPaused`, which has no order with the frame's own events; and each
+   *   frame's `Network.requestWillBeSent` read on that frame's own session, as Chrome writes it from
+   *   the frame's renderer, in order with the binding calls of the frame's realms. The harness opens
+   *   its context with no credentials and refuses a route and credentials ({@link refusingInterception}).
+   * @source Playwright 1.65.1, packages/playwright-core/src/server/chromium/crNetworkManager.ts:
+   *   `_onRequestWillBeSent` emits a request at once where protocol interception is off, and
+   *   otherwise waits for its `Fetch.requestPaused`; `_updateProtocolRequestInterception` turns it
+   *   on for a route, HTTP credentials or proxy credentials. crPage.ts: `_onAttachedToTarget` gives
+   *   an `iframe` target a `FrameSession` of its own, whose session the network manager reads.
+   *   COLD h6's review (qp-cold-h6.md, FORM-AUDIO's reviews) traced the order on through
+   *   `PipeTransport` and a binding's dispatch.
+   * @verified 2026-11-27
+   */
+  const waiting = new Map<
+    string,
+    { readonly members: readonly string[]; readonly unclaimed: number }
+  >();
+  /**
+   * The account each frame's scripts last told of a load from, by its id for its document: the
+   * frame's requests are credited in that account's ledgers, and an untold request of an endless
+   * recording from such a frame fails its rule ({@link UntoldRequest}). A navigation within the
+   * document keeps the account, and its loads go on; a new document's account has a new id, so its
+   * loads are numbered and counted apart from the old document's, which went with it.
+   */
+  const realms = new WeakMap<Frame, string>();
+  /**
+   * The frames that navigated since their scripts last told of a load: until the account of the
+   * document they now show tells of one, which may be a new document's not yet installed, an untold
+   * request from them fails nothing.
+   */
+  const navigating = new WeakSet<Frame>();
+
+  /**
+   * Note that a frame navigated, within its document or to a new one, which Playwright reports
+   * alike: its untold requests fail nothing until the account of the document it now shows tells of
+   * a load. Nothing is forgotten: a new document's loads are counted under its own account's id.
+   *
+   * @param frame The frame.
+   */
+  const navigated = (frame: Frame): void => {
+    navigating.add(frame);
+  };
+
+  /**
+   * Credit a request that begins a redirect chain among the told loads of its frame and address
+   * that may still ask ({@link loads}), each credit noted in the page's traffic with the frame the
+   * load was told from; where none may, and the frame's account has told of loads and speaks for
+   * its document, note the chain unplaced ({@link unplaced}).
+   *
+   * @param request The request.
+   * @param page The page of its recording.
+   * @param name The recording.
+   */
+  const credited = (request: Request, page: string, name: string): void => {
+    const address = request.url();
+    const { pathname } = new URL(address);
+    const frame = request.frame();
+    const realm = realms.get(frame);
+    const ledger = realm === undefined ? "" : ledgerOf(realm, address);
+    const { members, unclaimed } = waiting.get(ledger) ?? { members: [], unclaimed: 0 };
+    const claimed = members.length > 0 ? unclaimed + 1 : 0;
+    const heard = [...(heardByLedger.get(ledger) ?? []), request];
+
+    if (members.length === 0 && realm !== undefined && !navigating.has(frame)) {
+      unplaced.add(request);
+    }
+
+    if (claimed >= members.length) {
+      heardByLedger.delete(ledger);
+
+      for (const key of members) {
+        for (const load of Option.toArray(Option.fromNullishOr(loads.get(key)))) {
+          loads.set(key, { ...load, chains: heard });
+          noted(
+            traffic,
+            page,
+            () =>
+              `chrome: ${name} (${pathname}) credited to its load ${key}, told from ${load.frame === frame ? "the request's frame" : "another frame"}`,
+          );
+        }
+      }
+
+      waiting.set(ledger, { members: [], unclaimed: 0 });
+    } else {
+      waiting.set(ledger, { members, unclaimed: claimed });
+      heardByLedger.set(ledger, heard);
+    }
+  };
 
   /**
    * Count a request Chrome reports made, where its host is a recording's, and settle its page's
-   * crowding where its host now holds more than Chrome's connections.
+   * crowding where its host now holds more than Chrome's connections; and credit the request that
+   * begins its redirect chain ({@link credited}). A redirect's hops are one stream: the chain is
+   * credited once, at its first hop, under the first hop's address, the one the page told
+   * ({@link firstHop}), and its endless request is counted open under that address. An endless
+   * request whose chain began unplaced fails its rule ({@link UntoldRequest}).
    *
-   * @param address The request's address.
+   * @param request The request.
    */
-  const made = (address: string): void => {
-    const { host, hostname } = new URL(address);
+  const made = (request: Request): void => {
+    const first = firstHop(request);
+    const address = first.url();
+    const own = request.url();
+    const endless = endlessAddress(own);
+    const { host, hostname } = new URL(own);
 
     for (const { name, page } of Option.toArray(recordingOfHost(hostname))) {
-      stepped(openByAddress, address, 1);
+      if (first === request) {
+        credited(request, page, name);
+      }
+
+      if (endless && unplaced.has(first)) {
+        crowdings.get(page)?.resolve(new UntoldRequest({ address: own, name }));
+      }
+
+      if (endless) {
+        stepped(openByStream, streamOf(address, host), 1);
+        hostOfChain.set(first, host);
+      }
 
       const now = stepped(liveByHost, host, 1);
 
@@ -1464,77 +1915,245 @@ const harness = Effect.gen(function* harness() {
       }
     }
   };
+  /**
+   * Note what the page told of a load of a recording's address, under the number it gave it: that
+   * it began and may ask from now on, that Chrome deferred it and it asks for nothing until a call
+   * resumes it, that a call is about to resume it from deferral, or that its `source` failed and
+   * its element went on to the next ({@link loads}). A failed load's request, if it made one, ended
+   * as Chrome reports, so it leaves its ledger as a let-go does and discounts nothing.
+   *
+   * @param address The load's address.
+   * @param load Its number.
+   * @param phase Which.
+   * @param frame The frame whose script told of it.
+   * @param realm The account's id for the frame's document.
+   */
+  const told = (
+    address: string,
+    load: number,
+    phase: "begun" | "deferred" | "failed" | "resuming",
+    frame: Frame,
+    realm: string,
+  ): void => {
+    const key = `${realm} ${address}#${String(load)}`;
+    const known = loads.get(key);
+    const ledger = ledgerOf(realm, address);
+
+    realms.set(frame, realm);
+    navigating.delete(frame);
+
+    const { members, unclaimed } = waiting.get(ledger) ?? { members: [], unclaimed: 0 };
+
+    if (phase === "deferred") {
+      waiting.set(ledger, { members: members.filter((each) => each !== key), unclaimed });
+
+      return;
+    }
+
+    if (phase === "failed") {
+      loads.delete(key);
+
+      if (members.includes(key)) {
+        waiting.set(ledger, {
+          members: members.filter((each) => each !== key),
+          unclaimed: Math.max(0, unclaimed - 1),
+        });
+      }
+
+      return;
+    }
+
+    if (phase === "begun" && known !== undefined) {
+      return;
+    }
+
+    loads.set(key, { chains: [], frame, realm, resumed: phase === "resuming" });
+    waiting.set(ledger, {
+      members: members.includes(key) ? members : [...members, key],
+      unclaimed,
+    });
+  };
 
   /**
    * Count a recording load the page let go, whether or not its data came: one request of its
-   * address that Chrome holds open stops counting, where more of them are open and not let go
-   * than the page's other elements, in the page or never put in it, that load the address and may
-   * hold a request of it, a deferred `preload="none"` load not among them. A load let go before it
-   * asked for anything, as a `preload="none"` one never played, so discounts no other element's
-   * request.
-   * Only an endless or held address is discounted ({@link endlessAddress}): a tone's request ends
+   * address that Chrome holds open stops counting, where one is open and not let go already. No
+   * load is discounted without a credit: only a load the harness credited a request
+   * ({@link loads}), the requests Chrome reports deciding, never the element's state or a timer.
+   * So a load that asked for nothing, a deferred `preload="none"` one or one resumed and let go
+   * before Chrome made its request, discounts no other element's request, however it was resumed
+   * and whatever other elements of its address do meanwhile; and a load an error ended is never
+   * told, its number gone. Only an endless or held request is discounted, the only ones counted
+   * open ({@link openByStream}), a redirect's under its first hop's address: a tone's request ends
    * on its own, and a let-go matched to it by address alone could discount another element's
-   * request of the same tone.
+   * request of the same tone. The discount is taken from the host the load's own stream was
+   * counted on: the host every chain it may have been credited reached ({@link hostOfChain}), and
+   * none where they reached two or more, or one has yet to reach its endless request, so a load
+   * of an address that redirects to several hosts never discounts another host's stream (RED's
+   * B5 on 8d26946b, RC54); its request then counts until Chrome reports its end.
    *
    * @param address The load's address.
-   * @param others How many of the page's other elements load the address and may hold a request
-   *   of it.
-   * @constraint Chrome 158 reports, through Playwright, a media element's let-go (its `abort` or
-   *   `emptied`, through the page's binding), then its next load's `request`, then the abandoned
+   * @param load The number the page gave the load.
+   * @param realm The account's id for the load's document.
+   * @constraint Chrome 158 reports, through Playwright, a media element's let-go (its `emptied`,
+   *   through the page's binding), then its next load's `request`, then the abandoned
    *   request's `requestfailed`, in that order, which no specification states; the count rests on
    *   it. Were the end to come before the let-go, the let-go would discount the new request, which
    *   holds its connection for good.
    * @source COLD h3's probe (order.mjs, FORM-AUDIO's reviews): one of k open endless streams of one
    *   address restarted (`load()` and `play()`) or given a new address, 12 trials each at k = 1, 3
-   *   and 6, all 72 heard in that order; RC1 to RC6 of `#specimen/ui/read-aloud-browser.test.ts`
-   *   hold the count both ways on every run: RC3 for loads let go before their first byte, RC4 and
-   *   RC6 for a let-go that asked for nothing beside streams in the page and out of it, RC5 for a
-   *   deferred load beside a restart.
-   * @verified 2026-11-26
+   *   and 6, all 72 heard in that order; RC1 to RC46 of `#specimen/ui/read-aloud-browser.test.ts`
+   *   hold the count both ways on every run: RC3 for loads let go before their first byte; RC4,
+   *   RC6, RC7, RC8, RC11 to RC13 and RC18 to RC28 for a let-go that asked for nothing beside
+   *   streams in the page, out of it, started in the same task, in a helper frame's realm and
+   *   from the parser, or a deferred load resumed and let go before its request, by `play()` or
+   *   by its `preload` (RC45, RC46);
+   *   RC5 for a deferred load beside a restart; RC9 and RC10 for two restarts in one task, RC16 and
+   *   RC17 for one element restarted twice in one task; RC14 and RC15 for a let-go whose
+   *   `MediaError` follows its `emptied`. RED h6's B4 probes (PRELOAD, PRELOADATTR, qp-red-h6.md):
+   *   a deferred load resumed by its `preload` in its `suspend` task and let go in it made no
+   *   request, and a discount of it without a credit hung the seventh.
+   * @verified 2026-11-27
    */
-  const lost = (address: string, others: number): void => {
-    const { host, hostname } = new URL(address);
+  const lost = (address: string, load: number, realm: string): void => {
+    const { hostname, pathname } = new URL(address);
+    const key = `${realm} ${address}#${String(load)}`;
+    const known = loads.get(key);
 
-    if (
-      endlessAddress(address) &&
-      Option.isSome(recordingOfHost(hostname)) &&
-      (openByAddress.get(address) ?? 0) - (letGoByAddress.get(address) ?? 0) > others
-    ) {
-      stepped(letGoByAddress, address, 1);
-      stepped(liveByHost, host, -1);
+    loads.delete(key);
+
+    for (const ledger of Option.toArray(Option.fromNullishOr(known)).map((each) =>
+      ledgerOf(each.realm, address),
+    )) {
+      const { members, unclaimed } = waiting.get(ledger) ?? { members: [], unclaimed: 0 };
+
+      if (members.includes(key)) {
+        waiting.set(ledger, {
+          members: members.filter((each) => each !== key),
+          unclaimed: Math.max(0, unclaimed - 1),
+        });
+      }
+    }
+
+    for (const { name, page } of Option.toArray(recordingOfHost(hostname))) {
+      const hosts = new Set(known?.chains.map((chain) => hostOfChain.get(chain)));
+      const [only] = hosts;
+      const stream = only === undefined ? "" : streamOf(address, only);
+      const discounted =
+        hosts.size === 1 &&
+        only !== undefined &&
+        (openByStream.get(stream) ?? 0) > (letGoByStream.get(stream) ?? 0);
+
+      if (discounted) {
+        stepped(letGoByStream, stream, 1);
+        stepped(liveByHost, only, -1);
+      }
+
+      noted(
+        traffic,
+        page,
+        () =>
+          `page: ${name} (${pathname}) let go its load ${key}, ${discounted ? "its request discounted" : "no request discounted"}`,
+      );
     }
   };
 
   /**
    * Count a request Chrome reports finished or failed: one let go already only leaves the count of
-   * those let go.
+   * those let go. An endless address's request that finished, or failed otherwise than aborted,
+   * fails its rule ({@link EndedEndless}): the harness's server never ends an endless answer, and a
+   * load credited it would discount a live stream at its let-go. The page ends an endless request
+   * only by letting it go, or by leaving its document, and Chrome reports each such end aborted.
    *
-   * @param address The request's address.
+   * A redirect's hop ends as Chrome follows it, its request finished, and is counted off its own
+   * host; only an endless request is counted open, under its chain's first address.
+   *
+   * @param request The request.
+   * @param how How it ended: finished, failed, or aborted.
+   * @constraint Chrome 158 reports every request of an endless answer the page let go
+   *   `net::ERR_ABORTED`, so no let-go excuses another end.
+   * @source COLD's COLDFT probe on 109fee23 (qp-cold-h6.md, FORM-AUDIO's reviews): the failure
+   *   texts of two let-gos' abandoned requests, both `net::ERR_ABORTED`; RC50 of
+   *   `#specimen/ui/read-aloud-browser.test.ts` holds the finished case on every run.
+   * @verified 2026-11-27
    */
-  const ended = (address: string): void => {
-    const { host, hostname } = new URL(address);
+  const ended = (request: Request, how: "aborted" | "failed" | "finished"): void => {
+    const address = firstHop(request).url();
+    const own = request.url();
+    const endless = endlessAddress(own);
+    const { host, hostname, pathname } = new URL(own);
 
-    if (Option.isSome(recordingOfHost(hostname))) {
-      stepped(openByAddress, address, -1);
+    for (const { name, page } of Option.toArray(recordingOfHost(hostname))) {
+      const stream = streamOf(address, host);
 
-      if ((letGoByAddress.get(address) ?? 0) > 0) {
-        stepped(letGoByAddress, address, -1);
+      if (endless) {
+        stepped(openByStream, stream, -1);
+      }
+
+      if (endless && (letGoByStream.get(stream) ?? 0) > 0) {
+        stepped(letGoByStream, stream, -1);
       } else {
         stepped(liveByHost, host, -1);
+      }
+
+      if (endless && how !== "aborted") {
+        crowdings.get(page)?.resolve(
+          new EndedEndless({
+            end: `Chrome reported its request (${pathname}) ${how === "finished" ? "finished" : "failed"} with the page still holding it`,
+            name,
+          }),
+        );
       }
     }
   };
 
+  refusingInterception(context, "the context", [
+    ...routing,
+    ["setHTTPCredentials", "HTTP credentials"],
+  ]);
+  context.on("page", (opened) => {
+    refusingInterception(opened, "a page", routing);
+    opened.on("framenavigated", navigated);
+  });
+
+  /**
+   * Note in a recording's page's traffic a request of the recording the harness does not count, a
+   * service worker's own ({@link counted}).
+   *
+   * @param address The request's address.
+   */
+  const passed = (address: string): void => {
+    const { hostname, pathname } = new URL(address);
+
+    for (const { name, page } of Option.toArray(recordingOfHost(hostname))) {
+      noted(
+        traffic,
+        page,
+        () => `worker: ${name} (${pathname}) asked by a service worker, not counted`,
+      );
+    }
+  };
+
   context.on("request", (request) => {
-    made(request.url());
+    if (counted(request)) {
+      made(request);
+    } else {
+      passed(request.url());
+    }
   });
   context.on("requestfinished", (request) => {
-    ended(request.url());
+    if (counted(request)) {
+      ended(request, "finished");
+    }
   });
   context.on("requestfailed", (request) => {
-    ended(request.url());
+    if (!counted(request)) {
+      return;
+    }
 
     const failure = request.failure()?.errorText ?? "no reason given";
+
+    ended(request, failure === "net::ERR_ABORTED" ? "aborted" : "failed");
+
     const { hostname, pathname } = new URL(request.url());
 
     for (const { name, page } of Option.toArray(recordingOfHost(hostname))) {
@@ -1543,10 +2162,19 @@ const harness = Effect.gen(function* harness() {
   });
   yield* attempt("exposed the recordings' binding", () =>
     context.exposeBinding("recordingLetGo", (_page, ...called) => {
-      for (const [address, others] of Option.toArray(
+      for (const [address, load, realm] of Option.toArray(
         Schema.decodeUnknownOption(LetGoArguments)(called),
       )) {
-        lost(address, others);
+        lost(address, load, realm);
+      }
+    }),
+  );
+  yield* attempt("exposed the loads' binding", () =>
+    context.exposeBinding("recordingLoad", (source, ...called) => {
+      for (const [address, load, phase, realm] of Option.toArray(
+        Schema.decodeUnknownOption(LoadArguments)(called),
+      )) {
+        told(address, load, phase, source.frame, realm);
       }
     }),
   );
@@ -1557,7 +2185,7 @@ const harness = Effect.gen(function* harness() {
     Effect.suspend(() => {
       const page = `p${String(pages.size)}`;
       const recordings = recordingsOf(base, page, held);
-      const crowding = Promise.withResolvers<CrowdedRecording>();
+      const crowding = Promise.withResolvers<CrowdedRecording | EndedEndless | UntoldRequest>();
 
       crowdings.set(page, crowding);
 

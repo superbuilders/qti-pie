@@ -132,6 +132,111 @@
  * - RC6, a stream never put in the page counts: six open streams of one recording, each a script's
  *   `new Audio`, then a seventh element of its address let go unplayed, and a seventh stream asked
  *   for besides, fail at once as the page's crowding.
+ * - RC7 and RC8, a let-go that asked for nothing discounts no stream begun in its task: five open
+ *   streams of one recording, then, in one task, an unplayed element of its address let go and a
+ *   sixth stream begun, the let-go first in RC7 and second in RC8, and a seventh stream asked for
+ *   besides, fail at once as the page's crowding.
+ * - RC9, two restarts in one task are no seventh: six open streams of one recording, two of them
+ *   restarted in one task, are six, and the page runs on; RC10, the same and a seventh asked for
+ *   besides, fail at once as the page's crowding.
+ * - RC11 to RC13, a stream no document holds counts however it is made: five open streams of one
+ *   recording and a sixth made in a helper frame's realm in the task that put the frame in the page
+ *   (RC11), parsed into a fragment (RC12) or into a detached element (RC13), never put in the page,
+ *   which the account follows; then a seventh element of its address let go unplayed, and a seventh
+ *   stream asked for besides, fail at once as the page's crowding.
+ * - RC18 to RC24, a stream no document holds counts by every route: as RC11 to RC13, the sixth parsed
+ *   into a shadow root by `innerHTML` (RC18) or `setHTMLUnsafe` (RC19), or made in a helper frame's
+ *   realm, the frame put in the page through a fragment (RC20), by `after` (RC21), by
+ *   `insertAdjacentElement` (RC22) or by a range's `insertNode` (RC23), its realm reached by the
+ *   window's index of its frames, or by the editor's `insertHTML` (RC24), its realm reached by the
+ *   frame.
+ * - RC25 to RC27, a load `play()` resumes holds no request until the next task: five open streams of
+ *   one recording, a seventh element of its address deferred, played at its `suspend` and let go in
+ *   that task (RC25), in a microtask of it (RC26), or in the next task, its request made (RC27), a
+ *   sixth begun again, and a seventh asked for besides, fail at once as the page's crowding.
+ * - RC29 to RC36, a resumed load is credited no other load's request: four or five open streams of
+ *   one recording and a deferred element of its address, played at its `suspend` and let go in that
+ *   task, while another load of the address asks in the same window: a second deferred element
+ *   played after it and kept playing (RC29), a new stream begun before its `play()` (RC30) or after
+ *   its let-go (RC31), a new stream begun before or after its `play()` (RC32, RC33), an open stream
+ *   restarted beside it, then a sixth (RC34), or a detached load given its address by an attribute
+ *   node and resumed by its `preload`, which Chrome fetches once that `play()` has returned and the
+ *   account hears by both (RC35); or the page's words of a load in its `play()` and of its let-go,
+ *   sent around a new stream's request, as a request reported out of the page's order would read
+ *   (RC36), since a sandboxed PCI frame can run in another renderer (site isolation), so an
+ *   out-of-order report between a frame's request and the page's binding call is a real case; then
+ *   a seventh stream asked for besides, fail at once as the page's crowding.
+ * - RC39, a sandboxed frame's request is credited to no load of the page: a sandboxed frame, which
+ *   Chrome runs in a renderer of its own, plays 300 streams of a recording one after another while
+ *   the page plays and lets go deferred elements of its address back to back; the harness credits
+ *   none of the frame's requests to a load the page told of, though Chrome reports some of them
+ *   while one of the page's `play()` calls runs.
+ * - RC37 and RC38, two deferred loads resumed in one task are six: five open streams of one recording
+ *   and two deferred elements of its address, both played in one task, the first let go in it after
+ *   Chrome fetched it inside its `play()`, the second kept playing, are six, not seven, the first
+ *   let-go discounting its request as the harness notes it (RC37), and a seventh stream asked for
+ *   besides fails at once as the page's crowding (RC38).
+ * - RC40, a deferred load resumed ahead of the account's own listener is still credited: five open
+ *   streams of one recording, a deferred element of its address resumed and let go by a document's
+ *   capture listener at another deferred element's `suspend`, the other then played and kept
+ *   playing, are six, not seven, the let-go discounting its request as the harness notes it, as in
+ *   RC41 and RC43.
+ * - RC41, a load played at its `suspend` and let go in the next task is credited the request Chrome
+ *   made for it after its `play()` returned: five open streams of one recording, a deferred element
+ *   of its address played at its `suspend`, let go in the next task and a sixth begun in it, are
+ *   six, not seven.
+ * - RC42, the harness refuses a route on its context and on a page, and HTTP credentials on its
+ *   context, any of which would make Playwright report a request in no order with the page's
+ *   words.
+ * - RC48, a page reloaded counts its new document's loads from zero: a deferred element of one
+ *   recording, numbered as the first stream after the reload will be, the page reloaded, six
+ *   streams of it played and the first restarted, are six, not seven.
+ * - RC49, a request no told load may make fails its rule: a stream of one recording, then the page's
+ *   own `fetch` of its address, which no load the account told of asks for, is refused as an untold
+ *   request, naming it.
+ * - RC16H and RC16P, a navigation within the document keeps its loads: as RC16, the page's
+ *   `location.hash` changed (RC16H) or a `history.pushState` made (RC16P) between the six streams
+ *   and the restarts, are six, not seven.
+ * - RC51 (COLD's COLDU2), a `source` fallback is a told load: four open streams of one recording, a
+ *   fifth element whose first `source` is refused with a 404 and whose second is the recording,
+ *   which plays, a sixth stream, then the fifth restarted, its first `source` refused again, are
+ *   six, not seven, and no request is untold.
+ * - RC52, a failed `source` leaves its address's ledger: an element whose only `source` is one
+ *   recording under a type Chrome cannot play, which fails asking for nothing, then six open
+ *   streams of the recording and the first restarted, are six, not seven.
+ * - RC53 (RED's RED-U-REDIRECT), a redirect's hops are one stream: five open streams of one recording
+ *   and a sixth reached through a 302 to its endless address, then the sixth restarted, are six,
+ *   not seven, and no request is untold.
+ * - RC54 (RED's RED-ALT), a let-go is discounted from the host its own stream reached: five open
+ *   streams of one recording, one address of another recording played twice, redirected first to
+ *   that recording and then to the first, the first play let go, and a seventh of the first asked
+ *   for are refused at once as the page's crowding.
+ * - RC50, an endless answer that ends fails its rule: five open streams of one recording, and a sixth
+ *   whose answer the server ends cleanly 50 ms in, as RED h6's END50T did, fails at that end as an
+ *   ended endless recording, naming it.
+ * - RC43, a load played at its `suspend` and restarted later is one stream: five open streams of one
+ *   recording and a deferred element of its address played at its `suspend`, restarted once it
+ *   plays, are six, not seven.
+ * - RC44, a stream a service worker passes through counts once: six streams of one recording through
+ *   a worker that passes every request of the page to the network, the worker's own request of each
+ *   noted and not counted, are six, not twelve.
+ * - RC47, two loads begun in one task are each credited their request once both have come: six open
+ *   streams of one recording, two of them restarted in one task, then the same two restarted again
+ *   in one task, are six, not eight.
+ * - RC45 and RC46, a deferred load resumed by its `preload` and let go in that task holds no request:
+ *   five open streams of one recording, a deferred element of its address whose `preload` its
+ *   `suspend` sets to "auto" (RC45) or whose `preload` attribute it sets to "metadata" (RC46), then
+ *   lets go, a sixth begun again, and a seventh asked for besides, fail at once as the page's
+ *   crowding.
+ * - RC28, a frame's window read before it navigates reaches a followed realm: as RC11, the sixth made
+ *   through a window the script read before the frame navigated, at the frame's `load`.
+ * - RC14 and RC15, a stream let go once is told once: six open streams of one recording, one let go
+ *   by an empty `src` (RC14) or one that is no URL (RC15), whose `MediaError` comes after its
+ *   `emptied`, a sixth begun again, and a seventh asked for besides, fail at once as the page's
+ *   crowding.
+ * - RC16, a stream restarted twice in one task is one: six open streams of one recording, one of them
+ *   restarted twice in one task, are six, and the page runs on; RC17, the same and a seventh asked
+ *   for besides, fail at once as the page's crowding.
  * - RA1, a recording's failure stays told: a script's recording the server refuses fires its
  *   `MediaError`, its next load clears the element's own, and the page's account still holds the
  *   code it fired.
@@ -143,7 +248,13 @@
 import { isDeepStrictEqual } from "node:util";
 import { assert, layer } from "@effect/vitest";
 import { Context, Effect, Layer } from "effect";
-import { connectionsPerHost, endlessName, finiteName } from "#specimen/ui/hydrated.ts";
+import {
+  connectionsPerHost,
+  endlessName,
+  finiteName,
+  passThroughWorker,
+  RouteRefused,
+} from "#specimen/ui/hydrated.ts";
 import type { Endless, Finite, Recordings } from "#specimen/ui/hydrated.ts";
 import { formulas, graph, line, media, passage, said } from "#specimen/ui/read-aloud-items.ts";
 import type { Synthetic } from "#specimen/ui/read-aloud-items.ts";
@@ -519,6 +630,8 @@ const inEveryMode = (
               Effect.succeed([`${strict ? "strict" : "plain"}: ${failure.message}`]),
             HydrationFailure: (failure) =>
               Effect.succeed([`${strict ? "strict" : "plain"}: ${failure.message}`]),
+            UntoldRequest: (failure) =>
+              Effect.succeed([`${strict ? "strict" : "plain"}: ${failure.message}`]),
           }),
         ),
       ),
@@ -568,6 +681,65 @@ const crowds = (
             DrivingFailure: (failure) => Effect.succeed([`${mode}: ${failure.message}`]),
             EndedEndless: (failure) => Effect.succeed([`${mode}: ${failure.message}`]),
             HydrationFailure: (failure) => Effect.succeed([`${mode}: ${failure.message}`]),
+            UntoldRequest: (failure) => Effect.succeed([`${mode}: ${failure.message}`]),
+          }),
+        ),
+      );
+    });
+
+    assert.deepStrictEqual(faults.flat(), []);
+  });
+
+/**
+ * Check the harness fails a rule by a fault of its own wire, as given, of the recording named: an
+ * untold request (`UntoldRequest`), a frame's request of an endless recording that no load the page
+ * told of may make; or an ended endless answer (`EndedEndless`). In each mode the rule's check,
+ * raced with the page's faults, ends at that fault, and in no other way.
+ *
+ * @param rule The rule's name.
+ * @param build The scene, from the page's recordings.
+ * @param check The rule, which gives what it saw where nothing stopped it.
+ * @param name The recording the fault must name.
+ * @param fault The fault.
+ * @returns The check.
+ */
+const failsAs = (
+  rule: string,
+  build: (recordings: Recordings) => SceneSpec,
+  check: (page: Driven) => Effect.Effect<readonly string[], RuleFailure>,
+  name: Endless,
+  fault: "EndedEndless" | "UntoldRequest",
+) =>
+  Effect.gen(function* refusedByTheWire() {
+    const open = yield* Pages;
+    const faults = yield* Effect.forEach([false, true], (strict) => {
+      const mode = strict ? "strict" : "plain";
+
+      return Effect.scoped(
+        Effect.gen(function* oneMode() {
+          yield* Effect.logInfo(`read-aloud in Chrome: ${rule} starts, ${mode}`);
+
+          const page = yield* open(build, strict);
+          const seen = yield* Effect.raceFirst(check(page), page.crowded);
+
+          return [`${mode}: no ${fault} of ${name} failed the rule: ${seen.join("; ")}`];
+        }).pipe(
+          Effect.catchTags({
+            CrowdedRecording: (failure) => Effect.succeed([`${mode}: ${failure.message}`]),
+            DrivingFailure: (failure) => Effect.succeed([`${mode}: ${failure.message}`]),
+            EndedEndless: (failure) =>
+              Effect.succeed(
+                fault === "EndedEndless" && failure.name === name
+                  ? []
+                  : [`${mode}: ${failure.message}`],
+              ),
+            HydrationFailure: (failure) => Effect.succeed([`${mode}: ${failure.message}`]),
+            UntoldRequest: (failure) =>
+              Effect.succeed(
+                fault === "UntoldRequest" && failure.name === name
+                  ? []
+                  : [`${mode}: ${failure.message}`],
+              ),
           }),
         ),
       );
@@ -665,16 +837,17 @@ const elementNamed = (label: string): string =>
   `[...document.querySelectorAll("audio")].find((each) => (each.getAttribute("src") ?? each.querySelector("source")?.getAttribute("src") ?? "").endsWith("/${label}.wav"))`;
 
 /**
- * Play as many muted streams of the host's recording as Chrome opens connections to its host, each
- * the host's own media, and wait until all of them play.
+ * Play as many muted streams of the host's recording as given, each the host's own media, and
+ * wait until all of them play.
  *
  * @param page The page.
+ * @param count How many.
  * @returns The plays.
  */
-const fullHost = (page: Driven) =>
+const hostStreams = (page: Driven, count: number) =>
   Effect.gen(function* filled() {
     yield* Effect.forEach(
-      Array.from({ length: connectionsPerHost }),
+      Array.from({ length: count }),
       () => page.foreign(page.recordings.endless(recording.host), true, ""),
       { discard: true },
     );
@@ -682,6 +855,15 @@ const fullHost = (page: Driven) =>
       `Promise.all([...document.querySelectorAll("audio")].filter((each) => each.src.endsWith("/${recording.host}.wav")).map((each) => each.readyState >= 3 && !each.paused ? undefined : new Promise((resolve) => { each.addEventListener("playing", () => { resolve(undefined); }, { once: true }); })))`,
     );
   });
+
+/**
+ * Play as many muted streams of the host's recording as Chrome opens connections to its host, each
+ * the host's own media, and wait until all of them play.
+ *
+ * @param page The page.
+ * @returns The plays.
+ */
+const fullHost = (page: Driven) => hostStreams(page, connectionsPerHost);
 
 /**
  * Restart one of the host's recording's streams, its load let go and begun again, and wait until
@@ -783,6 +965,411 @@ const seventhAsked = (page: Driven) =>
     yield* page.painted;
 
     return ["Chrome asked for the seventh stream, and no crowding was named"];
+  });
+
+/**
+ * Five streams of the host, then, in one task, the deferred element's load let go and a sixth
+ * stream begun, a script's `new Audio` never put in the page, in the order given; wait until the
+ * sixth plays.
+ *
+ * @param page The page.
+ * @param letGoFirst Whether the let-go comes before the sixth stream begins.
+ * @returns The plays.
+ */
+const sameTask = (page: Driven, letGoFirst: boolean) =>
+  Effect.gen(function* inOneTask() {
+    const letGo = `unplayed.removeAttribute("src"); unplayed.load();`;
+    const begin = `void sixth.play().catch(() => undefined);`;
+
+    yield* hostStreams(page, connectionsPerHost - 1);
+    yield* deferredOne(page);
+    yield* page.inPage(
+      `new Promise((resolve) => { const unplayed = document.querySelector("#unplayed"); const sixth = new Audio(${JSON.stringify(page.recordings.endless(recording.host))}); sixth.muted = true; window.sixth = sixth; sixth.addEventListener("playing", () => { resolve(undefined); }, { once: true }); ${letGoFirst ? letGo + begin : begin + letGo} })`,
+    );
+  });
+
+/**
+ * Restart two of the host's recording's streams in one task, each let go and begun again, and wait
+ * until both play again.
+ *
+ * @param page The page.
+ * @returns The restarts.
+ */
+const restartedTwo = (page: Driven) =>
+  page.inPage(
+    `Promise.all([...document.querySelectorAll("audio")].filter((each) => each.src.endsWith("/${recording.host}.wav")).slice(0, 2).map((each) => { const playing = new Promise((resolve) => { each.addEventListener("playing", () => { resolve(undefined); }, { once: true }); }); each.load(); void each.play().catch(() => undefined); return playing; }))`,
+  );
+
+/**
+ * Make a sixth stream of the host in a helper frame's realm, the frame put in the page by the
+ * script given, in the same task, its realm reached as given, played; keep it on `window.sixth` and
+ * wait until it plays.
+ *
+ * @param address The stream's address.
+ * @param placed The script that puts `helper`, an inline frame, in the page.
+ * @param realm The expression that reaches the frame's realm.
+ * @returns The script.
+ */
+const framedSixth = (address: string, placed: string, realm: string): string =>
+  `new Promise((resolve) => { const helper = document.createElement("iframe"); ${placed} const sixth = new (${realm}).Audio(${JSON.stringify(address)}); sixth.muted = true; window.sixth = sixth; sixth.addEventListener("playing", () => { resolve(undefined); }, { once: true }); void sixth.play().catch(() => undefined); })`;
+
+/**
+ * Make a sixth stream of the host by the parser, `preload="auto"`, in a tree no document holds,
+ * by the script given, which leaves it as `sixth`; keep it on `window.sixth` and wait until its
+ * data comes.
+ *
+ * @param address The stream's address.
+ * @param parsed The script that parses `markup` and finds the element.
+ * @returns The script.
+ */
+const parsedSixth = (address: string, parsed: string): string =>
+  `new Promise((resolve) => { const markup = '<audio muted preload="auto" src="${address}"></audio>'; ${parsed} window.sixth = sixth; sixth.addEventListener("loadeddata", () => { resolve(undefined); }, { once: true }); })`;
+
+/**
+ * The ways a rule's script makes a sixth stream of the host that no document holds, each a script
+ * that makes it, keeps it on `window.sixth` and waits until it plays or its data comes: in a helper
+ * frame's realm, in the task that put the frame in the page, by every route the DOM places a node
+ * and by the editor, the realm reached by the frame or by the window's index of its frames; or
+ * parsed, into a fragment, a detached element or a shadow root.
+ */
+const unheld = {
+  adjacentFrame: (address: string) =>
+    framedSixth(
+      address,
+      `document.body.insertAdjacentElement("beforeend", helper);`,
+      "window[window.length - 1]",
+    ),
+  afterFrame: (address: string) =>
+    framedSixth(
+      address,
+      `document.body.lastElementChild.after(helper);`,
+      "window[window.length - 1]",
+    ),
+  editorFrame: (address: string) =>
+    framedSixth(
+      address,
+      `const box = document.createElement("div"); box.contentEditable = "true"; document.body.append(box); box.focus(); document.execCommand("insertHTML", false, '<iframe id="edited"></iframe>');`,
+      `document.querySelector("#edited").contentWindow`,
+    ),
+  fragment: (address: string) =>
+    parsedSixth(
+      address,
+      `const sixth = document.createRange().createContextualFragment(markup).firstElementChild;`,
+    ),
+  fragmentFrame: (address: string) =>
+    framedSixth(
+      address,
+      `const bag = document.createDocumentFragment(); bag.appendChild(helper); document.body.appendChild(bag);`,
+      "window[window.length - 1]",
+    ),
+  helper: (address: string) =>
+    framedSixth(address, `document.body.append(helper);`, "helper.contentWindow"),
+  inner: (address: string) =>
+    parsedSixth(
+      address,
+      `const box = document.createElement("div"); box.innerHTML = markup; const sixth = box.firstElementChild;`,
+    ),
+  proxyFrame: (address: string) =>
+    `new Promise((resolve) => { const helper = document.createElement("iframe"); document.body.append(helper); const inner = helper.contentWindow; helper.addEventListener("load", () => { const sixth = new inner.Audio(${JSON.stringify(address)}); sixth.muted = true; window.sixth = sixth; sixth.addEventListener("playing", () => { resolve(undefined); }, { once: true }); void sixth.play().catch(() => undefined); }, { once: true }); helper.srcdoc = "<p>helper</p>"; })`,
+  rangeFrame: (address: string) =>
+    framedSixth(
+      address,
+      `const range = document.createRange(); range.selectNodeContents(document.body); range.collapse(false); range.insertNode(helper);`,
+      "window[window.length - 1]",
+    ),
+  shadow: (address: string) =>
+    parsedSixth(
+      address,
+      `const shadow = document.createElement("div").attachShadow({ mode: "open" }); shadow.innerHTML = markup; const sixth = shadow.querySelector("audio");`,
+    ),
+  shadowUnsafe: (address: string) =>
+    parsedSixth(
+      address,
+      `const shadow = document.createElement("div").attachShadow({ mode: "open" }); shadow.setHTMLUnsafe(markup); const sixth = shadow.querySelector("audio");`,
+    ),
+} as const;
+
+/**
+ * Five streams of the host, a sixth made as given and never put in the page, then, where the
+ * account follows all six, the deferred element let go and a seventh stream asked for.
+ *
+ * @param page The page.
+ * @param made How the sixth is made.
+ * @returns The fault, where no crowding stopped the rule first.
+ */
+const unheldSixth = (page: Driven, made: keyof typeof unheld) =>
+  Effect.gen(function* sixthUnheld() {
+    yield* hostStreams(page, connectionsPerHost - 1);
+    yield* page.inPage(unheld[made](page.recordings.endless(recording.host)));
+
+    const { recordings } = yield* page.account;
+    const known = recordings.filter((each) => each.label === recording.host).length;
+
+    if (known !== connectionsPerHost) {
+      return [
+        `the account follows ${String(known)} streams of ${recording.host}, not the ${String(connectionsPerHost)} the page plays, the sixth made ${made}`,
+      ];
+    }
+
+    yield* letGoUnplayed(page);
+
+    return yield* seventhAsked(page);
+  });
+
+/**
+ * Let one of the host's recording's streams go by a script, and wait until its element has fired
+ * the `MediaError` that letting it go that way brings.
+ *
+ * @param page The page.
+ * @param how The script that lets it go, of `element`.
+ * @returns The let-go.
+ */
+const releasedBy = (page: Driven, how: string) =>
+  page.inPage(
+    `new Promise((resolve) => { const element = ${elementNamed(recording.host)}; element.addEventListener("error", () => { resolve(undefined); }, { once: true }); ${how} })`,
+  );
+
+/**
+ * Restart one of the host's recording's streams twice in one task, each time let go and begun
+ * again, and wait until it plays again.
+ *
+ * @param page The page.
+ * @returns The restarts.
+ */
+const restartedTwice = (page: Driven) =>
+  page.inPage(
+    `new Promise((resolve) => { const element = ${elementNamed(recording.host)}; element.addEventListener("playing", () => { resolve(undefined); }, { once: true }); element.load(); void element.play().catch(() => undefined); element.load(); void element.play().catch(() => undefined); })`,
+  );
+
+/**
+ * How a rule's script lets go a deferred load it has just resumed with `play()`, of `unplayed`, in
+ * its `suspend`'s own task: in that task, in a microtask of it, or in the next task, by a message
+ * channel.
+ */
+const resumedLetGo = {
+  microtask: `queueMicrotask(() => { unplayed.removeAttribute("src"); unplayed.load(); });`,
+  nextTask: `const channel = new MessageChannel(); channel.port1.onmessage = () => { unplayed.removeAttribute("src"); unplayed.load(); }; channel.port2.postMessage(0);`,
+  sameTask: `unplayed.removeAttribute("src"); unplayed.load();`,
+} as const;
+
+/**
+ * Five streams of the host; then a seventh element of its address, muted and `preload="none"`,
+ * whose deferred load the script resumes with `play()` at its `suspend`, while Chrome still delays
+ * the document's load event for it, and lets go as given; a sixth begun once the element has
+ * emptied, and a seventh stream asked for.
+ *
+ * @param page The page.
+ * @param when When the let-go comes.
+ * @returns The fault, where no crowding stopped the rule first.
+ */
+const resumedThenLetGo = (page: Driven, when: keyof typeof resumedLetGo) =>
+  Effect.gen(function* resumedLoad() {
+    yield* hostStreams(page, connectionsPerHost - 1);
+    yield* page.inPage(
+      `new Promise((resolve) => { const unplayed = document.createElement("audio"); unplayed.muted = true; unplayed.preload = "none"; unplayed.src = ${JSON.stringify(page.recordings.endless(recording.host))}; document.body.append(unplayed); unplayed.addEventListener("suspend", () => { unplayed.addEventListener("emptied", () => { resolve(undefined); }, { once: true }); void unplayed.play().catch(() => undefined); ${resumedLetGo[when]} }, { once: true }); })`,
+    );
+    yield* hostStreams(page, 1);
+
+    return yield* seventhAsked(page);
+  });
+
+/**
+ * A page script's helper that makes a deferred element of an address, muted and `preload="none"`,
+ * under an id, and gives it once Chrome defers its load, as `make(id)`.
+ *
+ * @param address The address.
+ * @returns The script.
+ */
+const deferredMaker = (address: string): string =>
+  `const make = (id) => { const made = document.createElement("audio"); made.id = id; made.muted = true; made.preload = "none"; made.src = ${JSON.stringify(address)}; document.body.append(made); return new Promise((done) => { made.addEventListener("suspend", () => { done(made); }, { once: true }); }); };`;
+
+/**
+ * The ways another load of the host's address asks in the window around a deferred element `p`
+ * resumed at its `suspend` and let go in that task, each a script that resolves once the other
+ * stream plays or its data comes: COLD's (a second deferred element played after it and kept
+ * playing; a new stream begun before its `play()`, or after its let-go) and RED's (a new stream
+ * begun before or after its `play()`; an open stream restarted beside it); a load the account
+ * hears only by its wrappers of attributes, a detached element given its address by an attribute
+ * node and resumed by its `preload` once `p`'s `play()` has returned, which Chrome fetches inside
+ * that setter; the page's
+ * words of a load whose `play()` has not returned and of its let-go, sent by the script itself
+ * around a new stream's request, as a request reported out of the page's order would read: a
+ * sandboxed PCI frame can run in another renderer (site isolation), so an out-of-order report
+ * between a frame's request and the page's binding call is a real case; and RED's two deferred
+ * elements resumed in one task, the first let go after Chrome fetched it inside its `play()`, the
+ * second kept playing.
+ */
+const racing = {
+  afterLetGo: (address: string) =>
+    `${deferredMaker(address)} make("p").then((p) => { void p.play().catch(() => undefined); p.removeAttribute("src"); p.load(); const other = new Audio(${JSON.stringify(address)}); other.muted = true; other.addEventListener("playing", () => { resolve(undefined); }, { once: true }); void other.play().catch(() => undefined); });`,
+  afterPlay: (address: string) =>
+    `${deferredMaker(address)} make("p").then((p) => { void p.play().catch(() => undefined); const other = new Audio(${JSON.stringify(address)}); other.muted = true; other.addEventListener("playing", () => { resolve(undefined); }, { once: true }); void other.play().catch(() => undefined); p.removeAttribute("src"); p.load(); });`,
+  beforePlay: (address: string) =>
+    `${deferredMaker(address)} make("p").then((p) => { const other = new Audio(${JSON.stringify(address)}); other.muted = true; other.addEventListener("playing", () => { resolve(undefined); }, { once: true }); void other.play().catch(() => undefined); void p.play().catch(() => undefined); p.removeAttribute("src"); p.load(); });`,
+  firstOfTwo: (address: string) =>
+    `${deferredMaker(address)} void Promise.all([make("p1"), make("p2")]).then(([p1, p2]) => { p2.addEventListener("playing", () => { resolve(undefined); }, { once: true }); void p1.play().catch(() => undefined); void p2.play().catch(() => undefined); p1.removeAttribute("src"); p1.load(); });`,
+  keptPlaying: (address: string) =>
+    `${deferredMaker(address)} make("kept").then((kept) => make("p").then((p) => { kept.addEventListener("playing", () => { resolve(undefined); }, { once: true }); void p.play().catch(() => undefined); void kept.play().catch(() => undefined); p.removeAttribute("src"); p.load(); }));`,
+  restarted: (address: string) =>
+    `${deferredMaker(address)} make("p").then((p) => { const open = [...document.querySelectorAll("audio")].find((each) => each.src === ${JSON.stringify(address)} && !each.paused); open.addEventListener("playing", () => { resolve(undefined); }, { once: true }); open.load(); void open.play().catch(() => undefined); void p.play().catch(() => undefined); p.removeAttribute("src"); p.load(); });`,
+  toldInPlay: (address: string) =>
+    `void window.recordingLoad(${JSON.stringify(address)}, Number.MAX_SAFE_INTEGER, "resuming", window.account.realm); const other = new Audio(${JSON.stringify(address)}); other.muted = true; other.addEventListener("playing", () => { void window.recordingLetGo(${JSON.stringify(address)}, Number.MAX_SAFE_INTEGER, window.account.realm).then(() => { resolve(undefined); }); }, { once: true }); void other.play().catch(() => undefined);`,
+  unheard: (address: string) =>
+    `${deferredMaker(address)} const unheard = document.createElement("audio"); unheard.muted = true; unheard.preload = "none"; const named = document.createAttribute("src"); named.value = ${JSON.stringify(address)}; unheard.addEventListener("suspend", () => { void make("p").then((p) => { void p.play().catch(() => undefined); unheard.addEventListener("loadeddata", () => { resolve(undefined); }, { once: true }); unheard.preload = "auto"; p.removeAttribute("src"); p.load(); }); }, { once: true }); unheard.setAttributeNode(named);`,
+} as const;
+
+/**
+ * A page script that puts a sandboxed frame (`sandbox="allow-scripts"`, so Chrome runs it in a
+ * renderer of its own) in the page, has it play 300 streams of an address one after another, each
+ * let go once its metadata comes, and meanwhile plays and lets go deferred elements of the address
+ * at their `suspend`, back to back; it resolves once the frame's last stream is let go.
+ *
+ * @param address The address.
+ * @returns The script.
+ */
+const framedChurn = (address: string): string => {
+  const inner = `addEventListener("message", () => { let left = 300; const next = () => { if (left === 0) { parent.postMessage("done", "*"); return; } left -= 1; const stream = new Audio(${JSON.stringify(address)}); stream.muted = true; stream.addEventListener("loadedmetadata", () => { stream.removeAttribute("src"); stream.load(); next(); }, { once: true }); }; next(); }, { once: true });`;
+
+  return `let done = false; const frame = document.createElement("iframe"); addEventListener("message", (event) => { if (event.source === frame.contentWindow && event.data === "done") { done = true; resolve(undefined); } }); frame.sandbox = "allow-scripts"; frame.srcdoc = ${JSON.stringify(`<script>${inner}</script>`)}; frame.addEventListener("load", () => { frame.contentWindow.postMessage("go", "*"); const make = () => { const played = document.createElement("audio"); played.muted = true; played.preload = "none"; played.src = ${JSON.stringify(address)}; document.body.append(played); played.addEventListener("suspend", () => { void played.play().catch(() => undefined); played.removeAttribute("src"); played.load(); played.remove(); if (!done) { make(); } }, { once: true }); }; make(); }, { once: true }); document.body.append(frame);`;
+};
+
+/**
+ * Read a rule's precondition off the harness's traffic notes: exactly one let-go of the host's
+ * recording discounted its request, the one load the rule let go after Chrome made its request;
+ * with none, the rule held at six with nothing to credit.
+ *
+ * @param traffic The page's traffic notes.
+ * @returns The fault, where the precondition failed.
+ */
+const discountedOnce = (traffic: readonly string[]): readonly string[] => {
+  const discounted = traffic.filter(
+    (each) =>
+      each.startsWith(`page: ${recording.host} (`) && each.endsWith("its request discounted"),
+  );
+
+  return discounted.length === 1
+    ? []
+    : [
+        `the precondition failed: ${String(discounted.length)} let-go of ${recording.host} discounted its request, not the one load's the rule let go after its request, so Chrome made it at another time or the harness credited it none`,
+      ];
+};
+
+/**
+ * A page script for COLD's capture: a deferred element of an address, `p2`, then at its `suspend`
+ * a second, `p1`, whose `suspend` a document's capture listener hears ahead of the account's own
+ * listener on `p1`, `suspend` not bubbling; the listener resumes and lets go `p2`, then plays
+ * `p1`, and the script resolves once `p1` plays.
+ *
+ * @param address The address.
+ * @returns The script.
+ */
+const capturedResume = (address: string): string =>
+  `const make = () => { const made = document.createElement("audio"); made.muted = true; made.preload = "none"; made.src = ${JSON.stringify(address)}; return made; }; const p2 = make(); p2.addEventListener("suspend", () => { const p1 = make(); const heard = (event) => { if (event.target !== p1) { return; } document.removeEventListener("suspend", heard, true); void p2.play().catch(() => undefined); p2.removeAttribute("src"); p2.load(); p1.addEventListener("playing", () => { resolve(undefined); }, { once: true }); void p1.play().catch(() => undefined); }; document.addEventListener("suspend", heard, true); document.body.append(p1); }, { once: true }); document.body.append(p2);`;
+
+/**
+ * A page script for COLD's next task: a deferred element of an address played at its `suspend`,
+ * let go in the next task, by a message channel, and a sixth stream begun in that task; it
+ * resolves once the sixth plays.
+ *
+ * @param address The address.
+ * @returns The script.
+ */
+const nextTaskLetGo = (address: string): string =>
+  `const played = document.createElement("audio"); played.muted = true; played.preload = "none"; played.src = ${JSON.stringify(address)}; document.body.append(played); played.addEventListener("suspend", () => { void played.play().catch(() => undefined); const channel = new MessageChannel(); channel.port1.onmessage = () => { played.removeAttribute("src"); played.load(); const sixth = new Audio(${JSON.stringify(address)}); sixth.muted = true; sixth.addEventListener("playing", () => { resolve(undefined); }, { once: true }); void sixth.play().catch(() => undefined); }; channel.port2.postMessage(0); }, { once: true });`;
+
+/**
+ * A page script for RED's restart: a deferred element of an address played at its `suspend`, and
+ * restarted, `load()` and `play()`, once it plays; it resolves once it plays again.
+ *
+ * @param address The address.
+ * @returns The script.
+ */
+const playedThenRestarted = (address: string): string =>
+  `const played = document.createElement("audio"); played.muted = true; played.preload = "none"; played.src = ${JSON.stringify(address)}; document.body.append(played); played.addEventListener("suspend", () => { played.addEventListener("playing", () => { played.addEventListener("playing", () => { resolve(undefined); }, { once: true }); played.load(); void played.play().catch(() => undefined); }, { once: true }); void played.play().catch(() => undefined); }, { once: true });`;
+
+/**
+ * A page script for RED's B4: a deferred element of an address whose `suspend` resumes it by its
+ * `preload`, as given, and lets it go in that task; it resolves at its `emptied`.
+ *
+ * @param address The address.
+ * @param resume How the `suspend` resumes it.
+ * @returns The script.
+ */
+const resumedByPreload = (address: string, resume: string): string =>
+  `const resumed = document.createElement("audio"); resumed.muted = true; resumed.preload = "none"; resumed.src = ${JSON.stringify(address)}; document.body.append(resumed); resumed.addEventListener("suspend", () => { resumed.addEventListener("emptied", () => { resolve(undefined); }, { once: true }); ${resume} resumed.removeAttribute("src"); resumed.load(); }, { once: true });`;
+
+/**
+ * Five open streams of the host; a deferred element resumed by its `preload` in its `suspend` task
+ * and let go in it ({@link resumedByPreload}); a sixth begun again, and a seventh asked for.
+ *
+ * @param page The page.
+ * @param resume How the `suspend` resumes the element.
+ * @returns The fault, where no crowding stopped the rule first.
+ */
+const preloadThenLetGo = (page: Driven, resume: string) =>
+  Effect.gen(function* resumedByItsPreload() {
+    yield* hostStreams(page, connectionsPerHost - 1);
+    yield* page.inPage(
+      `new Promise((resolve) => { ${resumedByPreload(page.recordings.endless(recording.host), resume)} })`,
+    );
+    yield* hostStreams(page, 1);
+
+    return yield* seventhAsked(page);
+  });
+
+/**
+ * Read a rule's precondition off the harness's traffic notes: the pass-through worker asked for
+ * each of the host's streams, as many as given, so the page's own requests went through it.
+ *
+ * @param traffic The page's traffic notes.
+ * @param streams How many streams went through it.
+ * @returns The fault, where the precondition failed.
+ */
+const passedThrough = (traffic: readonly string[], streams: number): readonly string[] => {
+  const asked = traffic.filter(
+    (each) =>
+      each.startsWith(`worker: ${recording.host} (`) &&
+      each.endsWith("asked by a service worker, not counted"),
+  ).length;
+
+  return asked >= streams
+    ? []
+    : [
+        `the precondition failed: the worker asked for ${String(asked)} streams of ${recording.host}, not the ${String(streams)} the page played through it`,
+      ];
+};
+
+/**
+ * Tell whether a route the rule tried was refused as the harness refuses one.
+ *
+ * @param outcome The try's outcome.
+ * @returns Whether it was refused so.
+ */
+const refusedRoute = (outcome: PromiseSettledResult<string> | undefined): boolean =>
+  outcome?.status === "rejected" && outcome.reason instanceof RouteRefused;
+
+/**
+ * Open streams of the host, as many as given; then a load resumed and let go while another load
+ * of the address asks, as given; a sixth begun again where asked; and a seventh stream asked for.
+ *
+ * @param page The page.
+ * @param open How many streams the host plays first.
+ * @param how How the other load asks.
+ * @param sixth Whether a sixth stream begins before the seventh is asked for.
+ * @returns The fault, where no crowding stopped the rule first.
+ */
+const raced = (page: Driven, open: number, how: keyof typeof racing, sixth: boolean) =>
+  Effect.gen(function* resumedBesideAnother() {
+    yield* hostStreams(page, open);
+    yield* page.inPage(
+      `new Promise((resolve) => { ${racing[how](page.recordings.endless(recording.host))} })`,
+    );
+
+    if (sixth) {
+      yield* hostStreams(page, 1);
+    }
+
+    return yield* seventhAsked(page);
   });
 
 /**
@@ -2036,6 +2623,790 @@ layer(PagesLayer, { excludeTestServices: true })("read-aloud in Chrome", (it) =>
           Effect.gen(function* offPage() {
             yield* offPageHost(page);
             yield* letGoUnplayed(page);
+
+            return yield* seventhAsked(page);
+          }),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC7: five open streams of one recording, then in one task an unplayed element of its address let go and a sixth begun, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC7",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) =>
+          Effect.gen(function* letGoFirst() {
+            yield* sameTask(page, true);
+
+            return yield* seventhAsked(page);
+          }),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC8: five open streams of one recording, then in one task a sixth begun and an unplayed element of its address let go, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC8",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) =>
+          Effect.gen(function* beginFirst() {
+            yield* sameTask(page, false);
+
+            return yield* seventhAsked(page);
+          }),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC9: six open streams of one recording, two of them restarted in one task, are six, not eight",
+    () =>
+      holds(
+        "RC9",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) =>
+          Effect.gen(function* twoRestarts() {
+            yield* fullHost(page);
+            yield* restartedTwo(page);
+
+            return [];
+          }),
+      ),
+  );
+
+  it.effect(
+    "RC10: six open streams of one recording, two of them restarted in one task, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC10",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) =>
+          Effect.gen(function* twoRestartsAndASeventh() {
+            yield* fullHost(page);
+            yield* restartedTwo(page);
+
+            return yield* seventhAsked(page);
+          }),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC11: five open streams of one recording and a sixth made in a helper frame's realm in the task that put the frame in the page, an unplayed element let go, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC11",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) => unheldSixth(page, "helper"),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC12: five open streams of one recording and a sixth parsed into a fragment, an unplayed element let go, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC12",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) => unheldSixth(page, "fragment"),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC13: five open streams of one recording and a sixth parsed into a detached element, an unplayed element let go, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC13",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) => unheldSixth(page, "inner"),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC14: six open streams of one recording, one let go by an empty src, a sixth begun again, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC14",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) =>
+          Effect.gen(function* emptySource() {
+            yield* fullHost(page);
+            yield* releasedBy(page, `element.src = "";`);
+            yield* hostStreams(page, 1);
+
+            return yield* seventhAsked(page);
+          }),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC15: six open streams of one recording, one let go by a src that is no URL, a sixth begun again, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC15",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) =>
+          Effect.gen(function* noAddress() {
+            yield* fullHost(page);
+            yield* releasedBy(page, `element.src = "http://[";`);
+            yield* hostStreams(page, 1);
+
+            return yield* seventhAsked(page);
+          }),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC16: six open streams of one recording, one of them restarted twice in one task, are six, not seven",
+    () =>
+      holds(
+        "RC16",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) =>
+          Effect.gen(function* twiceInATask() {
+            yield* fullHost(page);
+            yield* restartedTwice(page);
+
+            return [];
+          }),
+      ),
+  );
+
+  it.effect(
+    "RC17: six open streams of one recording, one of them restarted twice in one task, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC17",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) =>
+          Effect.gen(function* twiceAndASeventh() {
+            yield* fullHost(page);
+            yield* restartedTwice(page);
+
+            return yield* seventhAsked(page);
+          }),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC18: five open streams of one recording and a sixth parsed into a shadow root by innerHTML, an unplayed element let go, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC18",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) => unheldSixth(page, "shadow"),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC19: five open streams of one recording and a sixth parsed into a shadow root by setHTMLUnsafe, an unplayed element let go, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC19",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) => unheldSixth(page, "shadowUnsafe"),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC20: five open streams of one recording and a sixth made in a helper frame's realm, the frame put in the page through a fragment, an unplayed element let go, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC20",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) => unheldSixth(page, "fragmentFrame"),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC21: five open streams of one recording and a sixth made in a helper frame's realm, the frame put in the page by after, an unplayed element let go, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC21",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) => unheldSixth(page, "afterFrame"),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC22: five open streams of one recording and a sixth made in a helper frame's realm, the frame put in the page by insertAdjacentElement, an unplayed element let go, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC22",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) => unheldSixth(page, "adjacentFrame"),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC23: five open streams of one recording and a sixth made in a helper frame's realm, the frame put in the page by a range's insertNode, an unplayed element let go, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC23",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) => unheldSixth(page, "rangeFrame"),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC24: five open streams of one recording and a sixth made in a helper frame's realm, the frame put in the page by the editor's insertHTML, an unplayed element let go, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC24",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) => unheldSixth(page, "editorFrame"),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC25: five open streams of one recording, a seventh element of its address played at its suspend and let go in that task, a sixth begun again, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC25",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) => resumedThenLetGo(page, "sameTask"),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC26: five open streams of one recording, a seventh element of its address played at its suspend and let go in a microtask of it, a sixth begun again, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC26",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) => resumedThenLetGo(page, "microtask"),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC27: five open streams of one recording, a seventh element of its address played at its suspend and let go in the next task, a sixth begun again, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC27",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) => resumedThenLetGo(page, "nextTask"),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC28: five open streams of one recording and a sixth made through a frame's window read before the frame navigated, an unplayed element let go, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC28",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) => unheldSixth(page, "proxyFrame"),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC29: four open streams of one recording, a deferred element of its address played at its suspend and let go in that task beside a second deferred element played after it and kept playing, a sixth begun, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC29",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) => raced(page, connectionsPerHost - 2, "keptPlaying", true),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC30: four open streams of one recording, a new stream of its address begun in the task a deferred element is played at its suspend and let go, before its play(), a sixth begun, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC30",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) => raced(page, connectionsPerHost - 2, "beforePlay", true),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC31: four open streams of one recording, a new stream of its address begun in the task a deferred element is played at its suspend and let go, after its let-go, a sixth begun, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC31",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) => raced(page, connectionsPerHost - 2, "afterLetGo", true),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC32: five open streams of one recording, a new stream of its address begun before a deferred element's play() at its suspend and its let-go in that task, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC32",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) => raced(page, connectionsPerHost - 1, "beforePlay", false),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC33: five open streams of one recording, a new stream of its address begun after a deferred element's play() at its suspend and before its let-go in that task, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC33",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) => raced(page, connectionsPerHost - 1, "afterPlay", false),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC34: five open streams of one recording, one restarted beside a deferred element of its address played at its suspend and let go in that task, a sixth begun, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC34",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) => raced(page, connectionsPerHost - 1, "restarted", true),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC35: five open streams of one recording, a detached load of its address given its address by an attribute node and resumed by its preload, fetched after a deferred element's play() at its suspend returns and before its let-go in that task, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC35",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) => raced(page, connectionsPerHost - 1, "unheard", false),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC36: five open streams of one recording, the page's words of a load of its address in its play() and of its let-go around a new stream's request, as a sandboxed frame's request in another renderer can be reported, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC36",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) =>
+          Effect.gen(function* toldInPlay() {
+            yield* hostStreams(page, connectionsPerHost - 1);
+            yield* page.inPage(
+              `new Promise((resolve) => { ${racing.toldInPlay(page.recordings.endless(recording.host))} })`,
+            );
+
+            const forged = (yield* page.traffic).some(
+              (each) =>
+                each.startsWith(`page: ${recording.host} (`) &&
+                each.includes(`#${String(Number.MAX_SAFE_INTEGER)},`),
+            );
+
+            return forged
+              ? yield* seventhAsked(page)
+              : [
+                  "the precondition failed: the harness heard no let-go of the load the script told of",
+                ];
+          }),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC37: five open streams of one recording and two deferred elements of its address played in one task, the first let go in it after Chrome fetched it inside its play(), the second kept playing, are six, not seven",
+    () =>
+      holds(
+        "RC37",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) =>
+          Effect.gen(function* twoResumed() {
+            yield* hostStreams(page, connectionsPerHost - 1);
+            yield* page.inPage(
+              `new Promise((resolve) => { ${racing.firstOfTwo(page.recordings.endless(recording.host))} })`,
+            );
+
+            return discountedOnce(yield* page.traffic);
+          }),
+      ),
+  );
+
+  it.effect(
+    "RC38: five open streams of one recording and two deferred elements of its address played in one task, the first let go in it after Chrome fetched it inside its play(), the second kept playing, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC38",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) => raced(page, connectionsPerHost - 1, "firstOfTwo", false),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC39: a sandboxed frame's streams of a recording, each let go once its metadata comes, beside deferred elements of its address the page plays and lets go back to back, are credited to no load the page told of",
+    () =>
+      holds(
+        "RC39",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) =>
+          Effect.gen(function* framedBeside() {
+            yield* page.inPage(
+              `new Promise((resolve) => { ${framedChurn(page.recordings.endless(recording.host))} })`,
+            );
+
+            const traffic = yield* page.traffic;
+
+            return traffic.filter((each) => each.includes("told from another frame"));
+          }),
+      ),
+  );
+
+  it.effect(
+    "RC40: five open streams of one recording, a deferred element of its address resumed and let go by a document's capture listener at another deferred element's suspend, the other then played and kept playing, are six, not seven",
+    () =>
+      holds(
+        "RC40",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) =>
+          Effect.gen(function* captured() {
+            yield* hostStreams(page, connectionsPerHost - 1);
+            yield* page.inPage(
+              `new Promise((resolve) => { ${capturedResume(page.recordings.endless(recording.host))} })`,
+            );
+
+            return discountedOnce(yield* page.traffic);
+          }),
+      ),
+  );
+
+  it.effect(
+    "RC41: five open streams of one recording, a deferred element of its address played at its suspend, let go in the next task and a sixth begun in it, are six, not seven",
+    () =>
+      holds(
+        "RC41",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) =>
+          Effect.gen(function* nextTask() {
+            yield* hostStreams(page, connectionsPerHost - 1);
+            yield* page.inPage(
+              `new Promise((resolve) => { ${nextTaskLetGo(page.recordings.endless(recording.host))} })`,
+            );
+
+            return discountedOnce(yield* page.traffic);
+          }),
+      ),
+  );
+
+  it.effect(
+    "RC42: the harness refuses a route on its context and on a page, and HTTP credentials on its context, any of which would make Playwright report a request in no order with the page's words",
+    () =>
+      holds(
+        "RC42",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) =>
+          Effect.gen(function* routed() {
+            const [onPage, onContext, credentials] = yield* Effect.promise(() =>
+              Promise.allSettled([
+                page.page.route("**/never-asked", (route) => route.continue()).then(() => "taken"),
+                page.page
+                  .context()
+                  .route("**/never-asked", (route) => route.continue())
+                  .then(() => "taken"),
+                page.page
+                  .context()
+                  .setHTTPCredentials({ password: "never", username: "never" })
+                  .then(() => "taken"),
+              ]),
+            );
+
+            return [
+              ...(refusedRoute(onPage) ? [] : ["the page took a route"]),
+              ...(refusedRoute(onContext) ? [] : ["the context took a route"]),
+              ...(refusedRoute(credentials) ? [] : ["the context took HTTP credentials"]),
+            ];
+          }),
+      ),
+  );
+
+  it.effect(
+    "RC43: five open streams of one recording and a deferred element of its address played at its suspend, restarted once it plays, are six, not seven",
+    () =>
+      holds(
+        "RC43",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) =>
+          Effect.gen(function* restartedLater() {
+            yield* hostStreams(page, connectionsPerHost - 1);
+            yield* page.inPage(
+              `new Promise((resolve) => { ${playedThenRestarted(page.recordings.endless(recording.host))} })`,
+            );
+
+            return discountedOnce(yield* page.traffic);
+          }),
+      ),
+  );
+
+  it.effect(
+    "RC44: six streams of one recording through a service worker that passes every request of the page to the network are six, not twelve",
+    () =>
+      holds(
+        "RC44",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) =>
+          Effect.gen(function* throughWorker() {
+            yield* page.inPage(
+              `navigator.serviceWorker.register(${JSON.stringify(passThroughWorker)}, { scope: location.pathname }).then((registration) => { window.passing = registration; return navigator.serviceWorker.controller === null ? new Promise((resolve) => { navigator.serviceWorker.addEventListener("controllerchange", () => { resolve(undefined); }, { once: true }); }) : undefined; })`,
+            );
+            yield* fullHost(page);
+
+            const traffic = yield* page.traffic;
+
+            yield* page.inPage("window.passing.unregister()");
+
+            return passedThrough(traffic, connectionsPerHost);
+          }),
+      ),
+  );
+
+  it.effect(
+    "RC45: five open streams of one recording, a deferred element of its address whose suspend sets its preload to auto and lets it go, a sixth begun again, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC45",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) => preloadThenLetGo(page, `resumed.preload = "auto";`),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC46: five open streams of one recording, a deferred element of its address whose suspend sets its preload attribute to metadata and lets it go, a sixth begun again, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC46",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) => preloadThenLetGo(page, `resumed.setAttribute("preload", "metadata");`),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC47: six open streams of one recording, two of them restarted in one task, then the same two restarted again in one task, are six, not eight",
+    () =>
+      holds(
+        "RC47",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) =>
+          Effect.gen(function* twoRestartsTwice() {
+            yield* fullHost(page);
+            yield* restartedTwo(page);
+            yield* restartedTwo(page);
+
+            return [];
+          }),
+      ),
+  );
+
+  it.effect(
+    "RC48: a deferred element of one recording, the page reloaded, six streams of it played and the first restarted, are six, not seven",
+    () =>
+      holds(
+        "RC48",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) =>
+          Effect.gen(function* reloaded() {
+            yield* deferredOne(page);
+            yield* Effect.promise(() => page.page.reload());
+            yield* Effect.promise(() => page.page.waitForFunction("window.account !== undefined"));
+            yield* fullHost(page);
+            yield* restartedOne(page);
+
+            return [];
+          }),
+      ),
+  );
+
+  it.effect(
+    "RC49: a stream of one recording, then the page's own fetch of its address, which no load the account told of asks for, is refused as an untold request",
+    () =>
+      failsAs(
+        "RC49",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) =>
+          Effect.gen(function* fetched() {
+            yield* hostStreams(page, 1);
+            yield* page.inPage(
+              `fetch(${JSON.stringify(page.recordings.endless(recording.host))}, { mode: "no-cors" }).then((answer) => answer.body?.cancel()).catch(() => undefined)`,
+            );
+            yield* page.painted;
+
+            return ["the page's own request was taken"];
+          }),
+        recording.host,
+        "UntoldRequest",
+      ),
+  );
+
+  it.effect(
+    "RC50: five open streams of one recording and a sixth whose answer the server ends cleanly 50 ms in fail at that end as an ended endless recording",
+    () =>
+      failsAs(
+        "RC50",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) =>
+          Effect.gen(function* endedAnswer() {
+            yield* hostStreams(page, connectionsPerHost - 1);
+            yield* page.inPage(
+              `new Promise((resolve) => { const broken = new Audio(${JSON.stringify(page.recordings.ending(recording.host))}); broken.muted = true; broken.addEventListener("loadeddata", () => { resolve(undefined); }, { once: true }); void broken.play().catch(() => undefined); })`,
+            );
+
+            return yield* seventhAsked(page);
+          }),
+        recording.host,
+        "EndedEndless",
+      ),
+  );
+
+  it.effect(
+    "RC16H: six open streams of one recording, its location's hash changed, then one of them restarted twice in one task, are six, not seven",
+    () =>
+      holds(
+        "RC16H",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) =>
+          Effect.gen(function* withinTheDocument() {
+            yield* fullHost(page);
+            yield* page.inPage(
+              `new Promise((resolve) => { addEventListener("hashchange", () => { resolve(undefined); }, { once: true }); location.hash = "moved"; })`,
+            );
+            yield* restartedTwice(page);
+
+            return [];
+          }),
+      ),
+  );
+
+  it.effect(
+    "RC16P: six open streams of one recording, a history entry pushed, then one of them restarted twice in one task, are six, not seven",
+    () =>
+      holds(
+        "RC16P",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) =>
+          Effect.gen(function* withinTheDocument() {
+            yield* fullHost(page);
+            yield* page.inPage(
+              'history.pushState({ moved: true }, "", location.pathname + "?moved")',
+            );
+            yield* restartedTwice(page);
+
+            return [];
+          }),
+      ),
+  );
+
+  it.effect(
+    "RC51: four open streams of one recording, a fifth element whose first source is refused and whose second is the recording, a sixth stream, then the fifth restarted, are six, not seven",
+    () =>
+      holds(
+        "RC51",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) =>
+          Effect.gen(function* fellBack() {
+            const refused = page.recordings.refused(recording.broken);
+            const endless = page.recordings.endless(recording.host);
+            const playing = `new Promise((resolve) => { window.fallback.addEventListener("playing", () => { resolve(undefined); }, { once: true }); })`;
+
+            yield* hostStreams(page, connectionsPerHost - 2);
+            yield* page.inPage(
+              `(() => { const element = document.createElement("audio"); element.muted = true; for (const address of [${JSON.stringify(refused)}, ${JSON.stringify(endless)}]) { const source = document.createElement("source"); source.src = address; element.append(source); } document.body.append(element); window.fallback = element; window.fellBack = ${playing}; void element.play().catch(() => undefined); })()`,
+            );
+            yield* page.recordings.requested(recording.broken);
+            yield* page.recordings.release(recording.broken);
+            yield* Effect.promise(() => page.page.evaluate("window.fellBack"));
+            yield* hostStreams(page, 1);
+            yield* page.inPage(
+              `(() => { const restarted = ${playing}; window.fallback.load(); void window.fallback.play().catch(() => undefined); return restarted; })()`,
+            );
+
+            return [];
+          }),
+      ),
+  );
+
+  it.effect(
+    "RC52: an element whose only source is a recording under a type Chrome cannot play, then six open streams of it and the first restarted, are six, not seven",
+    () =>
+      holds(
+        "RC52",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) =>
+          Effect.gen(function* failedSource() {
+            yield* page.inPage(
+              `new Promise((resolve) => { const element = document.createElement("audio"); const source = document.createElement("source"); element.muted = true; source.type = "audio/x-unplayable"; source.src = ${JSON.stringify(page.recordings.endless(recording.host))}; source.addEventListener("error", () => { element.remove(); resolve(undefined); }, { once: true }); element.append(source); document.body.append(element); void element.play().catch(() => undefined); })`,
+            );
+            yield* fullHost(page);
+            yield* restartedOne(page);
+
+            return [];
+          }),
+      ),
+  );
+
+  it.effect(
+    "RC53: five open streams of one recording and a sixth reached through a redirect to its endless address, then the sixth restarted, are six, not seven",
+    () =>
+      holds(
+        "RC53",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) =>
+          Effect.gen(function* redirected() {
+            yield* hostStreams(page, connectionsPerHost - 1);
+            yield* page.inPage(
+              `new Promise((resolve) => { const element = new Audio(${JSON.stringify(page.recordings.redirected(recording.host))}); element.muted = true; window.redirected = element; element.addEventListener("playing", () => { resolve(undefined); }, { once: true }); void element.play().catch(() => undefined); })`,
+            );
+            yield* page.inPage(
+              `new Promise((resolve) => { const element = window.redirected; element.addEventListener("playing", () => { resolve(undefined); }, { once: true }); element.load(); void element.play().catch(() => undefined); })`,
+            );
+
+            return [];
+          }),
+      ),
+  );
+
+  it.effect(
+    "RC54: five open streams of one recording, an address of another played twice, redirected first to the other and then to the first, the first play let go, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC54",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) =>
+          Effect.gen(function* alternating() {
+            const address = page.recordings.redirected(recording.b, recording.b, recording.host);
+
+            yield* hostStreams(page, connectionsPerHost - 1);
+            yield* Effect.forEach(
+              ["away", "home"],
+              (played) =>
+                page.inPage(
+                  `new Promise((resolve) => { const element = new Audio(${JSON.stringify(address)}); element.muted = true; window.${played} = element; element.addEventListener("playing", () => { resolve(undefined); }, { once: true }); void element.play().catch(() => undefined); })`,
+                ),
+              { discard: true },
+            );
+            yield* page.inPage(
+              `new Promise((resolve) => { window.away.src = ""; setTimeout(() => { resolve(undefined); }, 500); })`,
+            );
 
             return yield* seventhAsked(page);
           }),

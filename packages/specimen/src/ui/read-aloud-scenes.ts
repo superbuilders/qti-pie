@@ -23,10 +23,16 @@ import { standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import type { Recording, Seen } from "#specimen/ui/hydrate-account.ts";
 import type { Scene } from "#specimen/ui/hydrate-page.ts";
-import { endlessAddress, HydrationFailure, scenePages } from "#specimen/ui/hydrated.ts";
+import {
+  EndedEndless,
+  endlessAddress,
+  HydrationFailure,
+  scenePages,
+} from "#specimen/ui/hydrated.ts";
 import type {
   Answering,
   CrowdedRecording,
+  UntoldRequest,
   HydratedScene,
   Recordings,
 } from "#specimen/ui/hydrated.ts";
@@ -48,28 +54,15 @@ export class DrivingFailure extends Data.TaggedError("DrivingFailure")<{
 }
 
 /**
- * A recording the harness answers endlessly has an end the page knows, its length finite: the
- * harness's endless answer broke, so no reading of the page can tell the page's silence from the
- * recording's own end. Every read of a page's account refuses it ({@link Driven.account}), so a
- * reading of an endless recording's state never rests on its length.
- */
-export class EndedEndless extends Data.TaggedError("EndedEndless")<{
-  readonly duration: number;
-  readonly name: string;
-}> {
-  /**
-   * The recording and the end the page knows.
-   */
-  override get message(): string {
-    return `Recording ${this.name} was to be endless, but the page knows its end, at ${String(this.duration)} s: the harness's endless answer broke, so no reading of the page can tell the page's doing from the recording's end. Mend the endless answer (answerEndless in #specimen/ui/hydrated.ts).`;
-  }
-}
-
-/**
  * A step of a rule failed: driving the page, the page itself, a request of one recording past
  * Chrome's connections to its host, or an endless recording that ended.
  */
-export type RuleFailure = CrowdedRecording | DrivingFailure | EndedEndless | HydrationFailure;
+export type RuleFailure =
+  | CrowdedRecording
+  | DrivingFailure
+  | EndedEndless
+  | HydrationFailure
+  | UntoldRequest;
 
 /**
  * One item of a page as a rule asks for it: its document, its instance, the address of each of its
@@ -232,7 +225,7 @@ export interface Driven {
    * than it opens connections to its host ({@link CrowdedRecording}): a rule raced with it ends at
    * the request held back, whoever made it, rather than wait on it for good.
    */
-  readonly crowded: Effect.Effect<never, CrowdedRecording>;
+  readonly crowded: Effect.Effect<never, CrowdedRecording | EndedEndless | UntoldRequest>;
   /**
    * Play a media element of the host's own, heard, or muted and looping, in the page or in a frame
    * of it, then wait as {@link Driven.heard} waits.
@@ -437,7 +430,10 @@ const drivenOf = (hydrated: HydratedScene): Driven => {
 
     return ended === undefined
       ? read
-      : yield* new EndedEndless({ duration: ended.duration, name: ended.label });
+      : yield* new EndedEndless({
+          end: `the page knows its end, at ${String(ended.duration)} s`,
+          name: ended.label,
+        });
   });
 
   /**
