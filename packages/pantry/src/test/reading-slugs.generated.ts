@@ -272,6 +272,9 @@ export const readingSlugs = [
   "outside-grader-family",
   "reply-summary",
   "dated-timeback-fallbacks",
+  "timeback-overfull",
+  "score-read-mappings",
+  "condition-order",
 ] as const;
 
 /**
