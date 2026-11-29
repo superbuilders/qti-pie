@@ -761,10 +761,6 @@ export interface BlocksFrame {
     at: Anchor,
   ) => Effect.Effect<void, BlocksFailure | DropNotDelivered | TapNotDelivered>;
   /**
-   * Give the box of a kind's area on a place's mat, where its pieces lie.
-   */
-  readonly area: (kind: Kind, place: Place) => Effect.Effect<Box, BlocksFailure>;
-  /**
    * Drag the first piece of a kind in a place out of the frame and let go there, where the frame
    * cannot hear the release, then bring the pointer back over the tray with no button held.
    *
@@ -946,7 +942,7 @@ const matMeant = (place: Place): ElementMeant => meantFor(`[data-place="${place}
  * Where a mat is tapped or dropped on, inside its box: the middle of its top edge, inside its
  * margin, where no piece sits.
  */
-const matAnchor = anchoredAt(0.5, 0, 0, 6);
+const matAnchor = anchoredAt(0.5, 0, 0, 2);
 
 /**
  * Name a press on a place's mat where no piece sits, the middle of its top edge.
@@ -1079,7 +1075,7 @@ export const centreOf = (box: Box): Point => ({
  */
 const matPointOf = (box: Box): Point => ({
   x: box.x + box.width / 2,
-  y: box.y + 6,
+  y: box.y + 2,
 });
 
 /**
@@ -1302,7 +1298,6 @@ const openOn = (
 
     return {
       address: Effect.sync(() => page.url()),
-      area: (kind, place) => boxOf(frame, `[data-area="${kind}"][data-in="${place}"]`),
       boxes: (kind, place) =>
         Effect.andThen(
           settledFor(frame, attempt, `measured the ${kind}`, unsettled),

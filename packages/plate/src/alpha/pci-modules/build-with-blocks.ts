@@ -37,21 +37,17 @@
  *   a piece the child never meant to move.
  * - **A lost release is no move.** A drag whose release the frame never hears (the pointer let go
  *   outside the frame, the window left) moves nothing: the piece stays where it lay.
- * - **Tidy groups, fixed slots.** Pieces sit in slots by kind: flats in rows of the square root of
- *   their supply rounded up, rods in rows of ten, cubes in rows of five, the rods and cubes beside
- *   each other on one floor under the flats. Each kind's slots on each mat lie in an area of their
- *   own, drawn faintly under them, so the line between the rods and the cubes is one the child
- *   sees. Each mat has a slot for every piece of its kind's supply, numbered from the bottom row's
- *   left end, rows filling upwards as pieces rest on a floor; a piece a tap moves takes the lowest
- *   free slot, and a piece a drag lets go takes the free slot of the lowest such row nearest where
- *   it was let go (its own slot included), so a rod set down at the right of its area lies at the
- *   right, a rod dragged along its mat moves along it, and one dropped across the line lies just
- *   inside its area; a piece leaving leaves its slot free, so no piece moves but the one the child
- *   moved.
- * - **No line the child cannot see.** A drag is let go on the mat its piece is drawn over, judged by
- *   the piece's middle, not the pointer, and the drawing divides between the two mats only at the
- *   middle of the gap between them: a piece let go anywhere over a mat, at any of its edges or past
- *   its outer edge, lands on that mat.
+ * - **A piece lies where it is set down.** A piece dragged onto a mat, or along it, lies where it was
+ *   let go, anywhere on the mat, kept inside the mat and a cube apart from every other piece: where
+ *   another piece stands in the way, it lies at the nearest free place beside it. So no line the
+ *   child cannot see divides a mat, and a rod let go among the cubes stays among them. A piece a
+ *   tap moves takes the first free slot of its kind, so tapped pieces stand in tidy groups: flats
+ *   in rows of the square root of their supply rounded up, rods in rows of ten, cubes in rows of
+ *   five, the rods and cubes beside each other on one floor under the flats, rows filling upwards.
+ *   A piece arriving moves no other piece. A drag is let go on the mat its piece is drawn over,
+ *   judged by the piece's middle, not the pointer, and the drawing divides between the two mats
+ *   only at the middle of the gap between them, so a piece let go past a mat's outer edge lands on
+ *   that mat.
  * - **Nothing counts.** No numeral, count or word is drawn, and the mat looks the same whether the
  *   number is reached or not. The pieces and mats have names for a screen reader alone ("rod in the
  *   tray", "mat"), none with a count.
@@ -155,6 +151,22 @@ type Hand =
   | { readonly kind: "chosen"; readonly piece: Piece }
   | { readonly kind: "empty" }
   | { readonly kind: "set-down"; readonly place: Place };
+
+/**
+ * A piece of a kind laid at a corner, in cubes.
+ */
+interface Laid {
+  readonly at: Point;
+  readonly kind: Kind;
+}
+
+/**
+ * Where a piece lies: its place, and its top left corner there, in cubes.
+ */
+interface Spot {
+  readonly at: Point;
+  readonly place: Place;
+}
 
 /**
  * The gesture that moves a piece: a tap on the other mat, or a drop at the corner its copy was let
@@ -471,19 +483,18 @@ define(["qtiCustomInteractionContext"], (context) => {
    */
   const largestCube = 24;
   /**
-   * The cubes between a kind's pieces and the edge of its area, between a mat's edge and its
-   * pieces, between the two mats, between the rods and the cubes, and between the flats and the
-   * band of rods and cubes below them.
+   * The cubes the child's own placing keeps between two pieces and between a piece and its mat's
+   * edge, a ring's half cube on each side, so no piece's ring, which takes its presses, ever
+   * reaches over another piece's; the cubes between a mat's edge and its pieces as they start,
+   * between the two mats, between the rods and the cubes, and between the flats and the band of
+   * rods and cubes below them.
    */
-  const spacing = { area: 0.5, band: 1.5, between: 2, mat: 1.5 } as const;
+  const spacing = { apart: 1, band: 1.5, between: 2, mat: 1.5 } as const;
   /**
-   * The colours: each kind's area on a mat and its edge, the blocks' blue and their outline
-   * (drawing guide, rule 8), the mats' surface and edges, and the ring of a chosen piece and of the
-   * mat it can go to.
+   * The colours: the blocks' blue and their outline (drawing guide, rule 8), the mats' surface and
+   * edges, and the ring of a chosen piece and of the mat it can go to.
    */
   const colours = {
-    area: "#f2f7fb",
-    areaEdge: "#a9c1d6",
     block: "#4aa3df",
     chosen: "#1d6fd1",
     mat: "#333333",
@@ -926,54 +937,16 @@ define(["qtiCustomInteractionContext"], (context) => {
         svg,
       ),
     };
-    for (const place of places) {
-      for (const kind of present) {
-        const block = blocks[kind];
-
-        svgElement(
-          "rect",
-          {
-            "aria-hidden": "true",
-            "data-area": kind,
-            "data-in": place,
-            fill: colours.area,
-            height: (block.height + 2 * spacing.area) * unit,
-            "pointer-events": "none",
-            rx: unit / 2,
-            stroke: colours.areaEdge,
-            "stroke-dasharray": "6 4",
-            "stroke-width": 1.5,
-            width: (block.width + 2 * spacing.area) * unit,
-            x: (corners[place] + spacing.mat + block.x - spacing.area) * unit,
-            y: (spacing.mat + block.y - spacing.area) * unit,
-          },
-          svg,
-        );
-      }
-    }
-
     /**
      * Each piece of the supply, by the group that draws it.
      */
     const owners = new Map<Element, Piece>();
     /**
-     * Give a place's slots for a kind, one for every piece of its supply, every one free.
-     *
-     * @param kind The kind.
-     * @returns The slots.
+     * Where each piece lies: its place and its top left corner there, in cubes. The first `placed`
+     * pieces of each kind start in the mat's first slots, the rest in the tray's; after that a
+     * piece lies wherever the child set it down.
      */
-    const freeSlots = (kind: Kind): (Piece | null)[] =>
-      Array.from({ length: countOf(kind) }, (): Piece | null => null);
-    /**
-     * Each kind's slots in each place, each holding its piece or null, free: a slot for every piece
-     * of the kind's supply in either place, so the place a piece goes to always has a free one. The
-     * first `placed` pieces of each kind start in the mat's first slots, the rest in the tray's.
-     */
-    const slots: Readonly<Record<Kind, Readonly<Record<Place, (Piece | null)[]>>>> = {
-      cubes: { mat: freeSlots("cubes"), tray: freeSlots("cubes") },
-      flats: { mat: freeSlots("flats"), tray: freeSlots("flats") },
-      rods: { mat: freeSlots("rods"), tray: freeSlots("rods") },
-    };
+    const spots = new Map<Piece, Spot>();
 
     for (const kind of present) {
       const extent = extents[kind];
@@ -1001,11 +974,12 @@ define(["qtiCustomInteractionContext"], (context) => {
         );
         drawPiece(kind, element);
         owners.set(element, piece);
-        if (index < onMat) {
-          slots[kind].mat[index] = piece;
-        } else {
-          slots[kind].tray[index - onMat] = piece;
-        }
+        spots.set(
+          piece,
+          index < onMat
+            ? { at: slotCorner(kind, "mat", index), place: "mat" }
+            : { at: slotCorner(kind, "tray", index - onMat), place: "tray" },
+        );
       }
     }
 
@@ -1017,8 +991,7 @@ define(["qtiCustomInteractionContext"], (context) => {
      * @param piece The piece.
      * @returns Its place.
      */
-    const placeOf = (piece: Piece): Place =>
-      slots[piece.kind].mat.includes(piece) ? "mat" : "tray";
+    const placeOf = (piece: Piece): Place => (spots.get(piece)?.place === "mat" ? "mat" : "tray");
 
     /**
      * Report whether the child may move pieces now.
@@ -1028,26 +1001,17 @@ define(["qtiCustomInteractionContext"], (context) => {
     const interacting = (): boolean => status === "interacting";
 
     /**
-     * Put one place's pieces of a kind in their slots, with their names, focus and chosen state.
-     *
-     * @param kind The kind.
-     * @param place The place.
+     * Put every piece where it lies, with its name, focus and chosen state.
      */
-    const settle = (kind: Kind, place: Place): void => {
-      for (const [slot, piece] of slots[kind][place].entries()) {
-        if (piece === null) {
-          continue;
-        }
-
-        const { x, y } = slotCorner(kind, place, slot);
-
+    const settle = (): void => {
+      for (const [piece, { at, place }] of spots) {
         piece.element.setAttribute(
           "transform",
-          `translate(${String(x * unit)} ${String(y * unit)})`,
+          `translate(${String(at.x * unit)} ${String(at.y * unit)})`,
         );
         piece.element.setAttribute(
           "aria-label",
-          `${names[kind]} ${place === "tray" ? "in the tray" : "on the mat"}`,
+          `${names[piece.kind]} ${place === "tray" ? "in the tray" : "on the mat"}`,
         );
         piece.element.setAttribute("tabindex", interacting() ? "0" : "-1");
         piece.element.setAttribute(
@@ -1058,13 +1022,10 @@ define(["qtiCustomInteractionContext"], (context) => {
     };
 
     /**
-     * Put every piece in its slot, and mark the mat the chosen or dragged piece can go to.
+     * Put every piece where it lies, and mark the mat the chosen or dragged piece can go to.
      */
     const layout = (): void => {
-      for (const kind of present) {
-        settle(kind, "tray");
-        settle(kind, "mat");
-      }
+      settle();
 
       const chosen = hand.kind === "chosen" ? hand.piece : undefined;
       const moving = dragged ?? chosen;
@@ -1085,7 +1046,8 @@ define(["qtiCustomInteractionContext"], (context) => {
      */
     const response = (): PciJson => {
       const counts = present.map(
-        (kind) => slots[kind].mat.filter((piece) => piece !== null).length,
+        (kind) =>
+          [...spots].filter(([piece, spot]) => piece.kind === kind && spot.place === "mat").length,
       );
 
       return counts.every((count) => count === 0) ? { list: null } : { list: { integer: counts } };
@@ -1128,45 +1090,76 @@ define(["qtiCustomInteractionContext"], (context) => {
     };
 
     /**
-     * Give the slot a piece lands in on a place: of the slots of its kind there that are free or
-     * its own, those in the lowest row, so rows fill upwards; of them, after a tap, the first, and
-     * after a drag the one nearest the corner it was let go at, so a piece set down at the right
-     * of its area lies at the right, and one dropped across the line from its area lies just
-     * inside it.
+     * Report whether two pieces' boxes, each a corner and a kind, stand closer than
+     * {@link spacing}'s apart.
+     *
+     * @param a One piece's kind and corner.
+     * @param b The other's.
+     * @returns Whether they do.
+     */
+    const crowd = (a: Laid, b: Laid): boolean =>
+      a.at.x < b.at.x + extents[b.kind].width + spacing.apart &&
+      b.at.x < a.at.x + extents[a.kind].width + spacing.apart &&
+      a.at.y < b.at.y + extents[b.kind].height + spacing.apart &&
+      b.at.y < a.at.y + extents[a.kind].height + spacing.apart;
+
+    /**
+     * Give where a piece lands on a place: the corner nearest the one it was meant for at which it
+     * lies inside the mat, {@link spacing}'s apart from its edge, and crowds no other piece there,
+     * searched over the mat in steps of that spacing. After a drag the corner meant is the one it
+     * was let go at, so it lies where the child set it down, or beside the pieces in the way; after
+     * a tap, the first of its kind's slots that no piece crowds, so tapped pieces stand in tidy
+     * groups. Where no corner is free, it lies at the one meant, kept inside the mat.
      *
      * @param piece The piece.
      * @param place Where it goes.
-     * @param at Where its corner was let go, in cubes, after a drag; none after a tap.
-     * @returns The slot's number.
+     * @param by The gesture.
+     * @returns The corner, in cubes.
      */
-    const landing = (piece: Piece, place: Place, at: Point | undefined): number => {
-      const { columns } = blocks[piece.kind];
-      const open = slots[piece.kind][place].flatMap((held, slot) =>
-        held === null || held === piece ? [slot] : [],
+    const landing = (piece: Piece, place: Place, by: Moved): Point => {
+      const { kind } = piece;
+      const extent = extents[kind];
+      const others = [...spots].flatMap(([other, spot]) =>
+        other !== piece && spot.place === place ? [{ at: spot.at, kind: other.kind }] : [],
       );
-      const [first = 0] = open;
-      const row = Math.floor(first / columns);
-      const lowest = open.filter((slot) => Math.floor(slot / columns) === row);
-      const away = (slot: number): number => {
-        const corner = slotCorner(piece.kind, place, slot);
-
-        return at === undefined ? slot : Math.hypot(corner.x - at.x, corner.y - at.y);
+      const free = (at: Point): boolean => others.every((other) => !crowd({ at, kind }, other));
+      const slotted = Array.from({ length: countOf(kind) }, (_, slot) =>
+        slotCorner(kind, place, slot),
+      );
+      const meant =
+        by.kind === "dropped" ? by.at : (slotted.find(free) ?? slotCorner(kind, place, 0));
+      const left = corners[place] + spacing.apart;
+      const right = corners[place] + matWidth - spacing.apart - extent.width;
+      const lowest = matHeight - spacing.apart - extent.height;
+      const within = {
+        x: Math.min(Math.max(meant.x, left), right),
+        y: Math.min(Math.max(meant.y, spacing.apart), lowest),
       };
 
-      let nearest = first;
+      if (free(within)) {
+        return within;
+      }
 
-      for (const slot of lowest) {
-        if (away(slot) < away(nearest)) {
-          nearest = slot;
+      let nearest: Point | undefined;
+      let distance = Number.POSITIVE_INFINITY;
+
+      for (let x = left; x <= right; x += spacing.apart) {
+        for (let y = spacing.apart; y <= lowest; y += spacing.apart) {
+          const away = Math.hypot(x - within.x, y - within.y);
+
+          if (away < distance && free({ x, y })) {
+            nearest = { x, y };
+            distance = away;
+          }
         }
       }
 
-      return nearest;
+      return nearest ?? within;
     };
 
     /**
-     * Move a piece to a place, into the slot it lands in there ({@link landing}), its own slot left
-     * free, leave the hand as the move leaves it, and tell the host when the response changed, by
+     * Move a piece to a place, where it lands there ({@link landing}), leave the hand as the move
+     * leaves it, and tell the host when the response changed, by
      * the PCI contract's event on the `dom`.
      *
      * @param piece The piece.
@@ -1176,12 +1169,9 @@ define(["qtiCustomInteractionContext"], (context) => {
      */
     const move = (piece: Piece, place: Place, by: Moved): void => {
       const from = placeOf(piece);
-      const held = slots[piece.kind];
-      const slot = landing(piece, place, by.kind === "dropped" ? by.at : undefined);
 
+      spots.set(piece, { at: landing(piece, place, by), place });
       hand = by.kind === "dropped" ? { kind: "empty" } : { kind: "set-down", place };
-      held[from][held[from].indexOf(piece)] = null;
-      held[place][slot] = piece;
 
       layout();
 

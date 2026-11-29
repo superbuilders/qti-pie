@@ -67,12 +67,11 @@
  *   on it is the child's alone (B9's taps, drags and floor swipe), never a pan of the page or the
  *   browser's swipe back.
  * - B14, no line the child cannot see (the assessment lead's reviewer, 2026-11-29: a rod dragged too
- *   far right "bounces back"): a piece held at its centre and let go at any edge's middle or any
- *   corner inside a mat's box lands on that mat, inside its kind's area, posting its count; the
- *   first of a kind let go at the mat's right edge lies at the right of its area and the second,
- *   let go at the left edge, at its left, never sent back across the area; a piece dragged along
- *   its own mat stays on it and relays nothing; and every piece let go at the tray's edges and
- *   corners goes back to the tray.
+ *   far right "bounces back"; main's ruling, free placement): a piece held at its centre and let go
+ *   at any edge's middle or any corner inside a mat's box lands on that mat, inside it, posting its
+ *   count; the first of a kind, let go on the empty mat, lies where it was let go, within one
+ *   piece's width of the point; a piece dragged along its own mat stays on it and relays nothing;
+ *   and every piece let go at the tray's edges and corners goes back to the tray.
  * - B15, the property contract: on every property set the module's record in
  *   `@qti-pie/plate/alpha/pci-modules` (`buildWithBlocks.properties`) admits, the PCI runs; a
  *   property outside the record is refused naming it and every name the record holds; a property
@@ -169,14 +168,15 @@ const posted = (supply: Counts, counts: Counts): Response => {
 /**
  * The points inside a mat's box a drop is let go at, its edges' middles and its corners, each
  * inside the mat by a fraction of a cube's side, so on the mat's own drawing (its rounded corners
- * included) and outside every piece's ring: the right edge first, then the left, as B14 reads them.
+ * included) and outside every piece's ring, which stays half a cube from the mat's edge wherever a
+ * piece lies: the right edge first, then the left, as B14 reads them.
  *
  * @param cube A cube's side as drawn, in pixels.
  * @returns Each point, named.
  */
 const edgesOf = (cube: number): readonly { readonly at: Anchor; readonly name: string }[] => {
-  const edge = cube / 2;
-  const corner = cube * 0.6;
+  const edge = cube / 4;
+  const corner = cube * 0.35;
 
   return [
     { at: anchoredAt(1, 0.5, -edge, 0), name: "right edge" },
@@ -220,6 +220,31 @@ const insideOf = (inner: Box, outer: Box): boolean =>
   inner.y >= outer.y &&
   inner.x + inner.width <= outer.x + outer.width &&
   inner.y + inner.height <= outer.y + outer.height;
+
+/**
+ * Give the point an anchor names inside a box.
+ *
+ * @param box The box.
+ * @param at The anchor.
+ * @returns The point.
+ */
+const anchorIn = (box: Box, at: Anchor): Point => ({
+  x: box.x + at.fraction.x * box.width + at.pixels.x,
+  y: box.y + at.fraction.y * box.height + at.pixels.y,
+});
+
+/**
+ * Give how far a point lies from a box: 0 inside it.
+ *
+ * @param box The box.
+ * @param point The point.
+ * @returns The distance.
+ */
+const awayFrom = (box: Box, point: Point): number =>
+  Math.hypot(
+    Math.max(box.x - point.x, 0, point.x - (box.x + box.width)),
+    Math.max(box.y - point.y, 0, point.y - (box.y + box.height)),
+  );
 
 /**
  * Put pieces on the mat, each kind's count of them, by tapping each piece and then the mat, or by
@@ -1070,7 +1095,7 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
       );
 
       it.effect(
-        `${item.id}: B14, a piece let go anywhere over a mat, at every edge and corner, lands on that mat, by its edge`,
+        `${item.id}: B14, a piece let go anywhere over a mat, at every edge and corner, lands on that mat, where it was let go`,
         () =>
           Effect.scoped(
             Effect.gen(function* everyEdge() {
@@ -1090,6 +1115,7 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
 
                 for (const [index, edge] of reached.entries()) {
                   const before = yield* frame.boxes(kind, "mat");
+                  const mat = yield* frame.mat("mat");
 
                   yield* frame.dragAt(kind, "tray", "mat", edge.at, 6);
                   counts[kind] = (counts[kind] ?? 0) + 1;
@@ -1101,24 +1127,17 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
                   );
 
                   const landed = arrivedIn(before, yield* frame.boxes(kind, "mat"));
-                  const area = yield* frame.area(kind, "mat");
 
                   assert.ok(
-                    insideOf(landed, area),
-                    `the ${kind} let go at the mat's ${edge.name} lies inside its area`,
+                    insideOf(landed, mat),
+                    `the ${kind} let go at the mat's ${edge.name} lies inside the mat`,
                   );
-
-                  if (index === 0) {
-                    assert.ok(
-                      area.x + area.width - (landed.x + landed.width) < landed.width,
-                      `the first ${kind}, let go at the mat's right edge, lies at the right of its area`,
-                    );
-                  } else if (index === 1) {
-                    assert.ok(
-                      landed.x - area.x < landed.width,
-                      `the second ${kind}, let go at the mat's left edge, lies at the left of its area`,
-                    );
-                  }
+                  assert.ok(
+                    index > 0 ||
+                      awayFrom(landed, anchorIn(mat, edge.at)) <=
+                        Math.min(landed.width, landed.height),
+                    `the first ${kind}, let go at the empty mat's ${edge.name}, lies where it was let go, within one piece's width`,
+                  );
                 }
 
                 const [along] = reached;
@@ -1134,12 +1153,8 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
                     "a move along a mat relays nothing",
                   );
                 }
-              }
 
-              for (const kind of present) {
-                const supply = given[kind] ?? 0;
-
-                for (const edge of edgesOf(cube).slice(0, supply)) {
+                for (const edge of reached) {
                   yield* frame.dragAt(kind, "mat", "tray", edge.at, 6);
                   counts[kind] = (counts[kind] ?? 1) - 1;
                   yield* frame.relayed(posted(row.supply, counts));
