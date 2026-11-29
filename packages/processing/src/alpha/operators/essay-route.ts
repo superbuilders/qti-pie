@@ -13,8 +13,8 @@
  * - `alpha-essay-submit` and `alpha-essay-ai-grading`: no operands; the grader's score, a float, set
  *   straight into SCORE.
  * - `alpha-essay-ap-grade` (two endpoints) and `alpha-essay-cs-autograde`: no operands; the grader's
- *   reply, a record (its `SCORE` and its feedback), set into an outcome the item's rules read the
- *   score from.
+ *   reply, a record (its `SCORE`, and its feedback as `feedback` and `FEEDBACK`), set into an
+ *   outcome the item's rules read the score from.
  *
  * An operator with no operands states no maximum: the item's SCORE declaration bounds its score
  * (its `normal-maximum`, read by the scoring law), which the caller hands in as a reply's maximum.
@@ -46,7 +46,10 @@ const floatAnswer = (reply: RecordedReply): RecordedAnswer =>
   declineOf(reply) ?? { kind: "reply", value: single("float", reply.score) };
 
 /**
- * A record grader's reply: a record of its `SCORE` and, where it wrote any, its `feedback`, or its
+ * A record grader's reply: a record of its `SCORE` and, where it wrote any, its feedback under both
+ * names the live items read (ALPHA's check of all nine, 2026-11-29): `feedback`, and `FEEDBACK`,
+ * which an item reads where `feedback` is NULL. A reply carries one feedback text, so both fields
+ * hold it, and an item reading either finds it; where it wrote none, neither is set. Or its
  * decline.
  *
  * @param reply - The reply.
@@ -64,7 +67,12 @@ const recordAnswer = (reply: RecordedReply): RecordedAnswer => {
     kind: "reply",
     value: recordOf([
       { name: "SCORE", value: single("float", reply.score) },
-      ...(written.kind === "single" ? [{ name: "feedback", value: written }] : []),
+      ...(written.kind === "single"
+        ? [
+            { name: "FEEDBACK", value: written },
+            { name: "feedback", value: written },
+          ]
+        : []),
     ]),
   };
 };

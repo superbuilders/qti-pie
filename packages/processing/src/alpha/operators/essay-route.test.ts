@@ -181,7 +181,7 @@ describe("the registry's external essay graders", () => {
 });
 
 describe("a grader's reply to a demand", () => {
-  it("is the recorded value by the operator the demand names (Demand.operator), by its URI or its generic name, and a decline with its reason", () => {
+  it("is the recorded value by the operator the demand names (Demand.operator), by its URI or its generic name, a record grader's feedback under both feedback and FEEDBACK as the live items read it, and a decline with its reason", () => {
     assert.deepStrictEqual(
       recordedReply(`${alphaDefinitionPrefix}rubric-score`, { feedback: "", maximum: 4, score: 3 }),
       {
@@ -207,6 +207,7 @@ describe("a grader's reply to a demand", () => {
     );
 
     const strong = textValue("string", "Strong.");
+    const strongField = strong.kind === "single" ? strong : assert.fail("text");
 
     assert.deepStrictEqual(
       recordedReply("alpha-essay-ap-grade", { feedback: "Strong.", maximum: 6, score: 5 }),
@@ -214,11 +215,19 @@ describe("a grader's reply to a demand", () => {
         kind: "reply",
         value: {
           fields: [
+            { name: "FEEDBACK", value: strongField },
             { name: "SCORE", value: single("float", 5) },
-            { name: "feedback", value: strong.kind === "single" ? strong : assert.fail("text") },
+            { name: "feedback", value: strongField },
           ],
           kind: "record",
         },
+      },
+    );
+    assert.deepStrictEqual(
+      recordedReply("alpha-essay-cs-autograde", { feedback: "", maximum: 6, score: 4 }),
+      {
+        kind: "reply",
+        value: { fields: [{ name: "SCORE", value: single("float", 4) }], kind: "record" },
       },
     );
     assert.deepStrictEqual(
