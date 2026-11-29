@@ -520,14 +520,32 @@ const usesOf = (sides: Sides, side: "source" | "target", identifier: string): bi
   BigInt(count(sides.pairs, ({ a, b }) => (side === "source" ? a : b) === identifier));
 
 /**
- * A Match's pairs given twice, or a Gap Match's gaps filled twice, in the order each first came.
+ * How many choices a Gap Match's gap holds: its compiled capacity (one on every core compile), 0
+ * for no bound; a Match's pair is given once.
+ *
+ * @param interaction - The interaction.
+ * @param target - The gap, or the Match's target.
+ * @returns The capacity.
+ */
+const capacityOf = (interaction: Sides["interaction"], target: string): bigint =>
+  interaction.kind === "gap-match"
+    ? (interaction.gaps.find((gap) => gap.identifier === target)?.capacity ?? 1n)
+    : 1n;
+
+/**
+ * A Match's pairs given twice, or a Gap Match's gaps filled past their capacity (one choice each,
+ * as QTI 3.0.1 has it), in the order each first came.
  *
  * @param sides - The sides.
  * @returns The reasons.
  */
 const repeatReasons = ({ interaction, isMatch, pairs }: Sides): readonly Found[] =>
   repeated(pairs, ({ a, b }) => (isMatch ? JSON.stringify([a, b]) : b))
-    .filter(({ times }) => times > 1)
+    .filter(({ first, times }) => {
+      const capacity = isMatch ? 1n : capacityOf(interaction, first.b);
+
+      return capacity > 0n && BigInt(times) > capacity;
+    })
     .map(({ first }) =>
       isMatch
         ? found(interaction, 2, first.place, "matchRepeated", {

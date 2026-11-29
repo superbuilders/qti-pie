@@ -33,6 +33,7 @@ import {
 import type { GraderHosts } from "#processing/alpha/timeback/class-keyed-operators.ts";
 import { valueLiterals } from "#processing/alpha/value-literals.ts";
 import { timeBackXml } from "#processing/alpha/timeback-xml.ts";
+import { timeBackGapCapacity } from "#processing/alpha/timeback/gap-capacity.ts";
 import { compileItemOver } from "#processing/compile/document.ts";
 import { operatorTable } from "#processing/operators/table.ts";
 import { customOperatorIn, registered } from "#processing/registry.ts";
@@ -207,7 +208,8 @@ const timeBackOperator = customOperatorIn([...registered, timeBackNumberOperator
  * choice identifiers held to their interaction's law in place of the core entry's document-wide
  * one (`choice-identity-per-interaction`, `#processing/alpha/timeback/choice-scope.ts`); an item
  * whose hand-off names a grader URL the service does not hand off to is refused
- * ({@link handoffRefusal}).
+ * ({@link handoffRefusal}); and each gap its key fills more than once holds its written `match-max`
+ * (`gap-capacity`, `#processing/alpha/timeback/gap-capacity.ts`).
  *
  * @param stored - The item's text, as the store holds it.
  * @param read - The host's reading of a text into its `qti-assessment-item`, numbered.
@@ -229,9 +231,13 @@ export const compileTimeBackItem = (
 
   const repeated = repeatedChoiceInInteraction(tree);
 
-  return repeated === undefined
-    ? compileItemOver(tree, digest, operatorTable, timeBackOperator)
-    : { ok: false, refusal: repeated };
+  if (repeated !== undefined) {
+    return { ok: false, refusal: repeated };
+  }
+
+  const compiled = compileItemOver(tree, digest, operatorTable, timeBackOperator);
+
+  return compiled.ok ? { ...compiled, value: timeBackGapCapacity(tree, compiled.value) } : compiled;
 };
 
 /**

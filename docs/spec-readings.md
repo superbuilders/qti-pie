@@ -5976,6 +5976,14 @@ C2: the oracle's own reader.)
        normalisation before its comparison; a `qti-equal` with a `tolerance-mode` keeps QTI 3.0.1's tolerance where the
        old service compared exactly, so it is as lenient or more, never stricter. The permanent form is content: each such comparison written over a numeric response or
        a `read-number` of the text.
+     - `gap-capacity`: a Gap Match's gap holds as many choices as its written `match-max` says (0 for no bound), where
+       the interaction's correct response fills that gap more than once; every other gap holds one. QTI 3.0.1 fills a
+       gap with one choice (the ASI XSD's `GapDType` declares no `match-max`, and admission refuses a second,
+       `gapMatchGapFull`), so no content rule can write a capacity; TimeBack's store holds sorting items written as gap
+       matches whose gaps are bins (`<qti-gap identifier="g1" match-max="2"/>`, keyed `L2 g1`, `L3 g1`: 1,150 items,
+       5 graded), and the old service never read the body, so it graded their keys as written. The capacity is a field
+       of the compiled gap, 1 on every core compile; TimeBack's entry alone raises it after compiling
+       (`timeBackGapCapacity`, `src/alpha/timeback/gap-capacity.ts`).
      - At the text, before the item is parsed, `timeBackXml` (`@qti-pie/processing/alpha/timeback-xml.ts`) applies
        STORE-DECLARE's composed codemod, vendored byte for byte as its build emits it (`alpha/timeback-codemod.js`, one
        dependency-free module, its SHA-256 pinned as `codemodSha256`): every STORE-DECLARE rule in the order its
