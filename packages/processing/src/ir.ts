@@ -13,6 +13,7 @@
  * @module
  */
 import type { BoundOperator, InlineEntry, RecordedEntry } from "#processing/operator.ts";
+import type { OperatorSite } from "#processing/run.ts";
 import type { BaseType, Null, Single, Value, ValueType } from "#processing/value.ts";
 
 /**
@@ -335,6 +336,14 @@ export type CustomCall =
   | {
       readonly entry: RecordedEntry;
       readonly kind: "recorded";
+      /**
+       * Its answer's type, resolved where the entry's is `target`.
+       */
+      readonly result: ValueType;
+      /**
+       * Where it stands, which its demand carries.
+       */
+      readonly site: OperatorSite;
       /**
        * For each operand position, the literal value written there, or `undefined` where an
        * expression stands.

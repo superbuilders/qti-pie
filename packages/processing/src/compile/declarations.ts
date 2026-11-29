@@ -61,6 +61,48 @@ export const childrenNamed = (element: XmlElement, local: string): readonly XmlE
   qtiChildren(element).filter((child) => child.local === local);
 
 /**
+ * The views QTI 3.0.1 names (its View vocabulary): who an outcome is intended for.
+ */
+const views: ReadonlySet<string> = new Set([
+  "author",
+  "candidate",
+  "proctor",
+  "scorer",
+  "testConstructor",
+  "tutor",
+]);
+
+/**
+ * Whether a candidate may see a declared variable: an outcome's `view`, a list of views, names who
+ * it is intended for (QTI 3.0.1, OutcomeDeclaration's view), so one that writes a view the
+ * candidate is not among is no candidate's (our box programs' working outcomes are `view="author"`,
+ * and hold normalised answer keys); one that writes none is everyone's.
+ *
+ * @param element - The declaration.
+ * @param place - Its place.
+ * @returns Whether it is the candidate's, or the refusal of a view QTI does not name.
+ */
+const candidateView = (element: XmlElement, place: number): Checked<boolean> => {
+  const written = attributeOf(element, "view");
+  if (written === undefined) {
+    return checked(true);
+  }
+
+  const listed = collapsed(written)
+    .split(" ")
+    .filter((view) => view !== "");
+  const unknown = listed.find((view) => !views.has(view));
+
+  return unknown === undefined && listed.length > 0
+    ? checked(listed.includes("candidate"))
+    : refused(
+        "attribute",
+        place,
+        `write each view as QTI 3.0.1 names one; it names no "${unknown ?? ""}"`,
+      );
+};
+
+/**
  * A float attribute (`xs:double`), or its default where unwritten.
  *
  * @param element - The element.
@@ -593,6 +635,7 @@ const declarationOf = (
   const lookup = role === "outcome" ? lookupOf(element, type.value, placeOf) : absent;
   const normalMaximum = doubleAttribute(element, "normal-maximum", noBound, place);
   const normalMinimum = doubleAttribute(element, "normal-minimum", noBound, place);
+  const candidate = candidateView(element, place);
   for (const part of [
     declared,
     correct,
@@ -601,6 +644,7 @@ const declarationOf = (
     lookup,
     normalMaximum,
     normalMinimum,
+    candidate,
   ]) {
     if (!part.ok) {
       return part;
@@ -613,9 +657,11 @@ const declarationOf = (
     areaMapping.ok &&
     lookup.ok &&
     normalMaximum.ok &&
-    normalMinimum.ok
+    normalMinimum.ok &&
+    candidate.ok
     ? checked({
         areaMapping: areaMapping.value,
+        candidate: candidate.value,
         correct: correct.value,
         default: declared.value,
         identifier,
@@ -638,6 +684,7 @@ const declarationOf = (
  */
 const builtIn = (identifier: string, type: ValueType): Declaration => ({
   areaMapping: undefined,
+  candidate: true,
   correct: nullOf(type),
   default: nullOf(type),
   identifier,

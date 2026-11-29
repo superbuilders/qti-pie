@@ -37,6 +37,7 @@ const repeated = inlineOperator({
  * A recorded operator of the tests': an essay's score, out of its maximum.
  */
 const scored = recordedOperator({
+  handoff: false,
   key: { definition: `${alphaDefinitionPrefix}test-score`, kind: "uri" },
   maximum: 1,
   operands: [
@@ -130,6 +131,12 @@ describe("the custom-operator family", () => {
         operands: [textValue("string", "ab"), single("float", 4)],
         operator: `${alphaDefinitionPrefix}test-score`,
         place: 0,
+        result: { base: "float", cardinality: "single" },
+        site: {
+          definition: `${alphaDefinitionPrefix}test-score`,
+          outcome: undefined,
+          response: undefined,
+        },
       },
     ]);
 

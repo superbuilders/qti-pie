@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import { alphaDefinitionPrefix, inlineOperator, recordedOperator } from "#processing/operator.ts";
-import type { BoundOperator, InlineEntry } from "#processing/operator.ts";
+import type { BoundOperator, InlineEntry, OperatorKey } from "#processing/operator.ts";
 import { registered } from "#processing/registry.ts";
 import { container, isText, nullOf, single, textValue } from "#processing/value.ts";
 import type { Text, Value } from "#processing/value.ts";
@@ -80,6 +80,26 @@ const joined = inlineOperator({
   result: { base: "string", cardinality: "single" },
 });
 
+/**
+ * A key as one text, unique across kinds.
+ *
+ * @param key - The key.
+ * @returns Its text.
+ */
+const keyText = (key: OperatorKey): string => {
+  switch (key.kind) {
+    case "class": {
+      return `class:${key.class}`;
+    }
+    case "uri": {
+      return `uri:${key.definition}`;
+    }
+    case "sha256": {
+      return `sha256:${key.digest}`;
+    }
+  }
+};
+
 describe("custom operators", () => {
   it("applies its function to present operands of their declared types", () => {
     assert.deepStrictEqual(length.evaluate([textValue("string", "abc")]), single("integer", 3n));
@@ -126,6 +146,7 @@ describe("custom operators", () => {
 
   it("admits a recorded operator's literals by their parse, and expressions only where it computes them", () => {
     const rubric = recordedOperator({
+      handoff: false,
       key: { definition: `${alphaDefinitionPrefix}test-rubric`, kind: "uri" },
       maximum: 1,
       operands: [
@@ -150,7 +171,7 @@ describe("custom operators", () => {
   });
 
   it("lists each key once in the registry", () => {
-    const keys = registered.map(({ key }) => (key.kind === "uri" ? key.definition : key.digest));
+    const keys = registered.map(({ key }) => keyText(key));
     assert.strictEqual(new Set(keys).size, keys.length);
   });
 });

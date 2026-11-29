@@ -646,6 +646,7 @@ const essayScoreUri = `${alphaDefinitionPrefix}test-essay-score`;
  * A recorded operator of the tests': an essay's score, out of its maximum.
  */
 const essayScore = recordedOperator({
+  handoff: false,
   key: { definition: essayScoreUri, kind: "uri" },
   maximum: 1,
   operands: [
@@ -707,7 +708,7 @@ const essayItem = (): CompiledItem => {
     ]),
     digest,
     table,
-    (definition) => (definition === essayScoreUri ? essayScore : undefined),
+    ({ definition }) => (definition === essayScoreUri ? essayScore : undefined),
   );
 
   return compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
@@ -861,7 +862,7 @@ const threeDrawItem = (): CompiledItem => {
     ]),
     digest,
     table,
-    (definition) => (definition === essayScoreUri ? essayScore : undefined),
+    ({ definition }) => (definition === essayScoreUri ? essayScore : undefined),
   );
 
   return compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
@@ -1342,7 +1343,7 @@ describe("a sitting's admission", () => {
       ]),
       digest,
       table,
-      (definition) => (definition === essayScoreUri ? essayScore : undefined),
+      ({ definition }) => (definition === essayScoreUri ? essayScore : undefined),
     );
     const item = compiledItem.ok ? compiledItem.value : assert.fail(compiledItem.refusal.detail);
     const compiled = compileTestWith(

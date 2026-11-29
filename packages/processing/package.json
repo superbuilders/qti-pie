@@ -11,6 +11,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./alpha/operators.ts": "./src/alpha/operators-entry.ts",
+    "./alpha/timeback.ts": "./src/alpha/timeback.ts",
     "./alpha/vocabulary.ts": "./src/alpha/vocabulary-entry.ts",
     "./testing.ts": "./src/testing.ts",
     "./value.ts": "./src/value-entry.ts"
