@@ -319,6 +319,9 @@ export default defineConfig({
     "**/migrations/**",
     "packages/plate/fixtures/**",
     "packages/plate/src/alpha/pci-modules/*.js",
+    // STORE-DECLARE's composed TimeBack codemod, vendored byte for byte as its build emits it
+    // (`packages/processing/src/alpha/timeback-xml.ts` pins its SHA-256): linted where it is built.
+    "packages/processing/src/alpha/timeback-codemod.js",
   ],
   jsPlugins: [
     "./tools/lint-plugin.ts",
