@@ -739,7 +739,11 @@ const singleAndContainer = (
 /**
  * The kinds that draw from the run's stream.
  */
-const drawingKinds: ReadonlySet<string> = new Set(["random", "random-float", "random-integer"]);
+export const drawingKinds: ReadonlySet<string> = new Set([
+  "random",
+  "random-float",
+  "random-integer",
+]);
 
 /**
  * Whether an expression draws from the stream, itself or an operand at any depth: its value may

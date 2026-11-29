@@ -173,11 +173,12 @@ const onlyDemand = (item: CompiledItem): Demand => {
  * some of TimeBack's stored items do: SCORE 1 where the answer is 4.6, else 0.
  *
  * @param attributes - The attributes each `qti-value` writes.
+ * @param maximum - SCORE's `normal-maximum` attribute, written with its leading space, if any.
  * @returns The item's text.
  */
-const valued = (attributes: string): string =>
+const valued = (attributes: string, maximum = ""): string =>
   itemXml(
-    `<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>`,
+    `<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"${maximum}/>`,
     `<qti-response-condition><qti-response-if><qti-match><qti-variable identifier="RESPONSE"/><qti-value${attributes}>4.6</qti-value></qti-match><qti-set-outcome-value identifier="SCORE"><qti-value${attributes.replace("string", "float")}>1</qti-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="SCORE"><qti-value${attributes.replace("string", "float")}>0</qti-value></qti-set-outcome-value></qti-response-else></qti-response-condition>`,
   );
 
@@ -323,8 +324,8 @@ describe("the dated TimeBack fallbacks", () => {
   });
 
   it("read a qti-value written where an expression stands as the qti-base-value it spells, one without a base-type left refused", () => {
-    const core = compiledFrom(valued(' base-type="string"'));
-    assert.strictEqual(core.ok ? undefined : core.refusal.code, "undeclared-scoring");
+    const core = compiledFrom(valued(' base-type="string"', ' normal-maximum="1"'));
+    assert.strictEqual(core.ok ? undefined : core.refusal.code, "element");
 
     const item = compileTimeBackItem(
       valued(' base-type="string"'),

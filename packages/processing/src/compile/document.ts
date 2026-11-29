@@ -444,7 +444,12 @@ const scoringOf = (
 
   return allOrNothing
     ? awardOf(positive[0], score.normalMaximum, processing)
-    : partialMaximumOf(score.normalMaximum, declarations, scoreReadMappings(written), processing);
+    : partialMaximumOf(
+        score.normalMaximum,
+        declarations,
+        scoreReadMappings(written, childrenNamed(root, "qti-template-processing")),
+        processing,
+      );
 };
 
 /**

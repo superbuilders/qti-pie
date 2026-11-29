@@ -11,13 +11,17 @@
  * The reading is a dependency closure over the rules as written, conservative wherever a rule is
  * not one it knows: an element standing where a rule stands that is no assignment, condition,
  * fragment or exit counts as reaching SCORE, and so does every condition guarding an exit, since
- * an exit can skip a later assignment of SCORE; and every attribute value of what such a site
- * evaluates counts as a variable it reads, since an attribute may name one.
+ * an exit can skip a later assignment of SCORE; every site that draws from the run's stream or
+ * calls a custom operator reaches SCORE, since whether it ran moves a later draw or decides whether
+ * the attempt is graded; every attribute value of what such a site evaluates, each of its
+ * space-separated tokens and each `{X}` inside it, counts as a variable it reads, since an
+ * attribute may name one; and a mapping template processing maps counts as read.
  *
  * @module
  */
 import { collapsed } from "@bjornpagen/grizzle-text/text";
 import { regex } from "arkregex";
+import { drawingKinds } from "#processing/operators/containers.ts";
 import { attributeOf, qtiChildren } from "#processing/xml.ts";
 import type { XmlElement } from "#processing/xml.ts";
 
@@ -91,6 +95,23 @@ const collectSites = (
 };
 
 /**
+ * Every element of some trees, the roots among them.
+ *
+ * @param roots - The trees.
+ * @returns Their elements.
+ */
+const elementsUnder = (roots: readonly XmlElement[]): readonly XmlElement[] => {
+  const found: XmlElement[] = [];
+  const pending = [...roots];
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    found.push(next);
+    pending.push(...qtiChildren(next));
+  }
+
+  return found;
+};
+
+/**
  * A variable reference written inside an attribute's value, as `qti-pattern-match`'s `pattern`
  * writes `{X}`.
  */
@@ -109,25 +130,38 @@ const bracedReference = regex("\\{([^{}]*)\\}", "g");
 const namesRead = (element: XmlElement): readonly string[] =>
   element.attributes.flatMap((attribute) => [
     collapsed(attribute.value),
+    ...collapsed(attribute.value).split(" "),
     ...[...attribute.value.matchAll(bracedReference)].map((match) => collapsed(match[1] ?? "")),
   ]);
 
 /**
- * Every element of some trees, the roots among them.
+ * Whether an element acts beyond its value: it draws from the run's one stream (the operators
+ * `#processing/operators/containers.ts` names as drawing), so a later draw SCORE reads depends on
+ * whether it ran, or it is a custom operator, whose outside grader's demand decides whether the
+ * attempt is graded at all. A site holding one reaches SCORE whatever it assigns.
+ *
+ * @param element - The element.
+ * @returns Whether it acts.
+ */
+const acts = (element: XmlElement): boolean =>
+  element.local === "qti-custom-operator" ||
+  (element.local.startsWith("qti-") && drawingKinds.has(element.local.slice("qti-".length)));
+
+/**
+ * The responses a `qti-map-response` or `qti-map-response-point` names in some trees.
  *
  * @param roots - The trees.
- * @returns Their elements.
+ * @returns The responses' identifiers.
  */
-const elementsUnder = (roots: readonly XmlElement[]): readonly XmlElement[] => {
-  const found: XmlElement[] = [];
-  const pending = [...roots];
-  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    found.push(next);
-    pending.push(...qtiChildren(next));
-  }
+const mappedIn = (roots: readonly XmlElement[]): readonly string[] =>
+  elementsUnder(roots).flatMap((element) => {
+    const identifier =
+      element.local === "qti-map-response" || element.local === "qti-map-response-point"
+        ? identifierOf(element)
+        : undefined;
 
-  return found;
-};
+    return identifier === undefined ? [] : [identifier];
+  });
 
 /**
  * The responses whose mapping (`qti-mapping` or `qti-area-mapping`) SCORE's value can read: each a
@@ -136,9 +170,14 @@ const elementsUnder = (roots: readonly XmlElement[]): readonly XmlElement[] => {
  *
  * @param rules - The response processing's rules, as written or as its published template writes
  *   them.
+ * @param elsewhere - The item's other processing (its `qti-template-processing`), every mapping
+ *   it maps counted as read, since what it sets (a template variable, a default) SCORE may read.
  * @returns The identifiers of the responses whose mapping SCORE reads.
  */
-export const scoreReadMappings = (rules: readonly XmlElement[]): ReadonlySet<string> => {
+export const scoreReadMappings = (
+  rules: readonly XmlElement[],
+  elsewhere: readonly XmlElement[],
+): ReadonlySet<string> => {
   const sites: Site[] = [];
   collectSites(rules, [], sites);
 
@@ -147,7 +186,12 @@ export const scoreReadMappings = (rules: readonly XmlElement[]): ReadonlySet<str
   for (let grown = true; grown;) {
     grown = false;
     for (const site of sites) {
-      if (!relevant.has(site) && (site.target === undefined || reaching.has(site.target))) {
+      if (
+        !relevant.has(site) &&
+        (site.target === undefined ||
+          reaching.has(site.target) ||
+          elementsUnder([...site.evaluated, ...site.guards]).some(acts))
+      ) {
         relevant.add(site);
         grown = true;
         for (const element of elementsUnder([...site.evaluated, ...site.guards])) {
@@ -159,18 +203,8 @@ export const scoreReadMappings = (rules: readonly XmlElement[]): ReadonlySet<str
     }
   }
 
-  const read = new Set<string>();
-  for (const site of relevant) {
-    for (const element of elementsUnder([...site.evaluated, ...site.guards])) {
-      const identifier =
-        element.local === "qti-map-response" || element.local === "qti-map-response-point"
-          ? identifierOf(element)
-          : undefined;
-      if (identifier !== undefined) {
-        read.add(identifier);
-      }
-    }
-  }
-
-  return read;
+  return new Set([
+    ...[...relevant].flatMap((site) => mappedIn([...site.evaluated, ...site.guards])),
+    ...mappedIn(elsewhere),
+  ]);
 };

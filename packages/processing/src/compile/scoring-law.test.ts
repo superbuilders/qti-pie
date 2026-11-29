@@ -472,6 +472,72 @@ describe("the scoring law", () => {
       "undeclared-scoring",
     );
 
+    const drawn = element("qti-random-float", { max: "1", min: "0" }, []);
+    assert.strictEqual(
+      lawOf(
+        [
+          when(isSixteen, [
+            set("FEEDBACK", element("qti-base-value", { "base-type": "identifier" }, [text("D")])),
+            set("PART", drawn),
+          ]),
+          set("SCORE", drawn),
+        ],
+        [part],
+      ),
+      "undeclared-scoring",
+    );
+    assert.strictEqual(
+      lawOf([
+        when(isSixteen, [
+          set(
+            "FEEDBACK",
+            element("qti-custom-operator", { definition: "https://grader.example/feedback" }, []),
+          ),
+        ]),
+        matched,
+      ]),
+      "undeclared-scoring",
+    );
+    assert.strictEqual(
+      lawOf(
+        [
+          set("PART", mapped),
+          when(
+            element("qti-equal", { tolerance: "0 PART", "tolerance-mode": "absolute" }, [
+              one,
+              element("qti-base-value", { "base-type": "float" }, [text("1")]),
+            ]),
+            [set("SCORE", one)],
+          ),
+        ],
+        [part],
+      ),
+      "undeclared-scoring",
+    );
+    assert.strictEqual(
+      codeOf(
+        itemOf(
+          [
+            response("RESPONSE", "a", [bitmask]),
+            score("1"),
+            element(
+              "qti-template-declaration",
+              { "base-type": "float", cardinality: "single", identifier: "T" },
+              [],
+            ),
+            element("qti-template-processing", {}, [
+              element("qti-set-template-value", { identifier: "T" }, [mapped]),
+            ]),
+            element("qti-response-processing", {}, [
+              set("SCORE", element("qti-variable", { identifier: "T" }, [])),
+            ]),
+          ],
+          [entry("RESPONSE")],
+        ),
+      ),
+      "undeclared-scoring",
+    );
+
     assert.strictEqual(
       lawOf([when(isSixteen, [feedback, element("qti-exit-response", {}, [])]), matched]),
       "undeclared-scoring",
