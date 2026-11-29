@@ -1,0 +1,195 @@
+  /**
+   * What a module that moves things by dragging hands the one press recognizer: its board, how far
+   * a press travels on the screen, in CSS pixels, before it is a drag, and what each gesture does.
+   * Every point it hands back is in the board's own units.
+   */
+  interface PressHandlers<T> {
+    readonly board: SVGSVGElement;
+    readonly dragDistance: number;
+    readonly pressable: (event: PointerEvent, at: DOMPoint) => T | undefined;
+    readonly onTap: (pressed: T) => void;
+    readonly onLift: (pressed: T, at: DOMPoint) => void;
+    readonly onCarry: (pressed: T, at: DOMPoint) => void;
+    readonly onDrop: (pressed: T, at: DOMPoint, event: PointerEvent) => void;
+    readonly onAbandon: (pressed: T) => void;
+  }
+
+  /**
+   * A press under way: its pointer, what it began on, where on the screen it began, whether it has
+   * become a drag, the matrix from the screen to the board read once as it began (the board does
+   * not move under a press, so no move reads the layout), the pointer's newest point on the board,
+   * and the animation frame that will next carry the drag there, 0 for none.
+   */
+  interface PressUnderWay<T> {
+    readonly pointer: number;
+    readonly pressed: T;
+    readonly start: { readonly x: number; readonly y: number };
+    readonly toBoard: DOMMatrix | undefined;
+    dragging: boolean;
+    frame: number;
+    newest: DOMPoint;
+  }
+
+  /**
+   * The one press recognizer of Alpha's PCI modules that drag (generated into each from
+   * `pci-modules/shared/press.part`, byte for byte): Pointer Events alone, so a mouse, a finger and
+   * a pen are one pointer, with the board's capture from the press on (the board's style gives it
+   * `touch-action: none`, so the browser takes no touch that starts on it).
+   *
+   * - A press begins with the main button, or a finger or a pen, on what `pressable` names, by any
+   *   pointer; a press beginning while another stands ends that one first, with no gesture, so one
+   *   press is open at a time and a press whose release was lost never holds off the next.
+   * - A press is a tap until it travels `dragDistance` from where it went down, on the screen, read
+   *   at every move and at the release, so a flick whose moves the browser folded into its release
+   *   is a drag all the same; past it, the press is a drag: `onLift` once, then `onCarry` once an
+   *   animation frame at the pointer's newest point, then `onDrop` at the release.
+   * - A press ends with no gesture (`onAbandon`) when its pointer moves with no button held (its
+   *   release was taken by something outside the frame), is cancelled, loses the board's capture,
+   *   or the window loses focus; and the board refuses the context menu, so none takes a release.
+   *
+   * @param handlers What the module's gestures do.
+   * @param signal Ends every listener, as when the host completes the PCI.
+   * @returns The press under way's end, with no gesture, for a status that takes no input.
+   */
+  const pressRecognizer = <T>(handlers: PressHandlers<T>, signal: AbortSignal): (() => void) => {
+    const { board } = handlers;
+    const view = board.ownerDocument.defaultView;
+    let press: PressUnderWay<T> | undefined;
+
+    const boardPoint = (event: PointerEvent, toBoard: DOMMatrix | undefined): DOMPoint =>
+      new DOMPoint(event.clientX, event.clientY).matrixTransform(toBoard);
+
+    const travelled = (event: PointerEvent, under: PressUnderWay<T>): boolean =>
+      under.dragging ||
+      Math.hypot(event.clientX - under.start.x, event.clientY - under.start.y) >=
+        handlers.dragDistance;
+
+    const close = (): PressUnderWay<T> | undefined => {
+      const closed = press;
+
+      if (closed !== undefined && closed.frame !== 0) {
+        view?.cancelAnimationFrame(closed.frame);
+      }
+
+      press = undefined;
+
+      return closed;
+    };
+
+    const abandon = (): void => {
+      const closed = close();
+
+      if (closed !== undefined) {
+        handlers.onAbandon(closed.pressed);
+      }
+    };
+
+    board.addEventListener(
+      "pointerdown",
+      (event: PointerEvent) => {
+        if (event.button !== 0) {
+          return;
+        }
+
+        const toBoard = board.getScreenCTM()?.inverse();
+        const at = boardPoint(event, toBoard);
+        const pressed = handlers.pressable(event, at);
+
+        if (pressed === undefined) {
+          return;
+        }
+
+        abandon();
+        board.setPointerCapture(event.pointerId);
+        press = {
+          dragging: false,
+          frame: 0,
+          newest: at,
+          pointer: event.pointerId,
+          pressed,
+          start: { x: event.clientX, y: event.clientY },
+          toBoard,
+        };
+      },
+      { signal },
+    );
+
+    board.ownerDocument.addEventListener(
+      "pointermove",
+      (event: PointerEvent) => {
+        const under = press;
+
+        if (under?.pointer !== event.pointerId) {
+          return;
+        }
+
+        if (event.buttons === 0) {
+          abandon();
+
+          return;
+        }
+
+        under.newest = boardPoint(event, under.toBoard);
+
+        if (!under.dragging) {
+          if (travelled(event, under)) {
+            under.dragging = true;
+            handlers.onLift(under.pressed, under.newest);
+          }
+
+          return;
+        }
+
+        if (under.frame === 0) {
+          under.frame =
+            view?.requestAnimationFrame(() => {
+              under.frame = 0;
+              handlers.onCarry(under.pressed, under.newest);
+            }) ?? 0;
+        }
+      },
+      { signal },
+    );
+
+    board.addEventListener(
+      "pointerup",
+      (event: PointerEvent) => {
+        const under = press;
+
+        if (under?.pointer !== event.pointerId) {
+          return;
+        }
+
+        const dragged = travelled(event, under);
+        const at = boardPoint(event, under.toBoard);
+
+        close();
+
+        if (dragged) {
+          handlers.onDrop(under.pressed, at, event);
+        } else {
+          handlers.onTap(under.pressed);
+        }
+      },
+      { signal },
+    );
+
+    const endUnseen = (event: PointerEvent): void => {
+      if (press?.pointer === event.pointerId) {
+        abandon();
+      }
+    };
+
+    board.addEventListener("pointercancel", endUnseen, { signal });
+    board.addEventListener("lostpointercapture", endUnseen, { signal });
+    view?.addEventListener("blur", abandon, { signal });
+    board.addEventListener(
+      "contextmenu",
+      (event: MouseEvent) => {
+        event.preventDefault();
+      },
+      { signal },
+    );
+
+    return abandon;
+  };

@@ -152,21 +152,11 @@
                                                          
 
 /**
- * A press in progress: its pointer, what it began on, where on screen it began, whether it has
- * become a drag, the offset from the pressed piece's corner to the pointer, the matrix from the
- * screen to the drawing read once as it began (the drawing does not move under a press, so no move
- * reads the layout), the pointer's newest point in the drawing, and the animation frame that will
- * next draw the dragged copy there, 0 for none.
+ * What a press began on, and the offset from the pressed piece's corner to the pointer.
  */
-                 
-                      
+                   
                        
-                        
                           
-                                            
-                    
-                
-                
  
 
 /**
@@ -224,6 +214,203 @@
 
 define(["qtiCustomInteractionContext"], (context) => {
   "use strict";
+  // <shared press>
+  /**
+   * What a module that moves things by dragging hands the one press recognizer: its board, how far
+   * a press travels on the screen, in CSS pixels, before it is a drag, and what each gesture does.
+   * Every point it hands back is in the board's own units.
+   */
+                              
+                                  
+                                  
+                                                                             
+                                         
+                                                        
+                                                         
+                                                                             
+                                             
+   
+
+  /**
+   * A press under way: its pointer, what it began on, where on the screen it began, whether it has
+   * become a drag, the matrix from the screen to the board read once as it began (the board does
+   * not move under a press, so no move reads the layout), the pointer's newest point on the board,
+   * and the animation frame that will next carry the drag there, 0 for none.
+   */
+                              
+                             
+                        
+                                                               
+                                            
+                      
+                  
+                     
+   
+
+  /**
+   * The one press recognizer of Alpha's PCI modules that drag (generated into each from
+   * `pci-modules/shared/press.part`, byte for byte): Pointer Events alone, so a mouse, a finger and
+   * a pen are one pointer, with the board's capture from the press on (the board's style gives it
+   * `touch-action: none`, so the browser takes no touch that starts on it).
+   *
+   * - A press begins with the main button, or a finger or a pen, on what `pressable` names, by any
+   *   pointer; a press beginning while another stands ends that one first, with no gesture, so one
+   *   press is open at a time and a press whose release was lost never holds off the next.
+   * - A press is a tap until it travels `dragDistance` from where it went down, on the screen, read
+   *   at every move and at the release, so a flick whose moves the browser folded into its release
+   *   is a drag all the same; past it, the press is a drag: `onLift` once, then `onCarry` once an
+   *   animation frame at the pointer's newest point, then `onDrop` at the release.
+   * - A press ends with no gesture (`onAbandon`) when its pointer moves with no button held (its
+   *   release was taken by something outside the frame), is cancelled, loses the board's capture,
+   *   or the window loses focus; and the board refuses the context menu, so none takes a release.
+   *
+   * @param handlers What the module's gestures do.
+   * @param signal Ends every listener, as when the host completes the PCI.
+   * @returns The press under way's end, with no gesture, for a status that takes no input.
+   */
+  const pressRecognizer =    (handlers                  , signal             )               => {
+    const { board } = handlers;
+    const view = board.ownerDocument.defaultView;
+    let press                              ;
+
+    const boardPoint = (event              , toBoard                       )           =>
+      new DOMPoint(event.clientX, event.clientY).matrixTransform(toBoard);
+
+    const travelled = (event              , under                  )          =>
+      under.dragging ||
+      Math.hypot(event.clientX - under.start.x, event.clientY - under.start.y) >=
+        handlers.dragDistance;
+
+    const close = ()                               => {
+      const closed = press;
+
+      if (closed !== undefined && closed.frame !== 0) {
+        view?.cancelAnimationFrame(closed.frame);
+      }
+
+      press = undefined;
+
+      return closed;
+    };
+
+    const abandon = ()       => {
+      const closed = close();
+
+      if (closed !== undefined) {
+        handlers.onAbandon(closed.pressed);
+      }
+    };
+
+    board.addEventListener(
+      "pointerdown",
+      (event              ) => {
+        if (event.button !== 0) {
+          return;
+        }
+
+        const toBoard = board.getScreenCTM()?.inverse();
+        const at = boardPoint(event, toBoard);
+        const pressed = handlers.pressable(event, at);
+
+        if (pressed === undefined) {
+          return;
+        }
+
+        abandon();
+        board.setPointerCapture(event.pointerId);
+        press = {
+          dragging: false,
+          frame: 0,
+          newest: at,
+          pointer: event.pointerId,
+          pressed,
+          start: { x: event.clientX, y: event.clientY },
+          toBoard,
+        };
+      },
+      { signal },
+    );
+
+    board.ownerDocument.addEventListener(
+      "pointermove",
+      (event              ) => {
+        const under = press;
+
+        if (under?.pointer !== event.pointerId) {
+          return;
+        }
+
+        if (event.buttons === 0) {
+          abandon();
+
+          return;
+        }
+
+        under.newest = boardPoint(event, under.toBoard);
+
+        if (!under.dragging) {
+          if (travelled(event, under)) {
+            under.dragging = true;
+            handlers.onLift(under.pressed, under.newest);
+          }
+
+          return;
+        }
+
+        if (under.frame === 0) {
+          under.frame =
+            view?.requestAnimationFrame(() => {
+              under.frame = 0;
+              handlers.onCarry(under.pressed, under.newest);
+            }) ?? 0;
+        }
+      },
+      { signal },
+    );
+
+    board.addEventListener(
+      "pointerup",
+      (event              ) => {
+        const under = press;
+
+        if (under?.pointer !== event.pointerId) {
+          return;
+        }
+
+        const dragged = travelled(event, under);
+        const at = boardPoint(event, under.toBoard);
+
+        close();
+
+        if (dragged) {
+          handlers.onDrop(under.pressed, at, event);
+        } else {
+          handlers.onTap(under.pressed);
+        }
+      },
+      { signal },
+    );
+
+    const endUnseen = (event              )       => {
+      if (press?.pointer === event.pointerId) {
+        abandon();
+      }
+    };
+
+    board.addEventListener("pointercancel", endUnseen, { signal });
+    board.addEventListener("lostpointercapture", endUnseen, { signal });
+    view?.addEventListener("blur", abandon, { signal });
+    board.addEventListener(
+      "contextmenu",
+      (event            ) => {
+        event.preventDefault();
+      },
+      { signal },
+    );
+
+    return abandon;
+  };
+  // </shared press>
   const svgNamespace = "http://www.w3.org/2000/svg";
   /**
    * The kinds, in place order, the order a response lists their counts in.
@@ -528,7 +715,14 @@ define(["qtiCustomInteractionContext"], (context) => {
     };
     let { status } = configuration;
     let hand       = { kind: "empty" };
-    let press                   ;
+    let dragged                   ;
+    /**
+     * The press recognizer's listeners, ended when the host completes the PCI, and its end of the
+     * press under way, with no gesture, which a status that takes no input calls; set once the
+     * recognizer listens.
+     */
+    const listening = new AbortController();
+    const pressing = { end: ()       => {} };
 
     /**
      * Make an SVG element with its attributes, appended to its parent.
@@ -809,8 +1003,7 @@ define(["qtiCustomInteractionContext"], (context) => {
       }
 
       const chosen = hand.kind === "chosen" ? hand.piece : undefined;
-      const moving =
-        press?.dragging === true && press.target.kind === "piece" ? press.target.piece : chosen;
+      const moving = dragged ?? chosen;
       const from = moving === undefined ? undefined : placeOf(moving);
 
       for (const place of places) {
@@ -838,17 +1031,13 @@ define(["qtiCustomInteractionContext"], (context) => {
      * End a press: drop the dragged piece's copy, and set the lifted piece down.
      */
     const release = ()       => {
-      if (press !== undefined && press.frame !== 0) {
-        page.defaultView?.cancelAnimationFrame(press.frame);
-      }
-
       overlay.replaceChildren();
 
       for (const piece of owners.values()) {
         delete piece.element.dataset["lifted"];
       }
 
-      press = undefined;
+      dragged = undefined;
     };
 
     const interaction              = {
@@ -859,6 +1048,8 @@ define(["qtiCustomInteractionContext"], (context) => {
       oncompleted: () => {
         status = "closed";
         hand = { kind: "empty" };
+        pressing.end();
+        listening.abort();
         release();
         layout();
         configuration.ondone(interaction, response(), response(), "closed");
@@ -866,6 +1057,7 @@ define(["qtiCustomInteractionContext"], (context) => {
       setStatus: (next) => {
         status = next;
         hand = { kind: "empty" };
+        pressing.end();
         release();
         layout();
       },
@@ -1008,31 +1200,6 @@ define(["qtiCustomInteractionContext"], (context) => {
     };
 
     /**
-     * Turn a pointer's position into the drawing's units, by the matrix its press read.
-     *
-     * @param event The pointer event.
-     * @param toDrawing The matrix from the screen to the drawing.
-     * @returns The point; the origin while the drawing has no screen matrix.
-     */
-    const pointOf = (event              , toDrawing                       )        =>
-      toDrawing === undefined
-        ? { x: 0, y: 0 }
-        : new DOMPoint(event.clientX, event.clientY).matrixTransform(toDrawing);
-
-    /**
-     * Report whether a press has travelled far enough from where it went down to be a drag, read at
-     * every move and at the release, so a flick whose moves the browser folded into its release is
-     * a drag all the same.
-     *
-     * @param event The pointer event.
-     * @param pressed The press.
-     * @returns Whether it has.
-     */
-    const travelled = (event              , pressed       )          =>
-      pressed.dragging ||
-      Math.hypot(event.clientX - pressed.start.x, event.clientY - pressed.start.y) >= dragDistance;
-
-    /**
      * Draw the dragged piece's copy at a point: its corner where the pointer holds it.
      *
      * @param point The pointer, in the drawing's units.
@@ -1064,144 +1231,56 @@ define(["qtiCustomInteractionContext"], (context) => {
       return { at, place };
     };
 
-    /**
-     * Begin a press with the primary button or a finger: one press at a time, so a press still open
-     * (a mouse drag when a finger lands) ends first, as a press whose end the frame never heard.
-     *
-     * @param event The pointer event.
-     */
-    const pressDown = (event              )       => {
-      if (!interacting() || !event.isPrimary || event.button !== 0) {
-        return;
-      }
+    pressing.end = pressRecognizer         (
+      {
+        board: svg,
+        dragDistance,
+        onAbandon: abandon,
+        onCarry: ({ grab }, at) => {
+          drawCopy(at, grab);
+        },
+        onDrop: ({ grab, target }, at) => {
+          release();
 
-      if (press !== undefined) {
-        abandon();
-      }
+          if (target.kind === "piece") {
+            const landed = letGo(target.piece, at, grab);
 
-      const target = targetOf(event.target);
-      const toDrawing = svg.getScreenCTM()?.inverse();
-      const point = pointOf(event, toDrawing);
-      const corner =
-        target.kind === "piece"
-          ? target.piece.element.transform.baseVal.consolidate()?.matrix
-          : undefined;
+            move(target.piece, landed.place, { kind: "empty" }, landed.at);
+          }
+        },
+        onLift: ({ grab, target }, at) => {
+          if (target.kind === "piece") {
+            hand = { kind: "empty" };
+            dragged = target.piece;
+            drawPiece(target.piece.kind, svgElement("g", {}, overlay));
+            drawCopy(at, grab);
+            target.piece.element.dataset["lifted"] = "";
+            layout();
+          }
+        },
+        onTap: ({ target }) => {
+          tap(target);
+        },
+        pressable: (event, at) => {
+          if (!interacting()) {
+            return;
+          }
 
-      press = {
-        dragging: false,
-        frame: 0,
-        grab: { x: point.x - (corner?.e ?? point.x), y: point.y - (corner?.f ?? point.y) },
-        id: event.pointerId,
-        newest: point,
-        start: { x: event.clientX, y: event.clientY },
-        target,
-        toDrawing,
-      };
+          const target = targetOf(event.target);
+          const corner =
+            target.kind === "piece"
+              ? target.piece.element.transform.baseVal.consolidate()?.matrix
+              : undefined;
 
-      svg.setPointerCapture(event.pointerId);
+          if (target.kind === "piece") {
+            event.preventDefault();
+          }
 
-      if (target.kind === "piece") {
-        event.preventDefault();
-      }
-    };
-
-    /**
-     * Carry a press. With no button held, the press ended where the frame could not hear it,
-     * outside the frame or in another window, so it is abandoned. A press that travels is a drag
-     * wherever it began, never a tap: one that began on a piece lifts it, its copy drawn at once
-     * where the pointer holds it and then once an animation frame at the pointer's newest point,
-     * and one that began on a mat's floor or beside the mats moves nothing.
-     *
-     * @param event The pointer event.
-     */
-    const pressMove = (event              )       => {
-      const pressed = press;
-
-      if (pressed?.id !== event.pointerId) {
-        return;
-      }
-
-      if (event.buttons === 0) {
-        abandon();
-
-        return;
-      }
-
-      const point = pointOf(event, pressed.toDrawing);
-
-      pressed.newest = point;
-
-      if (!pressed.dragging && travelled(event, pressed)) {
-        pressed.dragging = true;
-
-        if (pressed.target.kind === "piece") {
-          hand = { kind: "empty" };
-          drawPiece(pressed.target.piece.kind, svgElement("g", {}, overlay));
-          drawCopy(point, pressed.grab);
-          pressed.target.piece.element.dataset["lifted"] = "";
-          layout();
-        }
-
-        return;
-      }
-
-      if (pressed.frame === 0) {
-        pressed.frame =
-          page.defaultView?.requestAnimationFrame(() => {
-            pressed.frame = 0;
-            drawCopy(pressed.newest, pressed.grab);
-          }) ?? 0;
-      }
-    };
-
-    /**
-     * Abandon a press whose capture was lost before its release was heard, as when the pointer lets
-     * go outside the frame. A release the frame hears ends the press first, so its own loss of
-     * capture finds none.
-     *
-     * @param event The pointer event.
-     */
-    const captureLost = (event              )       => {
-      if (press?.id === event.pointerId) {
-        abandon();
-      }
-    };
-
-    svg.addEventListener("pointerdown", pressDown);
-    svg.addEventListener("pointermove", pressMove);
-    svg.addEventListener("pointerup", (event) => {
-      if (press?.id !== event.pointerId) {
-        return;
-      }
-
-      const { grab, target } = press;
-      const dragging = travelled(event, press);
-      const point = pointOf(event, press.toDrawing);
-
-      release();
-
-      if (!dragging) {
-        tap(target);
-      } else if (target.kind === "piece") {
-        const { at, place } = letGo(target.piece, point, grab);
-
-        move(target.piece, place, { kind: "empty" }, at);
-      }
-    });
-
-    svg.addEventListener("pointercancel", (event) => {
-      if (press?.id === event.pointerId) {
-        abandon();
-      }
-    });
-
-    svg.addEventListener("lostpointercapture", captureLost);
-
-    page.defaultView?.addEventListener("blur", () => {
-      if (press !== undefined) {
-        abandon();
-      }
-    });
+          return { grab: { x: at.x - (corner?.e ?? at.x), y: at.y - (corner?.f ?? at.y) }, target };
+        },
+      },
+      listening.signal,
+    );
 
     svg.addEventListener("keydown", (event) => {
       if (!interacting()) {
