@@ -615,6 +615,29 @@ const responsesOf = (
 };
 
 /**
+ * A save's admission: the saved responses judged against the interactions' tier (a) limits alone,
+ * the limits an answer is refused under whatever `validate-responses` says (reading
+ * `response-limits`), under the session's values in force, as an answer is judged. A save its
+ * admission refuses is never stored, so a stored value never meets admission at its submit.
+ *
+ * @param item - The saved item.
+ * @param session - Its session: its take and the attempt its values in force follow.
+ * @param values - The saved responses, by identifier.
+ * @returns The admission; refused where it holds a reason.
+ */
+export const admitSave = (
+  item: CompiledItem,
+  session: ItemSession,
+  values: ReadonlyMap<string, Value>,
+): Admission =>
+  admit(
+    item,
+    responsesOf(item, session.take, { kind: "posted", values }),
+    heldOf(item, session),
+    false,
+  );
+
+/**
  * An attempt's responses as graded: the values it is graded on (every response admission hides
  * NULL, §5.148) and the responses as graded.
  */

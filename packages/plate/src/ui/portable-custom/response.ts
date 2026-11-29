@@ -8,13 +8,12 @@
  *
  * @module
  */
-import type { Declared, ModelledBaseType, RecordDeclared } from "#plate/model/values.ts";
+import type { Declared, RecordDeclared } from "#plate/model/values.ts";
 
 /**
  * A PCI's response as its declaration types it, which the island writes whole: a value of any base
- * type but `file`, of a `single`, `multiple` or `ordered` declaration, or a record, its fields as
- * the PCI gives them (QTI 3.0.1 PCI, Appendix C: a record response is the record the PCI returns).
- * A response of a `file` declaration has no island: plate's form posts no file, so the server gives
- * its PCI its notice.
+ * type a delivered item declares, of a `single`, `multiple` or `ordered` declaration, or a record,
+ * its fields as the PCI gives them (QTI 3.0.1 PCI, Appendix C: a record response is the record the
+ * PCI returns).
  */
-export type PciDeclared = Declared<Exclude<ModelledBaseType, "file">> | RecordDeclared;
+export type PciDeclared = Declared | RecordDeclared;

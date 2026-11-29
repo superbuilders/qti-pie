@@ -13,15 +13,18 @@
  * - `alpha-essay-submit` and `alpha-essay-ai-grading`: no operands; the grader's score, a float, set
  *   straight into SCORE.
  * - `alpha-essay-ap-grade` (two endpoints) and `alpha-essay-cs-autograde`: no operands; the grader's
- *   reply, a record (its `SCORE` and its feedback), set into an outcome the item's rules read the
- *   score from.
+ *   reply, a record (its `SCORE`, and its feedback as `feedback` and `FEEDBACK`), set into an
+ *   outcome the item's rules read the score from.
  *
  * An operator with no operands states no maximum: the item's SCORE declaration bounds its score
- * (its `normal-maximum`, read by the scoring law).
+ * (its `normal-maximum`, read by the scoring law), which the caller hands in as a reply's maximum.
+ * A reply whose score is not finite, is negative or exceeds that bound is a decline, no input.
  *
  * @module
  */
-import { recordedOperator } from "#processing/operator.ts";
+import { declineOf, recordedOperator } from "#processing/operator.ts";
+import type { RecordedAnswer, RecordedReply } from "#processing/operator.ts";
+import { recordOf, single, textValue } from "#processing/value.ts";
 
 /**
  * A grader whose score is a float.
@@ -34,6 +37,47 @@ const floatScore = { base: "float", cardinality: "single" } as const;
 const recordReply = { cardinality: "record" } as const;
 
 /**
+ * A float grader's reply: its score, or its decline.
+ *
+ * @param reply - The reply.
+ * @returns The recorded value, or the decline.
+ */
+const floatAnswer = (reply: RecordedReply): RecordedAnswer =>
+  declineOf(reply) ?? { kind: "reply", value: single("float", reply.score) };
+
+/**
+ * A record grader's reply: a record of its `SCORE` and, where it wrote any, its feedback under both
+ * names the live items read (ALPHA's check of all nine, 2026-11-29): `feedback`, and `FEEDBACK`,
+ * which an item reads where `feedback` is NULL. A reply carries one feedback text, so both fields
+ * hold it, and an item reading either finds it; where it wrote none, neither is set. Or its
+ * decline.
+ *
+ * @param reply - The reply.
+ * @returns The recorded value, or the decline.
+ */
+const recordAnswer = (reply: RecordedReply): RecordedAnswer => {
+  const declined = declineOf(reply);
+  if (declined !== undefined) {
+    return declined;
+  }
+
+  const written = textValue("string", reply.feedback);
+
+  return {
+    kind: "reply",
+    value: recordOf([
+      { name: "SCORE", value: single("float", reply.score) },
+      ...(written.kind === "single"
+        ? [
+            { name: "FEEDBACK", value: written },
+            { name: "feedback", value: written },
+          ]
+        : []),
+    ]),
+  };
+};
+
+/**
  * The submit grader's entry.
  */
 export const essaySubmitOperator = recordedOperator({
@@ -44,6 +88,7 @@ export const essaySubmitOperator = recordedOperator({
   },
   maximum: undefined,
   operands: [],
+  reply: floatAnswer,
   result: floatScore,
 });
 
@@ -58,6 +103,7 @@ export const essayAiGradingOperator = recordedOperator({
   },
   maximum: undefined,
   operands: [],
+  reply: floatAnswer,
   result: floatScore,
 });
 
@@ -72,6 +118,7 @@ export const essayApGradeOperator = recordedOperator({
   },
   maximum: undefined,
   operands: [],
+  reply: recordAnswer,
   result: recordReply,
 });
 
@@ -86,6 +133,7 @@ export const essayApGradeRubricOperator = recordedOperator({
   },
   maximum: undefined,
   operands: [],
+  reply: recordAnswer,
   result: recordReply,
 });
 
@@ -100,5 +148,6 @@ export const essayCsAutogradeOperator = recordedOperator({
   },
   maximum: undefined,
   operands: [],
+  reply: recordAnswer,
   result: recordReply,
 });

@@ -14,8 +14,10 @@
  * either: the database derives the control it is delivered under and whether it takes another
  * attempt (`#ledger/session-control.ts`), and every page of it shows what that derives, QTI 3.0.1's
  * rule ({@link showingOf}, {@link reviewShowsOf}), so a host passes it through and decides nothing.
- * The values an answer or a take writes, and those the reads give back, cross to plate through
- * `#ledger/served-values.ts`.
+ * The values the reads give back cross to plate as `@qti-pie/processing`'s values, read by the
+ * ledger's one cell codec (`#ledger/value-cells.ts` valuesOf) against the item's compiled
+ * declarations, and the record an item session begins with is its take, computed here once
+ * ({@link openSessionItem}).
  *
  * @module
  */
@@ -49,10 +51,18 @@ import type {
   Showing,
   Supports,
 } from "@qti-pie/plate";
-import type { Graded, ItemProps } from "@qti-pie/plate/ui/props";
+import type { AnswerMark, Credit, Graded, ItemProps, PartMark } from "@qti-pie/plate/ui/props";
+import { compileItem, processingSeed, startOf, takeItem } from "@qti-pie/processing";
+import type { CompiledItem, Declaration, Take } from "@qti-pie/processing";
+import { nullOf, textValue } from "@qti-pie/processing/value.ts";
+import type { Value } from "@qti-pie/processing/value.ts";
 import { Effect, Option, Schema } from "effect";
-import { begunOfRows } from "#ledger/served-values.ts";
-import type { Judged, StartRows } from "#ledger/served-values.ts";
+import { scannedInputOf } from "#ledger/grading/programs.ts";
+import type { DocumentRows } from "#ledger/grading/programs.ts";
+import { declaredOf } from "#ledger/grading/sitting-input.ts";
+import type { QtiSingle } from "#ledger/scalars.ts";
+import { declaredSingleOf, isCellBase, valuesOf } from "#ledger/value-cells.ts";
+import type { CellBase, ValueRows } from "#ledger/value-cells.ts";
 
 /**
  * What an application serves differently, which every opening of an item names: the address a page
@@ -279,12 +289,6 @@ class StimulusNotRenderable extends Schema.TaggedError<StimulusNotRenderable>()(
   "StimulusNotRenderable",
   { package: Schema.String, path: Schema.String, verdict: Schema.String },
 ) {}
-
-/**
- * The rows of one document's scan, which an application's read carries for an item or a stimulus,
- * as pantry writes the document back from them.
- */
-export type DocumentRows = Parameters<typeof documentXml>[1];
 
 /**
  * A document as a read carries it, an item's or a stimulus's an item's refs name, the row
@@ -550,16 +554,17 @@ interface Opening {
  * list holds.
  *
  * @param rows The item's read.
+ * @param xml Its XML, as pantry writes it back from its rows ({@link xmlOf}).
  * @param opening How it is opened.
  * @param host The application's addresses.
  * @returns The served item; one plate does not render dies as {@link ItemNotRenderable}.
  */
 const openItem = Effect.fn("qti.item.open")(function* openItem(
   rows: ItemRows,
+  xml: Uint8Array,
   opening: Opening,
   host: Host,
 ) {
-  const xml = yield* xmlOf(rows);
   const verdict = yield* openAdmitted(rows.path, xml);
   const accepted = yield* Effect.fromOption(acceptedItem(verdict)).pipe(
     Effect.mapError(() =>
@@ -603,6 +608,35 @@ const openItem = Effect.fn("qti.item.open")(function* openItem(
 const servedInstance = "served";
 
 /**
+ * Open an item session's item from its XML under its shuffle seed ({@link openServedItem}).
+ *
+ * @param rows The item's read.
+ * @param xml Its XML.
+ * @param shuffle The item session's shuffle seed.
+ * @param settings What the item session's stage and the database state of it.
+ * @param settings.readAloud Whether it reads aloud, which enables its supports (`supportsOf`).
+ * @param host The application's addresses.
+ * @returns The served item.
+ */
+const openedAs = (
+  rows: ItemRows,
+  xml: Uint8Array,
+  shuffle: string,
+  settings: { readonly readAloud: boolean },
+  host: Host,
+) =>
+  openItem(
+    rows,
+    xml,
+    {
+      instance: servedInstance,
+      seed: shuffle,
+      supports: supportsOf(settings.readAloud),
+    },
+    host,
+  );
+
+/**
  * Open an item session's item under the shuffle seed plate derives from its decision's seed and the
  * item's identity (`shuffleSeed`), which keys its shuffled interactions' order, the same on every
  * request.
@@ -619,50 +653,318 @@ export const openServedItem = (
   shuffle: string,
   settings: { readonly readAloud: boolean },
   host: Host,
-) =>
-  openItem(
-    rows,
-    {
-      instance: servedInstance,
-      seed: shuffle,
-      supports: supportsOf(settings.readAloud),
-    },
-    host,
-  );
+) => Effect.flatMap(xmlOf(rows), (xml) => openedAs(rows, xml, shuffle, settings, host));
+
+/**
+ * An item the opening of its session cannot compile: publication compiled it and the delivery
+ * serves only an item its verdict says compiled ("Served for credit"), so this is a defect of the
+ * publication or of the compiler, never the candidate's.
+ */
+class ItemNotCompiled extends Schema.TaggedError<ItemNotCompiled>()("ItemNotCompiled", {
+  package: Schema.String,
+  path: Schema.String,
+  reason: Schema.String,
+}) {}
+
+/**
+ * An item session's take that failed: a limit `@qti-pie/processing` states, never the candidate's.
+ */
+class TakeFailed extends Schema.TaggedError<TakeFailed>()("TakeFailed", {
+  package: Schema.String,
+  path: Schema.String,
+  reason: Schema.String,
+}) {}
+
+/**
+ * An item's declarations of a role, in the order it declares them.
+ *
+ * @param item The item's program.
+ * @param role The role.
+ * @returns Its declarations of that role.
+ */
+const declarationsOf = (item: CompiledItem, role: Declaration["role"]): readonly Declaration[] =>
+  [...item.declarations.values()].filter((declaration) => declaration.role === role);
+
+/**
+ * The record an item session begins with, from its take: every template variable at what its
+ * template processing set, else its declared default; every outcome where an attempt starts it
+ * (`startOf`: the default template processing set, else its declared one, else 0 for a single
+ * numeric one), and the built-in `completionStatus` at `unknown`; every response NULL, a record
+ * response none; and the correct responses and defaults template processing set. `attempt` is
+ * `none`.
+ *
+ * @param item The item's program.
+ * @param take What its template processing set at the take.
+ * @returns The record its first attempt starts from.
+ * @see QTI 3.0.1 information model §5.156 (template processing at the take) and §2.2.2.3 (the
+ *   built-in `completionStatus`).
+ */
+const begunOf = (item: CompiledItem, take: Take): ItemRecord => ({
+  attempt: "none",
+  correct: Object.fromEntries(take.correct),
+  defaults: Object.fromEntries(take.defaults),
+  outcomes: {
+    ...Object.fromEntries(
+      declarationsOf(item, "outcome").map((declaration) => [
+        declaration.identifier,
+        startOf(declaration, take.defaults),
+      ]),
+    ),
+    completionStatus: textValue("identifier", "unknown"),
+  },
+  records: {},
+  responses: Object.fromEntries(
+    declarationsOf(item, "response")
+      .filter((declaration) => declaration.type.cardinality !== "record")
+      .map((declaration) => [declaration.identifier, nullOf(declaration.type)]),
+  ),
+  templates: Object.fromEntries(
+    declarationsOf(item, "template").map((declaration) => [
+      declaration.identifier,
+      take.templates.get(declaration.identifier) ?? declaration.default,
+    ]),
+  ),
+});
+
+/**
+ * Compile an item from the rows its read carries, each element at its `start`, as publication
+ * compiled it (`#ledger/publication.ts`).
+ *
+ * @param rows The item's read.
+ * @returns Its program; a refusal dies as {@link ItemNotCompiled}.
+ */
+const compiledOf = (rows: ItemRows) =>
+  Effect.flatMap(scannedInputOf(rows, rows.document), ({ digest, root }) => {
+    const checked = compileItem(root, digest);
+
+    return checked.ok
+      ? Effect.succeed(checked.value)
+      : Effect.die(
+          ItemNotCompiled.make({
+            package: rows.package,
+            path: rows.path,
+            reason: checked.refusal.code,
+          }),
+        );
+  });
 
 /**
  * Open an item session's item as the database holds the session: under the shuffle seed plate
  * derives from its decision's seed and the item's identity (`shuffleSeed`, {@link openServedItem}),
- * with the record its first attempt starts from, the database's start of the session, in which its
- * template processing ran at the take (`begunOfRows`). The one opening of an item session,
- * whichever read found it.
+ * with the record its first attempt starts from, its take: the item compiled from the XML it is
+ * opened from, then its template processing run under the session's processing seed
+ * (`processingSeed` of its decision's seed, its package and its item's identifier), with the test's
+ * template defaults for it and its context, by `@qti-pie/processing`'s `takeItem`, the take every
+ * grade of the session runs ({@link begunOf}). The one opening of an item session, whichever read
+ * found it.
  *
  * @param rows The item's read.
  * @param session What the database states of the item session.
  * @param session.control Its control and state, as a read attaches them ({@link sessionFactsOf}).
  * @param session.readAloud Whether it reads aloud, which enables its supports (`supportsOf`).
  * @param session.seed The seed its decision drew.
- * @param session.start Its start, as a read attaches it: one row, so none is a defect.
+ * @param session.defaults Its test's template defaults for it (`templateDefaults`), none for an
+ *   item stage's.
+ * @param session.context Its context values.
  * @param host The application's addresses.
- * @returns The session's item and the record its first attempt starts from.
+ * @returns The session's item, its program and the record its first attempt starts from.
  */
 export const openSessionItem = Effect.fn("qti.item.session.open")(function* openSessionItem(
   rows: ItemRows,
   session: {
+    readonly context: ReadonlyMap<string, Value>;
     readonly control: readonly SessionRow[];
+    readonly defaults: ReadonlyMap<string, Value>;
     readonly readAloud: boolean;
     readonly seed: string;
-    readonly start: readonly StartRows[];
   },
   host: Host,
 ) {
+  const xml = yield* xmlOf(rows);
   const shuffle = shuffleSeed(session.seed, { identifier: rows.identifier, package: rows.package });
-  const opened = yield* openServedItem(rows, shuffle, { readAloud: session.readAloud }, host);
+  const opened = yield* openedAs(rows, xml, shuffle, { readAloud: session.readAloud }, host);
   const facts = yield* sessionFactsOf(session.control);
-  const start = yield* Effect.orDie(Effect.fromOption(Option.fromUndefinedOr(session.start[0])));
-  const begun = yield* begunOfRows(opened.item.item, start);
+  const item = yield* compiledOf(rows);
+  const take = takeItem(
+    item,
+    processingSeed(session.seed, rows.package, rows.identifier),
+    session.defaults,
+    session.context,
+  );
 
-  return { begun, served: { ...opened, ...facts } satisfies SessionItem };
+  if ("kind" in take) {
+    return yield* Effect.die(
+      TakeFailed.make({ package: rows.package, path: rows.path, reason: take.failure.kind }),
+    );
+  }
+
+  return {
+    begun: begunOf(item, take),
+    item,
+    served: { ...opened, ...facts } satisfies SessionItem,
+  };
+});
+
+/**
+ * A processed attempt as an application's read carries it, after its grade: its value rows, every
+ * response it was answered with and every outcome its response processing set, and the completion
+ * status that processing left (the ledger's `ProcessedAttempt`).
+ */
+export interface ProcessedRows extends ValueRows {
+  readonly completionStatus: string;
+}
+
+/**
+ * The record an item session's page shows after an attempt, and its review shows of that attempt:
+ * the record the session began with, its template values, correct responses and defaults, with
+ * every response and outcome its rows hold, each of its declared type and NULL where it holds
+ * none, a record response's present one among the records, and the built-in `completionStatus` at
+ * the attempt's. The values are the grade's, written by the write that recorded the attempt;
+ * nothing here computes one.
+ *
+ * @param begun The record the item session began with ({@link openSessionItem}).
+ * @param item The item's program.
+ * @param attempt The attempt's rows.
+ * @returns The record after the attempt; a cell of another type than its declaration's dies.
+ */
+export const recordAfterOf = Effect.fnUntraced(function* recordAfterOf(
+  begun: ItemRecord,
+  item: CompiledItem,
+  attempt: ProcessedRows,
+) {
+  const responses = yield* valuesOf(declaredOf(item, ["response"]), attempt);
+  const outcomes = yield* valuesOf(declaredOf(item, ["outcome"]), attempt);
+
+  const record: ItemRecord = {
+    ...begun,
+    attempt: "submitted",
+    outcomes: {
+      ...Object.fromEntries(outcomes),
+      completionStatus: textValue("identifier", attempt.completionStatus),
+    },
+    records: Object.fromEntries(
+      [...responses].flatMap(([identifier, value]) =>
+        value.kind === "record" ? [[identifier, value] as const] : [],
+      ),
+    ),
+    responses: Object.fromEntries(
+      [...responses].filter(
+        ([, value]) =>
+          value.kind !== "record" &&
+          !(value.kind === "null" && value.type.cardinality === "record"),
+      ),
+    ),
+  };
+
+  return record;
+});
+
+/**
+ * Read a save's responses, from its rows: what the item session's candidate gave and did not
+ * submit, QTI's suspended values (§2.2.1), each of its declared type, NULL as no entry, so a
+ * response the save does not hold starts as a fresh attempt's does ({@link resumedOf}).
+ *
+ * @param item The item's program.
+ * @param rows The save's value rows.
+ * @returns Each response the save holds; a cell of another type than its declaration's dies.
+ */
+export const savedResponsesOf = (item: CompiledItem, rows: ValueRows) =>
+  Effect.map(valuesOf(declaredOf(item, ["response"]), rows), (values): Responses =>
+    Object.fromEntries([...values].filter(([, value]) => value.kind !== "null")),
+  );
+
+/**
+ * One `AttemptMark` row: the response it marks, the place of the value in it (an ordered
+ * response's from 0, else 0), the value, a cell, its mark and how many copies of the value it
+ * covers.
+ */
+export interface MarkRow {
+  readonly copies: bigint;
+  readonly mark: AnswerMark;
+  readonly place: bigint;
+  readonly value: QtiSingle;
+  readonly variable: string;
+}
+
+/**
+ * What the database judged of an attempt, as an application's read carries it: its credit (the
+ * ledger's `AttemptCredit`), none while its score is pending or where its scores say none, and its
+ * marks ({@link MarkRow}).
+ */
+export interface JudgedRows {
+  readonly credit: readonly { readonly kind: Credit }[];
+  readonly marks: readonly MarkRow[];
+}
+
+/**
+ * What the database judged of an attempt, as a review is handed it: its credit, none while its
+ * score is pending or where its scores say none, and every mark of its responses' parts, by
+ * response, missed ones among them, which plate's review draws as what it reveals says.
+ */
+export interface Judged {
+  readonly credit: Option.Option<Credit>;
+  readonly marks: Readonly<Record<string, readonly PartMark[]>>;
+}
+
+/**
+ * A mark of a value of no response the item declares of a base type a cell holds: the grade marks
+ * a declared response's values alone, so this is a broken contract.
+ */
+class UndeclaredMark extends Schema.TaggedError<UndeclaredMark>()("UndeclaredMark", {
+  variable: Schema.String,
+}) {}
+
+/**
+ * The base type of a response a mark names, as the item declares it.
+ *
+ * @param item The item's program.
+ * @param variable The response.
+ * @returns Its base type, where it declares one a cell holds.
+ */
+const markedBaseOf = (item: CompiledItem, variable: string): Option.Option<CellBase> => {
+  const type = item.declarations.get(variable)?.type;
+
+  return type === undefined || type.cardinality === "record" || !isCellBase(type.base)
+    ? Option.none()
+    : Option.some(type.base);
+};
+
+/**
+ * Read what the database judged of an attempt: its credit, the kind of its `AttemptCredit` (the
+ * owner's rule), and its `AttemptMark` rows, each mark's cell read as a value of its response's
+ * declared base type. Nothing here judges: the write that recorded the attempt graded it.
+ *
+ * @param item The item's program.
+ * @param attempt The attempt's rows.
+ * @returns Its credit and its marks; a mark of no declared response dies as
+ *   {@link UndeclaredMark}, a cell of another base type than its declaration's as the codec dies.
+ */
+export const judgedOf = Effect.fnUntraced(function* judgedOf(
+  item: CompiledItem,
+  attempt: JudgedRows,
+) {
+  const parts = yield* Effect.all(
+    attempt.marks.map((row) =>
+      Option.match(markedBaseOf(item, row.variable), {
+        onNone: () => Effect.die(UndeclaredMark.make({ variable: row.variable })),
+        onSome: (base) =>
+          Effect.map(declaredSingleOf(base, row.value), (value): readonly [string, PartMark] => [
+            row.variable,
+            { copies: row.copies, mark: row.mark, place: Number(row.place), value },
+          ]),
+      }),
+    ),
+  );
+  const byResponse = new Map<string, PartMark[]>();
+
+  for (const [variable, part] of parts) {
+    byResponse.set(variable, [...(byResponse.get(variable) ?? []), part]);
+  }
+
+  return {
+    credit: Option.map(Option.fromUndefinedOr(attempt.credit[0]), ({ kind }) => kind),
+    marks: Object.fromEntries(byResponse),
+  } satisfies Judged;
 });
 
 /**
@@ -728,7 +1030,7 @@ export const startingOf = (served: SessionItem, record: ItemRecord): Responses =
  *
  * @param served The session's item.
  * @param record The database's record the attempt starts from.
- * @param saved The save's responses, the database's (`responsesOfRows`).
+ * @param saved The save's responses, the database's ({@link savedResponsesOf}).
  * @returns The responses.
  */
 export const resumedOf = (served: SessionItem, record: ItemRecord, saved: Responses): Responses =>
@@ -847,8 +1149,8 @@ const gradedOf = (shows: ReviewShows, judged: Judged): Graded => {
  * @param served The served item.
  * @param records The item session's records.
  * @param records.begun Its record before the first attempt.
- * @param records.after The database's record of the reviewed attempt (`recordOfRows`).
- * @param judged What the database judged of the attempt (`judgedOfRows`).
+ * @param records.after The database's record of the reviewed attempt ({@link recordAfterOf}).
+ * @param judged What the database judged of the attempt ({@link judgedOf}).
  * @param facts The item session's control and its state after the attempt, as the write that
  *   recorded it reads them back ({@link sessionFactsOf}).
  * @returns `<Item>`'s props, with the session's state and what the review shows.
