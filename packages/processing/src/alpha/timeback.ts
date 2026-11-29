@@ -42,6 +42,7 @@ import type { Checked, RefusalCode } from "#processing/operators/operator.ts";
 import type { CompiledItem } from "#processing/program.ts";
 import { qtiNamespace } from "#processing/xml.ts";
 import type { XmlElement, XmlNode } from "#processing/xml.ts";
+import { replyFeedback } from "#processing/alpha/operators/grader-replies.ts";
 import type { GraderReply } from "#processing/alpha/operators/grader-replies.ts";
 import type { Refused } from "#processing/grade.ts";
 import type { Failed, ItemResult } from "#processing/session.ts";
@@ -55,7 +56,11 @@ export {
 
 export type { GraderReply } from "#processing/alpha/operators/grader-replies.ts";
 
-export { externalApiReply, frqGraderReply } from "#processing/alpha/operators/grader-replies.ts";
+export {
+  externalApiReply,
+  frqGraderReply,
+  replyFeedback,
+} from "#processing/alpha/operators/grader-replies.ts";
 
 export {
   textEntryNormal,
@@ -258,9 +263,13 @@ export const refusalStatus = (code: RefusalCode): 422 | 501 =>
  */
 const graderFeedback = (replies: ReadonlyMap<number, GraderReply>): string | undefined =>
   [...replies]
-    .filter(([, reply]) => reply.feedback !== undefined)
-    .toSorted(([left], [right]) => left - right)
-    .at(-1)?.[1].feedback;
+    .flatMap(([place, reply]) => {
+      const text = replyFeedback(reply);
+
+      return text === undefined ? [] : [{ place, text }];
+    })
+    .toSorted((left, right) => left.place - right.place)
+    .at(-1)?.text;
 
 /**
  * The reply summary of an answer TimeBack's service grades: the core's `summaryOf`, one rule for

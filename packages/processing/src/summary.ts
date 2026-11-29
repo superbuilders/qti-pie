@@ -149,7 +149,7 @@ export const fullMarksOf = (item: CompiledItem): number | undefined =>
  * @param item - The item it answers.
  * @param result - Its result (`AnswerGrade`'s), or the failure grading it gave.
  * @param graderFeedback - The text the last outside grader that wrote some wrote
- *   (`GraderReply.feedback`), or `undefined` where none did.
+ *   (`replyFeedback`), or `undefined` where none did.
  * @returns The summary.
  */
 export const summaryOf = (

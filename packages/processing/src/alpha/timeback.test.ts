@@ -7,7 +7,11 @@
  * here: the outside graders are a synthetic instance of the family, in a test table.
  */
 import { assert, describe, it } from "@effect/vitest";
-import { externalApiReply, frqGraderReply } from "#processing/alpha/operators/grader-replies.ts";
+import {
+  externalApiReply,
+  frqGraderReply,
+  replyFeedback,
+} from "#processing/alpha/operators/grader-replies.ts";
 import type { GraderReply } from "#processing/alpha/operators/grader-replies.ts";
 import { outsideGrader } from "#processing/alpha/operators/outside-graders.ts";
 import { valueLiterals } from "#processing/alpha/value-literals.ts";
@@ -451,7 +455,7 @@ describe("com.alpha-1edtech.ExternalApiScore", () => {
     const item = timeBack(recordItem);
     const demand = onlyDemand(item);
     const reply = externalApiReply({ outcomes: { API_RESPONSE: 1, FEEDBACK: "Strong." } }, demand);
-    const scored = summarised(item, new Map([[demand.place, reply.answer]]), reply.feedback);
+    const scored = summarised(item, new Map([[demand.place, reply.answer]]), replyFeedback(reply));
     assert.deepStrictEqual(
       scored.outcomes?.get("GENERATED_FEEDBACK"),
       textValue("string", "Strong."),
@@ -462,7 +466,7 @@ describe("com.alpha-1edtech.ExternalApiScore", () => {
     );
 
     const failed = externalApiReply(undefined, demand);
-    const none = summarised(item, new Map([[demand.place, failed.answer]]), failed.feedback);
+    const none = summarised(item, new Map([[demand.place, failed.answer]]), replyFeedback(failed));
     assert.deepStrictEqual(none.summary, {
       correct: false,
       feedback: { identifier: "incorrect", value: "Incorrect" },
@@ -543,6 +547,38 @@ describe("com.alpha-1edtech.ExternalApiScore", () => {
 const scoreOf = ({ answer }: GraderReply): Value | undefined =>
   answer.kind === "answered" ? answer.value : undefined;
 
+/**
+ * One reply of the arms' box: its body, the arm the service read it as, and its feedback text.
+ */
+interface Arm {
+  readonly kind: GraderReply["kind"];
+  readonly reply:
+    | { readonly outcomes: Readonly<Record<string, boolean | number | string | null>> }
+    | { readonly result: number }
+    | undefined;
+  readonly said: string | undefined;
+}
+
+/**
+ * The replies the arms' box tries.
+ */
+const [firstArm, ...otherArms]: readonly Arm[] = [
+  { kind: "scored", reply: { outcomes: { API: 0.5 } }, said: undefined },
+  { kind: "scored", reply: { outcomes: { API: null, SCORE: 0 } }, said: undefined },
+  { kind: "scored", reply: { outcomes: { score: "0.8" } }, said: undefined },
+  { kind: "scored", reply: { outcomes: { API: false } }, said: undefined },
+  { kind: "scored", reply: { outcomes: { API: 1, feedback: "Clear." } }, said: "Clear." },
+  { kind: "scored", reply: { outcomes: { API: 1, FEEDBACK: "" } }, said: undefined },
+  { kind: "unscored", reply: undefined, said: undefined },
+  { kind: "unscored", reply: { outcomes: {} }, said: undefined },
+  {
+    kind: "unscored",
+    reply: { outcomes: { API: null, feedback: "Clear." } },
+    said: undefined,
+  },
+  { kind: "unscored", reply: { result: 1 }, said: undefined },
+];
+
 describe("the reply decoders", () => {
   const floatDemand: Demand = {
     maximum: undefined,
@@ -573,9 +609,30 @@ describe("the reply decoders", () => {
       (reply) => {
         const read = externalApiReply(reply, floatDemand);
         assert.deepStrictEqual(scoreOf(read), { base: "float", kind: "single", value: 0 });
-        assert.isUndefined(read.feedback);
+        assert.strictEqual(read.kind, "unscored");
+        assert.isUndefined(replyFeedback(read));
       },
     ),
+  );
+
+  it.effect(
+    "tell a reply that carried a score from one that carried none, as the service told them",
+    (ctx) =>
+      everyMember(
+        ctx,
+        {
+          box: "a score at the named outcome, at SCORE, at score, 0, a text, false, with and without feedback; and each way of carrying none",
+          members: [firstArm ?? assert.fail("an arm"), ...otherArms],
+          oracle:
+            "TimeBack's service: external-api-score.ts, outcomes[outcome] ?? SCORE ?? score, not null",
+          suite: "processing/alpha/external-api-arms",
+        },
+        ({ kind, reply, said }) => {
+          const read = externalApiReply(reply, floatDemand);
+          assert.strictEqual(read.kind, kind);
+          assert.strictEqual(replyFeedback(read), said);
+        },
+      ),
   );
 
   it("read an ExternalApiScore reply as the service reads it", () => {
@@ -616,7 +673,7 @@ describe("the reply decoders", () => {
       record?.kind === "record" ? record.fields.find(({ name }) => name === "feedback") : undefined;
     assert.deepStrictEqual<unknown>(feedback?.value, textValue("string", "a\n\nb"));
     assert.isUndefined(
-      frqGraderReply({ outcomes: [{}, { rationale: "" }], score: 72 }, floatDemand).feedback,
+      replyFeedback(frqGraderReply({ outcomes: [{}, { rationale: "" }], score: 72 }, floatDemand)),
       "rationales that join to no text are no feedback",
     );
     assert.deepStrictEqual(scoreOf(frqGraderReply({ score: "40" }, floatDemand)), {
