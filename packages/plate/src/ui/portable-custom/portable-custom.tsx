@@ -76,7 +76,8 @@ import type { PciFailureCause } from "#plate/ui/portable-custom/failures.tsx";
 import { hostFrame } from "#plate/ui/portable-custom/host.ts";
 import type { FrameFacts } from "#plate/ui/portable-custom/host.ts";
 import type { Labels } from "#plate/ui/item/interactions/labels.ts";
-import type { portableCustomKeys } from "#plate/ui/portable-custom/labels.ts";
+import { failedPhase, statusText } from "#plate/ui/portable-custom/labels.ts";
+import type { PortableCustomPhase, portableCustomKeys } from "#plate/ui/portable-custom/labels.ts";
 import type { PciDeclared } from "#plate/ui/portable-custom/response.ts";
 import { usePresenceTouch } from "#plate/ui/presence/beacon.ts";
 import { PromptPart } from "#plate/ui/prompt.tsx";
@@ -128,12 +129,6 @@ export interface PortableCustomProps extends Authored<Group, ClassRoot> {
    */
   readonly typeIdentifier: string;
 }
-
-/**
- * Where the PCI stands: loading until it says it is ready, ready, failed once its frame cannot
- * run it, or stale once its frame refused the page's `load` as built with another frame page.
- */
-type Phase = "failed" | "loading" | "ready" | "stale";
 
 /**
  * The markup's part inside the source.
@@ -210,16 +205,10 @@ export const PortableCustom = (props: PortableCustomProps) => {
   const [value, set] = useResponseValue(posted);
   const failed = usePciFailed();
   const touch = usePresenceTouch();
-  const [phase, setPhase] = useState<Phase>("loading");
+  const [phase, setPhase] = useState<PortableCustomPhase>("loading");
   const stage = useRef<HTMLDivElement>(null);
   const source = useRef<HTMLDivElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
-  const said = {
-    failed: labels.failed,
-    loading: labels.loading,
-    ready: "",
-    stale: labels.stale,
-  } satisfies Record<Phase, string>;
 
   /**
    * Give the response's value as the PCI is bound to it, the value the response holds now.
@@ -250,7 +239,7 @@ export const PortableCustom = (props: PortableCustomProps) => {
    * @param focused Whether the frame held the focus when it went.
    */
   const fail = useEffectEvent((failure: PciFailureCause, focused: boolean) => {
-    setPhase(failure.cause === "stale" ? "stale" : "failed");
+    setPhase(failedPhase(failure));
 
     if (focused) {
       status.current?.focus();
@@ -337,7 +326,7 @@ export const PortableCustom = (props: PortableCustomProps) => {
       <PromptPart prompt={prompt} />
       <div data-slot="plate-portable-custom-stage" ref={stage} />
       <p data-slot="plate-portable-custom-status" ref={status} role="status" tabIndex={-1}>
-        {said[phase]}
+        {statusText(phase, labels)}
       </p>
       <div data-slot="plate-portable-custom-source" hidden ref={source}>
         <div data-slot="plate-portable-custom-markup">{markup}</div>
