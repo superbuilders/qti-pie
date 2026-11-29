@@ -62,7 +62,7 @@ import { Context, Effect, Layer } from "effect";
 import { shadeParts } from "@qti-pie/plate/alpha/pci-modules";
 import { caseName, contractOf, judge } from "#specimen/alpha/pci-contract.ts";
 import type { Written } from "#specimen/alpha/pci-contract.ts";
-import { shadeItem, shadePage } from "#specimen/alpha/shade-parts.ts";
+import { chromeFrames, shadeItem, shadePage } from "#specimen/alpha/shade-parts.ts";
 import type {
   Drawn,
   FrameMessage,
@@ -70,6 +70,7 @@ import type {
   ShadePage,
   Start,
 } from "#specimen/alpha/shade-parts.ts";
+import { reviewedAppliedStyles } from "#specimen/ui/frame-watch.ts";
 
 /**
  * The parts' colours, as the browser computes them: a clear part's white, a shaded
@@ -576,6 +577,29 @@ const withProperties = (
  */
 const withMarkup = (item: ShadeItem, markup: string): ShadeItem => ({ ...item, markup });
 
+/**
+ * Each block of the module no case of this suite runs, reviewed, so a block newly unrun fails and
+ * one a case comes to run fails until it is taken out. Reachable, and unrun since QPIE-TESTCULL
+ * (97d0637e) deleted the tests that ran them: `keyToggle` and its `keydown` listener, SP7's two
+ * keyboard tests'; the reads of a state handed back (`JSON.parse(state)`, its `shaded`, a bound
+ * count beside a state), SP5's "the stored response decides between it and a state". No case
+ * has reached the rest: a picture with no `src`, `alt` or `height`, a text node's empty
+ * content, and a circle's part past half a turn.
+ */
+const reviewedUnrun: readonly string[] = [
+  's                   )         =>\n    names.length < 2\n       ⟨? names.join("")⟩',
+  'e === node.TEXT_NODE)\n      .map((node) => node.textContent  ⟨?? ""⟩',
+  'ute("alt") ?? "";\n    const src = image.getAttribute("src")  ⟨?? ""⟩',
+  'th") ?? "";\n    const height = image.getAttribute("height")  ⟨?? ""⟩',
+  `A\${String(radius)} \${String(radius)} 0 \${end - start > 0.5  ⟨? "1"⟩`,
+  '=> {\n    const read          = typeof state === "string"  ⟨? JSON.parse(state)⟩',
+  '"object" && read !== null && "shaded" in read ? read.shaded  ⟨: undefined⟩',
+  ") &&\n      new Set(shaded).size === shaded.length\n       ⟨? shaded.map(Number)⟩",
+  "t shaded = new Set(\n      bound === undefined || stateShaded ⟨?.length⟩",
+  '* @param index Its place.\n     */\n    const keyToggle =  ⟨(event               , element            , index        )       => {\n      const chord = event.altKey || event.ctrlKey || event.metaKey;\n\n      if ((event.key !== "Enter" && event.key !== " ") || chord) {\n        return;\n      }\n\n      event.preventDefault();\n\n      if (event.repeat) {\n        return;\n      }\n\n      toggle(element, index);\n    }⟩',
+  'index);\n      });\n      element.addEventListener("keydown",  ⟨(event) => {\n        keyToggle(event, element, index);\n      }⟩',
+];
+
 layer(ShadeLayer)("the shade-parts PCI", (it) => {
   for (const golden of goldens) {
     it.effect(
@@ -977,5 +1001,23 @@ layer(ShadeLayer)("the shade-parts PCI", (it) => {
           ),
         );
       }),
+  );
+
+  it.effect("applies in every frame no CSS past the floor", () =>
+    Effect.gen(function* floorStyles() {
+      assert.deepStrictEqual(
+        yield* Effect.orDie(chromeFrames.stylesPastFloor()),
+        reviewedAppliedStyles,
+      );
+    }),
+  );
+
+  it.effect("runs every block of the module in one frame or another, but the reviewed ones", () =>
+    Effect.gen(function* everyBlock() {
+      assert.deepStrictEqual(
+        yield* Effect.orDie(chromeFrames.unrunModuleBlocks(shadeParts)),
+        reviewedUnrun,
+      );
+    }),
   );
 });

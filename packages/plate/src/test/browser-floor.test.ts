@@ -20,6 +20,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createContext, runInContext } from "node:vm";
 import bcd from "@mdn/browser-compat-data" with { type: "json" };
 import { assert, describe, it } from "@effect/vitest";
 import { browserFloor } from "#plate/browser-floor.ts";
@@ -31,6 +32,9 @@ import {
   importClosure,
   keysIn,
   moduleCssIn,
+  partialMembers,
+  partialReachedIn,
+  removeLaterMembers,
 } from "#plate/test/browser-floor.ts";
 import { cssImportsIn, cssUsesIn } from "#plate/test/css-features.ts";
 
@@ -113,6 +117,166 @@ const sheetsOf = (): readonly { readonly name: string; readonly text: string }[]
  * floor reads as `overflow-wrap`.
  */
 const reviewedUnkeyed: readonly string[] = ["property word-wrap"];
+
+/**
+ * The members the floor's browsers all have and one has only in part, each with the browsers that
+ * have it in part, each reviewed: a run's realm keeps them, as such a browser's does, so no run
+ * holds what such a browser does not do of one (iOS's media `volume` reads 1 and takes no
+ * setting, and plate's read-aloud reads it knowing so). A new one fails here until it is reviewed.
+ */
+const reviewedPartialMembers: readonly string[] = [
+  "AudioParam.cancelScheduledValues: partial in firefox",
+  "AudioParam.exponentialRampToValueAtTime: partial in firefox",
+  "AudioParam.linearRampToValueAtTime: partial in firefox",
+  "CSSFontFeatureValuesRule: partial in chrome",
+  "CanvasRenderingContext2D.font: partial in safari, safari_ios",
+  "CustomElementRegistry.get: partial in safari, safari_ios",
+  "CustomElementRegistry.getName: partial in safari, safari_ios",
+  "Document.exitFullscreen: partial in safari_ios",
+  "Document.fullscreen: partial in safari_ios",
+  "Document.fullscreenElement: partial in safari_ios",
+  "Document.fullscreenEnabled: partial in safari_ios",
+  "Document.parseHTMLUnsafe: partial in firefox, safari, safari_ios",
+  "Element.requestFullscreen: partial in safari_ios",
+  "Element.setHTMLUnsafe: partial in safari, safari_ios",
+  "FileSystemHandle.move: partial in chrome",
+  "FontFace.featureSettings: partial in chrome",
+  "FontFaceSet.entries: partial in firefox",
+  "FontFaceSet.keys: partial in firefox",
+  "FontFaceSet.values: partial in firefox",
+  "HTMLAnchorElement.ping: partial in firefox",
+  "HTMLAreaElement.ping: partial in firefox",
+  "HTMLElement.popover: partial in safari_ios",
+  "HTMLIFrameElement.allowFullscreen: partial in safari_ios",
+  "HTMLInputElement.stepDown: partial in firefox",
+  "HTMLInputElement.stepUp: partial in firefox",
+  "HTMLInputElement.webkitdirectory: partial in safari_ios",
+  "HTMLMediaElement.srcObject: partial in chrome, firefox",
+  "HTMLMediaElement.volume: partial in safari_ios",
+  "HTMLOptGroupElement.disabled: partial in safari_ios",
+  "HTMLVideoElement.disablePictureInPicture: partial in firefox",
+  "InputEvent.isComposing: partial in safari, safari_ios",
+  "KeyboardEvent.isComposing: partial in safari, safari_ios",
+  "KeyboardEvent.repeat: partial in chrome",
+  "MediaSource: partial in safari_ios",
+  "MediaSource.activeSourceBuffers: partial in safari_ios",
+  "MediaSource.addSourceBuffer: partial in safari_ios",
+  "MediaSource.clearLiveSeekableRange: partial in safari_ios",
+  "MediaSource.duration: partial in safari_ios",
+  "MediaSource.endOfStream: partial in safari_ios",
+  "MediaSource.isTypeSupported: partial in safari_ios",
+  "MediaSource.readyState: partial in safari_ios",
+  "MediaSource.removeSourceBuffer: partial in safari_ios",
+  "MediaSource.setLiveSeekableRange: partial in safari_ios",
+  "MediaSource.sourceBuffers: partial in safari_ios",
+  "MediaStreamTrack.muted: partial in firefox",
+  "Navigator.wakeLock: partial in safari_ios",
+  "Notification: partial in safari_ios",
+  "Notification.permission: partial in safari_ios",
+  "Notification.requestPermission: partial in safari_ios",
+  "OfflineAudioContext.resume: partial in firefox",
+  "OffscreenCanvasRenderingContext2D.font: partial in safari, safari_ios",
+  "Request.formData: partial in chrome",
+  "Response.formData: partial in chrome",
+  "ShadowRoot.fullscreenElement: partial in safari_ios",
+  "ShadowRoot.setHTMLUnsafe: partial in safari, safari_ios",
+  "SourceBuffer: partial in safari_ios",
+  "SourceBuffer.abort: partial in safari_ios",
+  "SourceBuffer.appendBuffer: partial in safari_ios",
+  "SourceBuffer.appendWindowEnd: partial in safari_ios",
+  "SourceBuffer.appendWindowStart: partial in safari_ios",
+  "SourceBuffer.buffered: partial in safari_ios",
+  "SourceBuffer.changeType: partial in safari_ios",
+  "SourceBuffer.mode: partial in safari_ios",
+  "SourceBuffer.remove: partial in safari_ios",
+  "SourceBuffer.timestampOffset: partial in safari_ios",
+  "SourceBuffer.updating: partial in safari_ios",
+  "SourceBufferList: partial in safari_ios",
+  "SourceBufferList.length: partial in safari_ios",
+  "WakeLock: partial in safari_ios",
+  "WakeLock.request: partial in safari_ios",
+  "WakeLockSentinel: partial in safari_ios",
+  "WakeLockSentinel.release: partial in safari_ios",
+  "WakeLockSentinel.released: partial in safari_ios",
+  "WakeLockSentinel.type: partial in safari_ios",
+  "Window.devicePixelRatio: partial in safari, safari_ios",
+  "Window.open: partial in safari_ios",
+  "console.profileEnd: partial in firefox",
+  "console.profile: partial in firefox",
+  "console.timeStamp: partial in firefox",
+];
+
+/**
+ * Each partial member (`partialMembers`) the island, the frame's boot or one of Alpha's modules may
+ * reach, by the file that names it, each reviewed. A prototype's member is matched by its name
+ * alone, so most are other members of the name (an array's `keys`, a list's `length`, a node's
+ * `remove`). The ones reached: `KeyboardEvent.repeat`, partial in Chrome before 137 on Linux and
+ * Windows (a key pressed while another is held reads `false`), which a PCI reads only to drop a
+ * held key's repeats; and `Window.devicePixelRatio`, partial in Safari before 26.4 (it does not
+ * change when the page is zoomed), which the island and the frame read to round a height.
+ */
+const reviewedPartialReach: readonly string[] = [
+  "held.ts: CustomElementRegistry.get",
+  "held.ts: FontFaceSet.entries",
+  "held.ts: FontFaceSet.keys",
+  "held.ts: FontFaceSet.values",
+  "held.ts: SourceBufferList.length",
+  "held.ts: WakeLockSentinel.type",
+  "model/values.ts: FontFaceSet.values",
+  "model/values.ts: SourceBufferList.length",
+  "pci/json.ts: FontFaceSet.entries",
+  "pci/json.ts: FontFaceSet.keys",
+  "pci/json.ts: FontFaceSet.values",
+  "pci/json.ts: SourceBufferList.length",
+  "pci/json.ts: WakeLockSentinel.type",
+  "pci/type-identifier.ts: SourceBufferList.length",
+  "ui/portable-custom/failures.tsx: SourceBufferList.length",
+  "ui/portable-custom/host.ts: SourceBuffer.abort",
+  "ui/portable-custom/host.ts: SourceBuffer.remove",
+  "ui/portable-custom/host.ts: Window.devicePixelRatio",
+  "ui/portable-custom/landing.ts: SourceBufferList.length",
+  "ui/portable-custom/landing.ts: Window.devicePixelRatio",
+  "ui/presence/beacon.ts: SourceBuffer.abort",
+  "ui/responses.tsx: CustomElementRegistry.get",
+  "ui/responses.tsx: FontFaceSet.values",
+  "ui/responses.tsx: SourceBufferList.length",
+  "ui/portable-custom/frame-boot.ts: CustomElementRegistry.get",
+  "ui/portable-custom/frame-boot.ts: SourceBufferList.length",
+  "ui/portable-custom/frame-boot.ts: console.timeStamp",
+  "build-with-blocks.js: CustomElementRegistry.get",
+  "build-with-blocks.js: FontFaceSet.entries",
+  "build-with-blocks.js: FontFaceSet.keys",
+  "build-with-blocks.js: FontFaceSet.values",
+  "build-with-blocks.js: SourceBuffer.abort",
+  "build-with-blocks.js: SourceBufferList.length",
+  "count-placements.js: FontFaceSet.entries",
+  "count-placements.js: FontFaceSet.keys",
+  "count-placements.js: KeyboardEvent.repeat",
+  "count-placements.js: SourceBuffer.abort",
+  "count-placements.js: SourceBuffer.remove",
+  "count-placements.js: SourceBufferList.length",
+  "enter-numbers.js: FontFaceSet.entries",
+  "enter-numbers.js: FontFaceSet.keys",
+  "enter-numbers.js: HTMLOptGroupElement.disabled",
+  "enter-numbers.js: SourceBufferList.length",
+  "enter-numbers.js: WakeLockSentinel.type",
+  "mark-objects.js: FontFaceSet.entries",
+  "mark-objects.js: FontFaceSet.keys",
+  "mark-objects.js: HTMLOptGroupElement.disabled",
+  "mark-objects.js: SourceBuffer.remove",
+  "mark-objects.js: SourceBufferList.length",
+  "mark-objects.js: WakeLockSentinel.type",
+  "shade-parts.js: FontFaceSet.entries",
+  "shade-parts.js: FontFaceSet.keys",
+  "shade-parts.js: FontFaceSet.values",
+  "shade-parts.js: KeyboardEvent.repeat",
+  "shade-parts.js: SourceBufferList.length",
+  "tap-point.js: FontFaceSet.entries",
+  "tap-point.js: FontFaceSet.keys",
+  "tap-point.js: KeyboardEvent.repeat",
+  "tap-point.js: SourceBuffer.remove",
+  "tap-point.js: SourceBufferList.length",
+];
 
 /**
  * The uses the floor lacks that a guard holds, each a finding qti-pie keeps as written:
@@ -283,12 +447,46 @@ describe("the hosts' browser floor", () => {
   });
 });
 
+describe("the realm's removal", () => {
+  it("takes a member out of its owner's prototype where it takes the owner out too, so an instance lacks it", () => {
+    assert.strictEqual(
+      runInContext(
+        `globalThis.Owner = class { member() {} }; const made = new Owner(); (${String(removeLaterMembers)})(["Owner", "Owner.member"]); [typeof globalThis.Owner, typeof made.member].join(" ")`,
+        createContext({}),
+      ),
+      "undefined undefined",
+    );
+  });
+});
+
+describe("the members a run keeps", () => {
+  it("are each one a browser of the floor has only in part, reviewed", () => {
+    assert.deepStrictEqual(
+      partialMembers,
+      reviewedPartialMembers,
+      "A member every browser of the floor has, one only in part, stays in a run's realm, so no run holds what that browser lacks of it: a new one is reviewed before it is listed.",
+    );
+  });
+});
+
+describe("the partial members the checked code may reach", () => {
+  it("are each reviewed, by the file that names it", () => {
+    assert.deepStrictEqual(
+      [...islandFiles(), ...bootFiles(), ...moduleFiles()].flatMap(({ name, text }) =>
+        partialReachedIn(name, text),
+      ),
+      reviewedPartialReach,
+      "A member a browser of the floor has only in part, named by the island, the boot or a module, does less there than in Chrome: a new one is reviewed before it is listed.",
+    );
+  });
+});
+
 describe("Alpha's PCI modules' style", () => {
   it("is written only as the reader reads it", () => {
     assert.deepStrictEqual(
       moduleFiles().flatMap(({ name, text }) => moduleCssIn(name, text).refused),
       [],
-      "A module writes style through a `style` element's text, `style.<property> = …` or `style.setProperty(\"<property>\", …)`, which the floor's CSS test reads; any other way escapes it.",
+      'A module writes style through a `style` element\'s text, `style.<property> = …`, `style.setProperty("<property>", …)`, `attributeStyleMap.set("<property>", …)` or HTML written as a string literal, which the floor\'s CSS test reads; any other way escapes it.',
     );
   });
 });
@@ -409,6 +607,54 @@ describe("the CSS reader", () => {
         "open px",
         "open property inline-size",
       ],
+    );
+  });
+});
+
+describe("the source reader", () => {
+  it("refuses every way to reach a global's member but its name, a member chain of the global object, and a cast", () => {
+    assert.deepStrictEqual(
+      keysIn(
+        "x.ts",
+        'const w = window; w.requestIdleCallback(f); const P = Promise; P.try(f); Reflect.get(Promise, "try"); globalThis["Promise"].try(f); (0, Promise).try(f); (Promise as any)["t" + "ry"](f); const d = document; d.body; [1].filter(Boolean);',
+      ).filter((key) => key.startsWith("refused") || key.endsWith(".try")),
+      [
+        "javascript.builtins.Promise.try",
+        "refused: a computed member of javascript.builtins.Promise",
+        "refused: a member of javascript.builtins.Promise read through an expression",
+        "refused: javascript.builtins.Promise bound to a name",
+        "refused: javascript.builtins.Promise reached through Reflect.get",
+        "refused: window bound to a name",
+      ],
+    );
+  });
+
+  it("reads a module's literal HTML and typed style as CSS, and refuses every other way to write CSS", () => {
+    assert.deepStrictEqual(
+      moduleCssIn(
+        "m.js",
+        `const a = (el, n, s) => {
+          el.innerHTML = '<span style="text-box-trim: trim-both"></span><style>.a { zoom: 2 }</style>';
+          el.insertAdjacentHTML("beforeend", '<i style="interpolate-size: allow-keywords"></i>');
+          el.attributeStyleMap.set("field-sizing", "content");
+          el.style = "color: red";
+          el.outerHTML = s;
+          el.attributeStyleMap.delete("color");
+          document.adoptedStyleSheets = [new CSSStyleSheet()];
+          n.sheet.insertRule(".a{}");
+        };`,
+      ),
+      {
+        css: ".a { zoom: 2 }\nx{text-box-trim: trim-both}\nx{interpolate-size: allow-keywords}\nx{field-sizing:content}",
+        refused: [
+          "m.js: an element's style written whole",
+          "m.js: HTML parsed by outerHTML from a value, not a string literal",
+          "m.js: attributeStyleMap reached but to set a property",
+          "m.js: adoptedStyleSheets",
+          "m.js: CSSStyleSheet",
+          "m.js: insertRule",
+        ],
+      },
     );
   });
 });

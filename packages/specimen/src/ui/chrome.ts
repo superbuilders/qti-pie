@@ -9,7 +9,9 @@
  * unboundedPrimaryWait}). Its sound plays to fake audio streams ({@link fakeAudioStreams}), so no
  * recording a page plays fails on the machine's sound server. Each PCI's frame a page holds runs
  * without the built-ins and DOM members past the hosts' browser floor ({@link
- * floorFrames}), so a frame's code that reaches one fails its suite. The lint holds every other
+ * floorFrames}), so a frame's code that reaches one fails its suite, and its coverage is taken
+ * before it leaves (`#specimen/ui/frame-watch.ts`), so a suite reads which blocks of a module
+ * no frame ran. The lint holds every other
  * module to this one (oxlint.config.ts, `no-restricted-properties` on `chromium.launch`,
  * `newContext` and `newPage`).
  */
@@ -19,6 +21,8 @@ import type { Scope } from "effect";
 import { chromium } from "playwright-core";
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from "playwright-core";
 import { laterMembers, removeLaterMembers } from "@qti-pie/plate/test/browser-floor";
+import { frameCoverage, frameWatch } from "#specimen/ui/frame-watch.ts";
+import type { FrameWatch } from "#specimen/ui/frame-watch.ts";
 
 /**
  * The folder Chrome keeps its process singleton's socket in: the session's runtime folder, whose
@@ -77,14 +81,21 @@ export interface Chrome<E> {
    */
   readonly browser: Effect.Effect<Browser, E, Scope.Scope>;
   /**
-   * A browser context in `browser` with `options`, its timeouts at 0, closed with its scope.
+   * A browser context in `browser` with `options`, its timeouts at 0, closed with its scope once
+   * every frame's coverage in it is taken.
    */
   readonly context: (
     browser: Browser,
     options: BrowserContextOptions,
   ) => Effect.Effect<BrowserContext, E, Scope.Scope>;
   /**
-   * A page in `context`, its timeouts the context's.
+   * The watch on every frame of the pages opened through this Chrome: what a suite reads of their
+   * coverage and the CSS they applied.
+   */
+  readonly frames: FrameWatch;
+  /**
+   * A page in `context`, its timeouts the context's, each of its frames' coverage taken
+   * (`#specimen/ui/frame-watch.ts`).
    */
   readonly page: (context: BrowserContext) => Effect.Effect<Page, E>;
   /**
@@ -103,6 +114,7 @@ export interface Chrome<E> {
  * @returns How the harness reaches Chrome.
  */
 export const chromeFor = <E>(fail: (step: string, cause: unknown) => E): Chrome<E> => {
+  const frames = frameWatch();
   const attempt = <A>(step: string, run: () => Promise<A>): Effect.Effect<A, E> =>
     Effect.tryPromise({ catch: (cause) => fail(step, cause), try: run });
   const context = (
@@ -116,13 +128,24 @@ export const chromeFor = <E>(fail: (step: string, cause: unknown) => E): Chrome<
         opened.setDefaultTimeout(0);
         opened.setDefaultNavigationTimeout(0);
         await opened.addInitScript({ content: floorFrames });
+        await opened.addInitScript({ content: frameCoverage });
 
         return opened;
       }),
-      (opened) => Effect.promise(() => opened.close()),
+      (opened) =>
+        Effect.promise(async () => {
+          await frames.takeFrames(opened);
+          await opened.close();
+        }),
     );
   const page = (within: BrowserContext): Effect.Effect<Page, E> =>
-    attempt("opened a page", () => within.newPage());
+    attempt("opened a page", async () => {
+      const opened = await within.newPage();
+
+      await frames.watchFrames(opened);
+
+      return opened;
+    });
 
   return {
     browser: Effect.acquireRelease(
@@ -140,6 +163,7 @@ export const chromeFor = <E>(fail: (step: string, cause: unknown) => E): Chrome<
       (browser) => Effect.promise(() => browser.close()),
     ),
     context,
+    frames,
     page,
     pageOf: (browser, options) => Effect.flatMap(context(browser, options), page),
   };

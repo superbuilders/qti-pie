@@ -94,6 +94,7 @@ import type {
   TapNotDelivered,
   Target,
 } from "#specimen/alpha/delivered.ts";
+import type { FrameWatch } from "#specimen/ui/frame-watch.ts";
 import { chromeFor, unboundedPrimaryWait } from "#specimen/ui/chrome.ts";
 import { clientExports } from "#specimen/ui/clients.ts";
 import { islandsIn } from "#specimen/ui/rendered.ts";
@@ -690,6 +691,12 @@ const pageServer: Effect.Effect<string, BlocksFailure, Scope.Scope> = Effect.fla
  * Chrome, through the suites' one launcher (`#specimen/ui/chrome.ts`), its failures this harness's.
  */
 const launched = chromeFor((step, cause) => new BlocksFailure({ cause, step }));
+
+/**
+ * The watch on every frame this harness's Chrome opens, which its suite reads: the blocks of the
+ * module no frame ran and the CSS past the floor a frame applied.
+ */
+export const chromeFrames: FrameWatch = launched.frames;
 
 /**
  * The machine's Google Chrome, headless, closed with its scope.

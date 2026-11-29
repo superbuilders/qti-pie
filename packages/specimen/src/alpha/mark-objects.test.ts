@@ -104,7 +104,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Context, Effect, Formatter, Layer, Option } from "effect";
 import { markObjects } from "@qti-pie/plate/alpha/pci-modules";
 import { statuses } from "#specimen/alpha/mark-objects.dictionary.ts";
-import { markItem, ringPage } from "#specimen/alpha/mark-objects.ts";
+import { chromeFrames, markItem, ringPage } from "#specimen/alpha/mark-objects.ts";
 import { caseName, contractOf, judge } from "#specimen/alpha/pci-contract.ts";
 import type {
   Drawn,
@@ -115,6 +115,7 @@ import type {
   Start,
 } from "#specimen/alpha/mark-objects.ts";
 import { boxHolds } from "#specimen/test/box.ts";
+import { reviewedAppliedStyles } from "#specimen/ui/frame-watch.ts";
 
 /**
  * The ring's colour, the drawing guide's ring rule (`#1d6fd1`), as the browser computes it.
@@ -1430,6 +1431,18 @@ const propertyContract = contractOf(
     Number(properties["perRow"] ?? "0") <= Number(properties["objects"]),
 );
 
+/**
+ * Each block of the module no case of this suite runs, reviewed, so a block newly unrun fails and
+ * one a case comes to run fails until it is taken out: none was reached by a test QPIE-TESTCULL
+ * (97d0637e) deleted, and no case of the suite reaches it.
+ */
+const reviewedUnrun: readonly string[] = [
+  's                   )         =>\n    names.length < 2\n       ⟨? names.join("")⟩',
+  `; write it as a whole number\${form === counting ? " from 1"  ⟨: ""⟩`,
+  "centres: xs.map((x, place) => ({ x: x - left, y: (ys[place]  ⟨?? 0⟩",
+  ') {\n      drawn.setAttribute(name, shown.getAttribute(name)  ⟨?? ""⟩',
+];
+
 layer(RingLayer)("the mark-objects PCI", (it) => {
   for (const golden of goldens) {
     it.effect(`MO0: ${golden.id} shows only its picture before its module runs`, () =>
@@ -2092,5 +2105,23 @@ layer(RingLayer)("the mark-objects PCI", (it) => {
           ),
         );
       }),
+  );
+
+  it.effect("applies in every frame no CSS past the floor", () =>
+    Effect.gen(function* floorStyles() {
+      assert.deepStrictEqual(
+        yield* Effect.orDie(chromeFrames.stylesPastFloor()),
+        reviewedAppliedStyles,
+      );
+    }),
+  );
+
+  it.effect("runs every block of the module in one frame or another, but the reviewed ones", () =>
+    Effect.gen(function* everyBlock() {
+      assert.deepStrictEqual(
+        yield* Effect.orDie(chromeFrames.unrunModuleBlocks(markObjects)),
+        reviewedUnrun,
+      );
+    }),
   );
 });

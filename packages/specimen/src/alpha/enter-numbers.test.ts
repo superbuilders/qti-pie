@@ -48,8 +48,9 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { Context, Effect, Layer } from "effect";
 import { enterNumbers } from "@qti-pie/plate/alpha/pci-modules";
 import { caseName, contractOf, judge } from "#specimen/alpha/pci-contract.ts";
-import { hostedItem, hostedPage } from "#specimen/alpha/hosted-pci.ts";
+import { chromeFrames, hostedItem, hostedPage } from "#specimen/alpha/hosted-pci.ts";
 import type { HostedItem, HostedPage, Point, Start } from "#specimen/alpha/hosted-pci.ts";
+import { reviewedAppliedStyles } from "#specimen/ui/frame-watch.ts";
 
 /**
  * WCAG 2.2's Target Size (Enhanced), in CSS pixels.
@@ -454,6 +455,39 @@ const withProperties = (
     ),
   ),
 });
+
+/**
+ * Each block of the module no case of this suite runs, reviewed, so a block newly unrun fails and
+ * one a case comes to run fails until it is taken out: none was reached by a test QPIE-TESTCULL
+ * (97d0637e) deleted, and no case of the suite reaches it.
+ */
+const reviewedUnrun: readonly string[] = [
+  's                   )         =>\n    names.length < 2\n       ⟨? names.join("")⟩',
+  'e) => node.nodeType === node.TEXT_NODE && (node.textContent  ⟨?? ""⟩',
+  `s") !== markClass,\n    );\n\n    if (malformed !== undefined)  ⟨{\n      return refuse(\n        \`a span of its markup is not the entry's mark; a mark is an empty span whose only attribute is class="\${markClass}".\`,\n      );\n    }⟩`,
+  '= (index        )          =>\n      isAdmitted(texts[index]  ⟨?? ""⟩',
+  '=>\n      isAdmitted(texts[index] ?? "", plans[index]?.rule  ⟨?? "count"⟩',
+  '2] === "") ||\n          isAdmitted(text, plans[index]?.rule  ⟨?? "count"⟩',
+  '?.rule ?? "count", digits),\n      )\n        ? texts\n         ⟨: undefined⟩',
+  "naturals) {\n      return naturals ? fits(value.map(String))  ⟨: undefined⟩",
+  '=> {\n    const read          = typeof state === "string"  ⟨? JSON.parse(state)⟩',
+  '= "object" && read !== null && "boxes" in read ? read.boxes  ⟨: undefined⟩',
+  'f text === "string" && isBeginning(text, plans[index]?.rule  ⟨?? "count"⟩',
+  '? "count", digits),\n      )\n      ? boxes.map(String)\n       ⟨: refuse(\n          "the state it was handed names no text its boxes could hold; hand it the state its getState gave.",\n        )⟩',
+  'isSafeInteger(member))) {\n      return members.length === 0  ⟨? { kind: "null" }⟩',
+  "=>\n    left === undefined || right === undefined\n       ⟨? left === right⟩",
+  'ans, digits),\n          bound.kind === "list" ? bound.value  ⟨: undefined⟩',
+  'f boxes.entries()) {\n        box.textContent = texts[index]  ⟨?? ""⟩',
+  'onst { chosen } = phase;\n      const before = texts[chosen]  ⟨?? ""⟩',
+  'texts[chosen] ?? "";\n      const rule = plans[chosen]?.rule  ⟨?? "count"⟩',
+  "{\n      if (event.altKey || event.ctrlKey || event.metaKey)  ⟨{\n        return;\n      }⟩",
+  'efault();\n      });\n      key.addEventListener("mousedown",  ⟨(event) => {\n        event.preventDefault();\n      }⟩',
+  'ntListener("click", () => {\n        type(key.dataset["key"]  ⟨?? ""⟩',
+  '"whole" || entry === "decimal") {\n        return boxes[at]  ⟨?? document.createElement("span")⟩',
+  'ute("aria-hidden", "true");\n      fraction.append(numerator  ⟨?? ""⟩',
+  '");\n      fraction.append(numerator ?? "", bar, denominator  ⟨?? ""⟩',
+  'mber.dataset["enter"] = "number";\n      number.append(first  ⟨?? ""⟩',
+];
 
 layer(HostedLayer)("the enter-numbers PCI", (it) => {
   for (const golden of goldens) {
@@ -893,5 +927,23 @@ layer(HostedLayer)("the enter-numbers PCI", (it) => {
           ),
         );
       }),
+  );
+
+  it.effect("applies in every frame no CSS past the floor", () =>
+    Effect.gen(function* floorStyles() {
+      assert.deepStrictEqual(
+        yield* Effect.orDie(chromeFrames.stylesPastFloor()),
+        reviewedAppliedStyles,
+      );
+    }),
+  );
+
+  it.effect("runs every block of the module in one frame or another, but the reviewed ones", () =>
+    Effect.gen(function* everyBlock() {
+      assert.deepStrictEqual(
+        yield* Effect.orDie(chromeFrames.unrunModuleBlocks(enterNumbers)),
+        reviewedUnrun,
+      );
+    }),
   );
 });
