@@ -16,16 +16,18 @@
  *   `#plate/content/catalog-info.ts`) is the recording of the part of the item that references its
  *   catalog, "the audio as an alternative to the written text provided in the default content"
  *   (implementation guide §5.2.8.3). While the candidate answers, it is presented as read-aloud's
- *   control (`ReadAloud` in `#plate/ui/read-aloud/read-aloud.tsx`) beside each part that references
- *   its catalog where a control can stand ({@link readAloudOf}): before an element of the body at a
- *   flow position, at the top of what it reads, after an interaction's prompt, and beside a choice:
- *   a Choice's, a Hot Text's in its line, a Match's group, a Graphic Gap Match's hotspot in its
- *   row, and every other choice beside its chip in the bank, never an Inline Choice's. A review and
- *   a solution present it nowhere, since their page ships no island but a Media's replay. No spoken
- *   card is ever drawn on the page, one that gives audio or one that holds only text for a speech
- *   engine plate does not have (`listedCards` in `#plate/content/catalog-info.ts`): it is what a
- *   candidate hears in place of the part that references it, a reader's script, and a list of
- *   recordings or scripts apart from what they read presents nothing a candidate can follow.
+ *   control (`ReadAloud` in `#plate/ui/read-aloud/read-aloud.tsx`) once per catalog, beside the
+ *   first part in body order that references it where a control can stand ({@link readAloudOf},
+ *   placed by `planOf` in `#plate/read-aloud/placement.ts`): before an element of the body at a
+ *   flow position, at the top of what it reads, after the words of an element at any other
+ *   position, after an interaction's prompt, and beside a choice: a Choice's, a Hot Text's in its
+ *   line, a Match's group, a Graphic Gap Match's hotspot in its row, and every other choice beside
+ *   its chip in the bank, never an Inline Choice's. A review and a solution present it nowhere,
+ *   since their page ships no island but a Media's replay. No spoken card is ever drawn on the
+ *   page, one that gives audio or one that holds only text for a speech engine plate does not have
+ *   (`listedCards` in `#plate/content/catalog-info.ts`): it is what a candidate hears in place of
+ *   the part that references it, a reader's script, and a list of recordings or scripts apart from
+ *   what they read presents nothing a candidate can follow.
  * - **The listing**: every other kept card but a spoken one, and the glossary cards of a catalog no
  *   element of the body references (one referenced only from an interaction's own content, where a
  *   disclosure would sit inside a control), are listed after the body in `plate-catalog`, each card

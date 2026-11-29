@@ -314,7 +314,7 @@ const withMarkers = (
  * @param hottext The `qti-hottext` element, as the redaction left it.
  * @returns Its part.
  */
-const partOf = (hottext: BodyElement<RedactedLevel>): HottextPart => {
+export const partOf = (hottext: BodyElement<RedactedLevel>): HottextPart => {
   const content = hottext.children.filter(
     (child) => !(child.kind === "element" && child.tag === controlTag),
   );
@@ -402,10 +402,14 @@ const regions = <L extends Level>(
   interaction: HottextInteraction<L>,
 ): readonly OwnRegion<HottextInteraction<L>, BodyNode<L>>[] => [
   ...promptRegion(interaction),
-  contentRegion<HottextInteraction<L>, BodyNode<L>>(interaction.content, (each, content) => ({
-    ...each,
-    content,
-  })),
+  contentRegion<HottextInteraction<L>, BodyNode<L>>(
+    interaction.content,
+    (each, content) => ({
+      ...each,
+      content,
+    }),
+    "outside",
+  ),
 ];
 
 /**

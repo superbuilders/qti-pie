@@ -477,10 +477,14 @@ const ownRegions = <L extends Level>(
   interaction: GraphicGapMatchInteraction<L>,
 ): readonly OwnRegion<GraphicGapMatchInteraction<L>, BodyNode<L>>[] => [
   ...promptRegion(interaction),
-  contentRegion<GraphicGapMatchInteraction<L>, BodyNode<L>>(interaction.image, (each, image) => ({
-    ...each,
-    image,
-  })),
+  contentRegion<GraphicGapMatchInteraction<L>, BodyNode<L>>(
+    interaction.image,
+    (each, image) => ({
+      ...each,
+      image,
+    }),
+    "inside",
+  ),
   ...choiceRegions<GraphicGapMatchInteraction<L>, BodyNode<L>, GraphicGapMatchChoice<L>>(
     interaction.choices,
     (each, step) => ({ ...each, choices: step(each.choices) }),

@@ -578,6 +578,16 @@ export interface RegionShownBy<I> extends ChoiceVisibility {
 }
 
 /**
+ * Where an island writes one region of its interaction's own content among the interaction's
+ * controls: `outside` every control, as a Prompt, a Gap Match's sentence or a Hot Text's passage
+ * stand, so an element of it may hold read-aloud's control after its own content; or `inside` one,
+ * as a choice's content stands in its option or its chip, a graphic interaction's image under its
+ * hotspots and a Portable Custom Interaction's markup in its frame, where a control would stand
+ * inside another or nowhere the page shows (`placeOf` in `#plate/read-aloud/placement.ts`).
+ */
+export type RegionControls = "inside" | "outside";
+
+/**
  * One region of an interaction's own content as its module gives it, such as its Prompt, an
  * Inline Choice's Label, a choice's content or a Gap Match's gapped text: its content, how its
  * content is put back, and, for a choice a template variable shows or hides, how that is decided.
@@ -594,6 +604,10 @@ export interface RegionShownBy<I> extends ChoiceVisibility {
  * @template N The node its content holds: `BodyNode<L>` for a node at a level `L`.
  */
 export interface OwnRegion<I, N> {
+  /**
+   * Where the island writes the region's content among its controls ({@link RegionControls}).
+   */
+  readonly controls: RegionControls;
   readonly nodes: readonly N[];
   /**
    * Give the model node with the region's content replaced, every other part as it was.
@@ -634,6 +648,7 @@ export const promptRegion = <I, N>(
     onNone: () => [],
     onSome: (nodes) => [
       {
+        controls: "outside",
         nodes,
         put: (each, content) => ({ ...each, prompt: Option.some(content) }),
         shownBy: Option.none(),
@@ -649,12 +664,15 @@ export const promptRegion = <I, N>(
  * @template N The node its content holds.
  * @param nodes The part's content.
  * @param put Give the node with the part's content replaced.
+ * @param controls Where the island writes the part among its controls.
  * @returns The part's region.
  */
 export const contentRegion = <I, N>(
   nodes: readonly N[],
   put: OwnRegion<I, N>["put"],
+  controls: RegionControls,
 ): OwnRegion<I, N> => ({
+  controls,
   nodes,
   put,
   shownBy: Option.none(),
@@ -711,6 +729,7 @@ export const choiceRegions = <
     const { identifier } = choice;
 
     return {
+      controls: "inside",
       nodes: choice.content,
       put: (interaction, content) =>
         update(interaction, (each) =>

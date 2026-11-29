@@ -323,10 +323,14 @@ const ownRegions = <L extends Level>(
   interaction: GraphicAssociateInteraction<L>,
 ): readonly OwnRegion<GraphicAssociateInteraction<L>, BodyNode<L>>[] => [
   ...promptRegion(interaction),
-  contentRegion<GraphicAssociateInteraction<L>, BodyNode<L>>(interaction.image, (each, image) => ({
-    ...each,
-    image,
-  })),
+  contentRegion<GraphicAssociateInteraction<L>, BodyNode<L>>(
+    interaction.image,
+    (each, image) => ({
+      ...each,
+      image,
+    }),
+    "inside",
+  ),
 ];
 
 /**

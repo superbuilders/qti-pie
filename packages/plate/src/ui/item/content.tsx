@@ -25,16 +25,18 @@ import type { ContentNode } from "#plate/content/modules.ts";
 import type { ContainerKind } from "#plate/interactions/contract.ts";
 import { message } from "#plate/messages.ts";
 import type { Locale } from "#plate/messages.ts";
-import { isInteraction, regionsOf } from "#plate/model/interactions.ts";
+import { hottextTag, partOf } from "#plate/interactions/hottext.ts";
+import { isInteraction, referencingChoicesOf, regionsOf } from "#plate/model/interactions.ts";
 import type {
   BodyElement,
   ContainerNode,
   Interaction,
   RedactedLevel,
   RedactedNode,
+  ReferencingChoice,
 } from "#plate/model/item.ts";
-import { heldRun, spokenBefore, spokenInCell, spokenWithin } from "#plate/read-aloud/placement.ts";
-import type { SpokenControl } from "#plate/read-aloud/placement.ts";
+import { elementKey, interactionKey, noPlan, planOf } from "#plate/read-aloud/placement.ts";
+import type { Plan, Reference, Spoken } from "#plate/read-aloud/placement.ts";
 import { feedbackBlockTag } from "#plate/redact/walk.ts";
 import type { Glossary, Glossed } from "#plate/ui/item/contents/catalog.tsx";
 import {
@@ -152,10 +154,8 @@ export interface Walk {
    */
   readonly slots: ReadonlyMap<string, Slotted>;
   /**
-   * The elements of the walk that hold read-aloud's control after their own content, and the
-   * read-aloud that makes each as the walk writes it ({@link Holding}): in the body, each element
-   * inside a table cell; in a Gap Match's sentence, each of its elements ({@link heldIn}); none
-   * elsewhere.
+   * The read-aloud controls of the document the walk writes, by the part each stands at, and the
+   * read-aloud that makes each as the walk writes it ({@link Holding}).
    */
   readonly spoken: Holding;
   readonly standing: Standing;
@@ -177,11 +177,10 @@ export interface Slotted {
 export const noSlots: ReadonlyMap<string, Slotted> = new Map();
 
 /**
- * No control held inside an element, for a walk of the body, which writes its controls before what
- * they read ({@link readAloudBefore}), and of any content but an interaction's that stands outside
- * every control.
+ * No control, for a walk that writes none: a copy's, whose original writes them, a modal
+ * feedback's and a disclosure's, which reference no catalog the plan places.
  */
-export const noSpoken: Holding = { held: new Map(), readAloud: () => Option.none() };
+export const noSpoken: Holding = { plan: noPlan, readAloud: () => Option.none() };
 
 /**
  * What a walk renders beyond the HTML subset, by what it walks:
@@ -190,13 +189,10 @@ export const noSpoken: Holding = { held: new Map(), readAloud: () => Option.none
  *   seam, the right answer a review writes for an interaction apart from it after the block that
  *   holds it ({@link answersAfter}), nothing where the interaction writes none, the glossary of the
  *   page (`glossaryOf` in `#plate/ui/item/contents/catalog.tsx`), the disclosure it presents after
- *   the block of each term that references a catalog keeping a glossary card, the read-aloud of the
- *   page (`readAloudOf` there), whose control precedes each element at a flow position that
- *   references a catalog keeping a spoken card that gives audio ({@link readAloudBefore}), and the
- *   verdict the review's feedback opens with, where the host handed a credit, with the feedback
- *   block whose run it heads, the first the body shows at a flow position
- *   ({@link firstFeedbackIn}); and the stimulus an element of the body places by
- *   `data-stimulus-idref`, after the element's children;
+ *   the block of each term that references a catalog keeping a glossary card, and the verdict the
+ *   review's feedback opens with, where the host handed a credit, with the feedback block whose run
+ *   it heads, the first the body shows at a flow position ({@link firstFeedbackIn}); and the
+ *   stimulus an element of the body places by `data-stimulus-idref`, after the element's children;
  * - `owned`, the content of an interaction that owns elements outside the subset
  *   (`ContentOptions.own` in `#plate/ui/item/context.ts`), which it renders;
  * - `plain`, any other content: an interaction's that owns none, a modal feedback's, a disclosure's
@@ -210,7 +206,6 @@ export type Scope =
       readonly glossary: Glossary;
       readonly interaction: InteractionAt;
       readonly kind: "body";
-      readonly readAloud: ReadsAloud;
       /**
        * The stimulus the item places inside an element of its body by `data-stimulus-idref`,
        * written after the element's own children (`placementsOf` in `#plate/ui/item/stimuli.tsx`);
@@ -343,56 +338,119 @@ export const elementsIn = (
   elementsWithin(nodes, throughDropped, []).map(([element]) => element);
 
 /**
- * The elements of a document's body that hold their read-aloud control after their own content, in
- * document order, each by its path with the control the placement gives it.
+ * Where a node of a document's body stands, as the body's walk stands it: its standing, the tags
+ * of the elements it stands inside, outermost first, and the ids of the interactions a formula of
+ * the body draws in its slots, which stand where no control stands beside them.
  */
-export type Held = readonly (readonly [path: string, spoken: SpokenControl])[];
+interface Where {
+  readonly slotted: ReadonlySet<string>;
+  readonly standing: Standing;
+  readonly within: readonly string[];
+}
 
 /**
- * Give the elements that hold their controls after their own content in a run of an interaction's
- * own content that stands outside every control of the interaction: each the placement gives one
- * (`spokenWithin` in `#plate/read-aloud/placement.ts`), by its tag and the tags of the elements it
- * stands inside in the run, at any depth.
+ * Give the references an interaction holds ({@link referencesIn}): its root, at its position, or
+ * at a phrasing one where a formula draws it in its slot; its prompt; its choices, a Hot Text's
+ * hottexts among them ({@link spokenChoicesOf}); then each element of each region of its own
+ * content, in the run its island writes the region in (`Region.controls`).
  *
- * @param run The run's nodes.
- * @returns The elements, in document order.
+ * @param interaction The interaction.
+ * @param where Where it stands.
+ * @returns Its references, in the body's order.
  */
-const heldInRun = (run: readonly RedactedNode[]): Held =>
-  elementsWithin(run, false, []).flatMap(([element, within]) =>
-    Option.toArray(
-      Option.map(spokenWithin(element, within), (spoken) => [element.path, spoken] as const),
+const interactionReferences = (
+  interaction: Interaction<RedactedLevel>,
+  where: Where,
+): readonly Reference[] => {
+  const slotted = Option.isSome(interaction.id) && where.slotted.has(interaction.id.value);
+
+  return [
+    {
+      interaction,
+      kind: "interaction",
+      standing: slotted ? "phrasing" : positionOf(where.standing),
+    },
+    { interaction, kind: "prompt" },
+    ...spokenChoicesOf(interaction).map((choice): Reference => ({
+      choice,
+      interaction,
+      kind: "choice",
+    })),
+    ...regionsOf<RedactedLevel>(interaction).flatMap((region) =>
+      elementsWithin(region.nodes, false, where.within).map(([element, within]): Reference => ({
+        element,
+        kind: "element",
+        run: region.controls,
+        standing: "phrasing",
+        within,
+      })),
     ),
-  );
+  ];
+};
 
 /**
- * The elements of one body node and below it that hold their controls after their own content, as
- * {@link heldWithin} gives them.
+ * Give the choices of an interaction whose catalog references its island speaks beside them: the
+ * parts its module reads (`referencingChoicesOf` in `#plate/model/interactions.ts`), and a Hot
+ * Text's hottexts its island shows as choices, each `qti-hottext` its walk reaches whose part is a
+ * choice (`partOf` in `#plate/interactions/hottext.ts`), as its island reads them.
+ *
+ * @param interaction The interaction.
+ * @returns Its choices, in document order.
+ */
+const spokenChoicesOf = (interaction: Interaction<RedactedLevel>): readonly ReferencingChoice[] =>
+  interaction.kind === "hottext"
+    ? elementsIn(interaction.content, false).flatMap((element) => {
+        const part = element.tag === hottextTag ? partOf(element) : undefined;
+
+        return part?.kind === "choice" ? [part] : [];
+      })
+    : referencingChoicesOf(interaction);
+
+/**
+ * Give the references one body node holds, as {@link referencesIn} gives them.
  *
  * @param node The node.
- * @param within The tags of the elements the node stands inside.
- * @returns The elements, in document order.
+ * @param where Where it stands.
+ * @returns Its references, in the body's order.
  */
-const heldWithinNode = (node: RedactedNode, within: readonly string[]): Held => {
+const referencesAt = (node: RedactedNode, where: Where): readonly Reference[] => {
   if (isInteraction(node)) {
-    return Option.match(heldRun(node), { onNone: () => [], onSome: heldInRun });
+    return interactionReferences(node, where);
   }
 
   switch (node.kind) {
     case "element": {
+      const self: Reference = {
+        element: node,
+        kind: "element",
+        run: "body",
+        standing: positionOf(where.standing),
+        within: where.within,
+      };
+      const within = [...where.within, node.tag];
+
+      if (node.tag === feedbackBlockTag) {
+        return [self, ...referencesWithin(node.children, { ...where, within })];
+      }
+
       return writtenTag(node.tag)
         ? [
-            ...Option.toArray(
-              Option.map(spokenInCell(node, within), (spoken) => [node.path, spoken] as const),
-            ),
-            ...heldWithin(node.children, [...within, node.tag]),
+            self,
+            ...referencesWithin(node.children, {
+              ...where,
+              standing: standingBelow(node.tag, where.standing),
+              within,
+            }),
           ]
-        : [];
+        : [self];
     }
     case "container": {
-      return heldWithin(node.children, within);
+      return referencesWithin(node.children, where);
     }
     case "content": {
-      return heldWithin(contentBodyOf(node), within);
+      return copyContent(node).element === "math"
+        ? []
+        : referencesWithin(contentBodyOf(node), where);
     }
     case "text":
     case "unsupported": {
@@ -402,48 +460,81 @@ const heldWithinNode = (node: RedactedNode, within: readonly string[]): Held => 
 };
 
 /**
- * Give the elements among body nodes that hold their controls after their own content, at any
- * depth and in document order: below each element the body's walk writes, and in the body content
- * a content module's node holds, each inside a table cell the placement gives one (`spokenInCell`
- * in `#plate/read-aloud/placement.ts`); and in each interaction, the elements of the run of its own
- * content that stands outside its every control (`heldRun`). Never below an element the body's walk
- * drops.
+ * Give the references among body nodes, as {@link referencesIn} gives them.
  *
- * @param nodes The body nodes.
- * @param within The tags of the elements the nodes stand inside.
- * @returns The elements.
+ * @param nodes The nodes.
+ * @param where Where they stand.
+ * @returns Their references, in the body's order.
  */
-const heldWithin = (nodes: readonly RedactedNode[], within: readonly string[]): Held =>
-  nodes.flatMap((node) => heldWithinNode(node, within));
+const referencesWithin = (nodes: readonly RedactedNode[], where: Where): readonly Reference[] =>
+  nodes.flatMap((node) => referencesAt(node, where));
 
 /**
- * Give the elements of a document's body, an item's or a stimulus's, that hold their read-aloud
- * controls after their own content, in document order: each inside a table cell, so a picture
- * graph's category words and a ruler's unit word each hold their play control after their words, in
- * their cell; and each of a Gap Match's sentence, as a slot's label holds its play icon ("least
- * ▷"). Such an element takes no control before it ({@link readAloudBefore}).
+ * Give every part of a document's body, an item's or a stimulus's, that may reference a catalog,
+ * in the body's order, each where the body's walk stands it (`Reference` in
+ * `#plate/read-aloud/placement.ts`): each element the walk writes and each it drops, though none
+ * below one it drops, a feedback block's content where the block stands, a rubric block's content,
+ * none inside a formula, which the page draws; and each interaction's root, prompt, choices and
+ * the elements of its own content ({@link interactionReferences}).
  *
  * @param body The body's nodes.
- * @returns The elements, by path.
+ * @returns The references.
  */
-export const heldIn = (body: readonly RedactedNode[]): Held => heldWithin(body, []);
+export const referencesIn = (body: readonly RedactedNode[]): readonly Reference[] =>
+  referencesWithin(body, {
+    slotted: new Set(
+      [...slotPlan(formulasIn(body), body, "body")].flatMap(([id, target]) =>
+        target.kind === "gap" ? [] : [id],
+      ),
+    ),
+    standing: "flow",
+    within: [],
+  });
 
 /**
- * The elements of a walk that hold read-aloud's control after their own content: each by its path,
- * with the control the placement gives it ({@link heldIn}), and the read-aloud of the document the
- * walk writes, which reads its own catalogs. The walk makes each control as it writes the element,
- * after the element's own children, so the page's namer names the labels in the order the page
- * shows them, a passage the body places among them where it stands.
+ * Plan the read-aloud controls of a document's body, an item's or a stimulus's: one per catalog,
+ * at its first placed reference in the body's order (`planOf` in `#plate/read-aloud/placement.ts`).
+ *
+ * @param body The body's nodes.
+ * @returns The plan.
+ */
+export const spokenIn = (body: readonly RedactedNode[]): Plan => planOf(referencesIn(body));
+
+/**
+ * The read-aloud controls of the document a walk writes ({@link spokenIn}), and the read-aloud of
+ * the document, which reads its own catalogs. The walk makes each control as it writes the part it
+ * stands at, so the page's namer names them in the order the page shows them, a passage the body
+ * places among them where it stands.
  */
 export interface Holding {
-  readonly held: ReadonlyMap<string, SpokenControl>;
+  readonly plan: Plan;
   readonly readAloud: ReadsAloud;
 }
 
 /**
+ * Give the control the plan places at a part of a walk's document, by the part's key, where it
+ * stands as `place`; none elsewhere.
+ *
+ * @param key The part's key.
+ * @param place Where the walk writes it.
+ * @param walk The walk.
+ * @returns The control's catalog, none where none stands there.
+ */
+const plannedAt = (
+  key: string,
+  place: Spoken["place"],
+  walk: Pick<Walk, "spoken">,
+): Option.Option<string> =>
+  Option.fromUndefinedOr(walk.spoken.plan.get(key)).pipe(
+    Option.filter((spoken) => spoken.place === place),
+    Option.map(({ catalog }) => catalog),
+  );
+
+/**
  * Make the control an element of a walk holds after its own content, now, as the walk writes it:
  * a `readAloudLabel` the page's namer names, keyed `read-aloud` among the element's children; none
- * for an element that holds none, or whose catalog keeps no spoken card that gives audio.
+ * for an element the plan places none after, or whose catalog keeps no spoken card that gives
+ * audio.
  *
  * @param element The element.
  * @param walk The walk where it stands.
@@ -451,9 +542,31 @@ export interface Holding {
  */
 const heldBy = (element: BodyElement<RedactedLevel>, walk: Walk): readonly ReactNode[] =>
   Option.toArray(
-    Option.flatMap(Option.fromUndefinedOr(walk.spoken.held.get(element.path)), ({ catalog }) =>
+    Option.flatMap(plannedAt(elementKey(element.path), "after", walk), (catalog) =>
       walk.spoken.readAloud(catalog, "readAloudLabel", "read-aloud"),
     ),
+  );
+
+/**
+ * Make the control a holding places beside an interaction's prompt or one of its choices, which
+ * the island writes there: none where the plan places none, or the catalog keeps no spoken card
+ * that gives audio.
+ *
+ * @param holding The document's holding.
+ * @param at The prompt or the choice: its key in the plan (`promptKey` and `choiceKey` in
+ *   `#plate/read-aloud/placement.ts`).
+ * @param part The part it reads, which names it.
+ * @param key Its key among its siblings.
+ * @returns The control.
+ */
+export const spokenBeside = (
+  holding: Holding,
+  at: string,
+  part: Parameters<ReadsAloud>[1],
+  key: Key,
+): Option.Option<ReactNode> =>
+  Option.flatMap(plannedAt(at, "beside", { spoken: holding }), (catalog) =>
+    holding.readAloud(catalog, part, key),
   );
 
 /**
@@ -1016,45 +1129,24 @@ const disclosuresAfter = (
 };
 
 /**
- * Give read-aloud's control for an element of the body at a flow position that references a
- * catalog keeping a spoken card that gives audio, which precedes the element as its previous
- * sibling, so it stands at the top of what it reads, as AlphaTest's player put a question's and a
- * passage's control: where flow content may stand, a `span` may, so the page stays valid whatever
- * the element is.
- * None in a walk with no read-aloud, a walk of an interaction's own content among them, whose
- * Choice writes its choices' controls itself, and whose other parts stand where a control would
- * sit inside another control or, in a run outside every control, hold their controls inside them
- * ({@link heldIn}); none for an element at a phrasing position, whose parent may admit no control
- * after it (a list item's, a paragraph's); and none for an element the walk gives a control to hold
- * after its own content, as one inside a table cell ({@link heldIn}).
+ * Make read-aloud's control the plan places before an element or an interaction, as its previous
+ * sibling, at the top of what it reads (`placeOf` in `#plate/read-aloud/placement.ts`): a text's
+ * control before an element, the prompt's before an interaction; none where the plan places none
+ * there, or the catalog keeps no spoken card that gives audio.
  *
- * @param element The element.
+ * @param key The element's or the interaction's key in the plan.
+ * @param part The part it reads, which names it.
  * @param walk The walk where it stands.
  * @returns The control, or nothing.
  */
-const readAloudBefore = (element: BodyElement<RedactedLevel>, walk: Walk): readonly ReactNode[] =>
-  walk.scope.kind === "body" && !walk.spoken.held.has(element.path)
-    ? spokenAt(spokenBefore({ element, kind: "element" }), walk.scope.readAloud)
-    : [];
-
-/**
- * Write read-aloud's control the placement gives (`spokenBefore` in
- * `#plate/read-aloud/placement.ts`), named by its role, a prompt's or a text's, and its place among
- * the page's controls of that part: none where the catalog keeps no spoken card that gives audio.
- *
- * @param spoken The control the placement gives, none where none stands.
- * @param readAloud The page's read-aloud.
- * @returns The control, or nothing.
- */
-const spokenAt = (
-  spoken: Option.Option<SpokenControl>,
-  readAloud: ReadsAloud,
+const spokenBefore = (
+  key: string,
+  part: "readAloudPrompt" | "readAloudText",
+  walk: Walk,
 ): readonly ReactNode[] =>
   Option.toArray(
-    spoken.pipe(
-      Option.flatMap(({ catalog, role }) =>
-        readAloud(catalog, role === "prompt" ? "readAloudPrompt" : "readAloudText", "read-aloud"),
-      ),
+    Option.flatMap(plannedAt(key, "before", walk), (catalog) =>
+      walk.spoken.readAloud(catalog, part, "read-aloud"),
     ),
   );
 
@@ -1083,15 +1175,14 @@ const termProps = (props: ReturnType<typeof propsOf>, glossed: Glossed) => {
  * or, for one outside the HTML subset, what the interaction whose content it is renders in its
  * place, else nothing; a feedback block the page shows ({@link feedbackBlockTag}) is plate's
  * Feedback part ({@link feedbackOf}), its content walked where the block stands: here only at a
- * phrasing position, since at a flow position a block stands in its run ({@link renderedOf}). In a
- * walk of the body, an element at a flow position is preceded by its read-aloud control
- * ({@link readAloudBefore}) and followed by the right answers the seam writes apart from the
- * interactions it holds ({@link answersAfter}), then the glossary's disclosure of each term it owns
- * ({@link ownedTerms}), and a term names its disclosure. In a run of an interaction's own content
- * outside every control, an element holds its read-aloud control after its own children
- * ({@link heldIn}). A picture, in any walk, carries the line
- * `data-plate-unloaded`, the catalog's `pictureUnloaded`, which the stylesheet shows under the
- * picture's words where it fails to load.
+ * phrasing position, since at a flow position a block stands in its run ({@link renderedOf}). An
+ * element at a flow position is preceded by the read-aloud control the plan places before it
+ * ({@link spokenBefore}), and in a walk of the body followed by the right answers the seam writes
+ * apart from the interactions it holds ({@link answersAfter}), then the glossary's disclosure of
+ * each term it owns ({@link ownedTerms}), and a term names its disclosure. An element the plan
+ * places a control after holds it after its own children ({@link heldBy}). A picture, in any walk,
+ * carries the line `data-plate-unloaded`, the catalog's `pictureUnloaded`, which the stylesheet
+ * shows under the picture's words where it fails to load.
  *
  * @param element The element, as the redacted body holds it.
  * @param key Its key among its siblings.
@@ -1170,7 +1261,7 @@ const elementOf = (element: BodyElement<RedactedLevel>, key: Key, walk: Walk): R
     return elementAt(key);
   }
 
-  const preceding = readAloudBefore(element, walk);
+  const preceding = spokenBefore(elementKey(element.path), "readAloudText", walk);
   const following = [
     ...answersAfter(element, inner, walk),
     ...disclosuresAfter(element, inner, walk),
@@ -1185,9 +1276,10 @@ const elementOf = (element: BodyElement<RedactedLevel>, key: Key, walk: Walk): R
  * Render an interaction of the walk through the seam: at a flow position it is its own block, so
  * the right answer the seam writes for it apart from it (`answer` in {@link Scope}'s `body` arm)
  * follows it there, and read-aloud's control for the catalog its own root references
- * (`ModuleInteraction.catalog` in `#plate/interactions/contract.ts`) precedes it, the control for
- * its prompt, as AlphaTest's player showed a question's prompt clip however its markup carried
- * it. At a phrasing position it stands alone: its parent may admit no control beside it.
+ * (`ModuleInteraction.catalog` in `#plate/interactions/contract.ts`) precedes it where the plan
+ * places it there ({@link spokenBefore}), the control for its prompt, as AlphaTest's player showed
+ * a question's prompt clip however its markup carried it. At a phrasing position it stands alone:
+ * its parent may admit no control beside it.
  *
  * @param interaction The interaction, as the redacted body holds it.
  * @param key Its key among its siblings.
@@ -1210,10 +1302,7 @@ const interactionOf = (
     return rendered;
   }
 
-  const preceding = spokenAt(
-    spokenBefore({ interaction, kind: "interaction" }),
-    walk.scope.readAloud,
-  );
+  const preceding = spokenBefore(interactionKey(interaction), "readAloudPrompt", walk);
   const following = writtenOf(walk.scope.answer(interaction, "answer"));
 
   return preceding.length === 0 && following.length === 0

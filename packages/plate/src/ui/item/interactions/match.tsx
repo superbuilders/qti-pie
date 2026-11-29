@@ -66,7 +66,7 @@ import { hasClass } from "#plate/vocabulary.ts";
 const targetOf = (
   target: PayloadOf<"match">["targets"][number],
   place: Place,
-  context: Pick<IslandContext, "content" | "locale" | "readAloud">,
+  context: Pick<IslandContext, "content" | "locale" | "spokenChoice">,
 ): MatchTarget => {
   const label = chipName(target.content, Option.none(), place, context.locale);
 
@@ -138,7 +138,7 @@ const headerAt = (
   choice: PayloadOf<"match">["sources"][number],
   place: Place,
   side: "column" | "row",
-  context: Pick<IslandContext, "content" | "instance" | "locale" | "readAloud">,
+  context: Pick<IslandContext, "content" | "instance" | "locale" | "spokenChoice">,
   response: string,
 ): TableHeader => {
   const label = chipName(choice.content, Option.none(), place, context.locale);

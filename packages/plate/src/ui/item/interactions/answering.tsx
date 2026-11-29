@@ -51,33 +51,30 @@ export const contentOf = (
 
 /**
  * Give read-aloud for a choice of an interaction's own content, which its island writes beside the
- * choice: the control for the catalog the choice references, named by what the choice is and its
- * place among the page's controls of that part, which the page's namer gives as the island makes
- * the controls of its choices in their order as presented, where the candidate hears it
- * (`IslandContext.readAloud`); none where the choice
- * references no catalog, or one that keeps no spoken card that gives audio. Its key is the
+ * choice: the control for the catalog the choice references, where the page's plan places it at the
+ * choice, named by what the choice is and its place among the page's controls of that part, which
+ * the page's namer gives as the island makes the controls of its choices in their order as
+ * presented, where the candidate hears it (`IslandContext.spokenChoice`); none where the choice
+ * references no catalog, the plan places its catalog's control elsewhere, or the catalog keeps no
+ * spoken card that gives audio. Its key is the
  * choice's identifier and ` read-aloud`: it stands beside the choice's own part, which the
  * identifier keys, and a space, which no identifier holds, keeps the two keys apart, as React asks
  * of siblings, while the identifier keeps it apart from another choice's control.
  *
- * @param choice The choice: its identifier and the catalog it references.
+ * @param choice The choice: its identifier.
  * @param part What the choice is to the child, which names the control.
  * @param context What the page may know: its read-aloud.
  * @returns The choice's read-aloud.
  */
 export const spokenOf = (
-  choice: ReferencingChoice,
+  choice: Pick<ReferencingChoice, "identifier">,
   part: ChoicePart,
-  context: Pick<IslandContext, "readAloud">,
+  context: Pick<IslandContext, "spokenChoice">,
 ): Spoken =>
-  Option.match(
-    choice.catalog.pipe(
-      Option.flatMap((catalog) =>
-        context.readAloud(catalog, part, `${choice.identifier} read-aloud`),
-      ),
-    ),
-    { onNone: () => ({}), onSome: (readAloud) => ({ readAloud }) },
-  );
+  Option.match(context.spokenChoice(choice.identifier, part, `${choice.identifier} read-aloud`), {
+    onNone: () => ({}),
+    onSome: (readAloud) => ({ readAloud }),
+  });
 
 /**
  * Give an associable choice, a source or target of a Match or a gap text or gap image of a Gap
@@ -101,7 +98,7 @@ export const associableOf = (
   },
   place: Place,
   position: Position,
-  context: Pick<IslandContext, "content" | "locale" | "readAloud">,
+  context: Pick<IslandContext, "content" | "locale" | "spokenChoice">,
 ): AssociableChoice => ({
   content: contentOf(choice.content, position, context),
   identifier: choice.identifier,

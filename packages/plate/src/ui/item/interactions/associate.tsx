@@ -46,7 +46,7 @@ type AssociateNode = PayloadOf<"associate">;
  */
 const choicesOf = (
   node: Pick<AssociateNode, "choices">,
-  context: Pick<IslandContext, "content" | "locale" | "readAloud">,
+  context: Pick<IslandContext, "content" | "locale" | "spokenChoice">,
 ): readonly AssociableChoice[] =>
   node.choices.map((choice, index) => ({
     content: contentOf(choice.content, "phrasing", context),

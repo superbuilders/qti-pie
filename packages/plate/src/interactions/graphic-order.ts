@@ -296,10 +296,14 @@ const ownRegions = <L extends Level>(
   interaction: GraphicOrderInteraction<L>,
 ): readonly OwnRegion<GraphicOrderInteraction<L>, BodyNode<L>>[] => [
   ...promptRegion(interaction),
-  contentRegion<GraphicOrderInteraction<L>, BodyNode<L>>(interaction.image, (each, image) => ({
-    ...each,
-    image,
-  })),
+  contentRegion<GraphicOrderInteraction<L>, BodyNode<L>>(
+    interaction.image,
+    (each, image) => ({
+      ...each,
+      image,
+    }),
+    "inside",
+  ),
 ];
 
 /**

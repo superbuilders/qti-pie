@@ -223,6 +223,7 @@ const visibilityRegions = <L extends Level>(
       onNone: () => [],
       onSome: (visibility): readonly OwnRegion<HotspotInteraction<L>, BodyNode<L>>[] => [
         {
+          controls: "inside",
           nodes: [],
           put: (each) => each,
           shownBy: Option.some({
@@ -256,10 +257,14 @@ const ownRegions = <L extends Level>(
   interaction: HotspotInteraction<L>,
 ): readonly OwnRegion<HotspotInteraction<L>, BodyNode<L>>[] => [
   ...promptRegion(interaction),
-  contentRegion<HotspotInteraction<L>, BodyNode<L>>(interaction.image, (each, image) => ({
-    ...each,
-    image,
-  })),
+  contentRegion<HotspotInteraction<L>, BodyNode<L>>(
+    interaction.image,
+    (each, image) => ({
+      ...each,
+      image,
+    }),
+    "inside",
+  ),
   ...visibilityRegions(interaction),
 ];
 

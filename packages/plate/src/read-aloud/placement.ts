@@ -1,109 +1,191 @@
 /**
- * Where read-aloud's controls stand in a body: the control a body node has, the catalog it reads
- * and the role of the part it reads, which names it. Pure. Two places, by where the node stands:
+ * Where read-aloud's controls stand in a document's body, an item's or a stimulus's: which
+ * reference to a catalog holds the catalog's one control, and where it stands. Pure. Every part
+ * that can reference a catalog is a {@link Reference}: an element (its `data-catalog-idref`), an
+ * interaction's root, its `qti-prompt`, and a choice. One rule places each ({@link placeOf}), total
+ * over positions, and one plan keeps, for each catalog, its first placed reference in the body's
+ * order ({@link planOf}), so a document draws one control per catalog, however often its body
+ * references it: a second reference is valid QTI and reads the same card, so it keeps its words and
+ * takes no control. The places:
  *
- * - **Before**, in the item's body: the one control that stands before a node, as AlphaTest's player
- *   put a passage's and a question's control at the top of what it reads and showed a question's
- *   prompt clip however the question carried it ({@link spokenBefore}). The server shell's walk
- *   writes it as the node's previous sibling.
- * - **Within**, in the run of an interaction's own content that stands outside every control of the
- *   interaction, a Gap Match's sentence ({@link heldRun}): the control an element of it holds after
- *   its own content ({@link spokenWithin}), as a slot's label holds its play icon ("least ▷"), so
- *   the element keeps its own place in the run's layout, the label's place on a number line. The
- *   walk writes it as the element's last child.
- * - **Within a cell**, in the item's body: the control an element inside a table cell holds after its
- *   own content ({@link spokenInCell}), as a graph's category word or a ruler's unit word holds its
- *   play icon, so the word keeps its place in its cell and its row.
+ * - **Before** an element or an interaction of the body proper at a flow position, outside every
+ *   table cell: the control stands as its previous sibling, at the top of what it reads, as
+ *   AlphaTest's player put a passage's and a question's control, an interaction's the control for
+ *   its prompt; where flow content may stand a `span` may, so the page stays valid whatever the
+ *   element is.
+ * - **After** the own content of an element at any other position, inside a table cell, at a phrasing
+ *   position, or in a run of an interaction's own content that stands outside every control of the
+ *   interaction (`RegionControls` in `#plate/interactions/contract.ts`), as a slot's label holds
+ *   its play icon ("least ▷"): the control, a `span`, stands inside the element, where its parent's
+ *   content model never sees it, so the element keeps its place in its line, its cell and its row.
+ *   Only an element that may hold phrasing content takes one there (`holdsPhrasing` in
+ *   `#plate/ui/item/html.ts`).
+ * - **Beside** a prompt or a choice, which its interaction's island writes: after the prompt, and
+ *   beside the choice's own part, never an Inline Choice's, whose option admits only text.
  *
- * Either way the walk writes the control only where the catalog keeps a spoken card that gives
- * audio (`#plate/ui/item/content.tsx`).
+ * No control stands anywhere below an element that bars every control below it (`barsControls`), a
+ * link, a label, a media element and the others there, nor in a run its island writes inside a
+ * control, where a control would stand inside another: a choice's content, a chip, a hotspot's
+ * image, a Portable Custom Interaction's markup. Such a reference is unplaced.
+ *
+ * The walk writes each placed control where the catalog keeps a spoken card that gives audio
+ * (`#plate/ui/item/content.tsx`).
  *
  * @module
  */
 import { Option } from "effect";
-import type { BodyElement, Interaction, RedactedLevel, RedactedNode } from "#plate/model/item.ts";
-import { barsControls, holdsPhrasing } from "#plate/ui/item/html.ts";
+import type {
+  BodyElement,
+  Interaction,
+  RedactedLevel,
+  ReferencingChoice,
+} from "#plate/model/item.ts";
+import type { RegionControls } from "#plate/interactions/contract.ts";
+import { barsControls, holdsPhrasing, htmlSubset } from "#plate/ui/item/html.ts";
 
 /**
- * A control a body node has: the catalog it reads, and the role of the part it reads, an
- * interaction's `prompt` or the `text` of an element, which names the control (`readAloudPrompt`
- * and `readAloudText` in `#plate/messages/read-aloud.ts`).
+ * A part of a document's body that may reference a catalog, with where it stands:
+ *
+ * - `element`: an element, at a `flow` or a `phrasing` position, with the tags of the elements it
+ *   stands inside, outermost first, from the body, and the run it stands in: the body proper
+ *   (`body`), or a region of an interaction's own content that stands outside or inside every
+ *   control of the interaction;
+ * - `interaction`: an interaction's root, at a `flow` or a `phrasing` position, `phrasing` too for
+ *   one a formula draws in its slot, which no control stands beside;
+ * - `prompt`: an interaction's `qti-prompt`;
+ * - `choice`: a choice of an interaction, a hotspot or a hottext among them.
  */
-export interface SpokenControl {
+export type Reference =
+  | {
+      readonly element: BodyElement<RedactedLevel>;
+      readonly kind: "element";
+      readonly run: "body" | RegionControls;
+      readonly standing: "flow" | "phrasing";
+      readonly within: readonly string[];
+    }
+  | {
+      readonly interaction: Interaction<RedactedLevel>;
+      readonly kind: "interaction";
+      readonly standing: "flow" | "phrasing";
+    }
+  | { readonly interaction: Interaction<RedactedLevel>; readonly kind: "prompt" }
+  | {
+      readonly choice: ReferencingChoice;
+      readonly interaction: Interaction<RedactedLevel>;
+      readonly kind: "choice";
+    };
+
+/**
+ * Where a reference's control stands: `before` the element or the interaction, `after` the
+ * element's own content, or `beside` the prompt or the choice, which the island writes.
+ */
+export type Place = "after" | "before" | "beside";
+
+/**
+ * The control a placed reference holds: the catalog it reads, and where it stands.
+ */
+export interface Spoken {
   readonly catalog: string;
-  readonly role: "prompt" | "text";
+  readonly place: Place;
 }
 
 /**
- * Give the control an element that references a catalog has: its catalog's (its
- * `data-catalog-idref`), in the `text` role; none for one that references none.
- *
- * @param element The element.
- * @returns The control, none where the element references no catalog.
+ * The controls of a document: each by its reference's key ({@link referenceKey}), the first placed
+ * reference to each catalog in the body's order, so no two share a catalog.
  */
-const spokenText = (element: BodyElement<RedactedLevel>): Option.Option<SpokenControl> =>
-  Option.map(Option.fromUndefinedOr(element.catalog), (catalog) => ({
-    catalog,
-    role: "text" as const,
-  }));
+export type Plan = ReadonlyMap<string, Spoken>;
 
 /**
- * Give the control that stands before a body node at a flow position: an element's `text` control
- * for the catalog it references ({@link spokenText}), and an interaction's `prompt` control for the
- * catalog its own root references; none for a node that references no catalog. A node at a
- * phrasing position, whose parent may admit no control beside it (a list item's, a table cell's, a
- * paragraph's), takes none, which the walk keeps by asking only at a flow position.
- *
- * @param node The element or the interaction.
- * @returns The control, none where none stands before it.
+ * No control, for a walk that writes none: a copy's, a modal feedback's, a disclosure's.
  */
-export const spokenBefore = (
-  node:
-    | { readonly kind: "element"; readonly element: BodyElement<RedactedLevel> }
-    | { readonly kind: "interaction"; readonly interaction: Interaction<RedactedLevel> },
-): Option.Option<SpokenControl> =>
-  node.kind === "element"
-    ? spokenText(node.element)
-    : node.interaction.catalog.pipe(
-        Option.map((catalog) => ({ catalog, role: "prompt" as const })),
-      );
+export const noPlan: Plan = new Map();
 
 /**
- * Give the control an element of a run of an interaction's own content holds after its own
- * content, where the run stands outside every control of the interaction: its `text` control for
- * the catalog it references ({@link spokenText}), at any depth and any position, since the control,
- * a `span`, stands inside the element, where its parent's content model never sees it. None for an
- * element that references no catalog; none for one that may hold no phrasing content
- * (`holdsPhrasing` in `#plate/ui/item/html.ts`): a void element, a table's or a list's structure,
- * and an element plate does not write as itself, such as a gap, which its interaction draws; and
- * none for one that stands, at any depth, inside an element that bars every control below it
- * (`barsControls`): a link, a label, a media element and the others there, so no control stands
- * anywhere inside one.
+ * Give an element's key in a plan: its path.
  *
- * @param element The element.
- * @param within The tags of the elements it stands inside, outermost first, from the run's root.
- * @returns The control, none where the element holds none.
+ * @param path The element's path.
+ * @returns Its key.
  */
-export const spokenWithin = (
-  element: BodyElement<RedactedLevel>,
-  within: readonly string[],
-): Option.Option<SpokenControl> =>
-  holdsPhrasing(element.tag) && !within.some(barsControls) ? spokenText(element) : Option.none();
+export const elementKey = (path: string): string => path;
 
 /**
- * Give the run of an interaction's own content whose elements hold their controls after their own
- * content ({@link spokenWithin}): a Gap Match's sentence, its gapped content, which stands outside
- * every control of the Gap Match, the gaps and the bank apart. None for every other kind, whose own
- * content stands inside its controls (a choice's in its option, a gap text's in its chip) or whose
- * parts its island speaks itself, beside each choice (spec reading `read-aloud-controls`).
+ * Give an interaction's root's key in a plan: its path, which no element shares.
  *
  * @param interaction The interaction.
- * @returns Its sentence, for a Gap Match; else none.
+ * @returns Its root's key.
  */
-export const heldRun = (
-  interaction: Interaction<RedactedLevel>,
-): Option.Option<readonly RedactedNode[]> =>
-  interaction.kind === "gap-match" ? Option.some(interaction.gapped) : Option.none();
+export const interactionKey = (interaction: Pick<Interaction<RedactedLevel>, "path">): string =>
+  interaction.path;
+
+/**
+ * Give an interaction's prompt's key in a plan: its path and `prompt`, apart by a space, which no
+ * path holds.
+ *
+ * @param interaction The interaction.
+ * @returns Its prompt's key.
+ */
+export const promptKey = (interaction: Pick<Interaction<RedactedLevel>, "path">): string =>
+  `${interaction.path} prompt`;
+
+/**
+ * Give a choice's key in a plan: its interaction's path and its identifier, which no other choice
+ * of the item shares (reading `choice-identifier-scope`).
+ *
+ * @param interaction The interaction.
+ * @param identifier The choice's identifier.
+ * @returns Its key.
+ */
+export const choiceKey = (
+  interaction: Pick<Interaction<RedactedLevel>, "path">,
+  identifier: string,
+): string => `${interaction.path} choice ${identifier}`;
+
+/**
+ * Give a reference's key in a plan.
+ *
+ * @param reference The reference.
+ * @returns Its key.
+ */
+export const referenceKey = (reference: Reference): string => {
+  switch (reference.kind) {
+    case "element": {
+      return elementKey(reference.element.path);
+    }
+    case "interaction": {
+      return interactionKey(reference.interaction);
+    }
+    case "prompt": {
+      return promptKey(reference.interaction);
+    }
+    case "choice": {
+      return choiceKey(reference.interaction, reference.choice.identifier);
+    }
+  }
+};
+
+/**
+ * Give the catalog a reference names: an element's `data-catalog-idref`, an interaction root's,
+ * its prompt's and a choice's; none where it names none.
+ *
+ * @param reference The reference.
+ * @returns The catalog.
+ */
+export const catalogOf = (reference: Reference): Option.Option<string> => {
+  switch (reference.kind) {
+    case "element": {
+      return Option.fromUndefinedOr(reference.element.catalog);
+    }
+    case "interaction": {
+      return reference.interaction.catalog;
+    }
+    case "prompt": {
+      return reference.interaction.promptCatalog;
+    }
+    case "choice": {
+      return reference.choice.catalog;
+    }
+  }
+};
 
 /**
  * Tell whether a tag is a table cell's.
@@ -114,20 +196,84 @@ export const heldRun = (
 const isCell = (tag: string): boolean => tag === "td" || tag === "th";
 
 /**
- * Give the control an element of an item's body inside a table cell, at any depth, holds after its
- * own content, as {@link spokenWithin} gives it there: a said word in a cell, a picture graph's
- * category or a ruler's unit, holds its control after its words, as a slot's label does, so the
- * word keeps its place in its cell and its row, where a control before it would push it off its
- * line. None for an element outside every cell, which stands where the body's walk places it
- * ({@link spokenBefore}), and none for the cell itself, which stands in its row, where no control
- * may stand beside it.
+ * Give where an element's control stands, as the module tells: none in a run inside a control or
+ * below an element that bars controls; `before` one of the body proper the walk writes as itself
+ * at a flow position outside every cell; `after` any other that may hold phrasing content; none for
+ * the rest, a void element, a table's or a list's structure and an element the walk does not write
+ * as itself among them.
  *
- * @param element The element.
- * @param within The tags of the elements it stands inside, outermost first, from the body.
- * @returns The control, none where the element holds none.
+ * @param element The element and where it stands.
+ * @returns Its place, none where it holds none.
  */
-export const spokenInCell = (
-  element: BodyElement<RedactedLevel>,
-  within: readonly string[],
-): Option.Option<SpokenControl> =>
-  within.some(isCell) ? spokenWithin(element, within) : Option.none();
+const elementPlace = (
+  element: Extract<Reference, { readonly kind: "element" }>,
+): Option.Option<Place> => {
+  if (element.run === "inside" || element.within.some(barsControls)) {
+    return Option.none();
+  }
+
+  if (
+    element.run === "body" &&
+    element.standing === "flow" &&
+    htmlSubset.has(element.element.tag) &&
+    !element.within.some(isCell)
+  ) {
+    return Option.some("before");
+  }
+
+  return holdsPhrasing(element.element.tag) ? Option.some("after") : Option.none();
+};
+
+/**
+ * Give where a reference's control stands, by the rule the module tells, whether or not it names a
+ * catalog: an element's by {@link elementPlace}; an interaction root's `before` it at a flow
+ * position, none at a phrasing one, whose parent may admit no control beside it; a prompt's
+ * `beside` it; a choice's `beside` it, but an Inline Choice's, whose `option` admits only text.
+ *
+ * @param reference The reference.
+ * @returns Its place, none where it holds no control.
+ */
+export const placeOf = (reference: Reference): Option.Option<Place> => {
+  switch (reference.kind) {
+    case "element": {
+      return elementPlace(reference);
+    }
+    case "interaction": {
+      return reference.standing === "flow" ? Option.some("before") : Option.none();
+    }
+    case "prompt": {
+      return Option.some("beside");
+    }
+    case "choice": {
+      return reference.interaction.kind === "inline-choice" ? Option.none() : Option.some("beside");
+    }
+  }
+};
+
+/**
+ * Plan a document's controls from its references in the body's order: each that names a catalog
+ * and holds a control ({@link placeOf}) whose catalog no reference before it holds, so each catalog
+ * holds one control, at its first placed reference.
+ *
+ * @param references The document's references, in the body's order.
+ * @returns The plan.
+ */
+export const planOf = (references: readonly Reference[]): Plan => {
+  const given = new Set<string>();
+  const plan = new Map<string, Spoken>();
+
+  for (const reference of references) {
+    const spoken = Option.flatMap(catalogOf(reference), (catalog) =>
+      given.has(catalog)
+        ? Option.none()
+        : Option.map(placeOf(reference), (place): Spoken => ({ catalog, place })),
+    );
+
+    if (Option.isSome(spoken)) {
+      given.add(spoken.value.catalog);
+      plan.set(referenceKey(reference), spoken.value);
+    }
+  }
+
+  return plan;
+};

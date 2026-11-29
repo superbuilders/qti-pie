@@ -70,9 +70,9 @@ export interface ContentOptions {
    * Which writing of the content this is, `original` by default; `copy` for a second writing of
    * content the page shows elsewhere too, which writes none of the author's `id`s
    * (`Addressing.writing` in `#plate/ui/item/html.ts`) and none of the read-aloud controls its
-   * elements hold, which the original holds: each element of a Gap Match's sentence holds its
+   * elements hold, which the original holds: an element of an interaction's own content holds its
    * control after its own content wherever the run is written, made as the walk writes it, so the
-   * page's namer names them in the order the page shows them (`heldIn` and `Holding` in
+   * page's namer names them in the order the page shows them (`spokenIn` and `Holding` in
    * `#plate/ui/item/content.tsx`).
    */
   readonly writing?: Writing;
@@ -133,17 +133,29 @@ export interface IslandContext {
    */
   readonly locale: Locale;
   /**
-   * Give read-aloud's control for a catalog a part of the interaction's own content references,
-   * such as a Choice's choice, which the island writes beside that part (`readAloudOf` in
-   * `#plate/ui/item/contents/catalog.tsx`): none while the candidate does not answer, and none for
-   * a catalog that keeps no spoken card that gives audio.
+   * Give read-aloud's control for a choice of the interaction, by its identifier, which the island
+   * writes beside the choice: the control for the catalog the choice references, where the page's
+   * plan places it there, at the catalog's first placed reference in the body's order (`planOf` in
+   * `#plate/read-aloud/placement.ts`), named by the part given and keyed by the key given; none
+   * while the candidate does not answer, where the plan places the catalog's control elsewhere, and
+   * for a catalog that keeps no spoken card that gives audio.
+   *
+   * @param identifier The choice's identifier.
+   * @param part What the choice is to the child, which names the control.
+   * @param key The control's key among its siblings.
+   * @returns The control.
    */
-  readonly readAloud: ReadsAloud;
+  readonly spokenChoice: (
+    identifier: string,
+    part: SpokenPart,
+    key: Key,
+  ) => Option.Option<ReactNode>;
   /**
    * Read-aloud's control for the interaction's prompt, where its `qti-prompt` references a catalog
    * whose spoken card gives audio (`ModuleInteraction.promptCatalog` in
-   * `#plate/interactions/contract.ts`) and the candidate answers, which `promptAt` writes after the
-   * prompt (`#plate/ui/item/interactions/labels.ts`); none otherwise.
+   * `#plate/interactions/contract.ts`), the page's plan places the catalog's control at the prompt
+   * and the candidate answers, which `promptAt` writes after the prompt
+   * (`#plate/ui/item/interactions/labels.ts`); none otherwise.
    */
   readonly spokenPrompt: Option.Option<ReactNode>;
   /**

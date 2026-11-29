@@ -238,10 +238,14 @@ const shownOf = (values: readonly Single[]): readonly ShownPosition[] =>
 const ownRegions = <L extends Level>(
   interaction: PositionObjectInteraction<L>,
 ): readonly OwnRegion<PositionObjectInteraction<L>, BodyNode<L>>[] => [
-  contentRegion<PositionObjectInteraction<L>, BodyNode<L>>(interaction.object, (each, object) => ({
-    ...each,
-    object,
-  })),
+  contentRegion<PositionObjectInteraction<L>, BodyNode<L>>(
+    interaction.object,
+    (each, object) => ({
+      ...each,
+      object,
+    }),
+    "inside",
+  ),
 ];
 
 /**

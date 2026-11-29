@@ -433,15 +433,23 @@ const regionsOfPci = <L extends Level>(
   interaction: PortableCustomInteraction<L>,
 ): readonly OwnRegion<PortableCustomInteraction<L>, BodyNode<L>>[] => [
   ...promptRegion(interaction),
-  contentRegion<PortableCustomInteraction<L>, BodyNode<L>>(interaction.markup, (each, markup) => ({
-    ...each,
-    markup,
-  })),
-  ...interaction.inertTemplates.map((nodes, index) =>
-    contentRegion<PortableCustomInteraction<L>, BodyNode<L>>(nodes, (each, content) => ({
+  contentRegion<PortableCustomInteraction<L>, BodyNode<L>>(
+    interaction.markup,
+    (each, markup) => ({
       ...each,
-      inertTemplates: each.inertTemplates.map((held, at) => (at === index ? content : held)),
-    })),
+      markup,
+    }),
+    "inside",
+  ),
+  ...interaction.inertTemplates.map((nodes, index) =>
+    contentRegion<PortableCustomInteraction<L>, BodyNode<L>>(
+      nodes,
+      (each, content) => ({
+        ...each,
+        inertTemplates: each.inertTemplates.map((held, at) => (at === index ? content : held)),
+      }),
+      "inside",
+    ),
   ),
 ];
 

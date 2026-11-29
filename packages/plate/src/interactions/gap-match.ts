@@ -449,10 +449,14 @@ const ownRegions = <L extends Level>(
     (each, step) => ({ ...each, choices: step(each.choices) }),
     Option.none(),
   ),
-  contentRegion<GapMatchInteraction<L>, BodyNode<L>>(interaction.gapped, (each, gapped) => ({
-    ...each,
-    gapped,
-  })),
+  contentRegion<GapMatchInteraction<L>, BodyNode<L>>(
+    interaction.gapped,
+    (each, gapped) => ({
+      ...each,
+      gapped,
+    }),
+    "outside",
+  ),
 ];
 
 /**

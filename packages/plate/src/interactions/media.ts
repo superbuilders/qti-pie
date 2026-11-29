@@ -238,10 +238,14 @@ const ownRegions = <L extends Level>(
   interaction: MediaInteraction<L>,
 ): readonly OwnRegion<MediaInteraction<L>, BodyNode<L>>[] => [
   ...promptRegion(interaction),
-  contentRegion<MediaInteraction<L>, BodyNode<L>>(interaction.media, (each, media) => ({
-    ...each,
-    media,
-  })),
+  contentRegion<MediaInteraction<L>, BodyNode<L>>(
+    interaction.media,
+    (each, media) => ({
+      ...each,
+      media,
+    }),
+    "inside",
+  ),
 ];
 
 /**

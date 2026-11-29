@@ -60,6 +60,7 @@ import type {
   OwnRegion,
   Parsed,
   RedactKit,
+  RegionControls,
 } from "#plate/interactions/contract.ts";
 import type {
   BodyNode,
@@ -82,6 +83,11 @@ import type { Paired, PairedInteraction } from "#plate/payload.ts";
  * @template L The level of its content, the item model's by default.
  */
 export interface Region<L extends Level = ModelLevel> {
+  /**
+   * Where the island writes the region's content among its interaction's controls
+   * (`RegionControls` in `#plate/interactions/contract.ts`).
+   */
+  readonly controls: RegionControls;
   readonly nodes: Nodes<L>;
   /**
    * The template visibility of the region's choice, with the choice it decides (`ChoiceVisibility`

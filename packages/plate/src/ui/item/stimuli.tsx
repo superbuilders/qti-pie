@@ -224,10 +224,10 @@ const noItemPart = (detail: string): never => {
 };
 
 /**
- * What a stimulus is written under beside the stimulus itself: the item's `assets`, the locale,
- * the configured heading level, the mode, each stimulus's read-aloud, whose controls the page's one
- * namer names, and the elements of each stimulus that hold a control after their own content, which
- * its walk makes as it writes them (`Holding` in `#plate/ui/item/content.tsx`).
+ * What a stimulus is written under beside the stimulus itself: the item's `assets`, the locale, the
+ * configured heading level, the mode, and each stimulus's read-aloud controls and the read-aloud
+ * that makes each as its walk writes it, whose controls the page's one namer names (`Holding` in
+ * `#plate/ui/item/content.tsx`).
  */
 export interface StimulusSetting {
   readonly assets: Addressing["assets"];
@@ -235,15 +235,8 @@ export interface StimulusSetting {
   readonly locale: Locale;
   readonly mode: RenderMode;
   /**
-   * Give a stimulus's read-aloud ({@link stimulusReadAloud}).
-   *
-   * @param shown The stimulus.
-   * @returns Its read-aloud.
-   */
-  readonly readAloud: (shown: ShownStimulus) => ReadsAloud;
-  /**
-   * Give the elements of a stimulus that hold a control after their own content, and its
-   * read-aloud, which makes each.
+   * Give a stimulus's read-aloud controls, one per catalog, and its read-aloud
+   * ({@link stimulusReadAloud}), which makes each.
    *
    * @param shown The stimulus.
    * @returns Its holding.
@@ -306,7 +299,6 @@ export const stimulusArticle = (
 ): ReactNode => {
   const { redacted } = shown;
   const addressing = addressingOf(shown, setting.assets);
-  const readAloud = setting.readAloud(shown);
   const outside: Walk = {
     addressing,
     credit: Option.none(),
@@ -335,7 +327,6 @@ export const stimulusArticle = (
         glossary: glossaryOf(shown.catalogs, redacted.body, addressing, setting.locale),
         interaction: (interaction) => noItemPart(`a ${interaction.kind} interaction`),
         kind: "body",
-        readAloud,
         stimulus: () => Option.none(),
         verdict: Option.none(),
       },

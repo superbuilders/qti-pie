@@ -5300,24 +5300,29 @@ C2: the oracle's own reader.)
      and whose pressed state says whether it plays,
      over an `audio` element with one `source` per audio file in document order, among which the browser plays the first
      format it can (HTML's source selection; the guide's example stores one recording as `audio/mpeg` and `audio/ogg`),
-     so plate picks none (step 7). The control stands before an element of the body at a flow position, at the top of
-     what it reads, but for one inside a table cell; inside an element of the body inside a table cell, at any depth,
-     after its own words, as a picture graph's category word or a ruler's unit word holds its play icon, so the word
-     keeps its place in its cell and its row; before an interaction, for the catalog the interaction's own root
-     references; after an interaction's prompt; inside an element of a Gap Match's sentence, after its own words, as a
-     slot's label holds its play icon; an element that holds its control so may hold phrasing content and stands inside
-     no element that bars a control (a link, a label, a media element), and each such control is a label's ("Listen to
-     label 1"); and beside every choice the
+     so plate picks none (step 7). An item draws one control per catalog, at the first part in body order that
+     references the catalog where a control can stand: a second reference is valid QTI and reads the same card ("A
+     catalog is referenced from a specific portion of the content body by a specific, unique identifier", section
+     5.28), so it keeps its words and draws no second control. The control stands before an element of the body at a
+     flow position, at the top of what it reads, but for one inside a table cell; after its own words in every other
+     element that may hold phrasing content and stands inside no element that bars a control (a link, a label, a media
+     element), at any position: at a phrasing position of the body, in a list item, inside a table cell at any depth, as
+     a picture graph's category word or a ruler's unit word holds its play icon, so the word keeps its place in its cell
+     and its row, and in a run of an interaction's own content that stands outside every control of the interaction, its
+     prompt, a Gap Match's sentence and a Hot Text's passage, as a slot's label holds its play icon; each such control is
+     a label's ("Listen to label 1"); before an interaction at a flow position, for the catalog the interaction's own
+     root references; after an interaction's prompt; and beside every choice the
      child picks, moves, orders or fills, each heard from
      one place and never inside a control: a Choice's choice in its row, a Hot Text's hottext after it in its line, a
      Match's group and a Graphic Gap Match's hotspot after its name in its target, and beside its chip in the bank an
      Order's, a Gap Match's and a Graphic Gap Match's gap text or gap image, a Match's first set, an Associate's choice,
      and a Graphic Order's and a Graphic Associate's hotspot, and a Hotspot's hotspot beside its row, the K–5 kinds
-     whose options and bins Becky Allen's items record clips for. At any other referencing part (an element at a
-     phrasing position of the body outside every table cell, an element of an interaction's own content but a Gap Match
-     sentence's, a table cell itself, an element of a cell or of that sentence that may hold no phrasing content or
-     stands inside an element that bars a control, a `qti-gap`, which has no text to read, an Inline Choice's choice, an
-     option of a select where no control can stand, and a hottext its template shows as plain text) it is not presented,
+     whose options and bins Becky Allen's items record clips for. At any other referencing part (an element of a run
+     an interaction writes inside one of its controls, a choice's content, a chip, a hotspot's image or a Portable
+     Custom Interaction's markup, an element that may hold no phrasing content away from a flow position of the body or
+     that stands inside an element that bars a control, an interaction at a phrasing position, a `qti-gap`, which has
+     no text to read, an Inline Choice's choice, an option of a select where no control can stand, and a hottext its
+     template shows as plain text) it is not presented,
      and the card is never listed, since a recording heard apart from its text, or a link to it, presents nothing the
      candidate can follow. The entry's other files (the guide's `application/xml`) are not presented, and a `spoken`
      card with no audio file is listed as before. A review and a solution present no control: their page ships no island

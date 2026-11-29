@@ -209,10 +209,14 @@ const ownRegions = <L extends Level>(
   interaction: SelectPointInteraction<L>,
 ): readonly OwnRegion<SelectPointInteraction<L>, BodyNode<L>>[] => [
   ...promptRegion(interaction),
-  contentRegion<SelectPointInteraction<L>, BodyNode<L>>(interaction.image, (each, image) => ({
-    ...each,
-    image,
-  })),
+  contentRegion<SelectPointInteraction<L>, BodyNode<L>>(
+    interaction.image,
+    (each, image) => ({
+      ...each,
+      image,
+    }),
+    "inside",
+  ),
 ];
 
 /**

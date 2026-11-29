@@ -25,7 +25,7 @@ import type { Spoken } from "#plate/ui/read-aloud/spoken.tsx";
  */
 export const spokenAreasOf = <H extends PayloadArea>(
   areas: readonly H[],
-  context: Pick<IslandContext, "locale" | "readAloud">,
+  context: Pick<IslandContext, "locale" | "spokenChoice">,
 ): readonly (NamedArea<H> & Spoken)[] =>
   Arr.zipWith(
     namedAreasOf(areas, context.locale),

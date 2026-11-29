@@ -35,9 +35,11 @@ import {
   missingInNodes,
   noSlots,
   noSpoken,
-  heldIn,
   nodesOf,
+  spokenBeside,
+  spokenIn,
 } from "#plate/ui/item/content.tsx";
+import { choiceKey, promptKey } from "#plate/read-aloud/placement.ts";
 import type { Holding, InteractionAt, VerdictAt, Walk } from "#plate/ui/item/content.tsx";
 import {
   glossaryOf,
@@ -321,16 +323,16 @@ export const Item = (props: ItemProps & { readonly renderers: Renderers }): Reac
     ]),
   );
   /**
-   * The elements each document of the page holds a control after, the item's and each passage's:
-   * the walk of each makes a control as it writes its element, so the page's namer names them in
-   * the order the page shows them.
+   * The read-aloud controls of each document of the page, the item's and each passage's, one per
+   * catalog: the walk of each makes a control as it writes the part it stands at, so the page's
+   * namer names them in the order the page shows them.
    */
-  const spoken: Holding = { held: new Map(heldIn(redacted.body)), readAloud };
+  const spoken: Holding = { plan: spokenIn(redacted.body), readAloud };
   const stimulusHoldings = new Map(
     stimuli.map((shown) => [
       shown,
       {
-        held: new Map(heldIn(shown.redacted.body)),
+        plan: spokenIn(shown.redacted.body),
         readAloud: stimulusReadings.get(shown) ?? noReadAloud,
       } satisfies Holding,
     ]),
@@ -377,10 +379,9 @@ export const Item = (props: ItemProps & { readonly renderers: Renderers }): Reac
     const made: ReviewContext = {
       ...shared,
       className: carriedClass(paired.kind, classOf(paired), supports),
-      readAloud,
-      spokenPrompt: paired.model.promptCatalog.pipe(
-        Option.flatMap((catalog) => readAloud(catalog, "readAloudPrompt", "read-aloud")),
-      ),
+      spokenChoice: (identifier, part, key) =>
+        spokenBeside(spoken, choiceKey(paired.model, identifier), part, key),
+      spokenPrompt: spokenBeside(spoken, promptKey(paired.model), "readAloudPrompt", "read-aloud"),
     };
 
     contexts.set(paired.model, made);
@@ -419,7 +420,6 @@ export const Item = (props: ItemProps & { readonly renderers: Renderers }): Reac
     headingLevel: configuration.headingLevel,
     locale: configuration.locale,
     mode,
-    readAloud: (shown) => stimulusReadings.get(shown) ?? noReadAloud,
     spoken: (shown) => stimulusHoldings.get(shown) ?? noSpoken,
   };
   const placements = placementsOf(redacted.body, stimuli);
@@ -460,7 +460,6 @@ export const Item = (props: ItemProps & { readonly renderers: Renderers }): Reac
       glossary: glossaryOf(catalogs, redacted.body, addressing, configuration.locale),
       interaction,
       kind: "body",
-      readAloud,
       stimulus: (element) =>
         Option.map(Option.fromUndefinedOr(placements.get(element)), (shown) =>
           stimulusArticle(shown, setting, "stimulus"),
