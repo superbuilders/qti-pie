@@ -6,6 +6,7 @@ import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
 import { Duration, Effect } from "effect";
+import { documentChoiceScope } from "#processing/compile/body.ts";
 import { compileItemOver, compileItemWith, compileTestWith } from "#processing/compile/document.ts";
 import { valuesDigest } from "#processing/digest.ts";
 import { restartBudget } from "#processing/engine.ts";
@@ -709,6 +710,7 @@ const essayItem = (): CompiledItem => {
     digest,
     table,
     ({ definition }) => (definition === essayScoreUri ? essayScore : undefined),
+    documentChoiceScope,
   );
 
   return compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
@@ -863,6 +865,7 @@ const threeDrawItem = (): CompiledItem => {
     digest,
     table,
     ({ definition }) => (definition === essayScoreUri ? essayScore : undefined),
+    documentChoiceScope,
   );
 
   return compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
@@ -1344,6 +1347,7 @@ describe("a sitting's admission", () => {
       digest,
       table,
       ({ definition }) => (definition === essayScoreUri ? essayScore : undefined),
+      documentChoiceScope,
     );
     const item = compiledItem.ok ? compiledItem.value : assert.fail(compiledItem.refusal.detail);
     const compiled = compileTestWith(

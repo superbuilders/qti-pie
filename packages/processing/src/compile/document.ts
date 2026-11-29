@@ -10,10 +10,10 @@ import { collapsed } from "@bjornpagen/grizzle-text/text";
 import { regex } from "arkregex";
 import type { Digest } from "#processing/graded.ts";
 import type { Expression, ExpressionKind, VariableRef } from "#processing/ir.ts";
-import { interactionsOf } from "#processing/compile/body.ts";
+import { documentChoiceScope, interactionsOf } from "#processing/compile/body.ts";
 import { resolveArea } from "#processing/compile/area.ts";
 import type { ImageSize } from "#processing/compile/area.ts";
-import type { Interaction } from "#processing/compile/body.ts";
+import type { ChoiceScope, Interaction } from "#processing/compile/body.ts";
 import { childNamed, childrenNamed, declarationsOf } from "#processing/compile/declarations.ts";
 import { expressionCompiler } from "#processing/compile/expression.ts";
 import { outcomeRulesOf, responseRulesOf, templateRulesOf } from "#processing/compile/rules.ts";
@@ -709,6 +709,8 @@ export type CustomOperatorOf = (names: OperatorNames) => CustomOperator | undefi
  * @param digest - The stored document's digest.
  * @param table - The standard operators.
  * @param customOperator - The custom operator each element's names name.
+ * @param choiceScope - The scope of a choice's identifier: QTI 3.0.1's, the document, on every
+ *   core compile (`documentChoiceScope`).
  * @returns The compiled item, or the first refusal.
  */
 export const compileItemOver = <K extends ExpressionKind>(
@@ -716,6 +718,7 @@ export const compileItemOver = <K extends ExpressionKind>(
   digest: Digest,
   table: OperatorTable<K>,
   customOperator: CustomOperatorOf,
+  choiceScope: ChoiceScope,
 ): Checked<CompiledItem> => {
   if (root.namespace !== qtiNamespace || root.local !== "qti-assessment-item") {
     return refused("element", 0, "compile a qti-assessment-item");
@@ -733,7 +736,12 @@ export const compileItemOver = <K extends ExpressionKind>(
     return typed;
   }
 
-  const interactions = interactionsOf(childNamed(root, "qti-item-body"), typed.value, placeOf);
+  const interactions = interactionsOf(
+    childNamed(root, "qti-item-body"),
+    typed.value,
+    placeOf,
+    choiceScope,
+  );
   if (!interactions.ok) {
     return interactions;
   }
@@ -854,7 +862,8 @@ export const compileItemWith = <K extends ExpressionKind>(
   root: XmlElement,
   digest: Digest,
   table: OperatorTable<K>,
-): Checked<CompiledItem> => compileItemOver(root, digest, table, customOperatorOf);
+): Checked<CompiledItem> =>
+  compileItemOver(root, digest, table, customOperatorOf, documentChoiceScope);
 
 /**
  * The item session control in force: whether the test part submits individually, and the nearest

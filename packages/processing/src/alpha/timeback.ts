@@ -16,8 +16,10 @@
  * @module
  */
 import { inferredMaximum } from "#processing/alpha/legacy-maximum.ts";
-import { scopeChoices } from "#processing/alpha/choice-scope.ts";
-import { compileItem } from "#processing/entries.ts";
+import { timeBackChoiceScope } from "#processing/alpha/timeback/choice-scope.ts";
+import { compileItemOver } from "#processing/compile/document.ts";
+import { operatorTable } from "#processing/operators/table.ts";
+import { customOperatorOf } from "#processing/registry.ts";
 import type { Digest } from "#processing/graded.ts";
 import type { Checked, RefusalCode } from "#processing/operators/operator.ts";
 import type { CompiledItem } from "#processing/program.ts";
@@ -295,7 +297,6 @@ const legacyMaximum = (root: XmlElement): XmlElement => {
  * Every dated TimeBack fallback, in the order applied.
  */
 const fallbacks: readonly ((root: XmlElement) => XmlElement)[] = [
-  scopeChoices,
   outsideGraderOperands,
   outsideGraderScale,
   legacyMaximum,
@@ -317,14 +318,16 @@ export const timeBackTree = (root: XmlElement): XmlElement => {
 };
 
 /**
- * Compile an item TimeBack's service grades: the core's compile, after the dated fallbacks.
+ * Compile an item TimeBack's service grades: the core's compile, after the dated fallbacks, each
+ * choice's identifier scoped to its interaction (`choice-identity-per-interaction`,
+ * `#processing/alpha/timeback/choice-scope.ts`).
  *
  * @param root - The item's `qti-assessment-item`, as the store holds it.
  * @param digest - The stored document's digest.
  * @returns The compiled item, or the first refusal.
  */
 export const compileTimeBackItem = (root: XmlElement, digest: Digest): Checked<CompiledItem> =>
-  compileItem(timeBackTree(root), digest);
+  compileItemOver(timeBackTree(root), digest, operatorTable, customOperatorOf, timeBackChoiceScope);
 
 /**
  * The HTTP status the service answers a refused item with: 501 where the item is valid QTI the

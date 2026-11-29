@@ -1090,36 +1090,61 @@ const choiceClasses: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The refusal of a body where two elements of one choice class share an identifier.
+ * The element within which a choice's identifier must be its class's alone, given the item's body
+ * and the nearest interaction holding the choice (`undefined` where none does): QTI 3.0.1's scope
+ * is the document ({@link documentChoiceScope}, reading `choice-identifier-scope`); a dated
+ * fallback of TimeBack's entry alone gives another (`#processing/alpha/timeback/choice-scope.ts`).
+ */
+export type ChoiceScope = (body: XmlElement, interaction: XmlElement | undefined) => XmlElement;
+
+/**
+ * QTI 3.0.1's scope of a choice's identifier: the document, whichever interaction holds the choice
+ * (reading `choice-identifier-scope`). Every core compile uses it.
+ *
+ * @param body - The item's body.
+ * @returns The body, the one scope of every choice.
+ */
+export const documentChoiceScope: ChoiceScope = (body) => body;
+
+/**
+ * The refusal of a body where two elements of one choice class share an identifier in one scope.
  *
  * @param body - The `qti-item-body`.
  * @param placeOf - Where each element stands.
- * @returns The refusal, or `undefined` where every identifier is its class's alone.
+ * @param scopeOf - The scope of a choice, by the nearest interaction holding it.
+ * @returns The refusal, or `undefined` where every identifier is its class's alone in its scope.
  */
 const duplicateChoice = (
   body: XmlElement,
   placeOf: (element: XmlElement) => number,
+  scopeOf: ChoiceScope,
 ): Refusal | undefined => {
-  const seen = new Map<string, Set<string>>();
-  const pending: XmlElement[] = [body];
+  const seen = new Map<XmlElement, Map<string, Set<string>>>();
+  const pending: { readonly element: XmlElement; readonly interaction: XmlElement | undefined }[] =
+    [{ element: body, interaction: undefined }];
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    if (choiceClasses.has(next.local)) {
-      const identifier = written(next, "identifier") ?? "";
-      const held = seen.get(next.local) ?? new Set<string>();
+    const { element } = next;
+    const interaction = element.local.endsWith("-interaction") ? element : next.interaction;
+    if (choiceClasses.has(element.local)) {
+      const identifier = written(element, "identifier") ?? "";
+      const scope = scopeOf(body, interaction);
+      const classes = seen.get(scope) ?? new Map<string, Set<string>>();
+      const held = classes.get(element.local) ?? new Set<string>();
       if (held.has(identifier)) {
         return {
           code: "duplicate-identifier",
-          detail: `give each ${next.local} an identifier of its own: ${identifier} is borne twice (QTI 3.0.1 §5.7.1 and its siblings, "This identifier must not be used by any other" choice of its class)`,
-          place: placeOf(next),
+          detail: `give each ${element.local} an identifier of its own: ${identifier} is borne twice (QTI 3.0.1 §5.7.1 and its siblings, "This identifier must not be used by any other" choice of its class)`,
+          place: placeOf(element),
         };
       }
 
       held.add(identifier);
-      seen.set(next.local, held);
+      classes.set(element.local, held);
+      seen.set(scope, classes);
     }
 
-    for (const child of elementChildren(next)) {
-      pending.push(child);
+    for (const child of elementChildren(element)) {
+      pending.push({ element: child, interaction });
     }
   }
 
@@ -1132,18 +1157,20 @@ const duplicateChoice = (
  * @param body - The `qti-item-body`, if the item has one.
  * @param declarations - The item's declarations.
  * @param placeOf - Where each element stands.
+ * @param scopeOf - The scope of a choice's identifier ({@link documentChoiceScope}, QTI 3.0.1's).
  * @returns The interactions admission judges, in document order, or the first refusal.
  */
 export const interactionsOf = (
   body: XmlElement | undefined,
   declarations: ReadonlyMap<string, Declaration>,
   placeOf: (element: XmlElement) => number,
+  scopeOf: ChoiceScope,
 ): Checked<readonly Interaction[]> => {
   if (body === undefined) {
     return checked([]);
   }
 
-  const duplicate = duplicateChoice(body, placeOf);
+  const duplicate = duplicateChoice(body, placeOf, scopeOf);
 
   return duplicate === undefined
     ? walk(body, undefined, [], { declarations, placeOf })

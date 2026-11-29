@@ -5915,6 +5915,15 @@ C2: the oracle's own reader.)
        service's `canonicalNumeric` (`values.ts:294-315`): a whole thousands grouping loses its commas, an integer with
        an all-zero fraction is that integer; a text that is no such number refuses the answer (`typed-number`), never
        binds NULL.
+     - `choice-identity-per-interaction`: a choice's identifier is its class's alone within the nearest interaction
+       holding it, not within the document (reading `choice-identifier-scope`), so an item whose interactions repeat
+       one another's choice identifiers (`option_0`.. in each of several Inline Choice interactions) compiles, and
+       admission judges each response against its own interaction's choices, as before; two choices of one class in
+       one interaction, or two that no interaction holds, still share no identifier. The old service bound each
+       response to its own declaration and never compared choices (`process.ts`); TimeBack's players post those
+       identifiers, so the store's content cannot rename them without changing what is posted. The scope is the core
+       compile's argument (`ChoiceScope`), the document's on every core compile; TimeBack's entry alone passes
+       `timeBackChoiceScope` (`src/alpha/timeback/choice-scope.ts`).
      - At the text, before the item is parsed, `timeBackXml` (`@qti-pie/processing/alpha/timeback-xml.ts`) applies
        STORE-DECLARE's composed codemod, vendored byte for byte as its build emits it (`alpha/timeback-codemod.js`, one
        dependency-free module, its SHA-256 pinned as `codemodSha256`): every STORE-DECLARE rule in the order its
@@ -5928,10 +5937,3 @@ C2: the oracle's own reader.)
        rules are the very function TimeBack's store writes carry and are idempotent as a whole, so an item as written
        and the item as authored read alike, by construction, not by a port kept equal by a test. A new rule reaches
        TimeBack only as a new build and a new pin.
-     - `choice-scope`: an Inline Choice identifier repeated across interactions is read, in each later interaction, as
-       `tbdup.<response>.<identifier>`, in its choices, its response's declared values and mapping keys, and the
-       identifier literals a `qti-match` or `qti-member` compares that response with; a posted identifier reads as its
-       interaction's name for it (`scopeChoices`, `postedChoice`, `src/alpha/choice-scope.ts`), so item and request
-       agree by construction. The old service read choices per interaction and every request posts the stored
-       identifiers, so the content cannot be renamed; core reading `choice-identifier-scope` stands. An item with a
-       repeat inside one interaction, or a read of a renamed response the fallback cannot rewrite, is left as it is.

@@ -15,10 +15,6 @@
  *   refuses the answer (`typed-number`), never binds NULL: a NULL may score full marks under a rule
  *   that negates a match.
  *
- * An identifier posted for an Inline Choice interaction whose repeated choices the fallback
- * `choice-scope` renamed reads as its interaction's name for it (`postedChoice`,
- * `#processing/alpha/choice-scope.ts`), the one function of the item both sides read.
- *
  * Everything else is the binding the service ran before (AlphaTest's typed box): a blank text, or
  * empty math boxes (U+25A2) alone, is no value; a record response is not posted; several texts for
  * a single response leave it NULL (`overfull`) and the rest are graded; a duration takes a plain
@@ -28,7 +24,6 @@
  * @module
  */
 import { regex } from "arkregex";
-import { postedChoice } from "#processing/alpha/choice-scope.ts";
 import type { Interaction } from "#processing/compile/body.ts";
 import { containerOfSingles } from "#processing/compile/declarations.ts";
 import { readValue } from "#processing/lexical.ts";
@@ -336,13 +331,7 @@ export const timeBackResponses = (
     const { identifier, type } = declaration;
     values.set(identifier, nullOf(type));
 
-    const texts = postedTexts(posted, identifier)
-      .filter((text) => !noAnswer.test(text))
-      .map((text) =>
-        type.cardinality !== "record" && type.base === "identifier"
-          ? postedChoice(item, identifier, text)
-          : text,
-      );
+    const texts = postedTexts(posted, identifier).filter((text) => !noAnswer.test(text));
     if (type.cardinality === "record" || texts.length === 0) {
       continue;
     }

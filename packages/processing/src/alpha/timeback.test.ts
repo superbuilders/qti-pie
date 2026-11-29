@@ -18,6 +18,7 @@ import {
   timeBackSummary,
   timeBackTree,
 } from "#processing/alpha/timeback.ts";
+import { timeBackChoiceScope } from "#processing/alpha/timeback/choice-scope.ts";
 import { compileItemOver } from "#processing/compile/document.ts";
 import { operatorTable } from "#processing/operators/table.ts";
 import type { CompiledItem } from "#processing/program.ts";
@@ -104,6 +105,7 @@ const timeBack = (xml: string): CompiledItem => {
     { sha256: "3".repeat(64) },
     operatorTable,
     lookup,
+    timeBackChoiceScope,
   );
 
   return item.ok ? item.value : assert.fail(item.refusal.detail);
