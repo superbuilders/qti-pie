@@ -25,6 +25,7 @@ export type {
   CustomOperator,
   InlineOperator,
   OperandSpec,
+  OperatorNames,
   PresentOf,
   RecordedOperator,
   ResultOf,
@@ -65,7 +66,11 @@ export type {
   LookupTable,
 } from "#processing/program.ts";
 
-export type { Demand, Evaluation, ProcessingFailure } from "#processing/run.ts";
+export type { Demand, Evaluation, OperatorSite, ProcessingFailure } from "#processing/run.ts";
+
+export type { Feedback, Summary } from "#processing/summary.ts";
+
+export { candidateOutcomes, fullMarksOf, summaryOf } from "#processing/summary.ts";
 
 export type { Failed, ItemResult, Prior, Take } from "#processing/session.ts";
 

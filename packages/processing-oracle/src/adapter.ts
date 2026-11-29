@@ -92,8 +92,11 @@ const recordedPlaces = (root: XmlElement): readonly number[] => {
   const places: number[] = [];
   const visit = (element: XmlElement): void => {
     if (element.local === "qti-custom-operator") {
-      const definition = element.attributes.find((a) => a.local === "definition")?.value ?? "";
-      if (customOperatorOf(definition)?.kind === "recorded") {
+      const named = (local: string) => element.attributes.find((a) => a.local === local)?.value;
+      if (
+        customOperatorOf({ class: named("class"), definition: named("definition") })?.kind ===
+        "recorded"
+      ) {
         places.push(element.start);
       }
     }

@@ -5833,3 +5833,60 @@ C2: the oracle's own reader.)
      model states no wait, and the guide that states one is informative. (Stated 2026-11-26 by lane FORM-AUDIO on
      edullm-bd's ruling, after a counter-tray item's module, which has no fallback, failed under load when its 7-second
      wait ran out before its script arrived.)
+
+266. [`class-keyed-operators`] **Three of TimeBack's custom operators are named by their `class`; every other operator by its
+     `definition`, and the two never name different operators.** QTI 3.0.1 §5.37 gives `qti-custom-operator` a
+     `definition`, "a URI that identifies the definition of the custom operator in the global namespace", and a `class`,
+     which "allows simple sub-classes to be named. The definition of a sub-class is tool specific". The definition is the
+     operator's identity, so `@qti-pie/processing`'s registry keys every operator by it (its `tag:` URI, or an outside
+     grader's URL by the URL's SHA-256, reading `outside-grader-family`). Three operators TimeBack's store holds write no
+     definition that names them: `com.alpha-1edtech.AlgebraicEquivalence` writes none, `com.alpha-1edtech.FRQGraderScore`'s
+     is ignored (its host posts to its one free-response grader) and `com.alpha-1edtech.AsyncScore`'s is the URL of the
+     grader each attempt is handed to. These three are sub-classes whose definition this tool supplies, its module, so the
+     registry keys them by class, in a reverse-DNS namespace no operator of ours uses. An element whose definition names an
+     operator means it, and is refused where its class names one of the three (the two would disagree); an element whose
+     definition names none means the class-keyed operator its class names; any other is refused, `unknown-operator`. So no
+     class changes what a definition-keyed operator means, and no URI reaches a class-keyed one (`customOperatorIn`,
+     `src/registry.ts`). AsyncScore's presence anywhere in an item, reached or not, makes each attempt pending on its
+     grader before any rule runs (`CompiledItem.handoff`), as TimeBack's service hands such an item off. (Stated
+     2026-11-29 by lane QP-TB-OPS, on main's ruling C5 1 and REV-QTI's A5.)
+
+267. [`outside-grader-family`] **An outside grader is a recorded operator keyed by its full `definition`, one family, a closed
+     set.** QTI 3.0.1 §5.37 anticipates custom operators linking processing "to instances of web-service based processing
+     engines"; TimeBack's `com.alpha-1edtech.ExternalApiScore` names each instance by its URL in `definition`. Each URL
+     is an operator of its own, recorded, never computed (D8): the run demands its answer with where it stands (its
+     definition as written, the outcome its parent sets, the item's first response), the host fetches it, and the reply
+     decoders (`src/alpha/operators/grader-replies.ts`) give the answer handed in: the grader's score, or a record of it
+     and its feedback where the outcome it sets is a record; 0 where it gave no score, so the item's own rules grade the
+     attempt, as TimeBack's service grades it. The URLs are endpoints this public repository must not hold, so each is
+     keyed by its SHA-256; the set is the census of TimeBack's store with AlphaTest's essay graders, two of which are
+     TimeBack URLs, one family (`src/alpha/operators/outside-graders.ts`); an item naming any other URL does not compile.
+     The grader's score is the operator's value and nothing more: whether the answer is correct is the item's rules and
+     its declared full marks (reading `reply-summary`). (Stated 2026-11-29 by lane QP-TB-OPS, on main's rulings C5 1-2 and
+     REV-QTI's A11-A12.)
+
+268. [`reply-summary`] **A grading service's reply reports SCORE, full marks from declarations, and equality, and shows the
+     candidate only the outcomes a candidate may see.** `summaryOf` (`src/summary.ts`): the score is SCORE in points (0
+     where NULL); full marks are SCORE's `normal-maximum`, else MAXSCORE's declared default above 0, both declarations,
+     never inferred from the rules (§5.108); the answer is correct where SCORE equals full marks, a SCORE above them out of
+     range, never correct. `candidateOutcomes` drops every outcome whose `view` (an `xs:list` of QTI's View vocabulary,
+     each token refused where it names no view) does not list `candidate`, so `view="author"` and `view="author tutor"`
+     working outcomes, which hold normalised answer keys, never reach a candidate's application, and sets MAXSCORE to full
+     marks. (Stated 2026-11-29 by lane QP-TB-OPS, on main's score contract of 2026-11-29 11:05Z and REV-QTI's A1, A3,
+     A4.)
+
+## Dated TimeBack fallbacks
+
+269. [`dated-timeback-fallbacks`] **TimeBack's entry point reads, until 2026-12-13, what its store holds that its old service
+     tolerated and QTI 3.0.1 does not say; nothing else reads it.** `compileTimeBackItem`
+     (`@qti-pie/processing/alpha/timeback.ts`, the one module of them, in `alpha/`) applies each fallback to the item's
+     tree in memory, the stored item never written, then compiles it as the core does; AlphaTest compiles through the
+     core's `compileItem`, so no fallback reaches it. `removeLegacyMaximumBy` is the day they go: from it a test fails
+     until every fallback is removed and the store's content fixed in its place (Bjorn, 2026-11-29: shim or content, at
+     the lane's discretion, two weeks). The fallbacks:
+     - `outside-grader-operands`: an ExternalApiScore's operands are dropped; its items write the grader's prompt there
+       for the grader to read in the item's XML, and the old service never evaluated them (`custom-operator.ts`,
+       `graderOperands`).
+     - `legacy-maximum`: where SCORE declares no `normal-maximum`, it is declared from MAXSCORE's declared default above
+       0, else 1 where an outside grader scores the item, as the old service read full marks (`process.ts`, `summarize`
+       and `fullMarks`), so the core's scoring law, which reads declarations alone, gives the credit the old service gave.

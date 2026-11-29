@@ -38,8 +38,8 @@ import type {
   TwoOperands,
   VariableRef,
 } from "#processing/ir.ts";
-import type { CustomOperator } from "#processing/operator.ts";
-import type { Run } from "#processing/run.ts";
+import type { CustomOperator, OperatorNames } from "#processing/operator.ts";
+import type { OperatorSite, Run } from "#processing/run.ts";
 import type { BaseType, Value, ValueType } from "#processing/value.ts";
 import type { XmlElement } from "#processing/xml.ts";
 
@@ -121,14 +121,20 @@ export interface CompileContext {
    */
   readonly area: (element: XmlElement, place: number) => Checked<Area>;
   /**
-   * The registered custom operator a `definition` URI names (`#processing/registry.ts`).
+   * The registered custom operator a `qti-custom-operator` names by its `class` and `definition`
+   * as written (`#processing/registry.ts`).
    */
-  readonly customOperator: (definition: string) => CustomOperator | undefined;
+  readonly customOperator: (written: OperatorNames) => CustomOperator | undefined;
   /**
    * Whether the document is an item's or a test's: outcome processing's item expressions and
    * prefixed references exist in a test alone.
    */
   readonly document: "item" | "test";
+  /**
+   * Where a recorded operator's element stands (`OperatorSite`): in a test, nowhere an item's
+   * service reads.
+   */
+  readonly site: (element: XmlElement) => OperatorSite;
   /**
    * The response a `qti-map-response`'s or a `qti-map-response-point`'s `identifier` names.
    */

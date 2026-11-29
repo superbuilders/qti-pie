@@ -33,9 +33,11 @@ import type {
   Declaration,
   ResponseRule,
 } from "#processing/program.ts";
-import type { CustomOperator } from "#processing/operator.ts";
+import type { CustomOperator, OperatorNames } from "#processing/operator.ts";
+import type { Demand, OperatorSite } from "#processing/run.ts";
 import { customOperatorOf } from "#processing/registry.ts";
 import { publishedTemplates } from "#processing/templates.generated.ts";
+import { optionalName } from "#processing/operators/attributes.ts";
 import { attributeOf, qtiChildren, qtiNamespace, textOf } from "#processing/xml.ts";
 import type { XmlElement } from "#processing/xml.ts";
 
@@ -91,7 +93,7 @@ const unresolvedProcessing = (
   inline: number,
   uri: string | undefined,
   template: XmlElement | undefined,
-): Checked<CompiledItem> | undefined => {
+): Checked<never> | undefined => {
   const location = attributeOf(processing, "template-location");
   if (location !== undefined && inline === 0 && template === undefined) {
     return refused(
@@ -543,10 +545,145 @@ const ownRef = (declaration: Declaration): VariableRef => ({
 });
 
 /**
- * The custom operator a `definition` names, at compile time: the registry's, which every entry
- * binds; a test binds its own operators.
+ * An item's response processing: its element, the rules it writes inline, and the published
+ * template it names where it writes none; or the refusal of a template it names that resolves to
+ * none.
+ *
+ * @param root - The item.
+ * @returns Its program.
  */
-export type CustomOperatorOf = (definition: string) => CustomOperator | undefined;
+const programOf = (
+  root: XmlElement,
+): Checked<{
+  readonly processing: XmlElement | undefined;
+  readonly rules: readonly XmlElement[];
+  readonly template: XmlElement | undefined;
+}> => {
+  const processing = childNamed(root, "qti-response-processing");
+  if (processing === undefined) {
+    return checked({ processing, rules: [], template: undefined });
+  }
+
+  const rules = qtiChildren(processing);
+  const templateUri = attributeOf(processing, "template");
+  const template =
+    rules.length === 0 && templateUri !== undefined ? publishedTemplate(templateUri) : undefined;
+  const unresolved = unresolvedProcessing(
+    processing,
+    processing.start,
+    rules.length,
+    templateUri,
+    template,
+  );
+
+  return unresolved ?? checked({ processing, rules, template });
+};
+
+/**
+ * Where a test's element stands, as an item's service reads it: nowhere.
+ */
+const noSite: OperatorSite = {
+  definition: undefined,
+  outcome: undefined,
+  response: undefined,
+};
+
+/**
+ * An item's handoff: the demand of its first operator, in document order, whose entry hands each
+ * attempt off (TimeBack's AsyncScore), reached or not; none where it holds none. Such an entry
+ * takes no operands, so its demand is whole without a run.
+ *
+ * @param root - The item.
+ * @param customOperator - The lookup of operators.
+ * @param site - Where each element stands.
+ * @returns The handoff.
+ */
+const handoffOf = (
+  root: XmlElement,
+  customOperator: CustomOperatorOf,
+  site: (element: XmlElement) => OperatorSite,
+): Demand | undefined => {
+  const handoffs = [...elementsOf(root)].flatMap((element) => {
+    if (element.namespace !== qtiNamespace || element.local !== "qti-custom-operator") {
+      return [];
+    }
+
+    const entry = customOperator({
+      class: optionalName(element, "class"),
+      definition: optionalName(element, "definition"),
+    });
+
+    return entry?.kind === "recorded" && entry.handoff && entry.result !== "target"
+      ? [
+          {
+            maximum: undefined,
+            operands: [],
+            operator: entry.name,
+            place: element.start,
+            result: entry.result,
+            site: site(element),
+          } satisfies Demand,
+        ]
+      : [];
+  });
+
+  return handoffs.toSorted((left, right) => left.place - right.place)[0];
+};
+
+/**
+ * Each element's parent, of every element under a root.
+ *
+ * @param root - The root.
+ * @returns The parents.
+ */
+const parentsOf = (root: XmlElement): ReadonlyMap<XmlElement, XmlElement> => {
+  const parents = new Map<XmlElement, XmlElement>();
+  for (const element of elementsOf(root)) {
+    for (const child of element.children) {
+      if (child.kind === "element") {
+        parents.set(child, element);
+      }
+    }
+  }
+
+  return parents;
+};
+
+/**
+ * Where a recorded operator stands in an item (`OperatorSite`): its `definition` as written, the
+ * declared outcome its parent sets where its parent is a `qti-set-outcome-value` or
+ * `qti-lookup-outcome-value`, and the item's first declared response, in document order.
+ *
+ * @param root - The item.
+ * @param operator - The operator's element.
+ * @param parent - Its parent.
+ * @param declarations - The item's declarations.
+ * @returns The site.
+ */
+const siteOf = (
+  root: XmlElement,
+  operator: XmlElement,
+  parent: XmlElement | undefined,
+  declarations: ReadonlyMap<string, Declaration>,
+): OperatorSite => {
+  const setter =
+    parent?.namespace === qtiNamespace &&
+    (parent.local === "qti-set-outcome-value" || parent.local === "qti-lookup-outcome-value");
+  const target = setter ? declarations.get(optionalName(parent, "identifier") ?? "") : undefined;
+  const [response] = childrenNamed(root, "qti-response-declaration");
+
+  return {
+    definition: attributeOf(operator, "definition"),
+    outcome: target?.role === "outcome" ? target.identifier : undefined,
+    response: response === undefined ? undefined : optionalName(response, "identifier"),
+  };
+};
+
+/**
+ * The custom operator an element's `class` and `definition` name, at compile time: the registry's,
+ * which every entry binds; a test binds its own operators.
+ */
+export type CustomOperatorOf = (names: OperatorNames) => CustomOperator | undefined;
 
 /**
  * Compile an item against the custom operators a lookup names.
@@ -554,7 +691,7 @@ export type CustomOperatorOf = (definition: string) => CustomOperator | undefine
  * @param root - The item's `qti-assessment-item`.
  * @param digest - The stored document's digest.
  * @param table - The standard operators.
- * @param customOperator - The custom operator each `definition` names.
+ * @param customOperator - The custom operator each element's names name.
  * @returns The compiled item, or the first refusal.
  */
 export const compileItemOver = <K extends ExpressionKind>(
@@ -567,19 +704,12 @@ export const compileItemOver = <K extends ExpressionKind>(
     return refused("element", 0, "compile a qti-assessment-item");
   }
 
-  const processing = childNamed(root, "qti-response-processing");
-  const rules = processing === undefined ? [] : qtiChildren(processing);
-  const templateUri = processing === undefined ? undefined : attributeOf(processing, "template");
-  const template =
-    rules.length === 0 && templateUri !== undefined ? publishedTemplate(templateUri) : undefined;
-  const unresolved =
-    processing === undefined
-      ? undefined
-      : unresolvedProcessing(processing, processing.start, rules.length, templateUri, template);
-  if (unresolved !== undefined) {
-    return unresolved;
+  const program = programOf(root);
+  if (!program.ok) {
+    return program;
   }
 
+  const { processing, rules, template } = program.value;
   const placeOf = placesWith(root, template);
   const typed = declarationsOf(root, "item", placeOf, { kind: "skip" });
   if (!typed.ok) {
@@ -606,6 +736,10 @@ export const compileItemOver = <K extends ExpressionKind>(
     return scoring;
   }
 
+  const parents = parentsOf(root);
+  const site = (element: XmlElement): OperatorSite =>
+    siteOf(root, element, parents.get(element), declared);
+
   const context: CompileContext = {
     area: (element, place) => resolveArea(element, imageOfOperand(element, images), place),
     customOperator,
@@ -621,6 +755,7 @@ export const compileItemOver = <K extends ExpressionKind>(
           }
         : undefined;
     },
+    site,
     variable: (identifier) => {
       const declaration = declared.get(identifier);
 
@@ -660,6 +795,7 @@ export const compileItemOver = <K extends ExpressionKind>(
         adaptive,
         declarations: declared,
         digest,
+        handoff: handoffOf(root, customOperator, site),
         identifier: collapsed(attributeOf(root, "identifier") ?? ""),
         interactions: interactions.value,
         kind: "item",
@@ -830,6 +966,7 @@ export const compileTestWith = <K extends ExpressionKind>(
     customOperator: customOperatorOf,
     document: "test",
     response: () => noResponse,
+    site: () => noSite,
     variable: (identifier) => {
       const declaration = declared.get(identifier);
 
