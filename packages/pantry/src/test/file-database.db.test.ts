@@ -13,6 +13,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { Array as Arr, Effect, Function, Redacted, Result } from "effect";
 import { Client } from "pg";
+import { preloadedLibraries } from "@qti-pie/plan-budget/database.ts";
 import { clusterDatabase, migrationConnection, roleConnections } from "#pantry/db/connection.ts";
 import { fileDatabase, migrationClientOf } from "#pantry/test/file-database.ts";
 import { hasLease } from "#pantry/test/settings.ts";
@@ -95,6 +96,28 @@ const loginClientOf = (login: string, database: string) =>
   });
 
 describe.skipIf(!hasLease)("A test file's database, on the lease", () => {
+  it.effect(
+    "preloads pg_plan_advice in every fresh session, set on the copy itself, which CREATE DATABASE … TEMPLATE never copies",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* preloaded() {
+          const named = yield* fileDatabase(file);
+          const client = yield* migrationClientOf(named);
+          yield* Effect.promise(() => client.connect());
+
+          const { rows } = yield* Effect.promise(() =>
+            client.query<{ session_preload_libraries: string }>("SHOW session_preload_libraries"),
+          );
+          yield* Effect.promise(() => client.end());
+
+          assert.deepStrictEqual(
+            rows.map((row) => row.session_preload_libraries),
+            [preloadedLibraries],
+          );
+        }),
+      ).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   it.effect(
     "is dropped with a login's session still open in it: the drop ends the session, the owner holding every login's privileges",
     () =>

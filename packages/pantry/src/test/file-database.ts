@@ -14,6 +14,7 @@
  *
  * @module
  */
+import { createDatabaseStatements } from "@qti-pie/plan-budget/database.ts";
 import { Array as Arr, Effect, Layer, Option, Redacted, Schema } from "effect";
 import { Client } from "pg";
 import {
@@ -135,7 +136,11 @@ export const fileDatabase = (file: string) =>
 
     yield* drop;
     yield* Effect.acquireRelease(
-      onMaintenance(`CREATE DATABASE "${database}" TEMPLATE "${lane}" STRATEGY FILE_COPY`),
+      Effect.forEach(
+        createDatabaseStatements(`"${database}"`, `TEMPLATE "${lane}" STRATEGY FILE_COPY`),
+        onMaintenance,
+        { discard: true },
+      ),
       () => Effect.orDie(drop),
     );
 

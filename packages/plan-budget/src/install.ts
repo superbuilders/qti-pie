@@ -22,6 +22,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { Effect, Schema } from "effect";
 import { Client } from "pg";
+import { createDatabaseStatements } from "#plan-budget/database.ts";
 
 /**
  * A step of the installation failed: a statement of the superuser's, or the migration.
@@ -172,11 +173,13 @@ export const installFresh = (install: Installation) =>
       "owner",
       `CREATE ROLE ${quoted(owner)} LOGIN CREATEROLE REPLICATION PASSWORD '${password}'`,
     );
-    yield* asSuperuser(
-      install,
-      "postgres",
-      "database",
-      `CREATE DATABASE ${quoted(install.database)} OWNER ${quoted(owner)} TEMPLATE template0 ENCODING 'UTF8' LOCALE_PROVIDER builtin BUILTIN_LOCALE 'C.UTF-8'`,
+    yield* Effect.forEach(
+      createDatabaseStatements(
+        quoted(install.database),
+        `OWNER ${quoted(owner)} TEMPLATE template0 ENCODING 'UTF8' LOCALE_PROVIDER builtin BUILTIN_LOCALE 'C.UTF-8'`,
+      ),
+      (statement) => asSuperuser(install, "postgres", "database", statement),
+      { discard: true },
     );
     writeFileSync(path.join(install.secrets, "owner.password"), password, { mode: 0o600 });
     yield* Effect.forEach(

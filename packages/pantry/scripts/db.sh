@@ -131,7 +131,12 @@ create() {
 		echo "$QTI_PIE_PG_DATABASE: exists"
 		return
 	fi
-	as_owner postgres -c "CREATE DATABASE $QTI_PIE_PG_DATABASE OWNER $owner TEMPLATE $QTI_PIE_PG_TEMPLATE"
+	# The one creation of a database (plan-budget's src/database.ts): CREATE DATABASE, then the libraries every session
+	# preloads, which grizzle refuses a session without and CREATE … TEMPLATE never copies; each statement on its own.
+	local create preload
+	{ read -r create && read -r preload; } < <(node node_modules/@qti-pie/plan-budget/src/database.ts "$QTI_PIE_PG_DATABASE" "OWNER $owner TEMPLATE $QTI_PIE_PG_TEMPLATE")
+	[ -n "$create" ] && [ -n "$preload" ] || { echo "$QTI_PIE_PG_DATABASE: the creation's statements were not given" >&2; exit 1; }
+	as_owner postgres -c "$create" -c "$preload"
 	echo "$QTI_PIE_PG_DATABASE: created"
 }
 
