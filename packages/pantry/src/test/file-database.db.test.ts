@@ -102,18 +102,33 @@ describe.skipIf(!hasLease)("A test file's database, on the lease", () => {
       Effect.scoped(
         Effect.gen(function* preloaded() {
           const named = yield* fileDatabase(file);
-          const client = yield* migrationClientOf(named);
-          yield* Effect.promise(() => client.connect());
+          const { loaded, own } = yield* Effect.acquireUseRelease(
+            migrationClientOf(named).pipe(
+              Effect.tap((client) => {
+                client.on("error", Function.constVoid);
 
-          const { rows } = yield* Effect.promise(() =>
-            client.query<{ session_preload_libraries: string }>("SHOW session_preload_libraries"),
-          );
-          yield* Effect.promise(() => client.end());
+                return Effect.promise(() => client.connect());
+              }),
+            ),
+            (client) =>
+              Effect.promise(async () => {
+                const settings = await client.query<{ own: string }>(
+                  "SELECT coalesce((SELECT array_to_string(setconfig, ',') FROM pg_db_role_setting WHERE setdatabase = (SELECT oid FROM pg_database WHERE datname = current_database()) AND setrole = 0), '') AS own",
+                );
+                const library = await client.query<{ loaded: boolean }>(
+                  "SELECT count(*) > 0 AS loaded FROM pg_settings WHERE name LIKE 'pg_plan_advice.%'",
+                );
 
-          assert.deepStrictEqual(
-            rows.map((row) => row.session_preload_libraries),
-            [preloadedLibraries],
+                return {
+                  loaded: library.rows[0]?.loaded ?? false,
+                  own: settings.rows[0]?.own ?? "",
+                };
+              }),
+            (client) => Effect.promise(() => client.end()),
           );
+
+          assert.strictEqual(own, `session_preload_libraries=${preloadedLibraries}`);
+          assert.isTrue(loaded, "a fresh session of the copy has pg_plan_advice loaded");
         }),
       ).pipe(Effect.provide(NodeServices.layer)),
   );
