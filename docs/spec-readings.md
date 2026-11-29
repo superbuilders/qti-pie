@@ -6179,17 +6179,21 @@ C2: the oracle's own reader.)
      scoring law (the ruling of 2026-11-28) relates them so that an item's credit cannot leave [0, `normal-maximum`]
      through a mapping (reading `mapping-bounds`). A mapping whose value reaches SCORE by no path cannot move credit, so
      the law has nothing to bound in it: a feedback bitmask (a container mapped to powers of two, compared in conditions
-     that choose a feedback outcome) keeps an `upper-bound` above the maximum. A mapping counts as read by SCORE where a
-     `qti-map-response` or `qti-map-response-point` of its response stands in what an assignment of SCORE evaluates, or
-     of an outcome such an assignment reads (closed over every outcome read, where every attribute value of what it
-     evaluates, and each `{X}` inside one, counts as a name it may read, since `qti-index`'s `n`, `qti-repeat`'s
-     `number-repeats`, a tolerance or a pattern can name a variable), or in a condition guarding one (a branch's
-     own condition and every earlier branch's of its condition), or guarding a `qti-exit-response` (which can skip a
-     later assignment), or a rule that draws from the run's one random stream or calls a custom operator (whether it
-     runs moves a later draw SCORE may read, or decides whether the attempt is graded), or in any element standing
-     where a rule stands that is none the reading knows; an attribute value's every space-separated token counts as a
-     name too (a two-value `tolerance`); and every mapping template processing maps counts as read, since a template
-     variable or a default it sets may reach SCORE (`src/compile/score-reads.ts`). The rest of the law is unchanged: an item that maps a response is partial-capable
+     that set a feedback outcome to a constant) keeps an `upper-bound` above the maximum. The reading is an allow-list,
+     so what it does not know reaches SCORE by construction. A rule is inert, and what it reads is not read by SCORE,
+     only where it sets an outcome the item declares (no built-in: `completionStatus` refuses most values) that SCORE
+     does not read to a constant (`qti-base-value` or `qti-null`, whose type the compiler checks, so the set cannot
+     fail the run), under conditions built only of operators that read and compare (`qti-variable`, `qti-correct`,
+     `qti-default`, `qti-base-value`, `qti-null`, `qti-map-response`, `qti-map-response-point`, `qti-match`,
+     `qti-equal`, `qti-member`, `qti-is-null`, `qti-gt`, `qti-gte`, `qti-lt`, `qti-lte`, `qti-and`, `qti-or`,
+     `qti-not`), none of which draws from the run's one random stream, calls a grader, builds a container or computes
+     a number that could fail the run; each branch's condition is weighed alone too, a branch with no rules among them,
+     since the run evaluates it either way. Every other rule reaches SCORE: an assignment of SCORE or of an outcome such
+     a rule reads (closed over every outcome read, where every attribute value, each of its space-separated tokens and
+     each `{X}` inside it counts as a name read, since `qti-index`'s `n`, `qti-repeat`'s `number-repeats`, a tolerance
+     or a pattern can name a variable), a lookup, an exit, an unknown rule, and any rule or condition holding another
+     operator; a fragment's rules are its parent's; and every mapping template processing maps counts as read, since a
+     template variable or a default it sets may reach SCORE (`src/compile/score-reads.ts`). The rest of the law is unchanged: an item that maps a response is partial-capable
      and declares its `normal-maximum`. This binds the processing package's compiler; plate and pantry score nothing by
      it. This is not a case of documents in conflict. (Lane QPW-10, 2026-11-29, main's ruling on STORE-DECLARE's
      question 1: 1,292 of TimeBack's graded items map a feedback bitmask.)

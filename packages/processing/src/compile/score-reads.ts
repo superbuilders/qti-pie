@@ -2,39 +2,75 @@
  * The responses whose mapping SCORE reads: what the scoring law bounds (reading
  * `score-read-mappings`). A mapping's bounds hold the value it maps a response to (§5.88.1,
  * §5.88.2), and SCORE's `normal-maximum` holds the item's credit (§5.108); the law relates the two
- * so that credit cannot leave [0, maximum] through a mapping. A mapping whose value reaches SCORE
- * by no path, neither through what an assignment of SCORE (or of an outcome SCORE is computed
- * from) evaluates nor through a condition guarding such an assignment or an exit, moves no credit,
- * so the law has nothing to bound in it: a mapping used as a feedback bitmask, read only in
- * conditions that choose a feedback outcome, keeps its own bounds.
+ * so that credit cannot leave [0, maximum] through a mapping. A mapping read only where reading it
+ * can move nothing, neither SCORE, nor a later draw, nor whether the run is graded at all, moves no
+ * credit, so the law has nothing to bound in it: a feedback bitmask, compared in conditions that
+ * set a feedback outcome to a constant, keeps its own bounds.
  *
- * The reading is a dependency closure over the rules as written, conservative wherever a rule is
- * not one it knows: an element standing where a rule stands that is no assignment, condition,
- * fragment or exit counts as reaching SCORE, and so does every condition guarding an exit, since
- * an exit can skip a later assignment of SCORE; every site that draws from the run's stream or
- * calls a custom operator reaches SCORE, since whether it ran moves a later draw or decides whether
- * the attempt is graded; every attribute value of what such a site evaluates, each of its
- * space-separated tokens and each `{X}` inside it, counts as a variable it reads, since an
- * attribute may name one; and a mapping template processing maps counts as read.
+ * The reading is an allow-list, so an operator it does not know reaches SCORE by construction. A
+ * rule is inert, and what it reads is not read by SCORE, only where it sets an outcome declared by
+ * the item (no built-in: `completionStatus` refuses most values) that SCORE does not read, to a
+ * constant (`qti-base-value` or `qti-null`, whose type the compiler checks against the outcome's,
+ * so the set cannot fail), under conditions built only of {@link pureOperators}, which read and
+ * compare and never draw, call a grader, build a container or compute a number that could fail the
+ * run. Every branch's condition is a site of its own, a branch with no rules among them, since the
+ * run evaluates it either way. Every other site reaches SCORE: an assignment of SCORE or of an
+ * outcome such a site reads (closed over every outcome read, where every attribute value, each of
+ * its space-separated tokens and each `{X}` inside it counts as a name read, since an attribute may
+ * name a variable), a lookup, an exit, an unknown rule, and anything that is not pure. A fragment's
+ * rules are its parent's. A mapping template processing maps counts as read.
  *
  * @module
  */
 import { collapsed } from "@bjornpagen/grizzle-text/text";
 import { regex } from "arkregex";
-import { drawingKinds } from "#processing/operators/containers.ts";
 import { attributeOf, qtiChildren } from "#processing/xml.ts";
 import type { XmlElement } from "#processing/xml.ts";
 
 /**
- * One place the rules can reach an outcome from: what it assigns (an outcome, or `undefined` for
- * an exit or an unknown rule, which reach SCORE whatever they hold), the expressions it evaluates
- * and the conditions that guard it.
+ * One place the rules can reach SCORE from: an outcome's constant assignment (`set`), a branch's
+ * condition alone (`guard`), or anything else (`other`, which reaches SCORE whatever it holds); the
+ * outcome it assigns, the expressions it evaluates and the conditions that guard it, its own
+ * condition last for a `guard`.
  */
 interface Site {
+  readonly kind: "guard" | "other" | "set";
   readonly target: string | undefined;
   readonly evaluated: readonly XmlElement[];
   readonly guards: readonly XmlElement[];
 }
+
+/**
+ * The operators a condition of an inert rule may hold: each reads a variable or a declaration, or
+ * compares or combines what it reads, and none draws from the run's stream, calls a grader, builds
+ * a container or computes a number, so evaluating one never moves a later draw and never fails the
+ * run (`#processing/run.ts`, `ProcessingFailure`).
+ */
+const pureOperators: ReadonlySet<string> = new Set([
+  "qti-and",
+  "qti-base-value",
+  "qti-correct",
+  "qti-default",
+  "qti-equal",
+  "qti-gt",
+  "qti-gte",
+  "qti-is-null",
+  "qti-lt",
+  "qti-lte",
+  "qti-map-response",
+  "qti-map-response-point",
+  "qti-match",
+  "qti-member",
+  "qti-not",
+  "qti-null",
+  "qti-or",
+  "qti-variable",
+]);
+
+/**
+ * The built-in outcomes, which a set can fail to hold or which the session reads.
+ */
+const builtIns: ReadonlySet<string> = new Set(["completionStatus", "duration", "numAttempts"]);
 
 /**
  * The identifier an element names, its white space collapsed.
@@ -51,7 +87,7 @@ const identifierOf = (element: XmlElement): string | undefined => {
 /**
  * Every site of a list of rules, each guarded by the conditions that decide whether it runs: a
  * branch of a condition is guarded by its own condition and by every earlier branch's, which
- * decide whether it is reached.
+ * decide whether it is reached, and each condition is a site itself.
  *
  * @param rules - The rules.
  * @param guards - The conditions guarding them.
@@ -64,9 +100,13 @@ const collectSites = (
 ): void => {
   for (const rule of rules) {
     switch (rule.local) {
-      case "qti-set-outcome-value":
-      case "qti-lookup-outcome-value": {
-        sites.push({ evaluated: qtiChildren(rule), guards, target: identifierOf(rule) });
+      case "qti-set-outcome-value": {
+        sites.push({
+          evaluated: qtiChildren(rule),
+          guards,
+          kind: "set",
+          target: identifierOf(rule),
+        });
         break;
       }
       case "qti-response-condition": {
@@ -77,6 +117,7 @@ const collectSites = (
           } else {
             const [condition, ...inside] = qtiChildren(branch);
             reached = condition === undefined ? reached : [...reached, condition];
+            sites.push({ evaluated: [], guards: reached, kind: "guard", target: undefined });
             collectSites(inside, reached, sites);
           }
         }
@@ -88,7 +129,7 @@ const collectSites = (
         break;
       }
       default: {
-        sites.push({ evaluated: [rule], guards, target: undefined });
+        sites.push({ evaluated: [rule], guards, kind: "other", target: identifierOf(rule) });
       }
     }
   }
@@ -118,11 +159,12 @@ const elementsUnder = (roots: readonly XmlElement[]): readonly XmlElement[] => {
 const bracedReference = regex("\\{([^{}]*)\\}", "g");
 
 /**
- * Every name an element may read a variable by: its every attribute's value, and each `{X}` inside
- * one. A `qti-variable` names its variable in `identifier`, and an attribute that takes a number or
- * a variable (`qti-index`'s `n`, `qti-repeat`'s `number-repeats`, `qti-round-to`'s `figures`, a
- * tolerance, a random bound: `#processing/operators/attributes.ts`) names one in its value, so
- * reading every value as a name over-counts, never misses (reading `score-read-mappings`).
+ * Every name an element may read a variable by: its every attribute's value, each of its
+ * space-separated tokens, and each `{X}` inside it. A `qti-variable` names its variable in
+ * `identifier`, and an attribute that takes a number or a variable (`qti-index`'s `n`,
+ * `qti-repeat`'s `number-repeats`, a tolerance's either value, a random bound:
+ * `#processing/operators/attributes.ts`) names one in its value, so reading every value as a name
+ * over-counts, never misses (reading `score-read-mappings`).
  *
  * @param element - The element.
  * @returns The names, white space collapsed.
@@ -135,17 +177,28 @@ const namesRead = (element: XmlElement): readonly string[] =>
   ]);
 
 /**
- * Whether an element acts beyond its value: it draws from the run's one stream (the operators
- * `#processing/operators/containers.ts` names as drawing), so a later draw SCORE reads depends on
- * whether it ran, or it is a custom operator, whose outside grader's demand decides whether the
- * attempt is graded at all. A site holding one reaches SCORE whatever it assigns.
+ * Whether a site can move nothing SCORE reads, whatever it reads: a branch's condition, or a set
+ * of an outcome declared by the item to a constant, guarded only by pure conditions. Whether its
+ * target is read by SCORE is the closure's to judge.
  *
- * @param element - The element.
- * @returns Whether it acts.
+ * @param site - The site.
+ * @returns Whether it is inert.
  */
-const acts = (element: XmlElement): boolean =>
-  element.local === "qti-custom-operator" ||
-  (element.local.startsWith("qti-") && drawingKinds.has(element.local.slice("qti-".length)));
+const inert = (site: Site): boolean => {
+  const [only, ...rest] = site.evaluated;
+  const constant =
+    site.kind === "guard" ||
+    (site.kind === "set" &&
+      site.target !== undefined &&
+      !builtIns.has(site.target) &&
+      rest.length === 0 &&
+      only !== undefined &&
+      (only.local === "qti-base-value" || only.local === "qti-null"));
+
+  return (
+    constant && elementsUnder(site.guards).every((element) => pureOperators.has(element.local))
+  );
+};
 
 /**
  * The responses a `qti-map-response` or `qti-map-response-point` names in some trees.
@@ -164,9 +217,9 @@ const mappedIn = (roots: readonly XmlElement[]): readonly string[] =>
   });
 
 /**
- * The responses whose mapping (`qti-mapping` or `qti-area-mapping`) SCORE's value can read: each a
- * `qti-map-response` or `qti-map-response-point` names in what a site reaching SCORE evaluates or
- * in a condition guarding it, closed over the outcomes those read (reading `score-read-mappings`).
+ * The responses whose mapping (`qti-mapping` or `qti-area-mapping`) SCORE reads: each a
+ * `qti-map-response` or `qti-map-response-point` names in a site that reaches SCORE, what it
+ * evaluates or a condition guarding it (reading `score-read-mappings`).
  *
  * @param rules - The response processing's rules, as written or as its published template writes
  *   them.
@@ -186,12 +239,8 @@ export const scoreReadMappings = (
   for (let grown = true; grown;) {
     grown = false;
     for (const site of sites) {
-      if (
-        !relevant.has(site) &&
-        (site.target === undefined ||
-          reaching.has(site.target) ||
-          elementsUnder([...site.evaluated, ...site.guards]).some(acts))
-      ) {
+      const reaches = !inert(site) || (site.target !== undefined && reaching.has(site.target));
+      if (!relevant.has(site) && reaches) {
         relevant.add(site);
         grown = true;
         for (const element of elementsUnder([...site.evaluated, ...site.guards])) {

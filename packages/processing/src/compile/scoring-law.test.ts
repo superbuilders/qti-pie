@@ -539,6 +539,38 @@ describe("the scoring law", () => {
     );
 
     assert.strictEqual(
+      lawOf([
+        element("qti-response-condition", {}, [
+          element("qti-response-if", {}, [isSixteen, feedback]),
+          element("qti-response-else-if", {}, [
+            element("qti-gt", {}, [
+              drawn,
+              element("qti-base-value", { "base-type": "float" }, [text("2")]),
+            ]),
+          ]),
+        ]),
+        set("SCORE", drawn),
+      ]),
+      "undeclared-scoring",
+    );
+    assert.strictEqual(
+      lawOf([
+        when(isSixteen, [
+          set(
+            "completionStatus",
+            element("qti-base-value", { "base-type": "identifier" }, [text("bogus")]),
+          ),
+        ]),
+        matched,
+      ]),
+      "undeclared-scoring",
+    );
+    assert.strictEqual(
+      lawOf([set("PART", element("qti-round", {}, [mapped])), matched], [part]),
+      "undeclared-scoring",
+    );
+
+    assert.strictEqual(
       lawOf([when(isSixteen, [feedback, element("qti-exit-response", {}, [])]), matched]),
       "undeclared-scoring",
     );
