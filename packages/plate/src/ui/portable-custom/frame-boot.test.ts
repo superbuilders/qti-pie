@@ -6551,6 +6551,23 @@ const factoryThrew = async (run: Run): Promise<void> => {
 };
 
 /**
+ * Drive a run whose entry module's factory requires a module whose factory throws, and catches the
+ * throw, as a PCI does to test for an optional feature.
+ *
+ * @param run The run.
+ * @returns Once driven.
+ */
+const caughtRequire = async (run: Run): Promise<void> => {
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.ranAs(
+    'define("b", function () { throw new Error("no webgl"); }); define(["require", "qtiCustomInteractionContext"], function (require, context) { var b; try { b = require("b"); } catch (e) { b = "fallback"; } context.register({ getInstance: function () { return {}; }, typeIdentifier: "urn:qti-pie:test:optional" }); });',
+    lastScript(run),
+  );
+  lastScript(run)?.fire("load", {});
+  await setImmediate();
+};
+
+/**
  * Drive a run whose factory's `getInstance` gives no interaction.
  *
  * @param run The run.
@@ -6676,6 +6693,7 @@ const lives: readonly {
   { drive: missingEntry, hash: `#${nonce}`, name: "a missing entry", styled: true },
   { drive: thrownEarly, hash: `#${nonce}`, name: "errors before the PCI runs", styled: true },
   { drive: factoryThrew, hash: `#${nonce}`, name: "a factory that throws", styled: true },
+  { drive: caughtRequire, hash: `#${nonce}`, name: "a require's throw caught", styled: true },
   { drive: staleLoad, hash: `#${nonce}`, name: "a stale load", styled: true },
   { drive: noInteraction, hash: `#${nonce}`, name: "no interaction", styled: true },
   { drive: async () => {}, hash: `#${nonce}`, name: "a policy refusing the pins", styled: false },
@@ -6908,6 +6926,18 @@ describe("the frame's boot, run", () => {
     );
   });
 
+  it("throws a factory's error into the PCI's own require, which may catch it, and fails the frame only for a throw the boot's own resolution meets", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const run = ran(scriptOf(page.html), `#${nonce}`, true);
+
+    await caughtRequire(run);
+    assert.deepStrictEqual(
+      run.posted.map(postedAs),
+      ["booted", "registered"],
+      "a module whose factory catches the throw of a module it requires registers, and nothing fails",
+    );
+  });
+
   it("loads every module script it makes in CORS mode, crossOrigin anonymous, so no error a module throws is masked", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
     const script = scriptOf(page.html);
@@ -6959,6 +6989,7 @@ describe("the frame's boot, run", () => {
       'a missing entry: booted, failed {"cause":"undefined-entry","module":"x"}',
       'errors before the PCI runs: booted, failed {"cause":"threw","column":7,"line":3,"message":"thrown while loading","url":"modules/fallback.js","module":"a","primary":{"cause":"masked","module":"a","url":"modules/a.js"}}, failed {"cause":"masked"}, failed {"cause":"threw","column":5,"line":9,"message":"thrown in a timer","url":"https://frame.example/modules/thrower.js"}, failed {"cause":"anonymous-define"}, failed {"cause":"rejected"}',
       'a factory that throws: booted, failed {"cause":"threw","column":1,"line":1,"message":"Uncaught Error: thrown in its factory","url":"module.js"}',
+      "a require's throw caught: booted, registered",
       'a stale load: booted, failed {"cause":"stale","digest":"another"}, failed {"cause":"stale"}',
       'no interaction: booted, registered, failed {"cause":"no-instance","typeIdentifier":"urn:qti-pie:test:none"}',
       'a policy refusing the pins: failed {"cause":"pins"}',
