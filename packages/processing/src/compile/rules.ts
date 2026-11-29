@@ -194,7 +194,22 @@ const conditionOf = <R>(
 ): Checked<{ readonly branches: readonly Branch<R>[]; readonly otherwise: readonly R[] }> => {
   const branches: Branch<R>[] = [];
   let otherwise: readonly R[] = [];
-  for (const part of qtiChildren(element)) {
+  const parts = qtiChildren(element);
+  const misplaced = parts.find(
+    (part, at) =>
+      (part.local === language.if && at !== 0) ||
+      (part.local === language.elseIf && at === 0) ||
+      (part.local === language.else && (at === 0 || at !== parts.length - 1)),
+  );
+  if (misplaced !== undefined || parts[0]?.local !== language.if) {
+    return refused(
+      "element",
+      rules.placeOf(misplaced ?? element),
+      `write ${language.condition}'s parts in QTI's order: one ${language.if}, then any ${language.elseIf}, then at most one ${language.else}, last (QTI 3.0.1 XSD, the condition's sequence; reading \`condition-order\`)`,
+    );
+  }
+
+  for (const part of parts) {
     if (part.local === language.else) {
       const body = compileRules(qtiChildren(part));
       if (!body.ok) {

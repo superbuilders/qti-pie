@@ -6226,3 +6226,15 @@ C2: the oracle's own reader.)
      and declares its `normal-maximum`. This binds the processing package's compiler; plate and pantry score nothing by
      it. This is not a case of documents in conflict. (Lane QPW-10, 2026-11-29, main's ruling on STORE-DECLARE's
      question 1: 1,292 of TimeBack's graded items map a feedback bitmask.)
+
+272. [`condition-order`] **A condition's parts stand in QTI's order: one if, then any else-if, then at most one else, last; any
+     other order is refused, and no part is dropped.** The XSD gives each condition one sequence:
+     `ResponseConditionDType` is `qti-response-if` (once), `qti-response-else-if` (zero or more), `qti-response-else`
+     (optional) (`imsqti_asiv3p0p1_v1p0.xsd:30784-30787`), and `OutcomeConditionDType` and `TemplateConditionDType`
+     the same of theirs (pantry holds those models, `vocab/inventory/models.ts`). The compiler had read the parts in
+     any order, run an else last wherever it stood and kept only the last of several; such a condition is now refused
+     (`element`, at the misplaced part) in response, outcome and template processing alike, so the order the
+     document gives is the order the run follows (`src/compile/rules.ts`, `conditionOf`). This binds the processing
+     package's compiler; pantry's vocabulary holds the same models. This is not a case of documents in
+     conflict. (Lane QPW-10, 2026-11-29, from COLD and RED's fourth round on `score-read-mappings`.)
+
