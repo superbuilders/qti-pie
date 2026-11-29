@@ -85,6 +85,7 @@ import {
   settledFor,
 } from "#specimen/alpha/delivered.ts";
 import type {
+  Anchor,
   Drop,
   DropNotDelivered,
   ElementMeant,
@@ -711,6 +712,21 @@ export interface BlocksFrame {
     from: Place,
   ) => Effect.Effect<void, BlocksFailure | DropNotDelivered | TapNotDelivered>;
   /**
+   * Drag the first piece of a kind in a place, held at its centre, onto a place's mat, its own or
+   * the other, and let go at a point inside the mat's box, which must be the mat's to the
+   * document's own hit test.
+   */
+  readonly dragAt: (
+    kind: Kind,
+    from: Place,
+    to: Place,
+    at: Anchor,
+  ) => Effect.Effect<void, BlocksFailure | DropNotDelivered | TapNotDelivered>;
+  /**
+   * Give the box of a kind's area on a place's mat, where its pieces lie.
+   */
+  readonly area: (kind: Kind, place: Place) => Effect.Effect<Box, BlocksFailure>;
+  /**
    * Drag the first piece of a kind in a place out of the frame and let go there, where the frame
    * cannot hear the release, then bring the pointer back over the tray with no button held.
    *
@@ -1207,6 +1223,7 @@ const openOn = (
 
     return {
       address: Effect.sync(() => page.url()),
+      area: (kind, place) => boxOf(frame, `[data-area="${kind}"][data-in="${place}"]`),
       boxes: (kind, place) =>
         Effect.andThen(
           settledFor(frame, attempt, `measured the ${kind}`, unsettled),
@@ -1260,6 +1277,24 @@ const openOn = (
           yield* press(pieceTarget(kind, from));
           yield* moveTo("moved", matPointOf(yield* matOf(to)), 4);
           yield* letGo(matDrop(to));
+        }),
+      dragAt: (kind, from, to, at) =>
+        Effect.gen(function* dragAt() {
+          const drop: Target = { anchor: at, meant: matMeant(to) };
+
+          yield* press(pieceTarget(kind, from));
+
+          const box = yield* matOf(to);
+
+          yield* moveTo(
+            "moved",
+            {
+              x: box.x + at.fraction.x * box.width + at.pixels.x,
+              y: box.y + at.fraction.y * box.height + at.pixels.y,
+            },
+            6,
+          );
+          yield* letGo(drop);
         }),
       dragBetween: (from, to) =>
         Effect.gen(function* dragBetween() {

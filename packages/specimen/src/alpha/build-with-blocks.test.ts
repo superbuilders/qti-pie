@@ -66,12 +66,21 @@
  * - B13, the drawing takes every touch: its computed `touch-action` is `none`, so a touch that starts
  *   on it is the child's alone (B9's taps, drags and floor swipe), never a pan of the page or the
  *   browser's swipe back.
+ * - B14, no line the child cannot see (the assessment lead's reviewer, 2026-11-29: a rod dragged too
+ *   far right "bounces back"): a piece held at its centre and let go at any edge's middle or any
+ *   corner inside a mat's box lands on that mat, inside its kind's area, posting its count; the
+ *   first of a kind let go at the mat's right edge lies at the right of its area and the second,
+ *   let go at the left edge, at its left, never sent back across the area; a piece dragged along
+ *   its own mat stays on it and relays nothing; and every piece let go at the tray's edges and
+ *   corners goes back to the tray.
  *
  * @module
  */
 import { assert, layer } from "@effect/vitest";
 import { Context, Effect, Layer, Option } from "effect";
 import { buildWithBlocks } from "@qti-pie/plate/alpha/pci-modules";
+import { anchoredAt } from "#specimen/alpha/delivered.ts";
+import type { Anchor } from "#specimen/alpha/delivered.ts";
 import {
   blocksHosted,
   blocksItems,
@@ -143,6 +152,61 @@ const posted = (supply: Counts, counts: Counts): Response => {
     ? { list: null }
     : { list: { integer: named.map((kind) => counts[kind] ?? 0) } };
 };
+
+/**
+ * The points inside a mat's box a drop is let go at, its edges' middles and its corners, each
+ * inside the mat by a fraction of a cube's side, so on the mat's own drawing (its rounded corners
+ * included) and outside every piece's ring: the right edge first, then the left, as B14 reads them.
+ *
+ * @param cube A cube's side as drawn, in pixels.
+ * @returns Each point, named.
+ */
+const edgesOf = (cube: number): readonly { readonly at: Anchor; readonly name: string }[] => {
+  const edge = cube / 2;
+  const corner = cube * 0.6;
+
+  return [
+    { at: anchoredAt(1, 0.5, -edge, 0), name: "right edge" },
+    { at: anchoredAt(0, 0.5, edge, 0), name: "left edge" },
+    { at: anchoredAt(0.5, 0, 0, edge), name: "top edge" },
+    { at: anchoredAt(0.5, 1, 0, -edge), name: "bottom edge" },
+    { at: anchoredAt(1, 0, -corner, corner), name: "top right corner" },
+    { at: anchoredAt(1, 1, -corner, -corner), name: "bottom right corner" },
+    { at: anchoredAt(0, 0, corner, corner), name: "top left corner" },
+    { at: anchoredAt(0, 1, corner, -corner), name: "bottom left corner" },
+  ];
+};
+
+/**
+ * Give the box of the piece that arrived: the one among the boxes after a move that none before it
+ * matches.
+ *
+ * @param before The boxes before.
+ * @param after The boxes after.
+ * @returns The box that arrived.
+ */
+const arrivedIn = (before: readonly Box[], after: readonly Box[]): Box => {
+  const arrived = after.filter(
+    (box) => !before.some((was) => Math.abs(was.x - box.x) < 0.5 && Math.abs(was.y - box.y) < 0.5),
+  );
+
+  assert.strictEqual(arrived.length, 1, "exactly one piece arrived");
+
+  return arrived[0] ?? after[0] ?? { height: 0, width: 0, x: 0, y: 0 };
+};
+
+/**
+ * Report whether a box lies inside another.
+ *
+ * @param inner The inner box.
+ * @param outer The outer box.
+ * @returns Whether it does.
+ */
+const insideOf = (inner: Box, outer: Box): boolean =>
+  inner.x >= outer.x &&
+  inner.y >= outer.y &&
+  inner.x + inner.width <= outer.x + outer.width &&
+  inner.y + inner.height <= outer.y + outer.height;
 
 /**
  * Put pieces on the mat, each kind's count of them, by tapping each piece and then the mat, or by
@@ -860,6 +924,97 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
             assert.strictEqual(yield* frame.touchAction, "none", "touch-action none");
           }),
         ),
+      );
+
+      it.effect(
+        `${item.id}: B14, a piece let go anywhere over a mat, at every edge and corner, lands on that mat, by its edge`,
+        () =>
+          Effect.scoped(
+            Effect.gen(function* everyEdge() {
+              const { hosted } = yield* hostedItem;
+              const row = rowOf(item);
+              const frame = yield* opened(hosted, { list: null });
+              const cube = (yield* frame.boxes("rods", "tray"))[0]?.width ?? 0;
+              const counts: Partial<Record<Kind, number>> = {};
+              const given: Counts = row.supply;
+
+              assert.ok(cube > 0, "a rod is drawn in the tray");
+
+              for (const kind of kinds) {
+                const supply = given[kind] ?? 0;
+                const reached = edgesOf(cube).slice(0, supply);
+
+                for (const [index, edge] of reached.entries()) {
+                  const before = yield* frame.boxes(kind, "mat");
+
+                  yield* frame.dragAt(kind, "tray", "mat", edge.at);
+                  counts[kind] = (counts[kind] ?? 0) + 1;
+                  yield* frame.relayed(posted(row.supply, counts));
+                  assert.strictEqual(
+                    yield* frame.count(kind, "mat"),
+                    counts[kind],
+                    `a ${kind} let go at the mat's ${edge.name} lands on the mat`,
+                  );
+
+                  const landed = arrivedIn(before, yield* frame.boxes(kind, "mat"));
+                  const area = yield* frame.area(kind, "mat");
+
+                  assert.ok(
+                    insideOf(landed, area),
+                    `the ${kind} let go at the mat's ${edge.name} lies inside its area`,
+                  );
+
+                  // A piece let go at an edge lies at that edge of its area, never sent back
+                  // across it: the first of a kind at the right, the second at the left.
+                  if (index === 0) {
+                    assert.ok(
+                      area.x + area.width - (landed.x + landed.width) < landed.width,
+                      `the first ${kind}, let go at the mat's right edge, lies at the right of its area`,
+                    );
+                  } else if (index === 1) {
+                    assert.ok(
+                      landed.x - area.x < landed.width,
+                      `the second ${kind}, let go at the mat's left edge, lies at the left of its area`,
+                    );
+                  }
+                }
+
+                // A piece dragged along its own mat to the right moves to the right of its area,
+                // and the response does not change.
+                const [along] = reached;
+
+                if (along !== undefined && reached.length > 1) {
+                  const relays = (yield* frame.relays).length;
+
+                  yield* frame.dragAt(kind, "mat", "mat", along.at);
+                  assert.strictEqual(yield* frame.count(kind, "mat"), counts[kind]);
+                  assert.strictEqual(
+                    (yield* frame.relays).length,
+                    relays,
+                    "a move along a mat relays nothing",
+                  );
+                }
+              }
+
+              for (const kind of kinds) {
+                const supply = given[kind] ?? 0;
+
+                for (const edge of edgesOf(cube).slice(0, supply)) {
+                  yield* frame.dragAt(kind, "mat", "tray", edge.at);
+                  counts[kind] = (counts[kind] ?? 1) - 1;
+                  yield* frame.relayed(posted(row.supply, counts));
+                  assert.strictEqual(
+                    yield* frame.count(kind, "mat"),
+                    counts[kind],
+                    `a ${kind} let go at the tray's ${edge.name} lands in the tray`,
+                  );
+                }
+              }
+
+              assert.deepStrictEqual(yield* frame.leftovers, { copies: 0, lifted: 0, ready: 0 });
+              assert.deepStrictEqual(yield* frame.complete, posted(row.supply, counts));
+            }),
+          ),
       );
     }
   },
