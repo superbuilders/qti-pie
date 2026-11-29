@@ -89,7 +89,7 @@ const commandSides = ["migration", "login", "primed login"] as const;
  * the services any of them reads.
  */
 type SideBuild = Effect.Effect<
-  gRuntime.DbConnection,
+  gRuntime.SslRequestConnection,
   Effect.Error<typeof migrationConnection | typeof primedRootConnection | typeof rootConnection>,
   Effect.Services<typeof migrationConnection | typeof primedRootConnection | typeof rootConnection>
 >;
@@ -469,7 +469,7 @@ type CommandReached = "command" | "exited" | "local" | "not run" | "silent";
  * @param password - The connection's password.
  * @returns The password's text.
  */
-const passwordText = (password: gRuntime.DbConnection["password"]) =>
+const passwordText = (password: gRuntime.ConnectionPassword) =>
   (Redacted.isRedacted(password) ? Effect.succeed(password) : password).pipe(
     Effect.map(Redacted.value),
   );
@@ -519,7 +519,7 @@ const lingeringCases = [
  * @param connection.password - Its password.
  * @returns The password's text.
  */
-const firstAttempt = ({ password }: gRuntime.DbConnection) =>
+const firstAttempt = ({ password }: gRuntime.SslRequestConnection) =>
   passwordText(password).pipe(Effect.map((text) => ({ password: text })));
 
 /**
@@ -612,7 +612,7 @@ interface Expected {
  * @param expected - Where it must be.
  */
 const assertAt = (
-  connection: Omit<gRuntime.DbConnection, "password">,
+  connection: Omit<gRuntime.SslRequestConnection, "password">,
   expected: Expected,
 ): void => {
   assert.strictEqual(connection.driver, pg);
@@ -679,7 +679,7 @@ const assertMissingCa = (built: Result.Result<unknown, unknown>, scratch: Scratc
 const loginReached = Effect.fnUntraced(function* loginReached(
   settings: Settings,
   scratch: Scratch,
-  built: Result.Result<gRuntime.DbConnection, unknown>,
+  built: Result.Result<gRuntime.SslRequestConnection, unknown>,
   provider: Layer.Layer<never>,
 ) {
   const database = Option.getOrThrow(settings.database.value);
@@ -723,7 +723,7 @@ const loginReached = Effect.fnUntraced(function* loginReached(
 const migrationReached = Effect.fnUntraced(function* migrationReached(
   settings: Settings,
   scratch: Scratch,
-  built: Result.Result<g.MigrationConnectionConfig, unknown>,
+  built: Result.Result<gRuntime.SslRequestConnection & { readonly role: string }, unknown>,
   provider: Layer.Layer<never>,
 ) {
   if (settings.ca === "a missing file") {

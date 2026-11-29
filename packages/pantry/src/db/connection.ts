@@ -439,7 +439,7 @@ const primedPassword = Effect.fnUntraced(function* primedPassword(
 ) {
   const first = yield* runPasswordCommand(passwordCommand, role);
   const waiting = yield* Ref.make(Option.some(first));
-  const password: gRuntime.DbConnection["password"] = Ref.getAndSet(waiting, Option.none()).pipe(
+  const password: gRuntime.ConnectionPassword = Ref.getAndSet(waiting, Option.none()).pipe(
     Effect.flatMap((primed) =>
       Option.match(primed, {
         onNone: () => attemptPassword(passwordCommand, role),
@@ -492,7 +492,7 @@ const connectionAt = (settings: {
   readonly host: string;
   readonly port: number;
 }): Effect.Effect<
-  Omit<gRuntime.DbConnection, "password">,
+  Omit<gRuntime.SslRequestConnection, "password">,
   ClusterConfigError,
   FileSystem.FileSystem
 > =>
@@ -502,7 +502,7 @@ const connectionAt = (settings: {
     const text = yield* fs
       .readFileString(settings.ca)
       .pipe(Effect.mapError(() => new ClusterConfigError({ path: settings.ca })));
-    const transport: gRuntime.Transport = {
+    const transport: gRuntime.SslRequestTransport = {
       ca: text,
       host: settings.host,
       kind: "sslRequest",
@@ -510,7 +510,7 @@ const connectionAt = (settings: {
       port: settings.port,
       servername: settings.host,
     };
-    const connection: Omit<gRuntime.DbConnection, "password"> = {
+    const connection: Omit<gRuntime.SslRequestConnection, "password"> = {
       database: Option.getOrElse(fileDatabase, () => settings.database),
       driver: pg,
       rolePrefix: settings.database,
@@ -555,7 +555,7 @@ export const migrationConnection = Effect.gen(function* migrationConnection() {
   const command = yield* passwordCommandSetting;
   const role = yield* migrationRoleSetting;
   const connection = yield* connectionAt(settings);
-  const result: g.MigrationConnectionConfig = {
+  const result: gRuntime.SslRequestConnection & { readonly role: string } = {
     ...connection,
     password: Option.match(command, {
       onNone: () =>
@@ -605,8 +605,9 @@ const synchronousFiles = FileSystem.layerNoop({
  *
  * @returns The connection. Throws where a setting is missing or malformed, or the CA is unreadable.
  */
-export const migrationConnectionNow = (): g.MigrationConnectionConfig =>
-  Effect.runSync(migrationConnection.pipe(Effect.provide(synchronousFiles)));
+export const migrationConnectionNow = (): gRuntime.SslRequestConnection & {
+  readonly role: string;
+} => Effect.runSync(migrationConnection.pipe(Effect.provide(synchronousFiles)));
 
 /**
  * The password a login's connection reads at each attempt where no password command is set: the
@@ -676,7 +677,7 @@ export const roleConnections = Effect.gen(function* roleConnections() {
   const { connection, passwordOf } = yield* rolePasswords;
 
   return {
-    connectionAs: (role: string): gRuntime.DbConnection => ({
+    connectionAs: (role: string): gRuntime.SslRequestConnection => ({
       ...connection,
       password: passwordOf(role),
     }),
@@ -707,7 +708,7 @@ export const loginConnection = Effect.gen(function* loginConnection() {
 
   return <L>(
     login: g.AnyLogin | gRuntime.ServedLogin<L> | gRuntime.DecoderLogin,
-  ): gRuntime.DbConnection => ({
+  ): gRuntime.SslRequestConnection => ({
     ...connection,
     password: Effect.flatMap(installedRoleOf(login, connection), passwordOf),
   });
@@ -730,12 +731,15 @@ export const primedLoginConnection = Effect.gen(function* primedLoginConnection(
 
   return <L>(
     login: g.AnyLogin | gRuntime.ServedLogin<L>,
-  ): Effect.Effect<gRuntime.DbConnection, PasswordCommandError | gRuntime.CredentialError> =>
+  ): Effect.Effect<
+    gRuntime.SslRequestConnection,
+    PasswordCommandError | gRuntime.CredentialError
+  > =>
     Effect.flatMap(installedRoleOf(login, connection), (role) =>
       passwords._tag === "files"
         ? Effect.succeed({ ...connection, password: filePassword(fs, passwords.secrets, role) })
         : primedPassword(passwords.command, role).pipe(
-            Effect.map((password): gRuntime.DbConnection => ({ ...connection, password })),
+            Effect.map((password): gRuntime.SslRequestConnection => ({ ...connection, password })),
           ),
     );
 }).pipe(Effect.withSpan("db.primedLoginConnection"));
