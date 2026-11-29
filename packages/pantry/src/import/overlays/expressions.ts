@@ -546,15 +546,17 @@ const treeOf = (rows: FlatRows<Composed>): Tree => {
   );
 
   return {
-    childrenOf: (node) => Option.getOrElse(Option.fromNullishOr(byParent.get(node)), Arr.empty),
-    nodeOf: (node) =>
-      Option.getOrThrowWith(
-        Option.fromNullishOr(byStart.get(node)),
-        () =>
-          new Error(
-            `The document's rows hold no node at ${String(node)}, and every node's parent is one. Read a node in its own document's rows.`,
-          ),
-      ),
+    childrenOf: (node) => byParent.get(node) ?? [],
+    nodeOf: (node) => {
+      const found = byStart.get(node);
+      if (found === undefined) {
+        throw new Error(
+          `The document's rows hold no node at ${String(node)}, and every node's parent is one. Read a node in its own document's rows.`,
+        );
+      }
+
+      return found;
+    },
   };
 };
 
@@ -587,23 +589,23 @@ const outsideProcessing = "none" satisfies Language;
  */
 const languagesOf = (rows: FlatRows<Composed>, tree: Tree): ((node: bigint) => Language) => {
   const language = new Map<bigint, Language>();
-  const languageOf = (node: bigint): Language =>
-    Option.getOrThrowWith(
-      Option.fromNullishOr(language.get(node)),
-      () =>
-        new Error(
-          `The node at ${String(node)} has no processing language, and every node of the document has one, each read after its parent. Read the language of a node of the same document.`,
-        ),
-    );
+  const languageOf = (node: bigint): Language => {
+    const found = language.get(node);
+    if (found === undefined) {
+      throw new Error(
+        `The node at ${String(node)} has no processing language, and every node of the document has one, each read after its parent. Read the language of a node of the same document.`,
+      );
+    }
+
+    return found;
+  };
   for (const node of rows.nodes) {
     const parent = tree.nodeOf(node.parent);
     const carried =
       parent.start !== node.start && (rules.has(parent.kind) || expressions.has(parent.kind));
     language.set(
       node.start,
-      Option.getOrElse(Option.fromNullishOr(rootLanguage.get(node.kind)), () =>
-        carried ? languageOf(parent.start) : outsideProcessing,
-      ),
+      rootLanguage.get(node.kind) ?? (carried ? languageOf(parent.start) : outsideProcessing),
     );
   }
 
@@ -1296,9 +1298,12 @@ export const placedRowsOf = (input: PlacedTypingInput): PlacedRows => {
   const referencesAt = new Map<string, Addition<typeof PlacedVariableRef>>();
   for (const placement of placementsOf(input.placing, input.instances)) {
     const { assembly, instance } = placement;
-    for (const placing of placement.documents.flatMap((path) =>
-      Option.toArray(Option.fromNullishOr(input.placing.documents.get(path))),
-    )) {
+    for (const path of placement.documents) {
+      const placing = input.placing.documents.get(path);
+      if (placing === undefined) {
+        continue;
+      }
+
       const resolved = new Map(
         placing.references.map(
           (reference) =>

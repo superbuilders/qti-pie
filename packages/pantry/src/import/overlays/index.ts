@@ -16,7 +16,7 @@
  * (`#pantry/qti/schema.ts`): a ChangeSet over the author role writes only the relations the schema
  * holds.
  */
-import { Equal, Formatter, Option, Result, Schema, Struct } from "effect";
+import { Equal, Formatter, Result, Schema, Struct } from "effect";
 import { rowsOf as dataSsmlRowsOf } from "#pantry/import/overlays/data-ssml.ts";
 import type { DataSsmlRows } from "#pantry/import/overlays/data-ssml.ts";
 import { documentNamesOf } from "#pantry/import/overlays/declarations.ts";
@@ -202,12 +202,22 @@ interface UnionAt<Rows> extends Struct.Lambda {
 }
 
 /**
+ * The keyed sets each relation's parts give it, in the parts' order: a relation no part holds has
+ * none.
+ */
+type SetsOf<Rows> = { [Name in keyof Rows]?: ReadonlyMap<string, Rows[Name]>[] };
+
+/**
  * Union every part's keyed sets, relation by relation: {@link unionOf} of each relation of
  * `relations` over the parts that hold it, so a relation no part holds is its empty set.
  * `relations` is a record of the relations themselves, each under its own name, the overlays' or
  * the document layer's, which `#pantry/import/roster.ts` reads from the schema, so a relation the
  * schema gains is unioned with no edit here. `Rows`, each relation's row type, is read from the
  * parts alone, and `Struct.map` over `relations` ({@link UnionAt}) gives each union those rows.
+ *
+ * The parts are read once, each relation a part holds added to that relation's sets as it is met,
+ * so the work is the sets the parts hold, never every relation against every part: a package's
+ * thousands of parts each hold a few of its hundred relations.
  *
  * @param relations - The relations, each under its own name: at least every relation of `Rows`.
  * @param parts - The builders' rows, each holding some of the relations' keyed sets.
@@ -217,17 +227,36 @@ interface UnionAt<Rows> extends Struct.Lambda {
 export const unionsOf = <Rows>(
   relations: NoInfer<{ readonly [Name in keyof Rows]: { readonly name: Name } }>,
   parts: readonly { readonly [Name in keyof Rows]?: ReadonlyMap<string, Rows[Name]> }[],
-) =>
-  Result.all(
-    Struct.map(
-      Struct.lambda<UnionAt<Rows>>(({ name }) =>
-        unionOf(
-          name,
-          parts.flatMap((part) => Option.toArray(Option.fromUndefinedOr(part[name]))),
-        ),
-      ),
-    )(relations),
+) => {
+  const sets: SetsOf<Rows> = {};
+  const add = <Name extends keyof Rows>(
+    part: { readonly [Held in keyof Rows]?: ReadonlyMap<string, Rows[Held]> },
+    name: Name,
+  ): void => {
+    const set = part[name];
+    if (set === undefined) {
+      return;
+    }
+
+    const held = sets[name];
+    if (held === undefined) {
+      sets[name] = [set];
+    } else {
+      held.push(set);
+    }
+  };
+  for (const part of parts) {
+    for (const name of Struct.keys(part)) {
+      add(part, name);
+    }
+  }
+
+  return Result.all(
+    Struct.map(Struct.lambda<UnionAt<Rows>>(({ name }) => unionOf(name, sets[name] ?? [])))(
+      relations,
+    ),
   );
+};
 
 /**
  * Build every overlay builder's rows of one package, unmerged: each document builder's over each

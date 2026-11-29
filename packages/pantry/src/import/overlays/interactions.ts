@@ -578,6 +578,12 @@ const joinOn = <L, R>(
 };
 
 /**
+ * `ChoiceBound`'s rows by the kind they bound, grouped once: a fact of the grammar, read for every
+ * node of every document.
+ */
+const boundsByKind = Map.groupBy(ChoiceBound.rows, ({ kind }) => kind);
+
+/**
  * Build each bound's rows: its {@link CountBound}, and each of its counts that has a value
  * ({@link countOf}) its {@link LeastCount} or {@link MostCount}.
  *
@@ -587,14 +593,12 @@ const joinOn = <L, R>(
 const boundsOf = (context: Context) => {
   const { package: pkg, path } = context.place;
   const bounded = context.rows.nodes.flatMap((node) =>
-    ChoiceBound.rows
-      .filter(({ kind }) => kind === node.kind)
-      .map(({ max, min }) => ({
-        key: placeKeyOf({ package: pkg, path, start: node.start }),
-        max,
-        min,
-        node,
-      })),
+    (boundsByKind.get(node.kind) ?? []).map(({ max, min }) => ({
+      key: placeKeyOf({ package: pkg, path, start: node.start }),
+      max,
+      min,
+      node,
+    })),
   );
   const bounds = new Map<string, Addition<typeof CountBound>>();
   const leasts = new Map<string, Addition<typeof LeastCount>>();

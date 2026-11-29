@@ -64,21 +64,22 @@ const readBlocks = 10_662_734;
  * @unit blocks of JavaScript, as V8's precise block coverage counts them under --max-opt=1
  * @scope one build of the planning budget's package's rows, in a counting process of its own,
  *   after one build before it
- * @evidence the eight counts in out/lvc-work-budget/2026-11-29/rows.txt of the edullm checkout on
- *   cassowary, written by running `node --max-opt=1 src/test/blocks.ts rows 1` with
+ * @evidence the eight counts in out/lvc-work-budget/2026-11-29/rows-car2.txt of the edullm checkout
+ *   on cassowary, written by running `node --max-opt=1 src/test/blocks.ts rows 1` with
  *   NODE_V8_COVERAGE set to a scratch folder, eight times, from packages/pantry
- * @observed 2026-11-29 00:36 to 00:50 UTC
+ * @observed 2026-11-29 04:29 to 04:45 UTC
  * @environment cassowary (AWS arm64, 64 CPUs, 247 GiB, shared by many agents), Node 26.13.1, effect
- *   4.1.4, qti-pie lane LEDGER-VALUECELL on main 5ed49803
+ *   4.1.4, qti-pie lane LEDGER-VALUECELL on main 5ed49803 with its read car
  * @workload the planning budget's package's 30,317 rows over 102 relations, built once to warm and
  *   once counted
- * @result 12,645,308 or 12,645,312 blocks on each of eight runs, four blocks apart
+ * @result 9,357,785 blocks on six of eight runs and 9,357,781 on two, four blocks apart; 12,645,312
+ *   before the overlays' union read each part once
  * @decision the most observed, so the build may do no more work than it does now; whoever lowers
  *   the count lowers the record
  * @revalidate an upgrade of Node or effect, a change to the package's content, or a count past the
  *   record from no change of pantry's
  */
-const rowsBlocks = 12_645_312;
+const rowsBlocks = 9_357_785;
 
 /**
  * Pantry's counting process, `#pantry/test/blocks.ts`.

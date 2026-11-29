@@ -825,10 +825,25 @@ interface WrittenRowsOfSet extends Struct.Lambda {
 }
 
 /**
+ * A row without its `package`, by one rest copy of its own fields: the publish states every row's
+ * package once, as its parameter.
+ *
+ * @param row - The row.
+ * @returns Its other fields.
+ */
+const withoutPackage = <Row extends { readonly package: unknown }>(
+  row: Row,
+): Omit<Row, "package"> => {
+  const { package: _package, ...written } = row;
+
+  return written;
+};
+
+/**
  * Read a keyed set's rows without their `package` ({@link WrittenRowsOfSet}).
  */
 const writtenRowsOfSet = Struct.lambda<WrittenRowsOfSet>((set) =>
-  [...set.values()].map(Struct.omit(["package"])),
+  Array.from(set.values(), withoutPackage),
 );
 
 /**
