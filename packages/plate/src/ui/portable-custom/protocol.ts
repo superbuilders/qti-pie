@@ -54,6 +54,17 @@ export type FrameNonce = Brand.Branded<string, "FrameNonce">;
 export type Checked<M extends FrameToPage> = Brand.Branded<M, "FrameChecked">;
 
 /**
+ * The digest of the frame page a host serves: the SHA-256, in lowercase hexadecimal, of the page's
+ * HTML as `framePage` (`#plate/ui/portable-custom/frame-page.ts`) writes it in the host's own
+ * build, its own digest written as the empty string. The page writes it into its boot, the host
+ * hands it to the island beside the page's URL (`PciHostFacts` in `#plate/pci/host.ts`), and the
+ * island loads the page under it and sends it in its `load`, which the boot holds to its own. The
+ * brand is in the type alone, and `framePage` is its one maker, so no host can hand the island a
+ * digest it did not take from the page it serves.
+ */
+export type FrameDigest = Brand.Branded<string, "FrameDigest">;
+
+/**
  * The frame's content, routes and language, which the island sends once the frame has booted: the
  * entry module's id when the PCI names one and the routes, absolute, as `PciFrameBoot` has them;
  * the PCI's markup as the HTML the server rendered, which becomes the children of the element the
@@ -62,11 +73,10 @@ export type Checked<M extends FrameToPage> = Brand.Branded<M, "FrameChecked">;
  * language and direction the interaction stands in, each empty when nothing names one; the frame
  * document's title, the frame's name; the island's device pixel ratio, as a
  * {@link PageLanded} carries it, for the frame's first posts; and the digest of the frame page the
- * island was built with (`frameDigest` in `#plate/ui/portable-custom/frame-digest.ts`), which the
- * boot holds to its own.
+ * host told the island it serves ({@link FrameDigest}), which the boot holds to its own.
  */
 export interface PageLoad extends Omit<PciFrameBoot, "nonce"> {
-  readonly digest: string;
+  readonly digest: FrameDigest;
   readonly dir: string;
   readonly kind: "load";
   readonly lang: string;

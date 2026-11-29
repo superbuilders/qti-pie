@@ -43,7 +43,7 @@ import type { Frame, Page, Route } from "playwright-core";
 import { chromeFor, unboundedPrimaryWait } from "#specimen/ui/chrome.ts";
 import { resolvePciModules } from "@qti-pie/plate";
 import type { PciModules } from "@qti-pie/plate";
-import { frameDigest, framePage, landHeight } from "@qti-pie/plate/ui/pci-frame";
+import { framePage, landHeight } from "@qti-pie/plate/ui/pci-frame";
 import {
   centred,
   focusOn,
@@ -59,6 +59,14 @@ import {
 } from "#specimen/alpha/delivered.ts";
 import type { KeyNotDelivered, TapNotDelivered, Target } from "#specimen/alpha/delivered.ts";
 import { markObjects } from "@qti-pie/plate/alpha/pci-modules";
+
+/**
+ * The digest of the frame page this build writes, as `framePage` computes it, which the host's
+ * facts carry and the harness's page hands the frame as plate's island does.
+ */
+const { digest: frameDigest } = await Effect.runPromise(
+  framePage.pipe(Effect.provide(Digest.layerWebCrypto)),
+);
 
 /**
  * A step of the harness failed: Chrome, the server, a file of the package, or a page's script.

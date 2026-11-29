@@ -13,6 +13,7 @@
  */
 import type { Option } from "effect";
 import type { ModuleFallback } from "#plate/pci/resolve.ts";
+import type { FrameDigest } from "#plate/ui/portable-custom/protocol.ts";
 
 /**
  * Where a host resolved one of a PCI's modules: the field names of `ModuleRoute` in
@@ -32,12 +33,15 @@ export interface PciModuleRoute {
 /**
  * What the frame host (issue pci-04) tells the PCI module: `loader`, the URL at which it serves
  * the frame page (`framePage` of `@qti-pie/plate/ui/pci-frame`), the one document every PCI's
- * sandboxed frame loads, whose boot is the AMD loader; and, by response identifier, the module
+ * sandboxed frame loads, whose boot is the AMD loader; `digest`, that page's digest as `framePage`
+ * gave it in the same build that serves the page, which the island loads the page under and the
+ * page's boot holds its `load` to; and, by response identifier, the module
  * routes it resolved for each PCI of the item and will serve, each module file with
  * `Access-Control-Allow-Origin: *`, as the frame's opaque origin fetches it in CORS mode. A
  * response the map omits has no resolved module, and the PCI bound to it renders as with no facts.
  */
 export interface PciHostFacts {
+  readonly digest: FrameDigest;
   readonly loader: string;
   readonly modules: ReadonlyMap<string, readonly PciModuleRoute[]>;
 }

@@ -60,7 +60,7 @@ import { recordOf } from "@qti-pie/plate/test/records";
 import { Item, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf, Responses } from "@qti-pie/plate/ui/client";
-import { frameDigest, framePage } from "@qti-pie/plate/ui/pci-frame";
+import { framePage } from "@qti-pie/plate/ui/pci-frame";
 import {
   anchoredAt,
   besideParts,
@@ -89,6 +89,14 @@ import type {
 import { clientExports } from "#specimen/ui/clients.ts";
 import { islandsIn } from "#specimen/ui/rendered.ts";
 import type { Island } from "#specimen/ui/rendered.ts";
+
+/**
+ * The digest of the frame page this build writes, as `framePage` computes it, which the host's
+ * facts carry and the harness's page hands the frame as plate's island does.
+ */
+const { digest: frameDigest } = await Effect.runPromise(
+  framePage.pipe(Effect.provide(Digest.layerWebCrypto)),
+);
 
 /**
  * A step of the harness failed: Chrome, the page's server, the page, or plate on the way there.
@@ -574,6 +582,7 @@ const hostIn = (
       return `${base}/modules/${key}.js`;
     };
     const host: PciHostFacts = {
+      digest: frameDigest,
       loader: `${base}/frame`,
       modules: new Map([
         [

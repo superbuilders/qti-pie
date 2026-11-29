@@ -16,10 +16,11 @@
  * @module
  * @see https://html.spec.whatwg.org/multipage/imagebitmap-and-animations.html#animation-frames
  */
-import { Function } from "effect";
+import { Effect, Function } from "effect";
+import { Digest } from "effect/crypto";
 import { afterEach, assert, beforeEach, describe, it, vi } from "vitest";
 import type { FrameToPage } from "#plate/pci/frame-protocol.ts";
-import { frameDigest } from "#plate/ui/portable-custom/frame-digest.ts";
+import { framePage } from "#plate/ui/portable-custom/frame-page.ts";
 import { hostFrame } from "#plate/ui/portable-custom/host.ts";
 import type { HostedPci } from "#plate/ui/portable-custom/host.ts";
 import type { PciFailureCause } from "#plate/ui/portable-custom/failures.tsx";
@@ -97,6 +98,14 @@ interface Hosted {
 }
 
 /**
+ * The digest of the frame page this build writes, as `framePage` computes it, which the host
+ * hands the island.
+ */
+const { digest: frameDigest } = await Effect.runPromise(
+  framePage.pipe(Effect.provide(Digest.layerWebCrypto)),
+);
+
+/**
  * The PCI the island hosts: one route, plain configuration, an integer response.
  */
 const pci: HostedPci = {
@@ -107,7 +116,11 @@ const pci: HostedPci = {
     status: "interacting",
     templateVariables: {},
   },
-  facts: { loader: "https://host.test/frame", routes: [{ id: "a", primary: "modules/a.js" }] },
+  facts: {
+    digest: frameDigest,
+    loader: "https://host.test/frame",
+    routes: [{ id: "a", primary: "modules/a.js" }],
+  },
   placed: { dir: "ltr", lang: "en" },
   posted: { baseType: "integer", cardinality: "single", identifier: "RESPONSE" },
   source: { markup: "", templates: [] },

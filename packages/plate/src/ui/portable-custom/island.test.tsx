@@ -17,14 +17,24 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, assert, describe, it, vi } from "vitest";
 import type { FrameToPage } from "#plate/pci/frame-protocol.ts";
+import { framePage } from "#plate/ui/portable-custom/frame-page.ts";
 import { heldOf } from "#plate/held.ts";
 import { nullOf } from "#plate/model/values.ts";
 import { portableCustomKeys } from "#plate/ui/portable-custom/labels.ts";
 import { PortableCustom } from "#plate/ui/portable-custom/portable-custom.tsx";
 import { PresenceTouches } from "#plate/ui/presence/beacon.ts";
 import { Responses } from "#plate/ui/responses.tsx";
-import { Option } from "effect";
+import { Effect, Option } from "effect";
+import { Digest } from "effect/crypto";
 import { classRootOf, labelsOf } from "#plate/ui/item/interactions/labels.ts";
+
+/**
+ * The digest of the frame page this build writes, as `framePage` computes it, which the host
+ * hands the island.
+ */
+const { digest: frameDigest } = await Effect.runPromise(
+  framePage.pipe(Effect.provide(Digest.layerWebCrypto)),
+);
 
 /**
  * The island as the test holds it: its root element, the frame's `contentWindow` the test stands
@@ -69,6 +79,7 @@ const rendered = (): Island => {
         <Responses onChange={() => {}} value={heldOf({ RESPONSE: nullOf("integer", "single") })}>
           <PortableCustom
             frame={{
+              digest: frameDigest,
               loader: "https://host.test/frame",
               routes: [{ id: "a", primary: "https://host.test/a.js" }],
             }}

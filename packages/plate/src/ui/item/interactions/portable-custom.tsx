@@ -117,9 +117,11 @@ const routeOf = (route: PciModuleRoute): PciFrameRoute => ({
  * Give the island where the PCI runs, from what the host told the module.
  *
  * @param host What the host told the module of this PCI.
- * @returns The frame page's URL, the routes, and the entry module where the PCI names one.
+ * @returns The frame page's URL and digest, the routes, and the entry module where the PCI names
+ *   one.
  */
 const frameOf = (host: PortableCustomHost): FrameFacts => ({
+  digest: host.digest,
   loader: host.loader,
   routes: host.routes.map(routeOf),
   ...Option.match(host.entry, { onNone: () => ({}), onSome: (entry) => ({ entry }) }),
