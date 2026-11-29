@@ -5979,11 +5979,11 @@ C2: the oracle's own reader.)
      - At the text, before the item is parsed, `timeBackXml` (`@qti-pie/processing/alpha/timeback-xml.ts`) applies
        STORE-DECLARE's composed codemod, vendored byte for byte as its build emits it (`alpha/timeback-codemod.js`, one
        dependency-free module, its SHA-256 pinned as `codemodSha256`): every STORE-DECLARE rule in the order its
-       `compose.ts` composes them (`entities`, `qti2-attribute-names`, `identifiers`, `template-url`, `math-equal`,
-       `rp-placement`, `dup-choice-within`, `rp-declare`, `score-from-verdict`, `part-read`, `null-not-correct`,
-       `map-no-mapping`, `text-entry-single`, `multi-correct-single`, `string-numeric`, `empty-default`,
-       `case-sensitive-explicit`, `score-decl`, `max-associations`), then the shims `multi-correct-outside` and
-       `ggm-image`, and last the shim `full-marks`, which is never written: SCORE's `normal-maximum` declared as the old
+       `compose.ts` composes them (`entities`, `qti2-attribute-names`, `identifiers`, `template-url`, `integer-lexical`,
+       `math-equal`, `body-close`, `rp-placement`, `dup-choice-within`, `rp-declare`, `score-from-verdict`, `part-read`,
+       `null-not-correct`, `map-no-mapping`, `text-entry-single`, `multi-correct-single`, `string-numeric`,
+       `empty-default`, `case-sensitive-explicit`, `score-decl`, `max-associations`, `match-value-list`), then the shims
+       `multi-correct-outside` and `ggm-image`, and last the shim `full-marks`, which is never written: SCORE's `normal-maximum` declared as the old
        service's inferred ceiling where the item declares none (MAXSCORE above 0, else the mapping's maximum, else the
        largest literal SCORE, else 1: `process.ts:317-332`, `:371-437`). Each rule is a pure function of the text that
        splices the original string, and keeps the old service's verdict on its own output; what each reads and why is in
@@ -6022,12 +6022,26 @@ C2: the oracle's own reader.)
        `ResponseProcessingDType/@template` (`xs:anyURI`); the old service named a template by the URI's last path
        segment without `.xml` (`templates.ts:42-53`), so it graded every such spelling with the published template, the
        same file both services hold.
+     - `integer-lexical`: an integer `qti-base-value`, a direct operand of a numeric comparison (`qti-equal`,
+       `qti-equal-rounded`, `qti-gt`, `qti-lt`, `qti-gte`, `qti-lte`), written outside xs:integer's lexical space but
+       starting with what JavaScript's `parseInt(text, 10)` reads as a safe integer (`3/7`, `4 R 2`, `2.25`), gets that
+       integer written in place of its text, nothing else changing; QTI 3.0.1 IM §6.9.2 BaseValue holds a value of its
+       base type, and xs:integer's lexical space is `[+-]?[0-9]+`; the old service read every integer base value with
+       `parseInt(value, 10)` (`built-in.ts:55-79`, `values.ts:233-235`), so it grades the same before and after.
      - `math-equal`: a `qti-custom-operator` of `class="math.equal"` with no `definition` and two operands has its class
        renamed `com.alpha-1edtech.AlgebraicEquivalence`, the registered operator of the same meaning (whether two
        expressions are mathematically equivalent), its operands kept; QTI 3.0.1 ASI §5.37 CustomOperator, whose `class`
        names a tool-specific sub-class, here one no grader implements; the old service refused the class as unsupported,
        answering 501 (`custom-operator.ts:51-60`), and graded `AlgebraicEquivalence` itself
        (`custom-operator.ts:21-28`), the operator qti-pie ports.
+     - `body-close`: an item whose `qti-item-body` closes early, so that the interaction (with the stem around it and
+       its feedback blocks) stands after it as children of the root, gets the body's end tag moved byte for byte to just
+       after that run of root children (the run ends at the first child the root allows: a declaration, stylesheet,
+       catalog info, response processing or modal feedback), only when the run holds every interaction outside the
+       body; QTI 3.0.1 ASI ItemBody and the XSD's AssessmentItem sequence put interactions inside `qti-item-body`, never
+       as children of `qti-assessment-item`; the old service bound each posted response by its declaration's identifier
+       wherever its interaction stood (`process.ts:441-460`, `bindResponses`), so it graded the item, and it grades the
+       same before and after, since no element is reordered.
      - `rp-placement`: an item's one `qti-response-processing`, written anywhere but as a child of the root (typically
        inside `qti-item-body`), moves byte for byte to its place: before the first root-level `qti-modal-feedback`, else
        before the item's end tag; QTI 3.0.1 ASI §5.113 ResponseProcessing, a child of `qti-assessment-item` after
@@ -6131,6 +6145,18 @@ C2: the oracle's own reader.)
        §5.60.2, §5.89.2, §5.30.2, §5.66.2, §5.68.1; `match-max` §5.7.8), which qti-pie holds as limits (reading
        `max-associations`); the old service graded with none of them, checking only at write time that a maximum is not
        below its minimum (`interaction-limits.ts:35-60`).
+     - `match-value-list`: a `qti-or` whose operands are exactly the correct values of a `multiple` identifier response,
+       compared by `qti-match` with that response as the condition of a branch whose every SCORE it sets is a positive
+       literal, where exactly one declaration names the response, exactly one choice interaction binds it, inside the
+       item body and under no template or feedback element, whose counts admit the whole key and whose own untemplated
+       simple choices offer it, and no other `qti-or` or `qti-and` stays in the item, is renamed `qti-multiple` (start
+       and end tag, nothing else); it runs last of the content rules, so it reads the counts and choices the others
+       leave; QTI 3.0.1 IM §6.9 (`qti-or` takes boolean operands), §6.9.21 (`qti-match`
+       compares two operands of one base type and cardinality) and §6.9.27 (`qti-multiple`): the author listed the
+       response's values, and a multiple key is matched as a set; the old service refused such an item, answering 422
+       ("qti-or sub-expression is not a boolean", `boolean.ts` `toBooleanOrNull`), and on the rewritten item grades as
+       qti-pie does; the engine that graded these answers in 2026-09 evaluated JavaScript `||` over the values and so
+       credited the first-listed one alone.
      - `multi-correct-outside` (shim: applied in memory only, never written): `multi-correct-single`'s rewrite applied
        to an item an outside grader (`com.alpha-1edtech.ExternalApiScore`) grades, which the content rule leaves as
        stored; the stored form departs from the same clauses (IM §8.17, §5.35); the old service sent the outside grader

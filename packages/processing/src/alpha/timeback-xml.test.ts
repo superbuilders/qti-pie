@@ -21,7 +21,7 @@ import { compileTimeBackItem } from "#processing/alpha/timeback.ts";
 import { everyMember } from "#processing/test/exhausted.ts";
 import { compiledFrom, gradedOnce, rootOf } from "#processing/test/xml.ts";
 import { summaryOf } from "#processing/summary.ts";
-import { textValue } from "#processing/value.ts";
+import { container, isText, textValue } from "#processing/value.ts";
 import type { CompiledItem } from "#processing/program.ts";
 
 /**
@@ -171,6 +171,15 @@ const cases: readonly {
       `<qti-response-processing><qti-response-condition><qti-response-if><qti-match><qti-variable identifier="RESPONSE"/><qti-correct identifier="RESPONSE"/></qti-match><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-if></qti-response-condition></qti-response-processing>`,
     ),
   },
+  {
+    code: "operand-type",
+    name: "a qti-or listing a multiple response's key A,C inside qti-match",
+    xml: item(
+      `<qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="identifier"><qti-correct-response><qti-value>A</qti-value><qti-value>C</qti-value></qti-correct-response></qti-response-declaration>${floatScore}`,
+      choiceBody.replace('max-choices="1"', 'max-choices="3"'),
+      `<qti-response-processing><qti-response-condition><qti-response-if><qti-match><qti-variable identifier="RESPONSE"/><qti-or><qti-base-value base-type="identifier">A</qti-base-value><qti-base-value base-type="identifier">C</qti-base-value></qti-or></qti-match><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value></qti-response-else></qti-response-condition></qti-response-processing>`,
+    ),
+  },
 ];
 
 /**
@@ -222,7 +231,9 @@ const order = [
   "qti2-attribute-names",
   "identifiers",
   "template-url",
+  "integer-lexical",
   "math-equal",
+  "body-close",
   "rp-placement",
   "dup-choice-within",
   "rp-declare",
@@ -237,6 +248,7 @@ const order = [
   "case-sensitive-explicit",
   "score-decl",
   "max-associations",
+  "match-value-list",
   "multi-correct-outside",
   "ggm-image",
   "full-marks",
@@ -253,6 +265,25 @@ const summaryFor = (compiled: CompiledItem, choice: string) => {
   const graded = gradedOnce(
     compiled,
     new Map([["RESPONSE", textValue("identifier", choice)]]),
+    new Map(),
+  );
+
+  return "failure" in graded
+    ? assert.fail("graded")
+    : summaryOf(compiled, graded.result, noGraderFeedback);
+};
+
+/**
+ * An item's summary for the choices picked of a multiple identifier response.
+ *
+ * @param compiled - The item.
+ * @param choices - The choices posted.
+ * @returns The summary.
+ */
+const summaryForPicked = (compiled: CompiledItem, choices: readonly string[]) => {
+  const graded = gradedOnce(
+    compiled,
+    new Map([["RESPONSE", container("multiple", "identifier", choices.filter(isText))]]),
     new Map(),
   );
 
@@ -312,7 +343,7 @@ describe("TimeBack's dated content readings", () => {
       everyMember(
         ctx,
         {
-          box: "every generated item: template spellings, several keys under one and two choices, SCORE integer and undeclared, no declared maximum, a text entry bound to an identifier or to a multiple string, a QTI 2 responseIdentifier",
+          box: "every generated item: template spellings, several keys under one and two choices, SCORE integer and undeclared, no declared maximum, a text entry bound to an identifier or to a multiple string, a QTI 2 responseIdentifier, a qti-or listing a multiple response's key inside qti-match",
           members: [first, ...rest],
           oracle:
             "STORE-DECLARE's content rules and full-marks shim: the item as read compiles on qti-pie",
@@ -431,5 +462,19 @@ describe("TimeBack's dated content readings", () => {
 
     const wrong = summaryFor(compiled, "C");
     assert.strictEqual(wrong.kind === "graded" ? wrong.correct : undefined, false);
+  });
+
+  it("grade a qti-or that lists a multiple response's key as that set: the key in any order right, a part of it or more wrong", () => {
+    const compiled = timeBack(
+      cases.find((each) => each.name.startsWith("a qti-or listing"))?.xml ?? "",
+    );
+    const verdicts = [["A", "C"], ["C", "A"], ["A"], ["C"], ["A", "B", "C"], ["B"]].map(
+      (choices) => {
+        const summary = summaryForPicked(compiled, choices);
+
+        return summary.kind === "graded" ? summary.correct : undefined;
+      },
+    );
+    assert.deepStrictEqual(verdicts, [true, true, false, false, false, false]);
   });
 });
