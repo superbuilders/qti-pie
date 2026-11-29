@@ -5196,6 +5196,7 @@ interface RunEvent {
   readonly isTrusted?: boolean;
   readonly target?: object;
   readonly timeStamp?: number;
+  readonly stopImmediatePropagation?: () => void;
   readonly view?: object;
 }
 
@@ -5230,6 +5231,7 @@ interface RunDispatched {
  * added to.
  */
 interface Listeners extends Map<string, ((event: RunEvent) => void)[]> {
+  readonly capturing: WeakSet<(event: RunEvent) => void>;
   owner: object;
 }
 
@@ -5238,7 +5240,8 @@ interface Listeners extends Map<string, ((event: RunEvent) => void)[]> {
  *
  * @returns The listeners, their owner to be set once the object is made.
  */
-const listenersOf = (): Listeners => Object.assign(new Map(), { owner: {} });
+const listenersOf = (): Listeners =>
+  Object.assign(new Map(), { capturing: new WeakSet(), owner: {} });
 
 /**
  * A run of the frame page's script in a `node:vm` context of its own, a realm with no member of the
@@ -5304,27 +5307,54 @@ interface RunSheet {
 const bootFile = "frame-boot.js";
 
 /**
- * Add a listener to a list of listeners by type.
+ * Add a listener to a list of listeners by type, noting whether it was added in capture.
  *
  * @param listeners The listeners, by type.
  * @param type The type.
  * @param listener The listener.
  */
-const listen = (listeners: Listeners, type: string, listener: (event: RunEvent) => void): void => {
+const listen = (
+  listeners: Listeners,
+  type: string,
+  listener: (event: RunEvent) => void,
+  options: AddEventListenerOptions | boolean | undefined,
+): void => {
+  const capture = options === true || (options !== false && options?.capture === true);
+
+  if (capture) {
+    listeners.capturing.add(listener);
+  }
+
   listeners.set(type, [...(listeners.get(type) ?? []), listener]);
 };
 
 /**
- * Dispatch an event to the listeners of a type, each called as a browser calls it, with its
- * `this` the listeners' owner, the object they were added to.
+ * Dispatch an event to the listeners of a type at their owner, its target, each called as a browser
+ * calls it, with its `this` the listeners' owner: those added in capture first, then the others,
+ * each in the order added, as DOM runs a target's listeners; none after one that called
+ * `stopImmediatePropagation`.
  *
  * @param listeners The listeners, by type, and their owner.
  * @param type The type.
  * @param event The event.
  */
 const dispatch = (listeners: Listeners, type: string, event: RunEvent): void => {
-  for (const listener of listeners.get(type) ?? []) {
-    listener.call(listeners.owner, event);
+  const added = listeners.get(type) ?? [];
+  const stopped = { now: false };
+  const seen: RunEvent = {
+    ...event,
+    stopImmediatePropagation: () => {
+      stopped.now = true;
+    },
+  };
+
+  for (const listener of [
+    ...added.filter((each) => listeners.capturing.has(each)),
+    ...added.filter((each) => !listeners.capturing.has(each)),
+  ]) {
+    if (!stopped.now) {
+      listener.call(listeners.owner, seen);
+    }
   }
 };
 
@@ -5446,8 +5476,12 @@ const ran = (script: string, hash: string, styled: boolean): Run => {
         this.observed.push(target);
       }
     },
-    addEventListener: (type: string, listener: (event: RunEvent) => void) => {
-      listen(on, type, listener);
+    addEventListener: (
+      type: string,
+      listener: (event: RunEvent) => void,
+      options: AddEventListenerOptions | boolean | undefined,
+    ) => {
+      listen(on, type, listener, options);
     },
     clearTimeout: (id: number) => {
       timers.delete(id);
@@ -5476,8 +5510,12 @@ const ran = (script: string, hash: string, styled: boolean): Run => {
   const faces = [{ loaded: Promise.resolve(null), status: "loading" }];
   const scripted: ScriptedDocument<RunElement> = { currentScript: null };
   const documentOf = {
-    addEventListener: (type: string, listener: (event: RunEvent) => void) => {
-      listen(onDocument, type, listener);
+    addEventListener: (
+      type: string,
+      listener: (event: RunEvent) => void,
+      options: AddEventListenerOptions | boolean | undefined,
+    ) => {
+      listen(onDocument, type, listener, options);
     },
     body: { append: () => {}, ownerDocument: {} },
     createElement: (tag: string): RunElement => {
@@ -6971,6 +7009,28 @@ describe("the frame's boot, run", () => {
       run.posted.map(postedAs),
       ["booted", "registered"],
       "a module whose factory catches the throw of a module it requires registers, and nothing fails",
+    );
+  });
+
+  it("names a script's uncaught error though a PCI's own listener at the window, in capture, stops it at once", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const run = ran(scriptOf(page.html), `#${nonce}`, true);
+
+    run.evaluate(
+      'addEventListener("error", function (event) { event.stopImmediatePropagation(); }, true);',
+    );
+    dispatch(
+      run.on,
+      "error",
+      atWindow(run, { colno: 2, filename: thrower, lineno: 4, message: "thrown past a stopper" }),
+    );
+    assert.deepStrictEqual(
+      run.posted.map(postedAs),
+      [
+        "booted",
+        `failed {"cause":"threw","column":2,"line":4,"message":"thrown past a stopper","url":"${thrower}"}`,
+      ],
+      "the boot's listener, added in capture before any PCI code, runs first at the window, so no PCI's listener can hide an error from it",
     );
   });
 
