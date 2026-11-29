@@ -68,11 +68,15 @@
  * it, as a counter only chosen, or every counter placed and taken back, leaves the mat. A child who
  * comes back to the item (the configuration's `boundTo`) finds that many counters on the mat.
  *
- * Its properties are the element's `data-*` attributes, exactly two, each required (the attributes
+ * Its properties are the element's `data-*` attributes, exactly six, each required (the attributes
  * QTI 3.0.1's schema itself gives the element, `data-catalog-idref` and `data-qti-suppress-tts`,
  * are the delivery system's, passed over; `data-ssml` is not among them, and is refused):
  * `data-supply`, the counters in the tray, a whole number from 1 to 20 (the double ten frame's
- * cells, the largest set a counter item builds); and `data-mat`, `open` or `double-ten-frame`. Any
+ * cells, the largest set a counter item builds); `data-mat`, `open` or `double-ten-frame`; and the
+ * accessible names `data-mat-name` (the mat), `data-tray-name` (the tray), `data-mat-counter-name`
+ * (every counter on the mat) and `data-tray-counter-name` (every counter in the tray), each a text
+ * of at least one character with no space at either end, set verbatim and joined to nothing: the
+ * module says no word of its own (`#plate/alpha/pci-modules.ts`, the `name` grammar). Any
  * other property, one malformed, or markup that is not the counter's one picture with `src`, `alt`,
  * `width`, `height` and `data-qti-suppress-tts="computer-read-aloud"` (an item carries exactly
  * these; a host may add its own), is the item's defect: `getInstance` throws, naming it, and the
@@ -342,6 +346,21 @@ define(["qtiCustomInteractionContext"], (context) => {
   };
 
   /**
+   * Read a property that writes an accessible name, which the module sets verbatim.
+   *
+   * @param attribute The property's attribute.
+   * @returns Its reader, which refuses an empty or padded name.
+   */
+  const nameIn =
+    (attribute        ) =>
+    (value        )         =>
+      value !== "" && value.trim() === value
+        ? value
+        : refuse(
+            `${attribute} is "${value}", no accessible name: write at least one character with no space at either end.`,
+          );
+
+  /**
    * The module's properties, by the name HTML's `dataset` gives each `data-*` attribute: each the
    * reading of its attribute's text, which refuses a malformed one. A property this record does not
    * name is not the module's.
@@ -351,12 +370,16 @@ define(["qtiCustomInteractionContext"], (context) => {
       value === "open" || value === "double-ten-frame"
         ? value
         : refuse(`data-mat is "${value}", not open or double-ten-frame.`),
+    matCounterName: nameIn("data-mat-counter-name"),
+    matName: nameIn("data-mat-name"),
     supply: (value        )         =>
       /^[1-9][0-9]?$/u.test(value) && Number(value) <= tenFrameCells
         ? Number(value)
         : refuse(
             `data-supply is "${value}", not a whole number from 1 to ${String(tenFrameCells)} (the double ten frame's cells, the largest set a counter item builds).`,
           ),
+    trayCounterName: nameIn("data-tray-counter-name"),
+    trayName: nameIn("data-tray-name"),
   };
 
   /**
@@ -407,7 +430,11 @@ define(["qtiCustomInteractionContext"], (context) => {
 
     return {
       mat: parsers.mat(properties["mat"] ?? ""),
+      matCounterName: parsers.matCounterName(properties["matCounterName"] ?? ""),
+      matName: parsers.matName(properties["matName"] ?? ""),
       supply: parsers.supply(properties["supply"] ?? ""),
+      trayCounterName: parsers.trayCounterName(properties["trayCounterName"] ?? ""),
+      trayName: parsers.trayName(properties["trayName"] ?? ""),
     }                                                                                          ;
   };
 
@@ -604,7 +631,9 @@ define(["qtiCustomInteractionContext"], (context) => {
    * @returns The PCI object.
    */
   const render = (dom             , configuration                    )              => {
-    const { mat, supply } = settingsOf(configuration.properties);
+    const { mat, matCounterName, matName, supply, trayCounterName, trayName } = settingsOf(
+      configuration.properties,
+    );
     const tenFrame = mat === "double-ten-frame";
     /**
      * Whether the child may move counters: only while the host shows the PCI `interacting`. In any
@@ -706,11 +735,12 @@ define(["qtiCustomInteractionContext"], (context) => {
     const leaving                                 = { mat: -1, tray: 1 };
 
     /**
-     * Each zone's accessible names: its background's, and each of its counters'.
+     * Each zone's accessible names, as the item writes them: its background's, and each of its
+     * counters'.
      */
     const named                                                                              = {
-      mat: { counter: "a counter on the mat", zone: "the mat" },
-      tray: { counter: "a counter in the tray", zone: "the tray" },
+      mat: { counter: matCounterName, zone: matName },
+      tray: { counter: trayCounterName, zone: trayName },
     };
 
     /**

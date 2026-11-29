@@ -60,9 +60,15 @@
  * `data-supply-flats`, present exactly when flats are offered, a whole number from 1 to 9, each
  * written in decimal digits without a sign or a leading zero. The two `data-*` attributes the QTI
  * 3.0.1 ASI schema declares on the element, `data-catalog-idref` and `data-qti-suppress-tts`, are
- * the delivery system's, passed over. Any other property, a required one left out, or a count that
- * is no such number refuses the item: `getInstance` throws, naming it, and the frame host reports
- * the PCI failed.
+ * the delivery system's, passed over. Beside them, the accessible names, each a text of at least
+ * one character with no space at either end, set verbatim and joined to nothing, so the module says
+ * no word of its own (`#plate/alpha/pci-modules.ts`, the `name` grammar): `data-mat-name` and
+ * `data-tray-name`, the two mats; `data-cube-on-mat-name`, `data-cube-in-tray-name`,
+ * `data-rod-on-mat-name` and `data-rod-in-tray-name`, every cube and every rod on each mat, each
+ * required; and `data-flat-on-mat-name` and `data-flat-in-tray-name`, written exactly when
+ * `data-supply-flats` is. Any other property, a required one left out, or a count or a name that is
+ * no such text refuses the item: `getInstance` throws, naming it, and the frame host reports the
+ * PCI failed.
  *
  * They are the properties its entry in `#plate/alpha/pci-modules.ts` records
  * (`buildWithBlocks.properties`), which this script cannot import, so its reader holds the same
@@ -105,6 +111,10 @@ type Place = "mat" | "tray";
 interface Piece {
   readonly element: SVGGElement;
   readonly kind: Kind;
+  /**
+   * The piece's accessible name in each place, as the item writes it.
+   */
+  readonly names: Readonly<Record<Place, string>>;
 }
 
 /**
@@ -251,10 +261,6 @@ define(["qtiCustomInteractionContext"], (context) => {
     },
   } as const;
   /**
-   * The name a screen reader gives each kind, and each place.
-   */
-  const names = { cubes: "cube", flats: "flat", mat: "mat", rods: "rod", tray: "tray" } as const;
-  /**
    * The viewBox units a cube's side takes, so the outlines' widths read as pixels at that size.
    */
   const unit = 20;
@@ -330,6 +336,21 @@ define(["qtiCustomInteractionContext"], (context) => {
   };
 
   /**
+   * The properties naming each kind's pieces in each place, by dataset name, written exactly when
+   * the supply offers the kind.
+   */
+  const pieceNames: Readonly<Record<Kind, Readonly<Record<Place, string>>>> = {
+    cubes: { mat: "cubeOnMatName", tray: "cubeInTrayName" },
+    flats: { mat: "flatOnMatName", tray: "flatInTrayName" },
+    rods: { mat: "rodOnMatName", tray: "rodInTrayName" },
+  };
+
+  /**
+   * The properties naming the two mats, by dataset name.
+   */
+  const placeNames: Readonly<Record<Place, string>> = { mat: "matName", tray: "trayName" };
+
+  /**
    * The item's properties refused: one is neither a kind's nor QTI's own, a kind every supply
    * offers is left out, or a count is no such number. `getInstance` throwing is the PCI contract's
    * one failure: the frame host reports the PCI `failed`.
@@ -385,7 +406,15 @@ define(["qtiCustomInteractionContext"], (context) => {
    *   missing, or when a count is no such number, naming it.
    */
   const supplyOf = (properties: Readonly<Record<string, string>>): ReadonlyMap<Kind, number> => {
-    const reads = kinds.map((kind) => supplied[kind].name);
+    const reads = [
+      ...kinds.flatMap((kind) => [
+        supplied[kind].name,
+        pieceNames[kind].mat,
+        pieceNames[kind].tray,
+      ]),
+      placeNames.mat,
+      placeNames.tray,
+    ];
     const stray = Object.keys(properties).filter(
       (name) => !reads.includes(name) && !qtiOwn.has(name),
     );
@@ -414,6 +443,71 @@ define(["qtiCustomInteractionContext"], (context) => {
             );
       }),
     );
+  };
+
+  /**
+   * Read a property that writes an accessible name, which the module sets verbatim.
+   *
+   * @param properties The element's `data-*` attributes, by dataset name.
+   * @param name The property's dataset name.
+   * @returns The name.
+   * @throws {BuildWithBlocksRefusedError} When it is absent, empty or padded, naming it.
+   */
+  const nameOf = (properties: Readonly<Record<string, string>>, name: string): string => {
+    const written = properties[name];
+
+    return written !== undefined && written !== "" && written.trim() === written
+      ? written
+      : refuse(
+          `${attributeOf(name)} is ${written === undefined ? "absent" : `"${written}"`}, no accessible name: write at least one character with no space at either end.`,
+        );
+  };
+
+  /**
+   * Read the item's names: the two mats', and each offered kind's pieces' in each place; a kind the
+   * supply does not offer names none of its pieces.
+   *
+   * @param properties The element's `data-*` attributes, by dataset name.
+   * @param supply The supply.
+   * @returns The names.
+   * @throws {BuildWithBlocksRefusedError} When a name is absent, empty or padded, or names the
+   *   pieces of a kind the supply does not offer, naming it.
+   */
+  const namesOf = (
+    properties: Readonly<Record<string, string>>,
+    supply: ReadonlyMap<Kind, number>,
+  ) => {
+    const pieces = new Map(
+      kinds.flatMap((kind) => {
+        const { mat, tray } = pieceNames[kind];
+
+        if (supply.has(kind)) {
+          return [
+            [
+              kind,
+              { mat: nameOf(properties, mat), tray: nameOf(properties, tray) } satisfies Record<
+                Place,
+                string
+              >,
+            ] as const,
+          ];
+        }
+
+        const unoffered = [mat, tray].find((name) => properties[name] !== undefined);
+
+        return unoffered === undefined
+          ? []
+          : refuse(
+              `${attributeOf(unoffered)} names the ${kind}, but ${attributeOf(supplied[kind].name)} is absent; write both, or neither.`,
+            );
+      }),
+    );
+
+    return {
+      mat: nameOf(properties, placeNames.mat),
+      pieces,
+      tray: nameOf(properties, placeNames.tray),
+    };
   };
 
   /**
@@ -487,6 +581,7 @@ define(["qtiCustomInteractionContext"], (context) => {
     state: unknown,
   ): Interaction | undefined => {
     const supply = supplyOf(configuration.properties);
+    const names = namesOf(configuration.properties, supply);
     const placed = placedOf(
       state ?? configuration.boundTo[configuration.responseIdentifier],
       supply,
@@ -705,7 +800,7 @@ define(["qtiCustomInteractionContext"], (context) => {
       rods: { mat: freeSlots("rods"), tray: freeSlots("rods") },
     };
 
-    for (const kind of present) {
+    for (const [kind, named] of names.pieces) {
       const extent = extents[kind];
       const onMat = placed.get(kind) ?? 0;
 
@@ -715,7 +810,7 @@ define(["qtiCustomInteractionContext"], (context) => {
           { "data-kind": kind, "data-piece": "", role: "button" },
           svg,
         );
-        const piece = { element, kind };
+        const piece = { element, kind, names: named };
 
         svgElement(
           "rect",
@@ -780,10 +875,7 @@ define(["qtiCustomInteractionContext"], (context) => {
           "transform",
           `translate(${String(x * unit)} ${String(y * unit)})`,
         );
-        piece.element.setAttribute(
-          "aria-label",
-          `${names[kind]} ${place === "tray" ? "in the tray" : "on the mat"}`,
-        );
+        piece.element.setAttribute("aria-label", piece.names[place]);
         piece.element.setAttribute("tabindex", interacting() ? "0" : "-1");
         piece.element.setAttribute(
           "aria-pressed",

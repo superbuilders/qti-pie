@@ -56,10 +56,10 @@
  *   with a tray piece chosen, a swipe from the mat's floor into the tray; with a mat piece chosen,
  *   a swipe from the tray's floor onto the mat.
  * - B11, the property contract: `data-supply-rods` and `data-supply-cubes` (1 to 19) and
- *   `data-supply-flats` (1 to 9) are the module's only properties, and the two the QTI schema
- *   declares on the element (`data-catalog-idref`, `data-qti-suppress-tts`) are passed over; any
- *   other property, a required one missing, or a count out of its range or written another way is
- *   refused, and the frame fails rather than draw a supply it was not given.
+ *   `data-supply-flats` (1 to 9) are the module's only properties beside the names (B14), and the
+ *   two the QTI schema declares on the element (`data-catalog-idref`, `data-qti-suppress-tts`) are
+ *   passed over; any other property, a required one missing, or a count out of its range or written
+ *   another way is refused, and the frame fails rather than draw a supply it was not given.
  * - B12, one press at a time: a finger that drags a piece while a mouse drag is open ends the mouse's
  *   drag, so one copy follows one pointer and one piece is lifted; the finger's piece goes onto the
  *   mat, and the mouse's release moves nothing.
@@ -69,8 +69,12 @@
  * - B14, the property contract: on every property set the module's record in
  *   `@qti-pie/plate/alpha/pci-modules` (`buildWithBlocks.properties`) admits, the PCI runs; a
  *   property outside the record is refused naming it and every name the record holds; a property
- *   every supply writes left out is refused naming it; and a value just outside its property's
- *   grammar is refused (`#specimen/alpha/pci-contract.ts`).
+ *   every supply writes left out is refused naming it; a value just outside its property's grammar
+ *   is refused (`#specimen/alpha/pci-contract.ts`); and on every set that runs, each accessible
+ *   name is the property its part reads, as written: each mat its own, each piece in the tray its
+ *   kind's (`data-cube-in-tray-name`, ...). Every rule that counts the pieces on a mat finds them
+ *   by the name their item gives them there, so a piece named otherwise on the mat is counted
+ *   nowhere.
  *
  * @module
  */
@@ -80,12 +84,13 @@ import { exhaust } from "@bjornpagen/testing/explore";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Context, Effect, Layer, Option } from "effect";
 import { buildWithBlocks } from "@qti-pie/plate/alpha/pci-modules";
-import { caseName, contractOf, judge } from "#specimen/alpha/pci-contract.ts";
+import { caseName, contractOf, judge, namedAs, withNames } from "#specimen/alpha/pci-contract.ts";
 import {
   blocksHosted,
   blocksItems,
   blocksPages,
   centreOf,
+  pieceNames,
 } from "#specimen/alpha/build-with-blocks.ts";
 import type {
   BlocksFrame,
@@ -207,20 +212,24 @@ const rowOf = (
 
 /**
  * The properties a supply is written as, by the name HTML's `dataset` gives each `data-*`
- * attribute: `supplyRods`, `supplyCubes` and, when flats are offered, `supplyFlats`.
+ * attribute: `supplyRods`, `supplyCubes` and, when flats are offered, `supplyFlats`, with the
+ * names the suite's items take (`withNames` in `#specimen/alpha/pci-contract.ts`).
  *
  * @param supply The supply.
  * @returns The properties.
  */
 const propertiesOf = (supply: Counts): Readonly<Record<string, string>> =>
-  Object.fromEntries(
-    kinds.flatMap((kind) => {
-      const count = supply[kind];
+  withNames(
+    buildWithBlocks,
+    Object.fromEntries(
+      kinds.flatMap((kind) => {
+        const count = supply[kind];
 
-      return count === undefined
-        ? []
-        : [[`supply${kind.charAt(0).toUpperCase()}${kind.slice(1)}`, String(count)] as const];
-    }),
+        return count === undefined
+          ? []
+          : [[`supply${kind.charAt(0).toUpperCase()}${kind.slice(1)}`, String(count)] as const];
+      }),
+    ),
   );
 
 /**
@@ -414,6 +423,26 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
                       frame.started,
                       yield* Effect.orDie(frame.thrown),
                     );
+
+                    if (contractCase.kind === "boots") {
+                      namedAs(
+                        buildWithBlocks,
+                        contractCase.properties,
+                        yield* Effect.orDie(frame.labelled),
+                        (element) => {
+                          const { kind, place } = element.data;
+
+                          if (place === "mat" || place === "tray") {
+                            return place === "mat" ? "matName" : "trayName";
+                          }
+
+                          return kind === "cubes" || kind === "flats" || kind === "rods"
+                            ? pieceNames[kind].tray
+                            : undefined;
+                        },
+                        caseName(contractCase),
+                      );
+                    }
                   }),
                 ),
             ),

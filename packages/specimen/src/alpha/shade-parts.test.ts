@@ -19,7 +19,12 @@
  *   3 px), each holding a 44 px disc a tap lands on (WCAG 2.2's Target Size, Enhanced), laid out as
  *   the figure says, and no text at all: no count, no "0 parts shaded" line, no numeral. A shown
  *   model is a picture above, of the same width and left edge, its first parts shaded and none
- *   tappable.
+ *   tappable. Every name is the item's property, as written (the suite's items take synthetic
+ *   names, `withNames` in `#specimen/alpha/pci-contract.ts`): the model `data-whole-name`, each
+ *   part its own entry of `data-part-names` by place, the shown model `data-shown-name`; the module
+ *   says no word of its own. Its kills: each slip planted in the module's file that names every
+ *   part by one entry, says a part's place in its own words, or names the parts in reverse place,
+ *   fails it. SP6 refuses a part-names list short, long, absent, or with an entry empty or padded.
  * - SP2, shading: a tapped part is shaded (`#4aa3df`) and pressed; a second tap clears it.
  * - SP3, the response: the number of parts shaded at submit, the Appendix C JSON `{ base: { integer:
  *   n } }`, NULL `{ base: null }` when none is (owner's ruling Q6); the last change the frame
@@ -50,7 +55,8 @@
  *   along their length), the PCI runs; a property outside the record is refused naming it and every
  *   name the record holds; a property the figure always writes left out, one of the shown model
  *   left out of the rest, or one of another figure's, is refused naming it; and a value just
- *   outside its property's grammar is refused (`#specimen/alpha/pci-contract.ts`).
+ *   outside its property's grammar is refused (`#specimen/alpha/pci-contract.ts`); and on every set
+ *   that runs, each accessible name is the property its part reads, as written.
  *
  * @module
  */
@@ -58,11 +64,16 @@ import { assert, layer } from "@effect/vitest";
 import { noCoverage } from "@bjornpagen/testing/features";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Context, Effect, Layer } from "effect";
-import { shadeParts } from "@qti-pie/plate/alpha/pci-modules";
-import { caseName, contractOf, judge } from "#specimen/alpha/pci-contract.ts";
-import type { Written } from "#specimen/alpha/pci-contract.ts";
-import { shadeItem, shadePage } from "#specimen/alpha/shade-parts.ts";
+import { Context, Effect, Exit, Layer } from "effect";
+import { alphaPciNameSeparator, shadeParts } from "@qti-pie/plate/alpha/pci-modules";
+import { caseName, contractOf, judge, namedAs } from "#specimen/alpha/pci-contract.ts";
+import type { Labelled, Written } from "#specimen/alpha/pci-contract.ts";
+import {
+  shadeItem,
+  shadePage,
+  shadePageServing,
+  shadeScript,
+} from "#specimen/alpha/shade-parts.ts";
 import type {
   Drawn,
   FrameMessage,
@@ -82,9 +93,23 @@ const colours = {
 } as const;
 
 /**
- * The object every set fixture pictures, as its picture's `alt` names it.
+ * Give the `name` property a named part of the frame reads, by its role: the model the child
+ * shades is a group, each of its parts a button, and the shown model a picture.
+ *
+ * @param part The labelled element.
+ * @returns The property's dataset name, none for an element that is no such part.
  */
-const setObject = "bead";
+const partNameOf = (part: Labelled): string | undefined => {
+  if (part.role === "button") {
+    return "partNames";
+  }
+
+  if (part.role === "group") {
+    return "wholeName";
+  }
+
+  return part.role === "img" ? "shownName" : undefined;
+};
 
 /**
  * The outline's width, in CSS pixels: a disc's ring lies outside the fill a tap is measured on.
@@ -286,7 +311,7 @@ const whole = (pixels: number): number => Math.round(pixels);
  * @param golden The item.
  * @param drawn What the frame shows.
  */
-const holdsShown = (golden: Golden, drawn: Drawn): void => {
+const holdsShown = (golden: Golden, drawn: Drawn, properties: Written): void => {
   const { name } = golden;
 
   if (golden.shown === undefined) {
@@ -301,8 +326,8 @@ const holdsShown = (golden: Golden, drawn: Drawn): void => {
   assert.strictEqual(shown?.role, "img", `${name}'s shown model is a picture`);
   assert.strictEqual(
     shown?.label,
-    `a ${golden.figure.kind} in ${String(golden.shown.parts)} equal parts, ${String(golden.shown.shaded)} shaded`,
-    `${name}'s shown model is named for its parts and those shaded`,
+    properties["shownName"],
+    `${name}'s shown model is named by data-shown-name`,
   );
   assert.strictEqual(drawn.shownTappable, 0, `${name}'s shown model has no tappable part`);
   assert.deepStrictEqual(
@@ -335,7 +360,7 @@ const holdsShown = (golden: Golden, drawn: Drawn): void => {
  * @param golden The item.
  * @param drawn What the frame shows.
  */
-const holdsScreen = (golden: Golden, drawn: Drawn): void => {
+const holdsScreen = (golden: Golden, drawn: Drawn, properties: Written): void => {
   const { figure, name } = golden;
   const parts = partsOf(figure);
   const areas = drawn.parts.map((part) => part.area);
@@ -347,10 +372,8 @@ const holdsScreen = (golden: Golden, drawn: Drawn): void => {
   assert.strictEqual(drawn.model?.role, "group", `${name}'s model is a group of parts`);
   assert.strictEqual(
     drawn.model?.label,
-    figure.kind === "set"
-      ? `a set of ${String(parts)}, each ${setObject}`
-      : `a ${figure.kind} in ${String(parts)} equal parts`,
-    `${name}'s model is named for its whole${figure.kind === "set" ? " and its object" : ""}`,
+    properties["wholeName"],
+    `${name}'s model is named by data-whole-name`,
   );
   // A set draws its object's one picture on each disc, centred, hidden from a screen reader and
   // never in the way of a tap; a rectangle or a circle draws no picture.
@@ -403,8 +426,8 @@ const holdsScreen = (golden: Golden, drawn: Drawn): void => {
     assert.strictEqual(part.strokeWidth, "3px", `${name} part ${String(place)} outlined at 3 px`);
     assert.strictEqual(
       part.label,
-      `part ${String(place + 1)} of ${String(parts)}`,
-      `${name} part ${String(place)} named`,
+      (properties["partNames"] ?? "").split(alphaPciNameSeparator)[place],
+      `${name} part ${String(place)} named by its own entry of data-part-names`,
     );
   }
 
@@ -431,7 +454,7 @@ const holdsScreen = (golden: Golden, drawn: Drawn): void => {
     );
   }
 
-  holdsShown(golden, drawn);
+  holdsShown(golden, drawn, properties);
 };
 
 /**
@@ -505,6 +528,76 @@ const propertyContract = contractOf(shadeParts, figureAccepts);
  * The page the rules drive, held for the whole file.
  */
 class Shade extends Context.Service<Shade, ShadePage>()("specimen/alpha/shade-parts.test/Shade") {}
+
+/**
+ * A slip planted in the module's file: `original` stands once in it, and `replacement` takes its
+ * place.
+ */
+interface Kill {
+  readonly original: string;
+  readonly replacement: string;
+  readonly why: string;
+}
+
+/**
+ * The parts' names' kills: each a slip a change to the module could make, written into its file.
+ */
+const kills: readonly Kill[] = [
+  {
+    original: 'element.setAttribute("aria-label", names.parts[index] ?? "");',
+    replacement: 'element.setAttribute("aria-label", names.parts[0] ?? "");',
+    why: "one name reused for every part",
+  },
+  {
+    original: 'element.setAttribute("aria-label", names.parts[index] ?? "");',
+    replacement:
+      'element.setAttribute("aria-label", "part " + String(index + 1) + " of " + String(parts));',
+    why: "a position the module says in its own words",
+  },
+  {
+    original: 'element.setAttribute("aria-label", names.parts[index] ?? "");',
+    replacement: 'element.setAttribute("aria-label", names.parts[parts - 1 - index] ?? "");',
+    why: "the parts named in reverse place",
+  },
+];
+
+/**
+ * The module's file with a kill's slip planted in it.
+ *
+ * @param script The module's file.
+ * @param planted The kill.
+ * @returns The planted file.
+ */
+const plantedIn = (script: string, planted: Kill): string => {
+  assert.strictEqual(
+    script.split(planted.original).length,
+    2,
+    `${planted.why}: its original stands once in the module's file`,
+  );
+
+  return script.replace(planted.original, planted.replacement);
+};
+
+/**
+ * Require the names of a rectangle, a circle, a set and an equivalence item, each part its own
+ * entry of `data-part-names` by place, to be the items'.
+ *
+ * @param page The page, serving the module or a planted one.
+ * @returns Once required.
+ */
+const partNames = (page: ShadePage) =>
+  Effect.forEach(
+    ["rectangle-grid-2x4", "circle-3", "set-6", "equivalent-rectangle-halves-sixths"] as const,
+    (name) =>
+      Effect.gen(function* named() {
+        const item = yield* Effect.orDie(shadeItem(name));
+        const ready = yield* Effect.orDie(page.start(item, {}));
+
+        assert.strictEqual(ready.kind, "ready", `${name} runs: ${JSON.stringify(ready.failure)}`);
+        namedAs(shadeParts, item.properties, yield* Effect.orDie(page.labelled), partNameOf, name);
+      }),
+    { discard: true },
+  );
 
 /**
  * Open {@link Shade}, closed when the file ends.
@@ -600,7 +693,7 @@ layer(ShadeLayer)("the shade-parts PCI", (it) => {
 
           const drawn = yield* Effect.orDie(page.drawn);
 
-          holdsScreen(golden, drawn);
+          holdsScreen(golden, drawn, item.properties);
           holdsShading(golden, drawn, new Set());
         }),
     );
@@ -706,6 +799,16 @@ layer(ShadeLayer)("the shade-parts PCI", (it) => {
         ["rows that do not divide the parts", withProperties(rectangleItem, { rows: "3" }), {}],
         ["a circle with a rectangle's rows", withProperties(circleItem, { rows: "2" }), {}],
         ["a set of seven", withProperties(setItem, { parts: "7" }), {}],
+        ["a whole's name left out", withProperties(circleItem, { wholeName: undefined }), {}],
+        ["a padded part name", withProperties(rectangleItem, { partNames: "a |b|c|d" }), {}],
+        ["an empty part name", withProperties(rectangleItem, { partNames: "a||c|d" }), {}],
+        ["a part's name short", withProperties(rectangleItem, { partNames: "a|b|c" }), {}],
+        [
+          "a part's name past the parts",
+          withProperties(rectangleItem, { partNames: "a|b|c|d|e" }),
+          {},
+        ],
+        ["no part names", withProperties(rectangleItem, { partNames: undefined }), {}],
         ["a set with rows", withProperties(setItem, { rows: "1" }), {}],
         [
           "a set with a shown model",
@@ -931,6 +1034,27 @@ layer(ShadeLayer)("the shade-parts PCI", (it) => {
       }),
   );
 
+  it.effect("SP1's kills: each slip planted in the module's file fails the parts' names", () =>
+    Effect.gen(function* killed() {
+      const script = yield* Effect.orDie(shadeScript);
+
+      yield* partNames(yield* Shade);
+
+      const survivors = yield* Effect.forEach(kills, (planted) =>
+        Effect.scoped(
+          Effect.gen(function* survives() {
+            const page = yield* Effect.orDie(shadePageServing(plantedIn(script, planted)));
+            const exit = yield* Effect.exit(partNames(page));
+
+            return Exit.isFailure(exit) ? [] : [planted.why];
+          }),
+        ),
+      );
+
+      assert.deepStrictEqual(survivors.flat(), [], "every slip is caught");
+    }),
+  );
+
   it.effect(
     `SP10: the module holds to its record of properties: every set it admits runs, and a stray, a missing or another figure's property is refused naming it, ${String(propertyContract.count)} cases`,
     (ctx) =>
@@ -973,6 +1097,16 @@ layer(ShadeLayer)("the shade-parts PCI", (it) => {
                   outcome.kind === "ready" ? "ready" : "failed",
                   yield* Effect.orDie(page.thrown),
                 );
+
+                if (contractCase.kind === "boots") {
+                  namedAs(
+                    shadeParts,
+                    contractCase.properties,
+                    yield* Effect.orDie(page.labelled),
+                    partNameOf,
+                    caseName(contractCase),
+                  );
+                }
               }),
           ),
         );

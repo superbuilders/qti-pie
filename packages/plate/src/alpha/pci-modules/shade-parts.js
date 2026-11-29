@@ -42,6 +42,13 @@
  *   the count; bound to NULL it shades nothing; bound to nothing at all, the state alone decides.
  *   Only a state or a response it cannot read at all is refused.
  *
+ * **The names.** Every accessible name is a property the item writes, set verbatim and joined to
+ * nothing: the whole the child shades is `whole-name`, each of its parts its own entry of
+ * `part-names` by place (entries parted by `|`, which no name holds, as many as `parts`: a list of
+ * another length, or with an empty or padded entry, is refused), and the shown model `shown-name`.
+ * The module says no word of its own (`#plate/alpha/pci-modules.ts`, the `name` and `names`
+ * grammars).
+ *
  * A part's place is its index from 0: in a rectangle reading order, row by row; in a circle
  * clockwise from twelve o'clock; in a set reading order.
  *
@@ -59,8 +66,9 @@
  *
  * **Properties.** The PCI's typed contract, each a `data-*` attribute of the
  * `qti-portable-custom-interaction`, read by its dataset name: `data-whole` and `data-parts`, with
- * `data-rows` for a rectangle; and for the equivalence form `data-shown-parts` and
- * `data-shown-shaded`, with `data-shown-rows` for a rectangle. It accepts those and the two the QTI
+ * `data-rows` for a rectangle, and the names `data-whole-name` and `data-part-names`; and for the
+ * equivalence form `data-shown-parts`, `data-shown-shaded` and `data-shown-name`, with
+ * `data-shown-rows` for a rectangle. It accepts those and the two the QTI
  * 3.0.1 schema declares on the element (`data-catalog-idref`, `data-qti-suppress-tts`) and nothing
  * else: any other property, one written for another figure, or one it reads that is absent or
  * malformed is refused when the PCI is made, so a misspelt property never drops part of the screen
@@ -309,9 +317,15 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
    * another shape's written is refused.
    */
   const reads = {
-    circle: { model: ["parts"], shown: ["shownParts", "shownShaded"] },
-    rectangle: { model: ["parts", "rows"], shown: ["shownParts", "shownShaded", "shownRows"] },
-    set: { model: ["parts"], shown: [] },
+    circle: {
+      model: ["partNames", "parts", "wholeName"],
+      shown: ["shownName", "shownParts", "shownShaded"],
+    },
+    rectangle: {
+      model: ["partNames", "parts", "rows", "wholeName"],
+      shown: ["shownName", "shownParts", "shownShaded", "shownRows"],
+    },
+    set: { model: ["partNames", "parts", "wholeName"], shown: [] },
   }         ;
 
   /**
@@ -461,19 +475,59 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
   };
 
   /**
-   * Name a whole for a screen reader: "a circle in 3 equal parts", "a set of 6".
+   * Read a property that writes an accessible name, which the module sets verbatim.
    *
-   * @param partition The partition.
+   * @param properties The PCI's properties.
+   * @param name The property's dataset name.
    * @returns The name.
+   * @throws {ShadePartsRefusedError} When it is absent, empty or padded.
    */
-  const nameOf = (partition           )         =>
-    partition.kind === "set"
-      ? `a set of ${String(partition.parts)}`
-      : `a ${partition.kind} in ${String(partsOf(partition))} equal parts`;
+  const nameOf = (properties                                  , name        )         => {
+    const written = properties[name];
+
+    return written !== undefined && written !== "" && written.trim() === written
+      ? written
+      : refuse(
+          `its property ${attributeOf(name)} is ${written === undefined ? "absent" : `"${written}"`}; write the accessible name, at least one character with no space at either end.`,
+        );
+  };
 
   /**
-   * Read the shown model: its partition and the parts of it shaded, the first by place, or none
-   * when the item writes no `shownShaded`.
+   * Read a property that writes one accessible name for each of a whole's parts, by place, each
+   * entry parted from the next by a `|`, which no name holds: a name with one in it reads as two
+   * entries, and the list as longer than the parts.
+   *
+   * @param properties The PCI's properties.
+   * @param name The property's dataset name.
+   * @param parts The parts the whole is cut into, the entries the list holds.
+   * @returns The names, by place.
+   * @throws {ShadePartsRefusedError} When it is absent, holds another number of entries than the
+   *   parts, or an entry empty or padded.
+   */
+  const namesOf = (
+    properties                                  ,
+    name        ,
+    parts        ,
+  )                    => {
+    const written = properties[name];
+    const entries = written === undefined ? [] : written.split("|");
+
+    if (entries.length !== parts) {
+      return refuse(
+        `its property ${attributeOf(name)} ${written === undefined ? "is absent" : `holds ${String(entries.length)} names`}; write one name for each of the ${String(parts)} parts, by place, each after a |, a name holding no |.`,
+      );
+    }
+
+    return entries.every((entry) => entry !== "" && entry.trim() === entry)
+      ? entries
+      : refuse(
+          `its property ${attributeOf(name)} holds an empty or padded name; write each part's accessible name, at least one character with no space at either end.`,
+        );
+  };
+
+  /**
+   * Read the shown model: its partition, the parts of it shaded, the first by place, and its name,
+   * or none when the item writes none of its properties.
    *
    * @param properties The PCI's properties.
    * @param figure The figure, as `whole` writes it.
@@ -485,7 +539,9 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
     properties                                  ,
     figure                    ,
     model           ,
-  )                                                                         => {
+    
+                                                                                       
+              ) => {
     const names                    = reads[figure].shown;
     const written = names.filter((name) => properties[name] !== undefined);
 
@@ -511,7 +567,11 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
     }
 
     if (model.kind !== "rectangle") {
-      return { partition: { kind: "circle", parts }, shaded };
+      return {
+        name: nameOf(properties, "shownName"),
+        partition: { kind: "circle", parts },
+        shaded,
+      };
     }
 
     const rows = rowsIn(properties, "shownRows", parts);
@@ -524,7 +584,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
     }
 
     return model.columns >= model.rows && partition.columns >= partition.rows
-      ? { partition, shaded }
+      ? { name: nameOf(properties, "shownName"), partition, shaded }
       : refuse(
           `its models are cut into ${String(model.rows)} rows of ${String(model.columns)} and ${String(partition.rows)} rows of ${String(partition.columns)}; in the equivalence form each rectangle is cut along its length, no more rows than columns.`,
         );
@@ -532,10 +592,9 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
 
   /**
    * A set's object: the picture the item's markup holds, as the delivery system hands it (its
-   * `src` resolved), its name and its design size.
+   * `src` resolved), and its design size.
    */
                      
-                         
                             
                           
                            
@@ -580,7 +639,6 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
 
     return alt.trim() !== "" && src.trim() !== "" && counting.test(width) && counting.test(height)
       ? {
-          alt: alt.trim(),
           height: Number(height),
           href: new URL(src, image.baseURI).href,
           width: Number(width),
@@ -938,6 +996,10 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
     const partition = partitionOf(properties, figure);
     const shown = shownOf(properties, figure, partition);
     const parts = partsOf(partition);
+    const names = {
+      parts: namesOf(properties, "partNames", parts),
+      whole: nameOf(properties, "wholeName"),
+    };
     const partitions = shown === undefined ? [partition] : [shown.partition, partition];
     const box = rectangleBox(
       partitions.map((each) => (each.kind === "rectangle" ? each : { columns: 1, rows: 1 })),
@@ -1057,7 +1119,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
 
     for (const [index, element] of model.parts.entries()) {
       element.setAttribute("role", "button");
-      element.setAttribute("aria-label", `part ${String(index + 1)} of ${String(parts)}`);
+      element.setAttribute("aria-label", names.parts[index] ?? "");
       element.addEventListener("click", () => {
         toggle(element, index);
       });
@@ -1068,10 +1130,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
     }
 
     model.svg.setAttribute("role", "group");
-    model.svg.setAttribute(
-      "aria-label",
-      member === undefined ? nameOf(partition) : `${nameOf(partition)}, each ${member.alt}`,
-    );
+    model.svg.setAttribute("aria-label", names.whole);
 
     if (member !== undefined) {
       drawPictures(document, model, member);
@@ -1085,10 +1144,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
       }
 
       picture.svg.setAttribute("role", "img");
-      picture.svg.setAttribute(
-        "aria-label",
-        `${nameOf(shown.partition)}, ${String(shown.shaded)} shaded`,
-      );
+      picture.svg.setAttribute("aria-label", shown.name);
       whole.append(picture.svg);
     }
 

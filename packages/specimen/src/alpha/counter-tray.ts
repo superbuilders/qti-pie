@@ -56,6 +56,8 @@ import {
 } from "@qti-pie/plate";
 import type { Accepted, Configuration, PciHostFacts, PciInteractionModules } from "@qti-pie/plate";
 import { countPlacements } from "@qti-pie/plate/alpha/pci-modules";
+import { withNames } from "#specimen/alpha/pci-contract.ts";
+import type { Labelled } from "#specimen/alpha/pci-contract.ts";
 import { recordOf } from "@qti-pie/plate/test/records";
 import { Item, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
@@ -660,7 +662,10 @@ const hostIn = (
       entry: Option.fromUndefinedOr(given.frame.entry),
       lang: inherited(stage, "lang"),
       markup: markup?.innerHTML ?? "",
-      properties: Object.fromEntries(given.properties.map(({ name, value }) => [name, value])),
+      properties: withNames(
+        countPlacements,
+        Object.fromEntries(given.properties.map(({ name, value }) => [name, value])),
+      ),
       responseIdentifier: given.responseIdentifier,
       routes: given.frame.routes,
       status: "interacting",
@@ -1242,6 +1247,11 @@ export interface Look {
   readonly disabled: boolean;
   readonly faces: readonly string[];
   readonly fired: number;
+  /**
+   * Every element of the board that carries an `aria-label`, in document order, as
+   * `readLabelled` in `#specimen/alpha/pci-contract.ts` reads one.
+   */
+  readonly labelled: readonly Labelled[];
   readonly mat: number;
   readonly matCentres: readonly Point[];
   readonly matDrawing: string;
@@ -1369,6 +1379,16 @@ const lookIn = (): Omit<Look, keyof Framed> => {
     disabled: document.querySelector('svg[data-board][aria-disabled="true"]') !== null,
     faces: [...new Set(shown.map((image) => image.getAttribute("href") ?? ""))],
     fired: window.trayFired,
+    labelled: [...document.querySelectorAll("svg[data-board] [aria-label]")].map((element) => ({
+      data: Object.fromEntries(
+        Object.entries(element instanceof SVGElement ? element.dataset : {}).flatMap(
+          ([name, value]) => (value === undefined ? [] : [[name, value]]),
+        ),
+      ),
+      label: element.getAttribute("aria-label") ?? "",
+      role: element.getAttribute("role") ?? "",
+      tag: element.localName,
+    })),
     mat: matCentres.length,
     matCentres,
     matDrawing: [

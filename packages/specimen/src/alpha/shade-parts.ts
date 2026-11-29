@@ -47,6 +47,8 @@ import { chromeFor, unboundedPrimaryWait } from "#specimen/ui/chrome.ts";
 import { resolvePciModules } from "@qti-pie/plate";
 import type { PciModules } from "@qti-pie/plate";
 import { shadeParts } from "@qti-pie/plate/alpha/pci-modules";
+import { readLabelled, withNames } from "#specimen/alpha/pci-contract.ts";
+import type { Labelled } from "#specimen/alpha/pci-contract.ts";
 import { framePage, landHeight } from "@qti-pie/plate/ui/pci-frame";
 import {
   anchoredAt,
@@ -223,10 +225,13 @@ export const shadeItem = Effect.fn("shadeItem")(function* shadeItem(name: string
     // The stem: the paragraph of the body before the interaction (the shade form writes no
     // qti-prompt).
     prompt: pci.previousElementSibling?.textContent.trim() ?? "",
-    properties: Object.fromEntries(
-      [...pci.attributes]
-        .filter((each) => each.name.startsWith("data-"))
-        .map((each) => [datasetName(each.name), each.value] as const),
+    properties: withNames(
+      shadeParts,
+      Object.fromEntries(
+        [...pci.attributes]
+          .filter((each) => each.name.startsWith("data-"))
+          .map((each) => [datasetName(each.name), each.value] as const),
+      ),
     ),
     responseIdentifier: attribute("response-identifier").pipe(Option.getOrElse(() => "")),
     typeIdentifier: attribute("custom-interaction-type-identifier").pipe(
@@ -340,15 +345,15 @@ const serveWith =
   };
 
 /**
- * The harness's server on a port of the loopback the system chose, closed with its scope: its
- * origin.
+ * The harness's server on a port of the loopback the system chose, closed with its scope, serving
+ * a module file: its origin.
+ *
+ * @param module The module file's bytes.
+ * @returns The origin.
  */
-const harnessServer: Effect.Effect<string, ShadePartsFailure, Scope.Scope> = Effect.gen(
-  function* harnessServer() {
+const harnessServer = (module: Uint8Array): Effect.Effect<string, ShadePartsFailure, Scope.Scope> =>
+  Effect.gen(function* served() {
     const frame = yield* framePage.pipe(Effect.provide(Digest.layerWebCrypto));
-    const module = yield* attempt("read plate's shade-parts module file", () =>
-      readFile(shadeParts.script),
-    );
     const server = yield* Effect.acquireRelease(
       Effect.callback<Server>((resume) => {
         const made = createServer(serveWith(frame, module));
@@ -371,7 +376,14 @@ const harnessServer: Effect.Effect<string, ShadePartsFailure, Scope.Scope> = Eff
     );
 
     return `http://127.0.0.1:${String(port)}`;
-  },
+  });
+
+/**
+ * Plate's shade-parts module file, as a package carries it.
+ */
+export const shadeScript: Effect.Effect<string, ShadePartsFailure> = attempt(
+  "read plate's shade-parts module file",
+  () => readFile(shadeParts.script, "utf-8"),
 );
 
 /**
@@ -556,6 +568,11 @@ export interface ShadePage {
    */
   readonly drawn: Effect.Effect<Drawn, ShadePartsFailure>;
   /**
+   * Read every element of the PCI's markup that carries an `aria-label`, once its layout has
+   * settled (`readLabelled` in `#specimen/alpha/pci-contract.ts`).
+   */
+  readonly labelled: Effect.Effect<readonly Labelled[], ShadePartsFailure>;
+  /**
    * Press keys in the frame, in order, each as Playwright names it (`Tab`, `Space`, `Enter`), each
    * delivered to the frame's document or failing as `key not delivered`
    * (`#specimen/alpha/delivered.ts`): a `Tab` or `Shift+Tab` once the document has heard exactly
@@ -618,15 +635,11 @@ export interface ShadePage {
 }
 
 /**
- * The selector of the model's part at a place, from 0, by the accessible name the PCI gives each
- * part once, when it draws it ("part 1 of 4"), which no other part takes when one goes: each tap is
- * meant for its own part.
- *
- * @param place The part's place, as {@link Drawn} gives the parts.
- * @returns The selector.
+ * The selector of the model's parts: the part at a place is the one it finds at that place, from 0,
+ * in the order {@link Drawn} gives the parts, each drawn once and never moved, so each tap is meant
+ * for its own part.
  */
-const partAt = (place: number): string =>
-  `svg[role="group"] [role="button"][aria-label^="part ${String(place + 1)} of "]`;
+const partsSelector = 'svg[role="group"] [role="button"]';
 
 /**
  * The selector of the shown model, which every tap on it is meant for.
@@ -1067,13 +1080,17 @@ const swiped = (
   );
 
 /**
- * Open a page of the harness in Chrome, on its server.
+ * Open a page of the harness in Chrome, on its server, serving a module file in place of plate's,
+ * as a kill plants a slip in it.
  *
+ * @param module The module file's text.
  * @returns The page, closed with its scope.
  */
-export const shadePage: Effect.Effect<ShadePage, ShadePartsFailure, Scope.Scope> = Effect.gen(
-  function* shadePage() {
-    const origin = yield* harnessServer;
+export const shadePageServing = (
+  module: string,
+): Effect.Effect<ShadePage, ShadePartsFailure, Scope.Scope> =>
+  Effect.gen(function* shadePage() {
+    const origin = yield* harnessServer(new TextEncoder().encode(module));
     const browser = yield* chrome;
     const page: Page = yield* launched.pageOf(browser, {
       viewport: { height: pageHeight, width: 1280 },
@@ -1120,16 +1137,17 @@ export const shadePage: Effect.Effect<ShadePage, ShadePartsFailure, Scope.Scope>
      * found it 1000 by 1200 and passed.
      *
      * @param step The step, for a failure.
+     * @param reader What it reads, run in the frame's document.
      * @returns What the frame shows.
      */
-    const read = (step: string) =>
+    const read = <A>(step: string, reader: () => A) =>
       Effect.flatMap(inner, (frame) =>
         settledRead(
           frame,
           attempt,
           step,
           (why) => new ShadePartsFailure({ cause: why, step: "settle the PCI's frame" }),
-          readDrawn,
+          reader,
         ),
       );
 
@@ -1164,7 +1182,8 @@ export const shadePage: Effect.Effect<ShadePage, ShadePartsFailure, Scope.Scope>
       complete: attempt("complete the PCI", () =>
         page.evaluate<FrameMessage>("window.completePci()"),
       ),
-      drawn: read("read the frame"),
+      drawn: read("read the frame", readDrawn),
+      labelled: read("read the frame's names", readLabelled),
       messages: attempt("read the frame's messages", () =>
         page.evaluate<readonly FrameMessage[]>("window.frameMessages"),
       ),
@@ -1202,7 +1221,7 @@ export const shadePage: Effect.Effect<ShadePage, ShadePartsFailure, Scope.Scope>
       swipe: (place, by) =>
         Effect.gen(function* swipe() {
           const frame = yield* inner;
-          const drawn = yield* read("read the parts");
+          const drawn = yield* read("read the parts", readDrawn);
           const inBox = drawn.parts[place]?.inBox;
 
           if (inBox === undefined) {
@@ -1215,7 +1234,7 @@ export const shadePage: Effect.Effect<ShadePage, ShadePartsFailure, Scope.Scope>
           const cancelled = yield* swiped(
             page,
             frame,
-            { anchor: anchoredAt(0, 0, inBox.x, inBox.y), meant: meantFor(partAt(place), 0) },
+            { anchor: anchoredAt(0, 0, inBox.x, inBox.y), meant: meantFor(partsSelector, place) },
             by,
           );
           const after = yield* whereabouts(page).pipe(
@@ -1225,7 +1244,7 @@ export const shadePage: Effect.Effect<ShadePage, ShadePartsFailure, Scope.Scope>
           return { after, before, cancelled };
         }),
       tap: (places) =>
-        read("read the parts").pipe(
+        read("read the parts", readDrawn).pipe(
           Effect.flatMap((drawn) =>
             tapped(
               places.map((place) => {
@@ -1233,7 +1252,7 @@ export const shadePage: Effect.Effect<ShadePage, ShadePartsFailure, Scope.Scope>
 
                 return {
                   anchor: anchoredAt(0, 0, inBox.x, inBox.y),
-                  meant: meantFor(partAt(place), 0),
+                  meant: meantFor(partsSelector, place),
                 };
               }),
             ),
@@ -1257,5 +1276,12 @@ export const shadePage: Effect.Effect<ShadePage, ShadePartsFailure, Scope.Scope>
         ),
       ),
     } satisfies ShadePage;
-  },
+  });
+
+/**
+ * Open a page of the harness in Chrome, on its server, serving plate's module file.
+ */
+export const shadePage: Effect.Effect<ShadePage, ShadePartsFailure, Scope.Scope> = Effect.flatMap(
+  shadeScript,
+  shadePageServing,
 );
