@@ -373,6 +373,26 @@ describe("com.alpha-1edtech.ExternalApiScore", () => {
     );
   });
 
+  it("compiles a multi-blank item whose rules read no blank, since its grader is posted every response", () => {
+    const xml = `<qti-assessment-item xmlns="${ns}" identifier="blanks-graded" title="T" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE_BLANK_1" cardinality="single" base-type="string"/><qti-response-declaration identifier="RESPONSE_BLANK_2" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-item-body><p><qti-text-entry-interaction response-identifier="RESPONSE_BLANK_1"/> and <qti-text-entry-interaction response-identifier="RESPONSE_BLANK_2"/></p></qti-item-body><qti-response-processing><qti-set-outcome-value identifier="SCORE"><qti-custom-operator class="com.alpha-1edtech.ExternalApiScore" definition="${graderUrl}"/></qti-set-outcome-value></qti-response-processing></qti-assessment-item>`;
+    const item = timeBack(xml);
+    const grade = gradedOnce(
+      item,
+      new Map([
+        ["RESPONSE_BLANK_1", textValue("string", "a")],
+        ["RESPONSE_BLANK_2", textValue("string", "b")],
+      ]),
+      new Map(),
+    );
+    const summary = summaryOf(item, "failure" in grade ? grade : grade.result, noGraderFeedback);
+    const [demand] = summary.kind === "pending" ? summary.demands : [];
+    assert.deepStrictEqual(demand?.site, {
+      definition: graderUrl,
+      outcome: "SCORE",
+      response: "RESPONSE_BLANK_1",
+    });
+  });
+
   it("is refused where its definition is no instance of the family", () => {
     const unknown = compiledFrom(
       itemXml(

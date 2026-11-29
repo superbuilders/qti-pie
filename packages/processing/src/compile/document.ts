@@ -125,18 +125,30 @@ const responseReaders: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Every response identifier a response processing's rules read.
+ * Every response identifier a response processing's rules read: each a reader names, and every
+ * response of the item where a rule holds an operator answered from the item whole (a recorded
+ * operator with no operands, whose service is posted every response: an outside grader).
  *
  * @param rules - The rules, as written.
+ * @param parts - The item's scored responses.
+ * @param wholeItem - Whether an element is an operator answered from the item whole.
  * @returns The identifiers they read.
  */
-const responsesRead = (rules: readonly XmlElement[]): ReadonlySet<string> => {
+const responsesRead = (
+  rules: readonly XmlElement[],
+  parts: readonly string[],
+  wholeItem: (element: XmlElement) => boolean,
+): ReadonlySet<string> => {
   const read = new Set<string>();
   const pending = [...rules];
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
     const identifier = attributeOf(next, "identifier");
     if (responseReaders.has(next.local) && identifier !== undefined) {
       read.add(collapsed(identifier));
+    }
+
+    if (wholeItem(next)) {
+      return new Set(parts);
     }
 
     for (const child of qtiChildren(next)) {
@@ -219,6 +231,7 @@ const numericScore = (declaration: Declaration | undefined): Declaration | undef
  * @param rules - The rules written inline.
  * @param template - The published template it names, if any.
  * @param processing - Its `qti-response-processing`.
+ * @param wholeItem - Whether an element is an operator answered from the item whole.
  * @returns The parts, or the refusal.
  */
 const partsDeclared = (
@@ -226,6 +239,7 @@ const partsDeclared = (
   rules: readonly XmlElement[],
   template: XmlElement | undefined,
   processing: XmlElement,
+  wholeItem: (element: XmlElement) => boolean,
 ): Checked<readonly string[]> => {
   if (parts.length <= 1) {
     return checked(parts);
@@ -239,7 +253,7 @@ const partsDeclared = (
     );
   }
 
-  const read = responsesRead(rules);
+  const read = responsesRead(rules, parts, wholeItem);
   const unread = parts.filter((part) => !read.has(part));
 
   return unread.length === 0
@@ -345,7 +359,8 @@ const partialMaximumOf = (
  *   single numeric SCORE; an item that scores no response has no maximum.
  * - A multi-part item, two scored responses or more, declares how every part scores: its rules are
  *   written inline, since every published template reads `RESPONSE` alone and would leave a part
- *   unscored, and they read each part.
+ *   unscored, and they read each part; an operator answered from the item whole (a recorded one
+ *   with no operands, an outside grader, whose service is posted every response) reads every part.
  * - An item whose credit can be partial (multi-part, a mapping declared or applied, or SCORE set to
  *   anything but constants, or to two different positive ones) declares SCORE's `normal-maximum`
  *   above 0 (§5.108), which is its maximum, and bounds every mapping within it, a `lower-bound` of
@@ -360,6 +375,7 @@ const partialMaximumOf = (
  * @param template - The published template it names, if any.
  * @param interactions - Its interactions.
  * @param declarations - Its declarations.
+ * @param wholeItem - Whether an element is an operator answered from the item whole.
  * @returns Its maximum (none for an item that scores no response), or the refusal.
  */
 const scoringOf = (
@@ -369,6 +385,7 @@ const scoringOf = (
   template: XmlElement | undefined,
   interactions: readonly Interaction[],
   declarations: ReadonlyMap<string, Declaration>,
+  wholeItem: (element: XmlElement) => boolean,
 ): Checked<number | undefined> => {
   if (interactions.some((interaction) => interaction.kind === "extended-text")) {
     return checked(declarations.get("SCORE")?.normalMaximum);
@@ -402,7 +419,7 @@ const scoringOf = (
     );
   }
 
-  const parted = partsDeclared(parts, rules, template, processing);
+  const parted = partsDeclared(parts, rules, template, processing, wholeItem);
   if (!parted.ok) {
     return parted;
   }
@@ -731,7 +748,27 @@ export const compileItemOver = <K extends ExpressionKind>(
   }
 
   const declared = declarations.value;
-  const scoring = scoringOf(root, processing, rules, template, interactions.value, declared);
+  const wholeItem = (element: XmlElement): boolean => {
+    if (element.local !== "qti-custom-operator") {
+      return false;
+    }
+
+    const entry = customOperator({
+      class: optionalName(element, "class"),
+      definition: optionalName(element, "definition"),
+    });
+
+    return entry?.kind === "recorded" && entry.operands.length === 0;
+  };
+  const scoring = scoringOf(
+    root,
+    processing,
+    rules,
+    template,
+    interactions.value,
+    declared,
+    wholeItem,
+  );
   if (!scoring.ok) {
     return scoring;
   }
