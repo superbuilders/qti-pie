@@ -17,6 +17,8 @@
  * @module
  */
 import { inferredMaximum } from "#processing/alpha/legacy-maximum.ts";
+import { timeBackNumberOperator } from "#processing/alpha/operators/timeback-number.ts";
+import { stringNumberComparison } from "#processing/alpha/timeback/string-number.ts";
 import {
   outsideGraderNullScore,
   outsideGraderRecordField,
@@ -26,7 +28,7 @@ import { repeatedChoiceInInteraction } from "#processing/alpha/timeback/choice-s
 import { valueLiterals } from "#processing/alpha/value-literals.ts";
 import { compileItemOver } from "#processing/compile/document.ts";
 import { operatorTable } from "#processing/operators/table.ts";
-import { customOperatorOf } from "#processing/registry.ts";
+import { customOperatorIn, registered } from "#processing/registry.ts";
 import type { Digest } from "#processing/graded.ts";
 import type { Checked, RefusalCode } from "#processing/operators/operator.ts";
 import type { CompiledItem } from "#processing/program.ts";
@@ -311,6 +313,7 @@ const fallbacks: readonly ((root: XmlElement) => XmlElement)[] = [
   outsideGraderNullScore,
   outsideGraderScale,
   legacyMaximum,
+  stringNumberComparison,
 ];
 
 /**
@@ -329,6 +332,13 @@ export const timeBackTree = (root: XmlElement): XmlElement => {
 };
 
 /**
+ * The custom operators TimeBack's items compile against: the core's registry and the dated
+ * fallbacks' own operator, `timeback-number`, which nothing else reaches (the core's registry does
+ * not list it, so every other compile refuses it as an unknown operator).
+ */
+const timeBackOperator = customOperatorIn([...registered, timeBackNumberOperator]);
+
+/**
  * Compile an item TimeBack's service grades: the core's compile, after the dated fallbacks, its
  * choice identifiers held to their interaction's law in place of the core entry's document-wide
  * one (`choice-identity-per-interaction`, `#processing/alpha/timeback/choice-scope.ts`).
@@ -342,7 +352,7 @@ export const compileTimeBackItem = (root: XmlElement, digest: Digest): Checked<C
   const repeated = repeatedChoiceInInteraction(tree);
 
   return repeated === undefined
-    ? compileItemOver(tree, digest, operatorTable, customOperatorOf)
+    ? compileItemOver(tree, digest, operatorTable, timeBackOperator)
     : { ok: false, refusal: repeated };
 };
 

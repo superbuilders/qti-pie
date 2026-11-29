@@ -5948,6 +5948,18 @@ C2: the oracle's own reader.)
        takes no scope: QTI 3.0.1's document-wide law (`repeatedChoice`) is a step of the core's entry before it
        compiles, and TimeBack's entry checks `repeatedChoiceInInteraction` (`src/alpha/timeback/choice-scope.ts`) in
        its place, so removing the fallback leaves nothing behind in the core.
+     - `string-number-comparison`: an operand of `qti-equal`, `qti-equal-rounded`, `qti-gt`, `qti-lt`, `qti-gte` or
+       `qti-lte` that is statically a single string (a `qti-variable`, `qti-correct` or `qti-default` naming a single
+       string declaration, or a string `qti-base-value`) is read through the `timeback-number` operator: JavaScript's
+       `Number()` over its text, `INF` and `-INF` the infinities, NaN NULL, as the old service read every numeric
+       comparison's operands (`comparison.ts:233-248`, `values.ts:170-187`). QTI 3.0.1 types those operands single float
+       or integer (IM 6.9.13-6.9.18), so the core refuses such an item; most of the store's compare a MAPPED string
+       response in a feedback branch, where retyping the declaration would break its mapping, so the operand is read,
+       never the declaration (`src/alpha/timeback/string-number.ts`). Only `compileTimeBackItem` lists the operator; the
+       core's registry does not. A posted text reaches `Number()` after `text-entry-normalise`, the old service's own
+       normalisation before its comparison; a `qti-equal` with a `tolerance-mode` keeps QTI 3.0.1's tolerance where the
+       old service compared exactly, so it is as lenient or more, never stricter. The permanent form is content: each such comparison written over a numeric response or
+       a `read-number` of the text.
      - At the text, before the item is parsed, `timeBackXml` (`@qti-pie/processing/alpha/timeback-xml.ts`) applies
        STORE-DECLARE's composed codemod, vendored byte for byte as its build emits it (`alpha/timeback-codemod.js`, one
        dependency-free module, its SHA-256 pinned as `codemodSha256`): every STORE-DECLARE rule in the order its
