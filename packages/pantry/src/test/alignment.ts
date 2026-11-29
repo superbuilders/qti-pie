@@ -243,6 +243,11 @@ const readingEntries = {
       "pantry's laws refuse a set of `completionStatus` to a literal outside its four values, and the QTI database's grader (`@qti-pie/ledger`'s `grading.ts`, the port of plate's former engine, held equal to it on the golden recording) refuses a run that sets it to one; pantry runs no processing",
     status: "G",
   },
+  "condition-order": {
+    owner:
+      "`@qti-pie/processing`'s compiler refuses a condition whose parts stand out of QTI's order, in response, outcome and template processing (`conditionOf`, `src/compile/rules.ts`); pantry's vocabulary holds the same models",
+    status: "G",
+  },
   "container-operands": {
     owner:
       "the QTI database's grader (`@qti-pie/ledger`'s `grading.ts`, the port of plate's former engine, held equal to it on the golden recording) builds `qti-multiple`, `qti-ordered` and `qti-repeat` from their operands' run-time values, a `qti-field-value`'s among them, NULL when the non-NULL values differ in base type; pantry runs no processing",
@@ -992,6 +997,11 @@ const readingEntries = {
       "the Schematron the ASI XSDs embed, each rule to its law (docs/research/unowned-readings.md §9), its extension-attribute lists to reading `extension-attribute-lists`'s AL1 rows, and `RULE_SET_ARIA_ROLES_1` to AL1 (`headingRole`, `h1`'s `role` heading, tab or presentation; `readingRefusals`, no `role` on `source`, `src/grammar/attributes.ts`); mastery-range, string-identifier-distinct and reading `outcome-only-expressions` in W5",
     status: "P",
   },
+  "score-read-mappings": {
+    owner:
+      "`@qti-pie/processing`'s scoring law bounds the mappings SCORE reads and no other (`src/compile/score-reads.ts`); plate and pantry score nothing by it",
+    status: "G",
+  },
   "score-rules": {
     owner:
       "no law: SCORE, MAXSCORE and PASSED are typed by no normative rule (§4.5's 'needs to be' is no RFC 2119 keyword, §1.3; §2.2.2.3 is NOT NORMATIVE; no XSD or Schematron rule), so `Reserved type` holds QTI_CONTEXT alone (`src/qti/overlay-queries/declaration.ts`; the oracle producer in `src/test/oracle-laws/documents.ts`)",
@@ -1158,6 +1168,11 @@ const readingEntries = {
   "text-id-binding": {
     owner:
       "PI's `IdBinding` (`src/qti/overlay-queries/identity.ts`): each `DocumentId`'s value (`IdValue`, `src/qti/names.ts`) bound to its `owner`, an attribute's element or an ID-typed text's parent (`IdentityText`), the key (document, id) over the bindings, and Idref target over attribute and text tokens (`TextIdref`); the oracle's `DocumentId key` and `Idref target`",
+    status: "G",
+  },
+  "timeback-overfull": {
+    owner:
+      "`@qti-pie/processing/alpha/timeback.ts` (`timeBackResponses`): several different texts posted for a single response are a refusal that carries no values; pantry stores items as written",
     status: "G",
   },
   tolerance: {
