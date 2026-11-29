@@ -10,6 +10,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { externalApiReply, frqGraderReply } from "#processing/alpha/operators/grader-replies.ts";
 import type { GraderReply } from "#processing/alpha/operators/grader-replies.ts";
 import { outsideGrader } from "#processing/alpha/operators/outside-graders.ts";
+import { valueLiterals } from "#processing/alpha/value-literals.ts";
 import {
   compileTimeBackItem,
   legacyFallbacksExpired,
@@ -159,6 +160,19 @@ const onlyDemand = (item: CompiledItem): Demand => {
   return demand !== undefined && rest.length === 0 ? demand : assert.fail("one demand");
 };
 
+/**
+ * A text-entry item whose rules write each literal as a `qti-value` with the attributes given, as
+ * some of TimeBack's stored items do: SCORE 1 where the answer is 4.6, else 0.
+ *
+ * @param attributes - The attributes each `qti-value` writes.
+ * @returns The item's text.
+ */
+const valued = (attributes: string): string =>
+  itemXml(
+    `<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>`,
+    `<qti-response-condition><qti-response-if><qti-match><qti-variable identifier="RESPONSE"/><qti-value${attributes}>4.6</qti-value></qti-match><qti-set-outcome-value identifier="SCORE"><qti-value${attributes.replace("string", "float")}>1</qti-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="SCORE"><qti-value${attributes.replace("string", "float")}>0</qti-value></qti-set-outcome-value></qti-response-else></qti-response-condition>`,
+  );
+
 describe("the dated TimeBack fallbacks", () => {
   it.effect("expire on their day and after, never before", (ctx) =>
     everyMember(
@@ -243,6 +257,57 @@ describe("the dated TimeBack fallbacks", () => {
       kind: "graded",
       score: 0,
     });
+  });
+
+  it("read a qti-value written where an expression stands as the qti-base-value it spells, one without a base-type left refused", () => {
+    const core = compiledFrom(valued(' base-type="string"'));
+    assert.strictEqual(core.ok ? undefined : core.refusal.code, "undeclared-scoring");
+
+    const item = compileTimeBackItem(rootOf(valued(' base-type="string"')), {
+      sha256: "5".repeat(64),
+    });
+    const compiled = item.ok ? item.value : assert.fail(item.refusal.detail);
+    const graded = (answer: string) => {
+      const grade = gradedOnce(
+        compiled,
+        new Map([["RESPONSE", textValue("string", answer)]]),
+        new Map(),
+      );
+
+      return "failure" in grade
+        ? assert.fail("graded")
+        : summaryOf(compiled, grade.result, noGraderFeedback);
+    };
+    assert.deepStrictEqual(graded("4.6"), {
+      correct: true,
+      feedback: { identifier: "correct", value: "Correct" },
+      fullMarks: 1,
+      kind: "graded",
+      score: 1,
+    });
+    assert.deepStrictEqual(graded("4.7"), {
+      correct: false,
+      feedback: { identifier: "incorrect", value: "Incorrect" },
+      fullMarks: 1,
+      kind: "graded",
+      score: 0,
+    });
+
+    const untyped = compileTimeBackItem(rootOf(valued("")), { sha256: "5".repeat(64) });
+    assert.isFalse(untyped.ok);
+
+    const declared = JSON.stringify(
+      valueLiterals(
+        rootOf(
+          itemXml(
+            `<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"><qti-default-value><qti-value base-type="float">0</qti-value></qti-default-value></qti-outcome-declaration>`,
+            `<qti-set-outcome-value identifier="SCORE"><qti-value base-type="float">1</qti-value></qti-set-outcome-value>`,
+          ),
+        ),
+      ),
+    );
+    assert.strictEqual(declared.split('"local":"qti-value"').length, 2);
+    assert.strictEqual(declared.split('"local":"qti-base-value"').length, 2);
   });
 
   it("drop an ExternalApiScore's operands and declare its item's SCORE out of 100", () => {

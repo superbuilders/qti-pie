@@ -17,6 +17,7 @@ import type { ChoiceScope, Interaction } from "#processing/compile/body.ts";
 import { childNamed, childrenNamed, declarationsOf } from "#processing/compile/declarations.ts";
 import { expressionCompiler } from "#processing/compile/expression.ts";
 import { outcomeRulesOf, responseRulesOf, templateRulesOf } from "#processing/compile/rules.ts";
+import { scoreReadMappings } from "#processing/compile/score-reads.ts";
 import type { RulesContext } from "#processing/compile/rules.ts";
 import { readBoolean } from "#processing/lexical.ts";
 import { checked, refused } from "#processing/operators/operator.ts";
@@ -297,19 +298,22 @@ const awardOf = (
 };
 
 /**
- * A partial-capable item's maximum: SCORE's `normal-maximum`, above 0, with every mapping bounded
- * within it: a container's `lower-bound` 0 or more and `upper-bound` at most the maximum, a single
- * response's default and every mapped value within [0, maximum], since a mapping's bounds apply to
- * a container's sum alone (§5.83, reading `mapping-bounds`).
+ * A partial-capable item's maximum: SCORE's `normal-maximum`, above 0, with every mapping SCORE
+ * reads bounded within it: a container's `lower-bound` 0 or more and `upper-bound` at most the
+ * maximum, a single response's default and every mapped value within [0, maximum], since a
+ * mapping's bounds apply to a container's sum alone (§5.83, reading `mapping-bounds`). A mapping
+ * SCORE reads by no path moves no credit and keeps its own bounds (reading `score-read-mappings`).
  *
  * @param normalMaximum - SCORE's `normal-maximum`, if declared.
  * @param declarations - The item's declarations.
+ * @param scored - The responses whose mapping SCORE reads.
  * @param processing - Its `qti-response-processing`.
  * @returns The maximum, or the refusal.
  */
 const partialMaximumOf = (
   normalMaximum: number | undefined,
   declarations: ReadonlyMap<string, Declaration>,
+  scored: ReadonlySet<string>,
   processing: XmlElement,
 ): Checked<number> => {
   if (normalMaximum === undefined || !(normalMaximum > 0)) {
@@ -321,9 +325,9 @@ const partialMaximumOf = (
   }
 
   const within = (value: number): boolean => value >= 0 && value <= normalMaximum;
-  const unbounded = [...declarations.values()].some((declaration) =>
+  const unbounded = [...declarations].some(([identifier, declaration]) =>
     [declaration.mapping, declaration.areaMapping].some((mapping) => {
-      if (mapping === undefined) {
+      if (mapping === undefined || !scored.has(identifier)) {
         return false;
       }
 
@@ -363,8 +367,9 @@ const partialMaximumOf = (
  *   with no operands, an outside grader, whose service is posted every response) reads every part.
  * - An item whose credit can be partial (multi-part, a mapping declared or applied, or SCORE set to
  *   anything but constants, or to two different positive ones) declares SCORE's `normal-maximum`
- *   above 0 (§5.108), which is its maximum, and bounds every mapping within it, a `lower-bound` of
- *   0 or more and an `upper-bound` of at most that maximum (§5.83).
+ *   above 0 (§5.108), which is its maximum, and bounds every mapping SCORE reads within it, a
+ *   `lower-bound` of 0 or more and an `upper-bound` of at most that maximum (§5.83; a mapping SCORE
+ *   reads by no path, such as a feedback bitmask, moves no credit: reading `score-read-mappings`).
  * - An all-or-nothing item (one part, no mapping, SCORE set only to constants, one of them above 0,
  *   as `match_correct` sets 1) takes that constant as its maximum, read from the document; a
  *   `normal-maximum` it also declares is that constant.
@@ -424,7 +429,8 @@ const scoringOf = (
     return parted;
   }
 
-  const settings = scoreSettings(template === undefined ? rules : qtiChildren(template));
+  const written = template === undefined ? rules : qtiChildren(template);
+  const settings = scoreSettings(written);
   const mapped = [...declarations.values()].some(
     (declaration) => declaration.mapping !== undefined || declaration.areaMapping !== undefined,
   );
@@ -438,7 +444,7 @@ const scoringOf = (
 
   return allOrNothing
     ? awardOf(positive[0], score.normalMaximum, processing)
-    : partialMaximumOf(score.normalMaximum, declarations, processing);
+    : partialMaximumOf(score.normalMaximum, declarations, scoreReadMappings(written), processing);
 };
 
 /**
