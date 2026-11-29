@@ -776,9 +776,14 @@ const swipe = { by: 240, steps: 10 } as const;
 /**
  * Serve a frame page, host the manipulating PCI in it on a host page wider than its viewport and
  * scrolled sideways to its middle, and swipe one finger sideways across the PCI each way, on a
- * devtools session with touch on: down at the PCI's middle, {@link swipe}'s moves, up, then two of
- * the page's animation frames. Give where the host page stood before and after each swipe, and the
- * frame root's computed `overscroll-behavior-x` under a PCI stylesheet that sets it back to `auto`.
+ * devtools session with touch on: down at the PCI's middle, {@link swipe}'s moves, up, then the
+ * page's animation frames until its scroll reads the same in two, any fling spent. Before the
+ * first swipe, tap there until the frame's document hears the tap's trusted pointerdown, so the
+ * browser routes a touch at that point into the frame, the page's own scroll to its middle
+ * presented, and no swipe acts on a page the browser still hit-tests as it stood. Give where the
+ * host page stood before and after each swipe, whether the swipe's finger went down in the frame,
+ * and the frame root's computed `overscroll-behavior-x` under a PCI stylesheet that sets it back to
+ * `auto`.
  *
  * @param html The frame page's HTML.
  * @param headers The frame page's response headers.
@@ -874,8 +879,63 @@ const swipedIn = (html: string, headers: Readonly<Record<string, string>>) =>
 
         const box = await tab.locator("iframe").boundingBox();
         const aim = { x: (box?.x ?? 0) + 300, y: (box?.y ?? 0) + 100 };
+        const framed = frameOf(tab);
+
+        await framed?.evaluate(() => {
+          const root = document.documentElement;
+
+          root.dataset["downs"] = "0";
+          window.addEventListener(
+            "pointerdown",
+            (event) => {
+              if (event.isTrusted) {
+                root.dataset["downs"] = String(Number(root.dataset["downs"] ?? "0") + 1);
+              }
+            },
+            { capture: true },
+          );
+        });
+
+        const downs = async (): Promise<number> =>
+          (await framed?.evaluate(() => Number(document.documentElement.dataset["downs"]))) ?? -1;
+        const rendered = () =>
+          tab.evaluate(async () => {
+            const { promise, resolve } = Promise.withResolvers<boolean>();
+
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => {
+                resolve(true);
+              });
+            });
+            await promise;
+          });
+        const tappedIn = async (): Promise<void> => {
+          const seen = await downs();
+
+          await session.send("Input.dispatchTouchEvent", {
+            touchPoints: [aim],
+            type: "touchStart",
+          });
+          await session.send("Input.dispatchTouchEvent", { touchPoints: [], type: "touchEnd" });
+
+          if ((await downs()) === seen) {
+            await rendered();
+            await tappedIn();
+          }
+        };
+        const settledAt = async (last: Standing): Promise<Standing> => {
+          await rendered();
+
+          const now = await standing();
+
+          return now.scrollX === last.scrollX ? now : await settledAt(now);
+        };
+
+        await tappedIn();
+
         const across = async (by: number) => {
           const before = await standing();
+          const downsBefore = await downs();
           const moves = Array.from({ length: swipe.steps }, (_unused, step) => ({
             touchPoints: [{ x: aim.x + (by * (step + 1)) / swipe.steps, y: aim.y }],
             type: "touchMove" as const,
@@ -893,19 +953,10 @@ const swipedIn = (html: string, headers: Readonly<Record<string, string>>) =>
             ),
           );
           await session.send("Input.dispatchTouchEvent", { touchPoints: [], type: "touchEnd" });
-          await tab.evaluate(async () => {
-            const { promise, resolve } = Promise.withResolvers<boolean>();
 
-            requestAnimationFrame(() => {
-              requestAnimationFrame(() => {
-                resolve(true);
-              });
-            });
-            await promise;
-          });
-          await tab.waitForTimeout(500);
+          const after = await settledAt(await standing());
 
-          return { after: await standing(), before };
+          return { after, before, landed: (await downs()) > downsBefore };
         };
         const left = await across(-swipe.by);
         const right = await across(swipe.by);
@@ -1339,6 +1390,10 @@ describe("plate's PCI frame page in Chrome", () => {
           computed,
           "none",
           "the frame's root holds overscroll-behavior-x at none, though a PCI's sheet sets it back to auto, !important",
+        );
+        assert.isTrue(
+          left.landed && right.landed,
+          "each swipe's finger went down in the PCI's frame, as the tap before them proved the browser routes a touch there",
         );
         assert.deepStrictEqual(
           left.after,
