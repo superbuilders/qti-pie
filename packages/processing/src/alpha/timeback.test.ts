@@ -325,6 +325,27 @@ describe("com.alpha-1edtech.ExternalApiScore", () => {
     });
   });
 
+  it("is correct where its score passes full marks, as the old service read it", () => {
+    const item = timeBack(legacyItem);
+    const demand = onlyDemand(item);
+    const reply = externalApiReply({ outcomes: { SCORE: 85 } }, demand);
+    const grade = gradedOnce(
+      item,
+      new Map([["RESPONSE", textValue("string", "an answer")]]),
+      new Map([[demand.place, reply.answer]]),
+    );
+    assert.deepStrictEqual(
+      summaryOf(item, "failure" in grade ? grade : grade.result, reply.feedback),
+      {
+        correct: true,
+        feedback: { identifier: "correct", value: "Correct" },
+        fullMarks: 1,
+        kind: "graded",
+        score: 85,
+      },
+    );
+  });
+
   it("is refused where its definition is no instance of the family", () => {
     const unknown = compiledFrom(
       itemXml(
@@ -579,6 +600,30 @@ describe("the summary of a grade", () => {
         },
       ),
   );
+
+  it("is correct at full credit, never by exact float equality", () => {
+    const item = compileTimeBackItem(
+      rootOf(
+        itemXml(
+          `<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="0.3"/>`,
+          `<qti-set-outcome-value identifier="SCORE"><qti-sum><qti-base-value base-type="float">0.1</qti-base-value><qti-base-value base-type="float">0.2</qti-base-value></qti-sum></qti-set-outcome-value>`,
+        ),
+      ),
+      { sha256: "7".repeat(64) },
+    );
+    const compiled = item.ok ? item.value : assert.fail(item.refusal.detail);
+    const grade = gradedOnce(
+      compiled,
+      new Map([["RESPONSE", textValue("string", "an answer")]]),
+      new Map(),
+    );
+    const summary = summaryOf(
+      compiled,
+      "failure" in grade ? grade : grade.result,
+      noGraderFeedback,
+    );
+    assert.strictEqual(summary.kind === "graded" ? summary.correct : undefined, true);
+  });
 
   it("answers each refusal with the old service's status", () => {
     assert.strictEqual(refusalStatus("unknown-operator"), 501);

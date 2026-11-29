@@ -9,7 +9,10 @@
  *   where it is above 0, else the scoring law's maximum, an all-or-nothing item's one positive
  *   SCORE constant read from the document; none where the item gives none (TimeBack's entry point
  *   declares its legacy maximum where it wrote none).
- * - **Correct**: SCORE equals full marks; a SCORE above full marks is out of range, not correct.
+ * - **Correct**: SCORE at or above full marks, as TimeBack's old service read it (main's ruling of
+ *   2026-11-29, from REV-SWAP: full credit, never exact float equality, so 0.1 + 0.2 against 0.3 is
+ *   correct); a SCORE above the item's maximum, which the core refuses as no grade (`score-bound`),
+ *   is summarised as such, correct.
  * - **Feedback**: FEEDBACK's text where it holds one (a number or a boolean as ECMAScript's `String`
  *   writes it, 0 and false none), identified `FEEDBACK`; else the outside grader's feedback, where
  *   one gave a score (TimeBack's callers key on it); else Correct or Incorrect, identified
@@ -20,8 +23,8 @@
 import type { Admission } from "#processing/admission.ts";
 import type { Refused } from "#processing/grade.ts";
 import type { CompiledItem } from "#processing/program.ts";
-import type { Demand } from "#processing/run.ts";
-import type { ItemResult } from "#processing/session.ts";
+import type { Demand, ProcessingFailure } from "#processing/run.ts";
+import type { Failed, ItemResult } from "#processing/session.ts";
 import { single } from "#processing/value.ts";
 import type { Value } from "#processing/value.ts";
 
@@ -41,6 +44,7 @@ export interface Feedback {
  * - `pending`: what the grade waits for (an outside grader's answer, an AsyncScore's handoff).
  * - `unscored`: every recorded operator it reached declined (qti-pie's own essay graders).
  * - `refused`: the response was refused at admission.
+ * - `failed`: processing failed (a stated bound reached, a value no variable may hold): no grade.
  */
 export type Summary =
   | {
@@ -51,6 +55,7 @@ export type Summary =
       readonly score: number;
     }
   | { readonly admission: Admission; readonly kind: "refused" }
+  | { readonly failure: ProcessingFailure; readonly kind: "failed" }
   | { readonly demands: readonly Demand[]; readonly kind: "pending" }
   | { readonly kind: "unscored" };
 
@@ -147,17 +152,35 @@ export const fullMarksOf = (item: CompiledItem): number | undefined => {
  * Summarise an answer's grade.
  *
  * @param item - The item it answers.
- * @param result - Its result (`AnswerGrade`'s).
+ * @param result - Its result (`AnswerGrade`'s), or the failure grading it gave.
  * @param graderFeedback - The feedback of the last outside grader that gave a score
  *   (`GraderReply.feedback`), or `undefined` where none did.
  * @returns The summary.
  */
 export const summaryOf = (
   item: CompiledItem,
-  result: ItemResult | Refused,
+  result: Failed | ItemResult | Refused,
   graderFeedback: string | undefined,
 ): Summary => {
   switch (result.kind) {
+    case "failed": {
+      const { failure } = result;
+      if (failure.kind !== "score-bound") {
+        return { failure, kind: "failed" };
+      }
+
+      const correct = failure.score >= failure.maximum;
+
+      return {
+        correct,
+        feedback: correct
+          ? { identifier: "correct", value: graderFeedback ?? "Correct" }
+          : { identifier: "incorrect", value: graderFeedback ?? "Incorrect" },
+        fullMarks: failure.maximum,
+        kind: "graded",
+        score: failure.score,
+      };
+    }
     case "refused": {
       return { admission: result.admission, kind: "refused" };
     }
@@ -170,7 +193,7 @@ export const summaryOf = (
     case "done": {
       const score = numberOf(result.outcomes.get("SCORE")) ?? 0;
       const fullMarks = fullMarksOf(item);
-      const correct = fullMarks !== undefined && score === fullMarks;
+      const correct = fullMarks !== undefined && score >= fullMarks;
 
       return {
         correct,

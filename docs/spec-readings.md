@@ -5865,12 +5865,13 @@ C2: the oracle's own reader.)
      its declared full marks (reading `reply-summary`). (Stated 2026-11-29 by lane QP-TB-OPS, on main's rulings C5 1-2 and
      REV-QTI's A11-A12.)
 
-268. [`reply-summary`] **A grading service's reply reports SCORE, full marks from declarations, and equality, and shows the
-     candidate only the outcomes a candidate may see.** `summaryOf` (`src/summary.ts`): the score is SCORE in points (0
-     where NULL); full marks are SCORE's `normal-maximum`, else MAXSCORE's declared default above 0, both declarations,
-     never inferred from the rules (§5.108); the answer is correct where SCORE equals full marks, a SCORE above them out of
-     range, never correct. `candidateOutcomes` drops every outcome whose `view` (an `xs:list` of QTI's View vocabulary,
-     each token refused where it names no view) does not list `candidate`, so `view="author"` and `view="author tutor"`
+268. [`reply-summary`] **A grading service's reply reports SCORE, full marks from declarations, and full credit, and shows
+     the candidate only the outcomes a candidate may see.** `summaryOf` (`src/summary.ts`): the score is SCORE in points (0
+     where NULL); full marks are SCORE's `normal-maximum`, else MAXSCORE's declared default above 0, else the scoring
+     law's maximum, an all-or-nothing item's one positive SCORE constant read from the document (§5.108); the answer is correct where SCORE is at or above full marks, full credit as
+     TimeBack's old service read it (main's ruling of 2026-11-29: never exact float equality), a SCORE past the item's
+     maximum, which the core refuses as no grade, summarised as correct. `candidateOutcomes` drops every outcome whose
+     `view` (an `xs:list` of QTI's View vocabulary, each token refused where it names no view) does not list `candidate`, so `view="author"` and `view="author tutor"`
      working outcomes, which hold normalised answer keys, never reach a candidate's application, and sets MAXSCORE to full
      marks. (Stated 2026-11-29 by lane QP-TB-OPS, on main's score contract of 2026-11-29 11:05Z and REV-QTI's A1, A3,
      A4.)
