@@ -642,6 +642,27 @@ const fractional = (text: string): boolean => {
 };
 
 /**
+ * Whether a response is bound by portable custom interactions alone, at least one: the interactions
+ * whose posted text QTI 3.0.1 leaves to the module, so a string binding is theirs to take, where a
+ * select point or position object interaction takes points only.
+ *
+ * @param root - The item.
+ * @param identifier - The response.
+ * @returns Whether it is.
+ */
+const customBound = (root: XmlElement, identifier: string): boolean => {
+  const binders = (element: XmlElement): readonly XmlElement[] =>
+    qtiChildren(element).flatMap((child) =>
+      attributeOf(child, "response-identifier") === identifier
+        ? [child, ...binders(child)]
+        : binders(child),
+    );
+  const bound = binders(root);
+
+  return bound.length > 0 && bound.every((each) => isQti(each, "qti-portable-custom-interaction"));
+};
+
+/**
  * Fallback `fractional-point`: a point response whose declared values hold a coordinate no integer
  * is, read by the rules only as text, is declared a string response.
  *
@@ -661,7 +682,8 @@ export const fractionalPoint = (root: XmlElement): XmlElement => {
         (each) => isQti(each, "qti-area-mapping") || isQti(each, "qti-mapping"),
       ) ||
       !values(child).some((each) => fractional(textOf(each))) ||
-      !readAsText(root, attributeOf(child, "identifier") ?? "")
+      !readAsText(root, attributeOf(child, "identifier") ?? "") ||
+      !customBound(root, attributeOf(child, "identifier") ?? "")
     ) {
       return child;
     }

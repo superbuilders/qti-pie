@@ -6000,8 +6000,8 @@ C2: the oracle's own reader.)
        `later-response-if`, a condition's later `qti-response-if` reads as `qti-response-else-if`, and nothing past
        its `qti-response-else` stands; the old service ran the first true if or else-if, the else ending the walk
        (`response-rules.ts:56-66`).
-       `fractional-point`, a point response with no mapping whose declared values hold a coordinate no integer is
-       (`3.5 -2`), and which the rules read only as an operand of `qti-match` or `qti-is-null` (its value or correct
+       `fractional-point`, a point response with no mapping, bound by portable custom interactions alone, whose
+       declared values hold a coordinate no integer is (`3.5 -2`), and which the rules read only as an operand of `qti-match` or `qti-is-null` (its value or correct
        response), is declared a string response; QTI 3.0.1's point is two integers, and the old service compared
        point values as text (`comparison.ts:203-215`).
      - `gap-capacity`: a Gap Match gap that writes `match-max` and that the interaction's correct response fills more
