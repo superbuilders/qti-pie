@@ -10,8 +10,8 @@ import type { AlphaPciModuleId } from "#plate/alpha/pci-modules.ts";
  * Each module file's pin, by its id.
  */
 export const pinned: Readonly<Record<AlphaPciModuleId, string>> = {
-  "build-with-blocks": "sha256-PLJBLQmPuzx0/b3sAjLk62FOMzL60yb1kkOv9Ki08hs=",
-  "count-placements": "sha256-Ask+EL4tkoMyYqoizLtU8gMC06Jnr7nEqLb24L7TITE=",
+  "build-with-blocks": "sha256-Okq97FaO3DZBiPkoyRphytYYGZF94bqagVP8VChYTgY=",
+  "count-placements": "sha256-+6Bd608+61eCcWosatWVkrCsTTHWV1NLlWNO8XjjaWc=",
   "enter-numbers": "sha256-Z2rm1eXMp3ii3hoyeBWbfyjaYb89Fy9PkV2kR4XxeU4=",
   "mark-objects": "sha256-/aE7nt75jydKOPJqeJnGaFkGB909HQ89ArT0wvFG/I0=",
   "shade-parts": "sha256-Fr+WYcA0aGA89F58xBM1gb31CrYl3Vn63961OhLaWYY=",

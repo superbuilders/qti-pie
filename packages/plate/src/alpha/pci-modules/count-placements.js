@@ -42,12 +42,18 @@
  *   of the button pressed until the pointer travels half a counter's side as the screen draws it
  *   (half the picture's width, in CSS pixels) from where it went down, read on every move and at
  *   the release. Past that, a press on a counter is a drag, which moves the counter when it is let
- *   go over the other zone, its background or one of its counters, as the element under the pointer
- *   says, and puts it back anywhere else; a press on a background that travels is no gesture. A tap
- *   on a counter of the other zone while one is chosen counts as a tap on that zone. The board
- *   takes every touch that starts on it as the child's (`touch-action: none`), so a finger's drag
- *   moves a counter rather than the page. Each counter, and each zone, is a button for the keyboard
- *   (Enter or Space taps it).
+ *   go over the other zone and puts it back anywhere else; a press on a background that travels is
+ *   no gesture. A tap on a counter of the other zone while one is chosen counts as a tap on that
+ *   zone. The board takes every touch that starts on it as the child's (`touch-action: none`), so a
+ *   finger's drag moves a counter rather than the page. Each counter, and each zone, is a button
+ *   for the keyboard (Enter or Space taps it).
+ * - **The drawn box is the drop area.** A drag is let go over a zone when the counter, as it is drawn
+ *   under the pointer (centred on it), touches the zone's drawn box, its outline included: a
+ *   counter set down overlapping any edge of the mat lands on the mat, wherever its middle is. The
+ *   test is the board's own geometry, the one rectangle each zone's outline is drawn on and the
+ *   counter's side, never an element under the pointer or a margin of its own; the zones stand
+ *   further apart than a counter's side, so no counter touches both. A counter let go touching
+ *   neither goes back.
  * - **No count.** Nothing on the screen or in an accessible name is a numeral or a count, and the
  *   module is never told the target, so the mat cannot change when the target is reached.
  * - **A press that ends unseen.** A press whose pointer is cancelled or loses the board's capture,
@@ -492,7 +498,8 @@ define(["qtiCustomInteractionContext"], (context) => {
    
 
   /**
-   * A rectangle of the board: a zone's inside, which its counters are laid out in.
+   * A rectangle of the board: a zone's inside, which its counters are laid out in, or the line a
+   * zone's outline is drawn on.
    */
                     
                             
@@ -872,6 +879,20 @@ define(["qtiCustomInteractionContext"], (context) => {
     };
 
     /**
+     * The rectangle each zone's outline is drawn on, the middle of its stroke: what the board
+     * draws as the zone's box, and what a dropped counter must touch to land in it.
+     */
+    const outlines                                 = {
+      mat: { height: matHeight, left: border / 2, top: matTop, width: width - border },
+      tray: {
+        height: trayZoneHeight,
+        left: trayLeft + border / 2,
+        top: trayTop,
+        width: groupZoneWidth - border,
+      },
+    };
+
+    /**
      * Where the counters of a zone stand when it holds some: the mat's in its first cells or its
      * rows, the tray's in its rows.
      */
@@ -933,45 +954,29 @@ define(["qtiCustomInteractionContext"], (context) => {
 
     /**
      * A zone's background, a button: the mat's open rectangle, or its frame around the ten frames,
-     * and the tray's faint rectangle.
+     * and the tray's faint rectangle, each drawn on its outline.
      *
      * @param zone The zone.
-     * @param left Its left edge.
-     * @param top Its top edge.
-     * @param zoneWidth Its width.
-     * @param zoneHeight Its height.
      * @returns The background.
      */
-    const zoneOf = (
-      zone      ,
-      left        ,
-      top        ,
-      zoneWidth        ,
-      zoneHeight        ,
-    )             =>
+    const zoneOf = (zone      )             =>
       svg("rect", {
         "aria-label": named[zone].zone,
         "data-zone": zone,
         fill: "#fff",
-        height: zoneHeight,
+        height: outlines[zone].height,
         role: "button",
         rx: radius,
         stroke: zoneStroke[zone],
         "stroke-width": border,
         tabindex: interacting ? 0 : -1,
-        width: zoneWidth,
-        x: left,
-        y: top,
+        width: outlines[zone].width,
+        x: outlines[zone].left,
+        y: outlines[zone].top,
       });
 
-    const matZone = zoneOf("mat", border / 2, matTop, width - border, matHeight);
-    const trayZone = zoneOf(
-      "tray",
-      trayLeft + border / 2,
-      trayTop,
-      groupZoneWidth - border,
-      trayZoneHeight,
-    );
+    const matZone = zoneOf("mat");
+    const trayZone = zoneOf("tray");
     const frames = svg("g", { "aria-hidden": "true", "pointer-events": "none" });
 
     if (tenFrame) {
@@ -1276,18 +1281,26 @@ define(["qtiCustomInteractionContext"], (context) => {
     };
 
     /**
-     * Read the zone under a pointer as a tap reads its target: the topmost element at the pointer's
-     * position, a counter's zone or a zone's background, none over anything else. The counter
-     * dragged is hidden and the one that follows the pointer takes no pointer, so neither stands
-     * in the way.
+     * The zone a drag is let go over: the one whose drawn box, its outline's outer edge, the
+     * counter touches as it is drawn at the release, a square of its side centred on the pointer;
+     * none when it touches neither.
      *
-     * @param event The pointer event.
-     * @returns The zone, none outside both.
+     * @param at The pointer at the release, on the board.
+     * @returns The zone, none when the counter touches neither box.
      */
-    const zoneUnder = (event              )                   => {
-      const under = document.elementFromPoint(event.clientX, event.clientY);
+    const zoneOfRelease = (at          )                   => {
+      const reach = (counterSide + border) / 2;
 
-      return placeOf(under)?.zone ?? zoneAt(under);
+      return zones.find((zone) => {
+        const box = outlines[zone];
+
+        return (
+          at.x > box.left - reach &&
+          at.x < box.left + box.width + reach &&
+          at.y > box.top - reach &&
+          at.y < box.top + box.height + reach
+        );
+      });
     };
 
     pressing.end = pressRecognizer         (
@@ -1300,8 +1313,8 @@ define(["qtiCustomInteractionContext"], (context) => {
             ghost.setAttribute("transform", `translate(${String(at.x)} ${String(at.y)})`);
           }
         },
-        onDrop: (pressed, _at, event) => {
-          const over = zoneUnder(event);
+        onDrop: (pressed, at) => {
+          const over = zoneOfRelease(at);
 
           setDown();
 

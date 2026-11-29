@@ -22,7 +22,7 @@ import { afterEach, assert, beforeEach, describe, it, vi } from "vitest";
 import type { FrameToPage } from "#plate/pci/frame-protocol.ts";
 import { framePage } from "#plate/ui/portable-custom/frame-page.ts";
 import { hostFrame } from "#plate/ui/portable-custom/host.ts";
-import type { HostedPci } from "#plate/ui/portable-custom/host.ts";
+import type { HeardRelease, HostedPci } from "#plate/ui/portable-custom/host.ts";
 import type { PciFailureCause } from "#plate/ui/portable-custom/failures.tsx";
 import type { PageMessage } from "#plate/ui/portable-custom/protocol.ts";
 import {
@@ -92,6 +92,7 @@ interface Hosted {
   readonly frame: () => void;
   readonly from: (message: FrameToPage) => void;
   readonly fromAny: (data: Posted) => void;
+  readonly heard: (type: string, event: HeardRelease) => void;
   readonly nonce: string;
   readonly src: string;
   readonly told: PageMessage[];
@@ -152,6 +153,7 @@ const hosted = (tween: Tween | null, shown: Shown, touched: () => void): Hosted 
   const told: PageMessage[] = [];
   const failures: PciFailureCause[] = [];
   const listeners = new Map<string, (event: FrameEvent) => void>();
+  const pointerListeners = new Map<string, (event: HeardRelease) => void>();
   const queued: (() => void)[] = [];
   const contentWindow = {
     postMessage: (message: PageMessage) => {
@@ -162,9 +164,15 @@ const hosted = (tween: Tween | null, shown: Shown, touched: () => void): Hosted 
   let laid = defaultHeight;
   let scale = 1;
   const frame = {
+    clientLeft: 2,
+    clientTop: 3,
     contentWindow,
     dataset: {},
-    getBoundingClientRect: () => ({ height: (laid + 2 * shown.border) * scale }),
+    getBoundingClientRect: () => ({
+      height: (laid + 2 * shown.border) * scale,
+      left: 100,
+      top: 40,
+    }),
     get height() {
       return attribute;
     },
@@ -184,6 +192,9 @@ const hosted = (tween: Tween | null, shown: Shown, touched: () => void): Hosted 
   };
   const ownerDocument = {
     activeElement: null,
+    addEventListener: (type: string, listener: (event: HeardRelease) => void) => {
+      pointerListeners.set(type, listener);
+    },
     createElement: () => Object.assign(frame, { ownerDocument }),
     defaultView: {
       addEventListener: (type: string, listener: (event: FrameEvent) => void) => {
@@ -238,6 +249,9 @@ const hosted = (tween: Tween | null, shown: Shown, touched: () => void): Hosted 
     },
     from,
     fromAny,
+    heard: (type, event) => {
+      pointerListeners.get(type)?.(event);
+    },
     nonce,
     src: frame.src,
     told,
@@ -318,6 +332,47 @@ const drifted = (start: number, perFrame: number): readonly string[] => {
 describe("plate's island, as it answers its frame", () => {
   beforeEach(() => {
     vi.stubGlobal("devicePixelRatio", pageRatio);
+  });
+
+  it("hands the frame each pointer release and cancellation the page hears, which fell outside the frame, at its place in the frame's own client coordinates", () => {
+    const page = hosted(null, plainly, Function.constVoid);
+
+    const heard = {
+      clientX: 150,
+      clientY: 30,
+      isPrimary: true,
+      pointerId: 7,
+      pointerType: "mouse",
+    };
+
+    page.heard("pointerup", { ...heard, type: "pointerup" });
+    page.heard("pointercancel", { ...heard, type: "pointercancel" });
+
+    assert.deepStrictEqual(
+      page.told.filter((message) => message.kind === "release"),
+      [
+        {
+          isPrimary: true,
+          kind: "release",
+          nonce: page.nonce,
+          pointerId: 7,
+          pointerType: "mouse",
+          type: "pointerup",
+          x: 48,
+          y: -13,
+        },
+        {
+          isPrimary: true,
+          kind: "release",
+          nonce: page.nonce,
+          pointerId: 7,
+          pointerType: "mouse",
+          type: "pointercancel",
+          x: 48,
+          y: -13,
+        },
+      ],
+    );
   });
 
   afterEach(() => {

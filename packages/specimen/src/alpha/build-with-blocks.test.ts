@@ -44,10 +44,15 @@
  *   on the piece the first put down; on a piece of the mat it chooses it; on the tray, with a piece
  *   of the mat chosen, it takes back that one piece. The pieces it does not move stay where they
  *   were.
- * - B8, a drag the frame never hears end: a piece dragged out of the frame, lifted there (faded,
- *   which the rule reads before the release, so a drag that never began cannot pass), and let go
- *   there, from the tray or from the mat, stays where it lay, drawn whole, with no copy following
- *   the pointer and no mat ringed, and the response is what the mats show.
+ * - B8, a drag let go outside the frame: a piece dragged out of the frame is lifted there (faded,
+ *   which the rule reads before the release, so a drag that never began cannot pass), and the
+ *   release, which the page alone hears, reaches the module (plate's island hands it on), so a rod
+ *   let go 40 px under the frame, its body still over the mat it came from, stays on that mat, and
+ *   a cube let go there from the tray, touching neither mat, stays in the tray; nothing is left
+ *   drawn, no copy follows the pointer, no mat is ringed, and the response is what the mats show.
+ * - B8 also, the drawn box is the drop area under the frame too: a rod dragged from the tray and let
+ *   go 8 px under the frame, below the mat's middle, its body over the mat's bottom edge, lands on
+ *   the mat; a cube let go 40 px under it, touching no mat, goes back to the tray.
  * - B9, a finger (a touch screen, as Chrome's emulation sends it): tap then tap places a piece, a
  *   double tap is one tap, also where its second tap lands on the piece its first set down, a
  *   finger drags a piece onto the mat and back, and a sideways swipe on the tray's floor moves
@@ -837,7 +842,7 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
       );
 
       it.effect(
-        `${item.id}: B8, a drag let go outside the frame moves nothing and leaves nothing drawn`,
+        `${item.id}: B8, a drag let go outside the frame ends there and leaves nothing drawn`,
         () =>
           Effect.scoped(
             Effect.gen(function* lostRelease() {
@@ -865,6 +870,34 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
               // The mats still answer: a drag after the lost one moves its piece.
               yield* frame.drag("rods", "mat");
               yield* frame.relayed(posted(row.supply, { rods: 1 }));
+              assert.deepStrictEqual(yield* frame.complete, posted(row.supply, { rods: 1 }));
+            }),
+          ),
+      );
+
+      it.effect(
+        `${item.id}: B8, a piece let go under the frame over the mat's bottom edge lands on the mat, and one touching no mat goes back`,
+        () =>
+          Effect.scoped(
+            Effect.gen(function* underFrame() {
+              const { hosted } = yield* hostedItem;
+              const row = rowOf(item);
+              const frame = yield* opened(hosted, { list: null });
+
+              yield* frame.dragBelow("rods", "tray", 8);
+              yield* frame.relayed(posted(row.supply, { rods: 1 }));
+              assert.strictEqual(
+                yield* frame.count("rods", "mat"),
+                1,
+                "a rod let go under the frame, over the mat's bottom edge, lands on the mat",
+              );
+              yield* frame.dragBelow("cubes", "tray", 40);
+              assert.deepStrictEqual(yield* frame.leftovers, { copies: 0, lifted: 0, ready: 0 });
+              assert.strictEqual(
+                yield* frame.count("cubes", "mat"),
+                0,
+                "a cube let go under the frame, touching no mat, goes back to the tray",
+              );
               assert.deepStrictEqual(yield* frame.complete, posted(row.supply, { rods: 1 }));
             }),
           ),
