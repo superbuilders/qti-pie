@@ -181,3 +181,31 @@ export const mixedName = (
     ? undefined
     : [...cardinalWords(whole), "and", fraction].join(" ");
 };
+
+/**
+ * Give a whole number's cardinal, zero to {@link largestNumerator}, its words joined by a space:
+ * "zero", "twenty-one", "one hundred five".
+ *
+ * @param n The number.
+ * @returns The words, undefined past the table's reach.
+ */
+export const cardinalName = (n: number): string | undefined =>
+  n <= largestNumerator ? cardinalWords(n).join(" ") : undefined;
+
+/**
+ * Give a whole number's ordinal, one to {@link largestNumerator}, its words joined by a space:
+ * "first", "fourth", "twenty-first", "one hundredth", as a power or a root names its order ("to
+ * the fourth power", "the fifth root").
+ *
+ * @param n The number.
+ * @returns The words, undefined for zero or past the table's reach.
+ */
+export const ordinalName = (n: number): string | undefined => {
+  if (n < 1 || n > largestNumerator) {
+    return undefined;
+  }
+
+  const words = cardinalWords(n);
+
+  return [...words.slice(0, -1), ordinalOf(words.at(-1) ?? "")].join(" ");
+};
