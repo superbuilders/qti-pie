@@ -54,9 +54,13 @@
  * body of its 27 positions (`#specimen/ui/read-aloud-placement.dictionary.ts`) with one catalog
  * referenced from one or two of them, collected alone, were admitted by one run at qti-pie
  * d7cad8e760861fb8d24890259f9ffb2058a5f433's laws: 378 judged, 378 admitted, replacing the suite's
- * 253 earlier digests. Do not edit it: run the admission again when a document a suite opens
- * changes, and when a law lands that moves a verdict (follow-up 5's template needs, the normative
- * half of G1, refuse 1EdTech's slider-1, which this set admits).
+ * 253 earlier digests. The seven synthetic items of specimen's glossary disclosure suite
+ * (`#specimen/ui/glossary-disclosure.test.ts`), one glossary term inside each block a body writes
+ * words in, collected alone, were admitted by one run at qti-pie
+ * b457daa9a4078b85cb98265a09123c1c221e840c's laws: 7 judged, 7 admitted. Do not edit it: run the
+ * admission again when a document a suite opens changes, and when a law lands that moves a verdict
+ * (follow-up 5's template needs, the normative half of G1, refuse 1EdTech's slider-1, which this
+ * set admits).
  *
  * @module
  */
@@ -321,6 +325,7 @@ export const admittedDocuments: ReadonlyMap<
     ],
   ],
   ["06cdf464308d666d8976f763d1694ca0e7649c2a04f4e2309da048c66b71d728", []],
+  ["06d58a6c040c91ce061dcfbb8d4e6e450a8c84f7f70608c033ee8b0628135009", []],
   ["06df5447a4f9063e473d69b09b180a51a9bc8af8f7077b2e65d3d193acf3f1c4", []],
   ["07060517337580fe62a2d7ae8bd498591ec5a2abba370fd9322447538a0497bb", []],
   [
@@ -613,6 +618,7 @@ export const admittedDocuments: ReadonlyMap<
   ],
   ["1018422bda0970eff13632d10de5236a34fdba021882bba31a85d9799b8a89ca", []],
   ["102d1fd4733b6df3c9ac36ee485598718424d05bfed5980102d28b7a7fef8cb4", []],
+  ["10481e66760f032b8dad774c5b99078c66912c986db5a63f6e1a8f41c08ff692", []],
   [
     "105f144b81f8c0ca2fcb9f7a576a5e6249cb92466035f90bb36ed3f7e32d4181",
     [
@@ -732,6 +738,7 @@ export const admittedDocuments: ReadonlyMap<
   ["1161f272130d62cd7859be048178d824695dc7143cb52bda18fb8f2ee73f7d5f", []],
   ["11798c71b6b19899213df229fcc1b08c3234a977924a884332d7ef42c0381570", []],
   ["118f231e444464418f866c5ac0cdb310e2d0a15420a648420d4556a7c0a34232", []],
+  ["11ebd64b9daf7e20b6956870acbf93841e0ea0b6b5d5a188f1dbd4f59a902fb4", []],
   ["11ed82f94550c47cab40c1eb21adda7a6157236f9afbc12d1bd514eb37c07496", []],
   ["11f82a65556036963469f613ef5bc6ca9c37a3eb39cafa1c305c5c3dfd7e5b0d", []],
   ["123fa9d82c88f27df03d49461a4f720250847cf70d2fa1b385e57b8f3779344a", []],
@@ -1639,6 +1646,7 @@ export const admittedDocuments: ReadonlyMap<
   ["212e9e51d7dcd0070bc6045ca2b9848e6263cbf01a059bb76dcc55ec68d6b8d9", []],
   ["2156e270e16a8fc3ff94afde8e8ea3983e62e414e7fc7804cb45689a8d6dced8", []],
   ["215cbf1f0993491ed51c0bd66f4bb76ae5204f363c3512e1cf6f3772495f2e4d", []],
+  ["2186a10c7145088e78f66174b25e0c36fb3f69049e7845c9f4edb4deeb92c33a", []],
   ["218b2b1c0a580c0be31b2de72f838f5400c8318a9744426dfaeb6c8716c6d6db", []],
   ["21aa832c65a2bd633eef1284fc9d68efe785d52afeeef80c3c538c720eca7eb7", []],
   ["21f9e74eba0c39fb8520e7c5dc16427a6990ec1d81490f3c289734db37dfb961", []],
@@ -2218,6 +2226,7 @@ export const admittedDocuments: ReadonlyMap<
   ["2fb22752c9d76e9cad6a94904eac057c62521eb5614121ac8b7dacfff54ab663", []],
   ["2fb466c91070ff1b76ec71cf81bca7ca77f92c6374c0dc3e63da6c4567dec468", []],
   ["2fd7338022c233bd3b5486309600f99e543829e67f7300d5992a3a173ef591a3", []],
+  ["2fd9bcc12aa4cafde837a40e4e5381ff0afcd5c8b383c6dded69db12e2b4f231", []],
   ["2ff977ef6f41f3810a5a8ed02a559404c64dd3978d2ed96529d681f9de0b48ab", []],
   [
     "301dcf5c976f1c287be68efbe930cf8659f6dddfd6dddf7c8cb2f04a499bf15d",
@@ -9735,6 +9744,7 @@ export const admittedDocuments: ReadonlyMap<
   ["c244efc2557680eef115567e816032f1975ce61ed07d4e1598316812ccfe5ff4", []],
   ["c24dfbe0f4307d4000a1b2435de4d0ee0fd9a1860a8d3a613e36bcdf061028e2", []],
   ["c28496b720cd4a10a9a39810c80f9746fb005f68ae0046e9a2293a8d54fa6436", []],
+  ["c28ae6ff9f1f8a06f2aad6ff4bf284bddbeb5ed00144e585e51e6fd70285d90b", []],
   ["c2a4e0a4e79a4abcbe00be6dcadbe79695e5c559152bd02becab3e12bf6a433d", []],
   [
     "c2cbebb10a9fe90c80091bd284adefe7cb23754824f0f3dd93371899849b5c01",
@@ -10165,6 +10175,7 @@ export const admittedDocuments: ReadonlyMap<
       [96, "", "data-reading-type"],
     ],
   ],
+  ["c96019cab10e0d7e825e1593df0e324ffcd22f7c97cc58969a3a739b4b2c30fb", []],
   ["c97f9187b8b2e9573b69d781d68917777214e7ef8e5f71227623294fe5cb02fa", []],
   ["c9802da37cf03c848d3a4af87be143b442a2f4934ccc224effd913f8a160d991", []],
   ["c9815ba3ef4c0018fb15f784b203e7a460d6bc0452ed3c47bba10a6b6660d7d4", []],

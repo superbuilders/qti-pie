@@ -1305,17 +1305,14 @@ const elementOf = (element: BodyElement<RedactedLevel>, key: Key, walk: Walk): R
       ? createElement("div", { "data-slot": "plate-table", key: at }, writtenAt("table"))
       : writtenAt(at);
   const preceding = spokenBefore(elementKey(element.path), "readAloudText", walk);
-
-  if (walk.standing !== "flow") {
-    return preceding.length === 0
-      ? elementAt(key)
-      : createElement(Fragment, { key }, preceding, elementAt("block"));
-  }
-
-  const following = [
-    ...answersAfter(element, inner, walk),
-    ...disclosuresAfter(element, inner, walk),
-  ];
+  /**
+   * The right answers and the glossary's disclosures follow an element at a flow position alone;
+   * the control the plan places before it precedes it wherever the walk writes it.
+   */
+  const following =
+    walk.standing === "flow"
+      ? [...answersAfter(element, inner, walk), ...disclosuresAfter(element, inner, walk)]
+      : [];
 
   return preceding.length === 0 && following.length === 0
     ? elementAt(key)
@@ -1348,14 +1345,12 @@ const interactionOf = (
 
   const rendered = walk.scope.interaction(interaction, key);
   const preceding = spokenBefore(interactionKey(interaction), "readAloudPrompt", walk);
-
-  if (walk.standing !== "flow") {
-    return preceding.length === 0
-      ? rendered
-      : createElement(Fragment, { key }, preceding, rendered);
-  }
-
-  const following = writtenOf(walk.scope.answer(interaction, "answer"));
+  /**
+   * The right answer the seam writes apart follows an interaction at a flow position alone; the
+   * control the plan places before it precedes it wherever the walk writes it.
+   */
+  const following =
+    walk.standing === "flow" ? writtenOf(walk.scope.answer(interaction, "answer")) : [];
 
   return preceding.length === 0 && following.length === 0
     ? rendered
