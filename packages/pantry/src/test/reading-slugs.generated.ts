@@ -268,6 +268,10 @@ export const readingSlugs = [
   "inline-choice-required",
   "end-attempt-validation",
   "pci-wait-before-fallback",
+  "class-keyed-operators",
+  "outside-grader-family",
+  "reply-summary",
+  "dated-timeback-fallbacks",
 ] as const;
 
 /**
