@@ -26,6 +26,8 @@
  *
  * @module
  */
+import { censusOperators } from "#processing/alpha/operators/outside-graders.census.ts";
+import { invariant } from "#processing/invariant.ts";
 import { recordedOperator } from "#processing/operator.ts";
 import type { RecordedEntry, RecordedResult } from "#processing/operator.ts";
 import type { ValueType } from "#processing/value.ts";
@@ -683,3 +685,29 @@ export const asyncScoreOperator = recordedOperator({
   operands: [],
   result: floatScore,
 });
+
+/**
+ * Each outside grader's scale, by the name its demands carry: what its score is out of as its
+ * contract states it (the census row's `scale`, GRADER-FAMILY's registry), 1 or 100. Every
+ * instance of the family has its census row (`outside-graders.census.test.ts` holds both ways), so
+ * an instance with none is a defect of this module, refused where it loads.
+ */
+const scales: ReadonlyMap<string, 1 | 100> = new Map([
+  ...instances.map(([digest, name]): readonly [string, 1 | 100] => {
+    const row = censusOperators.find((each) => each.digest === digest);
+    invariant(row !== undefined, `outside grader ${name} has a census row, so a scale`);
+
+    return [name, row.scale];
+  }),
+  ...censusOperators
+    .filter((row) => row.digest === undefined)
+    .map((row): readonly [string, 1 | 100] => [row.class, row.scale]),
+]);
+
+/**
+ * What an outside grader's score is out of, as its contract states it: 1 or 100.
+ *
+ * @param operator - The grader's name, as its demand carries it (`Demand.operator`).
+ * @returns Its scale; 1, the family's, for a name no grader carries.
+ */
+export const graderScale = (operator: string): 1 | 100 => scales.get(operator) ?? 1;

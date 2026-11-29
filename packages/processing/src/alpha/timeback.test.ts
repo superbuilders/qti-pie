@@ -363,12 +363,12 @@ describe("com.alpha-1edtech.ExternalApiScore", () => {
           const got = score ?? 0;
           const scale = score !== undefined && score > 1 && score <= 100 ? 100 : 1;
           const correct = score !== undefined && (scale === 100 ? score >= 70 : score >= 0.7);
+          // The rules read the score held to the grader's scale, [0, 1].
+          const read = Math.min(got, 1);
+          assert.strictEqual(result.kind, "done");
           assert.deepStrictEqual(timeBackSummary(item, result, replies), {
             correct,
-            feedback:
-              result.kind === "failed"
-                ? { identifier: "correct", value: "Correct" }
-                : { identifier: "FEEDBACK", value: got >= 1 ? "correct" : "incorrect" },
+            feedback: { identifier: "FEEDBACK", value: read >= 1 ? "correct" : "incorrect" },
             fullMarks: score === undefined ? 100 : scale,
             kind: "graded",
             score: got,
@@ -495,16 +495,13 @@ describe("the reply decoders", () => {
     everyMember(
       ctx,
       {
-        box: "no reply, JSON null, an object without outcomes, outcomes not an object, and a score that is no number, each at the named outcome, SCORE and score",
+        box: "no reply, JSON null, an object without outcomes, outcomes not an object, and a score that is null at the named outcome, SCORE and score",
         members: [
           undefined,
           null,
           {},
           { outcomes: [] },
           { outcomes: "1" },
-          { outcomes: { API: "1" } },
-          { outcomes: { SCORE: "1" } },
-          { outcomes: { score: true } },
           { outcomes: { API: null, SCORE: null, score: null } },
         ],
         oracle: "TimeBack's service: external-api-score.ts, a reply with no score is 0",
@@ -524,7 +521,7 @@ describe("the reply decoders", () => {
       {
         base: "float",
         kind: "single",
-        value: 80,
+        value: 1,
       },
     );
     assert.deepStrictEqual(
@@ -543,7 +540,7 @@ describe("the reply decoders", () => {
         : undefined,
       [
         ["FEEDBACK", "Correct"],
-        ["SCORE", 85],
+        ["SCORE", 1],
         ["feedback", "Correct"],
       ],
     );

@@ -427,8 +427,9 @@ export const timeBackSummary = (
 
 /**
  * The outcomes a done grade of an item TimeBack's service grades shows its candidate: the core's
- * `candidateOutcomes`, MAXSCORE the outside grader's scale where one gave a score
- * ({@link timeBackSummary}'s full marks).
+ * `candidateOutcomes`; where an outside grader gave a score, SCORE its score as it sent it and
+ * MAXSCORE its scale ({@link timeBackSummary}'s score and full marks), as the old service showed
+ * them, whatever scale the item's rules read the score on (`onScale`).
  *
  * @param item - The item.
  * @param result - The done result.
@@ -443,6 +444,7 @@ export const timeBackOutcomes = (
   const shown = new Map(candidateOutcomes(item, result));
   const verdict = deciding(replies)?.verdict;
   if (verdict !== undefined) {
+    shown.set("SCORE", single("float", verdict.score));
     shown.set("MAXSCORE", single("float", verdict.scale));
   }
 

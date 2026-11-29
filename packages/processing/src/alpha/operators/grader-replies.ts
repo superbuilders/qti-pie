@@ -16,6 +16,7 @@
  *
  * @module
  */
+import { graderScale } from "#processing/alpha/operators/outside-graders.ts";
 import type { Demand, Evaluation } from "#processing/run.ts";
 import { recordOf, single, textValue } from "#processing/value.ts";
 import type { RecordField, Value } from "#processing/value.ts";
@@ -96,8 +97,28 @@ const noVerdict: GraderVerdict | undefined = undefined;
 const verdictOf = (score: number, hundred: boolean): GraderVerdict => {
   const scale = hundred || (score > 1 && score <= 100) ? 100 : 1;
 
-  return { correct: scale === 100 ? score >= 70 : score >= 0.7, scale, score };
+  return {
+    correct: scale === 100 ? score >= 70 : score >= 0.7,
+    scale,
+    score: Number.isFinite(score) ? score : 0,
+  };
 };
+
+/**
+ * A score as the item's rules read it: the grader's score held to [0, the grader's own scale] (its
+ * contract's, `graderScale`). A score within its grader's contract is unchanged; an 85 from a
+ * grader out of 1 is 1, so no reply puts SCORE past an item's maximum (a `score-bound` failure,
+ * which the service answers 422) where the old service let the verdict stand. Held, not rescaled:
+ * every rule TimeBack's items write on such a SCORE compares it with 1 or less (`SCORE >= 1` on
+ * the 0-1 graders), and a held score passes each exactly where the old service's raw one did. The
+ * verdict, the reply's score and its full marks stay the grader's own (`timeBackSummary`).
+ *
+ * @param verdict - The old service's verdict of the score.
+ * @param scale - The grader's scale.
+ * @returns The score the rules read.
+ */
+export const onScale = (verdict: GraderVerdict, scale: number): number =>
+  Math.min(Math.max(verdict.score, 0), scale);
 
 /**
  * The feedback a verdict carries where the grader gave none: Correct or Incorrect.
@@ -109,7 +130,9 @@ const verdictFeedback = (verdict: GraderVerdict): string =>
   verdict.correct ? "Correct" : "Incorrect";
 
 /**
- * The answer an outside grader's operator takes: its score as its demanded type has it.
+ * The answer an outside grader's operator takes: its score as its demanded type has it, held to
+ * the grader's own scale ({@link onScale}), so the item's rules read a score within the grader's
+ * contract whatever number it sent.
  *
  * @param demand - The operator's demand.
  * @param score - The grader's score, 0 where it gave none.
@@ -123,7 +146,10 @@ const answered = (
   feedback: string | undefined,
   verdict: GraderVerdict | undefined,
 ): GraderReply => {
-  const scored = single("float", score);
+  const scored = single(
+    "float",
+    verdict === undefined ? score : onScale(verdict, graderScale(demand.operator)),
+  );
   if (demand.result.cardinality !== "record") {
     return { answer: { kind: "answered", value: scored }, feedback, verdict };
   }
@@ -156,17 +182,21 @@ export const externalApiReply = (reply: unknown, demand: Demand): GraderReply =>
       present(member(outcomes, "SCORE")) ??
       present(member(outcomes, "score")))
     : undefined;
-  if (typeof score !== "number" || !Number.isFinite(score) || !isObject(outcomes)) {
+  if (score === undefined || !isObject(outcomes)) {
     return answered(demand, 0, noFeedback, noVerdict);
   }
 
   const feedback = present(member(outcomes, "FEEDBACK")) ?? present(member(outcomes, "feedback"));
 
-  const verdict = verdictOf(score, false);
+  // A score that is no JSON number is read as the old service read it, through ECMAScript's
+  // Number (external-api-score.ts:186, "A score that is not a number compares as JavaScript
+  // compares it with a number"): "0.85" is 0.85, "85" 85, true 1, "" and false 0, "abc" and an
+  // object NaN, which passes no threshold. verdictOf carries a score that is not finite as 0.
+  const verdict = verdictOf(Number(score), false);
 
   return answered(
     demand,
-    score,
+    verdict.score,
     typeof feedback === "string" && feedback !== "" ? feedback : verdictFeedback(verdict),
     verdict,
   );

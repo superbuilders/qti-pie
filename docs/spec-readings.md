@@ -5897,6 +5897,18 @@ C2: the oracle's own reader.)
        is read as the `qti-base-value` it spells (`src/alpha/value-literals.ts`); QTI 3.0.1's expression group has no
        `qti-value`, and the old service bound both names to one `baseValue` (`expressions/built-in.ts:31-32`), which
        refuses one without a `base-type`, as the core still does.
+     - `outside-grader-held-score` and `outside-grader-number` (DR-F3, `src/alpha/operators/grader-replies.ts`):
+       the score an outside grader's operator hands the item's rules is held to [0, the grader's own scale]
+       (`onScale`; the scale its contract states, from GRADER-FAMILY's registry: every ExternalApiScore instance 1,
+       the free-response grader 100, `graderScale` by the census row's `scale`), so a reply past its grader's
+       contract (an 85 from a grader out of 1) never puts SCORE past the item's `normal-maximum`, which the core fails
+       as `score-bound` and the service answers 422, where the old service let the verdict stand; held, not rescaled,
+       because every rule TimeBack's items write on such a SCORE compares it with 1 or less (`SCORE >= 1`), which a
+       held score passes exactly where the raw one did. The verdict, the reply's score and the SCORE and MAXSCORE
+       `timeBackOutcomes` shows stay the grader's own. And a score that is no JSON number is read through ECMAScript's
+       `Number`, as the old service read it (`external-api-score.ts:186-191`: `"0.85"` 0.85, `"85"` 85, `true` 1, `""`
+       0, `"abc"` NaN, which passes no threshold; a number that is not finite stands as 0 in the score). The permanent
+       form is content: each such SCORE declaring its grader's scale as `normal-maximum` and graders answering numbers.
      - `outside-grader-operands`: an ExternalApiScore's operands are dropped; its items write the grader's prompt there
        for the grader to read in the item's XML, and the old service never evaluated them (`custom-operator.ts`,
        `graderOperands`).
