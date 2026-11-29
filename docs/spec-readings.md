@@ -5895,9 +5895,16 @@ C2: the oracle's own reader.)
      - `outside-grader-operands`: an ExternalApiScore's operands are dropped; its items write the grader's prompt there
        for the grader to read in the item's XML, and the old service never evaluated them (`custom-operator.ts`,
        `graderOperands`).
-     - `legacy-maximum`: where SCORE declares no `normal-maximum`, it is declared from MAXSCORE's declared default above
-       0, else 1 where an outside grader scores the item, as the old service read full marks (`process.ts`, `summarize`
-       and `fullMarks`), so the core's scoring law, which reads declarations alone, gives the credit the old service gave.
+     - `legacy-maximum`: where SCORE declares no usable `normal-maximum`, it is declared from MAXSCORE's declared
+       default above 0, else 1 where an outside grader scores the item, else as STORE-DECLARE's RULE-FULL-MARKS infers
+       the old service's full marks from the program (`src/alpha/legacy-maximum.ts`): every path of the program run
+       abstractly, each giving the ceiling the old service read on it (a positive MAXSCORE, else the first mapping's
+       maximum where a mapping ran, plus the area mappings SCORE was mapped through, else the largest literal SCORE,
+       else 1 where SCORE cannot pass 1), declared where every path that can score agrees, the item left as it is
+       where none does; a program that sets SCORE nowhere and decides by an and/or condition gains `SCORE = 1` after
+       each such condition, and SCORE's declaration where it has none, where that reproduces the old verdict on every
+       run (`process.ts`, `summarize` and `fullMarks`). So the core's scoring law, which reads declarations alone,
+       gives the credit the old service gave.
      - `text-entry-normalise` (DR-F1, DEV-RULINGS §1): a string response bound to a text-entry or extended-text
        interaction is bound after the old service's text normalisation (zero-width characters deleted, white-space
        runs one space and trimmed, curly quotes straight, dashes as `-`) and, where the whole text is arithmetic-like,
