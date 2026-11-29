@@ -24,6 +24,7 @@ import {
   outsideGraderUnreadDefault,
 } from "#processing/alpha/timeback/outside-grader-outcomes.ts";
 import { repeatedChoiceInInteraction } from "#processing/alpha/timeback/choice-scope.ts";
+import { textEntryKeys } from "#processing/alpha/timeback/text-entry-keys.ts";
 import { valueLiterals } from "#processing/alpha/value-literals.ts";
 import { timeBackXml } from "#processing/alpha/timeback-xml.ts";
 import { compileItemOver } from "#processing/compile/document.ts";
@@ -158,6 +159,7 @@ const fallbacks: readonly ((root: XmlElement) => XmlElement)[] = [
   outsideGraderUnreadDefault,
   outsideGraderNullScore,
   stringNumberComparison,
+  textEntryKeys,
 ];
 
 /**

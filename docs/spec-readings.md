@@ -5931,7 +5931,11 @@ C2: the oracle's own reader.)
        runs one space and trimmed, curly quotes straight, dashes as `-`) and, where the whole text is arithmetic-like,
        its arithmetic spelling (spaces around brackets and signs deleted, whole thousands groups without commas, `×`
        and `·` as `*`, `÷` as `/`) (`normalize-text.ts:18-40`, `:85-110`); the core's comparison stays exact
-       (`timeBackResponses`, `src/alpha/timeback-responses.ts`).
+       (`timeBackResponses`, `src/alpha/timeback-responses.ts`). The old service normalised both operands, so the keys
+       such a response is compared with are read through the same function (`text-entry-keys`,
+       `src/alpha/timeback/text-entry-keys.ts`): its correct values, its map keys (the last of two keys that read as one
+       standing, as the old service's maps kept it) and the string literals beside it in match, string-match, member,
+       contains, delete and substring.
      - `typed-number-reading` (DR-F2, DEV-RULINGS §2): an integer or float response's text is read as the old
        service's `canonicalNumeric` (`values.ts:294-315`): a whole thousands grouping loses its commas, an integer with
        an all-zero fraction is that integer, a float is a finite decimal numeral (`1e400` is none, as `Number.isFinite`
