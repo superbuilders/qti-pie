@@ -134,6 +134,36 @@ const cases: readonly {
       `<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>`,
     ),
   },
+  {
+    code: "response-binding",
+    name: "a text entry bound to a multiple string response its accepted texts list",
+    xml: item(
+      `<qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="string"><qti-correct-response><qti-value>1.5</qti-value><qti-value>1.50</qti-value></qti-correct-response></qti-response-declaration>${floatScore}`,
+      `<qti-text-entry-interaction response-identifier="RESPONSE"/>`,
+      `<qti-response-processing><qti-response-condition><qti-response-if><qti-or><qti-match><qti-variable identifier="RESPONSE"/><qti-base-value base-type="string">1.5</qti-base-value></qti-match><qti-match><qti-variable identifier="RESPONSE"/><qti-base-value base-type="string">1.50</qti-base-value></qti-match></qti-or><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value></qti-response-else></qti-response-condition></qti-response-processing>`,
+    ),
+  },
+  {
+    code: "response-binding",
+    name: "a text entry bound to a multiple string response matched with its one correct value",
+    xml: item(
+      `<qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="string"><qti-correct-response><qti-value>2</qti-value></qti-correct-response></qti-response-declaration>${floatScore}`,
+      `<qti-text-entry-interaction response-identifier="RESPONSE"/>`,
+      `<qti-response-processing><qti-response-condition><qti-response-if><qti-match><qti-variable identifier="RESPONSE"/><qti-correct identifier="RESPONSE"/></qti-match><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-if></qti-response-condition></qti-response-processing>`,
+    ),
+  },
+  {
+    code: "unknown-identifier",
+    name: "a choice interaction naming its response in QTI 2's responseIdentifier",
+    xml: item(
+      `${choiceResponse}${floatScore}`,
+      choiceBody.replace(
+        'response-identifier="RESPONSE" max-choices="1"',
+        'responseIdentifier="RESPONSE" maxChoices="1"',
+      ),
+      `<qti-response-processing><qti-response-condition><qti-response-if><qti-match><qti-variable identifier="RESPONSE"/><qti-correct identifier="RESPONSE"/></qti-match><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-if></qti-response-condition></qti-response-processing>`,
+    ),
+  },
 ];
 
 /**
@@ -252,7 +282,7 @@ describe("TimeBack's dated content readings", () => {
       everyMember(
         ctx,
         {
-          box: "every generated item: template spellings, several keys under one and two choices, SCORE integer and undeclared, no declared maximum, a text entry bound to an identifier",
+          box: "every generated item: template spellings, several keys under one and two choices, SCORE integer and undeclared, no declared maximum, a text entry bound to an identifier or to a multiple string, a QTI 2 responseIdentifier",
           members: [first, ...rest],
           oracle:
             "STORE-DECLARE's content rules and full-marks shim: the item as read compiles on qti-pie",
@@ -319,6 +349,44 @@ describe("TimeBack's dated content readings", () => {
       right.kind === "graded" ? [right.score, right.fullMarks, right.correct] : [],
       [2, 2, true],
     );
+
+    const wrong = summaryFor(compiled, "B");
+    assert.strictEqual(wrong.kind === "graded" ? wrong.correct : undefined, false);
+  });
+
+  it("grade a multiple-declared text entry as the one text it posts, right on any accepted text", () => {
+    const compiled = timeBack(
+      cases.find((each) => each.name.startsWith("a text entry bound to a multiple string"))?.xml ??
+        "",
+    );
+    const answer = (text: string) => {
+      const graded = gradedOnce(
+        compiled,
+        new Map([["RESPONSE", textValue("string", text)]]),
+        new Map(),
+      );
+
+      return "failure" in graded
+        ? assert.fail("graded")
+        : summaryOf(compiled, graded.result, noGraderFeedback);
+    };
+    for (const [text, correct] of [
+      ["1.5", true],
+      ["1.50", true],
+      ["2", false],
+    ] as const) {
+      const summary = answer(text);
+      assert.strictEqual(summary.kind === "graded" ? summary.correct : undefined, correct, text);
+    }
+  });
+
+  it("grade a choice interaction written with QTI 2's responseIdentifier as its response's", () => {
+    const compiled = timeBack(
+      cases.find((each) => each.name.startsWith("a choice interaction naming its response"))?.xml ??
+        "",
+    );
+    const right = summaryFor(compiled, "A");
+    assert.strictEqual(right.kind === "graded" ? right.correct : undefined, true);
 
     const wrong = summaryFor(compiled, "B");
     assert.strictEqual(wrong.kind === "graded" ? wrong.correct : undefined, false);
