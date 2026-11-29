@@ -78,6 +78,8 @@ import type {
   FrameToPage,
   PciFrameRoute,
   RouteFailure,
+  ScriptUrl,
+  ThrewFailure,
 } from "#plate/pci/frame-protocol.ts";
 import type { BoundConfiguration, PageMessage } from "#plate/ui/portable-custom/protocol.ts";
 import type { presenceBeaconPeriodMillis, presenceInputEvents } from "#plate/ui/presence/beacon.ts";
@@ -1338,28 +1340,64 @@ export const bootFrame = (own: string): void => {
   builtins.set(bridgeId, bridge);
   builtins.set("require", requireModule);
   Object.assign(window, { define, qtiCustomInteractionContext: bridge });
-  window.addEventListener("error", (event: ErrorEvent) => {
-    const running = runningLoad();
-    const masked = event.filename === "";
-    const thrown = {
-      cause: "threw",
-      column: event.colno,
-      line: event.lineno,
-      message: event.message,
-      url: event.filename,
-    } as const;
 
-    if (running === undefined) {
-      fail(masked ? { cause: "masked" } : thrown);
-    } else {
-      running.settle({
-        failure: masked
-          ? { cause: "masked", module: running.id, url: running.url }
-          : { ...thrown, module: running.id },
-        kind: "failed",
-      });
-    }
-  });
+  /**
+   * Report whether a value is the file an unmasked error was thrown in: an absolute URL, its
+   * scheme before a colon.
+   *
+   * @param node The value.
+   * @returns Whether it is.
+   */
+  const isScriptUrl = (node: unknown): node is ScriptUrl => isString(node) && node.includes(":");
+
+  /**
+   * Read an `error` event at the window as the throw it reports: its message, and the file, line
+   * and column it was thrown at, where the event carries them all, as the browser's `ErrorEvent`
+   * for an unmasked error does; none for a masked error, whose file is empty, or for any event a
+   * script dispatched itself, a plain `Event` that carries none. The one maker of a `threw`, so the
+   * frame never posts one the island refuses.
+   *
+   * @param event The event.
+   * @returns The throw, none where the event names no file.
+   */
+  const thrownOf = (event: Event): ThrewFailure | undefined => {
+    const fields: unknown = event;
+
+    return isObject(fields) &&
+      isScriptUrl(fields["filename"]) &&
+      isNumber(fields["lineno"]) &&
+      isNumber(fields["colno"]) &&
+      isString(fields["message"])
+      ? {
+          cause: "threw",
+          column: fields["colno"],
+          line: fields["lineno"],
+          message: fields["message"],
+          url: fields["filename"],
+        }
+      : undefined;
+  };
+
+  window.addEventListener(
+    "error",
+    (event: Event) => {
+      const running = runningLoad();
+      const thrown = thrownOf(event);
+
+      if (running === undefined) {
+        fail(thrown ?? { cause: "masked" });
+      } else {
+        running.settle({
+          failure:
+            thrown === undefined
+              ? { cause: "masked", module: running.id, url: running.url }
+              : { ...thrown, module: running.id },
+          kind: "failed",
+        });
+      }
+    },
+    { capture: true },
+  );
   window.addEventListener("unhandledrejection", (event: PromiseRejectionEvent) => {
     const cause: unknown = event.reason;
 
