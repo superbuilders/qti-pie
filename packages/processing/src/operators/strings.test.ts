@@ -7,7 +7,8 @@ import { assert, describe, it } from "@effect/vitest";
 import { Duration, Effect, Formatter } from "effect";
 import type { Expression } from "#processing/ir.ts";
 import { singleBoolean } from "#processing/operators/operator.ts";
-import { foldCase, stringsOperators } from "#processing/operators/strings.ts";
+import { Matcher } from "@bjornpagen/grizzle-text/regex/match";
+import { foldCase, matcherOf, stringsOperators } from "#processing/operators/strings.ts";
 import { valuesOperators } from "#processing/operators/values.ts";
 import {
   element,
@@ -100,7 +101,7 @@ const patternMatch = (pattern: string, text: string): Value =>
     nodeOf(
       "pattern-match",
       [string(text)],
-      { pattern: { kind: "literal", value: pattern } },
+      { pattern: { kind: "literal", value: matcherOf(pattern) ?? assert.fail(pattern) } },
       singleBoolean,
     ),
   );
@@ -246,6 +247,19 @@ describe("the strings family's attributes", () => {
         0,
       ).ok,
     );
+
+    const compiled = stringsOperators["pattern-match"].read(
+      element("qti-pattern-match", { pattern: "[0-9]+" }, []),
+      context,
+      0,
+    );
+    assert.isTrue(
+      compiled.ok &&
+        compiled.value.pattern.kind === "literal" &&
+        compiled.value.pattern.value instanceof Matcher,
+      "a literal pattern's matcher is built once, when the document is compiled, never at a grading",
+    );
+
     assert.deepStrictEqual(
       stringsOperators["pattern-match"].read(
         element("qti-pattern-match", { pattern: "{digits}" }, []),

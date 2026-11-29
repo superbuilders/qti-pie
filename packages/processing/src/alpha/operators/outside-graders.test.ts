@@ -24,6 +24,7 @@ const graderUri = "https://grader.example/essay/submit";
  * SHA-256.
  */
 const grader = recordedOperator({
+  handoff: false,
   key: { digest: definitionDigest(graderUri), kind: "sha256", name: "test-essay-grader" },
   maximum: undefined,
   operands: [],
@@ -34,6 +35,7 @@ const grader = recordedOperator({
  * The tests' URI-keyed operator, beside it in one table.
  */
 const byUri = recordedOperator({
+  handoff: false,
   key: { definition: "urn:test:essay", kind: "uri" },
   maximum: undefined,
   operands: [],
@@ -42,7 +44,15 @@ const byUri = recordedOperator({
 
 const table = [grader, byUri] as const;
 
-const lookup = customOperatorIn(table);
+const byNames = customOperatorIn(table);
+
+/**
+ * The table's operator a `definition` names, written with no class.
+ *
+ * @param definition - The definition.
+ * @returns The operator.
+ */
+const lookup = (definition: string) => byNames({ class: undefined, definition });
 
 /**
  * A digest as a key holds it: 64 lowercase hex digits.
@@ -50,9 +60,10 @@ const lookup = customOperatorIn(table);
 const lowercaseDigest = regex("^[0-9a-f]{64}$", "u");
 
 /**
- * A generic essay grader's name.
+ * An outside grader's generic name: an essay grader's, or its host's kind and its digest's first
+ * twelve digits.
  */
-const essayName = regex("^alpha-essay-[a-z-]+$", "u");
+const graderName = regex("^(?:alpha-essay-[a-z-]+|[a-z-]+-[0-9a-f]{12})$", "u");
 
 /**
  * Any URL a module could write.
@@ -97,7 +108,14 @@ describe("an operator keyed by the SHA-256 of its definition", () => {
       nullOf({ base: "float", cardinality: "single" }),
     );
     assert.deepStrictEqual(pending.recorder.demands, [
-      { maximum: undefined, operands: [], operator: "test-essay-grader", place: 0 },
+      {
+        maximum: undefined,
+        operands: [],
+        operator: "test-essay-grader",
+        place: 0,
+        result: { base: "float", cardinality: "single" },
+        site: { definition: graderUri, outcome: undefined, response: undefined },
+      },
     ]);
 
     const answered = testRun(
@@ -129,33 +147,35 @@ describe("the registry's external essay graders", () => {
   const keyed = registered.flatMap(({ key }) => (key.kind === "sha256" ? [key] : []));
 
   it("keys each by a distinct SHA-256 in lowercase hex, named generically, and records each", () => {
-    assert.strictEqual(keyed.length, 5);
+    assert.strictEqual(keyed.length, 115);
     assert.strictEqual(new Set(keyed.map((key) => key.digest)).size, keyed.length);
     for (const key of keyed) {
       assert.match(key.digest, lowercaseDigest);
-      assert.match(key.name, essayName);
+      assert.match(key.name, graderName);
     }
 
-    assert.deepStrictEqual(
-      new Set(keyed.map((key) => key.name)),
-      new Set([
+    assert.includeMembers(
+      keyed.map((key) => key.name),
+      [
         "alpha-essay-submit",
         "alpha-essay-ai-grading",
         "alpha-essay-ap-grade",
         "alpha-essay-cs-autograde",
-      ]),
+      ],
     );
     for (const operator of registered) {
       if (operator.key.kind === "sha256") {
         assert.strictEqual(operator.kind, "recorded");
-        assert.deepStrictEqual(operator.operands, []);
+        assert.deepStrictEqual(operator.kind === "recorded" ? operator.operands : undefined, []);
       }
     }
   });
 
   it("lists no endpoint a synthetic one would find, and keeps the production lookup the table's", () => {
-    assert.isUndefined(customOperatorOf(graderUri));
-    assert.isUndefined(customOperatorOf(definitionDigest(graderUri)));
+    assert.isUndefined(customOperatorOf({ class: undefined, definition: graderUri }));
+    assert.isUndefined(
+      customOperatorOf({ class: undefined, definition: definitionDigest(graderUri) }),
+    );
   });
 
   it("writes no URL into a module of the registry", () => {

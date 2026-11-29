@@ -221,6 +221,11 @@ const readingEntries = {
       "plate draws and hit-tests a circle's percentage radius on the smaller side of its image (`#plate/graphic/geometry.ts`); pantry stores a shape's `coords` as written in `Attribute` and judges it by its value domain alone, reading no percentage",
     status: "G",
   },
+  "class-keyed-operators": {
+    owner:
+      "`@qti-pie/processing`'s registry (`customOperatorIn`, `src/registry.ts`) and its AsyncScore handoff (`CompiledItem.handoff`); pantry stores both attributes as written",
+    status: "G",
+  },
   "col-or-colgroup": {
     owner:
       "N5 Follow: `table`'s model restated, its `col`s or its `colgroup`s in one optional choice (`tableColumnEdits` of `src/grammar/facets.ts`); exempted in the content differential (`src/grammar/content.test.ts`)",
@@ -253,6 +258,11 @@ const readingEntries = {
   "data-ssml-judgement": {
     owner:
       'law "Data SSML" over `DataSsml`, `DataSsmlMember` and `DataSsmlProperty`, its `Data_SSML` checks over the table of the schema (`src/qti/data-ssml.ts`) and the rule over `RequiredSsmlProperty` (`src/qti/queries.ts`); the import\'s reading of the value into rows, judging nothing (`dataSsmlOf`, `src/vocab/data-ssml.ts`; `src/import/overlays/data-ssml.ts`); the law oracle\'s "Data SSML" over a document\'s rows (`dataSsmlBreachOf`, `src/test/oracle-laws/data-ssml.ts`; `src/test/oracle.ts`)',
+    status: "G",
+  },
+  "dated-timeback-fallbacks": {
+    owner:
+      "`@qti-pie/processing/alpha/timeback.ts` (`compileTimeBackItem`, `removeLegacyMaximumBy`), held by `src/alpha/timeback.test.ts`; pantry stores items as written",
     status: "G",
   },
   "default-hotspot": {
@@ -776,6 +786,11 @@ const readingEntries = {
     status: "G",
   },
   "outcome-only-expressions": { owner: "Q5.10 O4 (an ancestry flag)", status: "P" },
+  "outside-grader-family": {
+    owner:
+      "`@qti-pie/processing`'s outside-grader family (`src/alpha/operators/outside-graders.ts`) and its reply decoders (`src/alpha/operators/grader-replies.ts`); pantry stores the definition as written",
+    status: "G",
+  },
   "package-name": {
     owner:
       "`Package` keyed by `package` (`PackageName`, `src/qti/limits.ts`), the key every relation's `package` holds and the Package unit's (`PackageUnit`) (`src/qti/package.ts`); the manifest identifier as the package's data, its attribute's `value` (`manifestIdentifiers`, `src/qti/overlay-queries/package.ts`), held by AL3, its value domain and \"DocumentId key\" over the manifest's IDs; `readPackage(dir, name)` and `BadPackageName` (`src/import/read.ts`), `importRowsOf` and `importPackage` under that name, `insertWrite`, which only inserts (`src/qti/logins.ts`), the command line's `import <dir> <name>` (`src/cli/import.ts`); held by `src/import/package.test.ts` and `src/cli/output.db.test.ts`",
@@ -899,6 +914,11 @@ const readingEntries = {
   "repeated-wildcard-order": {
     owner:
       "content:automaton: `Follow` and `Last` keep the XSD's sequence order after a repeated wildcard; `content.test.ts`'s xmllint differential sets libxml2's widened verdict aside by this reading, and its reading-96 test exhausts the two widened models",
+    status: "G",
+  },
+  "reply-summary": {
+    owner:
+      "`@qti-pie/processing`'s `summaryOf` and `candidateOutcomes` (`src/summary.ts`), and its declarations' `candidate` (`src/compile/declarations.ts`); pantry stores `view` as written",
     status: "G",
   },
   "resource-href": {

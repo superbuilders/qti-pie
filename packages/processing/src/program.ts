@@ -13,6 +13,7 @@ import type {
 } from "#processing/ir.ts";
 import type { Interaction } from "#processing/compile/body.ts";
 import type { Digest } from "#processing/graded.ts";
+import type { Demand } from "#processing/run.ts";
 import type { Single, Value, ValueType } from "#processing/value.ts";
 
 /**
@@ -46,6 +47,10 @@ export type LookupTable =
  */
 export interface Declaration {
   /**
+   * Whether a candidate may see it: it declares no `view`, or its view lists `candidate`.
+   */
+  readonly candidate: boolean;
+  /**
    * The correct response a response declares, NULL where none (and for every other role).
    */
   readonly correct: Value;
@@ -66,6 +71,11 @@ export interface Declaration {
    * A response's mapping.
    */
   readonly mapping: Mapping | undefined;
+  /**
+   * An outcome's `mastery-value`, the value at or above which its candidate has mastered what it
+   * measures (QTI 3.0.1 §4.5.9, reading `reply-summary`).
+   */
+  readonly masteryValue: number | undefined;
   /**
    * An outcome's `normal-maximum`.
    */
@@ -170,6 +180,12 @@ export interface CompiledItem {
    */
   readonly declarations: ReadonlyMap<string, Declaration>;
   readonly digest: Digest;
+  /**
+   * Its handoff: the demand of its first operator, in document order, whose service takes each
+   * attempt off before any rule runs (a recorded operator whose entry says `handoff`, TimeBack's
+   * AsyncScore). Every attempt is pending on it until its answer is in. None for every other item.
+   */
+  readonly handoff: Demand | undefined;
   readonly identifier: string;
   /**
    * The interactions of its body that response admission judges (§7.19.7), in document order.

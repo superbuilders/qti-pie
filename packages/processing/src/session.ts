@@ -300,7 +300,21 @@ export const countsAttempt = (item: CompiledItem, responses: ReadonlyMap<string,
   });
 
 /**
- * Process one attempt.
+ * What an attempt of an item with a handoff waits for before any rule runs: the handoff's demand,
+ * until its answer or its decline is in at its place.
+ *
+ * @param attempt - The attempt.
+ * @returns The demand, or `undefined` where the attempt waits for none.
+ */
+const handoffDemand = (attempt: Attempt): Demand | undefined => {
+  const { handoff } = attempt.item;
+
+  return handoff === undefined || attempt.evaluations.has(handoff.place) ? undefined : handoff;
+};
+
+/**
+ * Process one attempt. An item with a handoff (`CompiledItem.handoff`) is pending on it before any
+ * rule runs, until its answer, or its decline, is in at the handoff's place.
  *
  * @param table - The standard operators.
  * @param attempt - The attempt.
@@ -313,6 +327,11 @@ export const attemptWith = <K extends ExpressionKind>(
   const numAttempts = countsAttempt(attempt.item, attempt.responses)
     ? attempt.numAttempts + 1n
     : attempt.numAttempts;
+  const handoff = handoffDemand(attempt);
+  if (handoff !== undefined) {
+    return { demands: [handoff], kind: "pending", numAttempts };
+  }
+
   const variables = startingVariables(attempt, numAttempts);
   const ran = runProcessing(table, attempt.item.responseProcessing, {
     declarations: attempt.item.declarations,
