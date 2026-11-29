@@ -693,7 +693,7 @@ var KEBAB = [
   "show-hide",
   "time-dependent"
 ];
-var AREA_READERS = new Set(["qti-select-point-interaction", "qti-position-object-interaction", "qti-position-object-stage"]);
+var AREA_READERS = new Set(["qti-select-point-interaction", "qti-position-object-interaction"]);
 var camel = (k) => k.replace(/-([a-z0-9])/g, (_m, c) => c.toUpperCase());
 var FROM_CAMEL = new Map(KEBAB.map((k) => [camel(k), k]));
 var PREFILTER = new RegExp(`\\s(${[...FROM_CAMEL.keys()].join("|")})\\s*=`);
@@ -2926,11 +2926,15 @@ function apply10(xml) {
     if (op.local === "qti-variable" || op.local === "qti-correct" || op.local === "qti-default") {
       const id = attr(op, "identifier");
       if (id === self)
-        return op.local === "qti-variable";
+        return true;
       const d = id === undefined ? undefined : decls.get(id);
       return d !== undefined && card(d) === "single";
     }
     return SINGLE_VALUED.has(op.local);
+  };
+  const correctCount = (id) => {
+    const cr = decls.get(id)?.children.find((c) => c.local === "qti-correct-response");
+    return cr === undefined ? 0 : cr.children.filter((c) => c.local === "qti-value").length;
   };
   const readsAsSingle = (ref, self) => {
     const p = ref.parent;
@@ -2938,7 +2942,9 @@ function apply10(xml) {
       return false;
     if (ref.local === "qti-map-response")
       return true;
-    if (ref.local === "qti-correct" || ref.local === "qti-default")
+    if (ref.local === "qti-default")
+      return false;
+    if (ref.local === "qti-correct" && correctCount(self) !== 1)
       return false;
     if (p.local === "qti-custom-operator" || UNARY.has(p.local))
       return true;
