@@ -114,9 +114,10 @@ const onMaintenance = (statement: string) =>
  * 55006, races it, and a backend's exit outlasts the wait on a loaded server (FORM-AUDIO's t4941,
  * 2026-11-28, at 70% memory pressure). A forced drop terminates any backend still in the database,
  * so it holds with no clock, as `scripts/db.sh` and the ledger's result install drop theirs. It
- * may end a backend of any login of the installation, since `scripts/db.sh migrate` grants each
- * login to the owner WITH INHERIT TRUE, and PostgreSQL terminates only a backend of a role whose
- * privileges the terminating role has (42501, CORE's t5075). A
+ * may end a backend of any role the owner made, since `scripts/db.sh` sets the owner's
+ * `createrole_self_grant` to `inherit` before any role is made, so each role the owner creates is
+ * the owner's to inherit from its making, and PostgreSQL terminates only a backend of a role whose
+ * privileges the terminating role has (42501, CORE's t5075, R1's t5169). A
  * layer whose pool was never ended has its sessions terminated with the database, and its next
  * statement fails naming the termination; grizzle gives the client no proof that a pool ended, so
  * one never used again is not seen here.

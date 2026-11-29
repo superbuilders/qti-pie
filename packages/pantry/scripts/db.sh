@@ -140,21 +140,25 @@ create() {
 # a local one. The logins are the catalog's, in the installation's role space <database>__ as check_clear reads it
 # (below): `grizzle roles` would load the config, and with it the whole composition, again for the same list.
 #
-# Each login is granted to the owner WITH INHERIT TRUE, so the owner holds the privileges of every login it made: a
-# drop `WITH (FORCE)` (drop below, pantry's src/test/file-database.ts, the ledger's result install) terminates each
-# backend still in the database, and PostgreSQL lets a role terminate only a backend of a role whose privileges it
-# has (42501 otherwise). A backend outlives its client's close by an exit PostgreSQL announces by no event, so a login's
-# backend may still stand at the drop (FORM-AUDIO's t4941 at 55006, CORE's t5075 at 42501, 2026-11-28). Since
-# PostgreSQL 16 the role that creates a role holds it with ADMIN OPTION alone, inheriting nothing, so the grant is
-# stated here, for exactly the logins of this installation's role space, never as pg_signal_backend, which reaches
-# every role on the server.
+# Before any role is made, the owner's sessions are set to grant each role they create to the owner WITH INHERIT
+# (`createrole_self_grant = 'inherit'`, a default of the owner's own, ALTER ROLE ... SET), so the owner holds the
+# privileges of every role it makes the moment that role exists: grizzle's installation's roles and logins, a test's
+# role made after the reset, any. A drop `WITH (FORCE)` (drop below, pantry's src/test/file-database.ts, the ledger's
+# result install) terminates each backend still in the database, and PostgreSQL lets a role terminate only a backend of
+# a role whose privileges it has (42501 otherwise). A backend outlives its client's close by an exit PostgreSQL
+# announces by no event, so a role's backend may still stand at the drop (FORM-AUDIO's t4941 at 55006, CORE's t5075 and
+# R1's t5169 at 42501, 2026-11-28). Since PostgreSQL 16 the role that creates a role holds it with ADMIN OPTION alone,
+# inheriting nothing, unless createrole_self_grant says otherwise; a sweep of the roles after the installation missed
+# a role made later (t5169). Never pg_signal_backend, which reaches every role on the server.
+self_granting() {
+	as_owner postgres -c "ALTER ROLE $owner SET createrole_self_grant = 'inherit'"
+}
+
 migrate() {
+	self_granting
 	as_migration migrate
 	local logins login file
 	logins="$(as_owner postgres -c "SELECT rolname FROM pg_roles WHERE rolcanlogin AND starts_with(rolname, '${QTI_PIE_PG_DATABASE}__') ORDER BY 1")"
-	for login in $logins; do
-		as_owner postgres -c "GRANT $login TO $owner WITH INHERIT TRUE"
-	done
 	[[ -z "${QTI_PIE_PG_PASSWORD_COMMAND:-}" ]] || return 0
 	mkdir -p "$QTI_PIE_PG_SECRETS"
 	chmod 700 "$QTI_PIE_PG_SECRETS"
