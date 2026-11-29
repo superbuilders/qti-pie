@@ -8,17 +8,18 @@
  *
  * - RP1, one control per reference, total over positions: an item that references the catalog from
  *   one position draws exactly one control where that position can hold one, at its place, and none
- *   where it cannot: below a link or a label, in a choice's content, which stands inside the
- *   choice's own control, in an Inline Choice's option, which admits only text, and beside an
- *   interaction at a phrasing position or in a formula's slot. A reference at a phrasing position,
- *   in a list item, a cell, a figure's caption, a definition's term, a prompt, a Gap Match's
- *   sentence or a Hot Text's passage holds its control after its own words.
+ *   where it cannot: below a link, a label or a `details`, in a choice's content, which stands
+ *   inside the choice's own control, in an Inline Choice's option, which admits only text, beside
+ *   an interaction at a phrasing position or in a formula's slot, and in content the child is not
+ *   shown, a hidden feedback block or a rubric block for the scorer. A reference at a phrasing
+ *   position, in a list item, a cell, a figure's caption, a definition's term, a prompt, a Gap
+ *   Match's sentence or a Hot Text's passage holds its control after its own words.
  * - RP2, one control per catalog, in document order: an item that references the catalog from two
  *   positions draws one control, at the first of them in document order that can hold one, two of
  *   one interaction among them (a prompt's words before its choice, a passage's words before its
- *   hottext): "A catalog is referenced from a specific portion of the content body by a specific,
- *   unique identifier" (information model §5.28), so a second reference reads the same card, keeps
- *   its words and takes no control.
+ *   hottext, a Hotspot's prompt before its hotspot): "A catalog is referenced from a specific
+ *   portion of the content body by a specific, unique identifier" (information model §5.28), so a
+ *   second reference reads the same card, keeps its words and takes no control.
  * - RP3, never inside another control: no control stands inside a `label`, a `button` or an `a`.
  *
  * The places: `before` a body block, its previous sibling; `after` the referencing element's own
@@ -27,10 +28,12 @@
  *
  * Kills: placing per reference rather than per catalog fails RP2 (two controls); a reference at a
  * phrasing position that takes no control fails RP1 at `phrase`; a prompt's or a passage's words
- * listed after the interaction's choices fail RP2 at `prompt-word + choice` and `passage +
- * hottext`; a control before an element whose parent fixes its place fails RP1 at `figcaption`; no
- * barrier at `label` fails RP3; and a plan that disagrees with the walk at a slotted or inline
- * interaction is a defect the render throws.
+ * listed after the interaction's choices fail RP2 at `prompt-word + choice`; choices that hold no
+ * region listed before the regions fail RP2 at `hotspot-prompt + hotspot`; a control before an
+ * element whose parent fixes its place fails RP1 at `figcaption`; no barrier at `label` fails RP3;
+ * and a slotted or an inline interaction's root planned as standing at a flow position takes the
+ * catalog's control where no control may stand, failing RP1 at `slotted` and `inline-root` and RP2
+ * at each with a later position.
  *
  * @module
  */
@@ -50,7 +53,12 @@ import { Item, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf, Responses } from "@qti-pie/plate/ui/client";
 import { boxHolds } from "#specimen/test/box.ts";
-import { bodyOf, declarations, positions } from "#specimen/ui/read-aloud-placement.dictionary.ts";
+import {
+  bodyOf,
+  declarations,
+  picture,
+  positions,
+} from "#specimen/ui/read-aloud-placement.dictionary.ts";
 import type { Position } from "#specimen/ui/read-aloud-placement.dictionary.ts";
 
 /**
@@ -105,7 +113,10 @@ const pageOf = (xml: string) =>
     const verdict = yield* admitted("placed.xml", new TextEncoder().encode(xml));
     const accepted = yield* Effect.fromOption(acceptedItem(verdict));
     const configuration = yield* configure({
-      assets: [[recording, "https://example.com/said.wav"]],
+      assets: [
+        [recording, "https://example.com/said.wav"],
+        [picture, "https://example.com/map.png"],
+      ],
       seed: "placed",
     });
     const props: ItemProps = {

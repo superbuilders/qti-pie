@@ -180,23 +180,3 @@ export class UnrenderedNode extends Data.TaggedError("UnrenderedNode")<{
     return `The server shell met ${this.detail}, which it cannot render: a module landed without the shell's view of its container, or a walk of an interaction's own content met one. Give the module its container view, as #plate/ui/item/interactions/position-object.tsx gives Position Object's, dispatched from renderContainer in #plate/ui/item/interactions/index.tsx.`;
   }
 }
-
-/**
- * The read-aloud plan placed a control before a node the walk writes at no flow position, or in a
- * formula's slot, where no control may stand beside it: a defect of plate's, since the plan
- * (`planOf` in `#plate/read-aloud/placement.ts`) and the walk read one standing of the same body.
- * It is thrown, never returned, so a catalog never silently loses its one control.
- */
-export class UnplacedControl extends Data.TaggedError("UnplacedControl")<{
-  /**
-   * The node's key in the plan: an element's path, or an interaction's.
-   */
-  readonly key: string;
-}> {
-  /**
-   * The node, and where the disagreement lies.
-   */
-  override get message(): string {
-    return `The read-aloud plan placed a control before the node at ${JSON.stringify(this.key)}, which the server shell writes at no flow position, so the control could not stand there. The plan's standing and the walk's disagree: fix referencesIn in #plate/ui/item/content.tsx, which plans each node where the walk writes it.`;
-  }
-}

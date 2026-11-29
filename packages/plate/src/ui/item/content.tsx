@@ -49,7 +49,7 @@ import { content as rubricContent } from "#plate/ui/item/contents/rubric.tsx";
 import { slotPlan } from "#plate/content/math-slots.ts";
 import type { SlotSize } from "#plate/content/math-slots.ts";
 import type { Credit, Formulas, Position, ReadsAloud } from "#plate/ui/item/context.ts";
-import { NestedInteraction, UnplacedControl, UnrenderedNode } from "#plate/ui/item/errors.ts";
+import { NestedInteraction, UnrenderedNode } from "#plate/ui/item/errors.ts";
 import { feedbackBlockOf, isExplanation } from "#plate/ui/item/feedback.tsx";
 import {
   headingLevelOf,
@@ -1175,32 +1175,27 @@ const disclosuresAfter = (
  * Make read-aloud's control the plan places before an element or an interaction, as its previous
  * sibling, at the top of what it reads (`placeOf` in `#plate/read-aloud/placement.ts`): a text's
  * control before an element, the prompt's before an interaction; none where the plan places none
- * there, or the catalog keeps no spoken card that gives audio. The plan is the one rule of where a
- * control stands, and the walk asks it at every element and interaction it writes, wherever it
- * writes it, a formula's slot among them; a plan that places a control before a node the walk
- * writes at no flow position is a defect of plate's, thrown, never a control silently lost.
+ * there, or the catalog keeps no spoken card that gives audio. The plan is the one judge of where a
+ * control stands, its positions computed once from the body ({@link referencesIn}); the walk asks
+ * it at every element and interaction it writes, wherever it writes it, a formula's slot among
+ * them, and draws what it places whatever the walk's own standing, so no control the plan places is
+ * lost and none is drawn where it places none.
  *
  * @param key The element's or the interaction's key in the plan.
  * @param part The part it reads, which names it.
  * @param walk The walk where it stands.
  * @returns The control, or nothing.
- * @throws {UnplacedControl} Where the plan places a control before a node at no flow position.
  */
 const spokenBefore = (
   key: string,
   part: "readAloudPrompt" | "readAloudText",
   walk: Walk,
-): readonly ReactNode[] => {
-  const planned = plannedAt(key, "before", walk);
-
-  if (Option.isSome(planned) && walk.standing !== "flow") {
-    throw new UnplacedControl({ key });
-  }
-
-  return Option.toArray(
-    Option.flatMap(planned, (catalog) => walk.spoken.readAloud(catalog, part, "read-aloud")),
+): readonly ReactNode[] =>
+  Option.toArray(
+    Option.flatMap(plannedAt(key, "before", walk), (catalog) =>
+      walk.spoken.readAloud(catalog, part, "read-aloud"),
+    ),
   );
-};
 
 /**
  * Write the props a term takes from the glossary: the id its disclosure's `summary` is named by,
@@ -1312,7 +1307,9 @@ const elementOf = (element: BodyElement<RedactedLevel>, key: Key, walk: Walk): R
   const preceding = spokenBefore(elementKey(element.path), "readAloudText", walk);
 
   if (walk.standing !== "flow") {
-    return elementAt(key);
+    return preceding.length === 0
+      ? elementAt(key)
+      : createElement(Fragment, { key }, preceding, elementAt("block"));
   }
 
   const following = [
@@ -1353,7 +1350,9 @@ const interactionOf = (
   const preceding = spokenBefore(interactionKey(interaction), "readAloudPrompt", walk);
 
   if (walk.standing !== "flow") {
-    return rendered;
+    return preceding.length === 0
+      ? rendered
+      : createElement(Fragment, { key }, preceding, rendered);
   }
 
   const following = writtenOf(walk.scope.answer(interaction, "answer"));
@@ -1463,10 +1462,7 @@ const slotsIn = (nodes: readonly RedactedNode[], walk: Walk): ReadonlyMap<string
               id,
               {
                 render: () => [
-                  ...spokenBefore(interactionKey(target.node), "readAloudPrompt", {
-                    ...walk,
-                    standing: "phrasing-only",
-                  }),
+                  ...spokenBefore(interactionKey(target.node), "readAloudPrompt", walk),
                   scope.interaction(target.node, `slot-${id}`),
                 ],
                 size: target.size,

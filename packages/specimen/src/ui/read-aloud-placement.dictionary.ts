@@ -26,19 +26,26 @@ export interface Position {
 }
 
 /**
- * The positions, in document order, the domain itself: the body proper (a block, a phrase, a list
- * item, a cell, a figure's caption, a definition's term, a label's words, a link's words), a
- * Choice's root, prompt, prompt words, choice and choice words, a Gap Match's gap text and
- * sentence words, a Hot Text's passage words and hottext, a Match's and an Order's choice words,
- * an Inline Choice's choice, a Text Entry's root inside a sentence, and a Text Entry a formula
- * draws in its slot. Each states where a control stands for it by HTML's content models: `a`
- * admits no interactive descendant and a `label` labels the first control inside it; a
- * `figcaption` and a `dt` take nothing before them in their parent; a choice's content stands
- * inside its own control; an `option` admits only text; and a phrasing position, or a formula's
- * slot, admits nothing beside an interaction.
+ * The positions, in document order, the domain itself: the body proper (a block, a Text Entry's
+ * root inside a sentence and one a formula draws in its slot, the words of a feedback block the
+ * child is not shown, of a rubric block for the scorer alone and of a `details`'s `summary`, a
+ * phrase, a list item, a cell, a figure's caption, a definition's term, a label's words, a link's
+ * words), a Choice's root, prompt, prompt words, choice and choice words, a Gap Match's gap text
+ * and sentence words, a Hot Text's passage words and hottext, a Match's and an Order's choice
+ * words, an Inline Choice's choice, and a Hotspot's prompt and its hotspot, a choice that holds no
+ * region of its own, after the interaction's image. Each states where a control stands for it by
+ * HTML's content models: `a` admits no interactive descendant and a `label` labels the first
+ * control inside it; a `figcaption` and a `dt` take nothing before them in their parent; a choice's
+ * content stands inside its own control; an `option` admits only text; and a phrasing position, or
+ * a formula's slot, admits nothing beside an interaction.
  */
 export const positions = dictionary<Position>([
   { name: "stem", place: "before" },
+  { name: "inline-root", place: "none" },
+  { name: "slotted", place: "none" },
+  { name: "feedback-hidden", place: "none" },
+  { name: "rubric-scorer", place: "none" },
+  { name: "summary", place: "none" },
   { name: "phrase", place: "after" },
   { name: "list", place: "after" },
   { name: "cell", place: "after" },
@@ -58,8 +65,8 @@ export const positions = dictionary<Position>([
   { name: "match-word", place: "none" },
   { name: "order-word", place: "none" },
   { name: "inline", place: "none" },
-  { name: "inline-root", place: "none" },
-  { name: "slotted", place: "none" },
+  { name: "hotspot-prompt", of: "hotspot-root", place: "prompt" },
+  { name: "hotspot", of: "hotspot-root", place: "within" },
 ]);
 
 /**
@@ -85,7 +92,14 @@ export const declarations = [
   declared("R-inline", "single", "identifier"),
   declared("R-entry", "single", "string"),
   declared("R-slotted", "single", "string"),
+  declared("R-hotspot", "single", "identifier"),
+  `<qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>`,
 ].join("");
+
+/**
+ * The package path of the Hotspot's picture, which the configuration's `assets` must give.
+ */
+export const picture = "images/map.png";
 
 /**
  * Write the body, each position's slot as the given reference writes it: the catalog's
@@ -97,6 +111,11 @@ export const declarations = [
 export const bodyOf = (at: (name: string) => string): string =>
   [
     `<div data-probe="stem" ${at("stem")}><p>Read the words.</p></div>`,
+    `<p>Type <qti-text-entry-interaction response-identifier="R-entry" ${at("inline-root")}/>.</p>`,
+    `<div><p>Fill <math xmlns="http://www.w3.org/1998/Math/MathML"><mn>2</mn><mo>+</mo><mspace xref="slot-entry"/></math></p><qti-text-entry-interaction id="slot-entry" response-identifier="R-slotted" ${at("slotted")}/></div>`,
+    `<qti-feedback-block outcome-identifier="FEEDBACK" identifier="seen" show-hide="show"><qti-content-body><p>A <span data-probe="feedback-hidden" ${at("feedback-hidden")}>hint</span>.</p></qti-content-body></qti-feedback-block>`,
+    `<qti-rubric-block use="instructions" view="scorer"><qti-content-body><p>Score <span data-probe="rubric-scorer" ${at("rubric-scorer")}>it</span>.</p></qti-content-body></qti-rubric-block>`,
+    `<div><details><summary data-probe="summary" ${at("summary")}>More</summary><p>Inside.</p></details></div>`,
     `<p>Put <span data-probe="phrase" ${at("phrase")}>this</span> here.</p>`,
     `<ul><li data-probe="list" ${at("list")}>One word</li><li>Two</li></ul>`,
     `<table><tbody><tr><td>Row <span data-probe="cell" ${at("cell")}>word</span></td></tr></tbody></table>`,
@@ -110,6 +129,5 @@ export const bodyOf = (at: (name: string) => string): string =>
     `<qti-match-interaction response-identifier="R-match" max-associations="1"><qti-simple-match-set><qti-simple-associable-choice identifier="Q" match-max="1"><span data-probe="match-word" ${at("match-word")}>cat</span></qti-simple-associable-choice></qti-simple-match-set><qti-simple-match-set><qti-simple-associable-choice identifier="S" match-max="1">pet</qti-simple-associable-choice></qti-simple-match-set></qti-match-interaction>`,
     `<qti-order-interaction response-identifier="R-order"><qti-simple-choice identifier="T"><span data-probe="order-word" ${at("order-word")}>first</span></qti-simple-choice><qti-simple-choice identifier="U">last</qti-simple-choice></qti-order-interaction>`,
     `<p>Pick <qti-inline-choice-interaction response-identifier="R-inline"><qti-inline-choice identifier="V" ${at("inline")}>red</qti-inline-choice><qti-inline-choice identifier="W">blue</qti-inline-choice></qti-inline-choice-interaction>.</p>`,
-    `<p>Type <qti-text-entry-interaction response-identifier="R-entry" ${at("inline-root")}/>.</p>`,
-    `<div><p>Fill <math xmlns="http://www.w3.org/1998/Math/MathML"><mn>2</mn><mo>+</mo><mspace xref="slot-entry"/></math></p><qti-text-entry-interaction id="slot-entry" response-identifier="R-slotted" ${at("slotted")}/></div>`,
+    `<qti-hotspot-interaction data-probe="hotspot-root" response-identifier="R-hotspot" max-choices="1"><qti-prompt ${at("hotspot-prompt")}><p>Tap one.</p></qti-prompt><object data="${picture}" type="image/png" width="100" height="100">A map</object><qti-hotspot-choice identifier="H1" shape="circle" coords="50,50,10" ${at("hotspot")}/><qti-hotspot-choice identifier="H2" shape="circle" coords="20,20,10"/></qti-hotspot-interaction>`,
   ].join("");
