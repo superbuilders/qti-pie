@@ -8,7 +8,11 @@
  *
  * A denominator of 4 is "fourth", never "quarter": both are English, and the recordings of the
  * forms say "fourths". A denominator of 1 or 0 names no part of a whole, so such a fraction has no
- * name here, nor one past the table's reach, below one thousand.
+ * name here. The table's reach is a numerator below one thousand and a denominator to a hundred,
+ * where every denominator is one word ("twenty-firsts", "hundredths") and every numerator words of
+ * its own before it, so no two fractions share a name: past a hundred, "three hundred twentieths"
+ * would be 3 over 120 and 300 over 20 at once, and "one hundred first" 1 over 101 and 100 over
+ * 1's first. A fraction past the reach has no name here.
  *
  * @module
  */
@@ -68,12 +72,17 @@ const irregularOrdinals: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
- * The largest number the table names, one less than a thousand.
+ * The largest numerator the table names, one less than a thousand.
  */
-const largest = 999;
+const largestNumerator = 999;
 
 /**
- * Give a whole number's cardinal, from zero to {@link largest}, its words as a list: "one
+ * The largest denominator the table names, a hundred, the largest whose ordinal is one word.
+ */
+const largestDenominator = 100;
+
+/**
+ * Give a whole number's cardinal, from zero to {@link largestNumerator}, its words as a list: "one
  * hundred", "twenty-one".
  *
  * @param n The number.
@@ -115,44 +124,37 @@ const ordinalOf = (word: string): string => {
 };
 
 /**
- * Give a denominator's name, singular or plural: 2 "half" or "halves"; each other its ordinal,
- * plural with `s`, one from 100 to 199 without its leading "one".
+ * Give a denominator's name, one word, singular or plural: 2 "half" or "halves"; 100 "hundredth",
+ * never "one hundredth", as 21 over 100 is "twenty-one hundredths"; each other its ordinal, plural
+ * with `s`.
  *
- * @param denominator The denominator, 2 to {@link largest}.
+ * @param denominator The denominator, 2 to {@link largestDenominator}.
  * @param plural Whether the numerator is other than one.
- * @returns Its words.
+ * @returns Its word.
  */
-const denominatorWords = (denominator: number, plural: boolean): readonly string[] => {
+const denominatorWord = (denominator: number, plural: boolean): string => {
   if (denominator === 2) {
-    return [plural ? "halves" : "half"];
+    return plural ? "halves" : "half";
   }
 
-  const said = cardinalWords(denominator);
-  /**
-   * A hundred is said as "hundredth", never "one hundredth": 21 over 100 is "twenty-one
-   * hundredths".
-   */
-  const words = said[0] === "one" && said[1] === "hundred" ? said.slice(1) : said;
-  const ordinal = ordinalOf(words.at(-1) ?? "");
+  const ordinal =
+    denominator === largestDenominator
+      ? "hundredth"
+      : ordinalOf(cardinalWords(denominator).join(" "));
 
-  return [...words.slice(0, -1), plural ? `${ordinal}s` : ordinal];
+  return plural ? `${ordinal}s` : ordinal;
 };
 
 /**
- * Name a common fraction: its numerator's cardinal, then its denominator's ordinal, plural but
- * after one ("three fourths", "one half", "zero thirds"); none for a numerator or a denominator
- * that is no whole number, a denominator below 2, or either past {@link largest}.
+ * Name a common fraction: its numerator's cardinal, then its denominator's ordinal, one word,
+ * plural but after one ("three fourths", "one half", "zero thirds"); none for a denominator below
+ * 2 or past {@link largestDenominator}, or a numerator past {@link largestNumerator}.
  *
- * @param numerator The numerator.
- * @param denominator The denominator.
+ * @param numerator The numerator, a whole number as `mn` digits read.
+ * @param denominator The denominator, a whole number as `mn` digits read.
  * @returns The name, undefined where the table names none.
  */
 export const fractionName = (numerator: number, denominator: number): string | undefined =>
-  Number.isSafeInteger(numerator) &&
-  Number.isSafeInteger(denominator) &&
-  numerator >= 0 &&
-  numerator <= largest &&
-  denominator >= 2 &&
-  denominator <= largest
-    ? [...cardinalWords(numerator), ...denominatorWords(denominator, numerator !== 1)].join(" ")
+  numerator <= largestNumerator && denominator >= 2 && denominator <= largestDenominator
+    ? [...cardinalWords(numerator), denominatorWord(denominator, numerator !== 1)].join(" ")
     : undefined;

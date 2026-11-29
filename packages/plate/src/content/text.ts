@@ -38,6 +38,13 @@ const hidden = (attributes: readonly BodyAttribute[]): boolean =>
 const digits = regex("^[0-9]+$", "u");
 
 /**
+ * A `linethickness` of zero, a number of zero with or without a unit ("0", "0px", "0.0em"): an
+ * `mfrac` drawn with no line is no fraction but a binomial coefficient or a stacked pair, as TeX's
+ * `\binom` writes one (MathML 3 §3.3.2.2, `linethickness`), so its tokens are said as written.
+ */
+const noLine = regex("^[+-]?(?:0+(?:\\.0*)?|\\.0+)[a-z%]*$", "iu");
+
+/**
  * Give the whole number an operand of a fraction writes: an `mn`, alone or as the one child of an
  * `mrow`, whose text is decimal digits alone; none for any other operand.
  *
@@ -65,17 +72,26 @@ const wholeOf = (operand: MathChild<unknown> | undefined): number | undefined =>
 /**
  * Name an `mfrac` by its children, a common fraction's numerator and denominator, as one says it
  * (`fractionName` in `#plate/content/fraction-names.ts`): "three fourths" for 3 over 4, where its
- * tokens would say "3 4". None for a fraction whose operands are not each a whole number the table
- * names.
+ * tokens would say "3 4". None for one whose operands are not each a whole number the table names,
+ * and none for one drawn with no line ({@link noLine}), a binomial, which is no fraction.
  *
- * @param children The `mfrac`'s children.
+ * @param fraction The `mfrac`.
+ * @param fraction.attributes Its attributes.
+ * @param fraction.children Its children.
  * @returns The name, undefined where the table names none.
  */
-const fractionNameOf = (children: readonly MathChild<unknown>[]): string | undefined => {
-  const operands = children.filter((child) => child.kind !== "text");
+const fractionNameOf = (fraction: {
+  readonly attributes: readonly { readonly name: string; readonly value: string }[];
+  readonly children: readonly MathChild<unknown>[];
+}): string | undefined => {
+  const operands = fraction.children.filter((child) => child.kind !== "text");
   const [numerator, denominator] = operands.map(wholeOf);
+  const thickness = fraction.attributes.find(({ name }) => name === "linethickness")?.value;
 
-  return operands.length === 2 && numerator !== undefined && denominator !== undefined
+  return operands.length === 2 &&
+    numerator !== undefined &&
+    denominator !== undefined &&
+    !(thickness !== undefined && noLine.test(thickness.trim()))
     ? fractionName(numerator, denominator)
     : undefined;
 };
@@ -103,7 +119,7 @@ const tokensOf = (children: readonly MathChild<unknown>[]): readonly string[] =>
     }
 
     if (child.local === "mfrac") {
-      const named = fractionNameOf(child.children);
+      const named = fractionNameOf(child);
 
       return named === undefined ? tokensOf(child.children) : [named];
     }

@@ -3,13 +3,21 @@
  * `#plate/content/text.ts`): each read back by a reader of English number words written here, from
  * the words alone, which knows nothing of the table that wrote them.
  *
- * - FN1: every fraction of numerator 0 to 20 and denominator 2 to 20, written as MathML's `mfrac` of
- *   two `mn`, is said in words alone, no digit among them, and the words read back to the same
- *   numerator and denominator, singular after one and plural after any other.
- * - FN2: the recordings' own names: 3 over 4 is "three fourths", 1 over 2 "one half", 2 over 3 "two
- *   thirds", and a fraction past the table, or of no whole number, keeps its tokens.
+ * - FN1, injective over the whole table: every fraction of numerator 0 to 999 and denominator 2 to
+ *   100, written as MathML's `mfrac` of two `mn`, is said in words alone, no digit among them, and
+ *   its words read back to the same numerator and denominator, singular after one and plural after
+ *   any other, the denominator its last word. A name that reads back to its own fraction alone is
+ *   the name of no other, so no two fractions of the table share one.
+ * - FN2, the edge of the table: past it, a numerator of 1000 or a denominator of 0, 1 or 101, the
+ *   fraction keeps its tokens, and so do one of no whole number and one drawn with no line, a
+ *   binomial (`linethickness` 0, with or without a unit; MathML 3 §3.3.2.2), while a line of any
+ *   other thickness is a fraction; an operand alone in an `mrow` is read as itself; and the
+ *   recordings' own names: 3 over 4 is "three fourths", 1 over 2 "one half", 2 over 3 "two
+ *   thirds".
  *
- * Kill: saying a fraction by its tokens, "3 4", fails FN1 at its first case.
+ * Kills: saying a fraction by its tokens, "3 4", fails FN1 at its first case; a misspelt ten
+ * ("fourty") fails FN1 at its numerator 40; a table past its reach (1000) or one without the `mrow`
+ * read or the line's thickness read fails FN2.
  *
  * @module
  */
@@ -17,7 +25,7 @@ import { regex } from "arkregex";
 import { assert, describe, it } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { noCoverage } from "@bjornpagen/testing/features";
-import { int } from "@bjornpagen/testing/gen";
+import { element, int } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect } from "effect";
@@ -39,23 +47,38 @@ const mn = (text: string): MathChild<never> => ({
 });
 
 /**
- * A formula of one fraction, `mfrac` of two `mn`, as the MathML module reads it.
+ * A formula of one fraction, `mfrac` of two operands, as the MathML module reads it.
  *
- * @param numerator The numerator's text.
- * @param denominator The denominator's text.
+ * @param numerator The numerator.
+ * @param denominator The denominator.
+ * @param attributes The `mfrac`'s attributes.
  * @returns The `math` element.
  */
-const fraction = (numerator: string, denominator: string) => ({
+const fractionOf = (
+  numerator: MathChild<never>,
+  denominator: MathChild<never>,
+  attributes: readonly { readonly name: string; readonly value: string }[],
+) => ({
   attributes: [],
   children: [
     {
-      attributes: [],
-      children: [mn(numerator), mn(denominator)],
+      attributes,
+      children: [numerator, denominator],
       kind: "element",
       local: "mfrac",
     } satisfies MathChild<never>,
   ],
 });
+
+/**
+ * A formula of one fraction of two `mn`.
+ *
+ * @param numerator The numerator's text.
+ * @param denominator The denominator's text.
+ * @returns The `math` element.
+ */
+const fraction = (numerator: string, denominator: string) =>
+  fractionOf(mn(numerator), mn(denominator), []);
 
 /**
  * The cardinals below twenty, by value, as English writes them.
@@ -89,26 +112,70 @@ const small: readonly string[] = [
 const decades: ReadonlyMap<string, number> = new Map([
   ["twenty", 20],
   ["thirty", 30],
+  ["forty", 40],
+  ["fifty", 50],
+  ["sixty", 60],
+  ["seventy", 70],
+  ["eighty", 80],
+  ["ninety", 90],
 ]);
 
 /**
- * Read a cardinal of the box, below forty: one word, or a ten and a unit joined by a hyphen.
+ * Read one word of a cardinal below a hundred: a unit or a teen, a ten, or a ten and a unit joined
+ * by a hyphen.
  *
  * @param word The word.
  * @returns Its value, undefined for a word that is none.
  */
-const cardinal = (word: string): number | undefined => {
-  const [ten, unit] = word.split("-");
+const belowHundred = (word: string): number | undefined => {
   const at = small.indexOf(word);
 
   if (at !== -1) {
     return at;
   }
 
-  const tensValue = decades.get(ten ?? "");
-  const unitValue = small.indexOf(unit ?? "");
+  const [ten = "", unit, ...rest] = word.split("-");
+  const tensValue = decades.get(ten);
 
-  return tensValue === undefined ? undefined : tensValue + (unit === undefined ? 0 : unitValue);
+  if (tensValue === undefined || rest.length > 0) {
+    return undefined;
+  }
+
+  if (unit === undefined) {
+    return tensValue;
+  }
+
+  const unitValue = small.indexOf(unit);
+
+  return unitValue < 1 || unitValue > 9 ? undefined : tensValue + unitValue;
+};
+
+/**
+ * Read a cardinal below a thousand: a number below a hundred, or a unit and "hundred", then a
+ * number below a hundred other than zero, or nothing.
+ *
+ * @param words The words.
+ * @returns Its value, undefined for words that are none.
+ */
+const cardinal = (words: readonly string[]): number | undefined => {
+  if (words.length === 1) {
+    return belowHundred(words[0] ?? "");
+  }
+
+  const [unit = "", hundred, ...rest] = words;
+  const hundreds = small.indexOf(unit);
+
+  if (hundred !== "hundred" || hundreds < 1 || hundreds > 9 || rest.length > 1) {
+    return undefined;
+  }
+
+  if (rest.length === 0) {
+    return hundreds * 100;
+  }
+
+  const tail = belowHundred(rest[0] ?? "");
+
+  return tail === undefined || tail === 0 ? undefined : hundreds * 100 + tail;
 };
 
 /**
@@ -123,12 +190,12 @@ const ordinals: ReadonlyMap<string, string> = new Map([
   ["eighth", "eight"],
   ["ninth", "nine"],
   ["twelfth", "twelve"],
-  ["twentieth", "twenty"],
+  ["hundredth", "hundred"],
 ]);
 
 /**
- * Read a denominator's word: its singular, an irregular ordinal or a cardinal with `th`, and
- * whether it was plural.
+ * Read a denominator's word: its singular, an irregular ordinal, a ten's `ieth` or a cardinal with
+ * `th`, and whether it was plural.
  *
  * @param word The word.
  * @returns Its value and whether it was plural, undefined for a word that is none.
@@ -141,72 +208,167 @@ const denominatorOf = (
   const hyphen = singular.lastIndexOf("-");
   const head = singular.slice(0, hyphen + 1);
   const last = singular.slice(hyphen + 1);
-  const base = ordinals.get(last) ?? (last.endsWith("th") ? last.slice(0, -2) : undefined);
-  const value = base === undefined ? undefined : cardinal(`${head}${base}`);
+  const irregular = ordinals.get(last);
+  const base =
+    irregular ??
+    (last.endsWith("ieth") ? `${last.slice(0, -4)}y` : undefined) ??
+    (last.endsWith("th") ? last.slice(0, -2) : undefined);
+  if (base === undefined) {
+    return undefined;
+  }
+
+  const value = base === "hundred" && head === "" ? 100 : belowHundred(`${head}${base}`);
 
   return value === undefined ? undefined : { plural, value };
 };
 
 /**
- * Every fraction of the box: numerator 0 to 20, denominator 2 to 20.
+ * Every denominator of the table, each case checking every numerator of the table over it.
  */
-const fractions: Gen<readonly [number, number]> = (source) => [
-  int(0, 20)(source),
-  int(2, 20)(source),
-];
+const denominators = int(2, 100);
 
 /**
- * The cases of {@link fractions}: 21 numerators by 19 denominators.
+ * The cases of {@link denominators}.
  */
-const FRACTIONS = 21 * 19;
+const DENOMINATORS = 99;
+
+/**
+ * An `mfrac`'s `linethickness`, as the MathML module reads an attribute.
+ */
+interface Thickness {
+  readonly name: "linethickness";
+  readonly value: string;
+}
+
+/**
+ * The number a length writes before its unit, none for a named thickness.
+ */
+const lengthNumber = regex("^[0-9.]+", "u");
+
+/**
+ * Each `linethickness` of the box: none, each of MathML 3's named thicknesses, and zero, one half
+ * and one in each unit of MathML's lengths, bare and with a leading point.
+ */
+const thicknesses: Gen<readonly Thickness[]> = (source) => {
+  const kind = element(["none", "named", "length"] as const)(source);
+
+  if (kind === "none") {
+    return [];
+  }
+
+  const value =
+    kind === "named"
+      ? element(["thin", "medium", "thick"])(source)
+      : `${element(["0", "0.0", ".0", "0.5", "1"])(source)}${element(["", "em", "ex", "px", "in", "cm", "mm", "pt", "pc", "%"])(source)}`;
+
+  return [{ name: "linethickness", value }];
+};
+
+/**
+ * The cases of {@link thicknesses}: none, three named, and five numbers by ten units.
+ */
+const THICKNESSES = 1 + 3 + 5 * 10;
+
+/**
+ * Every numerator of the table, 0 to 999.
+ */
+const numerators = Array.from({ length: 1000 }, (_, at) => at);
 
 describe("the names of common fractions", () => {
   it.effect(
-    `FN1: every fraction of the box is said in words that read back: ${String(FRACTIONS)}`,
+    `FN1: every fraction of the table is said in words that read back to it alone: ${String(DENOMINATORS)} denominators by 1000 numerators`,
     (ctx) =>
       Effect.andThen(
-        boxHolds(fractions, FRACTIONS),
+        boxHolds(denominators, DENOMINATORS),
         searched(
           ctx,
           exhaust(
             {
-              box: "every mfrac of two mn, numerator 0 to 20 and denominator 2 to 20",
+              box: "every mfrac of two mn, numerator 0 to 999 and denominator 2 to 100, the whole table",
               caseHang: Duration.seconds(30),
               coverage: noCoverage,
-              generator: fractions,
-              literal: ([numerator, denominator]) => `${String(numerator)}/${String(denominator)}`,
+              generator: denominators,
+              literal: (denominator) => `n/${String(denominator)}`,
               oracle: {
                 kind: "specification",
-                name: "English's reading of a common fraction, its numerator's cardinal and its denominator's ordinal, plural after any numerator but one, as the forms' recordings say it",
+                name: "English's reading of a common fraction, its numerator's cardinal and its denominator's ordinal, plural after any numerator but one, as the forms' recordings say it, read back by a parser of number words",
               },
               suite: "plate/content/fraction-names",
             },
-            ([numerator, denominator]) =>
+            (denominator) =>
               Effect.sync(() => {
-                const said = formulaText(fraction(String(numerator), String(denominator)));
-                const words = said.split(" ");
+                for (const numerator of numerators) {
+                  const said = formulaText(fraction(String(numerator), String(denominator)));
+                  const words = said.split(" ");
 
-                assert.notMatch(said, regex("[0-9]", "u"), `said by its digits: ${said}`);
-                assert.strictEqual(words.length, 2, said);
-                assert.strictEqual(cardinal(words[0] ?? ""), numerator, said);
-                assert.deepStrictEqual(denominatorOf(words[1] ?? ""), {
-                  plural: numerator !== 1,
-                  value: denominator,
-                });
+                  assert.notMatch(said, regex("[0-9]", "u"), `said by its digits: ${said}`);
+                  assert.strictEqual(cardinal(words.slice(0, -1)), numerator, said);
+                  assert.deepStrictEqual(
+                    denominatorOf(words.at(-1) ?? ""),
+                    {
+                      plural: numerator !== 1,
+                      value: denominator,
+                    },
+                    said,
+                  );
+                }
               }),
           ),
         ),
       ),
   );
 
-  it("FN2: the recordings' own names, and a fraction the table does not name keeps its tokens", () => {
+  it("FN2: past the table and a fraction of no whole number keep their tokens; an operand in an mrow is read", () => {
     assert.strictEqual(formulaText(fraction("3", "4")), "three fourths");
     assert.strictEqual(formulaText(fraction("1", "2")), "one half");
     assert.strictEqual(formulaText(fraction("2", "3")), "two thirds");
-    assert.strictEqual(formulaText(fraction("21", "100")), "twenty-one hundredths");
-    assert.strictEqual(formulaText(fraction("1", "21")), "one twenty-first");
+    assert.strictEqual(formulaText(fraction("1000", "4")), "1000 4");
+    assert.strictEqual(formulaText(fraction("3", "101")), "3 101");
     assert.strictEqual(formulaText(fraction("3", "1")), "3 1");
+    assert.strictEqual(formulaText(fraction("3", "0")), "3 0");
     assert.strictEqual(formulaText(fraction("x", "4")), "x 4");
     assert.strictEqual(formulaText(fraction("1.5", "4")), "1.5 4");
+
+    const row: MathChild<never> = {
+      attributes: [],
+      children: [mn("3")],
+      kind: "element",
+      local: "mrow",
+    };
+
+    assert.strictEqual(formulaText(fractionOf(row, mn("4"), [])), "three fourths");
   });
+
+  it.effect(
+    `FN3: an mfrac of each line thickness of the box: a fraction where its line is drawn, a binomial where it is none: ${String(THICKNESSES)}`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(thicknesses, THICKNESSES),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "linethickness written as each named thickness, and as zero and one-half and one in each unit MathML lengths take, and as none",
+              caseHang: Duration.seconds(30),
+              coverage: noCoverage,
+              generator: thicknesses,
+              literal: (written) => written.map(({ value }) => value).join("") || "(none)",
+              oracle: {
+                kind: "specification",
+                name: "MathML 3 §3.3.2.2: linethickness is a length or thin, medium or thick, and an mfrac of thickness zero draws no line, a binomial or a stacked pair, which is no fraction",
+              },
+              suite: "plate/content/fraction-names-thickness",
+            },
+            (written) =>
+              Effect.sync(() => {
+                const said = formulaText(fractionOf(mn("5"), mn("2"), written));
+                const number = written.flatMap(({ value }) => lengthNumber.exec(value) ?? []);
+                const drawn = number.every((digits) => Number(digits) !== 0);
+
+                assert.strictEqual(said, drawn ? "five halves" : "5 2", JSON.stringify(written));
+              }),
+          ),
+        ),
+      ),
+  );
 });
