@@ -11,11 +11,10 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { assert, describe, it } from "@effect/vitest";
 import {
-  CONTENT,
   codemodContent,
   codemodTimeBack,
-  ORDER,
-  SHIMS,
+  MISSING,
+  RULES,
 } from "#processing/alpha/timeback-codemod.js";
 import { codemodSha256, timeBackXml } from "#processing/alpha/timeback-xml.ts";
 import { compileTimeBackItem } from "#processing/alpha/timeback.ts";
@@ -183,19 +182,26 @@ const [first = assert.fail("cases"), ...rest] = cases;
  */
 const order = [
   "entities",
+  "qti2-attribute-names",
   "identifiers",
   "template-url",
   "math-equal",
+  "rp-placement",
+  "dup-choice-within",
   "rp-declare",
   "score-from-verdict",
+  "part-read",
   "null-not-correct",
   "map-no-mapping",
+  "text-entry-single",
   "multi-correct-single",
   "string-numeric",
   "empty-default",
   "case-sensitive-explicit",
   "score-decl",
   "max-associations",
+  "multi-correct-outside",
+  "ggm-image",
   "full-marks",
 ] as const;
 
@@ -233,9 +239,11 @@ describe("TimeBack's dated content readings", () => {
   });
 
   it("apply every rule in compose.ts's order, the content rules before the shim", () => {
-    assert.deepStrictEqual(ORDER, order);
-    assert.deepStrictEqual(CONTENT, order.slice(0, -1));
-    assert.deepStrictEqual(SHIMS, ["full-marks"]);
+    assert.deepStrictEqual(
+      RULES.map((rule) => [rule.id, rule.path ?? (rule.id === "full-marks" ? "shim" : "content")]),
+      order.map((id, at) => [id, at < order.length - 3 ? "content" : "shim"]),
+    );
+    assert.deepStrictEqual(MISSING, []);
   });
 
   it.effect(

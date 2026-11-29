@@ -18,7 +18,7 @@ import { codemodTimeBack } from "#processing/alpha/timeback-codemod.js";
  * The SHA-256 of `timeback-codemod.js`'s bytes, as STORE-DECLARE's build emitted them: a vendored
  * copy is replaced whole, by a new build and a new pin, never edited.
  */
-export const codemodSha256 = "e52ee15be4f297e945028f6312c3a6be49f4acba2c4786094eba4f70903a4270";
+export const codemodSha256 = "bf6b88342f1aa84006ebddc7c695d877cd741698484efb89c82a418bccebdda5";
 
 /**
  * An item's stored XML as TimeBack's dated content readings read it: STORE-DECLARE's content rules,

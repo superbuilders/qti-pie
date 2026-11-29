@@ -5928,13 +5928,14 @@ C2: the oracle's own reader.)
      - At the text, before the item is parsed, `timeBackXml` (`@qti-pie/processing/alpha/timeback-xml.ts`) applies
        STORE-DECLARE's composed codemod, vendored byte for byte as its build emits it (`alpha/timeback-codemod.js`, one
        dependency-free module, its SHA-256 pinned as `codemodSha256`): every STORE-DECLARE rule in the order its
-       `compose.ts` composes them (`entities`, `identifiers`, `template-url`, `math-equal`, `rp-declare`,
-       `score-from-verdict`, `null-not-correct`, `map-no-mapping`, `multi-correct-single`, `string-numeric`,
-       `empty-default`, `case-sensitive-explicit`, `score-decl`, `max-associations`), then the shim `full-marks`, which
-       is never written: SCORE's `normal-maximum` declared as the old service's inferred ceiling where the item declares
-       none (MAXSCORE above 0, else the mapping's maximum, else the largest literal SCORE, else 1: `process.ts:317-332`,
-       `:371-437`). Each rule is a pure function of the text that splices the original string, and keeps the old
-       service's verdict on its own output; what each reads and why is in STORE-DECLARE's rule READMEs. The content
-       rules are the very function TimeBack's store writes carry and are idempotent as a whole, so an item as written
-       and the item as authored read alike, by construction, not by a port kept equal by a test. A new rule reaches
-       TimeBack only as a new build and a new pin.
+       `compose.ts` composes them (`entities`, `qti2-attribute-names`, `identifiers`, `template-url`, `math-equal`,
+       `rp-placement`, `dup-choice-within`, `rp-declare`, `score-from-verdict`, `part-read`, `null-not-correct`,
+       `map-no-mapping`, `text-entry-single`, `multi-correct-single`, `string-numeric`, `empty-default`,
+       `case-sensitive-explicit`, `score-decl`, `max-associations`), then the shims `multi-correct-outside` and
+       `ggm-image`, and last the shim `full-marks`, which is never written: SCORE's `normal-maximum` declared as the old
+       service's inferred ceiling where the item declares none (MAXSCORE above 0, else the mapping's maximum, else the
+       largest literal SCORE, else 1: `process.ts:317-332`, `:371-437`). Each rule is a pure function of the text that
+       splices the original string, and keeps the old service's verdict on its own output; what each reads and why is in
+       STORE-DECLARE's rule READMEs. The content rules are the very function TimeBack's store writes carry and are
+       idempotent as a whole, so an item as written and the item as authored read alike, by construction, not by a port
+       kept equal by a test. A new rule reaches TimeBack only as a new build and a new pin.

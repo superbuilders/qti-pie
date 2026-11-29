@@ -25,19 +25,40 @@ export interface Codemodded {
 }
 
 /**
- * Every rule's id, in the order the codemod applies them.
+ * One rule: a pure, synchronous function of an item's text.
  */
-export declare const ORDER: readonly string[];
+export interface Rule {
+  /**
+   * The normative QTI 3.0.1 clause the rule's corrected form rests on.
+   */
+  readonly clause: string;
+  /**
+   * The rule's id, its class.
+   */
+  readonly id: string;
+  /**
+   * `content` where TimeBack's store writes carry it, `shim` where it is applied in memory only.
+   */
+  readonly path?: "content" | "shim";
+  /**
+   * The rule on an item's text.
+   *
+   * @param xml - The item's text.
+   * @returns The rewritten text, or null where the item is outside the rule's class.
+   */
+  readonly apply: (xml: string) => string | null;
+}
 
 /**
- * The ids of the rules whose path is `content`: what TimeBack's store writes carry.
+ * Every rule, in the order STORE-DECLARE's `compose.ts` composes them. A rule declaring no path is
+ * `content`, but `full-marks`, a shim.
  */
-export declare const CONTENT: readonly string[];
+export declare const RULES: readonly Rule[];
 
 /**
- * The ids of the rules whose path is `shim`: applied in memory, never written.
+ * The rules `compose.ts` orders that the build did not find: none in a build that may be vendored.
  */
-export declare const SHIMS: readonly string[];
+export declare const MISSING: readonly string[];
 
 /**
  * The content rules alone, in order: the text TimeBack's store write of the item carries.
