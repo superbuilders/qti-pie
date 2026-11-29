@@ -5904,13 +5904,11 @@ C2: the oracle's own reader.)
        (`onScale`; the scale its contract states, from GRADER-FAMILY's registry: every ExternalApiScore instance 1,
        the free-response grader 100, `graderScale` by the census row's `scale`), NaN as 0, so a reply past its
        grader's contract (an 85 from a grader out of 1) never puts SCORE past what the item's rules scale it to,
-       which the core fails as `score-bound` and the service answers 422; held, not rescaled, because every rule
+       which the core would read as `score-bound`; held, not rescaled, because every rule
        TimeBack's items write on such a SCORE compares it with 1 or less (`SCORE >= 1`, `SCORE > 0`), which a held
        score passes exactly where the raw one did. A score that is no JSON number is read through ECMAScript's
        `Number`, as the old service read it (`external-api-score.ts:186-191`: `"0.85"` 0.85, `"85"` 85, `true` 1,
-       `""` 0, `"abc"` NaN). The old service's threshold (70 of a score in (1, 100] or the free-response grader's,
-       else 0.7) survives only where that service wrote it into the rules: the Correct or Incorrect a record answer
-       carries where the grader wrote no feedback. The reply itself is reading `reply-summary`'s, one rule for every
+       `""` 0, `"abc"` NaN). The old service's 0.7 / 70 threshold reaches nothing: a record answer carries the grader's own text alone, and no Correct or Incorrect of the host's stands in for text the grader did not write. The reply itself is reading `reply-summary`'s, one rule for every
        item (main's binding ruling, 2026-11-29): SCORE in points, the item's full marks, correct at its
        `mastery-value` or full credit, an outside grader's own text as feedback where FEEDBACK holds none; an item
        that scores a grader's verdict out of N points says so in its rules (STORE-DECLARE's content rule

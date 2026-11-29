@@ -601,11 +601,7 @@ describe("the reply decoders", () => {
       record?.kind === "record"
         ? record.fields.map(({ name, value }) => [name, value.value])
         : undefined,
-      [
-        ["FEEDBACK", "Correct"],
-        ["SCORE", 1],
-        ["feedback", "Correct"],
-      ],
+      [["SCORE", 1]],
     );
   });
 
@@ -619,6 +615,10 @@ describe("the reply decoders", () => {
     const feedback =
       record?.kind === "record" ? record.fields.find(({ name }) => name === "feedback") : undefined;
     assert.deepStrictEqual<unknown>(feedback?.value, textValue("string", "a\n\nb"));
+    assert.isUndefined(
+      frqGraderReply({ outcomes: [{}, { rationale: "" }], score: 72 }, floatDemand).feedback,
+      "rationales that join to no text are no feedback",
+    );
     assert.deepStrictEqual(scoreOf(frqGraderReply({ score: "40" }, floatDemand)), {
       base: "float",
       kind: "single",

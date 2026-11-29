@@ -16,8 +16,8 @@
  *   against 0.3 is correct); a SCORE above the item's maximum, which the core refuses as no grade
  *   (`score-bound`), is summarised as such, correct.
  * - **Feedback**: FEEDBACK's text where it holds one (a number or a boolean as ECMAScript's `String`
- *   writes it, 0 and false none), identified `FEEDBACK`; else the outside grader's feedback, where
- *   one gave a score (TimeBack's callers key on it); else Correct or Incorrect, identified
+ *   writes it, 0 and false none), identified `FEEDBACK`; else the text an outside grader wrote,
+ *   where one wrote some (TimeBack's callers key on it); else Correct or Incorrect, identified
  *   `correct` or `incorrect` (as the grader's is).
  *
  * @module
@@ -113,7 +113,7 @@ const feedbackText = (value: Value | undefined): string | undefined => {
  *
  * @param outcomes - The outcomes.
  * @param correct - Whether the answer is correct.
- * @param graderFeedback - The outside grader's feedback, where one gave a score.
+ * @param graderFeedback - The text an outside grader wrote, where one wrote some.
  * @returns The feedback.
  */
 const feedbackOf = (
@@ -148,7 +148,7 @@ export const fullMarksOf = (item: CompiledItem): number | undefined =>
  *
  * @param item - The item it answers.
  * @param result - Its result (`AnswerGrade`'s), or the failure grading it gave.
- * @param graderFeedback - The feedback of the last outside grader that gave a score
+ * @param graderFeedback - The text the last outside grader that wrote some wrote
  *   (`GraderReply.feedback`), or `undefined` where none did.
  * @returns The summary.
  */

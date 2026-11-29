@@ -70,23 +70,10 @@ const noScore: number | undefined = undefined;
 const noFeedback: string | undefined = undefined;
 
 /**
- * Whether the old service's threshold passes a grader's score: 70 of a score in (1, 100] or of the
- * free-response grader's, else 0.7 (`external-api-score.ts:188-191`, `frq-grader-score.ts`). It
- * reaches only the Correct or Incorrect a record answer carries for the item's rules to read where
- * the grader wrote no feedback, as the old service wrote it there (`context.ts`, `scoredBy`).
- *
- * @param score - The grader's score, as `Number` reads it.
- * @param hundred - Whether the score is out of 100 whatever its value (the free-response grader's).
- * @returns Whether it passes.
- */
-const passes = (score: number, hundred: boolean): boolean =>
-  hundred || (score > 1 && score <= 100) ? score >= 70 : score >= 0.7;
-
-/**
  * A score as the item's rules read it: the grader's score held to [0, the grader's own scale] (its
  * contract's, `graderScale`), NaN as 0. A score within its grader's contract is unchanged; an 85
- * from a grader out of 1 is 1, so no reply puts SCORE past what the item's rules scale it to (a
- * `score-bound` failure, which the service answers 422). Held, not rescaled: every rule TimeBack's
+ * from a grader out of 1 is 1, so no reply puts SCORE past what the item's rules scale it to.
+ * Held, not rescaled: every rule TimeBack's
  * items write on such a SCORE compares it with 1 or less (`SCORE >= 1`, `SCORE > 0`), and a held
  * score passes each exactly where the old service's raw one did.
  *
@@ -100,19 +87,18 @@ export const onScale = (score: number, scale: number): number =>
 /**
  * The answer an outside grader's operator takes: its score held to the grader's own scale
  * ({@link onScale}) as its demanded type has it, and where that is a record, its `FEEDBACK` and
- * `feedback` the grader's text, else Correct or Incorrect by the old service's threshold.
+ * `feedback` the grader's own text where it wrote some. No verdict of the host's stands in for a
+ * text the grader did not write: the reply's correctness is the item's alone (`timeBackSummary`).
  *
  * @param demand - The operator's demand.
  * @param score - The grader's score as `Number` reads it, none where it gave none.
  * @param feedback - The grader's own text, none where it wrote none.
- * @param hundred - Whether the score is out of 100 whatever its value (the free-response grader's).
  * @returns The answer and the grader's text.
  */
 const answered = (
   demand: Demand,
   score: number | undefined,
   feedback: string | undefined,
-  hundred: boolean,
 ): GraderReply => {
   const scored = single(
     "float",
@@ -122,11 +108,7 @@ const answered = (
     return { answer: { kind: "answered", value: scored }, feedback };
   }
 
-  const said =
-    score === undefined
-      ? undefined
-      : (feedback ?? (passes(score, hundred) ? "Correct" : "Incorrect"));
-  const text = said === undefined ? undefined : textValue("string", said);
+  const text = feedback === undefined ? undefined : textValue("string", feedback);
   const fields: RecordField[] = [{ name: "SCORE", value: scored }];
   if (text?.kind === "single") {
     fields.push({ name: "FEEDBACK", value: text }, { name: "feedback", value: text });
@@ -153,7 +135,7 @@ export const externalApiReply = (reply: unknown, demand: Demand): GraderReply =>
       present(member(outcomes, "score")))
     : undefined;
   if (score === undefined || !isObject(outcomes)) {
-    return answered(demand, noScore, noFeedback, false);
+    return answered(demand, noScore, noFeedback);
   }
 
   const feedback = present(member(outcomes, "FEEDBACK")) ?? present(member(outcomes, "feedback"));
@@ -166,7 +148,6 @@ export const externalApiReply = (reply: unknown, demand: Demand): GraderReply =>
     demand,
     Number(score),
     typeof feedback === "string" && feedback !== "" ? feedback : noFeedback,
-    false,
   );
 };
 
@@ -208,7 +189,7 @@ const rationaleText = (rationale: unknown): string => {
 export const frqGraderReply = (reply: unknown, demand: Demand): GraderReply => {
   const score = isObject(reply) ? member(reply, "score") : undefined;
   if (typeof score !== "number" || !Number.isFinite(score) || !isObject(reply)) {
-    return answered(demand, noScore, noFeedback, true);
+    return answered(demand, noScore, noFeedback);
   }
 
   const outcomes = member(reply, "outcomes");
@@ -219,5 +200,9 @@ export const frqGraderReply = (reply: unknown, demand: Demand): GraderReply => {
         )
       : undefined;
 
-  return answered(demand, score, rationales?.join("\n"), true);
+  // Rationales that join to no text but line breaks are no feedback, as a grader's empty text is
+  // none.
+  const said = rationales?.join("\n");
+
+  return answered(demand, score, said === undefined || said.trim() === "" ? noFeedback : said);
 };

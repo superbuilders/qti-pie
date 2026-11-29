@@ -269,12 +269,14 @@ describe("the outside graders' scales", () => {
 });
 
 describe("an outside-graded item's reply, by the one reply rule", () => {
-  it("replies an AP item out of 7 points 7 of 7 for the grader's full credit, its rules scaling the grader's verdict (content rule grader-points)", () => {
+  it("replies an AP item out of 7 points 7 of 7 for the grader's full credit, the vendored content rule grader-points scaling the grader's verdict", () => {
     const item = timeBack(
       itemXml(
         "string",
         `${scoreOutOf(7)}<qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>7</qti-value></qti-default-value></qti-outcome-declaration>`,
-        `${scoreFrom(scorer)}<qti-set-outcome-value identifier="SCORE"><qti-divide><qti-product><qti-variable identifier="SCORE"/><qti-base-value base-type="float">7</qti-base-value></qti-product><qti-base-value base-type="float">1</qti-base-value></qti-divide></qti-set-outcome-value>`,
+        // As stored: the grader's verdict straight into SCORE; STORE-DECLARE's grader-points, in
+        // the vendored codemod, scales it to the item's 7 points.
+        scoreFrom(scorer),
       ),
     );
     const scored = (score: number): Reply =>
@@ -398,39 +400,47 @@ describe("a grader's score that is no JSON number", () => {
 
 describe("a record answer's feedback, which the rules read", () => {
   it.effect(
-    "is the grader's text, else Correct or Incorrect by the old service's 0.7 / 70, as it wrote it",
+    "is the grader's own text alone, so no Correct or Incorrect of the host's contradicts the item's verdict",
     (ctx) =>
-      everyMember<readonly [number, string | undefined, string]>(
+      everyMember<readonly [number, string | undefined]>(
         ctx,
         {
-          box: "both old thresholds and their neighbours on both scales, and a grader's own text",
+          box: "both old thresholds and their neighbours on both scales, a partial score the old 0.7 passed, a score past the scale, and a grader's own text",
           members: [
-            [0.69, undefined, "Incorrect"],
-            [0.7, undefined, "Correct"],
-            [69, undefined, "Incorrect"],
-            [70, undefined, "Correct"],
-            [0.2, "Keep going.", "Keep going."],
+            [0.69, undefined],
+            [0.7, undefined],
+            [0.8, undefined],
+            [1, undefined],
+            [1.5, undefined],
+            [69, undefined],
+            [70, undefined],
+            [0.2, "Keep going."],
           ],
-          oracle: "external-api-score.ts:188-197 and context.ts scoredBy: the record's feedback",
+          oracle: "main's binding ruling 2026-11-29: one reply rule, the item's verdict alone",
           suite: "processing/alpha/timeback-record-feedback",
         },
-        ([score, text, said]) => {
+        ([score, text]) => {
           const item = timeBack(
             itemXml(
               "string",
-              `<qti-outcome-declaration identifier="API" cardinality="record"/><qti-outcome-declaration identifier="SAID" cardinality="single" base-type="string"/>${scoreOutOf(1)}`,
-              `<qti-set-outcome-value identifier="API">${essay}</qti-set-outcome-value><qti-set-outcome-value identifier="SCORE"><qti-field-value field-identifier="SCORE"><qti-variable identifier="API"/></qti-field-value></qti-set-outcome-value><qti-set-outcome-value identifier="SAID"><qti-field-value field-identifier="FEEDBACK"><qti-variable identifier="API"/></qti-field-value></qti-set-outcome-value>`,
+              `<qti-outcome-declaration identifier="API" cardinality="record"/><qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="string"/>${scoreOutOf(1)}`,
+              `<qti-set-outcome-value identifier="API">${essay}</qti-set-outcome-value><qti-set-outcome-value identifier="SCORE"><qti-field-value field-identifier="SCORE"><qti-variable identifier="API"/></qti-field-value></qti-set-outcome-value><qti-set-outcome-value identifier="FEEDBACK"><qti-field-value field-identifier="FEEDBACK"><qti-variable identifier="API"/></qti-field-value></qti-set-outcome-value>`,
             ),
           );
           const got = gradedThrough(item, (demand) =>
             externalApiReply({ outcomes: { FEEDBACK: text, SCORE: score } }, demand),
           );
-          assert.deepStrictEqual(got.shown?.get("SAID"), textValue("string", said));
-          // The reply's feedback is the grader's own text, else the item's full-credit verdict.
+          const read = Math.min(score, 1);
           assert.deepStrictEqual(
-            got.summary.kind === "graded" ? got.summary.feedback.value : got.summary.kind,
-            text ?? (Math.min(score, 1) >= 1 ? "Correct" : "Incorrect"),
+            got.shown?.get("FEEDBACK"),
+            text === undefined ? undefined : textValue("string", text),
           );
+          assert.deepStrictEqual(replied(got), [
+            read,
+            1,
+            read >= 1,
+            text ?? (read >= 1 ? "Correct" : "Incorrect"),
+          ]);
         },
       ),
   );
