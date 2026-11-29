@@ -101,7 +101,7 @@ describe("DR-F2 typed-number-reading", () => {
     everyMember(
       ctx,
       {
-        box: "DEV-RULINGS §2's cases: a thousands grouping, an all-zero fraction, a fraction for an integer, a word, a bad grouping, white space, a float",
+        box: "DEV-RULINGS §2's cases: a thousands grouping, an all-zero fraction, a fraction for an integer, a word, a bad grouping, white space, a float; an exponent, an infinite float, an integer past xs:int",
         members: [
           { base: "integer", key: "1331", text: "1,331", want: true },
           { base: "integer", key: "12", text: "12.0", want: true },
@@ -112,6 +112,10 @@ describe("DR-F2 typed-number-reading", () => {
           { base: "float", key: "1200.5", text: "1,200.5", want: true },
           { base: "float", key: "0.5", text: ".5", want: true },
           { base: "float", key: "1", text: "INF", want: "refused" },
+          { base: "float", key: "1000", text: "1e3", want: true },
+          { base: "float", key: "1", text: "1e400", want: "refused" },
+          { base: "integer", key: "1000", text: "1e3", want: "refused" },
+          { base: "integer", key: "1", text: "99999999999", want: "refused" },
         ],
         oracle: "DEV-RULINGS §2; beyond-qti-2 values.ts:294-315 canonicalNumeric",
         suite: "processing/alpha/timeback-typed-number",

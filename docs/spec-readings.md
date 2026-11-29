@@ -5928,8 +5928,12 @@ C2: the oracle's own reader.)
        (`timeBackResponses`, `src/alpha/timeback-responses.ts`).
      - `typed-number-reading` (DR-F2, DEV-RULINGS §2): an integer or float response's text is read as the old
        service's `canonicalNumeric` (`values.ts:294-315`): a whole thousands grouping loses its commas, an integer with
-       an all-zero fraction is that integer; a text that is no such number refuses the answer (`typed-number`), never
-       binds NULL.
+       an all-zero fraction is that integer, a float is a finite decimal numeral (`1e400` is none, as `Number.isFinite`
+       read it), an integer stays inside xs:int (the old service kept digits at any size; no real answer past xs:int was
+       right); a text that is no such number refuses the answer (`typed-number`), never binds NULL. Measured over every
+       integer/float text TimeBack graded in 90 days (40,485 answer keys, 11,306 items; 285,270 fuzzed texts besides):
+       the reading disagrees with the old service's verdict on 20 gradings, every one of student weight 0 (19 on items
+       that do not compile); none lost partial credit.
      - `choice-identity-per-interaction`: a choice's identifier is its class's alone within the nearest interaction
        holding it, not within the document (reading `choice-identifier-scope`), so an item whose interactions repeat
        one another's choice identifiers (`option_0`.. in each of several Inline Choice interactions) compiles, and

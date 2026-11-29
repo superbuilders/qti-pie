@@ -212,7 +212,8 @@ const withinInt = (sign: string, digits: string): boolean =>
 /**
  * DR-F2: a number response's text as the old service read it (`canonicalNumeric`): normalised, a
  * whole thousands grouping without its commas; an integer `[+-]?digits` with an all-zero fraction,
- * inside xs:int; a float a decimal numeral. None where the text is no such number.
+ * inside xs:int; a float a decimal numeral whose value is finite (`1e400` is none, as the old
+ * service's `Number.isFinite` read it). None where the text is no such number.
  *
  * @param base - The response's base type: integer or float.
  * @param text - The text as posted.
@@ -240,7 +241,12 @@ export const typedNumber = (base: "float" | "integer", text: string): Single | u
 
   const read = readValue("float", ungrouped);
 
-  return read.kind === "read" && read.value.kind === "single" ? read.value : undefined;
+  return read.kind === "read" &&
+    read.value.kind === "single" &&
+    read.value.base === "float" &&
+    Number.isFinite(read.value.value)
+    ? read.value
+    : undefined;
 };
 
 /**
