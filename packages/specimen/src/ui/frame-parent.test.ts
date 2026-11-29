@@ -20,6 +20,12 @@
  * message the frame posts two renderings on has come, after every height it posted, as one
  * window's messages keep their order.
  *
+ * The page holds a sideways swipe for every PCI: on a host page scrolled sideways, a finger swiped
+ * either way across an author's PCI whose parts leave the pan to the browser (`touch-action:
+ * manipulation`) moves neither the host page's scroll nor its address nor its history, by the
+ * boot's pin of the root's `overscroll-behavior-x` (without it, Chrome chains the pan out of the
+ * frame and scrolls the host page by the swipe).
+ *
  * @module
  */
 import { assert, describe, it } from "@effect/vitest";
@@ -627,6 +633,189 @@ const laidIn = (html: string, headers: Readonly<Record<string, string>>) =>
     }),
   );
 
+/**
+ * An author's PCI whose parts leave a touch's pan to the browser, `touch-action: manipulation`, as
+ * any PCI may: a band 600 px wide that cannot scroll sideways, so a horizontal swipe on it is the
+ * browser's to chain out of the frame unless the frame page holds it.
+ */
+const manipulating = `
+define(["qtiCustomInteractionContext"], function (context) {
+  context.register({
+    getInstance: function (dom, configuration) {
+      var instance = { getResponse: function () { return null; }, getState: function () { return ""; } };
+      dom.innerHTML = '<div style="height:300px;touch-action:manipulation;background:#ddd"></div>';
+      configuration.onready(instance, "");
+      return instance;
+    },
+    typeIdentifier: "urn:qti-pie:test:manipulating",
+  });
+});
+`;
+
+/**
+ * Where the host page stands: its address, its history's length and its sideways scroll.
+ */
+interface Standing {
+  readonly history: number;
+  readonly href: string;
+  readonly scrollX: number;
+}
+
+/**
+ * How far a swipe moves, in CSS pixels, and in how many equal moves.
+ */
+const swipe = { by: 240, steps: 10 } as const;
+
+/**
+ * Serve a frame page, host the manipulating PCI in it on a host page wider than its viewport and
+ * scrolled sideways to its middle, and swipe one finger sideways across the PCI each way, on a
+ * devtools session with touch on: down at the PCI's middle, {@link swipe}'s moves, up, then two of
+ * the page's animation frames. Give where the host page stood before and after each swipe, and the
+ * frame root's computed `overscroll-behavior-x` under a PCI stylesheet that sets it back to `auto`.
+ *
+ * @param html The frame page's HTML.
+ * @param headers The frame page's response headers.
+ * @returns The standings, before and after each way, and the computed value.
+ */
+const swipedIn = (html: string, headers: Readonly<Record<string, string>>) =>
+  Effect.scoped(
+    Effect.gen(function* swiped() {
+      const browser = yield* Effect.orDie(chrome.browser);
+      const context = yield* Effect.orDie(
+        chrome.context(browser, { viewport: { height: 900, width: 1000 } }),
+      );
+
+      yield* Effect.promise(() =>
+        context.route(`${origin}/**`, async (route) => {
+          const { pathname } = new URL(route.request().url());
+
+          if (pathname === "/") {
+            await route.fulfill({ body: host, contentType: "text/html" });
+          } else if (pathname === "/frame.html") {
+            await route.fulfill({ body: html, headers: { ...headers } });
+          } else if (pathname === "/modules/a.js") {
+            await route.fulfill({ body: manipulating, contentType: "text/javascript" });
+          } else {
+            await route.fulfill({ body: "", status: 404 });
+          }
+        }),
+      );
+
+      const tab = yield* Effect.orDie(chrome.page(context));
+
+      return yield* Effect.promise(async () => {
+        const life: Life = {
+          entry: "a",
+          hash: `#${nonce}`,
+          live: settled,
+          modules: {},
+          name: "manipulating",
+          routes: [routeOf("a")],
+        };
+
+        await tab.goto(`${origin}/`);
+        await tab.evaluate(
+          ({ hash, load }) => {
+            document.body.style.width = "3000px";
+            window.life = load;
+            window.openFrame(hash);
+
+            const frame = document.querySelector("iframe");
+
+            frame?.setAttribute("style", `${frame.getAttribute("style") ?? ""};margin-left:1000px`);
+          },
+          { hash: life.hash, load: loadOf(life) },
+        );
+        await posted(tab, ["registered"]);
+        await tab.evaluate(
+          (message) => {
+            window.send(message);
+          },
+          {
+            configuration: {
+              boundTo: {},
+              contextVariables: {},
+              properties: {},
+              responseIdentifier: "RESPONSE",
+              status: "interacting",
+              templateVariables: {},
+            },
+            kind: "instantiate",
+            nonce,
+            state: "",
+            typeIdentifier: "urn:qti-pie:test:manipulating",
+          },
+        );
+        await posted(tab, ["ready"]);
+        await quiet(tab, -1);
+        await tab.evaluate(() => {
+          window.scrollTo(1000, 0);
+        });
+
+        const standing = () =>
+          tab.evaluate((): Standing => ({ history: history.length, href: location.href, scrollX }));
+        const session = await context.newCDPSession(tab);
+
+        await session.send("Emulation.setTouchEmulationEnabled", {
+          enabled: true,
+          maxTouchPoints: 1,
+        });
+
+        const box = await tab.locator("iframe").boundingBox();
+        const aim = { x: (box?.x ?? 0) + 300, y: (box?.y ?? 0) + 100 };
+        const across = async (by: number) => {
+          const before = await standing();
+          const moves = Array.from({ length: swipe.steps }, (_unused, step) => ({
+            touchPoints: [{ x: aim.x + (by * (step + 1)) / swipe.steps, y: aim.y }],
+            type: "touchMove" as const,
+          }));
+
+          await session.send("Input.dispatchTouchEvent", {
+            touchPoints: [aim],
+            type: "touchStart",
+          });
+          await Effect.runPromise(
+            Effect.forEach(
+              moves,
+              (move) => Effect.promise(() => session.send("Input.dispatchTouchEvent", move)),
+              { discard: true },
+            ),
+          );
+          await session.send("Input.dispatchTouchEvent", { touchPoints: [], type: "touchEnd" });
+          await tab.evaluate(async () => {
+            const { promise, resolve } = Promise.withResolvers<boolean>();
+
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => {
+                resolve(true);
+              });
+            });
+            await promise;
+          });
+          await tab.waitForTimeout(500);
+
+          return { after: await standing(), before };
+        };
+        const left = await across(-swipe.by);
+        const right = await across(swipe.by);
+
+        await session.detach();
+
+        const computed =
+          (await frameOf(tab)?.evaluate(() => {
+            const sheet = document.createElement("style");
+
+            sheet.textContent = "html{overscroll-behavior:auto!important}";
+            document.head.append(sheet);
+
+            return getComputedStyle(document.documentElement).overscrollBehaviorX;
+          })) ?? "none found";
+
+        return { computed, left, right };
+      });
+    }),
+  );
+
 describe("plate's PCI frame page in Chrome", () => {
   it.live(
     "reads its window's `parent` once over every way the frame lives, and not at all with no nonce",
@@ -834,5 +1023,32 @@ describe("plate's PCI frame page in Chrome", () => {
           });
         }),
       ),
+  );
+
+  it.live(
+    "holds a sideways swipe on a PCI whose parts leave the pan to the browser: the host page's address, history and scroll stand as they were, either way",
+    () =>
+      Effect.gen(function* held() {
+        const page = yield* Effect.promise(() =>
+          Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto))),
+        );
+        const { computed, left, right } = yield* swipedIn(page.html, page.headers);
+
+        assert.strictEqual(
+          computed,
+          "none",
+          "the frame's root holds overscroll-behavior-x at none, though a PCI's sheet sets it back to auto, !important",
+        );
+        assert.deepStrictEqual(
+          left.after,
+          left.before,
+          "a swipe to the left on the PCI's band, which cannot scroll sideways, moves neither the host page's scroll, nor its address, nor its history",
+        );
+        assert.deepStrictEqual(
+          right.after,
+          right.before,
+          "a swipe to the right does neither either",
+        );
+      }),
   );
 });

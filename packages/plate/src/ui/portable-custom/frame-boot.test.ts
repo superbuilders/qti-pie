@@ -3048,6 +3048,25 @@ describe("the frame's height, followed post by post as the island writes it", ()
       "each case posts once, the height the document takes in the frame: that post changes no box the frame observes, so nothing is clipped and no post follows",
     );
   });
+
+  it("pins the root's sideways overscroll to none, which no PCI sheet moves, so a horizontal swipe never chains out of the frame", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const pci: Sourced = {
+      body: new Map(),
+      root: declarationsOf("overscroll-behavior-x: auto !important"),
+    };
+
+    assert.deepStrictEqual(
+      pinnedOf(page.html).root.get("overscroll-behavior-x"),
+      { important: true, value: "none" },
+      "the boot's pins hold the root's overscroll-behavior-x at none, important, in their first layer",
+    );
+    assert.strictEqual(
+      styleOf(pinnedOf(page.html), pci, declaredNone)("root", "overscroll-behavior-x"),
+      "none",
+      "a PCI's stylesheet that sets the root's overscroll-behavior-x back to auto, even !important, leaves it none",
+    );
+  });
 });
 
 /**
