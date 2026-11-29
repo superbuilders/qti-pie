@@ -14,10 +14,25 @@
  * Its route is the host's own, never a server action: Next runs a page's server actions one at a
  * time, so a beacon would wait behind a save and a save behind a beacon.
  *
+ * The child's input is heard on the page's window, and from inside each Portable Custom
+ * Interaction's frame, whose sandboxed document the page's listeners cannot reach: the frame
+ * relays it as `touched` (`#plate/ui/portable-custom/frame-boot.ts`), and the island hands it to
+ * {@link usePresenceTouch}, the `touch` the host's {@link PresenceTouches} provides from
+ * {@link usePresenceBeacon}.
+ *
  * @module
  */
-import { Effect } from "effect";
-import { useEffect, useEffectEvent } from "react";
+import { Effect, Function } from "effect";
+import {
+  createContext,
+  createElement,
+  use,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+} from "react";
+import type { ReactNode } from "react";
 
 /**
  * How often the page posts the beacon while its conditions hold: the owner's period, with the
@@ -106,13 +121,111 @@ export interface PresenceBeacon {
 }
 
 /**
- * Post the sitting's presence beacon while a question of it is on screen and the child is at it:
- * once at once, then every {@link presenceBeaconPeriodMillis}, each tick posting only where the page
- * is visible, its window has focus, and the child's last input is within {@link presenceIdleMillis},
- * the page's showing of the question counting as one. Every post is one `fetch` that outlives the
- * page (`keepalive`), never awaited by the next: no retry, no queue and no count.
+ * What a running beacon reads of its page: the window it listens on and times its ticks with, the
+ * document whose visibility and focus it reads at each tick, and the clock it reads the child's
+ * last input by.
+ */
+export interface PresencePage {
+  readonly document: Pick<Document, "hasFocus" | "visibilityState">;
+  readonly now: () => number;
+  readonly window: Pick<Window, "addEventListener" | "clearInterval" | "setInterval">;
+}
+
+/**
+ * A running beacon: `touch`, which counts as the child's input now, and `stop`.
+ */
+export interface RunningBeacon {
+  readonly stop: () => void;
+  readonly touch: () => void;
+}
+
+/**
+ * Run the beacon on a page: once at once, then every {@link presenceBeaconPeriodMillis}, post where
+ * the page is visible, its window has focus, and the child's last input is within
+ * {@link presenceIdleMillis}, the start counting as one. The child's input is each of
+ * {@link presenceInputEvents} at the window, in the capture phase, and each call of `touch`.
+ *
+ * @param post One post of the beacon.
+ * @param page What the beacon reads of its page ({@link PresencePage}).
+ * @returns The running beacon.
+ */
+export const runPresenceBeacon = (post: () => void, page: PresencePage): RunningBeacon => {
+  let touched = page.now();
+  const touch = (): void => {
+    touched = page.now();
+  };
+  const listeners = new AbortController();
+
+  for (const input of presenceInputEvents) {
+    page.window.addEventListener(input, touch, {
+      capture: true,
+      passive: true,
+      signal: listeners.signal,
+    });
+  }
+
+  const tick = (): void => {
+    if (
+      page.document.visibilityState === "visible" &&
+      page.document.hasFocus() &&
+      page.now() - touched < presenceIdleMillis
+    ) {
+      post();
+    }
+  };
+
+  tick();
+
+  const ticks = page.window.setInterval(tick, presenceBeaconPeriodMillis);
+
+  return {
+    stop: () => {
+      listeners.abort();
+      page.window.clearInterval(ticks);
+    },
+    touch,
+  };
+};
+
+/**
+ * The `touch` of the beacon the host runs, which an island whose child's input the page's window
+ * cannot hear calls; outside a {@link PresenceTouches}, one that does nothing.
+ */
+const PresenceTouchContext = createContext<() => void>(Function.constVoid);
+
+/**
+ * Provide the beacon's `touch` to every island inside, as {@link usePresenceBeacon} returns it.
+ *
+ * @param props.touch The beacon's `touch`.
+ * @param props.children The sitting's page, with its islands.
+ * @returns The children, under the `touch`.
+ */
+export const PresenceTouches = ({
+  touch,
+  children,
+}: Readonly<{ touch: () => void; children: ReactNode }>) =>
+  createElement(PresenceTouchContext, { value: touch }, children);
+
+/**
+ * Read the beacon's `touch`, for an island whose child's input the page's window cannot hear: a
+ * Portable Custom Interaction's frame.
+ *
+ * @returns The nearest {@link PresenceTouches}' `touch`, or one that does nothing.
+ */
+export const usePresenceTouch = (): (() => void) => use(PresenceTouchContext);
+
+/**
+ * Post the sitting's presence beacon while a question of it is on screen and the child is at it,
+ * as {@link runPresenceBeacon} runs it on the page's window and document: once at once, then every
+ * {@link presenceBeaconPeriodMillis}, each tick posting only where the page is visible, its window
+ * has focus, and the child's last input is within {@link presenceIdleMillis}, the page's showing of
+ * the question counting as one. Every post is one `fetch` that outlives the page (`keepalive`),
+ * never awaited by the next: no retry, no queue and no count.
  *
  * @param beacon What the host hands the beacon ({@link PresenceBeacon}).
+ * @returns The beacon's `touch`, stable across renders, for the host to provide to its islands
+ *   through {@link PresenceTouches}: input a Portable Custom Interaction's frame relays counts as
+ *   the child's. It does nothing while no question is on screen.
  */
 export const usePresenceBeacon = ({
   answering,
@@ -120,7 +233,8 @@ export const usePresenceBeacon = ({
   body,
   renew,
   route,
-}: PresenceBeacon): void => {
+}: PresenceBeacon): (() => void) => {
+  const running = useRef<RunningBeacon | undefined>(undefined);
   /**
    * One post of the beacon, renewed first, its answer heard, and its failure, the renewal's or the
    * network's, presence not witnessed.
@@ -145,36 +259,22 @@ export const usePresenceBeacon = ({
       return undefined;
     }
 
-    let touched = performance.now();
-    const touch = () => {
-      touched = performance.now();
-    };
-    const listeners = new AbortController();
-    for (const input of presenceInputEvents) {
-      window.addEventListener(input, touch, {
-        capture: true,
-        passive: true,
-        signal: listeners.signal,
-      });
-    }
-
-    const tick = () => {
-      if (
-        document.visibilityState === "visible" &&
-        document.hasFocus() &&
-        performance.now() - touched < presenceIdleMillis
-      ) {
+    const beacon = runPresenceBeacon(
+      () => {
         post();
-      }
-    };
+      },
+      { document, now: () => performance.now(), window },
+    );
 
-    tick();
-
-    const ticks = window.setInterval(tick, presenceBeaconPeriodMillis);
+    running.current = beacon;
 
     return () => {
-      listeners.abort();
-      window.clearInterval(ticks);
+      beacon.stop();
+      running.current = undefined;
     };
   }, [answering]);
+
+  return useCallback(() => {
+    running.current?.touch();
+  }, []);
 };

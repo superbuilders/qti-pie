@@ -56,6 +56,7 @@ import {
   reachedMembers,
   removeLaterMembers,
 } from "#plate/test/browser-floor.ts";
+import { presenceBeaconPeriodMillis, presenceInputEvents } from "#plate/ui/presence/beacon.ts";
 import type {
   FrameNonce,
   PageLanded,
@@ -5178,6 +5179,7 @@ interface RunEvent {
   readonly source?: object;
   readonly srcElement?: object;
   readonly target?: object;
+  readonly timeStamp?: number;
   readonly view?: object;
 }
 
@@ -6338,6 +6340,8 @@ const wholeLife = async (run: Run): Promise<void> => {
   dispatch(run.on, "message", fromIsland(run, instantiateOf(typeIdentifier)));
   dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
   dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  dispatch(run.on, "pointerdown", atWindow(run, { timeStamp: 0 }));
+  dispatch(run.on, "keydown", atWindow(run, { timeStamp: 10 }));
   run.evaluate(changedWith("{}"));
   dispatch(run.onDocument, "pointerup", { view: run.global });
   ranOut(run);
@@ -6387,6 +6391,7 @@ const wholeLife = async (run: Run): Promise<void> => {
   dispatch(run.on, "pagehide", atWindow(run, { persisted: true }));
   dispatch(run.on, "message", fromIsland(run, { kind: "complete", nonce }));
   dispatch(run.on, "message", fromIsland(run, { kind: "complete", nonce }));
+  dispatch(run.on, "pointerdown", atWindow(run, { timeStamp: 60_000 }));
   dispatch(run.onDocument, "pointerup", { view: run.global });
   ranOut(run);
   run.evaluate(changedWith("{}"));
@@ -6869,6 +6874,40 @@ describe("the frame's boot, run", () => {
     );
   });
 
+  it("posts touched on each of the presence beacon's input events at its window, the one roster, at most once per beacon period", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const touchesAt = (times: readonly number[], kinds: readonly string[]): number => {
+      const run = ran(scriptOf(page.html), `#${nonce}`, true);
+
+      for (const [index, timeStamp] of times.entries()) {
+        dispatch(run.on, kinds[index % kinds.length] ?? "", atWindow(run, { timeStamp }));
+      }
+
+      return run.posted.filter(({ kind }) => kind === "touched").length;
+    };
+    const period = presenceBeaconPeriodMillis;
+
+    assert.deepStrictEqual(
+      presenceInputEvents.map((kind) => touchesAt([0], [kind])),
+      presenceInputEvents.map(() => 1),
+      "each of the roster's events at the frame's window posts touched",
+    );
+    assert.strictEqual(touchesAt([0], ["keyup"]), 0, "an event off the roster posts nothing");
+    assert.strictEqual(
+      touchesAt(
+        Array.from({ length: 50 }, (_unused, step) => step * (period / 10)),
+        presenceInputEvents,
+      ),
+      5,
+      "a stream of input, ten events a period for five periods, posts once a period",
+    );
+    assert.strictEqual(
+      touchesAt([0, period - 1, period, 2 * period + 1], ["pointermove"]),
+      3,
+      "input a period apart posts each time, and input within a period of the last post does not",
+    );
+  });
+
   it("loads every module script it makes in CORS mode, crossOrigin anonymous, so no error a module throws is masked", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
     const script = scriptOf(page.html);
@@ -6912,7 +6951,7 @@ describe("the frame's boot, run", () => {
 
     assert.deepStrictEqual(posts, [
       "no nonce: ",
-      'its whole life: booted, registered, failed {"cause":"no-instance","typeIdentifier":"urn:qti-pie:test:unregistered"}, ready, changed, changed, changed, changed, changed, done, height 216, height 240, height 258, height 343, height 360, height 375, height 400, height 500, height 520, height 520, height 520, height 530, height 600, height 610, height 900, height 888, height 5, height 7, height 1100, height 1300, height 1500, height 1540, height 1600, height 1610, height 2050, height 2125, height 2350, height 2238, height 3000, height 3100, height 3200, height 3700, height 4200, height 4534, height 4600, height 5000, height 5200, height 10598, height 6000, height 6100, height 6300, height 6299, height 6300, height 6299, height 6298, height 7200, height 8000, height 8100, height 8300, height 500, height 600, height 599, height 598, height 600, height 800, height 900, height 3000, height 3100, height 3200, height 3700, height 4200, height 4534, height 4600, height 4650, height 9000, height 9100, height 9300, height 9310, height 372, height 444, height 443, height 444, height 443, height 700, completed',
+      'its whole life: booted, touched, registered, failed {"cause":"no-instance","typeIdentifier":"urn:qti-pie:test:unregistered"}, ready, changed, changed, changed, changed, changed, done, height 216, height 240, height 258, height 343, height 360, height 375, height 400, height 500, height 520, height 520, height 520, height 530, height 600, height 610, height 900, height 888, height 5, height 7, height 1100, height 1300, height 1500, height 1540, height 1600, height 1610, height 2050, height 2125, height 2350, height 2238, height 3000, height 3100, height 3200, height 3700, height 4200, height 4534, height 4600, height 5000, height 5200, height 10598, height 6000, height 6100, height 6300, height 6299, height 6300, height 6299, height 6298, height 7200, height 8000, height 8100, height 8300, height 500, height 600, height 599, height 598, height 600, height 800, height 900, height 3000, height 3100, height 3200, height 3700, height 4200, height 4534, height 4600, height 4650, height 9000, height 9100, height 9300, height 9310, height 372, height 444, height 443, height 444, height 443, height 700, completed',
       "a fallback: booted, registered, completed",
       'a route exhausted: booted, failed {"cause":"load","module":"a","url":"modules/a.js"}',
       'a wait run out: booted, failed {"cause":"undefined-module","module":"a","url":"modules/fallback.js","primary":{"cause":"timeout","module":"a","url":"modules/a.js","waitSeconds":5}}',
