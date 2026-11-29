@@ -12,6 +12,7 @@
     "./db/connection.ts": "./src/db/connection.ts",
     "./db/layer.ts": "./src/db/layer.ts",
     "./db/served.ts": "./src/db/served.ts",
+    "./export/element.ts": "./src/export/element.ts",
     "./export/pages.ts": "./src/export/pages.ts",
     "./export/render.ts": "./src/export/render.ts",
     "./export/scan.ts": "./src/export/scan.ts",

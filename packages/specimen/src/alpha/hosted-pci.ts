@@ -303,8 +303,15 @@ export const hostedItem = Effect.fn("hostedItem")(function* hostedItem(
     cardinality: declared.value.cardinality,
     correct: Option.match(declared.value.correct, {
       onNone: () => [],
-      onSome: ({ values }) =>
-        values.flatMap((value) => (value.baseType === "integer" ? [Number(value.value)] : [])),
+      onSome: (correct) => {
+        if (correct.kind === "single") {
+          return correct.base === "integer" ? [Number(correct.value)] : [];
+        }
+
+        return correct.kind === "multiple" || correct.kind === "ordered"
+          ? correct.values.flatMap((value) => (correct.base === "integer" ? [Number(value)] : []))
+          : [];
+      },
     }),
     markup: markup.innerHTML,
     modules: pci.modules,

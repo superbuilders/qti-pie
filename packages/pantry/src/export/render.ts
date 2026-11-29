@@ -12,6 +12,7 @@ import type { Place } from "#pantry/qti/schema.ts";
 import type { Composed } from "#pantry/model/composed.ts";
 import { names } from "#pantry/model/names.ts";
 import { unshred } from "#pantry/model/unshred.ts";
+import type { XdmDocument } from "#pantry/model/xdm.ts";
 
 /**
  * Write a document from the rows its whole scan folded.
@@ -43,3 +44,14 @@ export const scanXml = Effect.fn("export.scanXml")(function* scanXml(
  */
 export const documentXml = (document: Place, rows: Iterable<ScanRow<Composed>>) =>
   scanXml(document, Arr.reduce(rows, emptyScan<Composed>(), addRow));
+
+/**
+ * Write a document from its tree as the import read it (`readPackage`, a `QtiPackage`'s document),
+ * before any row of it is stored, by the writer and names the export writes a stored document by
+ * (`unshred`), so a publishing host reads each document of its package as XML in the transaction
+ * that stores it.
+ *
+ * @param tree - The document's tree, as the import read it.
+ * @returns The document's bytes in its export charset, dying as {@link scanXml} does.
+ */
+export const treeXml = (tree: XdmDocument<Composed>) => Effect.orDie(unshred(tree, names));

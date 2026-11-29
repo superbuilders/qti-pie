@@ -41,7 +41,7 @@ import { requiredInSpace } from "@bjornpagen/testing/features";
 import { element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
-import { importRowsOf } from "@qti-pie/pantry/import/program.ts";
+import { publicationRowsOf } from "#ledger/publication.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import { MediaStore, memoryMediaStore } from "@qti-pie/pantry/package/media.ts";
 import {
@@ -674,7 +674,7 @@ const publishCase = Effect.fn("module-held.publish")(function* publishCase(c: Ca
   }
 
   const read = yield* readPackage(dir, name);
-  const rows = yield* importRowsOf(read);
+  const rows = yield* publicationRowsOf(read);
   const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
   const outcome = yield* Effect.result(
     db.workload.publish.once({ facts: { insert: rows.insert }, params: { package: rows.package } }),

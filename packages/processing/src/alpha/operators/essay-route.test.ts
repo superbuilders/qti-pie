@@ -2,16 +2,19 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { assert, describe, it } from "@effect/vitest";
 import { regex } from "arkregex";
-import { recordedOperator } from "#processing/operator.ts";
+import { alphaDefinitionPrefix, declineOf, recordedOperator } from "#processing/operator.ts";
 import { customOperators } from "#processing/operators/custom.ts";
 import {
   customOperatorIn,
   customOperatorOf,
   definitionDigest,
+  recordedReply,
+  recordedReplyIn,
   registered,
 } from "#processing/registry.ts";
+import { BrokenContractError } from "#processing/invariant.ts";
 import { element, nodeOf, testContext, testRun } from "#processing/test/run.ts";
-import { nullOf, single } from "#processing/value.ts";
+import { nullOf, single, textValue } from "#processing/value.ts";
 
 /**
  * A synthetic external grader's endpoint: what a live essay writes as its `definition`, made up,
@@ -27,6 +30,7 @@ const grader = recordedOperator({
   key: { digest: definitionDigest(graderUri), kind: "sha256", name: "test-essay-grader" },
   maximum: undefined,
   operands: [],
+  reply: (reply) => declineOf(reply) ?? { kind: "reply", value: single("float", reply.score) },
   result: { base: "float", cardinality: "single" },
 });
 
@@ -37,6 +41,7 @@ const byUri = recordedOperator({
   key: { definition: "urn:test:essay", kind: "uri" },
   maximum: undefined,
   operands: [],
+  reply: () => ({ kind: "decline", reason: "not-finite" }),
   result: { cardinality: "record" },
 });
 
@@ -172,5 +177,92 @@ describe("the registry's external essay graders", () => {
 
     assert.isAbove(modules.length, 10);
     assert.deepStrictEqual(urls, []);
+  });
+});
+
+describe("a grader's reply to a demand", () => {
+  it("is the recorded value by the operator the demand names (Demand.operator), by its URI or its generic name, a record grader's feedback under both feedback and FEEDBACK as the live items read it, and a decline with its reason", () => {
+    assert.deepStrictEqual(
+      recordedReply(`${alphaDefinitionPrefix}rubric-score`, { feedback: "", maximum: 4, score: 3 }),
+      {
+        kind: "reply",
+        value: { fields: [{ name: "score", value: single("float", 3) }], kind: "record" },
+      },
+    );
+    assert.deepStrictEqual(
+      recordedReply(`${alphaDefinitionPrefix}rubric-score`, { feedback: "", maximum: 4, score: 5 }),
+      { kind: "decline", reason: "out-of-range" },
+    );
+    assert.deepStrictEqual(
+      recordedReply("alpha-essay-submit", { feedback: "ok", maximum: 1, score: 0.75 }),
+      { kind: "reply", value: single("float", 0.75) },
+    );
+    assert.deepStrictEqual(
+      recordedReply("alpha-essay-submit", { feedback: "", maximum: undefined, score: 7 }),
+      { kind: "reply", value: single("float", 7) },
+    );
+    assert.deepStrictEqual(
+      recordedReply("alpha-essay-ai-grading", { feedback: "", maximum: undefined, score: -1 }),
+      { kind: "decline", reason: "out-of-range" },
+    );
+
+    const strong = textValue("string", "Strong.");
+    const strongField = strong.kind === "single" ? strong : assert.fail("text");
+
+    assert.deepStrictEqual(
+      recordedReply("alpha-essay-ap-grade", { feedback: "Strong.", maximum: 6, score: 5 }),
+      {
+        kind: "reply",
+        value: {
+          fields: [
+            { name: "FEEDBACK", value: strongField },
+            { name: "SCORE", value: single("float", 5) },
+            { name: "feedback", value: strongField },
+          ],
+          kind: "record",
+        },
+      },
+    );
+    assert.deepStrictEqual(
+      recordedReply("alpha-essay-cs-autograde", { feedback: "", maximum: 6, score: 4 }),
+      {
+        kind: "reply",
+        value: { fields: [{ name: "SCORE", value: single("float", 4) }], kind: "record" },
+      },
+    );
+    assert.deepStrictEqual(
+      recordedReply("alpha-essay-cs-autograde", { feedback: "", maximum: 6, score: Number.NaN }),
+      { kind: "decline", reason: "not-finite" },
+    );
+  });
+
+  it("finds no rule by an endpoint's URI or a name the registry lists no recorded operator under, a broken contract", () => {
+    assert.throws(() => {
+      recordedReply(graderUri, { feedback: "", maximum: 1, score: 1 });
+    }, BrokenContractError);
+    assert.throws(() => {
+      recordedReply(`${alphaDefinitionPrefix}markup-text`, { feedback: "", maximum: 1, score: 1 });
+    }, BrokenContractError);
+  });
+
+  it("refuses a table whose recorded operators share a name but not a reply rule", () => {
+    const twin = recordedOperator({
+      key: {
+        digest: definitionDigest(`${graderUri}/2`),
+        kind: "sha256",
+        name: "test-essay-grader",
+      },
+      maximum: undefined,
+      operands: [],
+      reply: () => ({ kind: "decline", reason: "not-finite" }),
+      result: { base: "float", cardinality: "single" },
+    });
+    assert.throws(() => {
+      recordedReplyIn([grader, twin]);
+    }, BrokenContractError);
+    assert.deepStrictEqual(
+      recordedReplyIn(table)("test-essay-grader", { feedback: "", maximum: 1, score: 1 }),
+      { kind: "reply", value: single("float", 1) },
+    );
   });
 });
