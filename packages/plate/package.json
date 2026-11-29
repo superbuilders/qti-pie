@@ -33,6 +33,7 @@
     "./test/golden": "./src/test/golden.ts",
     "./test/modules": "./src/test/modules.js",
     "./test/records": "./src/test/records.ts",
+    "./test/refusals": "./src/test/refusals.ts",
     "./words": "./src/words.ts"
   },
   "scripts": {

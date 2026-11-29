@@ -54,21 +54,13 @@
  *   otherwise; bound to nothing, the state alone decides. Every value the entry writes comes back;
  *   a value it could not have written is refused.
  *
- * **Properties.** Each a `data-*` attribute of the `qti-portable-custom-interaction`, read by its
- * dataset name: `data-entry` (`whole`, `fraction`, `mixed` or `decimal`); `data-digits`, the most
- * digits a box holds (a whole number from 1: up to 9 for `whole` and `decimal`, whose point is no
- * digit, and up to 4 for `fraction` and `mixed`, so the numerator of every mixed number the entry
- * writes is a safe integer); and the accessible names, each a text of at least one character with
- * no space at either end, set verbatim and joined to nothing, so the module says no word of its own
- * (`#plate/alpha/pci-modules.ts`, the `name` grammar): `data-keypad-name` and
- * `data-backspace-name` (the key drawn ⌫), and each box's, as the entry draws them: a `whole`
- * entry's `data-first-box-name`, `data-second-box-name`, `data-third-box-name` and
- * `data-fourth-box-name`, as many as its marks, a fraction's
- * `data-numerator-name` and `data-denominator-name`, a mixed number's `data-whole-name` besides,
- * and a decimal's `data-number-name`. A digit key and the point key are named by the text they
- * show. It passes over the two the QTI 3.0.1 schema declares on the element
- * (`data-catalog-idref`, `data-qti-suppress-tts`) and refuses any other, one of another entry's,
- * and one absent, malformed or out of range, when the PCI is made.
+ * **Properties.** Exactly two, each a `data-*` attribute of the `qti-portable-custom-interaction`,
+ * read by its dataset name: `data-entry` (`whole`, `fraction`, `mixed` or `decimal`) and
+ * `data-digits`, the most digits a box holds (a whole number from 1: up to 9 for `whole` and
+ * `decimal`, whose point is no digit, and up to 4 for `fraction` and `mixed`, so the numerator of
+ * every mixed number the entry writes is a safe integer). It passes over the two the QTI 3.0.1
+ * schema declares on the element (`data-catalog-idref`, `data-qti-suppress-tts`) and refuses any
+ * other, and one absent, malformed or out of range, when the PCI is made.
  *
  * They are the properties its entry in `#plate/alpha/pci-modules.ts` records
  * (`enterNumbers.properties`), which this script cannot import, so its reader holds the same names,
@@ -151,8 +143,7 @@ interface PciContext {
 type BoxRule = "count" | "decimal" | "positive";
 
 /**
- * One box of the entry: its rule, its accessible name as the item writes it, and where it is
- * drawn.
+ * One box of the entry: its rule, its accessible name, and where it is drawn.
  */
 interface BoxPlan {
   readonly name: string;
@@ -305,15 +296,9 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
   const qtiOwn: ReadonlySet<string> = new Set(["catalogIdref", "qtiSuppressTts"]);
 
   /**
-   * The properties the PCI reads, by dataset name: those every entry reads, and each entry's own.
+   * The properties the PCI reads, by dataset name.
    */
-  const reads = {
-    decimal: ["numberName"],
-    every: ["backspaceName", "digits", "entry", "keypadName"],
-    fraction: ["denominatorName", "numeratorName"],
-    mixed: ["denominatorName", "numeratorName", "wholeName"],
-    whole: ["firstBoxName", "secondBoxName", "thirdBoxName", "fourthBoxName"],
-  } as const;
+  const reads: ReadonlySet<string> = new Set(["digits", "entry"]);
 
   /**
    * The item's configuration of the PCI refused: a property it reads is absent, malformed or out of
@@ -370,48 +355,20 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
    * @throws {EnterNumbersRefusedError} When the kind is unknown or another property is written.
    */
   const entryOf = (properties: Readonly<Record<string, string>>): keyof typeof mostDigits => {
-    const known: ReadonlySet<string> = new Set(Object.values(reads).flat());
-    const stray = Object.keys(properties).find((name) => !known.has(name) && !qtiOwn.has(name));
+    const other = Object.keys(properties).find((name) => !reads.has(name) && !qtiOwn.has(name));
 
-    if (stray !== undefined) {
+    if (other !== undefined) {
       return refuse(
-        `its property ${attributeOf(stray)} is none the PCI reads: it reads ${listOf([...known].map(attributeOf))} alone; remove it, or correct its name.`,
+        `its property ${attributeOf(other)} is none the PCI reads: it reads ${listOf([...reads].map(attributeOf))} alone; remove it, or correct its name.`,
       );
     }
 
     const { entry } = properties;
 
-    if (entry !== "whole" && entry !== "fraction" && entry !== "mixed" && entry !== "decimal") {
-      return refuse(
-        `its property data-entry is ${entry === undefined ? "absent" : `"${entry}"`}; write whole, fraction, mixed or decimal.`,
-      );
-    }
-
-    const own: ReadonlySet<string> = new Set([...reads.every, ...reads[entry]]);
-    const other = Object.keys(properties).find((name) => !own.has(name) && !qtiOwn.has(name));
-
-    return other === undefined
+    return entry === "whole" || entry === "fraction" || entry === "mixed" || entry === "decimal"
       ? entry
       : refuse(
-          `its property ${attributeOf(other)} belongs to another entry than ${entry}; remove it.`,
-        );
-  };
-
-  /**
-   * Read a property that writes an accessible name, which the module sets verbatim.
-   *
-   * @param properties The PCI's properties.
-   * @param name The property's dataset name.
-   * @returns The name.
-   * @throws {EnterNumbersRefusedError} When it is absent, empty or padded.
-   */
-  const nameOf = (properties: Readonly<Record<string, string>>, name: string): string => {
-    const written = properties[name];
-
-    return written !== undefined && written !== "" && written.trim() === written
-      ? written
-      : refuse(
-          `its property ${attributeOf(name)} is ${written === undefined ? "absent" : `"${written}"`}; write the accessible name, at least one character with no space at either end.`,
+          `its property data-entry is ${entry === undefined ? "absent" : `"${entry}"`}; write whole, fraction, mixed or decimal.`,
         );
   };
 
@@ -508,48 +465,32 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
   };
 
   /**
-   * Give the boxes of an entry, in box order, each named as the item writes it: a `whole` entry's
-   * at each of its marks, a fraction's numerator and denominator, a mixed number's whole part
-   * before them, a decimal's one.
+   * Give the boxes of an entry, in box order: a `whole` entry's at each of its marks, a fraction's
+   * numerator and denominator, a mixed number's whole part before them, a decimal's one.
    *
-   * @param properties The PCI's properties.
    * @param entry The entry's kind.
    * @param marks The marks.
    * @returns The boxes.
-   * @throws {EnterNumbersRefusedError} When a box's name is absent, empty or padded, or a `whole`
-   *   entry names a box past its marks.
    */
-  const plansOf = (
-    properties: Readonly<Record<string, string>>,
-    entry: keyof typeof mostDigits,
-    marks: number,
-  ): readonly BoxPlan[] => {
+  const plansOf = (entry: keyof typeof mostDigits, marks: number): readonly BoxPlan[] => {
+    const numerator: BoxPlan = { name: "numerator", role: "numerator", rule: "count" };
+    const denominator: BoxPlan = { name: "denominator", role: "denominator", rule: "positive" };
+
     if (entry === "whole") {
-      const past = reads.whole.slice(marks).find((name) => properties[name] !== undefined);
-
-      return past === undefined
-        ? reads.whole.slice(0, marks).map((name) => ({
-            name: nameOf(properties, name),
-            role: "plain",
-            rule: "count",
-          }))
-        : refuse(
-            `its property ${attributeOf(past)} names a box its markup does not mark: it marks ${String(marks)}; remove it, or mark the box.`,
-          );
+      return Array.from({ length: marks }, (_unused, index) => ({
+        name: `box ${String(index + 1)} of ${String(marks)}`,
+        role: "plain",
+        rule: "count",
+      }));
     }
 
-    if (entry === "decimal") {
-      return [{ name: nameOf(properties, "numberName"), role: "plain", rule: "decimal" }];
+    if (entry === "fraction") {
+      return [numerator, denominator];
     }
-
-    const fraction: readonly BoxPlan[] = [
-      { name: nameOf(properties, "numeratorName"), role: "numerator", rule: "count" },
-      { name: nameOf(properties, "denominatorName"), role: "denominator", rule: "positive" },
-    ];
 
     return entry === "mixed"
-      ? [{ name: nameOf(properties, "wholeName"), role: "whole", rule: "positive" }, ...fraction]
-      : fraction;
+      ? [{ name: "whole number", role: "whole", rule: "positive" }, numerator, denominator]
+      : [{ name: "number", role: "plain", rule: "decimal" }];
   };
 
   /**
@@ -904,9 +845,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
     const entry = entryOf(properties);
     const digits = digitsOf(properties, entry);
     const { lines, marks } = markupOf(dom, entry);
-    const plans = plansOf(properties, entry, marks.length);
-    const keypadName = nameOf(properties, "keypadName");
-    const backspaceName = nameOf(properties, "backspaceName");
+    const plans = plansOf(entry, marks.length);
     const document = dom.ownerDocument;
     const bound = valueOfBound(configuration.boundTo[responseIdentifier]);
     const stateTexts =
@@ -954,10 +893,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
       button.type = "button";
       button.dataset["enter"] = "key";
       button.dataset["key"] = key;
-      if (key === "backspace") {
-        button.setAttribute("aria-label", backspaceName);
-      }
-
+      button.setAttribute("aria-label", key === "backspace" ? "Backspace" : key);
       button.textContent = key === "backspace" ? "⌫" : key;
 
       return button;
@@ -1180,7 +1116,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
 
     keypad.dataset["enter"] = "keypad";
     keypad.setAttribute("role", "group");
-    keypad.setAttribute("aria-label", keypadName);
+    keypad.setAttribute("aria-label", "Number keypad");
 
     for (const key of keys) {
       keypad.append(key);

@@ -47,20 +47,8 @@
 /**
  * The text a property's value may be, as the module reading it accepts it alone: one of an
  * enumeration's values; an integer from `least` to `most` in decimal digits, with no sign, no
- * leading zero and no grouping; a text of `least` to `most` characters with no space at either end;
- * a name, a text of at least one character with no space at either end, which the module writes
- * verbatim as one part's accessible name and nothing else; or names, one name for each of a
- * module's like parts in place order, each entry followed by the next after
- * {@link alphaPciNameSeparator}, as many as the record's `count` property says (an integer or an
- * enumeration of whole numbers always written), the module setting each part's accessible name from
- * its own entry. A value outside it refuses the item, naming the property.
- *
- * **Why names are properties.** A module writes no word of its own for a screen reader: every
- * `aria-label` it sets is the value of one `name` property, never composed with another text, so
- * every accessible name an item's PCI shows is the item's own text, under its author's audits, and
- * a module that says a part some other way has no text to say it with. A name has no layout to
- * fit, so its grammar bounds no length. A host finds every name a module needs from its record
- * alone, the properties of kind `name`.
+ * leading zero and no grouping; or a text of `least` to `most` characters with no space at either
+ * end. A value outside it refuses the item, naming the property.
  */
 export type AlphaPciGrammar =
   | {
@@ -68,18 +56,7 @@ export type AlphaPciGrammar =
       readonly values: readonly [string, ...string[]];
     }
   | { readonly kind: "integer"; readonly least: number; readonly most: number }
-  | { readonly kind: "name" }
-  | { readonly count: string; readonly kind: "names" }
   | { readonly kind: "text"; readonly least: number; readonly most: number };
-
-/**
- * What parts the entries of a `names` property: a vertical bar, `|`. No accessible name needs one:
- * a screen reader says a name's words and a bar is no word, so a name holding one is no name, and
- * since the bar parts the entries, a list whose name holds one has an entry more than its count and
- * is refused by its length. A bar is plain in an attribute's value, needing no escape in HTML or
- * XML, as a line break would (attribute normalization reads a written line break as a space).
- */
-export const alphaPciNameSeparator = "|";
 
 /**
  * Whether an item writes a property: always (`required`); as it likes, with the rest of its
@@ -208,20 +185,12 @@ export const alphaPciModule = <
  * on the mat (`#plate/alpha/pci-modules/build-with-blocks.ts`).
  *
  * Its properties: the cubes and the rods the supply offers, each always written, and the flats,
- * written exactly when it offers flats; and the names of the mat, the tray and each kind of piece
- * on the mat and in the tray, a flat's with the flats.
+ * written exactly when it offers flats.
  */
 export const buildWithBlocks = alphaPciModule(
   "build-with-blocks",
   new URL("pci-modules/build-with-blocks.js", import.meta.url),
   {
-    cubeInTrayName: { grammar: { kind: "name" }, presence: { kind: "required" } },
-    cubeOnMatName: { grammar: { kind: "name" }, presence: { kind: "required" } },
-    flatInTrayName: { grammar: { kind: "name" }, presence: { group: "flats", kind: "optional" } },
-    flatOnMatName: { grammar: { kind: "name" }, presence: { group: "flats", kind: "optional" } },
-    matName: { grammar: { kind: "name" }, presence: { kind: "required" } },
-    rodInTrayName: { grammar: { kind: "name" }, presence: { kind: "required" } },
-    rodOnMatName: { grammar: { kind: "name" }, presence: { kind: "required" } },
     supplyCubes: {
       grammar: { kind: "integer", least: 1, most: 19 },
       presence: { kind: "required" },
@@ -234,7 +203,6 @@ export const buildWithBlocks = alphaPciModule(
       grammar: { kind: "integer", least: 1, most: 19 },
       presence: { kind: "required" },
     },
-    trayName: { grammar: { kind: "name" }, presence: { kind: "required" } },
   },
 );
 
@@ -242,8 +210,7 @@ export const buildWithBlocks = alphaPciModule(
  * The counter tray: a set built from a tray of identical counters, its response the count on the
  * mat (`#plate/alpha/pci-modules/count-placements.ts`).
  *
- * Its properties: the mat, and the counters in the tray, the double ten frame's cells at most; and
- * the names of the mat, the tray, and a counter on each.
+ * Its properties: the mat, and the counters in the tray, the double ten frame's cells at most.
  */
 export const countPlacements = alphaPciModule(
   "count-placements",
@@ -253,11 +220,7 @@ export const countPlacements = alphaPciModule(
       grammar: { kind: "enumeration", values: ["open", "double-ten-frame"] },
       presence: { kind: "required" },
     },
-    matCounterName: { grammar: { kind: "name" }, presence: { kind: "required" } },
-    matName: { grammar: { kind: "name" }, presence: { kind: "required" } },
     supply: { grammar: { kind: "integer", least: 1, most: 20 }, presence: { kind: "required" } },
-    trayCounterName: { grammar: { kind: "name" }, presence: { kind: "required" } },
-    trayName: { grammar: { kind: "name" }, presence: { kind: "required" } },
   },
 );
 
@@ -267,53 +230,16 @@ export const countPlacements = alphaPciModule(
  * as one answer (`#plate/alpha/pci-modules/enter-numbers.ts`).
  *
  * Its properties: the entry's kind, and the most digits a box holds, at most 4 for a fraction or
- * a mixed number (the module's own rule); the names of the keypad and its backspace key; and the
- * name of each box the entry draws: a whole entry's first and second, and its third and fourth
- * where its markup marks them (the module's own rule: as many as its marks), a fraction's
- * numerator and denominator, a mixed number's whole number besides, a decimal's number.
+ * a mixed number (the module's own rule).
  */
 export const enterNumbers = alphaPciModule(
   "enter-numbers",
   new URL("pci-modules/enter-numbers.js", import.meta.url),
   {
-    backspaceName: { grammar: { kind: "name" }, presence: { kind: "required" } },
-    denominatorName: {
-      grammar: { kind: "name" },
-      presence: { kind: "required-when", property: "entry", values: ["fraction", "mixed"] },
-    },
     digits: { grammar: { kind: "integer", least: 1, most: 9 }, presence: { kind: "required" } },
     entry: {
       grammar: { kind: "enumeration", values: ["whole", "fraction", "mixed", "decimal"] },
       presence: { kind: "required" },
-    },
-    firstBoxName: {
-      grammar: { kind: "name" },
-      presence: { kind: "required-when", property: "entry", values: ["whole"] },
-    },
-    fourthBoxName: {
-      grammar: { kind: "name" },
-      presence: { group: "fourth", kind: "optional-when", property: "entry", values: ["whole"] },
-    },
-    keypadName: { grammar: { kind: "name" }, presence: { kind: "required" } },
-    numberName: {
-      grammar: { kind: "name" },
-      presence: { kind: "required-when", property: "entry", values: ["decimal"] },
-    },
-    numeratorName: {
-      grammar: { kind: "name" },
-      presence: { kind: "required-when", property: "entry", values: ["fraction", "mixed"] },
-    },
-    secondBoxName: {
-      grammar: { kind: "name" },
-      presence: { kind: "required-when", property: "entry", values: ["whole"] },
-    },
-    thirdBoxName: {
-      grammar: { kind: "name" },
-      presence: { group: "third", kind: "optional-when", property: "entry", values: ["whole"] },
-    },
-    wholeName: {
-      grammar: { kind: "name" },
-      presence: { kind: "required-when", property: "entry", values: ["mixed"] },
     },
   },
 );
@@ -349,15 +275,12 @@ export const markObjects = alphaPciModule(
  * Its properties: the figure and its parts, a rectangle's rows dividing them, and for the
  * equivalence form the shown model's parts, a proper divisor of the parts, and its shaded parts,
  * fewer than its parts, with a rectangle's shown rows, written all together or not at all, a
- * rectangle's two models aligned and cut along their length (the module's own rules); and the
- * names of the whole the child shades, of each of its parts by place, as many as its parts, and of
- * the shown model, with the shown model's properties.
+ * rectangle's two models aligned and cut along their length (the module's own rules).
  */
 export const shadeParts = alphaPciModule(
   "shade-parts",
   new URL("pci-modules/shade-parts.js", import.meta.url),
   {
-    partNames: { grammar: { count: "parts", kind: "names" }, presence: { kind: "required" } },
     parts: {
       grammar: { kind: "enumeration", values: ["2", "3", "4", "6", "8"] },
       presence: { kind: "required" },
@@ -365,15 +288,6 @@ export const shadeParts = alphaPciModule(
     rows: {
       grammar: { kind: "enumeration", values: ["1", "2", "3", "4", "6", "8"] },
       presence: { kind: "required-when", property: "whole", values: ["rectangle"] },
-    },
-    shownName: {
-      grammar: { kind: "name" },
-      presence: {
-        group: "shown",
-        kind: "optional-when",
-        property: "whole",
-        values: ["circle", "rectangle"],
-      },
     },
     shownParts: {
       grammar: { kind: "enumeration", values: ["2", "3", "4"] },
@@ -401,7 +315,6 @@ export const shadeParts = alphaPciModule(
       grammar: { kind: "enumeration", values: ["rectangle", "circle", "set"] },
       presence: { kind: "required" },
     },
-    wholeName: { grammar: { kind: "name" }, presence: { kind: "required" } },
   },
 );
 
@@ -411,9 +324,7 @@ export const shadeParts = alphaPciModule(
  * (`#plate/alpha/pci-modules/tap-point.ts`).
  *
  * Its properties: the kind; for a line its start, its end past the start and its parts; for a
- * grid its size, and its two axes' titles, both or neither (the module's own rules); the figure's
- * name with nothing marked and with a point marked; and for a line the names of its start tick,
- * its end tick and every other tick alike, for a grid the name of every intersection alike.
+ * grid its size, and its two axes' titles, both or neither (the module's own rules).
  */
 export const tapPoint = alphaPciModule(
   "tap-point",
@@ -423,22 +334,13 @@ export const tapPoint = alphaPciModule(
       grammar: { kind: "integer", least: 1, most: 1_000_000 },
       presence: { kind: "required-when", property: "kind", values: ["line"] },
     },
-    endTickName: {
-      grammar: { kind: "name" },
-      presence: { kind: "required-when", property: "kind", values: ["line"] },
-    },
     kind: {
       grammar: { kind: "enumeration", values: ["line", "grid"] },
       presence: { kind: "required" },
     },
-    markedName: { grammar: { kind: "name" }, presence: { kind: "required" } },
     parts: {
       grammar: { kind: "integer", least: 2, most: 12 },
       presence: { kind: "required-when", property: "kind", values: ["line"] },
-    },
-    pointName: {
-      grammar: { kind: "name" },
-      presence: { kind: "required-when", property: "kind", values: ["grid"] },
     },
     size: {
       grammar: { kind: "integer", least: 1, most: 10 },
@@ -448,15 +350,6 @@ export const tapPoint = alphaPciModule(
       grammar: { kind: "integer", least: 0, most: 999_999 },
       presence: { kind: "required-when", property: "kind", values: ["line"] },
     },
-    startTickName: {
-      grammar: { kind: "name" },
-      presence: { kind: "required-when", property: "kind", values: ["line"] },
-    },
-    tickName: {
-      grammar: { kind: "name" },
-      presence: { kind: "required-when", property: "kind", values: ["line"] },
-    },
-    unmarkedName: { grammar: { kind: "name" }, presence: { kind: "required" } },
     xTitle: {
       grammar: { kind: "text", least: 1, most: 40 },
       presence: { group: "titles", kind: "optional-when", property: "kind", values: ["grid"] },

@@ -63,8 +63,6 @@ import {
 } from "@qti-pie/plate";
 import type { HostFacts, PciModuleRoute, PciResolution } from "@qti-pie/plate";
 import { buildWithBlocks } from "@qti-pie/plate/alpha/pci-modules";
-import { readLabelled, withNames, wordsNameOf } from "#specimen/alpha/pci-contract.ts";
-import type { Labelled } from "#specimen/alpha/pci-contract.ts";
 import { admitted } from "@qti-pie/plate/test/admitted";
 import { Item, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
@@ -85,6 +83,7 @@ import {
   releaseInto,
   screenOf,
   settledFor,
+  settledForPress,
 } from "#specimen/alpha/delivered.ts";
 import type {
   Anchor,
@@ -476,10 +475,7 @@ export const blocksHosted = Effect.fn("specimen.blocks.hosted")(function* blocks
     correct,
     frame: told.frame,
     markup: markup.innerHTML,
-    properties: withNames(
-      buildWithBlocks,
-      Object.fromEntries(told.properties.map(({ name, value }) => [name, value])),
-    ),
+    properties: Object.fromEntries(told.properties.map(({ name, value }) => [name, value])),
     resolution,
     response: told.responseIdentifier,
     typeIdentifier: told.typeIdentifier,
@@ -858,11 +854,6 @@ export interface BlocksFrame {
    */
   readonly mat: (place: Place) => Effect.Effect<Box, BlocksFailure>;
   /**
-   * Read every element of the PCI's markup that carries an `aria-label` (`readLabelled` in
-   * `#specimen/alpha/pci-contract.ts`).
-   */
-  readonly labelled: Effect.Effect<readonly Labelled[], BlocksFailure>;
-  /**
    * Give the type identifiers the module registered.
    */
   readonly registered: Effect.Effect<readonly string[], BlocksFailure>;
@@ -926,25 +917,19 @@ const notes = {
 } as const;
 
 /**
- * The `name` property naming the pieces of each kind in each place, by dataset name.
+ * The name the module gives a piece of a kind.
  */
-export const pieceNames: Readonly<Record<Kind, Readonly<Record<Place, string>>>> = {
-  cubes: { mat: "cubeOnMatName", tray: "cubeInTrayName" },
-  flats: { mat: "flatOnMatName", tray: "flatInTrayName" },
-  rods: { mat: "rodOnMatName", tray: "rodInTrayName" },
-};
+const names = { cubes: "cube", flats: "flat", rods: "rod" } as const;
 
 /**
- * The selector of the pieces of a kind in a place: by the name the item gives them there, the name
- * of words every item the suite hosts takes (`withNames` in `#specimen/alpha/pci-contract.ts`),
- * since a piece's place is its name and its slot's drawing alone.
+ * The selector of the pieces of a kind in a place.
  *
  * @param kind The kind.
  * @param place The place.
  * @returns The selector.
  */
 const piecesOf = (kind: Kind, place: Place): string =>
-  `[data-kind="${kind}"][aria-label="${wordsNameOf(buildWithBlocks, pieceNames[kind][place])}"]`;
+  `[data-kind="${kind}"][aria-label="${names[kind]} ${place === "tray" ? "in the tray" : "on the mat"}"]`;
 
 /**
  * Name a place's mat as what a press is meant for.
@@ -1187,17 +1172,23 @@ const openOn = (
     }
 
     const press = (target: Target) =>
-      pressInto(
-        frame,
-        attempt,
-        `pressed the mouse on ${nameOf(target.meant)}`,
-        target,
-        (aim) =>
-          attempt("pressed", async () => {
-            await page.mouse.move(aim.x, aim.y);
-            await page.mouse.down();
-          }),
-        (aim) => attempt("probed after the press", () => page.mouse.move(probedAt(aim).x, aim.y)),
+      Effect.flatMap(
+        settledForPress(frame, attempt, `pressed the mouse on ${nameOf(target.meant)}`),
+        (placed) =>
+          pressInto(
+            frame,
+            attempt,
+            `pressed the mouse on ${nameOf(target.meant)}`,
+            placed,
+            target,
+            (aim) =>
+              attempt("pressed", async () => {
+                await page.mouse.move(aim.x, aim.y);
+                await page.mouse.down();
+              }),
+            (aim) =>
+              attempt("probed after the press", () => page.mouse.move(probedAt(aim).x, aim.y)),
+          ),
       );
     const lift = (pressed: Pressed) =>
       liftInto(
@@ -1277,25 +1268,30 @@ const openOn = (
         ),
       );
     const fingerDown = (target: Target) =>
-      pressInto(
-        frame,
-        attempt,
-        `put a finger down on ${nameOf(target.meant)}`,
-        target,
-        (aim) =>
-          attempt("sent touchStart", () =>
-            touchscreen.send("Input.dispatchTouchEvent", {
-              touchPoints: [aim],
-              type: "touchStart",
-            }),
-          ).pipe(Effect.asVoid),
-        (aim) =>
-          attempt("probed after touchStart", () =>
-            touchscreen.send("Input.dispatchTouchEvent", {
-              touchPoints: [probedAt(aim)],
-              type: "touchMove",
-            }),
-          ).pipe(Effect.asVoid),
+      Effect.flatMap(
+        settledForPress(frame, attempt, `put a finger down on ${nameOf(target.meant)}`),
+        (placed) =>
+          pressInto(
+            frame,
+            attempt,
+            `put a finger down on ${nameOf(target.meant)}`,
+            placed,
+            target,
+            (aim) =>
+              attempt("sent touchStart", () =>
+                touchscreen.send("Input.dispatchTouchEvent", {
+                  touchPoints: [aim],
+                  type: "touchStart",
+                }),
+              ).pipe(Effect.asVoid),
+            (aim) =>
+              attempt("probed after touchStart", () =>
+                touchscreen.send("Input.dispatchTouchEvent", {
+                  touchPoints: [probedAt(aim)],
+                  type: "touchMove",
+                }),
+              ).pipe(Effect.asVoid),
+          ),
       );
     const fingerAlong = (target: Target, to: Point, drop: Drop) =>
       Effect.gen(function* alongTheScreen() {
@@ -1405,10 +1401,14 @@ const openOn = (
         }),
       flickAt: (kind, from, to, at) =>
         Effect.gen(function* flickAt() {
+          const step = `pressed the mouse on ${nameOf(pieceTarget(kind, from).meant)} by Chrome's input`;
+          const placed = yield* settledForPress(frame, attempt, step);
+
           yield* pressInto(
             frame,
             attempt,
-            `pressed the mouse on ${nameOf(pieceTarget(kind, from).meant)} by Chrome's input`,
+            step,
+            placed,
             pieceTarget(kind, from),
             (aim) =>
               Effect.asVoid(
@@ -1429,7 +1429,6 @@ const openOn = (
           );
         }),
       floor: (place) => Effect.map(matOf(place), matPointOf),
-      labelled: attempt("read the frame's names", () => frame.evaluate(readLabelled)),
       leftovers: attempt("counted what a drag left", () =>
         frame.locator("svg").evaluate((svg) => ({
           copies: svg.querySelectorAll('[aria-hidden="true"] > g').length,

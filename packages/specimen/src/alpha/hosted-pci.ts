@@ -61,6 +61,7 @@ import {
   probedAt,
   settledFor,
   settledRead,
+  settledForPress,
 } from "#specimen/alpha/delivered.ts";
 import type { KeyNotDelivered, TapNotDelivered } from "#specimen/alpha/delivered.ts";
 import { chromeFor, unboundedPrimaryWait } from "#specimen/ui/chrome.ts";
@@ -76,7 +77,6 @@ import {
 } from "@qti-pie/plate";
 import type { PciModules } from "@qti-pie/plate";
 import type { AlphaPciModule } from "@qti-pie/plate/alpha/pci-modules";
-import { withNames } from "#specimen/alpha/pci-contract.ts";
 import { admitted } from "@qti-pie/plate/test/admitted";
 import { Item, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
@@ -332,10 +332,7 @@ export const hostedItem = Effect.fn("hostedItem")(function* hostedItem(
     }),
     markup: markup.innerHTML,
     modules: pci.modules,
-    properties: withNames(
-      module,
-      Object.fromEntries(told.properties.map((each) => [each.name, each.value])),
-    ),
+    properties: Object.fromEntries(told.properties.map((each) => [each.name, each.value])),
     responseIdentifier: told.responseIdentifier,
     title: named === "" ? (root.getAttribute("aria-label") ?? told.labels.frame) : named,
     typeIdentifier: told.typeIdentifier,
@@ -677,14 +674,17 @@ export const hostedPageServing = (
             (point) => {
               const step = `tap ${String(point.x)},${String(point.y)}`;
 
-              return pressInto(
-                frame,
-                attempt,
-                step,
-                { anchor: anchoredAt(0, 0, point.x, point.y), meant: meantFor(":root", 0) },
-                (aim) => attempt(step, () => page.mouse.click(aim.x, aim.y)),
-                (aim) =>
-                  attempt(`probe after ${step}`, () => page.mouse.move(probedAt(aim).x, aim.y)),
+              return Effect.flatMap(settledForPress(frame, attempt, step), (placed) =>
+                pressInto(
+                  frame,
+                  attempt,
+                  step,
+                  placed,
+                  { anchor: anchoredAt(0, 0, point.x, point.y), meant: meantFor(":root", 0) },
+                  (aim) => attempt(step, () => page.mouse.click(aim.x, aim.y)),
+                  (aim) =>
+                    attempt(`probe after ${step}`, () => page.mouse.move(probedAt(aim).x, aim.y)),
+                ),
               );
             },
             { discard: true },

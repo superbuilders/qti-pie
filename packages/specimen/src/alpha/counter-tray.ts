@@ -56,8 +56,6 @@ import {
 } from "@qti-pie/plate";
 import type { Accepted, Configuration, PciHostFacts, PciInteractionModules } from "@qti-pie/plate";
 import { countPlacements } from "@qti-pie/plate/alpha/pci-modules";
-import { withNames } from "#specimen/alpha/pci-contract.ts";
-import type { Labelled } from "#specimen/alpha/pci-contract.ts";
 import { recordOf } from "@qti-pie/plate/test/records";
 import { Item, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
@@ -78,6 +76,7 @@ import {
   probedAt,
   releaseInto,
   releasedAt,
+  settledForPress,
 } from "#specimen/alpha/delivered.ts";
 import type {
   Drop,
@@ -662,10 +661,7 @@ const hostIn = (
       entry: Option.fromUndefinedOr(given.frame.entry),
       lang: inherited(stage, "lang"),
       markup: markup?.innerHTML ?? "",
-      properties: withNames(
-        countPlacements,
-        Object.fromEntries(given.properties.map(({ name, value }) => [name, value])),
-      ),
+      properties: Object.fromEntries(given.properties.map(({ name, value }) => [name, value])),
       responseIdentifier: given.responseIdentifier,
       routes: given.frame.routes,
       status: "interacting",
@@ -1003,17 +999,22 @@ interface Hand {
  */
 const mouseHand = (page: Page): Hand => ({
   down: (target) =>
-    pressInto(
-      page.mainFrame(),
-      attempt,
-      `pressed the mouse on ${nameOf(target.meant)}`,
-      target,
-      (aim) =>
-        attempt("pressed the mouse", async () => {
-          await page.mouse.move(aim.x, aim.y);
-          await page.mouse.down();
-        }),
-      (aim) => attempt("probed after the press", () => page.mouse.move(probedAt(aim).x, aim.y)),
+    Effect.flatMap(
+      settledForPress(page.mainFrame(), attempt, `pressed the mouse on ${nameOf(target.meant)}`),
+      (placed) =>
+        pressInto(
+          page.mainFrame(),
+          attempt,
+          `pressed the mouse on ${nameOf(target.meant)}`,
+          placed,
+          target,
+          (aim) =>
+            attempt("pressed the mouse", async () => {
+              await page.mouse.move(aim.x, aim.y);
+              await page.mouse.down();
+            }),
+          (aim) => attempt("probed after the press", () => page.mouse.move(probedAt(aim).x, aim.y)),
+        ),
     ),
   drop: (drop) =>
     releaseInto(
@@ -1064,22 +1065,34 @@ const fingerHand = (page: Page): Effect.Effect<Hand, CounterTrayFailure, Scope.S
     ),
     (session): Hand => ({
       down: (target) =>
-        pressInto(
-          page.mainFrame(),
-          attempt,
-          `put a finger down on ${nameOf(target.meant)}`,
-          target,
-          (aim) =>
-            attempt("put a finger down", () =>
-              session.send("Input.dispatchTouchEvent", { touchPoints: [aim], type: "touchStart" }),
-            ).pipe(Effect.asVoid),
-          (aim) =>
-            attempt("probed after the finger went down", () =>
-              session.send("Input.dispatchTouchEvent", {
-                touchPoints: [probedAt(aim)],
-                type: "touchMove",
-              }),
-            ).pipe(Effect.asVoid),
+        Effect.flatMap(
+          settledForPress(
+            page.mainFrame(),
+            attempt,
+            `put a finger down on ${nameOf(target.meant)}`,
+          ),
+          (placed) =>
+            pressInto(
+              page.mainFrame(),
+              attempt,
+              `put a finger down on ${nameOf(target.meant)}`,
+              placed,
+              target,
+              (aim) =>
+                attempt("put a finger down", () =>
+                  session.send("Input.dispatchTouchEvent", {
+                    touchPoints: [aim],
+                    type: "touchStart",
+                  }),
+                ).pipe(Effect.asVoid),
+              (aim) =>
+                attempt("probed after the finger went down", () =>
+                  session.send("Input.dispatchTouchEvent", {
+                    touchPoints: [probedAt(aim)],
+                    type: "touchMove",
+                  }),
+                ).pipe(Effect.asVoid),
+            ),
         ),
       drop: (drop) =>
         releaseInto(
@@ -1247,11 +1260,6 @@ export interface Look {
   readonly disabled: boolean;
   readonly faces: readonly string[];
   readonly fired: number;
-  /**
-   * Every element of the board that carries an `aria-label`, in document order, as
-   * `readLabelled` in `#specimen/alpha/pci-contract.ts` reads one.
-   */
-  readonly labelled: readonly Labelled[];
   readonly mat: number;
   readonly matCentres: readonly Point[];
   readonly matDrawing: string;
@@ -1379,16 +1387,6 @@ const lookIn = (): Omit<Look, keyof Framed> => {
     disabled: document.querySelector('svg[data-board][aria-disabled="true"]') !== null,
     faces: [...new Set(shown.map((image) => image.getAttribute("href") ?? ""))],
     fired: window.trayFired,
-    labelled: [...document.querySelectorAll("svg[data-board] [aria-label]")].map((element) => ({
-      data: Object.fromEntries(
-        Object.entries(element instanceof SVGElement ? element.dataset : {}).flatMap(
-          ([name, value]) => (value === undefined ? [] : [[name, value]]),
-        ),
-      ),
-      label: element.getAttribute("aria-label") ?? "",
-      role: element.getAttribute("role") ?? "",
-      tag: element.localName,
-    })),
     mat: matCentres.length,
     matCentres,
     matDrawing: [
@@ -1739,6 +1737,11 @@ const cdpMouse = (
         page.mainFrame(),
         attempt,
         `pressed the mouse on ${nameOf(target.meant)}`,
+        yield* settledForPress(
+          page.mainFrame(),
+          attempt,
+          `pressed the mouse on ${nameOf(target.meant)}`,
+        ),
         target,
         (point) => Effect.andThen(mouse("mouseMoved", point, 0), mouse("mousePressed", point, 1)),
       );
@@ -2081,6 +2084,11 @@ const startIn = (
             page.mainFrame(),
             attempt,
             `pressed the mouse on ${nameOf(target.meant)}`,
+            yield* settledForPress(
+              page.mainFrame(),
+              attempt,
+              `pressed the mouse on ${nameOf(target.meant)}`,
+            ),
             target,
             (aim) =>
               attempt("pressed the mouse", async () => {
@@ -2138,13 +2146,22 @@ const startIn = (
               target: Target,
             ) =>
               Effect.map(
-                pressInto(
-                  page.mainFrame(),
-                  attempt,
-                  `put finger ${String(id)} down on ${nameOf(target.meant)}`,
-                  target,
-                  (aim) => touch("touchStart", [...lying, { id, x: aim.x, y: aim.y }]),
-                  (aim) => touch("touchMove", [...lying, { id, ...probedAt(aim) }]),
+                Effect.flatMap(
+                  settledForPress(
+                    page.mainFrame(),
+                    attempt,
+                    `put finger ${String(id)} down on ${nameOf(target.meant)}`,
+                  ),
+                  (placed) =>
+                    pressInto(
+                      page.mainFrame(),
+                      attempt,
+                      `put finger ${String(id)} down on ${nameOf(target.meant)}`,
+                      placed,
+                      target,
+                      (aim) => touch("touchStart", [...lying, { id, x: aim.x, y: aim.y }]),
+                      (aim) => touch("touchMove", [...lying, { id, ...probedAt(aim) }]),
+                    ),
                 ),
                 ({ aim }) => ({ id, x: aim.x, y: aim.y }),
               );

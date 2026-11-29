@@ -16,14 +16,11 @@
  * - **The interaction.** A tap on a tick rings it, a tap on an intersection sets a dot on it; a tap
  *   on the marked one takes the mark away, and a tap on another moves it there: one point at most.
  *   Each tick and intersection is a target of at least 44 px (WCAG 2.2's Target Size, Enhanced), a
- *   button. To a keyboard the figure is one tab stop: the arrows move a dashed focus square over
- *   the ticks or the intersections, and Enter or Space taps the one it is on, once per press, none
- *   with Alt, Control or Meta.
- * - **The names.** Every accessible name is a property the item writes, set verbatim and joined to
- *   nothing: the figure is `unmarked-name` with nothing marked and `marked-name` with a point
- *   marked; a line's first tick is `start-tick-name`, its last `end-tick-name` and every other
- *   `tick-name`; a grid's every intersection is `point-name`. The module says no word of its own
- *   (`#plate/alpha/pci-modules.ts`, the `name` grammar).
+ *   button named by the numeral printed at it and otherwise by its kind: an end tick "a tick,
+ *   labelled " and the numeral under it, every other tick "a tick" and every intersection "a
+ *   point", the same for every one, since nothing is printed at it. To a keyboard the figure is one
+ *   tab stop: the arrows move a dashed focus square over the ticks or the intersections, and Enter
+ *   or Space taps the one it is on, once per press, none with Alt, Control or Meta.
  * - **The response.** The point marked, NULL `{ base: null }` / `{ list: null }` for none (an
  *   interaction left untouched sends no answer, owner's ruling Q6, and a mark taken away again is
  *   the same screen): on a line the tick's place from `start`, 0 to `parts`, `{ base: { integer: k
@@ -34,14 +31,11 @@
  *   marks its point; NULL or nothing marks none. A value no point of the figure has is refused.
  *
  * **Properties.** A closed set, each a `data-*` attribute of the `qti-portable-custom-interaction`:
- * `data-kind` (`line` or `grid`); `data-unmarked-name` and `data-marked-name`; for a line
- * `data-start` and `data-end` (whole numbers from 0, no leading zero and no grouping, the end past
- * the start, at most 1,000,000, the elementary grades' whole numbers), `data-parts` (2 to 12),
- * `data-start-tick-name`, `data-end-tick-name` and `data-tick-name`; for a grid `data-size` (1 to
- * 10), `data-point-name`, and `data-x-title` and `data-y-title`, both or neither (each a non-empty
- * title of at most 40 characters; an item that says its titles carries them as its own text, so a
- * grid without them draws no word). Each name is a text of at least one character with no space at
- * either end. It
+ * `data-kind` (`line` or `grid`); for a line `data-start` and `data-end` (whole numbers from 0, no
+ * leading zero and no grouping, the end past the start, at most 1,000,000, the elementary grades'
+ * whole numbers) and `data-parts` (2 to 12); for a grid `data-size` (1 to 10), and `data-x-title`
+ * and `data-y-title`, both or neither (each a non-empty title of at most 40 characters; an item
+ * that says its titles carries them as its own text, so a grid without them draws no word). It
  * passes over the two QTI 3.0.1's schema declares on the element
  * (`data-catalog-idref`, `data-qti-suppress-tts`) and refuses any other, one of the other kind's,
  * and one absent or malformed. The markup is empty: anything in it refuses.
@@ -111,44 +105,15 @@ interface PciContext {
 
 /**
  * The figure: a number line from `start` to `end` in `parts` equal parts, or a grid from 0 to
- * `size` on both axes with its axes' titles, each with the names the item gives its parts.
+ * `size` on both axes with its axes' titles.
  */
 type Figure =
-  | {
-      readonly end: number;
-      readonly kind: "line";
-      readonly names: LineNames;
-      readonly parts: number;
-      readonly start: number;
-    }
+  | { readonly end: number; readonly kind: "line"; readonly parts: number; readonly start: number }
   | {
       readonly kind: "grid";
-      readonly names: GridNames;
       readonly size: number;
       readonly titles: Titles;
     };
-
-/**
- * A line's accessible names, each a property the item writes: the figure's with nothing marked and
- * with a tick marked, its first tick's, its last tick's, and every other tick's.
- */
-interface LineNames {
-  readonly end: string;
-  readonly marked: string;
-  readonly start: string;
-  readonly tick: string;
-  readonly unmarked: string;
-}
-
-/**
- * A grid's accessible names, each a property the item writes: the figure's with nothing marked and
- * with a point marked, and every intersection's.
- */
-interface GridNames {
-  readonly marked: string;
-  readonly point: string;
-  readonly unmarked: string;
-}
 
 /**
  * The room about a figure for its numerals and titles, in CSS pixels.
@@ -324,18 +289,8 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
    * The properties each kind reads, by dataset name: a property of the other kind's is refused.
    */
   const reads = {
-    grid: ["kind", "markedName", "pointName", "size", "unmarkedName", "xTitle", "yTitle"],
-    line: [
-      "end",
-      "endTickName",
-      "kind",
-      "markedName",
-      "parts",
-      "start",
-      "startTickName",
-      "tickName",
-      "unmarkedName",
-    ],
+    grid: ["kind", "size", "xTitle", "yTitle"],
+    line: ["end", "kind", "parts", "start"],
   } as const;
 
   /**
@@ -438,24 +393,6 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
   };
 
   /**
-   * Read a property that writes a part's accessible name, which the module sets verbatim.
-   *
-   * @param properties The PCI's properties.
-   * @param name The property's dataset name.
-   * @returns The name.
-   * @throws {TapPointRefusedError} When it is absent, empty or padded.
-   */
-  const nameOf = (properties: Readonly<Record<string, string>>, name: string): string => {
-    const written = properties[name];
-
-    return written !== undefined && written !== "" && written.trim() === written
-      ? written
-      : refuse(
-          `its property ${attributeOf(name)} is ${written === undefined ? "absent" : `"${written}"`}; write the part's accessible name, at least one character with no space at either end.`,
-        );
-  };
-
-  /**
    * Read the figure, and refuse a property the kind does not read.
    *
    * @param properties The PCI's properties.
@@ -486,11 +423,6 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
     if (kind === "grid") {
       return {
         kind,
-        names: {
-          marked: nameOf(properties, "markedName"),
-          point: nameOf(properties, "pointName"),
-          unmarked: nameOf(properties, "unmarkedName"),
-        },
         size: wholeOf(properties, "size", 1, most.size),
         titles:
           properties["xTitle"] === undefined && properties["yTitle"] === undefined
@@ -504,13 +436,6 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
     return {
       end: wholeOf(properties, "end", start + 1, most.end),
       kind,
-      names: {
-        end: nameOf(properties, "endTickName"),
-        marked: nameOf(properties, "markedName"),
-        start: nameOf(properties, "startTickName"),
-        tick: nameOf(properties, "tickName"),
-        unmarked: nameOf(properties, "unmarkedName"),
-      },
       parts: wholeOf(properties, "parts", 2, most.parts),
       start,
     };
@@ -645,7 +570,9 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
 
   /**
    * The numerals a line prints, each written as drawn with the tick it stands under: its start's
-   * under its first tick, its end's under its last.
+   * under its first tick, its end's under its last. The drawing draws exactly these and the names
+   * name exactly these ({@link nameOf}, {@link pointName}), so no name can say a numeral the child
+   * does not see, and none says how many parts the line is cut into.
    *
    * @param figure The line.
    * @returns Its printed numerals.
@@ -657,7 +584,8 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
 
   /**
    * The words a grid prints, each written as drawn: its x-axis's numerals 0 to `size`, its y-axis's
-   * numerals 0 to `size`, and its titles.
+   * numerals 0 to `size`, and its titles. The drawing draws exactly these and its name names
+   * exactly these ({@link nameOf}), so no name can say a word the child does not see.
    *
    * @param figure The grid.
    * @returns Its printed words.
@@ -667,6 +595,18 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
 
     return { titles: figure.titles, x: numerals, y: numerals };
   };
+
+  /**
+   * Write labels as one clause: each as printed, separated by ", " with " and " before the last,
+   * none shortened or merged.
+   *
+   * @param labels The labels, in order.
+   * @returns The clause.
+   */
+  const clauseOf = (labels: readonly string[]): string =>
+    labels.length < 2
+      ? labels.join("")
+      : `${labels.slice(0, -1).join(", ")} and ${labels.at(-1) ?? ""}`;
 
   /**
    * The room about a figure: a grid without titles keeps room for its numerals alone, every other
@@ -852,8 +792,33 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
   };
 
   /**
-   * Name a point by the name the item gives its kind: a line's first tick, its last tick or any
-   * other tick, or a grid's intersection.
+   * Name the figure for a screen reader by exactly the labels it prints, never where any of them
+   * stands: a line by the numerals under its ends, "a number line, labelled 0 and 2", never its
+   * parts; a grid by its x numerals, its y numerals, then its titles when drawn, "a grid, labelled
+   * 0, 1, 2, 0, 1 and 2".
+   *
+   * @param figure The figure.
+   * @returns The name.
+   */
+  const nameOf = (figure: Figure): string => {
+    if (figure.kind === "line") {
+      return `a number line, labelled ${clauseOf(lineLabels(figure).map(({ numeral }) => numeral))}`;
+    }
+
+    const printed = gridLabels(figure);
+
+    return `a grid, labelled ${clauseOf([
+      ...printed.x,
+      ...printed.y,
+      ...(printed.titles.kind === "drawn" ? [printed.titles.x, printed.titles.y] : []),
+    ])}`;
+  };
+
+  /**
+   * Name a point for a screen reader by the numeral printed at it, and otherwise by its kind: a
+   * line's end tick "a tick, labelled 0" by the numeral under it, every other tick "a tick", never
+   * its place; a grid's intersection "a point", every one the same, since nothing is printed at an
+   * intersection and its place is what the child reads off the axes.
    *
    * @param figure The figure.
    * @param point The point.
@@ -861,15 +826,33 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
    */
   const pointName = (figure: Figure, [x]: Point): string => {
     if (figure.kind === "grid") {
-      return figure.names.point;
+      return "a point";
     }
 
-    if (x === 0) {
-      return figure.names.start;
-    }
+    const printed = lineLabels(figure)
+      .filter(({ tick }) => tick === x)
+      .map(({ numeral }) => numeral);
 
-    return x === figure.parts ? figure.names.end : figure.names.tick;
+    return printed.length === 0 ? "a tick" : `a tick, labelled ${clauseOf(printed)}`;
   };
+
+  /**
+   * What is marked, named after the figure's name by its figure's noun and never which: on a line
+   * "no tick marked" or "a tick marked", on a grid "no point marked" or "a point marked".
+   */
+  const markNames: Readonly<Record<Figure["kind"], Readonly<Record<Mark["kind"], string>>>> = {
+    grid: { at: "a point marked", none: "no point marked" },
+    line: { at: "a tick marked", none: "no tick marked" },
+  };
+
+  /**
+   * Name what is marked, after the figure's name ({@link markNames}).
+   *
+   * @param figure The figure.
+   * @param mark What is marked.
+   * @returns The name.
+   */
+  const markName = (figure: Figure, mark: Mark): string => markNames[figure.kind][mark.kind];
 
   /**
    * Write the PCI's stylesheet into the frame's document, keyed on its `data-tap` parts.
@@ -1022,10 +1005,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
 
       svg.setAttribute("aria-disabled", String(phase.kind === "closed"));
       svg.setAttribute("tabindex", phase.kind === "answering" ? "0" : "-1");
-      svg.setAttribute(
-        "aria-label",
-        mark.kind === "none" ? figure.names.unmarked : figure.names.marked,
-      );
+      svg.setAttribute("aria-label", `${nameOf(figure)}; ${markName(figure, mark)}`);
     };
 
     const instance: TapPointInstance = {
