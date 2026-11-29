@@ -108,7 +108,9 @@ interface ThrownEvent {
   readonly colno: number;
   readonly filename: string;
   readonly lineno: number;
+  readonly currentTarget: object;
   readonly message: string;
+  readonly target: object;
 }
 
 /**
@@ -267,7 +269,14 @@ const routedFrame = (routes: readonly PciFrameRoute[], entry: string | null): Lo
     head,
     island,
     thrown: (message, file) => {
-      listeners.get("error")?.({ colno: 7, filename: file, lineno: 3, message });
+      listeners.get("error")?.({
+        colno: 7,
+        currentTarget: frameWindow,
+        filename: file,
+        lineno: 3,
+        message,
+        target: frameWindow,
+      });
     },
     window: frameWindow,
   };
@@ -6489,7 +6498,8 @@ const missingEntry = async (run: Run): Promise<void> => {
 /**
  * Drive a run in which a route's primary throws an error the browser masks as it runs, and its
  * fallback one unmasked; then, with no script running, one throws masked and one unmasked, a script
- * dispatches an `error` of its own that names no file, an anonymous `define` names no module, and a
+ * dispatches an `error` of its own that names no file, a picture fails to load, whose `error` the
+ * window hears only in capture, an anonymous `define` names no module, and a
  * promise is rejected, with no error, before the PCI runs.
  *
  * @param run The run.
@@ -6518,6 +6528,7 @@ const thrownEarly = async (run: Run): Promise<void> => {
     atWindow(run, { colno: 5, filename: thrower, lineno: 9, message: "thrown in a timer" }),
   );
   dispatch(run.on, "error", atWindow(run, {}));
+  dispatch(run.on, "error", { currentTarget: run.global, target: {} });
   run.evaluate("define(function () {});");
   dispatch(run.on, "unhandledrejection", atWindow(run, { reason: "no error" }));
 };
