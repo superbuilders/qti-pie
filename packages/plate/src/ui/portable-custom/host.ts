@@ -23,6 +23,9 @@
  * - **Teardown.** The island asks the PCI to complete, `oncompleted()` among it, and the frame is
  *   removed once the frame says it has, or after {@link completionGraceMs}. When React removes the
  *   island's markup with the frame inside, the frame boot completes the PCI on its own `pagehide`.
+ * - **The page's version.** The frame's `src` is the host's frame page with the digest of the page
+ *   the island was built with as its `digest` query parameter, so no cache keyed by URL hands the
+ *   island another page, and its `load` carries the same digest, which the boot holds to its own.
  * - **Presence.** The frame posts `touched` on the child's input inside it, at most once per beacon
  *   period, and the island hands it the presence beacon (`touched`), whose own listeners are on the
  *   page's window alone, so a child working inside the PCI stays present.
@@ -149,6 +152,20 @@ const completionGraceMs = 3000;
  * @template T The type.
  */
 type Building<T> = { -readonly [K in keyof T]: T[K] };
+
+/**
+ * The query parameter the frame's `src` carries the digest of the frame page the island was built
+ * with in (`frameDigest` in `#plate/ui/portable-custom/frame-digest.ts`).
+ *
+ * @constraint The frame page is one static document a host may cache (`framePage`), at the URL its
+ *   facts name. With that URL alone, a cache would hand an island built with a new page the page it
+ *   held before, the boot would refuse the island's `load` as stale, and a reload would meet the same
+ *   cached page: a stale no reload clears (RED's B4). With the digest in the URL, the cache's key is
+ *   the page the island was built with, so a new island fetches its own page and only an island
+ *   older than the page the host serves is refused. A host serves the page at its URL whatever the
+ *   query, as it serves any static file.
+ */
+const digestParameter = "digest";
 
 /**
  * The part marker the frame carries.
@@ -567,6 +584,7 @@ export const hostFrame = (
     }
   };
 
+  source.searchParams.set(digestParameter, frameDigest);
   source.hash = nonce;
   frame.dataset["slot"] = framePart;
   frame.loading = "lazy";
