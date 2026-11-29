@@ -15,6 +15,7 @@
  *
  * @module
  */
+import { inferredMaximum } from "#processing/alpha/legacy-maximum.ts";
 import { compileItem } from "#processing/entries.ts";
 import type { Digest } from "#processing/graded.ts";
 import type { Checked, RefusalCode } from "#processing/operators/operator.ts";
@@ -190,31 +191,48 @@ const legacyFullMarks = (root: XmlElement): number | undefined => {
 };
 
 /**
- * Fallback `legacy-maximum`: SCORE's `normal-maximum` declared where the item declares none, as
- * {@link legacyFullMarks} reads the old service's full marks, so the core's scoring law, which reads
- * declarations alone, gives the credit the old service gave.
+ * Whether SCORE declares a usable `normal-maximum`: a number above 0.
+ *
+ * @param score - SCORE's declaration.
+ * @returns Whether it does.
+ */
+const declaresMaximum = (score: XmlElement): boolean => {
+  const written = attribute(score, "normal-maximum")?.trim();
+  const value = written === undefined || written === "" ? Number.NaN : Number(written);
+
+  return Number.isFinite(value) && value > 0;
+};
+
+/**
+ * Fallback `legacy-maximum`: SCORE's `normal-maximum` declared where the item declares none usable,
+ * as the old service read its full marks: {@link legacyFullMarks}'s where the item gives them
+ * (MAXSCORE's default, an outside grader's scale), else the ceiling RULE-FULL-MARKS's analysis
+ * infers from the program (`#processing/alpha/legacy-maximum.ts`), so the core's scoring law, which
+ * reads declarations alone, gives the credit the old service gave.
  *
  * @param root - The item.
- * @returns The item, SCORE's full marks declared where it declared none and gives them.
+ * @returns The item, SCORE's full marks declared where it declared none and they can be read.
  */
 const legacyMaximum = (root: XmlElement): XmlElement => {
   const score = qtiChildren(root).find(
     (child) =>
       child.local === "qti-outcome-declaration" && attribute(child, "identifier") === "SCORE",
   );
-  const fullMarks =
-    score === undefined || attribute(score, "normal-maximum") !== undefined
-      ? undefined
-      : legacyFullMarks(root);
+  if (score !== undefined && declaresMaximum(score)) {
+    return root;
+  }
 
-  return score === undefined || fullMarks === undefined
-    ? root
-    : {
-        ...root,
-        children: root.children.map((child) =>
-          child === score ? withAttribute(score, "normal-maximum", String(fullMarks)) : child,
-        ),
-      };
+  const fullMarks = legacyFullMarks(root);
+  if (score !== undefined && fullMarks !== undefined) {
+    return {
+      ...root,
+      children: root.children.map((child) =>
+        child === score ? withAttribute(score, "normal-maximum", String(fullMarks)) : child,
+      ),
+    };
+  }
+
+  return inferredMaximum(root) ?? root;
 };
 
 /**
