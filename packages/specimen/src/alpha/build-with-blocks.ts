@@ -505,6 +505,11 @@ export const blocksHosted = Effect.fn("specimen.blocks.hosted")(function* blocks
  *   window's `message` listener itself, which calls `accept` with no wait between, and `accept`
  *   gives a `changed` message's value to `events.response` at once; this page's relay is the same,
  *   in its own `message` listener.
+ * @constraint A pointer let go or cancelled outside the frame is heard by this page alone, and the
+ *   page hands it to the frame as plate's frame host does (`forward` in
+ *   `packages/plate/src/ui/portable-custom/host.ts`): a `release` message at the release's place
+ *   in the frame's own client coordinates, which plate's frame boot gives the element holding the
+ *   pointer's capture.
  * @source `packages/plate/src/ui/portable-custom/host.ts`: the window's `message` listener calling
  *   `accept(data)` at lines 454 to 462, and `case "changed"` giving `events.response` at lines 416
  *   to 421; this page's relay, its `message` listener's `changed` branch.
@@ -590,6 +595,14 @@ window.relayOf = (wanted, mark) => new Promise((resolve) => {
   const heard = () => { if (settled()) document.removeEventListener("relay-heard", heard); };
   if (!settled()) document.addEventListener("relay-heard", heard);
 });
+for (const type of ["pointerup", "pointercancel"]) {
+  document.addEventListener(type, (event) => {
+    const box = frame.getBoundingClientRect();
+    post({ kind: "release", type: event.type, pointerId: event.pointerId,
+      pointerType: event.pointerType, isPrimary: event.isPrimary,
+      x: event.clientX - box.left - frame.clientLeft, y: event.clientY - box.top - frame.clientTop });
+  }, { capture: true });
+}
 document.addEventListener("complete", () => post({ kind: "complete" }));
 note("relayed", relayed);
 frame.src = setup.frame.loader + "#" + encodeURIComponent(nonce);
@@ -775,6 +788,16 @@ export interface BlocksFrame {
     { readonly copies: number; readonly lifted: number },
     BlocksFailure | DropNotDelivered | TapNotDelivered
   >;
+  /**
+   * Drag the first piece of a kind in a place with the mouse to `below` CSS pixels under the
+   * frame, at the middle of the other place's mat, and let go there, outside the frame, where the
+   * page alone hears the release and hands it to the frame.
+   */
+  readonly dragBelow: (
+    kind: Kind,
+    from: Place,
+    below: number,
+  ) => Effect.Effect<void, BlocksFailure | DropNotDelivered | TapNotDelivered>;
   /**
    * Drag the mouse from one place's floor to another's and let go there, the press meant for the
    * first place's mat.
@@ -1369,6 +1392,21 @@ const openOn = (
           yield* press(pieceTarget(kind, from));
           yield* moveTo("moved", pointIn(yield* matOf(to), at), steps);
           yield* letGo({ anchor: at, meant: matMeant(to) });
+        }),
+      dragBelow: (kind, from, below) =>
+        Effect.gen(function* dragBelow() {
+          const box = yield* matOf(from === "tray" ? "mat" : "tray");
+          const across = box.x + box.width / 2;
+          const drop: Drop = { across, below, meant: outsideFrame };
+
+          yield* press(pieceTarget(kind, from));
+
+          const tall = yield* attempt("measured the frame's document", () =>
+            frame.evaluate(() => window.harnessKept?.viewport().height ?? 0),
+          );
+
+          yield* moveTo("moved under the frame", { x: across, y: tall + below }, 6);
+          yield* letGo(drop);
         }),
       dragBetween: (from, to) =>
         Effect.gen(function* dragBetween() {

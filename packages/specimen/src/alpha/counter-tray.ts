@@ -708,7 +708,9 @@ export interface Point {
  * order the page holds them; the `at`th cell of the double ten frame in reading order, as its
  * drawing shows the cells; a point of a zone that no counter covers, just inside its bottom edge;
  * a point beside the mat to its right or its left, outside the board, at the mat's height; a point
- * between the mat and the tray beside the arrow; or a point below the tray.
+ * between the mat and the tray beside the arrow, midway between them; a point a quarter of a
+ * counter's side past the mat's bottom edge or the tray's top edge, where a counter centred on it
+ * overlaps that edge; or a point below the tray.
  */
 export type Spot =
   | { readonly at: number; readonly kind: "counter"; readonly zone: Zone }
@@ -719,7 +721,9 @@ export type Spot =
         | "beside the mat, left"
         | "beside the mat, right"
         | "below the tray"
-        | "between the zones";
+        | "between the zones"
+        | "on the mat's bottom edge"
+        | "on the tray's top edge";
     };
 
 /**
@@ -839,6 +843,16 @@ const pointOf = (page: Page, spot: Spot): Effect.Effect<Point, CounterTrayFailur
       }
       case "between the zones": {
         return { x: mat.x + 30, y: (mat.y + mat.height + tray.y) / 2 };
+      }
+      case "on the mat's bottom edge": {
+        const side = (yield* boxOf(page, '[data-zone-of][display="inline"]', 0)).height;
+
+        return { x: mat.x + mat.width / 2, y: mat.y + mat.height + side / 4 };
+      }
+      case "on the tray's top edge": {
+        const side = (yield* boxOf(page, '[data-zone-of][display="inline"]', 0)).height;
+
+        return { x: tray.x + tray.width / 2, y: tray.y - side / 4 };
       }
       default: {
         return spot satisfies never;
@@ -1774,6 +1788,8 @@ const focusable = (
     case "beside the mat, left":
     case "beside the mat, right":
     case "between the zones":
+    case "on the mat's bottom edge":
+    case "on the tray's top edge":
     case "cell": {
       return Option.none();
     }
