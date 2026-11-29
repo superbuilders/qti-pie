@@ -103,6 +103,14 @@
  *   and the second's and third's on their prompts, and their choices among them; each is named by
  *   its part and its place among the page's controls of that part, once, in the order the page
  *   shows them (reading `read-aloud-controls`).
+ * - RM1, a formula drawn once and voiced once: on each formula item, a formula in its said stem, a
+ *   table's cell, a Choice's said prompt and choices and a Gap Match's gap text, hydrated and then
+ *   re-rendered as a press loads a said part's recording and its control turns pressed, the page
+ *   holds one drawing (`plate-math-drawing`) per `math`, each hidden from assistive technology,
+ *   none inside a `math` or inside another formula, no element of MathJax's own (`mjx-*`, its
+ *   `mjx-assistive-mml` among them), and every `math` native MathML in the accessibility tree,
+ *   hidden by no ancestor: before the press and after it. The drawing is the server's alone, so a
+ *   second drawing pass or a client typesetter breaks it.
  *
  * And rules of the harness's own: its count of a recording's requests against Chrome's
  * connections to its host, held both ways, and its account of a recording's failure.
@@ -136,9 +144,9 @@ import { assert, layer } from "@effect/vitest";
 import { Context, Effect, Layer } from "effect";
 import { connectionsPerHost, endlessName, finiteName } from "#specimen/ui/hydrated.ts";
 import type { Endless, Finite, Recordings } from "#specimen/ui/hydrated.ts";
-import { graph, line, media, passage, said } from "#specimen/ui/read-aloud-items.ts";
+import { formulas, graph, line, media, passage, said } from "#specimen/ui/read-aloud-items.ts";
 import type { Synthetic } from "#specimen/ui/read-aloud-items.ts";
-import { readAloudPages } from "#specimen/ui/read-aloud-scenes.ts";
+import { DrivingFailure, readAloudPages } from "#specimen/ui/read-aloud-scenes.ts";
 import type {
   Account,
   Driven,
@@ -784,6 +792,60 @@ const seventhAsked = (page: Driven) =>
  * @see https://html.spec.whatwg.org/multipage/media.html#dom-mediaerror-media_err_src_not_supported
  */
 const sourceNotSupported = 4;
+
+/**
+ * Read the page's formulas, as RM1 holds them: one drawing per `math`, each hidden from assistive
+ * technology and in no `math` or other formula, no element of MathJax's own, and each `math`
+ * native MathML that no ancestor hides.
+ *
+ * @param page The page.
+ * @param step The step, for each fault.
+ * @returns The faults.
+ */
+const formulasHeld = (page: Driven, step: string) =>
+  Effect.tryPromise({
+    catch: (cause) => new DrivingFailure({ step: `${step}: read the formulas: ${String(cause)}` }),
+    try: () =>
+      page.page.evaluate(() => {
+        const drawings = [...document.querySelectorAll('[data-slot="plate-math-drawing"]')];
+        const maths = [...document.querySelectorAll("math")];
+        const own = [...document.querySelectorAll("*")].filter((element) =>
+          element.localName.startsWith("mjx-"),
+        );
+
+        return [
+          ...(drawings.length === maths.length
+            ? []
+            : [`${String(drawings.length)} drawings of ${String(maths.length)} formulas`]),
+          ...drawings.flatMap((drawing) => [
+            ...(drawing.getAttribute("aria-hidden") === "true" ? [] : ["a drawing is voiced"]),
+            ...(drawing.closest("math") === null ? [] : ["a drawing stands in a math"]),
+            ...(drawing
+              .closest('[data-slot="plate-math"]')
+              ?.parentElement?.closest('[data-slot="plate-math"]') === null
+              ? []
+              : ["a drawing stands in another formula"]),
+          ]),
+          ...(own.length === 0
+            ? []
+            : [`MathJax's own ${own.map((each) => each.localName).join(" ")}`]),
+          ...maths.flatMap((math) => [
+            ...(math.namespaceURI === "http://www.w3.org/1998/Math/MathML"
+              ? []
+              : ["a math not MathML"]),
+            ...(math.closest('[aria-hidden="true"]') === null ? [] : ["a math hidden"]),
+          ]),
+        ];
+      }),
+  }).pipe(Effect.map((faults) => faults.map((fault) => `${step}: ${fault}`)));
+
+/**
+ * The names plate gives a formula item's said parts.
+ */
+const formulaNamed = {
+  choice: "Listen to choice 1",
+  stem: "Listen to text 1",
+} as const;
 
 layer(PagesLayer, { excludeTestServices: true })("read-aloud in Chrome", (it) => {
   it.effect("RB1: a prompt's press plays it alone, and nothing plays after it ends", () =>
@@ -2053,4 +2115,33 @@ layer(PagesLayer, { excludeTestServices: true })("read-aloud in Chrome", (it) =>
           }),
       ),
   );
+  for (const [index, document] of formulas.entries()) {
+    it.effect(
+      `RM1: formula item ${String(index)}: one drawing per formula, hidden, never MathJax's own, each formula native and voiced, hydrated and after a press re-renders it`,
+      () =>
+        holds(
+          "RM1",
+          (at) => ({
+            first: ["f"],
+            shows: {
+              f: showOf(document, "f", at, {
+                first: at.endless(recording.c),
+                stem: at.endless(recording.stem),
+              }),
+            },
+          }),
+          (page) =>
+            Effect.gen(function* drawnOnce() {
+              const hydrated = yield* formulasHeld(page, "hydrated");
+
+              yield* page.press("f", formulaNamed.stem);
+              yield* page.heard;
+              yield* page.press("f", formulaNamed.choice);
+              yield* page.heard;
+
+              return [...hydrated, ...(yield* formulasHeld(page, "after the presses"))];
+            }),
+        ),
+    );
+  }
 });

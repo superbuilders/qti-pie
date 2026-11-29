@@ -50,10 +50,13 @@
  * 196 earlier digests. The 153 synthetic items of specimen's read-aloud placement suite
  * (`#specimen/ui/read-aloud-placement.test.ts`), one catalog referenced from one or two of its
  * seventeen positions, collected alone, were admitted by one run at qti-pie
- * fa424c00b33991c166876a48bfe1ea1f3275f86e's laws: 153 judged, 153 admitted. Do not edit it: run
- * the admission again when a document a suite opens changes, and when a law lands that moves a
- * verdict (follow-up 5's template needs, the normative half of G1, refuse 1EdTech's slider-1, which
- * this set admits).
+ * fa424c00b33991c166876a48bfe1ea1f3275f86e's laws: 153 judged, 153 admitted. The four synthetic
+ * formula items of specimen's read-aloud browser suite (`formulas` in
+ * `#specimen/ui/read-aloud-items.ts`), collected alone, were admitted by one run at qti-pie
+ * fa424c00b33991c166876a48bfe1ea1f3275f86e's laws: 4 judged, 4 admitted. Do not edit it: run the
+ * admission again when a document a suite opens changes, and when a law lands that moves a verdict
+ * (follow-up 5's template needs, the normative half of G1, refuse 1EdTech's slider-1, which this
+ * set admits).
  *
  * @module
  */
@@ -1620,6 +1623,14 @@ export const admittedDocuments: ReadonlyMap<
   ["3bc157bf2f1ec0ff797f04fbb0882a18a0906c8002ed0537eb5444b2212598ec", []],
   ["3bc3a351328cf2fd593ea02c24f769e1d5f4bc24322e49853dd43206516958bd", []],
   ["3c0e2a84867781968267d1c4a4a3d92c7b14d568830d49070c3bfe03382d5fff", []],
+  [
+    "3c13e3b4bd6d04cb7ef1128388efc74e3889da4d997e348267715af371b088bd",
+    [
+      [53, "", "data-reading-type"],
+      [57, "", "data-reading-type"],
+      [61, "", "data-reading-type"],
+    ],
+  ],
   ["3c2243abf7bb2cf242bf5c1c9228a8db6d7b634f6c3d43a977362a9c05fa1762", []],
   ["3c308a7696d434deb54a61a9c998f08d3ad079c75b5ec476550200afcf69c94a", []],
   ["3c71c82c17283cb87c21a4224b35b5c4902b0aff17373a37832441a8e91e86eb", []],
@@ -2839,6 +2850,14 @@ export const admittedDocuments: ReadonlyMap<
   ["6aa7c84692f6e31aee8f66b741043717fc75ad0da59d350d53ce815eded63485", []],
   ["6aad4131069fa8f57de1aea1ca41395b5c6798023307e747e42e98e374c790dc", []],
   ["6ab95dfc19d471ccee8004dae965da23a0e54b9455dbda9ef408edd787d52a88", []],
+  [
+    "6abb4847dad63214adc2cc992b164b22021d365a5a8c35f2f13d55adc7665951",
+    [
+      [55, "", "data-reading-type"],
+      [59, "", "data-reading-type"],
+      [63, "", "data-reading-type"],
+    ],
+  ],
   ["6ac8566582e252496a69c236ce02898c56acf36f82f25218ae5158fc01649ca5", []],
   ["6ad14b220a14129dc5d76889756ebb52a70a22e69f2a11a8fd77e52b955d3c9b", []],
   ["6ae672b0ef647dec95b4a28b13d445709745494c107c9cda4a182864c1edabf7", []],
@@ -2847,6 +2866,14 @@ export const admittedDocuments: ReadonlyMap<
   ["6b1cccb515f3e9050153fae4ee12cbd4312d4222281a7337e9100d0b14d983e8", []],
   ["6b2baf05921b4df085edf820baa7dd6defe829662619abd6b2e498e3b8a85475", []],
   ["6b374651d2c853bf797ad6102a3d6638ab98ea86b7232adfe29f79612d4692e7", []],
+  [
+    "6b38574a873eb9275c77b5a9ddfb4f853fe5847cc4fcadc00cb5b4839cb70261",
+    [
+      [50, "", "data-reading-type"],
+      [54, "", "data-reading-type"],
+      [58, "", "data-reading-type"],
+    ],
+  ],
   ["6b6aca5d8ee71b15ff51bba0199bcdbc8faa61d63102a2c66a65b9237eaea5a2", []],
   [
     "6ba1504d0f18d24fee595d044df1d135eceb7511b6be036deebacca390910499",
@@ -4446,6 +4473,14 @@ export const admittedDocuments: ReadonlyMap<
   ["aecc1e5d5b37fc4f8fec76749843473027cae4f89b68634c2b47e0ff0daf953f", []],
   ["aeeab42155cc95456182e2fcaeca4dc628e47fe571833a33aa0cdb4a5e40f6cd", []],
   ["aef37478e9ae2419213d4d77cafb695d614bf8e258243969efc311deea66b2a1", []],
+  [
+    "af0e79ce3ec1e0fedc9930263ab6c36478c4bebb0508a6d3d2631e174573a3e2",
+    [
+      [52, "", "data-reading-type"],
+      [56, "", "data-reading-type"],
+      [60, "", "data-reading-type"],
+    ],
+  ],
   ["af2df7de8ec1220ed8dcfc61209faea72ed401169f5fff5c93715ed28cab731a", []],
   ["af4d54bfe7b0d7cd526a5d0d3edc691203e27851dd3663510ae599479c459b96", []],
   ["af54f0437690c10cbe5718ed1a5f851d71b00e8e4590a8ff7c9328b222ac894f", []],

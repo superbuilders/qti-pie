@@ -302,3 +302,66 @@ export const graph: Synthetic = {
 </qti-assessment-item>
 `,
 };
+
+/**
+ * The forms of formula a formula item holds, each from two digits: a fraction, a power, a sum
+ * and a root.
+ */
+const formulaForms: readonly ((a: number, b: number) => string)[] = [
+  (a, b) => `<mfrac><mn>${String(a)}</mn><mn>${String(b)}</mn></mfrac>`,
+  (a, b) => `<msup><mi>x</mi><mn>${String(b)}</mn></msup><mo>+</mo><mn>${String(a)}</mn>`,
+  (a, b) => `<mn>${String(a)}</mn><mo>+</mo><mn>${String(b)}</mn><mo>=</mo><mi>n</mi>`,
+  (a, b) => `<msqrt><mn>${String(a * b)}</mn></msqrt>`,
+];
+
+/**
+ * Write one inline formula.
+ *
+ * @param form The formula's form, by its place in {@link formulaForms}, taken round.
+ * @param a Its first digit.
+ * @param b Its second digit.
+ * @returns The `math` element's XML.
+ */
+const formulaOf = (form: number, a: number, b: number): string =>
+  `<math xmlns="http://www.w3.org/1998/Math/MathML">${formulaForms[form % formulaForms.length]?.(a, b) ?? ""}</math>`;
+
+/**
+ * The said parts of a formula item.
+ */
+const formulaParts = ["stem", "prompt", "first"] as const;
+
+/**
+ * The formula items, one per form, each holding a formula in its said stem ("Listen to text 1"),
+ * a table's cell, a Choice's said prompt ("Listen to question 1") and each of its choices, the
+ * first said ("Listen to choice 1"), and a Gap Match's gap text, its forms turned round the five
+ * places so each place holds each form in one item or another, and its digits the item's own.
+ */
+export const formulas: readonly Synthetic[] = formulaForms.map((_, k) => {
+  const at = (place: number): string => formulaOf(place + k, k + 2, place + 3);
+
+  return {
+    location: `items/formula-${String(k)}.xml`,
+    recordings: recordingsOf("items", formulaParts),
+    xml: `${itemHead(
+      `formula-${String(k)}`,
+      "Formulas",
+      `<qti-response-declaration identifier="PICK" cardinality="single" base-type="identifier"/><qti-response-declaration identifier="FILL" cardinality="multiple" base-type="directedPair"/>`,
+    )}
+  <qti-item-body>
+    <div data-catalog-idref="tts-stem"><p>Look at ${at(0)} first.</p></div>
+    <table><tbody><tr><th>Row</th><td>${at(1)}</td></tr></tbody></table>
+    <qti-choice-interaction response-identifier="PICK" max-choices="1">
+      <qti-prompt data-catalog-idref="tts-prompt"><p>Which is ${at(2)}?</p></qti-prompt>
+      <qti-simple-choice identifier="A" data-catalog-idref="tts-first">${at(3)}</qti-simple-choice>
+      <qti-simple-choice identifier="B">${at(4)}</qti-simple-choice>
+    </qti-choice-interaction>
+    <qti-gap-match-interaction response-identifier="FILL" max-associations="1">
+      <qti-gap-text identifier="T" match-max="1">${at(5)}</qti-gap-text>
+      <p>Put it here: <qti-gap identifier="G"/></p>
+    </qti-gap-match-interaction>
+  </qti-item-body>
+  ${catalogsOf(formulaParts)}
+</qti-assessment-item>
+`,
+  };
+});
