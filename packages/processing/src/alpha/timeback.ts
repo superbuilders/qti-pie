@@ -16,6 +16,7 @@
  * @module
  */
 import { inferredMaximum } from "#processing/alpha/legacy-maximum.ts";
+import { scopeChoices } from "#processing/alpha/choice-scope.ts";
 import { compileItem } from "#processing/entries.ts";
 import type { Digest } from "#processing/graded.ts";
 import type { Checked, RefusalCode } from "#processing/operators/operator.ts";
@@ -294,6 +295,7 @@ const legacyMaximum = (root: XmlElement): XmlElement => {
  * Every dated TimeBack fallback, in the order applied.
  */
 const fallbacks: readonly ((root: XmlElement) => XmlElement)[] = [
+  scopeChoices,
   outsideGraderOperands,
   outsideGraderScale,
   legacyMaximum,

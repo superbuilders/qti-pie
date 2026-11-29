@@ -5931,3 +5931,10 @@ C2: the oracle's own reader.)
        - `score-decl`: SCORE and MAXSCORE, and any outcome the rules set undeclared, are declared, SCORE and MAXSCORE as
          single floats, integer or numeric-string literals assigned to them floats; the old service read an unset SCORE
          as 0 (`process.ts`, `summarize`) and set undeclared outcomes (`response-rules.ts:139`).
+     - `choice-scope`: an Inline Choice identifier repeated across interactions is read, in each later interaction, as
+       `tbdup.<response>.<identifier>`, in its choices, its response's declared values and mapping keys, and the
+       identifier literals a `qti-match` or `qti-member` compares that response with; a posted identifier reads as its
+       interaction's name for it (`scopeChoices`, `postedChoice`, `src/alpha/choice-scope.ts`), so item and request
+       agree by construction. The old service read choices per interaction and every request posts the stored
+       identifiers, so the content cannot be renamed; core reading `choice-identifier-scope` stands. An item with a
+       repeat inside one interaction, or a read of a renamed response the fallback cannot rewrite, is left as it is.
