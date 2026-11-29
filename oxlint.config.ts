@@ -690,6 +690,7 @@ export default defineConfig({
         "packages/plate/src/ui/item/content.tsx",
         "packages/plate/src/ui/item/contents/catalog.tsx",
         "packages/plate/src/ui/item/contents/mathml.tsx",
+        "packages/processing/src/alpha/math-expression.ts",
       ],
       rules: { "no-use-before-define": ["error", { variables: false }] },
     },
@@ -717,6 +718,15 @@ export default defineConfig({
     // settings, which reach it as any value, with Schema; and the Appendix C reader of a PCI's JSON
     // takes each node as `unknown` until a predicate has read it, keyed by whatever the PCI wrote, as
     // a module a page loads parses it without Schema.
+    {
+      files: ["packages/processing/src/alpha/operators/grader-replies.ts"],
+      rules: {
+        "anti-slop/no-runtime-typeof": "off",
+        "anti-slop/no-unknown-parameters": "off",
+        "anti-slop/no-unknown-returns": "off",
+        "anti-slop/no-unsafe-dictionary-type": "off",
+      },
+    },
     {
       files: ["packages/plate/src/configuration.ts", "packages/plate/src/pci/json.ts"],
       rules: {

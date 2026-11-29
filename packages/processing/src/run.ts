@@ -55,6 +55,19 @@ export type ProcessingFailure =
     };
 
 /**
+ * Where a recorded operator stands in its item, as a service that answers it reads it: the
+ * operator's `definition` as written (an outside grader's URL, which its host fetches), the outcome
+ * its parent sets (a `qti-set-outcome-value`'s or `qti-lookup-outcome-value`'s, the outcome a
+ * grader's score is for), and the item's first declared response (the one a free-response grader
+ * reads); each `undefined` where there is none.
+ */
+export interface OperatorSite {
+  readonly definition: string | undefined;
+  readonly outcome: string | undefined;
+  readonly response: string | undefined;
+}
+
+/**
  * A recorded operator the run reached whose answer is not in: what the answer is asked for.
  */
 export interface Demand {
@@ -65,11 +78,16 @@ export interface Demand {
   readonly maximum: Value | undefined;
   /**
    * The operator's name: its `definition` URI, or the generic name of an entry keyed by the URI's
-   * SHA-256, never that URI.
+   * SHA-256 or by its class, never an endpoint's URI.
    */
   readonly operator: string;
   readonly operands: readonly Value[];
   readonly place: number;
+  /**
+   * The type its answer must have, the operator's result type.
+   */
+  readonly result: ValueType;
+  readonly site: OperatorSite;
 }
 
 /**

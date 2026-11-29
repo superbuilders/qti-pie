@@ -112,7 +112,12 @@ export const testRun = <K extends ExpressionKind>(
     readonly recorded?: ReadonlyMap<number, Evaluation>;
   },
 ) => {
-  const recorder: Recorder = { declined: [], demands: [], draws: { taken: 0 }, failures: [] };
+  const recorder: Recorder = {
+    declined: [],
+    demands: [],
+    draws: { taken: 0 },
+    failures: [],
+  };
   const lookup = (variable: VariableRef): Stated | undefined => stated[nameOf(variable)];
   const run: Run = {
     correctOf: (variable) => lookup(variable)?.correct ?? nullOf(variable.type),
@@ -247,6 +252,11 @@ export const testContext = (stated: {
       ? undefined
       : { ...response, variable: { identifier, role: "response", scope: "own", type } };
   },
+  site: (written) => ({
+    definition: written.attributes.find((attribute) => attribute.local === "definition")?.value,
+    outcome: undefined,
+    response: undefined,
+  }),
   variable: (identifier) => {
     const type = stated.declared[identifier];
 

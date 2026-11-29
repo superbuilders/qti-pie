@@ -151,14 +151,26 @@ export type ResultOf<R extends ResultSpec, Operands extends readonly OperandSpec
 export const alphaDefinitionPrefix = "tag:superbuilders.school,2026:qti/custom-operator/";
 
 /**
- * How a registry entry is found from the `definition` a document writes: by the URI itself (Alpha's
- * own `tag:` operators), or by the SHA-256 of the URI's UTF-8 bytes, in lowercase hex, where the
- * URI must not appear in this public repository (an external grader's endpoint), with a generic
- * name that every message, refusal and demand carries in the URI's place.
+ * How a registry entry is found from what a `qti-custom-operator` writes: by its `definition` URI
+ * itself (Alpha's own `tag:` operators); by the SHA-256 of that URI's UTF-8 bytes, in lowercase
+ * hex, where the URI must not appear in this public repository (an external grader's endpoint),
+ * with a generic name that every message, refusal and demand carries in the URI's place; or by its
+ * `class`, for the three sub-classes TimeBack's items name by it alone (`#processing/registry.ts`
+ * says why that is QTI 3.0.1's reading and how it leaves the definition-keyed entries whole).
  */
 export type OperatorKey =
+  | { readonly class: string; readonly kind: "class" }
   | { readonly definition: string; readonly kind: "uri" }
   | { readonly digest: string; readonly kind: "sha256"; readonly name: string };
+
+/**
+ * What a `qti-custom-operator` names its operator by: its `class` and its `definition`, each as
+ * written, `undefined` where it writes none.
+ */
+export interface OperatorNames {
+  readonly class: string | undefined;
+  readonly definition: string | undefined;
+}
 
 /**
  * The name an entry's messages carry: its URI where it is keyed by one, else its generic name.
@@ -166,8 +178,27 @@ export type OperatorKey =
  * @param key - The entry's key.
  * @returns Its name.
  */
-export const keyName = (key: OperatorKey): string =>
-  key.kind === "uri" ? key.definition : key.name;
+export const keyName = (key: OperatorKey): string => {
+  switch (key.kind) {
+    case "class": {
+      return key.class;
+    }
+    case "uri": {
+      return key.definition;
+    }
+    case "sha256": {
+      return key.name;
+    }
+  }
+};
+
+/**
+ * A recorded operator's answer's type: a fixed type, or `target`, the type of the outcome the
+ * operator's parent sets (a single float or a record), for a service whose answer its items set
+ * into either (TimeBack's outside graders, whose reply is a score or a record of one as the outcome
+ * it is for has it).
+ */
+export type RecordedResult = ValueType | "target";
 
 /**
  * An inline operator as its module writes it: a pure, total function of its operands.
@@ -195,8 +226,14 @@ export interface InlineOperator<
 export interface RecordedOperator<
   Key extends OperatorKey,
   Operands extends readonly OperandSpec[],
-  R extends ValueType,
+  R extends RecordedResult,
 > {
+  /**
+   * Whether the operator hands its item's every attempt off to the service that answers it: its
+   * presence anywhere in an item, reached or not, makes each attempt pending on it before any rule
+   * runs (TimeBack's AsyncScore); false for an operator whose answer is asked where it is reached.
+   */
+  readonly handoff: boolean;
   readonly key: Key;
   /**
    * The position of the operand whose value is the most the answer may score, which a demand
@@ -252,6 +289,7 @@ export interface RecordedEntry<Key extends OperatorKey = OperatorKey> {
    * where they do not.
    */
   readonly admits: (written: readonly (Value | undefined)[]) => boolean;
+  readonly handoff: boolean;
   readonly key: Key;
   readonly kind: "recorded";
   readonly maximum: number | undefined;
@@ -260,11 +298,11 @@ export interface RecordedEntry<Key extends OperatorKey = OperatorKey> {
    */
   readonly name: string;
   readonly operands: readonly OperandSpec[];
-  readonly result: ValueType;
+  readonly result: RecordedResult;
 }
 
 /**
- * A registry entry: a custom operator of either kind.
+ * A registry entry: a custom operator of any kind.
  */
 export type CustomOperator<Key extends OperatorKey = OperatorKey> =
   | InlineEntry<Key>
@@ -349,19 +387,21 @@ type Parsed =
   | { readonly kind: "refused" };
 
 /**
- * Make an inline operator's registry entry, checking its function against its declared operands
- * and result.
+ * Make an inline operator's registry entry under a key, checking its function against its declared
+ * operands and result: {@link inlineOperator}'s, for an operator keyed otherwise than by its URI.
  *
- * @param operator - The operator, as its module writes it.
+ * @param operator - The operator, as its module writes it, but its definition.
+ * @param key - Its key.
  * @returns Its entry.
  */
-export const inlineOperator = <
-  const Definition extends string,
+export const inlineEntry = <
+  const Key extends OperatorKey,
   const Operands extends readonly OperandSpec[],
   const R extends ResultSpec,
 >(
-  operator: InlineOperator<Definition, Operands, R>,
-): InlineEntry<{ readonly definition: Definition; readonly kind: "uri" }> => ({
+  operator: Omit<InlineOperator<string, Operands, R>, "definition">,
+  key: Key,
+): InlineEntry<Key> => ({
   bind: (written) => {
     if (written.length !== operator.operands.length) {
       return;
@@ -417,12 +457,28 @@ export const inlineOperator = <
       },
     };
   },
-  key: { definition: operator.definition, kind: "uri" },
+  key,
   kind: "inline",
-  name: operator.definition,
+  name: keyName(key),
   operands: operator.operands,
   result: operator.result,
 });
+
+/**
+ * Make an inline operator's registry entry, checking its function against its declared operands
+ * and result.
+ *
+ * @param operator - The operator, as its module writes it.
+ * @returns Its entry.
+ */
+export const inlineOperator = <
+  const Definition extends string,
+  const Operands extends readonly OperandSpec[],
+  const R extends ResultSpec,
+>(
+  operator: InlineOperator<Definition, Operands, R>,
+): InlineEntry<{ readonly definition: Definition; readonly kind: "uri" }> =>
+  inlineEntry(operator, { definition: operator.definition, kind: "uri" });
 
 /**
  * Make a recorded operator's registry entry.
@@ -433,7 +489,7 @@ export const inlineOperator = <
 export const recordedOperator = <
   const Key extends OperatorKey,
   const Operands extends readonly OperandSpec[],
-  const R extends ValueType,
+  const R extends RecordedResult,
 >(
   operator: RecordedOperator<Key, Operands, R>,
 ): RecordedEntry<Key> => ({
@@ -447,6 +503,7 @@ export const recordedOperator = <
 
       return value !== undefined && operand.parse(value) !== undefined;
     }),
+  handoff: operator.handoff,
   key: operator.key,
   kind: "recorded",
   maximum: operator.maximum,

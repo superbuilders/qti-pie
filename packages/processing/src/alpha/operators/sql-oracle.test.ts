@@ -239,7 +239,10 @@ describe("Alpha's operators against the SQL grader's recorded answers", () => {
 
   it("answers every recorded text exactly as the SQL grader did", () => {
     for (const row of rows) {
-      const entry = customOperatorOf(`${alphaDefinitionPrefix}${row.operator}`);
+      const entry = customOperatorOf({
+        class: undefined,
+        definition: `${alphaDefinitionPrefix}${row.operator}`,
+      });
       const bound = entry?.kind === "inline" ? entry.bind([undefined, ...row.literals]) : undefined;
       assert.deepStrictEqual(
         bound?.evaluate([row.text]),

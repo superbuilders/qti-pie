@@ -1,21 +1,38 @@
 /**
- * The registry: every custom operator this package knows, one typed list keyed by `definition`.
- * The registry is the codebase: an operator's meaning is its module and its version is the commit,
- * so publication refuses any `qti-custom-operator` whose `definition` it does not list (D10), and
- * the evaluator looks each one up here and nowhere else. Alpha's operators are modules under
- * `#processing/alpha/`.
+ * The registry: every custom operator this package knows, one typed list. The registry is the
+ * codebase: an operator's meaning is its module and its version is the commit, so publication
+ * refuses any `qti-custom-operator` the registry does not list (D10), and the evaluator looks each
+ * one up here and nowhere else. Alpha's operators are modules under `#processing/alpha/`.
+ *
+ * **How an element names its entry.** QTI 3.0.1 gives `qti-custom-operator` two names (§5.37):
+ * `definition`, "a URI that identifies the definition of the custom operator in the global
+ * namespace", and `class`, which "allows simple sub-classes to be named. The definition of a
+ * sub-class is tool specific". The definition is the operator's identity, so every entry is keyed
+ * by its `definition` (its `tag:` URI, or for an outside grader's endpoint that URI's SHA-256,
+ * `#processing/alpha/operators/outside-graders.ts`), and its `class` is a label nothing reads; but
+ * three of TimeBack's operators write no definition that names them
+ * (`com.alpha-1edtech.AlgebraicEquivalence` writes none; `FRQGraderScore`'s is ignored, its host
+ * posting to one grader; `AsyncScore`'s is the URL of the grader each attempt is handed to), so
+ * these three, and only these, are keyed by `class` ({@link classKeyed}): a sub-class name in a
+ * reverse-DNS namespace (`com.alpha-1edtech.`) whose definition this tool supplies, its module here
+ * (docs/spec-readings.md, the class-keyed operators).
+ *
+ * The two keys never meet: an element whose `definition` names an entry means that entry, and its
+ * `class` is refused where it names one of the class-keyed three (the two would name different
+ * operators); an element whose `definition` names none means the class-keyed entry its `class`
+ * names, if any. So no `class` can change what a definition-keyed operator means, and no URI can
+ * reach a class-keyed one.
  *
  * @module
  */
-import {
-  essayAiGradingOperator,
-  essayApGradeOperator,
-  essayApGradeRubricOperator,
-  essayCsAutogradeOperator,
-  essaySubmitOperator,
-} from "#processing/alpha/operators/essay-route.ts";
+import { algebraicEquivalenceOperator } from "#processing/alpha/operators/algebraic-equivalence.ts";
 import { markupTextOperator } from "#processing/alpha/operators/markup-text.ts";
 import { mathCanonicalOperator } from "#processing/alpha/operators/math-canonical.ts";
+import {
+  asyncScoreOperator,
+  frqGraderScoreOperator,
+  outsideGraders,
+} from "#processing/alpha/operators/outside-graders.ts";
 import { normalizeSpaceOperator } from "#processing/alpha/operators/normalize-space.ts";
 import { numeralNormalOperator } from "#processing/alpha/operators/numeral-normal.ts";
 import { phraseDistanceOperator } from "#processing/alpha/operators/phrase-distance.ts";
@@ -27,12 +44,13 @@ import { tokenizeOperator } from "#processing/alpha/operators/tokenize.ts";
 import { translateOperator } from "#processing/alpha/operators/translate.ts";
 import { unitNearOperator } from "#processing/alpha/operators/unit-near.ts";
 import { whenPresentOperator } from "#processing/alpha/operators/when-present.ts";
-import type { CustomOperator, OperatorKey } from "#processing/operator.ts";
+import type { CustomOperator, OperatorNames } from "#processing/operator.ts";
 import { hexOf, sha256, utf8Bytes } from "#processing/sha256.ts";
 
 /**
- * Every custom operator, each `definition` once: Alpha's, in its roster's order, then the external
- * essay graders' (`#processing/alpha/operators/essay-route.ts`), each keyed by its URI's SHA-256.
+ * Every custom operator, each key once: Alpha's, in its roster's order, then the outside graders
+ * (`#processing/alpha/operators/outside-graders.ts`), each keyed by its URI's SHA-256, then
+ * TimeBack's three keyed by their class.
  */
 export const customOperators = [
   normalizeSpaceOperator,
@@ -48,11 +66,9 @@ export const customOperators = [
   rubricScoreOperator,
   markupTextOperator,
   whenPresentOperator,
-  essaySubmitOperator,
-  essayAiGradingOperator,
-  essayApGradeOperator,
-  essayApGradeRubricOperator,
-  essayCsAutogradeOperator,
+  algebraicEquivalenceOperator,
+  frqGraderScoreOperator,
+  asyncScoreOperator,
 ] as const satisfies readonly CustomOperator[];
 
 /**
@@ -66,7 +82,7 @@ export type Definition = Extract<
 /**
  * Every custom operator, read as operators of any key.
  */
-export const registered: readonly CustomOperator[] = customOperators;
+export const registered: readonly CustomOperator[] = [...customOperators, ...outsideGraders];
 
 /**
  * The SHA-256 of a `definition` URI as a document writes it: of its UTF-8 bytes, in lowercase hex,
@@ -79,39 +95,66 @@ export const definitionDigest = (definition: string): string =>
   hexOf(sha256(utf8Bytes(definition)));
 
 /**
- * The lookup of a table of operators: a `definition` names the entry keyed by that URI, else the
- * entry keyed by its SHA-256. The registry's lookup is this over {@link registered}; a test builds
- * its own table.
+ * The entry a table keys by a class, for each class it keys so.
  *
  * @param table - The operators.
- * @returns The operator a `definition` names, or `undefined` where the table lists none.
+ * @returns The class-keyed entries by class.
+ */
+export const classKeyed = (table: readonly CustomOperator[]): ReadonlyMap<string, CustomOperator> =>
+  new Map(
+    table.flatMap((operator): (readonly [string, CustomOperator])[] =>
+      operator.key.kind === "class" ? [[operator.key.class, operator]] : [],
+    ),
+  );
+
+/**
+ * The operator an element names that no table lists, or whose two names disagree: none.
+ */
+const noOperator: CustomOperator | undefined = undefined;
+
+/**
+ * The lookup of a table of operators: an element's `definition` names the entry keyed by that URI,
+ * else the entry keyed by its SHA-256; one whose definition names none, the entry its `class` keys;
+ * and one whose definition and class each name an entry, none (the two disagree). The registry's
+ * lookup is this over {@link registered}; a test builds its own table.
+ *
+ * @param table - The operators.
+ * @returns The operator an element's names name, or `undefined` where the table lists none.
  */
 export const customOperatorIn = (
   table: readonly CustomOperator[],
-): ((definition: string) => CustomOperator | undefined) => {
-  const byKey = (kind: OperatorKey["kind"]): ReadonlyMap<string, CustomOperator> =>
+): ((names: OperatorNames) => CustomOperator | undefined) => {
+  const byDefinition = (kind: "sha256" | "uri"): ReadonlyMap<string, CustomOperator> =>
     new Map(
       table.flatMap((operator): (readonly [string, CustomOperator])[] => {
         const { key } = operator;
-        if (key.kind !== kind) {
-          return [];
+        if (key.kind === "uri" && kind === "uri") {
+          return [[key.definition, operator]];
         }
 
-        return [[key.kind === "uri" ? key.definition : key.digest, operator]];
+        return key.kind === "sha256" && kind === "sha256" ? [[key.digest, operator]] : [];
       }),
     );
-  const byUri = byKey("uri");
-  const byDigest = byKey("sha256");
+  const byClass = classKeyed(table);
+  const byUri = byDefinition("uri");
+  const byDigest = byDefinition("sha256");
 
-  return (definition) => byUri.get(definition) ?? byDigest.get(definitionDigest(definition));
+  return ({ class: className, definition }) => {
+    const defined =
+      definition === undefined
+        ? undefined
+        : (byUri.get(definition) ?? byDigest.get(definitionDigest(definition)));
+    const classed = className === undefined ? undefined : byClass.get(className);
+
+    return defined !== undefined && classed !== undefined ? noOperator : (defined ?? classed);
+  };
 };
 
 /**
- * The registered operator a `definition` URI names: the one keyed by the URI, else the one keyed by
- * its SHA-256.
+ * The registered operator a `qti-custom-operator` names by its `class` and `definition`.
  *
- * @param definition - The URI, as the document writes it.
+ * @param names - Its names, as the document writes them.
  * @returns The operator, or `undefined` when the registry lists none.
  */
-export const customOperatorOf: (definition: string) => CustomOperator | undefined =
+export const customOperatorOf: (names: OperatorNames) => CustomOperator | undefined =
   customOperatorIn(registered);

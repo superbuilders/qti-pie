@@ -5833,3 +5833,101 @@ C2: the oracle's own reader.)
      model states no wait, and the guide that states one is informative. (Stated 2026-11-26 by lane FORM-AUDIO on
      edullm-bd's ruling, after a counter-tray item's module, which has no fallback, failed under load when its 7-second
      wait ran out before its script arrived.)
+
+266. [`class-keyed-operators`] **Three of TimeBack's custom operators are named by their `class`; every other operator by its
+     `definition`, and the two never name different operators.** QTI 3.0.1 §5.37 gives `qti-custom-operator` a
+     `definition`, "a URI that identifies the definition of the custom operator in the global namespace", and a `class`,
+     which "allows simple sub-classes to be named. The definition of a sub-class is tool specific". The definition is the
+     operator's identity, so `@qti-pie/processing`'s registry keys every operator by it (its `tag:` URI, or an outside
+     grader's URL by the URL's SHA-256, reading `outside-grader-family`). Three operators TimeBack's store holds write no
+     definition that names them: `com.alpha-1edtech.AlgebraicEquivalence` writes none, `com.alpha-1edtech.FRQGraderScore`'s
+     is ignored (its host posts to its one free-response grader) and `com.alpha-1edtech.AsyncScore`'s is the URL of the
+     grader each attempt is handed to. These three are sub-classes whose definition this tool supplies, its module, so the
+     registry keys them by class, in a reverse-DNS namespace no operator of ours uses. An element whose definition names an
+     operator means it, and is refused where its class names one of the three (the two would disagree); an element whose
+     definition names none means the class-keyed operator its class names; any other is refused, `unknown-operator`. So no
+     class changes what a definition-keyed operator means, and no URI reaches a class-keyed one (`customOperatorIn`,
+     `src/registry.ts`). AsyncScore's presence anywhere in an item, reached or not, makes each attempt pending on its
+     grader before any rule runs (`CompiledItem.handoff`), as TimeBack's service hands such an item off. (Stated
+     2026-11-29 by lane QP-TB-OPS, on main's ruling C5 1 and REV-QTI's A5.)
+
+267. [`outside-grader-family`] **An outside grader is a recorded operator keyed by its full `definition`, one family, a closed
+     set.** QTI 3.0.1 §5.37 anticipates custom operators linking processing "to instances of web-service based processing
+     engines"; TimeBack's `com.alpha-1edtech.ExternalApiScore` names each instance by its URL in `definition`. Each URL
+     is an operator of its own, recorded, never computed (D8): the run demands its answer with where it stands (its
+     definition as written, the outcome its parent sets, the item's first response), the host fetches it, and the reply
+     decoders (`src/alpha/operators/grader-replies.ts`) give the answer handed in: the grader's score, or a record of it
+     and its feedback where the outcome it sets is a record; 0 where it gave no score, so the item's own rules grade the
+     attempt, as TimeBack's service grades it. The URLs are endpoints this public repository must not hold, so each is
+     keyed by its SHA-256; the set is the census of TimeBack's store with AlphaTest's essay graders, two of which are
+     TimeBack URLs, one family (`src/alpha/operators/outside-graders.ts`); an item naming any other URL does not compile.
+     The grader's score is the operator's value and nothing more: whether the answer is correct is the item's rules and
+     its declared full marks (reading `reply-summary`). (Stated 2026-11-29 by lane QP-TB-OPS, on main's rulings C5 1-2 and
+     REV-QTI's A11-A12.)
+
+268. [`reply-summary`] **A grading service's reply reports SCORE, full marks from declarations, and full credit, and shows
+     the candidate only the outcomes a candidate may see.** `summaryOf` (`src/summary.ts`): the score is SCORE in points (0
+     where NULL); full marks are SCORE's `normal-maximum`, else MAXSCORE's declared default above 0, else the scoring
+     law's maximum, an all-or-nothing item's one positive SCORE constant read from the document (§5.108); the answer is correct where SCORE is at or above SCORE's `mastery-value`, where it declares one (§4.5.9's
+     "above which" read as at or above; main's approval of 2026-11-29), else at or above full marks, full credit as
+     TimeBack's old service read it (main's ruling of 2026-11-29: never exact float equality), a SCORE past the item's
+     maximum, which the core refuses as no grade, summarised as correct. `candidateOutcomes` drops every outcome whose
+     `view` (an `xs:list` of QTI's View vocabulary, each token refused where it names no view) does not list `candidate`, so `view="author"` and `view="author tutor"`
+     working outcomes, which hold normalised answer keys, never reach a candidate's application, and sets MAXSCORE to full
+     marks. (Stated 2026-11-29 by lane QP-TB-OPS, on main's score contract of 2026-11-29 11:05Z and REV-QTI's A1, A3,
+     A4.)
+
+## Dated TimeBack fallbacks
+
+269. [`dated-timeback-fallbacks`] **TimeBack's entry point reads, until 2026-12-13, what its store holds that its old service
+     tolerated and QTI 3.0.1 does not say; nothing else reads it.** `compileTimeBackItem`
+     (`@qti-pie/processing/alpha/timeback.ts`, the one module of them, in `alpha/`) applies each fallback to the item's
+     tree in memory, the stored item never written, then compiles it as the core does; AlphaTest compiles through the
+     core's `compileItem`, so no fallback reaches it. `removeLegacyMaximumBy` is the day they go: from it a test fails
+     until every fallback is removed and the store's content fixed in its place (Bjorn, 2026-11-29: shim or content, at
+     the lane's discretion, two weeks). The fallbacks:
+     - `outside-grader-scale` and `outside-grader-verdict` (DR-F3): an outside-graded item that declares no maximum is
+       declared out of 100, so no grader's score is past it, and `timeBackSummary` lets the grader's own verdict stand:
+       its score as sent, out of 100 for a score in (1, 100] or the free-response grader's, else out of 1, correct at
+       70 of 100 or 0.7 of 1 (`external-api-score.ts:188-205`, `context.ts:136-153`); `timeBackOutcomes` gives
+       MAXSCORE that scale. The permanent form is content (each such SCORE declaring its `mastery-value`) read by
+       reading `reply-summary`.
+     - `outside-grader-operands`: an ExternalApiScore's operands are dropped; its items write the grader's prompt there
+       for the grader to read in the item's XML, and the old service never evaluated them (`custom-operator.ts`,
+       `graderOperands`).
+     - `legacy-maximum`: where SCORE declares no usable `normal-maximum`, it is declared from MAXSCORE's declared
+       default above 0, else 1 where an outside grader scores the item, else as STORE-DECLARE's RULE-FULL-MARKS infers
+       the old service's full marks from the program (`src/alpha/legacy-maximum.ts`): every path of the program run
+       abstractly, each giving the ceiling the old service read on it (a positive MAXSCORE, else the first mapping's
+       maximum where a mapping ran, plus the area mappings SCORE was mapped through, else the largest literal SCORE,
+       else 1 where SCORE cannot pass 1), declared where every path that can score agrees, the item left as it is
+       where none does; a program that sets SCORE nowhere and decides by an and/or condition gains `SCORE = 1` after
+       each such condition, and SCORE's declaration where it has none, where that reproduces the old verdict on every
+       run (`process.ts`, `summarize` and `fullMarks`). So the core's scoring law, which reads declarations alone,
+       gives the credit the old service gave.
+     - `text-entry-normalise` (DR-F1, DEV-RULINGS §1): a string response bound to a text-entry or extended-text
+       interaction is bound after the old service's text normalisation (zero-width characters deleted, white-space
+       runs one space and trimmed, curly quotes straight, dashes as `-`) and, where the whole text is arithmetic-like,
+       its arithmetic spelling (spaces around brackets and signs deleted, whole thousands groups without commas, `×`
+       and `·` as `*`, `÷` as `/`) (`normalize-text.ts:18-40`, `:85-110`); the core's comparison stays exact
+       (`timeBackResponses`, `src/alpha/timeback-responses.ts`).
+     - `typed-number-reading` (DR-F2, DEV-RULINGS §2): an integer or float response's text is read as the old
+       service's `canonicalNumeric` (`values.ts:294-315`): a whole thousands grouping loses its commas, an integer with
+       an all-zero fraction is that integer; a text that is no such number refuses the answer (`typed-number`), never
+       binds NULL.
+     - At the text, before the item is parsed, `timeBackXml` (`@qti-pie/processing/alpha/timeback-xml.ts`) applies
+       STORE-DECLARE's content rules in their composition order, each ported in its algorithm (the same scan and
+       splice), so an item the store holds as written reads exactly as the rule will write it:
+       - `identifiers`: an identifier response only text interactions bind is a string, its compared identifier
+         values strings; an interaction's undeclared response binds the one unbound response that fits, or, for a
+         Media or End Attempt interaction, is declared; the old service bound by declaration and never checked a
+         binding (`process.ts:441-465`) and compared identifiers as text (`normalize-text.ts:18-40`).
+       - `template-url`: a published template named by a spelling QTI 3.0.1 does not give it is named by its QTI 3.0.1
+         URI; the old service named a template by its last path segment (`templates.ts:47-53`).
+       - `multi-correct-single`, its in-memory mode: a single response with several correct values keeps its first
+         non-empty one, and each match against it matches any of them (`qti-or`), a match template written inline; one
+         bound to an interaction taking several values is declared multiple; the old service matched any listed value
+         and read the first numerically (`process.ts:276-305`, `comparison.ts:168-181`, `values.ts:170-176`).
+       - `score-decl`: SCORE and MAXSCORE, and any outcome the rules set undeclared, are declared, SCORE and MAXSCORE as
+         single floats, integer or numeric-string literals assigned to them floats; the old service read an unset SCORE
+         as 0 (`process.ts`, `summarize`) and set undeclared outcomes (`response-rules.ts:139`).

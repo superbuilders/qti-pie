@@ -30,6 +30,7 @@ import type {
   OperatorTable,
 } from "#processing/operators/operator.ts";
 import { stringAttribute } from "#processing/run.ts";
+import type { Run } from "#processing/run.ts";
 import { nullOf, single } from "#processing/value.ts";
 import type { Value } from "#processing/value.ts";
 import { attributeOf } from "#processing/xml.ts";
@@ -134,14 +135,14 @@ export const matcherOf = (pattern: string): Matcher | undefined => {
 /**
  * The value of `qti-pattern-match`: whether the whole string is in the pattern's language.
  *
- * @param pattern - The pattern, or `undefined` where the variable it names holds no string.
+ * @param matcher - The pattern's matcher, or `undefined` where the variable it names holds no
+ *   string or no XML Schema regular expression.
  * @param value - The operand's value.
  * @returns The truth; NULL where the operand is NULL or no single string, or the pattern is none or
  *   no XML Schema regular expression.
  */
-export const patternMatchOf = (pattern: string | undefined, value: Value): Value => {
+export const patternMatchOf = (matcher: Matcher | undefined, value: Value): Value => {
   const text = textOf(value);
-  const matcher = pattern === undefined ? undefined : matcherOf(pattern);
 
   return text === undefined || matcher === undefined
     ? booleanNull
@@ -149,8 +150,9 @@ export const patternMatchOf = (pattern: string | undefined, value: Value): Value
 };
 
 /**
- * A `qti-pattern-match`'s `pattern`: a literal, refused where it is no XML Schema regular
- * expression, or `{NAME}`, a variable's value read at run time (reading `pattern-mask-braces`).
+ * A `qti-pattern-match`'s `pattern`: a literal, compiled to its matcher once, here, and refused
+ * where it is no XML Schema regular expression; or `{NAME}`, a variable's value read at run time
+ * (reading `pattern-mask-braces`).
  *
  * @param element - The element.
  * @param context - The document's declarations.
@@ -161,18 +163,40 @@ const patternAttribute = (
   element: XmlElement,
   context: CompileContext,
   place: number,
-): Checked<{ readonly pattern: LiteralOr<string> }> => {
+): Checked<{ readonly pattern: LiteralOr<Matcher> }> => {
   const written = attributeOf(element, "pattern");
   if (written === undefined) {
     return refused("attribute", place, "write the required attribute pattern");
   }
 
   const pattern = stringOrVariable(written, context);
-  if (pattern.kind === "literal" && matcherOf(pattern.value) === undefined) {
-    return refused("attribute", place, "write pattern as an XML Schema regular expression");
+  if (pattern.kind === "variable") {
+    return checked({ pattern });
   }
 
-  return checked({ pattern });
+  const matcher = matcherOf(pattern.value);
+
+  return matcher === undefined
+    ? refused("attribute", place, "write pattern as an XML Schema regular expression")
+    : checked({ pattern: { kind: "literal", value: matcher } });
+};
+
+/**
+ * A `qti-pattern-match`'s matcher at run time: a literal's, built when the document was compiled,
+ * or the matcher of the string its variable holds.
+ *
+ * @param run - The run.
+ * @param pattern - The pattern.
+ * @returns The matcher, or `undefined` where the variable holds no string or no pattern.
+ */
+const matcherAt = (run: Run, pattern: LiteralOr<Matcher>): Matcher | undefined => {
+  if (pattern.kind === "literal") {
+    return pattern.value;
+  }
+
+  const text = stringAttribute(run, pattern);
+
+  return text === undefined ? undefined : matcherOf(text);
 };
 
 /**
@@ -182,7 +206,7 @@ export const stringsOperators: OperatorTable<"pattern-match" | "string-match" | 
   "pattern-match": {
     arity: oneOperand,
     evaluate: (node, run) =>
-      patternMatchOf(stringAttribute(run, node.pattern), run.evaluate(node.operands[0])),
+      patternMatchOf(matcherAt(run, node.pattern), run.evaluate(node.operands[0])),
     read: patternAttribute,
     typing: (operands, _attributes, place) =>
       operandsTaken(operands, singleString, place, singleBoolean),
