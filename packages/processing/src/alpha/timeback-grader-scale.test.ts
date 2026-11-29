@@ -285,6 +285,10 @@ describe("an outside-graded item's reply, by the one reply rule", () => {
       );
     assert.deepStrictEqual(scored(1), [7, 7, true, "Correct"]);
     assert.deepStrictEqual(scored(0.5), [3.5, 7, false, "Incorrect"]);
+    // The vendored outside-grader-mastery states the old 0.7 in the item's points by the scaling's
+    // own arithmetic, so a grader's 0.7 lands on it exactly and is mastered; 0.69 is not.
+    assert.deepStrictEqual(scored(0.7), [(0.7 * 7) / 1, 7, true, "Correct"]);
+    assert.deepStrictEqual(scored(0.69), [(0.69 * 7) / 1, 7, false, "Incorrect"]);
     // A reply past the grader's contract is held to it: never a score-bound failure, never 422.
     assert.deepStrictEqual(scored(85), [7, 7, true, "Correct"]);
   });
