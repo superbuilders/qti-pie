@@ -225,6 +225,7 @@ const visibilityRegions = <L extends Level>(
         {
           controls: "inside",
           nodes: [],
+          of: { identifier: choice.identifier, kind: "choice" },
           put: (each) => each,
           shownBy: Option.some({
             choice: choice.identifier,

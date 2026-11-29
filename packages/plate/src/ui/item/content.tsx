@@ -27,6 +27,7 @@ import { message } from "#plate/messages.ts";
 import type { Locale } from "#plate/messages.ts";
 import { hottextTag, partOf } from "#plate/interactions/hottext.ts";
 import { isInteraction, referencingChoicesOf, regionsOf } from "#plate/model/interactions.ts";
+import type { Region } from "#plate/model/interactions.ts";
 import type {
   BodyElement,
   ContainerNode,
@@ -48,7 +49,7 @@ import { content as rubricContent } from "#plate/ui/item/contents/rubric.tsx";
 import { slotPlan } from "#plate/content/math-slots.ts";
 import type { SlotSize } from "#plate/content/math-slots.ts";
 import type { Credit, Formulas, Position, ReadsAloud } from "#plate/ui/item/context.ts";
-import { NestedInteraction, UnrenderedNode } from "#plate/ui/item/errors.ts";
+import { NestedInteraction, UnplacedControl, UnrenderedNode } from "#plate/ui/item/errors.ts";
 import { feedbackBlockOf, isExplanation } from "#plate/ui/item/feedback.tsx";
 import {
   headingLevelOf,
@@ -349,20 +350,91 @@ interface Where {
 }
 
 /**
- * Give the references an interaction holds ({@link referencesIn}): its root, at its position, or
- * at a phrasing one where a formula draws it in its slot; its prompt; its choices, a Hot Text's
- * hottexts among them ({@link spokenChoicesOf}); then each element of each region of its own
- * content, in the run its island writes the region in (`Region.controls`).
+ * Give the references of one region of an interaction's own content, in document order: the
+ * region's own reference first, the prompt's for its prompt and the choice's for a choice's
+ * content (`RegionOf` in `#plate/interactions/contract.ts`), as the document writes each on the
+ * element that holds the region; then each element of the region, in the run its island writes it
+ * in (`Region.controls`), and a Hot Text's hottext that its island shows as a choice where it
+ * stands among them (`partOf` in `#plate/interactions/hottext.ts`), since its reference is the
+ * hottext's own and its island speaks it beside it.
+ *
+ * @param interaction The interaction.
+ * @param region The region.
+ * @param within The tags of the elements the interaction stands inside.
+ * @param choices The interaction's choices its module reads, by identifier.
+ * @returns The references, in document order.
+ */
+const regionReferences = (
+  interaction: Interaction<RedactedLevel>,
+  region: Region<RedactedLevel>,
+  within: readonly string[],
+  choices: ReadonlyMap<string, ReferencingChoice>,
+): readonly Reference[] => {
+  const own = ((): readonly Reference[] => {
+    switch (region.of.kind) {
+      case "prompt": {
+        return [{ interaction, kind: "prompt" }];
+      }
+      case "choice": {
+        const choice = choices.get(region.of.identifier);
+
+        return choice === undefined ? [] : [{ choice, interaction, kind: "choice" }];
+      }
+      case "part": {
+        return [];
+      }
+    }
+  })();
+
+  return [
+    ...own,
+    ...elementsWithin(region.nodes, false, within).flatMap(
+      ([element, inside]): readonly Reference[] => {
+        const part =
+          interaction.kind === "hottext" && element.tag === hottextTag
+            ? partOf(element)
+            : undefined;
+
+        return [
+          {
+            element,
+            kind: "element",
+            run: region.controls,
+            standing: "phrasing",
+            within: inside,
+          },
+          ...(part?.kind === "choice"
+            ? [{ choice: part, interaction, kind: "choice" } as const]
+            : []),
+        ];
+      },
+    ),
+  ];
+};
+
+/**
+ * Give the references an interaction holds ({@link referencesIn}), in document order: its root, at
+ * its position, or at a phrasing one where a formula draws it in its slot; then each region of its
+ * own content as the document holds it ({@link regionReferences}); then each choice its module
+ * reads that holds no region of its own, such as a hotspot, which the document writes after the
+ * interaction's image.
  *
  * @param interaction The interaction.
  * @param where Where it stands.
- * @returns Its references, in the body's order.
+ * @returns Its references, in document order.
  */
 const interactionReferences = (
   interaction: Interaction<RedactedLevel>,
   where: Where,
 ): readonly Reference[] => {
   const slotted = Option.isSome(interaction.id) && where.slotted.has(interaction.id.value);
+  const regions = regionsOf<RedactedLevel>(interaction);
+  const choices = new Map(
+    referencingChoicesOf(interaction).map((choice) => [choice.identifier, choice]),
+  );
+  const held = new Set(
+    regions.flatMap((region) => (region.of.kind === "choice" ? [region.of.identifier] : [])),
+  );
 
   return [
     {
@@ -370,41 +442,12 @@ const interactionReferences = (
       kind: "interaction",
       standing: slotted ? "phrasing" : positionOf(where.standing),
     },
-    { interaction, kind: "prompt" },
-    ...spokenChoicesOf(interaction).map((choice): Reference => ({
-      choice,
-      interaction,
-      kind: "choice",
-    })),
-    ...regionsOf<RedactedLevel>(interaction).flatMap((region) =>
-      elementsWithin(region.nodes, false, where.within).map(([element, within]): Reference => ({
-        element,
-        kind: "element",
-        run: region.controls,
-        standing: "phrasing",
-        within,
-      })),
-    ),
+    ...regions.flatMap((region) => regionReferences(interaction, region, where.within, choices)),
+    ...[...choices.values()]
+      .filter((choice) => !held.has(choice.identifier))
+      .map((choice): Reference => ({ choice, interaction, kind: "choice" })),
   ];
 };
-
-/**
- * Give the choices of an interaction whose catalog references its island speaks beside them: the
- * parts its module reads (`referencingChoicesOf` in `#plate/model/interactions.ts`), and a Hot
- * Text's hottexts its island shows as choices, each `qti-hottext` its walk reaches whose part is a
- * choice (`partOf` in `#plate/interactions/hottext.ts`), as its island reads them.
- *
- * @param interaction The interaction.
- * @returns Its choices, in document order.
- */
-const spokenChoicesOf = (interaction: Interaction<RedactedLevel>): readonly ReferencingChoice[] =>
-  interaction.kind === "hottext"
-    ? elementsIn(interaction.content, false).flatMap((element) => {
-        const part = element.tag === hottextTag ? partOf(element) : undefined;
-
-        return part?.kind === "choice" ? [part] : [];
-      })
-    : referencingChoicesOf(interaction);
 
 /**
  * Give the references one body node holds, as {@link referencesIn} gives them.
@@ -1132,23 +1175,32 @@ const disclosuresAfter = (
  * Make read-aloud's control the plan places before an element or an interaction, as its previous
  * sibling, at the top of what it reads (`placeOf` in `#plate/read-aloud/placement.ts`): a text's
  * control before an element, the prompt's before an interaction; none where the plan places none
- * there, or the catalog keeps no spoken card that gives audio.
+ * there, or the catalog keeps no spoken card that gives audio. The plan is the one rule of where a
+ * control stands, and the walk asks it at every element and interaction it writes, wherever it
+ * writes it, a formula's slot among them; a plan that places a control before a node the walk
+ * writes at no flow position is a defect of plate's, thrown, never a control silently lost.
  *
  * @param key The element's or the interaction's key in the plan.
  * @param part The part it reads, which names it.
  * @param walk The walk where it stands.
  * @returns The control, or nothing.
+ * @throws {UnplacedControl} Where the plan places a control before a node at no flow position.
  */
 const spokenBefore = (
   key: string,
   part: "readAloudPrompt" | "readAloudText",
   walk: Walk,
-): readonly ReactNode[] =>
-  Option.toArray(
-    Option.flatMap(plannedAt(key, "before", walk), (catalog) =>
-      walk.spoken.readAloud(catalog, part, "read-aloud"),
-    ),
+): readonly ReactNode[] => {
+  const planned = plannedAt(key, "before", walk);
+
+  if (Option.isSome(planned) && walk.standing !== "flow") {
+    throw new UnplacedControl({ key });
+  }
+
+  return Option.toArray(
+    Option.flatMap(planned, (catalog) => walk.spoken.readAloud(catalog, part, "read-aloud")),
   );
+};
 
 /**
  * Write the props a term takes from the glossary: the id its disclosure's `summary` is named by,
@@ -1257,11 +1309,12 @@ const elementOf = (element: BodyElement<RedactedLevel>, key: Key, walk: Walk): R
     element.tag === "table"
       ? createElement("div", { "data-slot": "plate-table", key: at }, writtenAt("table"))
       : writtenAt(at);
+  const preceding = spokenBefore(elementKey(element.path), "readAloudText", walk);
+
   if (walk.standing !== "flow") {
     return elementAt(key);
   }
 
-  const preceding = spokenBefore(elementKey(element.path), "readAloudText", walk);
   const following = [
     ...answersAfter(element, inner, walk),
     ...disclosuresAfter(element, inner, walk),
@@ -1297,12 +1350,12 @@ const interactionOf = (
   }
 
   const rendered = walk.scope.interaction(interaction, key);
+  const preceding = spokenBefore(interactionKey(interaction), "readAloudPrompt", walk);
 
   if (walk.standing !== "flow") {
     return rendered;
   }
 
-  const preceding = spokenBefore(interactionKey(interaction), "readAloudPrompt", walk);
   const following = writtenOf(walk.scope.answer(interaction, "answer"));
 
   return preceding.length === 0 && following.length === 0
@@ -1405,7 +1458,21 @@ const slotsIn = (nodes: readonly RedactedNode[], walk: Walk): ReadonlyMap<string
       }
 
       return scope.kind === "body"
-        ? [[id, { render: () => scope.interaction(target.node, `slot-${id}`), size: target.size }]]
+        ? [
+            [
+              id,
+              {
+                render: () => [
+                  ...spokenBefore(interactionKey(target.node), "readAloudPrompt", {
+                    ...walk,
+                    standing: "phrasing-only",
+                  }),
+                  scope.interaction(target.node, `slot-${id}`),
+                ],
+                size: target.size,
+              },
+            ],
+          ]
         : [];
     },
   );

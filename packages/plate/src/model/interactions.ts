@@ -61,6 +61,7 @@ import type {
   Parsed,
   RedactKit,
   RegionControls,
+  RegionOf,
 } from "#plate/interactions/contract.ts";
 import type {
   BodyNode,
@@ -89,6 +90,10 @@ export interface Region<L extends Level = ModelLevel> {
    */
   readonly controls: RegionControls;
   readonly nodes: Nodes<L>;
+  /**
+   * What the region is the content of (`RegionOf` in `#plate/interactions/contract.ts`).
+   */
+  readonly of: RegionOf;
   /**
    * The template visibility of the region's choice, with the choice it decides (`ChoiceVisibility`
    * in `#plate/interactions/contract.ts`), none for content that is always shown.

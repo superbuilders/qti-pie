@@ -170,6 +170,7 @@ const labelRegion = <L extends Level>(
       {
         controls: "inside",
         nodes,
+        of: { kind: "part" },
         put: (each, content) => ({ ...each, label: Option.some(content) }),
         shownBy: Option.none(),
       },

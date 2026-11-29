@@ -1,29 +1,36 @@
 /**
- * Plate's UI suite over where read-aloud's controls stand: synthetic items whose bodies reference
- * one catalog, of one `spoken` card, from one or two of the positions a body may reference a
- * catalog at, rendered while the candidate answers under the `spoken` support. Each position states
- * its own oracle, read from HTML's content models and the QTI information model, never from
- * plate's code: whether a control can stand for it, and where.
+ * Plate's UI suite over where read-aloud's controls stand: synthetic items of one body that holds
+ * every position a body may reference a catalog at
+ * (`#specimen/ui/read-aloud-placement.dictionary.ts`), one or two of them referencing the item's
+ * one catalog, of one `spoken` card, rendered while the candidate answers under the `spoken`
+ * support. Each position states its own oracle, read from HTML's content models and the QTI
+ * information model, never from plate's code: whether a control can stand for it, and where.
  *
  * - RP1, one control per reference, total over positions: an item that references the catalog from
  *   one position draws exactly one control where that position can hold one, at its place, and none
- *   where it cannot: below a link (HTML: `a` admits no interactive content descendant), in a
- *   choice's content, which stands inside the choice's own control, and in an Inline Choice's
- *   option, which admits only text. A reference at a phrasing position, in a list item, a cell, a
- *   prompt, a Gap Match's sentence or a Hot Text's passage holds its control after its own words.
- * - RP2, one control per catalog: an item that references the catalog from two positions draws one
- *   control, at the first of them in the body's order that can hold one: "A catalog is referenced
- *   from a specific portion of the content body by a specific, unique identifier" (information
- *   model §5.28), so a second reference reads the same card, keeps its words and takes no control.
+ *   where it cannot: below a link or a label, in a choice's content, which stands inside the
+ *   choice's own control, in an Inline Choice's option, which admits only text, and beside an
+ *   interaction at a phrasing position or in a formula's slot. A reference at a phrasing position,
+ *   in a list item, a cell, a figure's caption, a definition's term, a prompt, a Gap Match's
+ *   sentence or a Hot Text's passage holds its control after its own words.
+ * - RP2, one control per catalog, in document order: an item that references the catalog from two
+ *   positions draws one control, at the first of them in document order that can hold one, two of
+ *   one interaction among them (a prompt's words before its choice, a passage's words before its
+ *   hottext): "A catalog is referenced from a specific portion of the content body by a specific,
+ *   unique identifier" (information model §5.28), so a second reference reads the same card, keeps
+ *   its words and takes no control.
  * - RP3, never inside another control: no control stands inside a `label`, a `button` or an `a`.
  *
- * The positions, in the body's order, each with its place: `before` a body block, its previous
- * sibling; `after` the referencing element's own content, its last child; `within` its
- * interaction, which writes the control beside the prompt or the choice; or none.
+ * The places: `before` a body block, its previous sibling; `after` the referencing element's own
+ * content, its last child; `prompt`, after its interaction's prompt; `within` its interaction,
+ * beside the choice; or none.
  *
  * Kills: placing per reference rather than per catalog fails RP2 (two controls); a reference at a
- * phrasing position that takes no control fails RP1 at `phrase`, `list` and every run inside an
- * interaction.
+ * phrasing position that takes no control fails RP1 at `phrase`; a prompt's or a passage's words
+ * listed after the interaction's choices fail RP2 at `prompt-word + choice` and `passage +
+ * hottext`; a control before an element whose parent fixes its place fails RP1 at `figcaption`; no
+ * barrier at `label` fails RP3; and a plan that disagrees with the walk at a slotted or inline
+ * interaction is a defect the render throws.
  *
  * @module
  */
@@ -43,7 +50,7 @@ import { Item, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf, Responses } from "@qti-pie/plate/ui/client";
 import { boxHolds } from "#specimen/test/box.ts";
-import { positions } from "#specimen/ui/read-aloud-placement.dictionary.ts";
+import { bodyOf, declarations, positions } from "#specimen/ui/read-aloud-placement.dictionary.ts";
 import type { Position } from "#specimen/ui/read-aloud-placement.dictionary.ts";
 
 /**
@@ -57,16 +64,16 @@ const catalog = "tts-said";
 const recording = "audio/said.wav";
 
 /**
- * Write a synthetic item whose body holds the positions given, in the body's order, those marked
- * referencing the catalog and every other silent.
+ * Write a synthetic item: the body of every position, those named referencing the catalog and
+ * every other silent ({@link bodyOf}).
  *
- * @param held The positions the body holds, each with whether it references the catalog.
+ * @param referencing The names of the positions that reference the catalog.
  * @returns The item's XML.
  */
-const itemOf = (held: readonly (readonly [Position, boolean])[]): string =>
+const itemOf = (referencing: ReadonlySet<string>): string =>
   `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="placed" title="Placed" adaptive="false" time-dependent="false" xml:lang="en">
-  ${held.map(([position]) => position.declaration).join("")}
-  <qti-item-body>${held.map(([position, referencing]) => position.body(referencing ? `data-catalog-idref="${catalog}"` : "")).join("")}</qti-item-body>
+  ${declarations}
+  <qti-item-body>${bodyOf((name) => (referencing.has(name) ? `data-catalog-idref="${catalog}"` : ""))}</qti-item-body>
   <qti-catalog-info><qti-catalog id="${catalog}"><qti-card support="spoken"><qti-card-entry data-reading-type="computer-read-aloud" default="true"><qti-file-href mime-type="audio/wav">${recording}</qti-file-href></qti-card-entry></qti-card></qti-catalog></qti-catalog-info>
 </qti-assessment-item>`;
 
@@ -134,7 +141,8 @@ const readAloudPart = '[data-slot="plate-read-aloud"]';
  * @returns Whether it stands there.
  */
 const standsAt = (document: Document, position: Position, control: Element): boolean => {
-  const probe = document.querySelector(`[data-probe="${position.name}"]`);
+  const probe = document.querySelector(`[data-probe="${position.of ?? position.name}"]`);
+  const prompt = probe?.querySelector('[data-slot="plate-prompt"]')?.nextElementSibling;
 
   switch (position.place) {
     case "before": {
@@ -143,8 +151,11 @@ const standsAt = (document: Document, position: Position, control: Element): boo
     case "after": {
       return probe?.lastElementChild === control;
     }
+    case "prompt": {
+      return prompt === control;
+    }
     case "within": {
-      return probe?.contains(control) === true;
+      return probe?.contains(control) === true && prompt !== control;
     }
     case "none": {
       return false;
@@ -161,10 +172,7 @@ const standsAt = (document: Document, position: Position, control: Element): boo
  */
 const placed = (referencing: readonly Position[]) =>
   Effect.gen(function* checked() {
-    const names = new Set(referencing.map((position) => position.name));
-    const document = yield* pageOf(
-      itemOf(positions.map((position) => [position, names.has(position.name)] as const)),
-    );
+    const document = yield* pageOf(itemOf(new Set(referencing.map((position) => position.name))));
     const controls = [...document.querySelectorAll(readAloudPart)];
     const holder = referencing.find((position) => position.place !== "none");
     const label = referencing.map((position) => position.name).join(" + ");

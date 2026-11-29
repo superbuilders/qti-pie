@@ -5303,8 +5303,11 @@ C2: the oracle's own reader.)
      so plate picks none (step 7). An item draws one control per catalog, at the first part in body order that
      references the catalog where a control can stand: a second reference is valid QTI and reads the same card ("A
      catalog is referenced from a specific portion of the content body by a specific, unique identifier", section
-     5.28), so it keeps its words and draws no second control. The control stands before an element of the body at a
-     flow position, at the top of what it reads, but for one inside a table cell; after its own words in every other
+     5.28), so it keeps its words and draws no second control; body order is document order, an interaction's prompt
+     and its words before its choices, a passage's words before a later hottext. The control stands before an element
+     of the body at a flow position, at the top of what it reads, but for one inside a table cell and one whose parent
+     fixes its place (a `figcaption`, a `dt` or `dd`, a `legend`, a `summary`, a table's structure), where a `span`
+     before it would break its parent's content model; after its own words in every other
      element that may hold phrasing content and stands inside no element that bars a control (a link, a label, a media
      element), at any position: at a phrasing position of the body, in a list item, inside a table cell at any depth, as
      a picture graph's category word or a ruler's unit word holds its play icon, so the word keeps its place in its cell

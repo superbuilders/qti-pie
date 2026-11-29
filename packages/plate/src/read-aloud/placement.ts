@@ -41,7 +41,7 @@ import type {
   ReferencingChoice,
 } from "#plate/model/item.ts";
 import type { RegionControls } from "#plate/interactions/contract.ts";
-import { barsControls, holdsPhrasing, htmlSubset } from "#plate/ui/item/html.ts";
+import { barsControls, fixedInParent, holdsPhrasing, htmlSubset } from "#plate/ui/item/html.ts";
 
 /**
  * A part of a document's body that may reference a catalog, with where it stands:
@@ -197,10 +197,11 @@ const isCell = (tag: string): boolean => tag === "td" || tag === "th";
 
 /**
  * Give where an element's control stands, as the module tells: none in a run inside a control or
- * below an element that bars controls; `before` one of the body proper the walk writes as itself
- * at a flow position outside every cell; `after` any other that may hold phrasing content; none for
- * the rest, a void element, a table's or a list's structure and an element the walk does not write
- * as itself among them.
+ * below an element that bars controls; `before` one the walk writes as itself at a flow position,
+ * which only the body proper gives, outside every cell, and whose parent leaves its place free
+ * (`fixedInParent` in `#plate/ui/item/html.ts`: no `span` may stand before a `figcaption` or a
+ * `dt`); `after` any other that may hold phrasing content; none for the rest, a void element, a
+ * table's or a list's structure and an element the walk does not write as itself among them.
  *
  * @param element The element and where it stands.
  * @returns Its place, none where it holds none.
@@ -213,9 +214,9 @@ const elementPlace = (
   }
 
   if (
-    element.run === "body" &&
     element.standing === "flow" &&
     htmlSubset.has(element.element.tag) &&
+    !fixedInParent(element.element.tag) &&
     !element.within.some(isCell)
   ) {
     return Option.some("before");

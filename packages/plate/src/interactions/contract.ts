@@ -588,6 +588,19 @@ export interface RegionShownBy<I> extends ChoiceVisibility {
 export type RegionControls = "inside" | "outside";
 
 /**
+ * What one region of an interaction's own content is the content of: its `prompt`, a `choice`'s,
+ * by the choice's identifier (`referencingChoices`, whose catalog reference stands at the choice's
+ * own element, before its content), or another `part` of the interaction, such as its image or a
+ * Gap Match's sentence. So a walk of the regions in document order meets each prompt's and each
+ * choice's own reference where the document holds it (`referencesIn` in
+ * `#plate/ui/item/content.tsx`).
+ */
+export type RegionOf =
+  | { readonly identifier: string; readonly kind: "choice" }
+  | { readonly kind: "part" }
+  | { readonly kind: "prompt" };
+
+/**
  * One region of an interaction's own content as its module gives it, such as its Prompt, an
  * Inline Choice's Label, a choice's content or a Gap Match's gapped text: its content, how its
  * content is put back, and, for a choice a template variable shows or hides, how that is decided.
@@ -609,6 +622,10 @@ export interface OwnRegion<I, N> {
    */
   readonly controls: RegionControls;
   readonly nodes: readonly N[];
+  /**
+   * What the region is the content of ({@link RegionOf}).
+   */
+  readonly of: RegionOf;
   /**
    * Give the model node with the region's content replaced, every other part as it was.
    *
@@ -650,6 +667,7 @@ export const promptRegion = <I, N>(
       {
         controls: "outside",
         nodes,
+        of: { kind: "prompt" },
         put: (each, content) => ({ ...each, prompt: Option.some(content) }),
         shownBy: Option.none(),
       },
@@ -674,6 +692,7 @@ export const contentRegion = <I, N>(
 ): OwnRegion<I, N> => ({
   controls,
   nodes,
+  of: { kind: "part" },
   put,
   shownBy: Option.none(),
 });
@@ -731,6 +750,7 @@ export const choiceRegions = <
     return {
       controls: "inside",
       nodes: choice.content,
+      of: { identifier, kind: "choice" },
       put: (interaction, content) =>
         update(interaction, (each) =>
           each.map((held) => (held.identifier === identifier ? { ...held, content } : held)),

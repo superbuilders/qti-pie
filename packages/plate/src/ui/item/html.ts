@@ -744,3 +744,48 @@ const controlBarriers: ReadonlySet<string> = new Set([
  * @returns Whether the element bars a control from every element below it.
  */
 export const barsControls = (tag: string): boolean => controlBarriers.has(tag);
+
+/**
+ * The elements of the subset whose parent's content model fixes where each stands among its
+ * siblings, so no other element, a control's `span` among them, may stand before one: a
+ * `figcaption`, its `figure`'s first or last child; a `legend`, its `fieldset`'s first; a
+ * `summary`, its `details`'s first; a `caption`, its table's first, and its `colgroup`, `col`,
+ * `thead`, `tbody`, `tfoot`, `tr`, `td` and `th`, which hold the table's structure; a `dt` and a
+ * `dd`, which a `dl` or a `div` of one holds with no other content; an `li` of its list; an
+ * `option` and an `optgroup` of their select; and a `source` and a `track` of their media.
+ *
+ * @see https://html.spec.whatwg.org/multipage/grouping-content.html#the-figcaption-element
+ * @see https://html.spec.whatwg.org/multipage/grouping-content.html#the-dl-element
+ * @see https://html.spec.whatwg.org/multipage/form-elements.html#the-legend-element
+ * @see https://html.spec.whatwg.org/multipage/tables.html#the-table-element
+ */
+const placedByParent: ReadonlySet<string> = new Set([
+  "caption",
+  "col",
+  "colgroup",
+  "dd",
+  "dt",
+  "figcaption",
+  "legend",
+  "li",
+  "optgroup",
+  "option",
+  "source",
+  "summary",
+  "tbody",
+  "td",
+  "tfoot",
+  "th",
+  "thead",
+  "tr",
+  "track",
+]);
+
+/**
+ * Tell whether an element's parent fixes where it stands among its siblings ({@link
+ * placedByParent}), so nothing may stand before it.
+ *
+ * @param tag The element's local name.
+ * @returns Whether no element may stand before it.
+ */
+export const fixedInParent = (tag: string): boolean => placedByParent.has(tag);
