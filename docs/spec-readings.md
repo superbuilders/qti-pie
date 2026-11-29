@@ -5915,3 +5915,19 @@ C2: the oracle's own reader.)
        service's `canonicalNumeric` (`values.ts:294-315`): a whole thousands grouping loses its commas, an integer with
        an all-zero fraction is that integer; a text that is no such number refuses the answer (`typed-number`), never
        binds NULL.
+     - At the text, before the item is parsed, `timeBackXml` (`@qti-pie/processing/alpha/timeback-xml.ts`) applies
+       STORE-DECLARE's content rules in their composition order, each ported in its algorithm (the same scan and
+       splice), so an item the store holds as written reads exactly as the rule will write it:
+       - `identifiers`: an identifier response only text interactions bind is a string, its compared identifier
+         values strings; an interaction's undeclared response binds the one unbound response that fits, or, for a
+         Media or End Attempt interaction, is declared; the old service bound by declaration and never checked a
+         binding (`process.ts:441-465`) and compared identifiers as text (`normalize-text.ts:18-40`).
+       - `template-url`: a published template named by a spelling QTI 3.0.1 does not give it is named by its QTI 3.0.1
+         URI; the old service named a template by its last path segment (`templates.ts:47-53`).
+       - `multi-correct-single`, its in-memory mode: a single response with several correct values keeps its first
+         non-empty one, and each match against it matches any of them (`qti-or`), a match template written inline; one
+         bound to an interaction taking several values is declared multiple; the old service matched any listed value
+         and read the first numerically (`process.ts:276-305`, `comparison.ts:168-181`, `values.ts:170-176`).
+       - `score-decl`: SCORE and MAXSCORE, and any outcome the rules set undeclared, are declared, SCORE and MAXSCORE as
+         single floats, integer or numeric-string literals assigned to them floats; the old service read an unset SCORE
+         as 0 (`process.ts`, `summarize`) and set undeclared outcomes (`response-rules.ts:139`).
