@@ -310,9 +310,10 @@ layer(NodeServices.layer, { excludeTestServices: true })(
     );
 
     /**
-     * Bound: one grizzle migrate of the probe config, whose connection, grizzle.config.ts's,
-     * reads the CA from QTI_PIE_PG_CA alone, so the script must export it; the config's own
-     * reading of the variable is db/connection.test.ts's.
+     * Bound: one grizzle migrate of the probe config, whose connection, grizzle.config.ts's, reads
+     * the CA from QTI_PIE_PG_CA alone, so the script must export it; the config's own reading of
+     * the variable is db/connection.test.ts's. psql runs three times: migrate's once, the owner's
+     * createrole_self_grant set before grizzle runs, and create's twice.
      */
     const exportedCa = Effect.gen(function* exportedCa() {
       const fs = yield* FileSystem.FileSystem;
@@ -341,7 +342,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
 
       const runs = yield* scratch.psqlRuns;
 
-      assert.lengthOf(runs, 2);
+      assert.lengthOf(runs, 3);
 
       for (const line of runs) {
         assert.include(line, `sslrootcert=${missing}`);

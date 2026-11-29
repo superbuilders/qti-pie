@@ -1,11 +1,13 @@
 /**
  * A test file's database dropped while a login's session still stands in it, on the lease: the drop
  * `WITH (FORCE)` (`#pantry/test/file-database.ts`) ends the session and succeeds, since the owner
- * that drops holds the privileges of every login of the installation (`scripts/db.sh migrate`
- * grants each one WITH INHERIT TRUE). A backend outlives its client's close by an exit PostgreSQL
- * announces by no event, so the session the case leaves open stands for every backend a released
- * layer leaves behind; without the grant PostgreSQL refuses to end it, 42501 (CORE's t5075,
- * 2026-11-28), and without the force the drop waits 5 s and refuses, 55006 (FORM-AUDIO's t4941).
+ * that drops holds the privileges of every role it makes (`scripts/db.sh` sets its
+ * `createrole_self_grant` to `inherit` before any role is made), the installation's logins and a
+ * role made after the reset alike, as a test makes one. A backend outlives its client's close by an
+ * exit PostgreSQL announces by no event, so the session the case leaves open stands for every
+ * backend a released layer leaves behind; without the self-grant PostgreSQL refuses to end it,
+ * 42501 (CORE's t5075 and R1's t5169, 2026-11-28), and without the force the drop waits 5 s and
+ * refuses, 55006 (FORM-AUDIO's t4941).
  *
  * @module
  */
@@ -94,6 +96,22 @@ const loginClientOf = (login: string, database: string) =>
     });
   });
 
+/**
+ * One statement as the lane's owner on the maintenance database, on a session of its own: a
+ * session of the owner's, so the defaults it set for its sessions (`createrole_self_grant`) hold.
+ *
+ * @param statement - The statement.
+ * @param values - Its parameters.
+ */
+const asOwner = (statement: string, values: readonly unknown[]) =>
+  Effect.acquireUseRelease(
+    migrationClientOf("postgres").pipe(
+      Effect.tap((client) => Effect.promise(() => client.connect())),
+    ),
+    (client) => Effect.promise(() => client.query<{ held: boolean }>(statement, [...values])),
+    (client) => Effect.promise(() => client.end()),
+  );
+
 describe.skipIf(!hasLease)("A test file's database, on the lease", () => {
   it.effect(
     "is dropped with a login's session still open in it: the drop ends the session, the owner holding every login's privileges",
@@ -128,6 +146,61 @@ describe.skipIf(!hasLease)("A test file's database, on the lease", () => {
         const after = yield* Effect.result(Effect.tryPromise(() => session.query("SELECT 1")));
         assert.isTrue(Result.isFailure(after), "the login's session was ended with its database");
         yield* Effect.ignore(Effect.tryPromise(() => session.end()));
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+  it.effect(
+    "is dropped with a session open of a role the owner made after the reset: the owner holds it from its making, and the drop ends the session",
+    () =>
+      Effect.gen(function* dropLater() {
+        const lane = yield* clusterDatabase;
+        const { role: owner } = yield* migrationConnection;
+        const probe = `${lane}__drop_probe`;
+        const password = "drop-probe-password";
+        yield* asOwner(`DROP ROLE IF EXISTS "${probe}"`, []);
+        yield* asOwner(`CREATE ROLE "${probe}" LOGIN PASSWORD '${password}'`, []);
+
+        const { rows } = yield* asOwner("SELECT pg_has_role($1, $2, 'USAGE') AS held", [
+          owner,
+          probe,
+        ]);
+        assert.isTrue(
+          rows[0]?.held === true,
+          "the owner holds the privileges of a role it made after the reset, from its making (createrole_self_grant)",
+        );
+
+        const { transport } = yield* migrationConnection;
+        const { database, session } = yield* Effect.scoped(
+          Effect.gen(function* open() {
+            const named = yield* fileDatabase(file);
+            yield* asOwner(`GRANT CONNECT ON DATABASE "${named}" TO "${probe}"`, []);
+
+            const client = new Client({
+              database: named,
+              host: transport.host,
+              password,
+              port: transport.port,
+              ssl: { ca: Arr.ensure(transport.ca), servername: transport.servername },
+              user: probe,
+            });
+            client.on("error", Function.constVoid);
+            yield* Effect.promise(() => client.connect());
+            yield* Effect.promise(() => client.query("SELECT 1"));
+
+            return { database: named, session: client };
+          }),
+        );
+        assert.isFalse(
+          yield* standing(database),
+          "the file's database is dropped, the later role's session open",
+        );
+
+        const after = yield* Effect.result(Effect.tryPromise(() => session.query("SELECT 1")));
+        assert.isTrue(
+          Result.isFailure(after),
+          "the later role's session was ended with its database",
+        );
+        yield* Effect.ignore(Effect.tryPromise(() => session.end()));
+        yield* asOwner(`DROP ROLE "${probe}"`, []);
       }).pipe(Effect.provide(NodeServices.layer)),
   );
 });
