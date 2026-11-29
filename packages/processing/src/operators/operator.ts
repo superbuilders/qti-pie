@@ -38,6 +38,7 @@ import type {
   TwoOperands,
   VariableRef,
 } from "#processing/ir.ts";
+import type { Matcher } from "@bjornpagen/grizzle-text/regex/match";
 import type { CustomOperator, OperatorNames } from "#processing/operator.ts";
 import type { OperatorSite, Run } from "#processing/run.ts";
 import type { BaseType, Value, ValueType } from "#processing/value.ts";
@@ -125,6 +126,13 @@ export interface CompileContext {
    * as written (`#processing/registry.ts`).
    */
   readonly customOperator: (written: OperatorNames) => CustomOperator | undefined;
+  /**
+   * The matcher of a literal `qti-pattern-match` pattern, read and built once a document for each
+   * distinct text (`documentMatchers`): TimeBack's generated items write one pattern hundreds of
+   * times, and building each copy's matcher again took seconds of one compile. `undefined` for a
+   * text outside XML Schema's grammar.
+   */
+  readonly matcher: (pattern: string) => Matcher | undefined;
   /**
    * Whether the document is an item's or a test's: outcome processing's item expressions and
    * prefixed references exist in a test alone.

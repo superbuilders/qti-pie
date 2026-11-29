@@ -29,6 +29,7 @@ import { customOperatorIn, customOperatorOf } from "#processing/registry.ts";
 import type { Demand, Evaluation, MemberState, ProcessingFailure, Run } from "#processing/run.ts";
 import { nullOf, valueTypeOf } from "#processing/value.ts";
 import type { Null, Single, Value, ValueType } from "#processing/value.ts";
+import { documentMatchers } from "#processing/operators/strings.ts";
 import { numbered } from "#processing/test/numbered.ts";
 import { qtiNamespace } from "#processing/xml.ts";
 import type { XmlElement, XmlNode } from "#processing/xml.ts";
@@ -244,6 +245,7 @@ export const testContext = (stated: {
   customOperator:
     stated.operators === undefined ? customOperatorOf : customOperatorIn(stated.operators),
   document: "item",
+  matcher: documentMatchers(),
   response: (identifier) => {
     const type = stated.declared[identifier];
     const response = stated.responses?.[identifier];

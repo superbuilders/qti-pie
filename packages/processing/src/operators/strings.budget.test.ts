@@ -142,14 +142,21 @@ const attribute = (text: string): string =>
     .replaceAll('"', "&quot;");
 
 /**
- * The item: one text entry; SCORE counts the patterns the answer matches, one point a pattern.
+ * An item of `written` patterns, in that order: one text entry; SCORE counts the patterns the
+ * answer matches, one point a pattern.
  */
-const item = `<qti-assessment-item xmlns="${ns}" identifier="syn-pattern-budget" title="t" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="${patterns.length}"/><qti-item-body><p><qti-text-entry-interaction response-identifier="RESPONSE"/></p></qti-item-body><qti-response-processing>${patterns
-  .map(
-    (pattern) =>
-      `<qti-response-condition><qti-response-if><qti-pattern-match pattern="${attribute(pattern)}"><qti-variable identifier="RESPONSE"/></qti-pattern-match><qti-set-outcome-value identifier="SCORE"><qti-sum><qti-variable identifier="SCORE"/><qti-base-value base-type="float">1</qti-base-value></qti-sum></qti-set-outcome-value></qti-response-if></qti-response-condition>`,
-  )
-  .join("")}</qti-response-processing></qti-assessment-item>`;
+const itemOf = (written: readonly string[]): string =>
+  `<qti-assessment-item xmlns="${ns}" identifier="syn-pattern-budget" title="t" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="${written.length}"/><qti-item-body><p><qti-text-entry-interaction response-identifier="RESPONSE"/></p></qti-item-body><qti-response-processing>${written
+    .map(
+      (pattern) =>
+        `<qti-response-condition><qti-response-if><qti-pattern-match pattern="${attribute(pattern)}"><qti-variable identifier="RESPONSE"/></qti-pattern-match><qti-set-outcome-value identifier="SCORE"><qti-sum><qti-variable identifier="SCORE"/><qti-base-value base-type="float">1</qti-base-value></qti-sum></qti-set-outcome-value></qti-response-if></qti-response-condition>`,
+    )
+    .join("")}</qti-response-processing></qti-assessment-item>`;
+
+/**
+ * The item: each pattern once.
+ */
+const item = itemOf(patterns);
 
 /**
  * Answers of the kinds a child types: right, misspelled, wrong, empty, odd.
@@ -218,6 +225,51 @@ describe("qti-pattern-match's work budget", () => {
       "an answer graded again charges no automaton any work: each reads its table",
     );
     assert.deepStrictEqual(again, none, "and reads and builds nothing");
+
+    await session.post("Profiler.stopPreciseCoverage");
+    session.disconnect();
+  });
+
+  it("reads, builds and determinizes a pattern an item writes many times once, at compile", async () => {
+    const session = new Session();
+    session.connect();
+    await session.post("Profiler.enable");
+    await session.post("Profiler.startPreciseCoverage", { callCount: true, detailed: false });
+    const once = patterns.length;
+    const [compiled, compiling] = await callsOf(session, () =>
+      compiledFrom(itemOf([...patterns, ...patterns, ...patterns])),
+    );
+    assert.ok(compiled.ok, "the item compiles");
+    assert.deepStrictEqual(
+      compiling,
+      [once, once, once],
+      "three copies of each pattern read it once, build its NFA once and its matcher once",
+    );
+
+    const plain = compiledFrom(item);
+    assert.ok(plain.ok, "the item of each pattern once compiles");
+
+    const scoreOf = (compiledItem: typeof plain.value, answer: string): number => {
+      const graded = gradedOnce(
+        compiledItem,
+        new Map([["RESPONSE", textValue("string", answer)]]),
+        new Map(),
+      );
+      if ("failure" in graded || graded.result.kind !== "done") {
+        return assert.fail(`${JSON.stringify(answer)} grades to a done result`);
+      }
+
+      const score = graded.result.outcomes.get("SCORE");
+
+      return score?.kind === "single" && score.base === "float"
+        ? score.value
+        : assert.fail("SCORE is a single float");
+    };
+    assert.deepStrictEqual(
+      answers.map((answer) => scoreOf(compiled.value, answer)),
+      answers.map((answer) => scoreOf(plain.value, answer) * 3),
+      "each copy of a shared matcher matches as a matcher of its own would",
+    );
 
     await session.post("Profiler.stopPreciseCoverage");
     session.disconnect();

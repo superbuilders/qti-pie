@@ -39,6 +39,7 @@ import type { Demand, OperatorSite } from "#processing/run.ts";
 import { customOperatorOf } from "#processing/registry.ts";
 import { publishedTemplates } from "#processing/templates.generated.ts";
 import { optionalName } from "#processing/operators/attributes.ts";
+import { documentMatchers } from "#processing/operators/strings.ts";
 import { attributeOf, qtiChildren, qtiNamespace, textOf } from "#processing/xml.ts";
 import type { XmlElement } from "#processing/xml.ts";
 
@@ -797,6 +798,7 @@ export const compileItemOver = <K extends ExpressionKind>(
     area: (element, place) => resolveArea(element, imageOfOperand(element, images), place),
     customOperator,
     document: "item",
+    matcher: documentMatchers(),
     response: (identifier) => {
       const declaration = declared.get(identifier);
 
@@ -1025,6 +1027,7 @@ export const compileTestWith = <K extends ExpressionKind>(
     area: (element, place) => resolveArea(element, undefined, place),
     customOperator: customOperatorOf,
     document: "test",
+    matcher: documentMatchers(),
     response: () => noResponse,
     site: () => noSite,
     variable: (identifier) => {

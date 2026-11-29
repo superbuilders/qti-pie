@@ -133,6 +133,28 @@ export const matcherOf = (pattern: string): Matcher | undefined => {
 };
 
 /**
+ * A document's matchers of its literal patterns, one for each distinct text however many elements
+ * write it: a matcher is a pure function of its pattern, so one serves every element that writes
+ * it, as it serves every grading.
+ *
+ * @returns The document's `CompileContext.matcher`.
+ */
+export const documentMatchers = (): ((pattern: string) => Matcher | undefined) => {
+  const made = new Map<string, Matcher | undefined>();
+
+  return (pattern) => {
+    if (made.has(pattern)) {
+      return made.get(pattern);
+    }
+
+    const matcher = matcherOf(pattern);
+    made.set(pattern, matcher);
+
+    return matcher;
+  };
+};
+
+/**
  * The value of `qti-pattern-match`: whether the whole string is in the pattern's language.
  *
  * @param matcher - The pattern's matcher, or `undefined` where the variable it names holds no
@@ -174,7 +196,7 @@ const patternAttribute = (
     return checked({ pattern });
   }
 
-  const matcher = matcherOf(pattern.value);
+  const matcher = context.matcher(pattern.value);
 
   return matcher === undefined
     ? refused("attribute", place, "write pattern as an XML Schema regular expression")
