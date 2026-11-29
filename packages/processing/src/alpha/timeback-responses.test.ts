@@ -2,7 +2,8 @@
  * TimeBack's posted-response binding with its dated fallbacks DR-F1 (`text-entry-normalise`) and
  * DR-F2 (`typed-number-reading`), each against DEV-RULINGS' own cases (RULINGS §1-2) and the old
  * service's code they reproduce (beyond-qti-2 0f3d7b96, `normalize-text.ts`, `values.ts`
- * `canonicalNumeric`). Synthetic items only.
+ * `canonicalNumeric`); and the overfull refusal (reading `timeback-overfull`), the old service's
+ * any-of credit not reproduced. Synthetic items only.
  */
 import { assert, describe, it } from "@effect/vitest";
 import { compileTimeBackItem, timeBackResponses } from "#processing/alpha/timeback.ts";
@@ -50,7 +51,7 @@ const itemOf = (base: string, key: string): CompiledItem => {
  */
 const verdict = (item: CompiledItem, text: string): boolean | "refused" => {
   const bound = timeBackResponses(item, { RESPONSE: text });
-  if (bound.refused.some(({ code }) => code === "typed-number")) {
+  if (bound.kind === "refused") {
     return "refused";
   }
 
@@ -86,8 +87,8 @@ describe("DR-F1 text-entry-normalise", () => {
   );
 
   it("leaves a response no text-entry binds as posted", () => {
-    const { values } = timeBackResponses(itemOf("string", "x"), { P: "a  b" });
-    assert.deepStrictEqual<unknown>(values.get("P"), {
+    const bound = timeBackResponses(itemOf("string", "x"), { P: "a  b" });
+    assert.deepStrictEqual<unknown>(bound.kind === "responses" && bound.values.get("P"), {
       base: "pair",
       kind: "single",
       value: { first: "a", second: "b" },
@@ -126,26 +127,158 @@ describe("DR-F2 typed-number-reading", () => {
     const kinds = (posted: Readonly<Record<string, string>>) => {
       const bound = timeBackResponses(item, posted);
 
-      return {
-        kinds: [...bound.values].map(([identifier, value]: readonly [string, Value]) => [
-          identifier,
-          value.kind,
-        ]),
-        refused: bound.refused,
-      };
+      return bound.kind === "responses"
+        ? [...bound.values].map(([identifier, value]: readonly [string, Value]) => [
+            identifier,
+            value.kind,
+          ])
+        : bound;
     };
-    const unanswered = {
-      kinds: [
-        ["RESPONSE", "null"],
-        ["P", "null"],
-      ],
-      refused: [],
-    };
+    const unanswered = [
+      ["RESPONSE", "null"],
+      ["P", "null"],
+    ];
     assert.deepStrictEqual<unknown>(kinds({ RESPONSE: " \u25A2 " }), unanswered);
     assert.deepStrictEqual<unknown>(kinds({}), unanswered);
+  });
+});
 
-    assert.deepStrictEqual(timeBackResponses(item, { RESPONSE: ["1", "2"] }).refused, [
-      { code: "overfull", response: "RESPONSE" },
-    ]);
+/**
+ * A one-answer choice item: `RESPONSE` single identifier, `max-choices="1"` of choices A-D, key A,
+ * all or nothing.
+ */
+const oneAnswer = (): CompiledItem => {
+  const item = compileTimeBackItem(
+    rootOf(
+      `<qti-assessment-item xmlns="${ns}" identifier="c" title="T" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"><qti-correct-response><qti-value>A</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-item-body><qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-simple-choice identifier="A">a</qti-simple-choice><qti-simple-choice identifier="B">b</qti-simple-choice><qti-simple-choice identifier="C">c</qti-simple-choice><qti-simple-choice identifier="D">d</qti-simple-choice></qti-choice-interaction></qti-item-body><qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/></qti-assessment-item>`,
+    ),
+    { sha256: "7".repeat(64) },
+  );
+
+  return item.ok ? item.value : assert.fail(item.refusal.detail);
+};
+
+/**
+ * A single integer response's declaration and its key.
+ *
+ * @param identifier - The response.
+ * @param key - Its correct response.
+ * @returns The declaration.
+ */
+const integerResponse = (identifier: string, key: string): string =>
+  `<qti-response-declaration identifier="${identifier}" cardinality="single" base-type="integer"><qti-correct-response><qti-value>${key}</qti-value></qti-correct-response></qti-response-declaration>`;
+
+/**
+ * A match of a response with its key.
+ *
+ * @param identifier - The response.
+ * @returns The match.
+ */
+const matchesKey = (identifier: string): string =>
+  `<qti-match><qti-variable identifier="${identifier}"/><qti-correct identifier="${identifier}"/></qti-match>`;
+
+/**
+ * An item scored by a negated match, as some of TimeBack's are: SCORE 0 where
+ * `not(and(match(R_HOUR, 12), match(R_MIN, 40)))`, else 1, so a NULL response scores full marks.
+ */
+const negatedMatch = (): CompiledItem => {
+  const item = compileTimeBackItem(
+    rootOf(
+      `<qti-assessment-item xmlns="${ns}" identifier="n" title="T" adaptive="false" time-dependent="false">${integerResponse("R_HOUR", "12")}${integerResponse("R_MIN", "40")}<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/><qti-item-body><p><qti-text-entry-interaction response-identifier="R_HOUR"/><qti-text-entry-interaction response-identifier="R_MIN"/></p></qti-item-body><qti-response-processing><qti-response-condition><qti-response-if><qti-not><qti-and>${matchesKey("R_HOUR")}${matchesKey("R_MIN")}</qti-and></qti-not><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-else></qti-response-condition></qti-response-processing></qti-assessment-item>`,
+    ),
+    { sha256: "6".repeat(64) },
+  );
+
+  return item.ok ? item.value : assert.fail(item.refusal.detail);
+};
+
+/**
+ * An answer's verdict through the binding: correct or not, or `refused` where the binding refuses
+ * it (score 0, incorrect, never graded).
+ *
+ * @param item - The item.
+ * @param posted - Each response's text, or texts.
+ * @returns The verdict.
+ */
+const answered = (
+  item: CompiledItem,
+  posted: Readonly<Record<string, string | readonly string[]>>,
+): boolean | "refused" => {
+  const bound = timeBackResponses(item, posted);
+  if (bound.kind === "refused") {
+    return "refused";
+  }
+
+  const grade = gradedOnce(item, bound.values, new Map());
+  const summary = summaryOf(item, "failure" in grade ? grade : grade.result, noGraderFeedback);
+
+  return summary.kind === "graded" ? summary.correct : assert.fail(summary.kind);
+};
+
+describe("timeback-overfull", () => {
+  it.effect(
+    "refuses several different texts for a single response; one text posted twice is one answer",
+    (ctx) =>
+      everyMember(
+        ctx,
+        {
+          box: "the shapes of TimeBack's 90-day overfull requests on a max-choices=1 item: the key among two, three or all four choices, first or last; the key twice; the key beside a blank; a wrong choice twice",
+          members: [
+            { posted: ["A", "C"], want: "refused" },
+            { posted: ["C", "A"], want: "refused" },
+            { posted: ["B", "C", "A"], want: "refused" },
+            { posted: ["D", "C", "B", "A"], want: "refused" },
+            { posted: ["A", "A"], want: true },
+            { posted: ["A", " "], want: true },
+            { posted: ["B", "B"], want: false },
+            { posted: ["A"], want: true },
+          ],
+          oracle:
+            "reading timeback-overfull; the old service credited each list holding A (beyond-qti-2 comparison.ts:163-177), not reproduced",
+          suite: "processing/alpha/timeback-overfull",
+        },
+        ({ posted, want }) => {
+          assert.strictEqual(answered(oneAnswer(), { RESPONSE: posted }), want, posted.join(","));
+        },
+      ),
+  );
+
+  it("reads texts that read one value as one answer, and keeps a container's repeats", () => {
+    assert.strictEqual(answered(itemOf("integer", "12"), { RESPONSE: ["12", "12.0"] }), true);
+    assert.strictEqual(answered(itemOf("integer", "1200"), { RESPONSE: ["1,200", "1200"] }), true);
+    assert.strictEqual(answered(itemOf("integer", "12"), { RESPONSE: ["12", "13"] }), "refused");
+    assert.strictEqual(answered(itemOf("string", "cat"), { RESPONSE: ["cat", "cat "] }), true);
+    assert.strictEqual(answered(itemOf("string", "cat"), { RESPONSE: ["cat", "Cat"] }), "refused");
+
+    const several = compileTimeBackItem(
+      rootOf(
+        `<qti-assessment-item xmlns="${ns}" identifier="m" title="T" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="ordered" base-type="identifier"><qti-correct-response><qti-value>A</qti-value><qti-value>B</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-item-body><qti-order-interaction response-identifier="RESPONSE"><qti-simple-choice identifier="A">a</qti-simple-choice><qti-simple-choice identifier="B">b</qti-simple-choice></qti-order-interaction></qti-item-body><qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/></qti-assessment-item>`,
+      ),
+      { sha256: "5".repeat(64) },
+    );
+    const bound = several.ok
+      ? timeBackResponses(several.value, { RESPONSE: ["A", "A", "B"] })
+      : assert.fail(several.refusal.detail);
+    assert.deepStrictEqual<unknown>(bound.kind === "responses" && bound.values.get("RESPONSE"), {
+      base: "identifier",
+      kind: "ordered",
+      values: ["A", "A", "B"],
+    });
+  });
+
+  it("never binds a refused response NULL, where a NULL would score full marks", () => {
+    const item = negatedMatch();
+    assert.strictEqual(answered(item, { R_HOUR: "12", R_MIN: "40" }), true);
+    assert.strictEqual(answered(item, { R_HOUR: "3", R_MIN: "40" }), false);
+    assert.strictEqual(answered(item, { R_HOUR: ["3", "4"], R_MIN: ["1", "2"] }), "refused");
+    assert.strictEqual(answered(item, { R_HOUR: ["12", "3"], R_MIN: "40" }), "refused");
+    assert.strictEqual(answered(item, { R_HOUR: "abc", R_MIN: "40" }), "refused");
+    assert.deepStrictEqual<unknown>(timeBackResponses(item, { R_HOUR: ["3", "4"], R_MIN: "x" }), {
+      kind: "refused",
+      refused: [
+        { code: "overfull", response: "R_HOUR" },
+        { code: "typed-number", response: "R_MIN" },
+      ],
+    });
   });
 });

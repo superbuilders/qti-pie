@@ -15,11 +15,18 @@
  *   refuses the answer (`typed-number`), never binds NULL: a NULL may score full marks under a rule
  *   that negates a match.
  *
+ * Several different texts for a single response refuse the answer (`overfull`), as a typed number's
+ * non-number does: never NULL, for the same reason. The old service bound the list and its
+ * `qti-match` credited it when ANY of the texts was the key (beyond-qti-2 0f3d7b96
+ * `comparison.ts:163-177`), so a child who marks every choice of a one-answer question got full
+ * marks: not reproduced (reading `timeback-overfull`, docs/spec-readings.md). Texts that all read
+ * the same value (`12` and `12.0`, a text entry's `cat` and `cat `) are one answer. A refused
+ * answer carries no values, so no host can grade it.
+ *
  * Everything else is the binding the service ran before (AlphaTest's typed box): a blank text, or
- * empty math boxes (U+25A2) alone, is no value; a record response is not posted; several texts for
- * a single response leave it NULL (`overfull`) and the rest are graded; a duration takes a plain
- * numeral; any other base type is read by its lexical form, a text outside it leaving the response
- * NULL.
+ * empty math boxes (U+25A2) alone, is no value; a record response is not posted; a duration takes
+ * a plain numeral; any other base type is read by its lexical form, a text outside it leaving the
+ * response NULL.
  *
  * @module
  */
@@ -28,12 +35,12 @@ import type { Interaction } from "#processing/compile/body.ts";
 import { containerOfSingles } from "#processing/compile/declarations.ts";
 import { readValue } from "#processing/lexical.ts";
 import type { CompiledItem } from "#processing/program.ts";
-import { nullOf } from "#processing/value.ts";
+import { nullOf, sameSingle } from "#processing/value.ts";
 import type { BaseType, Single, Value } from "#processing/value.ts";
 
 /**
- * Why a posted response is refused: several texts for a single response (it stays NULL, the rest
- * are graded), or a number response's text that is no number (the answer is refused).
+ * Why a posted response refuses the answer: several different texts for a single response, or a
+ * number response's text that is no number.
  */
 export interface RefusedResponse {
   readonly code: "overfull" | "typed-number";
@@ -41,15 +48,25 @@ export interface RefusedResponse {
 }
 
 /**
- * The responses an answer gives, and the responses it refused.
+ * An answer's responses, or its refusal. A refused answer earns no credit and is never graded (the
+ * reply: score 0, incorrect, full marks `fullMarksOf(item)`), so it carries no values to grade.
  */
-export interface TimeBackResponses {
-  readonly refused: readonly RefusedResponse[];
-  /**
-   * Every declared response's value, by identifier; NULL where it was not posted or gave no value.
-   */
-  readonly values: ReadonlyMap<string, Value>;
-}
+export type TimeBackResponses =
+  | {
+      readonly kind: "refused";
+      /**
+       * Each response that refuses the answer, and why.
+       */
+      readonly refused: readonly [RefusedResponse, ...RefusedResponse[]];
+    }
+  | {
+      readonly kind: "responses";
+      /**
+       * Every declared response's value, by identifier; NULL where it was not posted or gave no
+       * value.
+       */
+      readonly values: ReadonlyMap<string, Value>;
+    };
 
 /**
  * A text posted for nothing: blank, or empty math boxes (U+25A2) and spaces alone.
@@ -284,6 +301,39 @@ const valuesOf = (
 };
 
 /**
+ * A single response's texts as its answers: one where every text reads the same value (the same
+ * answer posted again), else each distinct text.
+ *
+ * @param base - The response's base type.
+ * @param typed - Whether it is bound to a text-entry or extended-text interaction.
+ * @param texts - Its texts.
+ * @returns The texts, one where they are one answer.
+ */
+const answersOf = (base: BaseType, typed: boolean, texts: readonly string[]): readonly string[] => {
+  const distinct = [...new Set(texts)];
+  const [first, ...rest] = distinct;
+  if (first === undefined || rest.length === 0) {
+    return distinct;
+  }
+
+  const one = (text: string): Single | undefined => {
+    const read = valuesOf(base, typed, [text]);
+
+    return read === undefined || read === "typed-number" || read.length !== 1 ? undefined : read[0];
+  };
+  const value = one(first);
+
+  return value !== undefined &&
+    rest.every((text) => {
+      const other = one(text);
+
+      return other !== undefined && sameSingle(value, other);
+    })
+    ? [first]
+    : distinct;
+};
+
+/**
  * The texts posted for a response: none where it was not posted, one where a text was, each where
  * a list was.
  *
@@ -306,8 +356,9 @@ const postedTexts = (
  *
  * @param item - The item.
  * @param posted - Each response's text, or texts, by identifier.
- * @returns The values, and the responses refused: an `overfull` single stays NULL and the rest are
- *   graded; a `typed-number` refuses the whole answer (score 0, incorrect, never graded).
+ * @returns The values; or, where a single response is posted several different texts (`overfull`)
+ *   or a number's text is no number (`typed-number`), the refusal: score 0, incorrect, never
+ *   graded.
  */
 export const timeBackResponses = (
   item: CompiledItem,
@@ -331,7 +382,11 @@ export const timeBackResponses = (
     const { identifier, type } = declaration;
     values.set(identifier, nullOf(type));
 
-    const texts = postedTexts(posted, identifier).filter((text) => !noAnswer.test(text));
+    const given = postedTexts(posted, identifier).filter((text) => !noAnswer.test(text));
+    const texts =
+      type.cardinality === "single"
+        ? answersOf(type.base, typedResponses.has(identifier), given)
+        : given;
     if (type.cardinality === "record" || texts.length === 0) {
       continue;
     }
@@ -355,5 +410,9 @@ export const timeBackResponses = (
     }
   }
 
-  return { refused, values };
+  const [first, ...rest] = refused;
+
+  return first === undefined
+    ? { kind: "responses", values }
+    : { kind: "refused", refused: [first, ...rest] };
 };
