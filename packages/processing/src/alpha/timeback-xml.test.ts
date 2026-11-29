@@ -172,6 +172,24 @@ const cases: readonly {
     ),
   },
   {
+    code: "attribute",
+    name: "an integer base value written 3/7 in a feedback branch's qti-equal",
+    xml: item(
+      `<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="integer"><qti-correct-response><qti-value>3</qti-value></qti-correct-response></qti-response-declaration>${floatScore}<qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>`,
+      `<qti-text-entry-interaction response-identifier="RESPONSE"/>`,
+      `<qti-response-processing><qti-response-condition><qti-response-if><qti-equal><qti-variable identifier="RESPONSE"/><qti-base-value base-type="integer">3/7</qti-base-value></qti-equal><qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="identifier">FB_B</qti-base-value></qti-set-outcome-value></qti-response-if></qti-response-condition><qti-response-condition><qti-response-if><qti-match><qti-variable identifier="RESPONSE"/><qti-correct identifier="RESPONSE"/></qti-match><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value></qti-response-else></qti-response-condition></qti-response-processing>`,
+    ),
+  },
+  {
+    code: "element",
+    name: "two blanks' qti-match written side by side as one branch's conditions",
+    xml: item(
+      `<qti-response-declaration identifier="B1" cardinality="single" base-type="string"><qti-correct-response><qti-value>2</qti-value></qti-correct-response></qti-response-declaration><qti-response-declaration identifier="B2" cardinality="single" base-type="string"><qti-correct-response><qti-value>4</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/>`,
+      `<qti-text-entry-interaction response-identifier="B1"/><qti-text-entry-interaction response-identifier="B2"/>`,
+      `<qti-response-processing><qti-response-condition><qti-response-if><qti-match><qti-variable identifier="B1"/><qti-base-value base-type="string">2</qti-base-value></qti-match><qti-match><qti-variable identifier="B2"/><qti-base-value base-type="string">4</qti-base-value></qti-match><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value></qti-response-else></qti-response-condition></qti-response-processing>`,
+    ),
+  },
+  {
     code: "operand-type",
     name: "a qti-or listing a multiple response's key A,C inside qti-match",
     xml: item(
@@ -232,6 +250,7 @@ const order = [
   "identifiers",
   "template-url",
   "integer-lexical",
+  "condition-and",
   "math-equal",
   "body-close",
   "rp-placement",
@@ -343,7 +362,7 @@ describe("TimeBack's dated content readings", () => {
       everyMember(
         ctx,
         {
-          box: "every generated item: template spellings, several keys under one and two choices, SCORE integer and undeclared, no declared maximum, a text entry bound to an identifier or to a multiple string, a QTI 2 responseIdentifier, a qti-or listing a multiple response's key inside qti-match",
+          box: "every generated item: template spellings, several keys under one and two choices, SCORE integer and undeclared, no declared maximum, a text entry bound to an identifier or to a multiple string, a QTI 2 responseIdentifier, a qti-or listing a multiple response's key inside qti-match, an integer base value written 3/7, two conditions side by side",
           members: [first, ...rest],
           oracle:
             "STORE-DECLARE's content rules and full-marks shim: the item as read compiles on qti-pie",
@@ -462,6 +481,33 @@ describe("TimeBack's dated content readings", () => {
 
     const wrong = summaryFor(compiled, "C");
     assert.strictEqual(wrong.kind === "graded" ? wrong.correct : undefined, false);
+  });
+
+  it("grade side-by-side conditions as their conjunction: both blanks right right, the first alone wrong", () => {
+    const compiled = timeBack(
+      cases.find((each) => each.name.startsWith("two blanks' qti-match"))?.xml ?? "",
+    );
+    const verdicts = [
+      ["2", "4"],
+      ["2", "5"],
+      ["3", "4"],
+    ].map(([b1 = "", b2 = ""]) => {
+      const graded = gradedOnce(
+        compiled,
+        new Map([
+          ["B1", textValue("string", b1)],
+          ["B2", textValue("string", b2)],
+        ]),
+        new Map(),
+      );
+      const summary =
+        "failure" in graded
+          ? assert.fail("graded")
+          : summaryOf(compiled, graded.result, noGraderFeedback);
+
+      return summary.kind === "graded" ? summary.correct : undefined;
+    });
+    assert.deepStrictEqual(verdicts, [true, false, false]);
   });
 
   it("grade a qti-or that lists a multiple response's key as that set: the key in any order right, a part of it or more wrong", () => {

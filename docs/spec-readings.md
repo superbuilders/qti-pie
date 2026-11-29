@@ -5980,8 +5980,8 @@ C2: the oracle's own reader.)
        STORE-DECLARE's composed codemod, vendored byte for byte as its build emits it (`alpha/timeback-codemod.js`, one
        dependency-free module, its SHA-256 pinned as `codemodSha256`): every STORE-DECLARE rule in the order its
        `compose.ts` composes them (`entities`, `qti2-attribute-names`, `identifiers`, `template-url`, `integer-lexical`,
-       `math-equal`, `body-close`, `rp-placement`, `dup-choice-within`, `rp-declare`, `score-from-verdict`, `part-read`,
-       `null-not-correct`, `map-no-mapping`, `text-entry-single`, `multi-correct-single`, `string-numeric`,
+       `condition-and`, `math-equal`, `body-close`, `rp-placement`, `dup-choice-within`, `rp-declare`,
+       `score-from-verdict`, `part-read`, `null-not-correct`, `map-no-mapping`, `text-entry-single`, `multi-correct-single`, `string-numeric`,
        `empty-default`, `case-sensitive-explicit`, `score-decl`, `max-associations`, `match-value-list`), then the shims
        `multi-correct-outside` and `ggm-image`, and last the shim `full-marks`, which is never written: SCORE's `normal-maximum` declared as the old
        service's inferred ceiling where the item declares none (MAXSCORE above 0, else the mapping's maximum, else the
@@ -6028,6 +6028,16 @@ C2: the oracle's own reader.)
        integer written in place of its text, nothing else changing; QTI 3.0.1 IM §6.9.2 BaseValue holds a value of its
        base type, and xs:integer's lexical space is `[+-]?[0-9]+`; the old service read every integer base value with
        `parseInt(value, 10)` (`built-in.ts:55-79`, `values.ts:233-235`), so it grades the same before and after.
+     - `condition-and`: a `qti-response-if` or `qti-response-else-if` whose leading children are two or more boolean
+       expressions (`qti-match`, `qti-equal`, ...) followed by response rules only gets them wrapped in one `qti-and`
+       (two tags inserted), only where reaching the branch means SCORE is assigned (its condition has a
+       `qti-response-else`, every branch sets SCORE among its own rules before any rule holding an exit, no condition
+       holds an exit), every wrapped condition holds only boolean operators, variables, correct responses, base values
+       and nulls at any depth, and response processing holds no prefixed element or namespace declaration; QTI 3.0.1 IM
+       §6.39.6 ResponseIf takes exactly one expression, then response rules; the old service took the first child as the
+       condition and ran the rest as actions, dropping their values (`response-rules.ts:69-94`), so it graded on the
+       first condition alone: the conjunction is what the author wrote, and on every real request the two agree; where
+       they would not (first blank right, a later one wrong) the old service gave full credit for a wrong answer.
      - `math-equal`: a `qti-custom-operator` of `class="math.equal"` with no `definition` and two operands has its class
        renamed `com.alpha-1edtech.AlgebraicEquivalence`, the registered operator of the same meaning (whether two
        expressions are mathematically equivalent), its operands kept; QTI 3.0.1 ASI §5.37 CustomOperator, whose `class`
@@ -6238,4 +6248,3 @@ C2: the oracle's own reader.)
      document gives is the order the run follows (`src/compile/rules.ts`, `conditionOf`). This binds the processing
      package's compiler; pantry's vocabulary holds the same models. This is not a case of documents in
      conflict. (Lane QPW-10, 2026-11-29, from COLD and RED's fourth round on `score-read-mappings`.)
-
