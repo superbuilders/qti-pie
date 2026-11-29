@@ -34,6 +34,16 @@ import type { GraderHosts } from "#processing/alpha/timeback/class-keyed-operato
 import { valueLiterals } from "#processing/alpha/value-literals.ts";
 import { timeBackXml } from "#processing/alpha/timeback-xml.ts";
 import { gapCapacity } from "#processing/alpha/timeback/gap-capacity.ts";
+import {
+  fractionalPoint,
+  laterResponseIf,
+  matchContainerMember,
+  matchOperandRun,
+  memberSingleContainer,
+  numericMatchLiteral,
+  singleIntoContainerOutcome,
+  unreadableNumberLiteral,
+} from "#processing/alpha/timeback/operand-readings.ts";
 import { compileItemOver } from "#processing/compile/document.ts";
 import { operatorTable } from "#processing/operators/table.ts";
 import { customOperatorIn, registered } from "#processing/registry.ts";
@@ -168,6 +178,14 @@ const outsideGraderOperands = (root: XmlElement): XmlElement =>
 const fallbacks: readonly ((root: XmlElement) => XmlElement)[] = [
   asyncScoreHandoff,
   valueLiterals,
+  laterResponseIf,
+  fractionalPoint,
+  matchOperandRun,
+  numericMatchLiteral,
+  unreadableNumberLiteral,
+  matchContainerMember,
+  memberSingleContainer,
+  singleIntoContainerOutcome,
   outsideGraderOperands,
   outsideGraderRecordField,
   outsideGraderUnreadDefault,

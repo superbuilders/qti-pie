@@ -5973,6 +5973,37 @@ C2: the oracle's own reader.)
        normalisation before its comparison; a `qti-equal` with a `tolerance-mode` keeps QTI 3.0.1's tolerance where the
        old service compared exactly, so it is as lenient or more, never stricter. The permanent form is content: each such comparison written over a numeric response or
        a `read-number` of the text.
+     - The operand readings (`src/alpha/timeback/operand-readings.ts`), each a shape of a live item students
+       answered that the old service graded and qti-pie refused (TB-QTI-BACKTEST run b3ecde2c, class `new-refused`;
+       lane EDGE-4, 2026-11-29: 238 student gradings on 47 items, every verdict the old one's but `match-operand-run`'s,
+       which credits more):
+       `numeric-match-literal`, a `qti-match` or `qti-string-match` (no `substring`) of a single float or integer
+       variable and a string literal reads the literal as the variable's number (`typed-number-reading`'s reading,
+       `21,952` 21952), and of a single string variable and a float or integer literal reads the literal as its
+       number's text; the old service compared both as text, a number literal written from its number
+       (`comparison.ts:134-188`, `built-in.ts:55-79`), and the response's text is already its number.
+       `unreadable-number-literal`, inside a `qti-or`, a match of a single numeric variable and a literal of its type
+       no number spells (`$39` as an integer) is dropped where a sibling matches the same variable: the old service's
+       text comparison was false where the variable had a value and NULL where it had none, as the sibling is.
+       `match-operand-run`, a `qti-match` of more than two operands reads as the `qti-or` of its first operand matched
+       with each other; the old service read the first two alone (`comparison.ts:68-84`), and the run lists one key's
+       spellings (`-3`, `-3.0`), as the correct response does, so each earns the credit (better, by main's ruling
+       that leniency within the author's own key is better).
+       `match-container-member`, a `qti-match` of a multiple or ordered variable and a single expression of its base
+       type reads as `qti-member`; the old service compared the single text with each of the container's
+       (`comparison.ts:160-176`).
+       `member-single-container`, a `qti-member` whose container is a single expression reads it as `qti-multiple`
+       of it; the old service read a single value as a container of itself (`containers.ts:169-176`).
+       `single-into-container-outcome`, a `qti-set-outcome-value` of a multiple or ordered outcome to a single
+       expression of its base type sets the container of that value; the old service stored it unchecked
+       (`response-rules.ts:95-135`); the store's are inline feedback outcomes.
+       `later-response-if`, a condition's later `qti-response-if` reads as `qti-response-else-if`, and nothing past
+       its `qti-response-else` stands; the old service ran the first true if or else-if, the else ending the walk
+       (`response-rules.ts:56-66`).
+       `fractional-point`, a point response with no mapping whose declared values hold a coordinate no integer is
+       (`3.5 -2`), and which the rules read only as an operand of `qti-match` or `qti-is-null` (its value or correct
+       response), is declared a string response; QTI 3.0.1's point is two integers, and the old service compared
+       point values as text (`comparison.ts:203-215`).
      - `gap-capacity`: a Gap Match gap that writes `match-max` and that the interaction's correct response fills more
        than once holds that many choices (`match-max="0"`: up to the interaction's `max-associations`). QTI 3.0.1 fills a
        gap with one choice (the ASI XSD's `GapDType` declares no `match-max`, and admission refuses a second,
