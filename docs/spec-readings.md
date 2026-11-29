@@ -5988,6 +5988,168 @@ C2: the oracle's own reader.)
        STORE-DECLARE's rule READMEs. The content rules are the very function TimeBack's store writes carry and are
        idempotent as a whole, so an item as written and the item as authored read alike, by construction, not by a port
        kept equal by a test. A new rule reaches TimeBack only as a new build and a new pin.
+     - `entities`: an HTML entity name outside comments, CDATA sections and processing instructions (`&nbsp;`,
+       `&minus;`) becomes the numeric character reference to its code point, and every C0 control character is deleted;
+       an item is an XML 1.0 document, which needs no declaration only for its five entities (XML 1.0 §4.1, WFC Entity
+       Declared) and admits no C0 control but tab, line feed and carriage return (§2.2 Char), and the QTI 3.0.1 XSD
+       declares no entities; the old service made the same two repairs as it read the item, the names rewritten from
+       sax's HTML table before its XML reader saw the text (`parse.ts:226-294`) and the controls deleted where the first
+       read failed (`parse.ts:185-195`), so it reads one tree before and after.
+     - `qti2-attribute-names`: an attribute of a `qti-*` element spelled in QTI 2's lower camel case
+       (`responseIdentifier`, `maxChoices`, `outcomeIdentifier`, `showHide`, and the rest of a closed list of names the
+       old grader never reads) is renamed to its kebab-case spelling, its value kept, where the element does not also
+       carry the kebab name; select point and position object interactions keep theirs; QTI 3.0.1's ASI XSD
+       (`imsqti_asiv3p0p1_v1p0.xsd`) names every multi-word attribute in kebab case, and an attribute name is exact, so
+       a choice interaction written with `responseIdentifier` binds no response; the old service bound posted responses
+       by declaration (`process.ts:441-465`) and read no interaction attribute when it graded but the
+       `response-identifier` of select point and position object interactions, for image sizes (`areas.ts:156-195`).
+     - `identifiers`: three binding repairs: an identifier response that only text interactions bind is declared
+       `base-type="string"`, with the identifier base values its comparisons read; an interaction naming an undeclared
+       response, where exactly one declared response fits it and nothing binds that one, binds it; and the undeclared
+       response of a media or end-attempt interaction is declared; invalid identifiers themselves are not renamed, since
+       answers post them; QTI 3.0.1 IM §2.2.2 ("All variables must be declared") and the base types each interaction
+       binds (§5.162 text entry and §5.55 extended text: string, integer or float; §5.92 media: single integer; §5.53
+       end attempt: single boolean); the old service bound posted responses by declaration and never checked a binding
+       (`process.ts:441-465`), and compared an identifier response with its values as normalised text
+       (`comparison.ts:203-215`, `normalize-text.ts:18-40`), so a text entry bound to an identifier response graded as a
+       text comparison.
+     - `template-url`: a `qti-response-processing` with no child element whose `template` names one of the six published
+       templates by a spelling other than its QTI 3.0.1 URI (a QTI 2 or `http` URL, a bare name, a misspelt host, a
+       doubled prefix) names it as `https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/<name>.xml`, only the attribute
+       value changing; QTI 3.0.1 IM §2.5.1 (the published templates' URIs) and the XSD's
+       `ResponseProcessingDType/@template` (`xs:anyURI`); the old service named a template by the URI's last path
+       segment without `.xml` (`templates.ts:42-53`), so it graded every such spelling with the published template, the
+       same file both services hold.
+     - `math-equal`: a `qti-custom-operator` of `class="math.equal"` with no `definition` and two operands has its class
+       renamed `com.alpha-1edtech.AlgebraicEquivalence`, the registered operator of the same meaning (whether two
+       expressions are mathematically equivalent), its operands kept; QTI 3.0.1 ASI §5.37 CustomOperator, whose `class`
+       names a tool-specific sub-class, here one no grader implements; the old service refused the class as unsupported,
+       answering 501 (`custom-operator.ts:51-60`), and graded `AlgebraicEquivalence` itself
+       (`custom-operator.ts:21-28`), the operator qti-pie ports.
+     - `rp-placement`: an item's one `qti-response-processing`, written anywhere but as a child of the root (typically
+       inside `qti-item-body`), moves byte for byte to its place: before the first root-level `qti-modal-feedback`, else
+       before the item's end tag; QTI 3.0.1 ASI §5.113 ResponseProcessing, a child of `qti-assessment-item` after
+       `qti-item-body` in the XSD's AssessmentItem sequence, and the item body's content model holds none; the old
+       service collected every `qti-response-processing` wherever it stood (`assessment-item.ts:455-476`), so it runs
+       the same program before and after.
+     - `dup-choice-within`: in an interaction whose choices of one class are numbered `<prefix><n>` along one arithmetic
+       progression, a later choice repeating an earlier one's identifier takes the identifier its position expects,
+       where nothing else in the item bears it (an inline feedback inside it carrying the old identifier follows); the
+       first bearer keeps the identifier, so what was posted grades as before; QTI 3.0.1 ASI §5.7.1 (and §5.55.1,
+       §5.67.1, §5.131.1): a choice's identifier "must not be used by any other choice"; the old service never compared
+       choices: a response was the posted identifier, bound by declaration (`process.ts:441-465`), so the two bearers
+       were one answer.
+     - `rp-declare`: an item with response declarations and no `qti-response-processing` gets the program the old
+       service generated for it, after `qti-item-body`: the `match_correct` template by its QTI 3.0.1 URI where the one
+       declared response is `RESPONSE`, else inline rules setting SCORE to 1 when every declared response matches its
+       correct response and to 0 otherwise; QTI 3.0.1 ASI §5.113 (ResponseProcessing [0..1]: without one no rule runs
+       and every answer scores 0) and §2.5.1 (the `match_correct` URI); the old service generated that program
+       (`process.ts:203-221`, `templates.ts:82-121`).
+     - `score-from-verdict`: an inline program that sets SCORE nowhere and conditions a branch on a `qti-and` or
+       `qti-or` gets `SCORE = 1` (a float base value) right after each such branch's condition, where an abstract
+       interpretation of the program proves that this reproduces the old verdict on every run; an item it cannot prove
+       is left; QTI 3.0.1 ASI §5.130 SetOutcomeValue and §5.108 SCORE: an item's score is what its rules set, so such a
+       program scores 0 for every answer; the old service judged a run that set no SCORE by the last `qti-and` or
+       `qti-or` it evaluated, 1 and correct where it held, else 0 (`boolean.ts:34`, `:56`, `process.ts:317-333`).
+     - `part-read`: in an inline program with no custom operator that never reads a keyed response bound to an
+       interaction, every unread keyed part joins the one deciding `qti-match` or `qti-and` as `qti-match(qti-variable
+       P, qti-correct P)`, or, where the program reads no response and only sets literals, rules are appended giving one
+       point a part (MAXSCORE equal to the number of parts) or SCORE 1 when every part matches (MAXSCORE 1); a forward
+       change, not verdict-preserving: an answer with an unread part wrong loses full marks, and keyed answers to such a
+       stub now score; QTI 3.0.1 ASI §5.113 (outcomes assigned from the responses) as qti-pie reads it: every scored
+       part is read; the old service ignored a response no rule read, and scored a stub 0 for every answer, out of its
+       MAXSCORE (`process.ts:371-383`).
+     - `null-not-correct`: `if not(E) { lower SCORE } else { higher SCORE }` becomes `if E { higher } else { lower }`:
+       the `qti-not` tags removed and the two branches' rules swapped, every other byte in place; a forward change:
+       where E is NULL (a blank part) the lower score's rules now run; the stored form is valid QTI 3.0.1 that credits a
+       blank answer (§4.2: NULL is no response; §6.9.3 `and` and §6.9.39 `not` keep NULL; §6.38.2 ResponseIf: a NULL
+       condition is not true, so the else branch runs), a content defect, not a deviation; the old service read it the
+       same way (`boolean.ts:17-37`, `:87-98`, `response-rules.ts:69-93`).
+     - `map-no-mapping`: a `qti-map-response` (or the `map_response` template) over a response whose declaration has no
+       `qti-mapping` grades by the item's key: a single response with a correct response gets a mapping of each distinct
+       correct value to 1 (default 0, upper bound 1, each entry `case-sensitive="true"`); otherwise the template becomes
+       `match_correct`, and an inline `qti-set-outcome-value` of O to `qti-map-response X` becomes `if match(X, correct
+       X) then O = 1 else O = 0`; a forward change: the keyed answer now scores; QTI 3.0.1 IM §6.9.47
+       (`qti-map-response` reads a mapping that "must have been declared"), §5.88 Mapping, §2.5 `match_correct`; the old
+       service logged the missing mapping and returned 0 (`built-in.ts:141-152`), so every answer, the keyed one
+       included, scored 0 and was incorrect.
+     - `text-entry-single`: a string, integer or float response declared `multiple` or `ordered`, bound by exactly one
+       `qti-text-entry-interaction`, and read only where a single value reads alike (a single-value comparison whose
+       other operand is single-valued, `qti-is-null`, `qti-pattern-match`, `qti-map-response`, an outside grader's
+       operand, or its `qti-correct` where the correct response holds one value), is declared `cardinality="single"`,
+       every other byte kept; QTI 3.0.1 ASI §5.15.7 TextEntryInteraction: its response is of single cardinality; the old
+       service bound a posted value by its posted shape, never the declared cardinality (`process.ts:441-465`), and read
+       the declared container only where `qti-match` compared two operands both stating one (`comparison.ts:86-108`),
+       which this class excludes.
+     - `multi-correct-single`: a single response whose `qti-correct-response` holds several values keeps the first
+       non-empty one, and each `qti-match` against its `qti-correct` (likewise a `qti-string-match` without `substring`,
+       or a custom operator) becomes a `qti-or` of that match and a match against each other distinct non-empty value as
+       a base value, in order; a template matching it (`match_correct`, `CC2_match`) is written inline with that
+       expansion; an item an outside grader grades is left to `multi-correct-outside`; QTI 3.0.1 IM §8.17
+       CardinalityEnum (single: "a single value"), §5.35 CorrectResponse, §2.11.3 `qti-or` and `qti-match`; the old
+       service kept every non-empty correct value whatever the cardinality (`process.ts:267-305`), matched one posted
+       value when it equalled any of them (`comparison.ts:163-177`), and read the first in numeric operators
+       (`values.ts:170-177`).
+     - `string-numeric`: a single string response with no mapping, every correct value a plain decimal numeral, read
+       only as a direct operand of `qti-equal`, `qti-equal-rounded`, `qti-gt`, `qti-lt`, `qti-gte`, `qti-lte` or
+       `qti-is-null`, is declared `base-type="float"`, nothing else changed (a mapped string response compared as a
+       number is `string-number-comparison`'s, above); QTI 3.0.1 IM §6.9.13-6.9.18 (those operators take single float or
+       integer operands), and a text entry may bind a float response; the old service read each string operand with
+       JavaScript's `Number()`, NaN as NULL (`comparison.ts:233-248`, `values.ts:170-187`), so a posted text the two
+       readings parse differently (a thousands comma, padding) may grade differently.
+     - `empty-default`: a `qti-default-value` of an outcome or template declaration of any base type but string whose
+       `qti-value`s are all empty or white space, or which holds none, is deleted, the white space around it kept; QTI
+       3.0.1 ASI DefaultValue holds one or more values of the declaration's base type (XSD ValueDType), the empty text
+       is in no such lexical space but xs:string's, and a declaration with no default starts NULL; the old service read
+       an empty identifier value as NULL to every operator (`assessment-item.ts:524-555`, `values.ts:149-153`), as it
+       reads an identifier declaration with no default (`process.ts:506-513`); an empty float or integer value it read
+       as NaN, which no comparison holds, where a declaration with no default starts at 0 (`assessment-item.ts:548-554`,
+       `values.ts:222-235`), and an empty boolean value it refused (`values.ts:237-242`).
+     - `case-sensitive-explicit`: ` case-sensitive="true"` is written into a `qti-string-match` without the attribute,
+       and into a `qti-map-entry` without it in the mapping of a string response whose `map-key` holds a cased
+       character; QTI 3.0.1's XSD requires `case-sensitive` on `qti-string-match`, and ASI §7.21.3 MapEntry defaults it
+       to false, which reads such a key case-insensitively; the old service read a missing attribute as case-sensitive
+       in both places, only an explicit false insensitive (`comparison.ts:125-132`, `assessment-item.ts:627-631`), so it
+       grades the same before and after.
+     - `score-decl`: SCORE and MAXSCORE, where the program sets them, are declared once as single float outcomes: a
+       missing declaration inserted after the last outcome declaration (else the last response or context declaration),
+       an integer, numeric-string or untyped one made float, a missing cardinality made single, and the integer base
+       values assigned to them made float; any other outcome a rule sets and nothing declares is declared with the one
+       type its assignments give it; and a program that never sets SCORE and holds no `qti-and` or `qti-or` gets SCORE
+       declared; QTI 3.0.1 ASI §5.130.2 SetOutcomeValue (the outcome "must have been declared", the expression's base
+       type and cardinality matching it) and the XSD's AssessmentItem sequence for where a declaration stands; the old
+       service set undeclared outcomes and stored a value of any base type unchecked (`response-rules.ts:108-139`), and
+       read an unset SCORE as 0 (`process.ts:320`).
+     - `max-associations`: an interaction bound to a `multiple` or `ordered` response whose key needs more than its
+       count limit allows gets the interaction's structural most: `max-associations` on an association interaction (gap
+       match: its gaps; match: the product of its two sets; associate: n(n-1)/2) where it is unwritten or below the
+       key's pair count, `max-choices` on a choice, hottext or hotspot interaction (its choices) where it is unwritten
+       or below the key's value count, and a choice's `match-max` below the key's uses of it raised to its possible
+       partners; QTI 3.0.1's XSD defaults `max-associations` and `max-choices` to 1 (IM §5.8.2, §5.57.3, §5.59.2,
+       §5.60.2, §5.89.2, §5.30.2, §5.66.2, §5.68.1; `match-max` §5.7.8), which qti-pie holds as limits (reading
+       `max-associations`); the old service graded with none of them, checking only at write time that a maximum is not
+       below its minimum (`interaction-limits.ts:35-60`).
+     - `multi-correct-outside` (shim: applied in memory only, never written): `multi-correct-single`'s rewrite applied
+       to an item an outside grader (`com.alpha-1edtech.ExternalApiScore`) grades, which the content rule leaves as
+       stored; the stored form departs from the same clauses (IM §8.17, §5.35); the old service sent the outside grader
+       the item's stored XML (`external-api-score.ts:126-141`), from which TimeBack's grader reads every correct value,
+       so the store keeps them and the grader is still sent the stored text, while the old service itself read every
+       `qti-correct` of such an item as NULL (`process.ts:267-274`).
+     - `ggm-image` (shim: applied in memory only, never written): a `qti-graphic-gap-match-interaction` that TimeBack's
+       renderer draws from its `data-*` attributes, with no image child, gets a transparent 1x1 GIF `img` with empty
+       `alt` (sized by its layout attributes where both are counts) first after any `qti-prompt`, and, with no gap
+       choice, one `qti-gap-text` per distinct source the key names, its `match-max` the key's pairs naming it; an image
+       written into the store would reach every TimeBack client; QTI 3.0.1 ASI XSD GraphicGapMatchInteractionDType (one
+       image, one or more gap choices) and IM §5.60.7; the old service never read the body when it graded
+       (`assessment-item.ts:455-484`, `process.ts:441-465`), so it graded the key literally.
+     - `full-marks` (shim: applied in memory only, never written): SCORE's declaration gets `normal-maximum` equal to
+       the full marks the old service inferred, found by interpreting the program over every path (a positive MAXSCORE,
+       else the first declared mapping's maximum where a `qti-map-response` ran, else the largest literal SCORE, else
+       1), or an outside grader's scale (1, or 100 for the free-response grader); an item whose paths give different
+       full marks is left; QTI 3.0.1 ASI OutcomeDeclaration `normalMaximum` (Float [0..1], "must be a positive value";
+       XSD `qti-outcome-declaration/@normal-maximum`), which qti-pie reads as full marks (reading
+       `normal-maximum-positive`); the old service inferred full marks per run (`process.ts:317-333`, `:371-383`,
+       `:408-430`, `templates.ts:127-141`) and never read `normal-maximum`.
 
 270. [`timeback-overfull`] **On TimeBack's entry, several different texts posted for a single response refuse the answer:
      score 0, incorrect, never graded; texts that all read one value (`12` and `12.0`) are one answer, and beside a

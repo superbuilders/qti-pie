@@ -275,6 +275,29 @@ describe("TimeBack's dated content readings", () => {
     assert.notInclude(text, "require(");
   });
 
+  it("are each documented by a bullet of reading `dated-timeback-fallbacks`", () => {
+    const register = readFileSync(
+      new URL("../../../../docs/spec-readings.md", import.meta.url),
+      "utf8",
+    );
+    const start = register.indexOf("[`dated-timeback-fallbacks`]");
+    assert.isAtLeast(start, 0, "docs/spec-readings.md holds reading `dated-timeback-fallbacks`");
+
+    const end = register.indexOf("\n\n", start);
+    const documented = new Set(
+      register
+        .slice(start, end === -1 ? register.length : end)
+        .split("\n")
+        .filter((line) => line.startsWith("     - `"))
+        .map((line) => line.slice("     - `".length, line.indexOf("`", "     - `".length))),
+    );
+    assert.deepStrictEqual(
+      RULES.filter((rule) => !documented.has(rule.id)).map((rule) => rule.id),
+      [],
+      "every rule the vendored codemod applies has its bullet: what it reads, the QTI 3.0.1 form it departs from, what the old service did",
+    );
+  });
+
   it("apply every rule in compose.ts's order, the content rules before the shim", () => {
     assert.deepStrictEqual(
       RULES.map((rule) => [rule.id, rule.path ?? (rule.id === "full-marks" ? "shim" : "content")]),
