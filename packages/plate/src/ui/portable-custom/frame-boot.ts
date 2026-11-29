@@ -939,6 +939,13 @@ export const bootFrame = (): void => {
    * @param waitSeconds How long to wait before the fallback loads instead, 0 for no limit, as for
    *   every location but a primary with a fallback.
    * @returns How the load came out.
+   * @constraint Every module script is fetched in CORS mode, `crossOrigin = "anonymous"`: the frame's
+   *   origin is opaque, so every module is of another origin, and a classic script of another origin
+   *   fetched without CORS has every error it throws masked as `Script error.` with no file and no
+   *   line ("muted errors"), which no host can report. A host must serve its modules with
+   *   `Access-Control-Allow-Origin` (`*`, as the frame's requests carry `Origin: null` and no
+   *   credentials); one that does not has the script fail to load, which the frame names as the
+   *   location's `load` failure.
    * @constraint A module is defined while its script runs, or not at all: the load is decided at
    *   the script's `load`, so a module whose script defines it only in a later task, a timer's, or a
    *   promise's that settles in a later task (after a fetch, say), is refused by name, "defined no
@@ -948,6 +955,7 @@ export const bootFrame = (): void => {
    * @source RequireJS 2.3.7, `require.js`: `onScriptLoad` runs `completeLoad` at the script's
    *   `load`, which takes the `define` calls made by then and, under `enforceDefine`, fails a module
    *   that made none, "No define call for" it, or loads its path fallback.
+   * @see https://html.spec.whatwg.org/multipage/webappapis.html#muted-errors
    * @see https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#timers
    * @see https://github.com/requirejs/requirejs/blob/2.3.7/require.js
    */
@@ -991,6 +999,7 @@ export const bootFrame = (): void => {
       }, waitSeconds * 1000);
     }
 
+    script.crossOrigin = "anonymous";
     script.src = url;
     document.head.append(script);
 
