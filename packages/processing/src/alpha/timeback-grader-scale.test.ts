@@ -319,8 +319,8 @@ describe("an outside-graded item's reply, by the one reply rule", () => {
           assert.deepStrictEqual(replied(got), [
             read,
             100,
-            read >= 100,
-            read >= 100 ? "Correct" : "Incorrect",
+            read >= 70,
+            read >= 70 ? "Correct" : "Incorrect",
           ]);
         },
       ),
@@ -390,8 +390,8 @@ describe("a grader's score that is no JSON number", () => {
           assert.deepStrictEqual(replied(got), [
             read,
             1,
-            read >= 1,
-            read >= 1 ? "Correct" : "Incorrect",
+            read >= 0.7,
+            read >= 0.7 ? "Correct" : "Incorrect",
           ]);
         },
       ),
@@ -438,8 +438,8 @@ describe("a record answer's feedback, which the rules read", () => {
           assert.deepStrictEqual(replied(got), [
             read,
             1,
-            read >= 1,
-            text ?? (read >= 1 ? "Correct" : "Incorrect"),
+            read >= 0.7,
+            text ?? (read >= 0.7 ? "Correct" : "Incorrect"),
           ]);
         },
       ),

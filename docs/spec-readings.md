@@ -6165,6 +6165,14 @@ C2: the oracle's own reader.)
        §5.60.2, §5.89.2, §5.30.2, §5.66.2, §5.68.1; `match-max` §5.7.8), which qti-pie holds as limits (reading
        `max-associations`); the old service graded with none of them, checking only at write time that a maximum is not
        below its minimum (`interaction-limits.ts:35-60`).
+     - `outside-grader-mastery`: in grader-points' class (an item whose every outside grader's verdict is SCORE, all on
+       one scale S: ExternalApiScore 1, FRQGraderScore 100) where SCORE declares no `mastery-value`, SCORE gains
+       `mastery-value` (t x N) / S, N its full marks and t the old service's passing mark on the grader's scale (0.7 of
+       1, 70 of 100), computed with the very float operations grader-points scales the grader's score with, so a reply
+       at t is mastered; QTI 3.0.1 ASI OutcomeDeclaration `mastery-value` states the threshold of mastery in SCORE's
+       unit, which the stored item left unstated while the reply reads it (reading `reply-summary`); the old service let
+       the grader's verdict stand, correct at 0.7 of a score in [0, 1] and at 70 of one in (1, 100]
+       (`external-api-score.ts:188-191`), and never read `mastery-value` for a verdict, so its reply is unchanged.
      - `match-value-list`: a `qti-or` whose operands are exactly the correct values of a `multiple` identifier response,
        compared by `qti-match` with that response as the condition of a branch whose every SCORE it sets is a positive
        literal, where exactly one declaration names the response, exactly one choice interaction binds it, inside the

@@ -268,6 +268,7 @@ const order = [
   "score-decl",
   "max-associations",
   "grader-points",
+  "outside-grader-mastery",
   "match-value-list",
   "multi-correct-outside",
   "ggm-image",

@@ -165,7 +165,8 @@ const replied = (item: CompiledItem, reply: GraderBody): Summary | string => {
  */
 const oneRuleSummary = (score: number | undefined, feedback: string | undefined): Summary => {
   const read = Math.min(Math.max(score ?? 0, 0), 1);
-  const correct = read >= 1;
+  // Mastered at the old service's passing mark, which outside-grader-mastery declares: 0.7 of 1.
+  const correct = read >= 0.7;
 
   return {
     correct,
@@ -360,7 +361,7 @@ describe("outside-grader-record-field", () => {
     );
     assert.deepStrictEqual(grade.result.outcomes.get("FEEDBACK"), textValue("string", "Graded"));
     assert.deepStrictEqual(timeBackSummary(item, grade.result, new Map([[demand.place, read]])), {
-      correct: false,
+      correct: true,
       feedback: { identifier: "FEEDBACK", value: "Graded" },
       fullMarks: 1,
       kind: "graded",

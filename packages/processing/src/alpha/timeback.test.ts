@@ -441,7 +441,7 @@ describe("com.alpha-1edtech.ExternalApiScore", () => {
           const read = Math.min(score ?? 0, 1);
           assert.strictEqual(result.kind, "done");
           assert.deepStrictEqual(timeBackSummary(item, result, new Map([[demand.place, reply]])), {
-            correct: read >= 1,
+            correct: read >= 0.7,
             feedback: { identifier: "FEEDBACK", value: read >= 1 ? "correct" : "incorrect" },
             fullMarks: 1,
             kind: "graded",
@@ -476,7 +476,7 @@ describe("com.alpha-1edtech.ExternalApiScore", () => {
     });
   });
 
-  it("grades a free-response grader's 75 as 75 of the item's 100, short of full credit", () => {
+  it("grades a free-response grader's 75 as 75 of the item's 100, mastered at the old service's 70", () => {
     const item = timeBack(
       itemXml(
         `<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>`,
@@ -497,8 +497,8 @@ describe("com.alpha-1edtech.ExternalApiScore", () => {
         new Map([[demand.place, reply]]),
       ),
       {
-        correct: false,
-        feedback: { identifier: "incorrect", value: "Incorrect" },
+        correct: true,
+        feedback: { identifier: "correct", value: "Correct" },
         fullMarks: 100,
         kind: "graded",
         score: 75,

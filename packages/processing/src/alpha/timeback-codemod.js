@@ -208,24 +208,33 @@ __export(exports_rule24, {
   spell: () => spell2
 });
 
-// ../rules/match-value-list/rule.ts
+// ../rules/outside-grader-mastery/rule.ts
 var exports_rule25 = {};
 __export(exports_rule25, {
   apply: () => apply20,
-  rule: () => rule25
+  masteryIn: () => masteryIn,
+  rule: () => rule25,
+  threshold: () => threshold
+});
+
+// ../rules/match-value-list/rule.ts
+var exports_rule26 = {};
+__export(exports_rule26, {
+  apply: () => apply21,
+  rule: () => rule26
 });
 
 // ../rules/multi-correct-outside/rule.ts
-var exports_rule26 = {};
-__export(exports_rule26, {
+var exports_rule27 = {};
+__export(exports_rule27, {
   rule: () => outsideRule
 });
 
 // ../rules/ggm-image/rule.ts
-var exports_rule27 = {};
-__export(exports_rule27, {
-  apply: () => apply21,
-  rule: () => rule26
+var exports_rule28 = {};
+__export(exports_rule28, {
+  apply: () => apply22,
+  rule: () => rule27
 });
 
 // ../rules/entities/rule.ts
@@ -4876,6 +4885,48 @@ var rule24 = {
   path: "content"
 };
 
+// ../rules/outside-grader-mastery/rule.ts
+var GRADERS2 = new Set(["com.alpha-1edtech.ExternalApiScore", "com.alpha-1edtech.FRQGraderScore"]);
+var UNEDITED = new Set(["full marks equal the grader's scale", "no full marks declared (full-marks declares the scale)"]);
+var positive = (s) => {
+  if (s === undefined || s.trim() === "")
+    return;
+  const v = Number(s.trim());
+  return Number.isFinite(v) && v > 0 ? v : undefined;
+};
+var threshold = (scale) => scale === 100 ? 70 : 0.7;
+var masteryIn = (n, scale) => n === scale ? threshold(scale) : threshold(scale) * n / scale;
+function apply20(xml) {
+  if (!xml.includes("ExternalApiScore") && !xml.includes("FRQGraderScore"))
+    return null;
+  const verdictIsScore = analyze2(xml);
+  if (!(verdictIsScore.kind === "done" || verdictIsScore.kind === "outside" && UNEDITED.has(verdictIsScore.why)))
+    return null;
+  const root = parseXml(xml);
+  if (!root)
+    return null;
+  const all = [...descendants(root)];
+  const graders = all.filter((e) => e.local === "qti-custom-operator" && GRADERS2.has(attr(e, "class") ?? ""));
+  const scales = new Set(graders.map(graderScale));
+  if (graders.length === 0)
+    return null;
+  const scale = [...scales][0];
+  if (scale === undefined)
+    return null;
+  const scores = root.children.filter((c) => c.local === "qti-outcome-declaration" && attr(c, "identifier") === "SCORE");
+  const score = scores.length === 1 ? scores[0] : undefined;
+  if (score === undefined || attr(score, "mastery-value") !== undefined)
+    return null;
+  const n = positive(attr(score, "normal-maximum")) ?? scale;
+  return xml.slice(0, score.attrsEnd) + ` mastery-value="${String(masteryIn(n, scale))}"` + xml.slice(score.attrsEnd);
+}
+var rule25 = {
+  id: "outside-grader-mastery",
+  clause: "QTI 3.0.1 ASI OutcomeDeclaration mastery-value (the threshold of mastery, in SCORE's unit)",
+  apply: apply20,
+  path: "content"
+};
+
 // ../rules/match-value-list/rule.ts
 var xmlTrim = (s) => s.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "");
 var COUNT2 = /^[0-9]+$/;
@@ -4892,7 +4943,7 @@ var credits = (branch) => {
     return POSITIVE.test(t) && +t > 0;
   });
 };
-function apply20(xml) {
+function apply21(xml) {
   if (!xml.includes("qti-or"))
     return null;
   const root = parseXml(xml);
@@ -4968,10 +5019,10 @@ function apply20(xml) {
   }
   return out + xml.slice(from);
 }
-var rule25 = {
+var rule26 = {
   id: "match-value-list",
   clause: "QTI 3.0.1 IM 6.9.21 match (operands of one base type and cardinality) and 6.9.27 multiple; XSD qti-or takes logic operands",
-  apply: apply20,
+  apply: apply21,
   path: "content"
 };
 // ../rules/ggm-image/xml.ts
@@ -5159,7 +5210,7 @@ function* descendants6(el) {
 var GIF = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 var COUNT3 = /^\s*\+?([0-9]+)\s*$/;
 var esc = (v) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
-function apply21(xml) {
+function apply22(xml) {
   if (!xml.includes("graphic-gap-match-interaction"))
     return null;
   const root = parseXml6(xml);
@@ -5215,10 +5266,10 @@ function apply21(xml) {
     out = out.slice(0, e.at) + e.text + out.slice(e.at);
   return out;
 }
-var rule26 = {
+var rule27 = {
   id: "ggm-image",
   clause: "QTI 3.0.1 ASI XSD GraphicGapMatchInteractionDType (image 1, gap choice 1+), IM 5.60.7",
-  apply: apply21,
+  apply: apply22,
   path: "shim"
 };
 
@@ -5248,9 +5299,10 @@ var RULES2 = [
   asRule("score-decl", exports_rule22),
   asRule("max-associations", exports_rule23),
   asRule("grader-points", exports_rule24),
-  asRule("match-value-list", exports_rule25),
-  asRule("multi-correct-outside", exports_rule26),
-  asRule("ggm-image", exports_rule27),
+  asRule("outside-grader-mastery", exports_rule25),
+  asRule("match-value-list", exports_rule26),
+  asRule("multi-correct-outside", exports_rule27),
+  asRule("ggm-image", exports_rule28),
   asRule("full-marks", exports_rule12)
 ];
 var MISSING = [];
