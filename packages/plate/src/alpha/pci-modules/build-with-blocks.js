@@ -37,12 +37,21 @@
  *   a piece the child never meant to move.
  * - **A lost release is no move.** A drag whose release the frame never hears (the pointer let go
  *   outside the frame, the window left) moves nothing: the piece stays where it lay.
- * - **Tidy groups, fixed slots.** Pieces sit in slots by kind, never where they were dropped: flats
- *   in rows of the square root of their supply rounded up, rods in rows of ten, cubes in rows of
- *   five, the rods and cubes beside each other on one floor under the flats. Each mat has a slot
- *   for every piece of its kind's supply, numbered from the bottom row's left end, rows filling
- *   upwards as pieces rest on a floor; a piece arriving takes the lowest free slot, and a piece
- *   leaving leaves its slot free, so no piece moves but the one the child moved.
+ * - **Tidy groups, fixed slots.** Pieces sit in slots by kind: flats in rows of the square root of
+ *   their supply rounded up, rods in rows of ten, cubes in rows of five, the rods and cubes beside
+ *   each other on one floor under the flats. Each kind's slots on each mat lie in an area of their
+ *   own, drawn faintly under them, so the line between the rods and the cubes is one the child
+ *   sees. Each mat has a slot for every piece of its kind's supply, numbered from the bottom row's
+ *   left end, rows filling upwards as pieces rest on a floor; a piece a tap moves takes the lowest
+ *   free slot, and a piece a drag lets go takes the free slot of the lowest such row nearest where
+ *   it was let go (its own slot included), so a rod set down at the right of its area lies at the
+ *   right, a rod dragged along its mat moves along it, and one dropped across the line lies just
+ *   inside its area; a piece leaving leaves its slot free, so no piece moves but the one the child
+ *   moved.
+ * - **No line the child cannot see.** A drag is let go on the mat its piece is drawn over, judged by
+ *   the piece's middle, not the pointer, and the drawing divides between the two mats only at the
+ *   middle of the gap between them: a piece let go anywhere over a mat, at any of its edges or past
+ *   its outer edge, lands on that mat.
  * - **Nothing counts.** No numeral, count or word is drawn, and the mat looks the same whether the
  *   number is reached or not. The pieces and mats have names for a screen reader alone ("rod in the
  *   tray", "mat"), none with a count.
@@ -144,14 +153,20 @@
 
 /**
  * A press in progress: its pointer, what it began on, where on screen it began, whether it has
- * become a drag, and the offset from the pressed piece's corner to the pointer.
+ * become a drag, the offset from the pressed piece's corner to the pointer, the matrix from the
+ * screen to the drawing read once as it began (the drawing does not move under a press, so no move
+ * reads the layout), the pointer's newest point in the drawing, and the animation frame that will
+ * next draw the dragged copy there, 0 for none.
  */
                  
                       
                        
                         
                           
+                                            
                     
+                
+                
  
 
 /**
@@ -258,15 +273,19 @@ define(["qtiCustomInteractionContext"], (context) => {
    */
   const largestCube = 24;
   /**
-   * The cubes between a mat's edge and its pieces, between the two mats, between the rods and the
-   * cubes, and between the flats and the band of rods and cubes below them.
+   * The cubes between a kind's pieces and the edge of its area, between a mat's edge and its
+   * pieces, between the two mats, between the rods and the cubes, and between the flats and the
+   * band of rods and cubes below them.
    */
-  const spacing = { band: 1.5, between: 2, mat: 1.5 }         ;
+  const spacing = { area: 0.5, band: 1.5, between: 2, mat: 1.5 }         ;
   /**
-   * The colours: the blocks' blue and their outline (drawing guide, rule 8), the mats' surface and
-   * edges, and the ring of a chosen piece and of the mat it can go to.
+   * The colours: each kind's area on a mat and its edge, the blocks' blue and their outline
+   * (drawing guide, rule 8), the mats' surface and edges, and the ring of a chosen piece and of the
+   * mat it can go to.
    */
   const colours = {
+    area: "#f2f7fb",
+    areaEdge: "#a9c1d6",
     block: "#4aa3df",
     chosen: "#1d6fd1",
     mat: "#333333",
@@ -482,6 +501,31 @@ define(["qtiCustomInteractionContext"], (context) => {
     const matHeight = bottom + 2 * spacing.mat;
     const corners                                  = { mat: matWidth + spacing.between, tray: 0 };
     const wholeWidth = 2 * matWidth + spacing.between;
+    /**
+     * Where the drawing divides between the two mats, in cubes: the middle of the gap between them,
+     * so every point of the drawing belongs to the mat on its side and no line the child cannot see
+     * divides a mat.
+     */
+    const divide = matWidth + spacing.between / 2;
+
+    /**
+     * Give the top left corner of a slot of a kind in a place, in cubes.
+     *
+     * @param kind The kind.
+     * @param place The place.
+     * @param slot The slot's number, from the bottom row's left end.
+     * @returns The corner.
+     */
+    const slotCorner = (kind      , place       , slot        )        => {
+      const extent = extents[kind];
+      const block = blocks[kind];
+
+      return {
+        x: corners[place] + spacing.mat + block.x + (slot % block.columns) * extent.across,
+        y:
+          spacing.mat + block.y + (block.rows - 1 - Math.floor(slot / block.columns)) * extent.down,
+      };
+    };
     let { status } = configuration;
     let hand       = { kind: "empty" };
     let press                   ;
@@ -620,6 +664,37 @@ define(["qtiCustomInteractionContext"], (context) => {
       ),
     };
     /**
+     * Each kind's area on each mat, drawn under the pieces: where that kind's pieces lie, so the
+     * line between the rods and the cubes, which a piece dropped across it is set down beside, is
+     * one the child sees. The areas take no input: a press on one is a press on its mat.
+     */
+    for (const place of places) {
+      for (const kind of present) {
+        const block = blocks[kind];
+
+        svgElement(
+          "rect",
+          {
+            "aria-hidden": "true",
+            "data-area": kind,
+            "data-in": place,
+            fill: colours.area,
+            height: (block.height + 2 * spacing.area) * unit,
+            "pointer-events": "none",
+            rx: unit / 2,
+            stroke: colours.areaEdge,
+            "stroke-dasharray": "6 4",
+            "stroke-width": 1.5,
+            width: (block.width + 2 * spacing.area) * unit,
+            x: (corners[place] + spacing.mat + block.x - spacing.area) * unit,
+            y: (spacing.mat + block.y - spacing.area) * unit,
+          },
+          svg,
+        );
+      }
+    }
+
+    /**
      * Each piece of the supply, by the group that draws it.
      */
     const owners = new Map                ();
@@ -701,17 +776,12 @@ define(["qtiCustomInteractionContext"], (context) => {
      * @param place The place.
      */
     const settle = (kind      , place       )       => {
-      const extent = extents[kind];
-      const block = blocks[kind];
-
       for (const [slot, piece] of slots[kind][place].entries()) {
         if (piece === null) {
           continue;
         }
 
-        const x = corners[place] + spacing.mat + block.x + (slot % block.columns) * extent.across;
-        const y =
-          spacing.mat + block.y + (block.rows - 1 - Math.floor(slot / block.columns)) * extent.down;
+        const { x, y } = slotCorner(kind, place, slot);
 
         piece.element.setAttribute(
           "transform",
@@ -768,6 +838,10 @@ define(["qtiCustomInteractionContext"], (context) => {
      * End a press: drop the dragged piece's copy, and set the lifted piece down.
      */
     const release = ()       => {
+      if (press !== undefined && press.frame !== 0) {
+        page.defaultView?.cancelAnimationFrame(press.frame);
+      }
+
       overlay.replaceChildren();
 
       for (const piece of owners.values()) {
@@ -798,24 +872,60 @@ define(["qtiCustomInteractionContext"], (context) => {
     };
 
     /**
-     * Move a piece to a place, into the lowest slot free there, its own slot left free, leave the
-     * hand as the move leaves it, and tell the host when the response changed, by the PCI
-     * contract's event on the `dom`.
+     * Give the slot a piece lands in on a place: of the slots of its kind there that are free or
+     * its own, those in the lowest row, so rows fill upwards; of them, after a tap, the first, and
+     * after a drag the one nearest the corner it was let go at, so a piece set down at the right
+     * of its area lies at the right, and one dropped across the line from its area lies just
+     * inside it.
+     *
+     * @param piece The piece.
+     * @param place Where it goes.
+     * @param at Where its corner was let go, in cubes, after a drag; none after a tap.
+     * @returns The slot's number.
+     */
+    const landing = (piece       , place       , at                   )         => {
+      const { columns } = blocks[piece.kind];
+      const open = slots[piece.kind][place].flatMap((held, slot) =>
+        held === null || held === piece ? [slot] : [],
+      );
+      const first = Math.min(...open);
+      const row = Math.floor(first / columns);
+      const lowest = open.filter((slot) => Math.floor(slot / columns) === row);
+      const away = (slot        )         => {
+        const corner = slotCorner(piece.kind, place, slot);
+
+        return at === undefined ? slot : Math.hypot(corner.x - at.x, corner.y - at.y);
+      };
+
+      let nearest = first;
+
+      for (const slot of lowest) {
+        if (away(slot) < away(nearest)) {
+          nearest = slot;
+        }
+      }
+
+      return nearest;
+    };
+
+    /**
+     * Move a piece to a place, into the slot it lands in there ({@link landing}), its own slot left
+     * free, leave the hand as the move leaves it, and tell the host when the response changed, by
+     * the PCI contract's event on the `dom`.
      *
      * @param piece The piece.
      * @param place Where it goes.
      * @param after The hand after the move: empty after a drag, set down on the place after a tap.
+     * @param at Where the piece's corner was let go, in cubes, after a drag; none after a tap.
      */
-    const move = (piece       , place       , after      )       => {
+    const move = (piece       , place       , after      , at        )       => {
       const from = placeOf(piece);
       const held = slots[piece.kind];
+      const slot = landing(piece, place, at);
 
       hand = after;
-
-      if (from !== place) {
-        held[from][held[from].indexOf(piece)] = null;
-        held[place][held[place].indexOf(null)] = piece;
-      }
+      held[from][held[from].indexOf(piece)] = null;
+      held[place][slot] = piece;
 
       layout();
 
@@ -898,30 +1008,61 @@ define(["qtiCustomInteractionContext"], (context) => {
     };
 
     /**
-     * Turn a pointer's position into the drawing's units.
+     * Turn a pointer's position into the drawing's units, by the matrix its press read.
      *
      * @param event The pointer event.
+     * @param toDrawing The matrix from the screen to the drawing.
      * @returns The point; the origin while the drawing has no screen matrix.
      */
-    const pointOf = (event              )        => {
-      const matrix = svg.getScreenCTM();
-
-      return matrix === null
+    const pointOf = (event              , toDrawing                       )        =>
+      toDrawing === undefined
         ? { x: 0, y: 0 }
-        : new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+        : new DOMPoint(event.clientX, event.clientY).matrixTransform(toDrawing);
+
+    /**
+     * Report whether a press has travelled far enough from where it went down to be a drag, read at
+     * every move and at the release, so a flick whose moves the browser folded into its release is
+     * a drag all the same.
+     *
+     * @param event The pointer event.
+     * @param pressed The press.
+     * @returns Whether it has.
+     */
+    const travelled = (event              , pressed       )          =>
+      pressed.dragging ||
+      Math.hypot(event.clientX - pressed.start.x, event.clientY - pressed.start.y) >= dragDistance;
+
+    /**
+     * Draw the dragged piece's copy at a point: its corner where the pointer holds it.
+     *
+     * @param point The pointer, in the drawing's units.
+     * @param grab The offset from the piece's corner to the pointer.
+     */
+    const drawCopy = (point       , grab       )       => {
+      overlay.firstElementChild?.setAttribute(
+        "transform",
+        `translate(${String(point.x - grab.x)} ${String(point.y - grab.y)})`,
+      );
     };
 
     /**
-     * Report whether a point in the drawing's units lies on the mat.
+     * Give where a dragged piece is let go: the corner its copy is drawn at, in cubes, and the
+     * place its middle lies on, the drawing divided between the mats at {@link divide}, so a piece
+     * is set down on the mat the child sees it over, wherever on that mat and wherever the pointer
+     * holds it.
      *
-     * @param point The point.
-     * @returns Whether it does.
+     * @param piece The piece.
+     * @param point The pointer, in the drawing's units.
+     * @param grab The offset from the piece's corner to the pointer, in the drawing's units.
+     * @returns The place and the corner.
      */
-    const onTheMat = (point       )          =>
-      point.x >= corners.mat * unit &&
-      point.x <= (corners.mat + matWidth) * unit &&
-      point.y >= 0 &&
-      point.y <= matHeight * unit;
+    const letGo = (piece       , point       , grab       ) => {
+      const at = { x: (point.x - grab.x) / unit, y: (point.y - grab.y) / unit };
+
+      const place        = at.x + extents[piece.kind].width / 2 >= divide ? "mat" : "tray";
+
+      return { at, place };
+    };
 
     /**
      * Begin a press with the primary button or a finger: one press at a time, so a press still open
@@ -939,7 +1080,8 @@ define(["qtiCustomInteractionContext"], (context) => {
       }
 
       const target = targetOf(event.target);
-      const point = pointOf(event);
+      const toDrawing = svg.getScreenCTM()?.inverse();
+      const point = pointOf(event, toDrawing);
       const corner =
         target.kind === "piece"
           ? target.piece.element.transform.baseVal.consolidate()?.matrix
@@ -947,10 +1089,13 @@ define(["qtiCustomInteractionContext"], (context) => {
 
       press = {
         dragging: false,
+        frame: 0,
         grab: { x: point.x - (corner?.e ?? point.x), y: point.y - (corner?.f ?? point.y) },
         id: event.pointerId,
+        newest: point,
         start: { x: event.clientX, y: event.clientY },
         target,
+        toDrawing,
       };
 
       svg.setPointerCapture(event.pointerId);
@@ -963,13 +1108,16 @@ define(["qtiCustomInteractionContext"], (context) => {
     /**
      * Carry a press. With no button held, the press ended where the frame could not hear it,
      * outside the frame or in another window, so it is abandoned. A press that travels is a drag
-     * wherever it began, never a tap: one that began on a piece lifts it, and one that began on a
-     * mat's floor or beside the mats moves nothing.
+     * wherever it began, never a tap: one that began on a piece lifts it, its copy drawn at once
+     * where the pointer holds it and then once an animation frame at the pointer's newest point,
+     * and one that began on a mat's floor or beside the mats moves nothing.
      *
      * @param event The pointer event.
      */
     const pressMove = (event              )       => {
-      if (press?.id !== event.pointerId) {
+      const pressed = press;
+
+      if (pressed?.id !== event.pointerId) {
         return;
       }
 
@@ -979,24 +1127,31 @@ define(["qtiCustomInteractionContext"], (context) => {
         return;
       }
 
-      const point = pointOf(event);
-      const away = Math.hypot(event.clientX - press.start.x, event.clientY - press.start.y);
+      const point = pointOf(event, pressed.toDrawing);
 
-      if (!press.dragging && away >= dragDistance) {
-        press.dragging = true;
+      pressed.newest = point;
 
-        if (press.target.kind === "piece") {
+      if (!pressed.dragging && travelled(event, pressed)) {
+        pressed.dragging = true;
+
+        if (pressed.target.kind === "piece") {
           hand = { kind: "empty" };
-          drawPiece(press.target.piece.kind, svgElement("g", {}, overlay));
-          press.target.piece.element.dataset["lifted"] = "";
+          drawPiece(pressed.target.piece.kind, svgElement("g", {}, overlay));
+          drawCopy(point, pressed.grab);
+          pressed.target.piece.element.dataset["lifted"] = "";
           layout();
         }
+
+        return;
       }
 
-      overlay.firstElementChild?.setAttribute(
-        "transform",
-        `translate(${String(point.x - press.grab.x)} ${String(point.y - press.grab.y)})`,
-      );
+      if (pressed.frame === 0) {
+        pressed.frame =
+          page.defaultView?.requestAnimationFrame(() => {
+            pressed.frame = 0;
+            drawCopy(pressed.newest, pressed.grab);
+          }) ?? 0;
+      }
     };
 
     /**
@@ -1019,15 +1174,18 @@ define(["qtiCustomInteractionContext"], (context) => {
         return;
       }
 
-      const { dragging, target } = press;
-      const dropped = onTheMat(pointOf(event)) ? "mat" : "tray";
+      const { grab, target } = press;
+      const dragging = travelled(event, press);
+      const point = pointOf(event, press.toDrawing);
 
       release();
 
       if (!dragging) {
         tap(target);
       } else if (target.kind === "piece") {
-        move(target.piece, dropped, { kind: "empty" });
+        const { at, place } = letGo(target.piece, point, grab);
+
+        move(target.piece, place, { kind: "empty" }, at);
       }
     });
 
