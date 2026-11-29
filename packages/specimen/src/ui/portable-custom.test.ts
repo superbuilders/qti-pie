@@ -17,6 +17,7 @@ import { assert, layer } from "@effect/vitest";
 import { Array as Arr, Context, Effect, Layer, Option, Predicate } from "effect";
 import { laterMembers, reachedMembers } from "@qti-pie/plate/test/browser-floor";
 import { floorCases } from "#specimen/floor.ts";
+import { beforeError } from "#specimen/ui/frame-messages.ts";
 import { opened as openedCase } from "#specimen/open.ts";
 import { HydrationFailure, hydratedPages, solved } from "#specimen/ui/hydrated.ts";
 import type { Answering } from "#specimen/ui/hydrated.ts";
@@ -96,34 +97,39 @@ layer(shared, { excludeTestServices: true })("the Portable Custom island, floore
         const hydrated = yield* open(counter);
         const button = hydrated.page.frameLocator("iframe").locator("button");
 
-        yield* step("press the counter twice, or meet the page's error first", async () => {
-          const thrown = hydrated.page.waitForEvent("pageerror").then((error) => {
-            throw error;
-          });
-
-          await Promise.race([
-            (async () => {
+        yield* step("press the counter twice, or meet the page's error first", () =>
+          beforeError(
+            hydrated.page,
+            "two presses of the frame's button",
+            async () => {
               await button.click();
               await button.click();
-            })(),
-            thrown,
-          ]);
-        });
-        assert.isTrue(
-          yield* step("wait for the island to keep two changes", () =>
-            hydrated.page.evaluate(async () => {
-              const kept = window.hydrated;
-
-              if (kept === undefined) {
-                return false;
-              }
-
-              await kept.holding(2);
-
-              return true;
-            }),
+            },
+            [],
           ),
-          "the page keeps what its hydration wrote",
+        );
+        yield* step("wait for the island to keep two changes", () =>
+          beforeError(
+            hydrated.page,
+            "the island's two changes",
+            async () => {
+              assert.isTrue(
+                await hydrated.page.evaluate(async () => {
+                  const kept = window.hydrated;
+
+                  if (kept === undefined) {
+                    return false;
+                  }
+
+                  await kept.holding(2);
+
+                  return true;
+                }),
+                "the page keeps what its hydration wrote",
+              );
+            },
+            [],
+          ),
         );
         yield* hydrated.settle;
 

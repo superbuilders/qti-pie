@@ -45,6 +45,7 @@ import type {
 import { afterEach, assert, beforeEach, describe, it, vi } from "vitest";
 import type { FrameFailure, FrameToPage, PciFrameRoute } from "#plate/pci/frame-protocol.ts";
 import { unrunBlocks } from "#plate/test/coverage.ts";
+import { stubPromise } from "#plate/test/stub-promise.ts";
 import { bootFrame } from "#plate/ui/portable-custom/frame-boot.ts";
 import { framePage } from "#plate/ui/portable-custom/frame-page.ts";
 import {
@@ -909,13 +910,11 @@ interface RunAnimation {
  * @returns The transition.
  */
 const runningOn = (transitionProperty: string): RunAnimation => {
-  const { promise, resolve } = Promise.withResolvers<null>();
+  const { settle, settled } = stubPromise();
 
   return {
-    end: () => {
-      resolve(null);
-    },
-    finished: promise,
+    end: settle,
+    finished: settled,
     playState: "running",
     transitionProperty,
   };
@@ -929,14 +928,12 @@ const runningOn = (transitionProperty: string): RunAnimation => {
  * @returns The animation.
  */
 const spinningOn = (animationName: string): RunAnimation => {
-  const { promise, resolve } = Promise.withResolvers<null>();
+  const { settle, settled } = stubPromise();
 
   return {
     animationName,
-    end: () => {
-      resolve(null);
-    },
-    finished: promise,
+    end: settle,
+    finished: settled,
     playState: "running",
   };
 };
@@ -960,12 +957,42 @@ interface Made {
 }
 
 /**
- * A frame booted in the test's document under an island: the island and what it was posted, a wait
- * that ends once the frame has posted `registered`, the frame's window, the elements the frame made
- * in order, and a way to post the frame a message from a window, the island or another, through
- * the frame's own `message` listener, and one from the island of a shape the protocol refuses;
- * and the frame's other inputs: its `resize`, its timers run, three rounds of them or one, a
- * mutation of its document, a content event at its document, the document's running animations,
+ * Wait until the frame has posted a message of a kind, a turn of the event loop at a time, each
+ * turn running whatever work of the frame's is due: its promises' reactions and every task queued.
+ * The frame's timers, its loads and the island's messages come only as the test gives them, so a
+ * turn that posts nothing leaves the frame quiet, with nothing of its own left to do, and the
+ * message unposted then never comes: the wait fails, naming it and what the frame did post, where
+ * an unbounded wait would hang (a member the floor lacks reached in a load, 2026-11-28).
+ *
+ * @param island The island the frame posts to.
+ * @param kind The message's kind.
+ * @returns Once it is posted.
+ */
+const postedBy = async (island: Island, kind: FrameToPage["kind"]): Promise<void> => {
+  const before = island.posted.length;
+
+  if (island.posted.some((message) => message.kind === kind)) {
+    return;
+  }
+
+  await setImmediate();
+
+  if (island.posted.length === before) {
+    assert.fail(
+      `The frame went quiet without posting \`${kind}\`; it posted ${island.posted.map((message) => message.kind).join(", ") || "nothing"}.`,
+    );
+  }
+
+  await postedBy(island, kind);
+};
+
+/**
+ * A frame booted in the test's document under an island: the island and what it was posted (a test
+ * waits for a message only through {@link postedBy}), the frame's window, the elements the frame
+ * made in order, and a way to post the frame a message from a window, the island or another,
+ * through the frame's own `message` listener, and one from the island of a shape the protocol
+ * refuses; and the frame's other inputs: its `resize`, its timers run, three rounds of them or one,
+ * a mutation of its document, a content event at its document, the document's running animations,
  * the island's acknowledgment of a height the frame posted, with the frame element's height the
  * island measured and its device pixel ratio, and its word that the post settled there, and a
  * script's run as an element the frame made.
@@ -982,7 +1009,6 @@ interface Booted {
   readonly ran: (at: number, text: () => void) => void;
   readonly receive: (message: PageMessage, source: Elsewhere | Island) => void;
   readonly refused: (data: Omit<PageLanded, "from"> | Omit<PageLoad, "ratio">) => void;
-  readonly registered: Promise<null>;
   readonly resized: () => void;
   readonly signalled: (type: string) => void;
   readonly step: () => void;
@@ -1136,14 +1162,9 @@ const booted = (
   resolution: () => number,
 ): Booted => {
   const posted: FrameToPage[] = [];
-  const registered = Promise.withResolvers<null>();
   const island: Island = {
     postMessage: (message) => {
       posted.push(message);
-
-      if (message.kind === "registered") {
-        registered.resolve(null);
-      }
     },
     posted,
   };
@@ -1153,8 +1174,8 @@ const booted = (
   const mutations: (() => void)[] = [];
   const timers: (() => void)[] = [];
   const animations: RunAnimation[] = [];
-  const font = Promise.withResolvers<null>();
-  const lateFace: LateFace = { loaded: font.promise, status: "loading" };
+  const font = stubPromise();
+  const lateFace: LateFace = { loaded: font.settled, status: "loading" };
   const faces: LateFace[] = [];
   const frameWindow: FrameWindow = {
     addEventListener: (type, listener) => {
@@ -1218,8 +1239,8 @@ const booted = (
     },
     fontLoaded: async () => {
       lateFace.status = "loaded";
-      font.resolve(null);
-      await font.promise;
+      font.settle();
+      await font.settled;
     },
     island,
     landed: (pixels, from, rect, ratio) => {
@@ -1256,7 +1277,6 @@ const booted = (
     refused: (data) => {
       listeners.get("message")?.({ data, source: island });
     },
-    registered: registered.promise,
     resized: () => {
       listeners.get("resize")?.({});
     },
@@ -1382,7 +1402,7 @@ describe("a PCI that puts its own window in place of the frame's `parent`", () =
       );
     });
     frame.made[1]?.listeners.get("load")?.(new Event("load"));
-    await frame.registered;
+    await postedBy(frame.island, "registered");
     frame.receive(instantiateOf(typeIdentifier), frame.island);
     frame.made[0]?.listeners.get("qti-interaction-changed")?.(
       new CustomEvent("qti-interaction-changed", { detail: { value: response } }),
@@ -2267,7 +2287,7 @@ describe("a PCI that grows its frame's root element's own padding", () => {
       booting.window.define?.(["qtiCustomInteractionContext"], paddingGrowing(typeIdentifier));
     });
     booting.made[1]?.listeners.get("load")?.(new Event("load"));
-    await booting.registered;
+    await postedBy(booting.island, "registered");
     booting.receive(instantiateOf(typeIdentifier), booting.island);
     layout.layOut(410);
 

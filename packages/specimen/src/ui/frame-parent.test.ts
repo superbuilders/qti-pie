@@ -47,6 +47,7 @@ import {
   runPresenceBeacon,
 } from "@qti-pie/plate/ui/client";
 import { chromeFor } from "#specimen/ui/chrome.ts";
+import { awaited, watched } from "#specimen/ui/frame-messages.ts";
 import { laterMembers, reachedMembers } from "@qti-pie/plate/test/browser-floor";
 import { framePage, landHeight } from "@qti-pie/plate/ui/pci-frame";
 import type { FramePage } from "@qti-pie/plate/ui/pci-frame";
@@ -309,19 +310,32 @@ const fallingBackOf = (id: string, primaryWaitSeconds: number): Route => ({
 });
 
 /**
- * Wait until the frame has posted a message of one of some kinds.
+ * The errors a life throws on purpose, which end no wait: a module's while it loads or in its
+ * factory, and the PCI's own after it runs, which the whole life throws and rejects.
+ */
+const planted: readonly string[] = [
+  "thrown while loading",
+  "thrown in its factory",
+  "thrown after the PCI runs",
+  "rejected after the PCI runs",
+];
+
+/**
+ * Wait until the frame has posted a message of one of some kinds, or fail, naming them and the
+ * page, once a document of the page throws an error no life plants ({@link awaited}).
  *
- * @param page The page.
+ * @param page The page, {@link watched}.
  * @param kinds The kinds.
  * @returns Once it has.
  */
-const posted = async (page: Page, kinds: readonly string[]): Promise<void> => {
-  await page.waitForFunction(
+const posted = (page: Page, kinds: readonly string[]): Promise<void> =>
+  awaited(
+    page,
+    `the frame's ${kinds.join(" or ")}`,
     (wanted) => window.posts.some((message) => wanted.includes(message.kind)),
     kinds,
-    { timeout: 0 },
+    planted,
   );
-};
 
 /**
  * The frame of the page, its PCI's.
@@ -670,7 +684,7 @@ const laidIn = (html: string, headers: Readonly<Record<string, string>>) =>
         }),
       );
 
-      const tab = yield* Effect.orDie(chrome.page(context));
+      const tab = yield* Effect.map(Effect.orDie(chrome.page(context)), watched);
 
       return yield* Effect.promise(async (): Promise<Laid> => {
         const life: Life = {
@@ -817,7 +831,7 @@ const swipedIn = (html: string, headers: Readonly<Record<string, string>>) =>
         }),
       );
 
-      const tab = yield* Effect.orDie(chrome.page(context));
+      const tab = yield* Effect.map(Effect.orDie(chrome.page(context)), watched);
 
       return yield* Effect.promise(async () => {
         const life: Life = {
@@ -1022,7 +1036,7 @@ const lived = (browser: Browser, page: FramePage, life: Life) =>
         });
       });
 
-      const tab = yield* Effect.orDie(chrome.page(context));
+      const tab = yield* Effect.map(Effect.orDie(chrome.page(context)), watched);
 
       return yield* Effect.promise(async () => {
         await tab.goto(`${origin}/`);
@@ -1094,7 +1108,7 @@ const presentIn = (html: string, headers: Readonly<Record<string, string>>, rela
         }),
       );
 
-      const tab = yield* Effect.orDie(chrome.page(context));
+      const tab = yield* Effect.map(Effect.orDie(chrome.page(context)), watched);
       const life: Life = {
         entry: "a",
         hash: `#${nonce}`,
@@ -1313,7 +1327,7 @@ describe("plate's PCI frame page in Chrome", () => {
             });
           });
 
-          const tab = yield* Effect.orDie(chrome.page(context));
+          const tab = yield* Effect.map(Effect.orDie(chrome.page(context)), watched);
 
           return yield* Effect.promise(async () => {
             await tab.goto(`${origin}/`);

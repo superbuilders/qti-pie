@@ -364,6 +364,45 @@ export default defineConfig({
       rules: { "no-restricted-properties": "off" },
     },
     {
+      files: [
+        "packages/specimen/src/ui/frame-parent.test.ts",
+        "packages/specimen/src/ui/portable-custom.test.ts",
+      ],
+      rules: {
+        "no-restricted-properties": [
+          "error",
+          ...[
+            { object: "chromium", property: "launch" },
+            { property: "newContext" },
+            { property: "newPage" },
+          ].map((restricted) => ({
+            ...restricted,
+            message:
+              "Chrome, its contexts and its pages are opened by #specimen/ui/chrome.ts alone, with Playwright's timeouts at 0, so no verdict rests on a load deadline (2026-11-26: eight harnesses each opened Chrome, five kept Playwright's 30 s default, and page.goto timed out at load 300).",
+          })),
+          ...[{ property: "waitForFunction" }, { property: "waitForEvent" }].map((restricted) => ({
+            ...restricted,
+            message:
+              "A suite waits on a PCI's frame through #specimen/ui/frame-messages.ts alone, whose wait an error the suite did not plant ends by name, so a silenced frame fails rather than hangs.",
+          })),
+        ],
+      },
+    },
+    {
+      files: ["packages/plate/src/ui/portable-custom/frame-boot.test.ts"],
+      rules: {
+        "no-restricted-properties": [
+          "error",
+          {
+            message:
+              "The boot's vm suite waits for a frame's message through postedBy alone, which fails by name once the frame goes quiet without it; a stub's own promise is #plate/test/stub-promise.ts's.",
+            object: "Promise",
+            property: "withResolvers",
+          },
+        ],
+      },
+    },
+    {
       files: ["packages/crust/**/*.ts"],
       rules: {
         "no-restricted-imports": [
