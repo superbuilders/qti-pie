@@ -180,10 +180,18 @@ const simpleItem = "choice.xml";
 /**
  * The classes of element the name box adds, each with the noun its identifier's sentence names
  * (reading `choice-identifier-scope`): a simple choice, an inline choice and a hotspot choice,
- * three of the four whose noun is "choice"; a hottext and a gap text, choices of another noun; and
- * a gap, which is no choice.
+ * three of the four whose noun is "choice"; a hottext, a gap text and an associable hotspot,
+ * choices of another noun (§5.65.1, §6.17, §5.59); and a gap, which is no choice.
  */
-const NAMED_KINDS = ["simple", "inline", "hotspot", "hottext", "gapText", "gap"] as const;
+const NAMED_KINDS = [
+  "simple",
+  "inline",
+  "hotspot",
+  "hottext",
+  "gapText",
+  "associable",
+  "gap",
+] as const;
 
 /**
  * A class of {@link NAMED_KINDS}.
@@ -197,10 +205,16 @@ type NamedKind = (typeof NAMED_KINDS)[number];
 const FOUR_KINDS: ReadonlySet<NamedKind> = new Set(["simple", "inline", "hotspot"]);
 
 /**
- * The classes the information model calls a choice: the four's, a hottext (§5.65.1) and a gap
- * text (§6.17). A gap is none.
+ * The classes the information model calls a choice: the four's, a hottext (§5.65.1), a gap text
+ * (§6.17) and an associable hotspot (§5.59, "a corresponding set of choices that are defined as
+ * areas of the graphic image"). A gap is none.
  */
-const CHOICE_KINDS: ReadonlySet<NamedKind> = new Set([...FOUR_KINDS, "hottext", "gapText"]);
+const CHOICE_KINDS: ReadonlySet<NamedKind> = new Set([
+  ...FOUR_KINDS,
+  "hottext",
+  "gapText",
+  "associable",
+]);
 
 /**
  * The names an added element of the name box bears: one of the item's own simple choices', and
@@ -229,9 +243,9 @@ const addedElements: Gen<readonly Named[]> = array(
 );
 
 /**
- * How many cases {@link addedElements} draws: none, one of 6 classes by 2 names, or two.
+ * How many cases {@link addedElements} draws: none, one of 7 classes by 2 names, or two.
  */
-const ADDED_CASES = 1 + 12 + 12 ** 2;
+const ADDED_CASES = 1 + 14 + 14 ** 2;
 
 /**
  * The elements of `simple`'s item before any is added: its three simple choices.
@@ -296,6 +310,12 @@ const interactionOf = ({ kind, name }: Named, at: number) => {
         interaction: gapMatch(name, fillerOf(at)),
       };
     }
+    case "associable": {
+      return {
+        declaration: declaration("pair"),
+        interaction: `<qti-graphic-associate-interaction response-identifier="${response}" max-associations="1"><img src="images/sign.png" alt="Sign" width="100" height="100"/><qti-associable-hotspot identifier="${name}" shape="circle" coords="50,50,10" match-max="1"/></qti-graphic-associate-interaction>`,
+      };
+    }
     case "gap": {
       return {
         declaration: declaration("directedPair"),
@@ -347,7 +367,8 @@ const withFiller = (named: Named, at: number): readonly Named[] => {
     case "simple":
     case "inline":
     case "hotspot":
-    case "hottext": {
+    case "hottext":
+    case "associable": {
       return [named];
     }
   }
@@ -678,7 +699,7 @@ describe("qti/interactions.ts, reading `choice-identifier-scope` by the law orac
 
             return yield* exhaust(
               {
-                box: "simple's item with up to two elements added, each a simple choice, an inline choice, a hotspot choice, a hottext, a gap text or a gap, named ChoiceA, one of its own simple choices' names, or H, each in an interaction of its own",
+                box: "simple's item with up to two elements added, each a simple choice, an inline choice, a hotspot choice, a hottext, a gap text, an associable hotspot or a gap, named ChoiceA, one of its own simple choices' names, or H, each in an interaction of its own",
                 caseHang: Duration.seconds(30),
                 coverage: requiredInSpace<"broken" | "held">(["broken", "held"]),
                 generator: addedElements,
