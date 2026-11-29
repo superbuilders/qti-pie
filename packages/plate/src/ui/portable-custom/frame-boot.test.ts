@@ -598,7 +598,7 @@ describe("a PCI frame's wait for a module script", () => {
     assert.isTrue(failedIn(frame), "failed once its script had run");
   });
 
-  it("refuses a module its script defines only in a task after its load, and names the define", async () => {
+  it("refuses a module its script defines only in a task after its load, and answers the load once, the define after it answering nothing", async () => {
     const frame = loadingFrame({ primary });
 
     fire(frame, 0, "load");
@@ -607,8 +607,8 @@ describe("a PCI frame's wait for a module script", () => {
     await vi.advanceTimersByTimeAsync(longestTimerMs + 1);
     assert.deepStrictEqual(
       failuresIn(frame),
-      [{ cause: "undefined-module", module: "a", url: primary }, unnamedDefine],
-      "refused at its script's load, and the define that came after, which no script runs, refused by name",
+      [{ cause: "undefined-module", module: "a", url: primary }],
+      "refused at its script's load; the define that came after, which no script runs, answers nothing again",
     );
     assert.isFalse(registeredIn(frame), "the define that came after registers nothing");
   });
@@ -792,13 +792,12 @@ describe("a PCI frame's wait for a module script", () => {
           },
           url: fallbackAt,
         },
-        { cause: "masked" },
       ],
-      "the route fails as its fallback's masked error, the primary's throw beside it with its file, line and column; a masked error no script of the frame's runs is the frame's, masked, with no file to name",
+      "the route fails as its fallback's masked error, the primary's throw beside it with its file, line and column; a masked error no script of the frame's runs after the load is answered answers nothing again",
     );
   });
 
-  it("fails the frame, by name, for an anonymous define or an uncaught error that no script of the frame's runs, and leaves the route loading its own", async () => {
+  it("fails the load, by the first one's name, for an anonymous define or an uncaught error that no script of the frame's runs before it answers, and leaves the route loading its own", async () => {
     const frame = loadingFrame({
       fallback: { location: fallbackAt, primaryWaitSeconds: 30 },
       primary,
@@ -807,14 +806,7 @@ describe("a PCI frame's wait for a module script", () => {
     frame.window.define?.(() => ({}));
     frame.thrown("thrown in a timer", thrower);
     await vi.advanceTimersByTimeAsync(0);
-    assert.deepStrictEqual(
-      failuresIn(frame),
-      [
-        unnamedDefine,
-        { cause: "threw", column: 7, line: 3, message: "thrown in a timer", url: thrower },
-      ],
-      "the define and the error are the frame's, each named",
-    );
+    assert.deepStrictEqual(failuresIn(frame), [], "no answer before the route has loaded");
     assert.deepStrictEqual(
       scriptsOf(frame),
       [primary],
@@ -822,7 +814,11 @@ describe("a PCI frame's wait for a module script", () => {
     );
     arriveRegistering(frame, 0, "urn:qti-pie:test:a");
     await vi.advanceTimersByTimeAsync(0);
-    assert.deepStrictEqual(typesIn(frame), ["urn:qti-pie:test:a"], "the primary's own module");
+    assert.deepStrictEqual(
+      { failures: failuresIn(frame), types: typesIn(frame) },
+      { failures: [unnamedDefine], types: [] },
+      "the answer is the failure the first of them names, once, and no registration after it",
+    );
   });
 });
 
@@ -5366,6 +5362,7 @@ interface Run {
   readonly timers: Map<number, () => void>;
   readonly viewport: { height: number; resolution: number };
   readonly acked: { count: number };
+  readonly sent: { readonly kind: string; readonly posts: number }[];
 }
 
 /**
@@ -5490,6 +5487,7 @@ const ran = (script: string, hash: string, styled: boolean): Run => {
   const mutations: (() => void)[] = [];
   const viewport = { height: 0, resolution: 1 };
   const acked = { count: 0 };
+  const sent: { readonly kind: string; readonly posts: number }[] = [];
   const sheets: RunSheet[] = [];
   const taken = (moved: SheetOwner, place: RunSheet["place"]): RunSheet => {
     const at = sheets.findIndex(({ ownerNode }) => ownerNode === moved);
@@ -5771,6 +5769,7 @@ const ran = (script: string, hash: string, styled: boolean): Run => {
 
       return Predicate.isString(found) ? found : "";
     },
+    sent,
     sheets,
     timers,
     viewport,
@@ -5807,13 +5806,13 @@ const ranOut = (run: Run): void => {
 type IslandData = PageMessage | { readonly kind?: string; readonly nonce?: string } | number;
 
 /**
- * A message from the island, as the frame's window listener hears it.
+ * The island's message as the event the frame's window listener hears, no record kept of it.
  *
  * @param run The run.
- * @param data The message.
+ * @param data The island's message.
  * @returns The event.
  */
-const fromIsland = (run: Run, data: IslandData): RunEvent => ({
+const fromIslandAs = (run: Run, data: IslandData): RunEvent => ({
   composedPath: () => [run.global],
   currentTarget: run.global,
   data: run.clone(data),
@@ -5821,6 +5820,24 @@ const fromIsland = (run: Run, data: IslandData): RunEvent => ({
   srcElement: run.global,
   target: run.global,
 });
+
+/**
+ * A message from the island, as the frame's window listener hears it, its kind kept in order
+ * with how many posts the frame had made when it came.
+ *
+ * @param run The run.
+ * @param data The message.
+ * @returns The event.
+ */
+const fromIsland = (run: Run, data: IslandData): RunEvent => {
+  const kind = Predicate.isNumber(data) ? undefined : data.kind;
+
+  if (kind !== undefined) {
+    run.sent.push({ kind, posts: run.posted.length });
+  }
+
+  return fromIslandAs(run, data);
+};
 
 /**
  * Acknowledge, as plate's island does, each height the run's frame posted since the last
@@ -6651,6 +6668,105 @@ const missingEntry = async (run: Run): Promise<void> => {
 };
 
 /**
+ * Drive a run whose loader's own code throws as it loads a route: the document's head refuses the
+ * script the frame puts in it, as a member the floor lacks would, so the load ends in an error of
+ * the frame's own, which it answers as it answers any other failure, by name.
+ *
+ * @param run The run.
+ * @returns Once driven.
+ */
+const brokenLoad = async (run: Run): Promise<void> => {
+  run.evaluate('document.head.append = () => { throw new TypeError("append refused"); };');
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  await setImmediate();
+};
+
+/**
+ * The source of a module that registers a factory for a type identifier, a factory whose
+ * `getInstance` gives an empty interaction.
+ *
+ * @param typeIdentifier The type identifier.
+ * @returns The source.
+ */
+const registeringModule = (typeIdentifier: string): string =>
+  `define(["qtiCustomInteractionContext"], function (context) { context.register({ getInstance: function () { return {}; }, typeIdentifier: ${JSON.stringify(typeIdentifier)} }); });`;
+
+/**
+ * Drive a run whose module registers, then a timer of its throws before the island instantiates
+ * it: the load is answered already, so the error answers nothing again.
+ *
+ * @param run The run.
+ * @returns Once driven.
+ */
+const strayAfter = async (run: Run): Promise<void> => {
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.ranAs(registeringModule("urn:qti-pie:test:late"), lastScript(run));
+  lastScript(run)?.fire("load", {});
+  await setImmediate();
+  dispatch(
+    run.on,
+    "error",
+    atWindow(run, {
+      colno: 3,
+      filename: thrower,
+      lineno: 9,
+      message: "thrown in a timer after it registered",
+    }),
+  );
+  dispatch(
+    run.on,
+    "unhandledrejection",
+    atWindow(run, { reason: new Error("a fetch the module made failed") }),
+  );
+  await setImmediate();
+};
+
+/**
+ * Drive a run in which a timer throws while a second route still loads, and then the routes load
+ * and register: the error comes before the answer, so the answer is the `failed` it names.
+ *
+ * @param run The run.
+ * @returns Once driven.
+ */
+const strayBefore = async (run: Run): Promise<void> => {
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a"), routeOf("b")], "a")));
+  run.ranAs(registeringModule("urn:qti-pie:test:early"), lastScript(run));
+  lastScript(run)?.fire("load", {});
+  await setImmediate();
+  dispatch(
+    run.on,
+    "error",
+    atWindow(run, {
+      colno: 3,
+      filename: thrower,
+      lineno: 9,
+      message: "thrown in a timer while b loads",
+    }),
+  );
+  run.ranAs('define("b", function () {});', lastScript(run));
+  lastScript(run)?.fire("load", {});
+  await setImmediate();
+};
+
+/**
+ * Drive a run whose factory refuses as the bridge calls its `getInstance`, its error the
+ * instantiation's own: the `failed` that answers the island's `instantiate`, and no other.
+ *
+ * @param run The run.
+ * @returns Once driven.
+ */
+const refusedInstance = async (run: Run): Promise<void> => {
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.ranAs(
+    'define(["qtiCustomInteractionContext"], function (context) { context.register({ getInstance: function () { fire("error", { colno: 1, currentTarget: window, filename: "https://frame.example/modules/a.js", lineno: 2, message: "refused by its factory", target: window }); return 1; }, typeIdentifier: "urn:qti-pie:test:refusing" }); });',
+    lastScript(run),
+  );
+  lastScript(run)?.fire("load", {});
+  await setImmediate();
+  dispatch(run.on, "message", fromIsland(run, instantiateOf("urn:qti-pie:test:refusing")));
+};
+
+/**
  * Drive a run in which a route's primary throws an error the browser masks as it runs, and its
  * fallback one unmasked; then, with no script running, one throws masked and one unmasked, a script
  * dispatches an `error` of its own that names no file, a picture fails to load, whose `error` the
@@ -6947,6 +7063,10 @@ const lives: readonly {
   { drive: timedOut, hash: `#${nonce}`, name: "a wait run out", styled: true },
   { drive: missingDependency, hash: `#${nonce}`, name: "a missing dependency", styled: true },
   { drive: missingEntry, hash: `#${nonce}`, name: "a missing entry", styled: true },
+  { drive: brokenLoad, hash: `#${nonce}`, name: "its own code throwing as it loads", styled: true },
+  { drive: strayAfter, hash: `#${nonce}`, name: "errors after it registers", styled: true },
+  { drive: strayBefore, hash: `#${nonce}`, name: "an error before it answers", styled: true },
+  { drive: refusedInstance, hash: `#${nonce}`, name: "a factory refusing", styled: true },
   { drive: thrownEarly, hash: `#${nonce}`, name: "errors before the PCI runs", styled: true },
   { drive: factoryThrew, hash: `#${nonce}`, name: "a factory that throws", styled: true },
   { drive: caughtRequire, hash: `#${nonce}`, name: "a require's throw caught", styled: true },
@@ -7162,11 +7282,15 @@ describe("the frame's boot, run", () => {
     run.evaluate(
       'addEventListener("error", function (event) { event.stopImmediatePropagation(); }, true);',
     );
+    dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
     dispatch(
       run.on,
       "error",
       atWindow(run, { colno: 2, filename: thrower, lineno: 4, message: "thrown past a stopper" }),
     );
+    run.ranAs("define(function () {});", lastScript(run));
+    lastScript(run)?.fire("load", {});
+    await setImmediate();
     assert.deepStrictEqual(
       run.posted.map(postedAs),
       [
@@ -7203,6 +7327,48 @@ describe("the frame's boot, run", () => {
     );
   });
 
+  /**
+   * The lives whose island sends no load the frame takes, which answer none, and the one that
+   * sends two loads the frame refuses as stale, each refused once; every other life answers one.
+   */
+  const answersExpected: ReadonlyMap<string, number> = new Map([
+    ["a host moving the frame back and forth", 0],
+    ["a stale load", 2],
+    ["content toggled at each look", 0],
+    ["no nonce", 0],
+  ]);
+
+  it("answers each load it takes once: one registered or failed before the island instantiates", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const script = scriptOf(page.html);
+    const answers = await Effect.runPromise(
+      Effect.forEach(lives, (life) =>
+        Effect.promise(async () => {
+          const run = ran(script, life.hash, life.styled);
+
+          await life.drive(run);
+
+          const loaded = run.sent.findIndex(({ kind }) => kind === "load");
+          const asked =
+            run.sent.find(({ kind }, at) => kind === "instantiate" && loaded !== -1 && at > loaded)
+              ?.posts ?? run.posted.length;
+
+          return `${life.name}: ${String(
+            run.posted
+              .slice(0, asked)
+              .filter(({ kind }) => kind === "registered" || kind === "failed").length,
+          )}`;
+        }),
+      ),
+    );
+
+    assert.deepStrictEqual(
+      answers,
+      lives.map(({ name }) => `${name}: ${String(answersExpected.get(name) ?? 1)}`),
+      "a load the frame takes is answered once, by `registered` or `failed`, before the island instantiates: an error before the answer is the `failed` it answers, and one after it answers nothing again; a load it refuses as stale, which it never takes, is refused once each",
+    );
+  });
+
   it("posts what its whole life posts, each failure by its closed cause", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
     const script = scriptOf(page.html);
@@ -7226,7 +7392,11 @@ describe("the frame's boot, run", () => {
       'a wait run out: booted, failed {"cause":"undefined-module","module":"a","url":"modules/fallback.js","primary":{"cause":"timeout","module":"a","url":"modules/a.js","waitSeconds":5}}',
       'a missing dependency: booted, failed {"cause":"dependency","from":"a","module":"missing"}',
       'a missing entry: booted, failed {"cause":"undefined-entry","module":"x"}',
-      'errors before the PCI runs: booted, failed {"cause":"threw","column":7,"line":3,"message":"thrown while loading","url":"https://frame.example/modules/fallback.js","module":"a","primary":{"cause":"masked","module":"a","url":"modules/a.js"}}, failed {"cause":"masked"}, failed {"cause":"threw","column":5,"line":9,"message":"thrown in a timer","url":"https://frame.example/modules/thrower.js"}, failed {"cause":"masked"}, failed {"cause":"anonymous-define"}, failed {"cause":"rejected"}',
+      'its own code throwing as it loads: booted, failed {"cause":"rejected","message":"append refused"}',
+      "errors after it registers: booted, registered",
+      'an error before it answers: booted, failed {"cause":"threw","column":3,"line":9,"message":"thrown in a timer while b loads","url":"https://frame.example/modules/thrower.js"}',
+      'a factory refusing: booted, registered, failed {"cause":"threw","column":1,"line":2,"message":"refused by its factory","url":"https://frame.example/modules/a.js"}',
+      'errors before the PCI runs: booted, failed {"cause":"threw","column":7,"line":3,"message":"thrown while loading","url":"https://frame.example/modules/fallback.js","module":"a","primary":{"cause":"masked","module":"a","url":"modules/a.js"}}',
       'a factory that throws: booted, failed {"cause":"threw","column":1,"line":1,"message":"Uncaught Error: thrown in its factory","url":"https://frame.example/module.js"}',
       "a require's throw caught: booted, registered",
       'a stale load: booted, failed {"cause":"stale","digest":"another"}, failed {"cause":"stale"}',
