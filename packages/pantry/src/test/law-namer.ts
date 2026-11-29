@@ -43,8 +43,8 @@ export const relationsOf = (law: g.Law): readonly string[] =>
       above: ({ law: stated }) => relationsOf(stated),
       check: ({ relation }) => [relation],
       contained: ({ from, to }) => [from.relation, to.relation],
-      contract: () => [],
       coverage: ({ from, to }) => [from.relation, to.relation],
+      domain: () => [],
       family: ({ member, slots }) => [member.relation, slots.owner],
       fold: ({ end, family, step }) => [family.owner, step.relation, end.relation],
       generated: ({ relation }) => [relation],
@@ -221,7 +221,7 @@ export const plantedLaw = (spelled: g.StatedLaw, source: string): g.Law => ({
     name: Match.value(spelled).pipe(
       Match.discriminators("kind")({
         check: ({ name }) => name,
-        contract: ({ contract }) => contract,
+        domain: ({ domain }) => domain,
       }),
       Match.orElse(({ kind }) => kind),
     ),
