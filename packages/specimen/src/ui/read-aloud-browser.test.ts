@@ -211,6 +211,14 @@
  *   streams of one recording, one address of another recording played twice, redirected first to
  *   that recording and then to the first, the first play let go, and a seventh of the first asked
  *   for are refused at once as the page's crowding.
+ * - RC55 (CLEAN's), a stream redirected to another recording's host is discounted there: five open
+ *   streams of one recording and a sixth of another recording's address redirected to the first's
+ *   host, the sixth restarted, are six, not seven.
+ * - RC56 and RC57 (CLEAN's), a load whose ledger heard chains to two hosts discounts nothing: five
+ *   open streams of one recording, two elements of another's address begun in one task, their
+ *   requests redirected to the first recording and to the other's held back, the held one let go,
+ *   and a seventh asked for are refused at once as the page's crowding, the held one's request
+ *   redirected first (RC56) or second (RC57).
  * - RC50, an endless answer that ends fails its rule: five open streams of one recording, and a sixth
  *   whose answer the server ends cleanly 50 ms in, as RED h6's END50T did, fails at that end as an
  *   ended endless recording, naming it.
@@ -986,6 +994,34 @@ const sameTask = (page: Driven, letGoFirst: boolean) =>
     yield* page.inPage(
       `new Promise((resolve) => { const unplayed = document.querySelector("#unplayed"); const sixth = new Audio(${JSON.stringify(page.recordings.endless(recording.host))}); sixth.muted = true; window.sixth = sixth; sixth.addEventListener("playing", () => { resolve(undefined); }, { once: true }); ${letGoFirst ? letGo + begin : begin + letGo} })`,
     );
+  });
+
+/**
+ * Play five muted streams of the host's recording, then, in one task, two elements of one address
+ * on another recording's host, whose requests the server redirects in turn to the two addresses
+ * given, one the host's endless recording and one the other's held back, so the harness credits
+ * the two loads together and their chains reach two hosts; and let go the element whose stream the
+ * server holds back, the one that never plays, once the other plays.
+ *
+ * @param page The page.
+ * @param first The address the first request is redirected to.
+ * @param second The address the second request is redirected to.
+ * @returns The scene.
+ */
+const twoHostsOneLetGo = (page: Driven, first: string, second: string) =>
+  Effect.gen(function* twoHosts() {
+    const address = page.recordings.redirected(recording.b, first, second);
+
+    yield* hostStreams(page, connectionsPerHost - 1);
+    yield* page.inPage(
+      `(() => { window.pair = [new Audio(${JSON.stringify(address)}), new Audio(${JSON.stringify(address)})]; window.pairPlays = Promise.race(window.pair.map((each) => new Promise((resolve) => { each.addEventListener("playing", () => { resolve(each); }, { once: true }); }))); for (const each of window.pair) { each.muted = true; void each.play().catch(() => undefined); } })()`,
+    );
+    yield* page.recordings.requested(recording.b);
+    yield* page.inPage(
+      `window.pairPlays.then((playing) => new Promise((resolve) => { window.pair.find((each) => each !== playing).src = ""; setTimeout(() => { resolve(undefined); }, 500); }))`,
+    );
+
+    return yield* seventhAsked(page);
   });
 
 /**
@@ -3393,7 +3429,11 @@ layer(PagesLayer, { excludeTestServices: true })("read-aloud in Chrome", (it) =>
         saidAlone((at) => ({ apple: at.endless(recording.a) })),
         (page) =>
           Effect.gen(function* alternating() {
-            const address = page.recordings.redirected(recording.b, recording.b, recording.host);
+            const address = page.recordings.redirected(
+              recording.b,
+              page.recordings.endless(recording.b),
+              page.recordings.endless(recording.host),
+            );
 
             yield* hostStreams(page, connectionsPerHost - 1);
             yield* Effect.forEach(
@@ -3410,6 +3450,62 @@ layer(PagesLayer, { excludeTestServices: true })("read-aloud in Chrome", (it) =>
 
             return yield* seventhAsked(page);
           }),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC55: five open streams of one recording and a sixth of another's address redirected to the first's host, then the sixth restarted, are six, not seven",
+    () =>
+      holds(
+        "RC55",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) =>
+          Effect.gen(function* redirectedAway() {
+            const home = page.recordings.endless(recording.host);
+            const address = page.recordings.redirected(recording.b, home, home);
+
+            yield* hostStreams(page, connectionsPerHost - 1);
+            yield* page.inPage(
+              `new Promise((resolve) => { const element = new Audio(${JSON.stringify(address)}); element.muted = true; window.away = element; element.addEventListener("playing", () => { resolve(undefined); }, { once: true }); void element.play().catch(() => undefined); })`,
+            );
+            yield* page.inPage(
+              `new Promise((resolve) => { const element = window.away; element.addEventListener("playing", () => { resolve(undefined); }, { once: true }); element.load(); void element.play().catch(() => undefined); })`,
+            );
+
+            return [];
+          }),
+      ),
+  );
+
+  it.effect(
+    "RC56: five open streams of one recording, two elements of another's address begun in one task, redirected to the other's held-back recording and then to the first, the held one let go, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC56",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) =>
+          twoHostsOneLetGo(
+            page,
+            page.recordings.held(recording.b),
+            page.recordings.endless(recording.host),
+          ),
+        recording.host,
+      ),
+  );
+
+  it.effect(
+    "RC57: five open streams of one recording, two elements of another's address begun in one task, redirected to the first and then to the other's held-back recording, the held one let go, and a seventh asked for are refused at once as the page's crowding",
+    () =>
+      crowds(
+        "RC57",
+        saidAlone((at) => ({ apple: at.endless(recording.a) })),
+        (page) =>
+          twoHostsOneLetGo(
+            page,
+            page.recordings.endless(recording.host),
+            page.recordings.held(recording.b),
+          ),
         recording.host,
       ),
   );

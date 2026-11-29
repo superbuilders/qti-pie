@@ -618,7 +618,7 @@ const answerRange = (request: IncomingMessage, response: ServerResponse, bytes: 
 /**
  * A recording the server holds back, as the server knows it: whether it was asked for, the
  * suite's release of it, and whether an answer began to reach the page; and, for one it redirects,
- * the recordings its next requests are redirected to, in turn.
+ * the addresses its next requests are redirected to, in turn.
  */
 interface Held {
   readonly delivered: PromiseWithResolvers<boolean>;
@@ -664,8 +664,8 @@ const heldAt = (held: HeldRecordings, key: string): Held => {
  * at once; `endless`, a tone that never ends ({@link answerEndless}), at once; `ending`, an
  * endless answer's header and a second of its tone, ended cleanly 50 ms in, a broken endless answer
  * a rule makes on purpose; `held`, a tone that never ends, once the suite releases it;
- * `held-refused`, a 404, once released; and `redirected`, a 302 to an `endless` address on its
- * recording's host, the recording's own or the next the suite named, as a CDN or a signed address
+ * `held-refused`, a 404, once released; and `redirected`, a 302 to the next address the suite
+ * named for it, or else to its recording's own `endless` address, as a CDN or a signed address
  * answers.
  */
 type Answered =
@@ -814,12 +814,12 @@ const answerRecording = (
   }
 
   if (answered.kind === "redirected") {
-    const target = heldAt(held, `${asked.page}/${asked.name}`).redirects.shift() ?? asked.name;
     const port = String(request.socket.localPort);
+    const own = `//${recordingHost(asked.name, asked.page)}:${port}/recording/endless/${asked.page}/${asked.name}${wav}`;
 
     response
       .writeHead(302, {
-        location: `//${recordingHost(target, asked.page)}:${port}/recording/endless/${asked.page}/${target}${wav}`,
+        location: heldAt(held, `${asked.page}/${asked.name}`).redirects.shift() ?? own,
       })
       .end();
 
@@ -1561,15 +1561,15 @@ export interface Recordings {
    */
   readonly held: (name: Endless) => string;
   /**
-   * Give a recording's address: one the server answers with a 302 to an endless recording's
-   * address on that recording's host, a stream of two hops: each request to the next of the
-   * recordings named, in turn, and then to the recording's own.
+   * Give a recording's address: one the server answers with a 302, a stream of two hops: each
+   * request to the next of the addresses given, a recording's own of any host and kind, in turn,
+   * and then to the recording's own endless address.
    *
    * @param name Its name.
-   * @param to The recordings its next requests are redirected to.
+   * @param to The addresses its next requests are redirected to.
    * @returns Its address.
    */
-  readonly redirected: (name: Endless, ...to: readonly Endless[]) => string;
+  readonly redirected: (name: Endless, ...to: readonly string[]) => string;
   /**
    * Give a recording's address: one the server refuses, with a 404, once the suite releases it.
    *
