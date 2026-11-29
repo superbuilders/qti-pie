@@ -20,7 +20,9 @@
  * `qti-match` credited it when ANY of the texts was the key (beyond-qti-2 0f3d7b96
  * `comparison.ts:163-177`), so a child who marks every choice of a one-answer question got full
  * marks: not reproduced (reading `timeback-overfull`, docs/spec-readings.md). Texts that all read
- * the same value (`12` and `12.0`, a text entry's `cat` and `cat `) are one answer. A refused
+ * the same value (`12` and `12.0`, a text entry's `cat` and `cat `) are one answer; beside a choice
+ * the response's interaction offers, a posted identifier it does not offer is no answer (TimeBack's
+ * client posts other items' choice identifiers beside the child's). A refused
  * answer carries no values, so no host can grade it.
  *
  * Everything else is the binding the service ran before (AlphaTest's typed box): a blank text, or
@@ -307,16 +309,48 @@ const valuesOf = (
 };
 
 /**
- * A single response's texts as its answers: one where every text reads the same value (the same
- * answer posted again), else each distinct text.
+ * The choice identifiers the interactions binding a response offer the child: none where no
+ * choice, hotspot, hot-text or inline-choice interaction binds it.
+ *
+ * @param item - The item.
+ * @param response - The response.
+ * @returns The identifiers.
+ */
+const offeredChoices = (item: CompiledItem, response: string): ReadonlySet<string> =>
+  new Set(
+    item.interactions.flatMap((interaction: Interaction) =>
+      interaction.response === response &&
+      (interaction.kind === "choice" ||
+        interaction.kind === "hotspot" ||
+        interaction.kind === "hottext" ||
+        interaction.kind === "inline-choice")
+        ? interaction.choices.map((choice) => choice.identifier)
+        : [],
+    ),
+  );
+
+/**
+ * A single response's texts as its answers. Where several texts are posted and some name a choice
+ * the response's interaction offers, the others are dropped: no child clicked a choice the item
+ * does not show (TimeBack's client posts other items' choice identifiers beside the child's). Then
+ * one text where every text reads the same value (the same answer posted again), else each
+ * distinct text.
  *
  * @param base - The response's base type.
  * @param typed - Whether it is bound to a text-entry or extended-text interaction.
+ * @param offered - The choice identifiers its interactions offer.
  * @param texts - Its texts.
  * @returns The texts, one where they are one answer.
  */
-const answersOf = (base: BaseType, typed: boolean, texts: readonly string[]): readonly string[] => {
-  const distinct = [...new Set(texts)];
+const answersOf = (
+  base: BaseType,
+  typed: boolean,
+  offered: ReadonlySet<string>,
+  texts: readonly string[],
+): readonly string[] => {
+  const unique = [...new Set(texts)];
+  const named = unique.filter((text) => offered.has(text));
+  const distinct = unique.length > 1 && named.length > 0 ? named : unique;
   const [first, ...rest] = distinct;
   if (first === undefined || rest.length === 0) {
     return distinct;
@@ -391,7 +425,12 @@ export const timeBackResponses = (
     const given = postedTexts(posted, identifier).filter((text) => !noAnswer.test(text));
     const texts =
       type.cardinality === "single"
-        ? answersOf(type.base, typedResponses.has(identifier), given)
+        ? answersOf(
+            type.base,
+            typedResponses.has(identifier),
+            offeredChoices(item, identifier),
+            given,
+          )
         : given;
     if (type.cardinality === "record" || texts.length === 0) {
       continue;

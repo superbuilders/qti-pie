@@ -216,6 +216,10 @@ const answered = (
   const grade = gradedOnce(item, bound.values, new Map());
   const summary = summaryOf(item, "failure" in grade ? grade : grade.result, noGraderFeedback);
 
+  if (summary.kind === "refused") {
+    return "refused";
+  }
+
   return summary.kind === "graded" ? summary.correct : assert.fail(summary.kind);
 };
 
@@ -226,7 +230,7 @@ describe("timeback-overfull", () => {
       everyMember(
         ctx,
         {
-          box: "the shapes of TimeBack's 90-day overfull requests on a max-choices=1 item: the key among two, three or all four choices, first or last; the key twice; the key beside a blank; a wrong choice twice",
+          box: "the shapes of TimeBack's 90-day overfull requests on a max-choices=1 item: the key among two, three or all four choices, first or last; the key twice; the key beside a blank; a wrong choice twice; the key or a wrong choice beside ids the item does not offer (another item's choices, which TimeBack's client posts); two offered beside one not; none offered",
           members: [
             { posted: ["A", "C"], want: "refused" },
             { posted: ["C", "A"], want: "refused" },
@@ -236,9 +240,15 @@ describe("timeback-overfull", () => {
             { posted: ["A", " "], want: true },
             { posted: ["B", "B"], want: false },
             { posted: ["A"], want: true },
+            { posted: ["A", "E"], want: true },
+            { posted: ["F", "E", "A"], want: true },
+            { posted: ["B", "E"], want: false },
+            { posted: ["A", "B", "E"], want: "refused" },
+            { posted: ["E", "F"], want: "refused" },
+            { posted: ["E"], want: "refused" },
           ],
           oracle:
-            "reading timeback-overfull; the old service credited each list holding A (beyond-qti-2 comparison.ts:163-177), not reproduced",
+            "reading timeback-overfull; the old service credited each list holding A (beyond-qti-2 comparison.ts:163-177), reproduced only where A is the one offered choice posted (TB-QTI-BACKTEST JUDGE.md OV1)",
           suite: "processing/alpha/timeback-overfull",
         },
         ({ posted, want }) => {

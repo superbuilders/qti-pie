@@ -5963,14 +5963,18 @@ C2: the oracle's own reader.)
        kept equal by a test. A new rule reaches TimeBack only as a new build and a new pin.
 
 270. [`timeback-overfull`] **On TimeBack's entry, several different texts posted for a single response refuse the answer:
-     score 0, incorrect, never graded; texts that all read one value (`12` and `12.0`) are one answer.** A single response has one value (IM
+     score 0, incorrect, never graded; texts that all read one value (`12` and `12.0`) are one answer, and beside a
+     choice the response's interaction offers, an identifier it does not offer is no answer.** A single response has one value (IM
      §7.7), and a conforming player sends one (a choice interaction's `max-choices="1"`). The old service bound the list
      as posted and its `qti-match`, comparing a list with a lone key, credited it when ANY text was the key
      (beyond-qti-2 0f3d7b96 `process.ts:441-465`, `comparison.ts:163-177`): a child who marks every choice of a
      one-answer question got full marks. That is not reproduced (mom test, QPW-13, 2026-11-29): 90 days of TimeBack's
      real requests hold 5,399 such gradings the old service credited (658 items, 3,648 student gradings), choice and
      hot-text interactions of `max-choices="1"` posted two to four different choices, the key first or last alike, so no
-     reading of the list recovers one answer. A refused answer is never NULL-bound either: a NULL scores full marks
+     reading of the list recovers one answer. Where exactly one posted identifier is a choice the item offers and the rest
+     are identifiers it does not have (905 student gradings; TimeBack's client posts other items' choice ids beside the
+     child's: TB-QTI-BACKTEST JUDGE.md OV1), that choice is the child's answer and is graded, as the old service graded
+     it; two offered choices stay refused. A refused answer is never NULL-bound either: a NULL scores full marks
      under a rule that negates a match (e.g. `not(and(match(R_HOUR, 12), match(R_MIN, 40)))`), so `timeBackResponses`
      returns a refusal that carries no values, and no host can grade it: the host replies score 0, incorrect, full marks
      `fullMarksOf(item)`. A blank or unposted response is NULL in both services, so such a rule credits it in both: a
