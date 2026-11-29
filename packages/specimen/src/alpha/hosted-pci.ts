@@ -76,7 +76,6 @@ import {
 } from "@qti-pie/plate";
 import type { PciModules } from "@qti-pie/plate";
 import type { AlphaPciModule } from "@qti-pie/plate/alpha/pci-modules";
-import { withNames } from "#specimen/alpha/pci-contract.ts";
 import { admitted } from "@qti-pie/plate/test/admitted";
 import { Item, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
@@ -332,10 +331,7 @@ export const hostedItem = Effect.fn("hostedItem")(function* hostedItem(
     }),
     markup: markup.innerHTML,
     modules: pci.modules,
-    properties: withNames(
-      module,
-      Object.fromEntries(told.properties.map((each) => [each.name, each.value])),
-    ),
+    properties: Object.fromEntries(told.properties.map((each) => [each.name, each.value])),
     responseIdentifier: told.responseIdentifier,
     title: named === "" ? (root.getAttribute("aria-label") ?? told.labels.frame) : named,
     typeIdentifier: told.typeIdentifier,
