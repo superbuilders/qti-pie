@@ -113,18 +113,16 @@
  * browser's own click, about 15 px on touch), a tap's drift measured on the board so it shrinks
  * with the board's scale, a release far from its press with no move between read as a tap, a press
  * ignored while another finger rests on the screen, a second finger's tap on a counter dropped, a
- * press left standing when its release is lost before it moves, a press left standing when its
- * pointer loses the board's capture, the chosen ring left behind when its counter is dragged, a
- * completion that leaves the tray listening, one that leaves the drag under way, the tray laid
- * in one group three and four rows high past ten, a second group drawn with no ten frame's gap
- * from the first, a board past ten drawn smaller so as to be no wider than ten's, a board that
- * keeps its greatest width in a column narrower, a counter's picture of 32 pixels taken, a
- * zone's rows centred as if a group were three and four rows high, the open mat's counters laid in
- * one group's width, a tap's travel a whole picture's side, and a tray
- * not interacting that takes input, takes it
- * in any status but review, does not say it is disabled, keeps its tab stops, offers a hand, or
- * fires a change for a stored answer it cannot read, and a tray interacting whose counters are no
- * tab stops.
+ * press left standing when its pointer loses the board's capture, the chosen ring left behind when
+ * its counter is dragged, a completion that leaves the tray listening, one that leaves the drag
+ * under way, the tray laid in one group three and four rows high past ten, a second group drawn
+ * with no ten frame's gap from the first, a board past ten drawn smaller so as to be no wider than
+ * ten's, a board that keeps its greatest width in a column narrower, a counter's picture of 32
+ * pixels taken, a zone's rows centred as if a group were three and four rows high, the open mat's
+ * counters laid in one group's width, a tap's travel a whole picture's side, and a tray not
+ * interacting that takes input, takes it in any status but review, does not say it is disabled,
+ * keeps its tab stops, offers a hand, or fires a change for a stored answer it cannot read, and a
+ * tray interacting whose counters are no tab stops.
  *
  * @module
  */
@@ -302,36 +300,26 @@ const kills: readonly Kill[] = [
     write: "const tapTravel = 0;",
   },
   {
-    at: /Math\.hypot\(event\.clientX - press\.start\.x, event\.clientY - press\.start\.y\) > tapTravel/gu,
+    at: /Math\.hypot\(event\.clientX - under\.start\.x, event\.clientY - under\.start\.y\) >=\s*handlers\.dragDistance/gu,
     why: "a background's tap that tolerates less drift than a counter's",
     write:
-      'Math.hypot(event.clientX - press.start.x, event.clientY - press.start.y) > (press.pressed.kind === "zone" ? 15 : tapTravel)',
+      'Math.hypot(event.clientX - under.start.x, event.clientY - under.start.y) >= (under.pressed.kind === "zone" ? 15 : handlers.dragDistance)',
   },
   {
-    at: /Math\.hypot\(event\.clientX - press\.start\.x, event\.clientY - press\.start\.y\) > tapTravel/gu,
+    at: /Math\.hypot\(event\.clientX - under\.start\.x, event\.clientY - under\.start\.y\) >=\s*handlers\.dragDistance/gu,
     why: "a tap's drift measured on the board, shrinking with its scale",
     write:
-      "Math.hypot(event.clientX - press.start.x, event.clientY - press.start.y) > tapTravel * (board.getBoundingClientRect().width / board.viewBox.baseVal.width)",
+      "Math.hypot(event.clientX - under.start.x, event.clientY - under.start.y) >= handlers.dragDistance * (board.getBoundingClientRect().width / board.viewBox.baseVal.width)",
   },
   {
-    at: /const travelled = press\.travelled \|\| pastTap\(event\);/gu,
+    at: /const dragged = travelled\(event, under\);/gu,
     why: "a release far from its press with no move between read as a tap",
-    write: "const travelled = press.travelled;",
+    write: "const dragged = under.dragging;",
   },
   {
-    at: /pressed === undefined \|\|\s*event\.button !== 0 \|\|/gu,
+    at: /if \(event\.button !== 0\) \{/gu,
     why: "a press ignored while another finger rests on the screen",
-    write: "pressed === undefined || !event.isPrimary || event.button !== 0 ||",
-  },
-  {
-    at: /event\.buttons !== 0\) \{\s*return false;\s*\}\s*endPress\(\);/gu,
-    why: "a press left standing when its release is lost before it moves",
-    write: "event.buttons !== 0) { return false; } return false;",
-  },
-  {
-    at: /board\.ownerDocument\.addEventListener\(\s*"pointermove",[\s\S]*?\{ signal \},\s*\);/gu,
-    why: "a lost release heard only on the board, not where the pointer first moves",
-    write: "",
+    write: "if (event.button !== 0 || !event.isPrimary) {",
   },
   {
     at: /board\.addEventListener\("lostpointercapture", endUnseen, \{ signal \}\);[\s\S]*?"contextmenu",[\s\S]*?\{ signal \},\s*\);/gu,
@@ -339,9 +327,9 @@ const kills: readonly Kill[] = [
     write: "",
   },
   {
-    at: /\} else if \(!travelled\) \{\n {10}tapCounter\(pressed\.place\);/gu,
+    at: /handlers\.onTap\(under\.pressed\);/gu,
     why: "a second finger's tap on a counter dropped",
-    write: "} else if (!travelled) {\n          if (event.isPrimary) tapCounter(pressed.place);",
+    write: "if (event.isPrimary) handlers.onTap(under.pressed);",
   },
   {
     at: /isChosen \? "inherit" : "hidden"/gu,
@@ -384,14 +372,14 @@ const kills: readonly Kill[] = [
     write: "if (bound.unreadable) {",
   },
   {
-    at: /oncompleted: \(\) => \{\s*listening\.abort\(\);/gu,
+    at: /pressing\.end\(\);\s*listening\.abort\(\);/gu,
     why: "a completion that leaves the tray listening",
-    write: "oncompleted: () => {",
+    write: "pressing.end();",
   },
   {
-    at: /endPress\(\);\s*choice = undefined;\s*draw\(\);\s*\},/gu,
+    at: /oncompleted: \(\) => \{\s*pressing\.end\(\);\s*listening\.abort\(\);\s*setDown\(\);/gu,
     why: "a completion that leaves the drag under way",
-    write: "choice = undefined; draw(); },",
+    write: "oncompleted: () => { listening.abort();",
   },
   {
     at: "const groupsOf = (count        , inside        )                   => {",

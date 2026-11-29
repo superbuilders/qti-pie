@@ -1,10 +1,12 @@
 /**
  * Generate Alpha's PCI modules: each module file, `pci-modules/<id>.js`, its typed source
  * `pci-modules/<id>.ts` with the types stripped by the machine's Node (`stripTypeScriptTypes`,
- * strip mode), as `#plate/alpha/pci-modules.ts` says why; and `pci-module-pins.generated.ts`, each
- * file's SHA-256 as Subresource Integrity writes it, which `#plate/alpha/pci-modules.test.ts` holds
- * every file to. Both are generated, so a car that changes a module never edits a pin by hand, and
- * two cars that change different modules regenerate the table rather than conflict on it.
+ * strip mode), as `#plate/alpha/pci-modules.ts` says why, after the shared press recognizer
+ * (`pci-press.part`) is written between the marks of each source that holds them;
+ * and `pci-module-pins.generated.ts`, each file's SHA-256 as Subresource Integrity writes it, which
+ * `#plate/alpha/pci-modules.test.ts` holds every file to. Both are generated, so a car that changes
+ * a module never edits a pin by hand, and two cars that change different modules regenerate the
+ * table rather than conflict on it.
  *
  * Run from plate's directory: `pnpm run generate:alpha-pci-modules`.
  *
@@ -26,12 +28,43 @@ const sources = readdirSync(import.meta.dirname, { recursive: true })
   .toSorted();
 
 /**
+ * The shared press recognizer, `pci-press.part`: a fragment of the factory's body,
+ * not a module, which every module that drags holds between {@link sharedMarks}, written there by
+ * this script, so the modules that drag share one recognizer though no module file can import.
+ */
+const sharedPress = readFileSync(path.join(import.meta.dirname, "pci-press.part"), "utf-8");
+
+/**
+ * The lines that open and close the shared press recognizer in a module's source.
+ */
+const sharedMarks = { close: "  /// </shared press>\n", open: "  /// <shared press>\n" } as const;
+
+/**
+ * Write the shared press recognizer between a module source's marks, in place of whatever stood
+ * there; a source without the marks is returned as it is.
+ *
+ * @param source The module's typed source.
+ * @returns The source with the recognizer between its marks.
+ */
+const sharedInto = (source: string): string => {
+  const open = source.indexOf(sharedMarks.open);
+  const close = source.indexOf(sharedMarks.close, open);
+
+  return open === -1 || close === -1
+    ? source
+    : source.slice(0, open + sharedMarks.open.length) + sharedPress + source.slice(close);
+};
+
+/**
  * Each module's pin, by its id, in the sources' order.
  */
 const pins = sources.map((source) => {
-  const script = stripTypeScriptTypes(
-    readFileSync(path.join(import.meta.dirname, source), "utf-8"),
-  );
+  const typed = path.join(import.meta.dirname, source);
+  const written = sharedInto(readFileSync(typed, "utf-8"));
+
+  writeFileSync(typed, written);
+
+  const script = stripTypeScriptTypes(written);
 
   writeFileSync(
     path.join(import.meta.dirname, source.replace(regex("\\.ts$", "u"), ".js")),

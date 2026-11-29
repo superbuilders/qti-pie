@@ -78,6 +78,10 @@
  *   property outside the record is refused naming it and every name the record holds; a property
  *   every supply writes left out is refused naming it; and a value just outside its property's
  *   grammar is refused (`#specimen/alpha/pci-contract.ts`).
+ * - B16, every hand: a flick (pressed and let go with no move between, by Chrome's own mouse input),
+ *   a slow drag of sixty moves and a finger each move a piece of every kind onto the mat at an edge
+ *   or corner, the three hands taking turns over B14's points, and back to the tray at the same
+ *   point of the tray, each move posting its count.
  *
  * @module
  */
@@ -999,6 +1003,73 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
       );
 
       it.effect(
+        `${item.id}: B16, a flick, a slow drag and a finger each land a piece at every edge and corner`,
+        () =>
+          Effect.scoped(
+            Effect.gen(function* everyHand() {
+              const { hosted } = yield* hostedItem;
+              const row = rowOf(item);
+              const frame = yield* opened(hosted, { list: null });
+              const cube = (yield* frame.boxes("rods", "tray"))[0]?.width ?? 0;
+              const given: Counts = row.supply;
+              const present = kinds.filter((kind) => given[kind] !== undefined);
+              const counts: Partial<Record<Kind, number>> = {};
+              const hands = [
+                {
+                  how: "a flick, let go with no move between",
+                  to: (kind: Kind, from: Place, to: Place, at: Anchor) =>
+                    frame.flickAt(kind, from, to, at),
+                },
+                {
+                  how: "a slow drag of sixty moves",
+                  to: (kind: Kind, from: Place, to: Place, at: Anchor) =>
+                    frame.dragAt(kind, from, to, at, 60),
+                },
+                {
+                  how: "a finger",
+                  to: (kind: Kind, from: Place, to: Place, at: Anchor) =>
+                    frame.touchDragAt(kind, from, to, at),
+                },
+              ] as const;
+
+              assert.ok(cube > 0, "a rod is drawn in the tray");
+
+              for (const [turn, hand] of hands.entries()) {
+                for (const kind of present) {
+                  const edges = edgesOf(cube).slice(0, given[kind] ?? 0);
+
+                  for (const [index, edge] of edges.entries()) {
+                    if (index % hands.length !== turn) {
+                      continue;
+                    }
+
+                    yield* hand.to(kind, "tray", "mat", edge.at);
+                    counts[kind] = (counts[kind] ?? 0) + 1;
+                    yield* frame.relayed(posted(row.supply, counts));
+                    assert.strictEqual(
+                      yield* frame.count(kind, "mat"),
+                      counts[kind],
+                      `${hand.how} lands a ${kind} let go at the mat's ${edge.name}`,
+                    );
+                    yield* hand.to(kind, "mat", "tray", edge.at);
+                    counts[kind] = (counts[kind] ?? 1) - 1;
+                    yield* frame.relayed(posted(row.supply, counts));
+                    assert.strictEqual(
+                      yield* frame.count(kind, "mat"),
+                      counts[kind],
+                      `${hand.how} takes a ${kind} back, let go at the tray's ${edge.name}`,
+                    );
+                  }
+                }
+              }
+
+              assert.deepStrictEqual(yield* frame.leftovers, { copies: 0, lifted: 0, ready: 0 });
+              assert.deepStrictEqual(yield* frame.complete, posted(row.supply, counts));
+            }),
+          ),
+      );
+
+      it.effect(
         `${item.id}: B14, a piece let go anywhere over a mat, at every edge and corner, lands on that mat, by its edge`,
         () =>
           Effect.scoped(
@@ -1009,17 +1080,18 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
               const cube = (yield* frame.boxes("rods", "tray"))[0]?.width ?? 0;
               const counts: Partial<Record<Kind, number>> = {};
               const given: Counts = row.supply;
+              const present = kinds.filter((kind) => given[kind] !== undefined);
 
               assert.ok(cube > 0, "a rod is drawn in the tray");
 
-              for (const kind of kinds) {
+              for (const kind of present) {
                 const supply = given[kind] ?? 0;
                 const reached = edgesOf(cube).slice(0, supply);
 
                 for (const [index, edge] of reached.entries()) {
                   const before = yield* frame.boxes(kind, "mat");
 
-                  yield* frame.dragAt(kind, "tray", "mat", edge.at);
+                  yield* frame.dragAt(kind, "tray", "mat", edge.at, 6);
                   counts[kind] = (counts[kind] ?? 0) + 1;
                   yield* frame.relayed(posted(row.supply, counts));
                   assert.strictEqual(
@@ -1036,8 +1108,6 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
                     `the ${kind} let go at the mat's ${edge.name} lies inside its area`,
                   );
 
-                  // A piece let go at an edge lies at that edge of its area, never sent back
-                  // across it: the first of a kind at the right, the second at the left.
                   if (index === 0) {
                     assert.ok(
                       area.x + area.width - (landed.x + landed.width) < landed.width,
@@ -1051,14 +1121,12 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
                   }
                 }
 
-                // A piece dragged along its own mat to the right moves to the right of its area,
-                // and the response does not change.
                 const [along] = reached;
 
                 if (along !== undefined && reached.length > 1) {
                   const relays = (yield* frame.relays).length;
 
-                  yield* frame.dragAt(kind, "mat", "mat", along.at);
+                  yield* frame.dragAt(kind, "mat", "mat", along.at, 6);
                   assert.strictEqual(yield* frame.count(kind, "mat"), counts[kind]);
                   assert.strictEqual(
                     (yield* frame.relays).length,
@@ -1068,11 +1136,11 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
                 }
               }
 
-              for (const kind of kinds) {
+              for (const kind of present) {
                 const supply = given[kind] ?? 0;
 
                 for (const edge of edgesOf(cube).slice(0, supply)) {
-                  yield* frame.dragAt(kind, "mat", "tray", edge.at);
+                  yield* frame.dragAt(kind, "mat", "tray", edge.at, 6);
                   counts[kind] = (counts[kind] ?? 1) - 1;
                   yield* frame.relayed(posted(row.supply, counts));
                   assert.strictEqual(

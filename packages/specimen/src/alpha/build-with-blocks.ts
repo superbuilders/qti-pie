@@ -721,6 +721,28 @@ export interface BlocksFrame {
     from: Place,
     to: Place,
     at: Anchor,
+    steps: number,
+  ) => Effect.Effect<void, BlocksFailure | DropNotDelivered | TapNotDelivered>;
+  /**
+   * Flick the first piece of a kind in a place onto a place's mat: press it at its centre and let
+   * go at a point inside the mat's box with no move between, by Chrome's own mouse input, as a
+   * flick whose moves the browser folds into its release.
+   */
+  readonly flickAt: (
+    kind: Kind,
+    from: Place,
+    to: Place,
+    at: Anchor,
+  ) => Effect.Effect<void, BlocksFailure | DropNotDelivered | TapNotDelivered>;
+  /**
+   * Drag the first piece of a kind in a place with a finger, held at its centre, onto a place's
+   * mat, and lift it at a point inside the mat's box.
+   */
+  readonly touchDragAt: (
+    kind: Kind,
+    from: Place,
+    to: Place,
+    at: Anchor,
   ) => Effect.Effect<void, BlocksFailure | DropNotDelivered | TapNotDelivered>;
   /**
    * Give the box of a kind's area on a place's mat, where its pieces lie.
@@ -1045,6 +1067,18 @@ const matPointOf = (box: Box): Point => ({
 });
 
 /**
+ * Give the point an anchor names inside a box.
+ *
+ * @param box The box.
+ * @param at The anchor.
+ * @returns The point.
+ */
+const pointIn = (box: Box, at: Anchor): Point => ({
+  x: box.x + at.fraction.x * box.width + at.pixels.x,
+  y: box.y + at.fraction.y * box.height + at.pixels.y,
+});
+
+/**
  * Read a note of the page's body, decoded.
  *
  * @param page The page.
@@ -1176,6 +1210,21 @@ const openOn = (
 
       return session;
     });
+    const chromeMouse = (
+      type: "mouseMoved" | "mousePressed" | "mouseReleased",
+      aim: Point,
+      buttons: number,
+    ) =>
+      attempt(`sent ${type}`, () =>
+        touchscreen.send("Input.dispatchMouseEvent", {
+          button: type === "mouseMoved" && buttons === 0 ? "none" : "left",
+          buttons,
+          clickCount: type === "mouseMoved" ? 0 : 1,
+          type,
+          x: aim.x,
+          y: aim.y,
+        }),
+      ).pipe(Effect.asVoid);
     const lifted = attempt("sent touchEnd", () =>
       touchscreen.send("Input.dispatchTouchEvent", { touchPoints: [], type: "touchEnd" }),
     );
@@ -1292,23 +1341,11 @@ const openOn = (
           yield* moveTo("moved", matPointOf(yield* matOf(to)), 4);
           yield* letGo(matDrop(to));
         }),
-      dragAt: (kind, from, to, at) =>
+      dragAt: (kind, from, to, at, steps) =>
         Effect.gen(function* dragAt() {
-          const drop: Target = { anchor: at, meant: matMeant(to) };
-
           yield* press(pieceTarget(kind, from));
-
-          const box = yield* matOf(to);
-
-          yield* moveTo(
-            "moved",
-            {
-              x: box.x + at.fraction.x * box.width + at.pixels.x,
-              y: box.y + at.fraction.y * box.height + at.pixels.y,
-            },
-            6,
-          );
-          yield* letGo(drop);
+          yield* moveTo("moved", pointIn(yield* matOf(to), at), steps);
+          yield* letGo({ anchor: at, meant: matMeant(to) });
         }),
       dragBetween: (from, to) =>
         Effect.gen(function* dragBetween() {
@@ -1338,6 +1375,31 @@ const openOn = (
           yield* moveTo("moved back over the tray", back, 6);
 
           return midway;
+        }),
+      flickAt: (kind, from, to, at) =>
+        Effect.gen(function* flickAt() {
+          yield* pressInto(
+            frame,
+            attempt,
+            `pressed the mouse on ${nameOf(pieceTarget(kind, from).meant)} by Chrome's input`,
+            pieceTarget(kind, from),
+            (aim) =>
+              Effect.asVoid(
+                Effect.andThen(
+                  chromeMouse("mouseMoved", aim, 0),
+                  chromeMouse("mousePressed", aim, 1),
+                ),
+              ),
+            (aim) => chromeMouse("mouseMoved", probedAt(aim), 1),
+          );
+          yield* releaseInto(
+            frame,
+            attempt,
+            `let the mouse go over the ${to}'s mat with no move between`,
+            { anchor: at, meant: matMeant(to) },
+            "mouse",
+            (aim) => chromeMouse("mouseReleased", aim, 0),
+          );
         }),
       floor: (place) => Effect.map(matOf(place), matPointOf),
       leftovers: attempt("counted what a drag left", () =>
@@ -1406,6 +1468,13 @@ const openOn = (
           const end = matPointOf(yield* matOf(to));
 
           yield* fingerAlong(pieceTarget(kind, from), end, matDrop(to));
+        }),
+      touchDragAt: (kind, from, to, at) =>
+        Effect.gen(function* touchDragAt() {
+          yield* fingerAlong(pieceTarget(kind, from), pointIn(yield* matOf(to), at), {
+            anchor: at,
+            meant: matMeant(to),
+          });
         }),
       touchSwipe: (place) =>
         Effect.gen(function* touchSwipe() {

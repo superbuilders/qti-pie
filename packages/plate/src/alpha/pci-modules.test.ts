@@ -19,6 +19,9 @@
  *   written in part (TS2322), assigned to a module's `PropertiesOf` or to a host's union, while
  *   each whole set compiles. The module holds to its record in its suite (`@qti-pie/specimen`'s
  *   `src/alpha/`), which boots it on the record's sets.
+ * - The modules that drag, build-with-blocks and count-placements, each hold the one press
+ *   recognizer, `pci-press.part`, byte for byte between its marks, and no module follows a pointer
+ *   (its moves, its release, or HTML's drag and drop) anywhere else.
  * - The folder holds each module's source and file, and nothing else, and each module's URL names its
  *   file there.
  * - Each module file, run as the frame's loader runs it, defines one anonymous AMD module asking for
@@ -455,6 +458,41 @@ describe("Alpha's PCI modules", () => {
       pinned,
       "A module file's bytes changed, or a module has no pin: run `pnpm run generate:alpha-pci-modules` in packages/plate, which writes each pin.",
     );
+  });
+
+  it("that drag each hold the one press recognizer, byte for byte, and follow a pointer nowhere else", () => {
+    const shared = readFileSync(path.join(import.meta.dirname, "pci-press.part"), "utf-8");
+    const marks = { close: "  /// </shared press>\n", open: "  /// <shared press>\n" };
+    const held = alphaPciModules.flatMap(({ id, script }) => {
+      const source = readFileSync(sourceOf(fileURLToPath(script)), "utf-8");
+      const open = source.indexOf(marks.open);
+      const close = source.indexOf(marks.close);
+      const outside =
+        open === -1 ? source : source.slice(0, open) + source.slice(close + marks.close.length);
+
+      assert.notMatch(
+        outside,
+        regex(
+          'addEventListener\\(\\s*"(?:pointermove|pointerup|touchmove|touchend|mousemove|mouseup|drag[a-z]*|drop)"',
+          "u",
+        ),
+        `${id} follows a pointer outside the shared press recognizer`,
+      );
+
+      if (open === -1) {
+        return [];
+      }
+
+      assert.strictEqual(
+        source.slice(open + marks.open.length, close),
+        shared,
+        `${id}'s press recognizer is not pci-press.part's: run \`pnpm run generate:alpha-pci-modules\` in packages/plate.`,
+      );
+
+      return [id];
+    });
+
+    assert.deepStrictEqual(held, ["build-with-blocks", "count-placements"]);
   });
 
   it("each give their board the shared board style", () => {

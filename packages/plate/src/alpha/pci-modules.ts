@@ -20,6 +20,13 @@
  * source byte for byte and to its SHA-256 pin, which the same script writes into
  * `pci-module-pins.generated.ts`, so a change to a file's bytes is a change in review.
  *
+ * **Why one press recognizer, written in.** The modules that drag (build-with-blocks and
+ * count-placements) read every press through one recognizer, `pci-press.part`, a fragment of the
+ * factory's body: since no module file can import, the generator writes it between the
+ * `/// <shared press>` marks of each source that holds them, before it strips the types, and the
+ * test holds each copy to the fragment byte for byte, so the modules share one implementation of
+ * a tap, a drag, a flick and a lost release, and none follows a pointer anywhere else.
+ *
  * **Why the floor.** A module file runs as written, in the learner's browser, with no polyfill: so
  * it uses only what the hosts' browser floor (`#plate/browser-floor.ts`) fully supports, which
  * the test holds in each file, and specimen's suites where it runs, in Chrome.
