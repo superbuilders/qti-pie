@@ -5867,8 +5867,9 @@ C2: the oracle's own reader.)
 
 268. [`reply-summary`] **A grading service's reply reports SCORE, full marks from declarations, and full credit, and shows
      the candidate only the outcomes a candidate may see.** `summaryOf` (`src/summary.ts`): the score is SCORE in points (0
-     where NULL); full marks are SCORE's `normal-maximum`, else MAXSCORE's declared default above 0, else the scoring
-     law's maximum, an all-or-nothing item's one positive SCORE constant read from the document (§5.108); the answer is correct where SCORE is at or above SCORE's `mastery-value`, where it declares one (§4.5.9's
+     where NULL); full marks are SCORE's `normal-maximum`, else the scoring law's maximum, an all-or-nothing item's one
+     positive SCORE constant read from the document (§5.108; MAXSCORE declares none: TimeBack's entry reads it, dated,
+     reading `dated-timeback-fallbacks`); the answer is correct where SCORE is at or above SCORE's `mastery-value`, where it declares one (§4.5.9's
      "above which" read as at or above; main's approval of 2026-11-29), else at or above full marks, full credit as
      TimeBack's old service read it (main's ruling of 2026-11-29: never exact float equality), a SCORE past the item's
      maximum, which the core refuses as no grade, summarised as correct. `candidateOutcomes` drops every outcome whose

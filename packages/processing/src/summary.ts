@@ -132,23 +132,16 @@ const feedbackOf = (
 };
 
 /**
- * An item's full marks, from its declarations: SCORE's `normal-maximum`, else MAXSCORE's declared
- * default where it is a number above 0, else the maximum the scoring law read from the document (an
- * all-or-nothing item's one positive SCORE constant, `CompiledItem.maximum`).
+ * An item's full marks, from its declarations: SCORE's `normal-maximum`, else the maximum the
+ * scoring law read from the document (an all-or-nothing item's one positive SCORE constant,
+ * `CompiledItem.maximum`). MAXSCORE is no declaration of full marks in QTI 3.0.1; TimeBack's entry
+ * reads it, dated, where it declares SCORE's maximum from it (`legacy-maximum`).
  *
  * @param item - The item.
  * @returns Its full marks, or `undefined` where it declares neither.
  */
-export const fullMarksOf = (item: CompiledItem): number | undefined => {
-  const declared = item.declarations.get("SCORE")?.normalMaximum;
-  if (declared !== undefined) {
-    return declared;
-  }
-
-  const maxscore = numberOf(item.declarations.get("MAXSCORE")?.default);
-
-  return maxscore !== undefined && maxscore > 0 ? maxscore : item.maximum;
-};
+export const fullMarksOf = (item: CompiledItem): number | undefined =>
+  item.declarations.get("SCORE")?.normalMaximum ?? item.maximum;
 
 /**
  * Summarise an answer's grade.
