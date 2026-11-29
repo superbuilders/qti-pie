@@ -11,8 +11,14 @@
  * - Each module's entry is the one {@link alphaPciModule} writes from its id, a kebab-case name, so
  *   its id, path and type identifier agree.
  * - Each module file writes the board style every module shares ({@link alphaPciBoardStyle}).
- * - The folder holds each module's source and file, and nothing else, and each module's URL names its
- *   file there.
+ * - The folder holds each module's source and file, and `shared/press.part`, the one press recognizer
+ *   of the modules that drag, and nothing else, and each module's URL names its file there.
+ * - Each module source that holds the shared press markers holds `shared/press.part` between them,
+ *   byte for byte, the generator's copy, so a recognizer edited in one module, or a `press.part`
+ *   edited without `generate:alpha-pci-modules`, fails here.
+ * - No module drags but through the shared press recognizer: outside its markers, no source names a
+ *   pointer's move, release, cancel or capture, or HTML's drag and drop, so a module that drags
+ *   holds the recognizer, and none keeps press code of its own.
  * - Each module file, run as the frame's loader runs it, defines one anonymous AMD module asking for
  *   the bridge alone, whose factory registers one factory under the module's type identifier.
  *
@@ -50,17 +56,63 @@ const board: Readonly<Record<AlphaPciModuleId, string>> = {
 const folder = path.join(import.meta.dirname, "pci-modules");
 
 /**
- * The files of the module folder, by name: the entries of `alpha/` under it, so a folder that
- * holds no module yet reads as empty.
+ * The files under the module folder, by their path in it: the files of `alpha/` under it, so a
+ * folder that holds no module yet reads as empty.
  *
- * @returns The names, sorted.
+ * @returns The paths, sorted.
  */
 const folderFiles = (): readonly string[] =>
-  readdirSync(import.meta.dirname, { recursive: true })
-    .map(String)
-    .filter((entry) => path.dirname(entry) === "pci-modules")
-    .map((entry) => path.basename(entry))
+  readdirSync(import.meta.dirname, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.relative(folder, path.join(entry.parentPath, entry.name)))
+    .filter((entry) => !entry.startsWith(".."))
     .toSorted();
+
+/**
+ * The shared press recognizer, the lines each module that drags holds between its markers.
+ */
+const pressPart = path.join(folder, "shared", "press.part");
+
+/**
+ * The lines that open and close the shared press recognizer in a module source.
+ */
+const pressMarkers = ["  // <shared press>\n", "  // </shared press>\n"] as const;
+
+/**
+ * A module source split at the shared press markers.
+ *
+ * @param source The module source's text.
+ * @returns Its text outside the markers and between them, or its whole text and `undefined` when it
+ *   holds no marker; `"broken"` when its markers are not one opening and then one closing.
+ */
+const pressSplit = (
+  source: string,
+): readonly [outside: string, between: string | undefined] | "broken" => {
+  const [opening, closing] = pressMarkers;
+  const [before, rest, ...moreOpened] = source.split(opening);
+  const [between, after, ...moreClosed] = rest?.split(closing) ?? [];
+
+  if (rest === undefined && !source.includes(closing)) {
+    return [source, undefined];
+  }
+
+  return moreOpened.length === 0 &&
+    moreClosed.length === 0 &&
+    before !== undefined &&
+    between !== undefined &&
+    after !== undefined &&
+    !before.includes(closing)
+    ? [`${before}${after}`, between]
+    : "broken";
+};
+
+/**
+ * What only the shared press recognizer names: a pointer's move, release, cancel and capture, and
+ * HTML's drag and drop. A module may still hear a pointer go down, as a key that keeps the focus
+ * where it was does, but a drag needs the rest.
+ */
+const dragWords =
+  /pointermove|pointerup|pointercancel|PointerCapture|lostpointercapture|dragstart|dragover|dragend|"drop"|draggable\s*=\s*true/gu;
 
 /**
  * A module file's source: the file beside it named `.ts`.
@@ -183,20 +235,60 @@ describe("Alpha's PCI modules", () => {
     );
   });
 
-  it("are the folder's sources and files, each named by its URL", () => {
+  it("are the folder's sources and files, beside the shared press recognizer, each named by its URL", () => {
     assert.deepStrictEqual(
       folderFiles(),
-      alphaPciModules
-        .flatMap(({ path: inPackage }) => [
+      [
+        ...alphaPciModules.flatMap(({ path: inPackage }) => [
           path.basename(inPackage),
           sourceOf(path.basename(inPackage)),
-        ])
-        .toSorted(),
+        ]),
+        path.relative(folder, pressPart),
+      ].toSorted(),
     );
 
     for (const { path: inPackage, script } of alphaPciModules) {
       assert.strictEqual(fileURLToPath(script), path.join(folder, path.basename(inPackage)));
     }
+  });
+
+  it("each carry the shared press recognizer between its markers byte for byte, or not at all", () => {
+    const press = readFileSync(pressPart, "utf-8");
+
+    assert.notStrictEqual(press.trim(), "", "shared/press.part holds the recognizer");
+    assert.strictEqual(pressSplit(press)[1], undefined, "shared/press.part holds no marker");
+
+    for (const { script } of alphaPciModules) {
+      const source = sourceOf(fileURLToPath(script));
+      const split = pressSplit(readFileSync(source, "utf-8"));
+
+      assert.notStrictEqual(
+        split,
+        "broken",
+        `${path.relative(folder, source)} holds the shared press markers once each, the opening first, each its own line two spaces deep, or not at all`,
+      );
+
+      if (split !== "broken" && split[1] !== undefined) {
+        assert.strictEqual(
+          split[1],
+          press,
+          `${path.relative(folder, source)} is not shared/press.part between its markers: run \`pnpm run generate:alpha-pci-modules\` in packages/plate.`,
+        );
+      }
+    }
+  });
+
+  it("each drag only through the shared press recognizer", () => {
+    assert.deepStrictEqual(
+      alphaPciModules.flatMap(({ id, script }) => {
+        const split = pressSplit(readFileSync(sourceOf(fileURLToPath(script)), "utf-8"));
+        const outside = split === "broken" ? "" : split[0];
+
+        return [...outside.matchAll(dragWords)].map(([word]) => `${id}: ${word}`);
+      }),
+      [],
+      "A module drags through the one press recognizer (shared/press.part, between its markers), so no module source names a pointer's move, release, cancel or capture, or HTML's drag and drop, outside them.",
+    );
   });
 
   it("each define one module that registers its type identifier with the bridge", () => {
