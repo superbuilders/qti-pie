@@ -3032,3 +3032,16 @@ export const bootFrame = (own: string): void => {
  */
 export const frameScriptOf = (digest: string): string =>
   `"use strict";(${String(bootFrame)})(${JSON.stringify(digest)});`;
+
+/**
+ * Write a frame page's digest as the one rule writes it: the page's SHA-256 (of its HTML with its
+ * boot written by `frameScriptOf("")`) in lowercase hexadecimal, two digits a byte. It imports
+ * nothing, so a host's page that cannot load plate's `effect` (AlphaTest's player) follows the rule
+ * by this text; plate's `frameDigestOf` (`#plate/ui/portable-custom/frame-page.ts`) brands what it
+ * gives, the brand's one maker.
+ *
+ * @param sha256 The SHA-256 of the page's HTML, its own digest written empty.
+ * @returns The digest's text.
+ */
+export const frameDigestHexOf = (sha256: Uint8Array): string =>
+  Array.from(sha256, (byte) => byte.toString(16).padStart(2, "0")).join("");
