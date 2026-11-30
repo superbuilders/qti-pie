@@ -64,13 +64,31 @@
  * @see https://www.w3.org/TR/css-color-adjust-1/#color-scheme-effect
  * @see https://html.spec.whatwg.org/multipage/semantics.html#meta-color-scheme
  */
-import { Effect } from "effect";
+import { Brand, Effect } from "effect";
 import { Digest } from "effect/crypto";
 import { Base64 } from "effect/encoding";
-import { frameDigestOf, frameScriptOf } from "#plate/ui/portable-custom/frame-boot.ts";
+import { frameScriptOf } from "#plate/ui/portable-custom/frame-boot.ts";
 import type { FrameDigest } from "#plate/ui/portable-custom/protocol.ts";
 
 export type { FrameDigest } from "#plate/ui/portable-custom/protocol.ts";
+
+/**
+ * The brand's constructor: the brand is in the type alone, and `frameDigestOf` is its one caller.
+ */
+const frameDigest = Brand.nominal<FrameDigest>();
+
+/**
+ * Give a frame page's digest, the one rule every host's page and the island it hands it to follow:
+ * the SHA-256 of the page's HTML with its boot written by `frameScriptOf("")`, in lowercase
+ * hexadecimal. The host computes the SHA-256 with the digest it has (plate's `framePage` with the
+ * host's `Digest` service, a page in a browser with `crypto.subtle`), and this is the one maker of
+ * a {@link FrameDigest}, so no host hands the island a digest of another shape.
+ *
+ * @param sha256 The SHA-256 of the page's HTML, its own digest written empty.
+ * @returns The digest.
+ */
+export const frameDigestOf = (sha256: Uint8Array): FrameDigest =>
+  frameDigest(Array.from(sha256, (byte) => byte.toString(16).padStart(2, "0")).join(""));
 
 export { landHeight } from "#plate/ui/portable-custom/landing.ts";
 

@@ -1,14 +1,15 @@
 /**
- * The frame page's digest, the one rule (`frameScriptOf` and `frameDigestOf` in
- * `#plate/ui/portable-custom/frame-boot.ts`), which `framePage` and a host's own page both follow.
+ * The frame page's digest, the one rule (`frameScriptOf` in
+ * `#plate/ui/portable-custom/frame-boot.ts` and `frameDigestOf` in
+ * `#plate/ui/portable-custom/frame-page.ts`), which `framePage` and a host's own page both follow.
  */
 import { createHash } from "node:crypto";
 import { Effect } from "effect";
 import { Digest } from "effect/crypto";
 import { Hex } from "effect/encoding";
 import { assert, describe, it } from "vitest";
-import { frameDigestOf, frameScriptOf } from "#plate/ui/portable-custom/frame-boot.ts";
-import { framePage } from "#plate/ui/portable-custom/frame-page.ts";
+import { frameScriptOf } from "#plate/ui/portable-custom/frame-boot.ts";
+import { frameDigestOf, framePage } from "#plate/ui/portable-custom/frame-page.ts";
 
 describe("the frame page's digest", () => {
   it("is the SHA-256, in lowercase hexadecimal, of the page's HTML with its boot written by frameScriptOf(\"\"), the page's boot is frameScriptOf of it, and frameDigestOf writes it as Effect's Hex did", async () => {
