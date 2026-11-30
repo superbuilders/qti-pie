@@ -1160,11 +1160,12 @@ interface Made {
 
 /**
  * A frame booted in the test's document under an island: the island and what it was posted, a wait
- * that ends once the frame has posted `registered`, the frame's window, the elements the frame made
- * in order, and a way to post the frame a message from a window, the island or another, through
- * the frame's own `message` listener, and one from the island of a shape the protocol refuses;
- * and the frame's other inputs: its `resize`, its timers run, three rounds of them or one, a
- * mutation of its document, a content event at its document, the document's running animations,
+ * that ends once the frame has posted `registered` or a failure, so a frame that fails ends it, and
+ * a test that waits on it fails by name rather than hanging, the frame's window, the elements the
+ * frame made in order, and a way to post the frame a message from a window, the island or another,
+ * through the frame's own `message` listener, and one from the island of a shape the protocol
+ * refuses; and the frame's other inputs: its `resize`, its timers run, three rounds of them or one,
+ * a mutation of its document, a content event at its document, the document's running animations,
  * the island's acknowledgment of a height the frame posted, with the frame element's height the
  * island measured and its device pixel ratio, and its word that the post settled there, and a
  * script's run as an element the frame made.
@@ -1350,7 +1351,7 @@ const booted = (
     postMessage: (message) => {
       posted.push(message);
 
-      if (message.kind === "registered") {
+      if (message.kind === "registered" || message.kind === "failed") {
         registered.resolve(null);
       }
     },
@@ -6362,11 +6363,16 @@ const listenersOf = (): Listeners =>
  * island's message into the context's realm, as HTML's structured clone does; a way to read
  * which of some members the realm has; and what `getComputedStyle` answers for the root's and the
  * body's properties, by `root:` or `body:` and the property's name, empty for any it is not given,
- * as for a property an engine does not compute.
+ * as for a property an engine does not compute, a height a declaration that outranks the pins
+ * gives, by the same key, before any, the elements whose content overflows them, by name, and how
+ * many times the boot has moved its own height to see whether its pin holds.
  */
 interface Run {
   readonly clone: (data: IslandData) => object | number | undefined;
   readonly computed: Map<string, string>;
+  readonly outranked: Map<string, string>;
+  readonly overflows: Set<string>;
+  readonly probes: { count: number };
   readonly elements: RunElement[];
   readonly evaluate: (source: string) => void;
   readonly ranAs: (source: string, as: RunElement | undefined) => void;
@@ -6475,17 +6481,27 @@ const dispatch = (listeners: Listeners, type: string, event: RunEvent): void => 
  * @param hash The frame's URL's fragment, its nonce after the `#`.
  * @param styled Whether the page's policy lets an inline style apply, as the frame page's does: a
  *   `style` element put in the head gets its sheet, or, refused, none.
- * @param attribute The root's own `style` attribute, as the page's markup writes it.
+ * @param outranked The root's height a declaration that outranks the pins gives, as a host's frame
+ *   page's own `style` attribute can, its content overflowing it; empty for none.
  * @returns The run, its script evaluated.
  */
-const ran = (script: string, hash: string, styled: boolean, attribute: string): Run => {
+const ran = (script: string, hash: string, styled: boolean, outranked: string): Run => {
   const computed = new Map<string, string>();
-  const rootElement = {
+  const outranking = new Map<string, string>(outranked === "" ? [] : [["root:height", outranked]]);
+  const overflows = new Set<string>(outranked === "" ? [] : ["root"]);
+  const probed = new Map<string, string>();
+  const probes = { count: 0 };
+  const scrolled = <Element extends object>(name: string, element: Element): Element =>
+    Object.defineProperties(element, {
+      clientHeight: { value: 1 },
+      scrollHeight: { get: () => (overflows.has(name) ? 2 : 1) },
+    });
+  const rootElement = scrolled("root", {
     dataset: {},
     dir: "",
-    getAttribute: (name: string) => (name === "style" ? attribute : null),
+    getAttribute: () => null,
     lang: "",
-  };
+  });
   const log: string[] = [];
   const posted: FrameToPage[] = [];
   const on = listenersOf();
@@ -6606,8 +6622,11 @@ const ran = (script: string, hash: string, styled: boolean, attribute: string): 
       dispatch(on, type, event);
     },
     getComputedStyle: (element: { readonly getAttribute: (name: string) => string | null }) => ({
-      getPropertyValue: (property: string) =>
-        computed.get(`${element === rootElement ? "root" : "body"}:${property}`) ?? "",
+      getPropertyValue: (property: string) => {
+        const key = `${element === rootElement ? "root" : "body"}:${property}`;
+
+        return outranking.get(key) ?? probed.get(key) ?? computed.get(key) ?? "";
+      },
     }),
     location: { hash },
     matchMedia: (query: string) => ({
@@ -6637,7 +6656,7 @@ const ran = (script: string, hash: string, styled: boolean, attribute: string): 
     ) => {
       listen(onDocument, type, listener, options);
     },
-    body: { append: () => {}, getAttribute: () => null, ownerDocument: {} },
+    body: scrolled("body", { append: () => {}, getAttribute: () => null, ownerDocument: {} }),
     createElement: (tag: string): RunElement => {
       const listeners = new Map<string, (event: RunEvent) => void>();
       const element: RunElement = {
@@ -6680,7 +6699,25 @@ const ran = (script: string, hash: string, styled: boolean, attribute: string): 
         const made = elements.find((each) => each === moved);
 
         if (made?.tag === "style") {
-          made.sheet = styled ? {} : null;
+          made.sheet = styled
+            ? {
+                deleteRule: () => {
+                  probed.clear();
+                },
+                insertRule: (rule: string) => {
+                  probes.count += 1;
+
+                  const declared = rule.slice(rule.indexOf("height:") + "height:".length);
+
+                  probed.set(
+                    `${rule.startsWith("@layer{html{") ? "root" : "body"}:height`,
+                    declared.slice(0, declared.indexOf("!important")),
+                  );
+
+                  return 0;
+                },
+              }
+            : null;
         }
 
         sheets.splice(sheets.filter(({ place }) => place === "before the head").length, 0, sheet);
@@ -6758,12 +6795,15 @@ const ran = (script: string, hash: string, styled: boolean, attribute: string): 
     observers,
     on,
     onDocument,
+    outranked: outranking,
+    overflows,
     owner,
     pending,
     get pins() {
       return elements.find(({ tag }) => tag === "style");
     },
     posted,
+    probes,
     ranAs: (source, as) => {
       scripted.currentScript = as ?? null;
       runInContext(source, context, { filename: "module.js" });
@@ -7941,6 +7981,59 @@ const unpinnedLater = async (run: Run): Promise<void> => {
 };
 
 /**
+ * Drive a run whose body's content overflows it once the frame has posted, its height still the
+ * pin's, then outranked, as a shadow root's `:host` rule or a replaced body's own attribute does,
+ * at 200 px: each at an observation.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const bodyOutranked = async (run: Run): Promise<void> => {
+  const observe = (blockSize: number): void => {
+    for (const observer of run.observers) {
+      observer([{ borderBoxSize: [{ blockSize, inlineSize: 600 }] }]);
+    }
+  };
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  observe(300);
+  run.overflows.add("body");
+  observe(1216);
+  run.outranked.set("body:height", "200px");
+  observe(216);
+  await setImmediate();
+};
+
+/**
+ * Drive a run whose root's height a declaration outranks once the frame has posted, at the height
+ * it stands at, so its box does not change and no observation comes, while the content the PCI
+ * draws then overflows it: twice a mutation of the document, the second before the check the
+ * first set has run, and the timers run.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const rootHeldQuiet = async (run: Run): Promise<void> => {
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+
+  for (const observer of run.observers) {
+    observer([{ borderBoxSize: [{ blockSize: 300, inlineSize: 600 }] }]);
+  }
+
+  run.outranked.set("root:height", "300px");
+  run.overflows.add("root");
+
+  for (const _ of [0, 1]) {
+    for (const report of run.mutations) {
+      report();
+    }
+  }
+
+  ranOut(run);
+  await setImmediate();
+};
+
+/**
  * Drive a run through a host's tween whose pause a change lands in: 50vh over 300 px with a 25vh
  * block, its slope of 0.75 kept and its fixed point estimated, 1264; the island settling that post
  * where the element had not moved; the tween's first step to 1214, and its `resize`; the block
@@ -8054,10 +8147,11 @@ const probedLife = async (run: Run): Promise<void> => {
 /**
  * Every run the coverage test drives: a frame with no nonce, which does nothing, each life above, a
  * change in a host's tween's pause, a page whose policy refuses the boot's inline pins, a page
- * whose root's own `style` attribute sets its block size `!important`, among declarations of other
- * kinds, and a PCI's script that outranks a pin once the frame has posted, content that toggles at
- * each of the frame's looks, and a host that moves the frame back and forth every frame, each in a
- * context of its own.
+ * whose root's height a declaration outranks, its content overflowing it, a body whose content
+ * overflows it at the pin's height and then at a height that outranks it, a root held at its height
+ * by one that outranks it while the content it holds grows, which no observation tells, a PCI's
+ * script that outranks a pin once the frame has posted, content that toggles at each of the frame's
+ * looks, and a host that moves the frame back and forth every frame, each in a context of its own.
  */
 /**
  * A release as the island would send it to the frame, or with one field of the wrong kind, which
@@ -8144,102 +8238,116 @@ const releasedLife = async (run: Run): Promise<void> => {
 };
 
 const lives: readonly {
-  readonly attribute: string;
   readonly drive: (run: Run) => Promise<void>;
   readonly hash: string;
   readonly name: string;
+  readonly outranked: string;
   readonly styled: boolean;
 }[] = [
-  { attribute: "", drive: async () => {}, hash: "", name: "no nonce", styled: true },
-  { attribute: "", drive: wholeLife, hash: `#${nonce}`, name: "its whole life", styled: true },
-  { attribute: "", drive: fallenBack, hash: `#${nonce}`, name: "a fallback", styled: true },
-  { attribute: "", drive: exhausted, hash: `#${nonce}`, name: "a route exhausted", styled: true },
-  { attribute: "", drive: timedOut, hash: `#${nonce}`, name: "a wait run out", styled: true },
+  { drive: async () => {}, hash: "", name: "no nonce", outranked: "", styled: true },
+  { drive: wholeLife, hash: `#${nonce}`, name: "its whole life", outranked: "", styled: true },
+  { drive: fallenBack, hash: `#${nonce}`, name: "a fallback", outranked: "", styled: true },
+  { drive: exhausted, hash: `#${nonce}`, name: "a route exhausted", outranked: "", styled: true },
+  { drive: timedOut, hash: `#${nonce}`, name: "a wait run out", outranked: "", styled: true },
   {
-    attribute: "",
     drive: missingDependency,
     hash: `#${nonce}`,
     name: "a missing dependency",
+    outranked: "",
     styled: true,
   },
-  { attribute: "", drive: missingEntry, hash: `#${nonce}`, name: "a missing entry", styled: true },
+  { drive: missingEntry, hash: `#${nonce}`, name: "a missing entry", outranked: "", styled: true },
   {
-    attribute: "",
     drive: thrownEarly,
     hash: `#${nonce}`,
     name: "errors before the PCI runs",
+    outranked: "",
     styled: true,
   },
   {
-    attribute: "",
     drive: factoryThrew,
     hash: `#${nonce}`,
     name: "a factory that throws",
+    outranked: "",
     styled: true,
   },
   {
-    attribute: "",
     drive: caughtRequire,
     hash: `#${nonce}`,
     name: "a require's throw caught",
+    outranked: "",
     styled: true,
   },
-  { attribute: "", drive: staleLoad, hash: `#${nonce}`, name: "a stale load", styled: true },
-  { attribute: "", drive: noInteraction, hash: `#${nonce}`, name: "no interaction", styled: true },
+  { drive: staleLoad, hash: `#${nonce}`, name: "a stale load", outranked: "", styled: true },
+  { drive: noInteraction, hash: `#${nonce}`, name: "no interaction", outranked: "", styled: true },
   {
-    attribute: "",
     drive: releasedLife,
     hash: `#${nonce}`,
     name: "a drag let go outside the frame",
+    outranked: "",
     styled: true,
   },
   {
-    attribute: "",
     drive: async () => {},
     hash: `#${nonce}`,
     name: "a policy refusing the pins",
+    outranked: "",
     styled: false,
   },
   {
-    attribute: "x; color: red; height: 1px; block-size: 2px ! IMPORTANT",
     drive: async () => {},
     hash: `#${nonce}`,
-    name: "a style attribute outranking the pins",
+    name: "a declaration outranking the pins' height",
+    outranked: "150px",
     styled: true,
   },
   {
-    attribute: "",
     drive: probedLife,
     hash: `#${nonce}`,
     name: "probes' echoes",
+    outranked: "",
     styled: true,
   },
   {
-    attribute: "",
     drive: tweenPaused,
     hash: `#${nonce}`,
     name: "a change in a host's tween's pause",
+    outranked: "",
     styled: true,
   },
   {
-    attribute: "",
+    drive: bodyOutranked,
+    hash: `#${nonce}`,
+    name: "the body's height outranked",
+    outranked: "",
+    styled: true,
+  },
+  {
+    drive: rootHeldQuiet,
+    hash: `#${nonce}`,
+    name: "the root's height outranked with no observation",
+    outranked: "",
+    styled: true,
+  },
+  {
     drive: unpinnedLater,
     hash: `#${nonce}`,
     name: "a PCI's script outranking a pin",
+    outranked: "",
     styled: true,
   },
   {
-    attribute: "",
     drive: toggledLife,
     hash: `#${nonce}`,
     name: "content toggled at each look",
+    outranked: "",
     styled: true,
   },
   {
-    attribute: "",
     drive: jitteredLife,
     hash: `#${nonce}`,
     name: "a host moving the frame back and forth",
+    outranked: "",
     styled: true,
   },
 ];
@@ -8338,7 +8446,7 @@ describe("the frame's boot, run", () => {
     const reads = await Effect.runPromise(
       Effect.forEach(lives, (life) =>
         Effect.promise(async () => {
-          const run = ran(script, life.hash, life.styled, life.attribute);
+          const run = ran(script, life.hash, life.styled, life.outranked);
 
           await life.drive(run);
 
@@ -8552,7 +8660,7 @@ describe("the frame's boot, run", () => {
     const made = await Effect.runPromise(
       Effect.forEach(lives, (life) =>
         Effect.promise(async () => {
-          const run = ran(script, life.hash, life.styled, life.attribute);
+          const run = ran(script, life.hash, life.styled, life.outranked);
 
           await life.drive(run);
 
@@ -8578,7 +8686,7 @@ describe("the frame's boot, run", () => {
     const posts = await Effect.runPromise(
       Effect.forEach(lives, (life) =>
         Effect.promise(async () => {
-          const run = ran(script, life.hash, life.styled, life.attribute);
+          const run = ran(script, life.hash, life.styled, life.outranked);
 
           await life.drive(run);
 
@@ -8602,13 +8710,33 @@ describe("the frame's boot, run", () => {
       'no interaction: booted, registered, failed {"cause":"no-instance","typeIdentifier":"urn:qti-pie:test:none"}',
       "a drag let go outside the frame: booted",
       'a policy refusing the pins: failed {"cause":"pins"}',
-      'a style attribute outranking the pins: failed {"cause":"unpinned","element":"root","property":"height"}',
+      'a declaration outranking the pins\' height: failed {"cause":"unpinned","element":"root","property":"height"}',
       "probes' echoes: booted, height 372, height 444, height 443, height 444, height 443, height 600, height 620, height 1260, height 2540",
       "a change in a host's tween's pause: booted, height 541, height 722, height 1264, height 885",
+      'the body\'s height outranked: booted, height 300, failed {"cause":"unpinned","element":"body","property":"height"}',
+      'the root\'s height outranked with no observation: booted, height 300, failed {"cause":"unpinned","element":"root","property":"height"}',
       'a PCI\'s script outranking a pin: booted, height 300, failed {"cause":"unpinned","element":"body","property":"position"}',
       "content toggled at each look: booted, height 300, height 320",
       "a host moving the frame back and forth: booted, height 300",
     ]);
+  });
+
+  it("moves its own height to see whether its pin holds only where the content overflows the root or the body, so a life with none moves it never", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const script = scriptOf(page.html);
+    const counted = async (drive: (run: Run) => Promise<void>): Promise<number> => {
+      const run = ran(script, `#${nonce}`, true, "");
+
+      await drive(run);
+
+      return run.probes.count;
+    };
+
+    assert.deepStrictEqual(
+      { overflowing: await counted(bodyOutranked), tween: await counted(tweenPaused) },
+      { overflowing: 2, tween: 0 },
+      "each observation reads the pins' computed values; the height, whose resolved value is its used one, is read by moving it, which lays the document out once more, and only where an element's content overflows it, the only place an outranked height hides any: through a host's tween's posts and its pause, never; beside a body that overflows, at each of its two observations, the pin holding at the first and outranked at the second",
+    );
   });
 
   it("keeps the page's pins first among the document's style sheets, before one a PCI puts ahead of them and back in where a PCI removed them", async () => {

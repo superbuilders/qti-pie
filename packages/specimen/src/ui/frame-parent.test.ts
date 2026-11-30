@@ -635,6 +635,59 @@ const outranked = (name: string, property: string): string =>
   `failed {"cause":"unpinned","element":"${name}","property":"${property}"}`;
 
 /**
+ * The contracting PCI with a script of its own run once it has drawn, by what it does: RED i10's
+ * ways past a reading of the body's style attribute, each holding the body at 200 px, its content
+ * overflowing it: a shadow root's `:host` rule (K3), an attribute whose `!important` a comment
+ * follows (K4) or a CSS escape spells (K7), and a body the script replaces with one of its own
+ * (Q11).
+ */
+const outrankingScripts = [
+  {
+    name: "K3 a shadow root's :host rule",
+    script:
+      'var shadow = document.body.attachShadow({ mode: "open" }); shadow.innerHTML = "<style>:host{height:200px!important;display:block}</style><slot></slot>";',
+  },
+  {
+    name: "K4 a comment after !important",
+    script: 'document.body.setAttribute("style", "height:200px !important/**/");',
+  },
+  {
+    name: "K7 !important escaped",
+    script: 'document.body.setAttribute("style", "height:200px !\\\\69mportant");',
+  },
+  {
+    name: "Q11 a replaced body",
+    script:
+      'var body = document.createElement("body"); body.setAttribute("style", "height:200px !important"); body.append.apply(body, Array.prototype.slice.call(document.body.childNodes)); document.documentElement.replaceChild(body, document.body);',
+  },
+] as const;
+
+/**
+ * A PCI's script that holds the body at 200 px by a shadow root's `:host` maximum, its content
+ * scrolling inside it (RED i10's K8).
+ */
+const maximumScript =
+  'var shadow = document.body.attachShadow({ mode: "open" }); shadow.innerHTML = "<style>:host{max-height:200px!important;display:block;overflow:auto}</style><slot></slot>";';
+
+/**
+ * The contracting PCI, running a script of its own once it has drawn.
+ *
+ * @param script The script.
+ * @returns The PCI's module.
+ */
+const contractingThen = (script: string): string =>
+  contracting.replace("configuration.onready(", `${script}\n      configuration.onready(`);
+
+/**
+ * The first failure a frame posted, as the test lists a frame's posts, empty where none came.
+ *
+ * @param laid How the frame came out.
+ * @returns The failure.
+ */
+const failureIn = (laid: Laid): string =>
+  laid.posts.split(", ").find((each) => each.startsWith("failed ")) ?? "";
+
+/**
  * Wait until the frame posts nothing for a second and a half.
  *
  * @param tab The page.
@@ -683,9 +736,10 @@ const endOf = (laid: Laid): string => {
  *
  * @param html The frame page's HTML.
  * @param headers The frame page's response headers.
+ * @param module The PCI's module.
  * @returns How it came out.
  */
-const laidIn = (html: string, headers: Readonly<Record<string, string>>) =>
+const laidIn = (html: string, headers: Readonly<Record<string, string>>, module: string) =>
   Effect.scoped(
     Effect.gen(function* laid() {
       const browser = yield* Effect.orDie(chrome.browser);
@@ -703,7 +757,7 @@ const laidIn = (html: string, headers: Readonly<Record<string, string>>) =>
             await route.fulfill({ body: html, headers: { ...headers } });
           } else if (pathname === "/modules/a.js") {
             await route.fulfill({
-              body: contracting,
+              body: module,
               contentType: "text/javascript",
               headers: { "access-control-allow-origin": "*" },
             });
@@ -1339,19 +1393,24 @@ describe("plate's PCI frame page in Chrome", () => {
         const page = yield* Effect.promise(() =>
           Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto))),
         );
-        const plates = yield* laidIn(page.html, page.headers);
+        const plates = yield* laidIn(page.html, page.headers, contracting);
         const hosts = yield* laidIn(
           page.html.replace("<title></title>", `<title></title>${hostSheet}`),
           page.headers,
+          contracting,
         );
         const policy = page.headers["Content-Security-Policy"] ?? "";
-        const refused = yield* laidIn(page.html, {
-          ...page.headers,
-          "Content-Security-Policy": policy.replace(
-            "style-src https: 'unsafe-inline'",
-            "style-src https:",
-          ),
-        });
+        const refused = yield* laidIn(
+          page.html,
+          {
+            ...page.headers,
+            "Content-Security-Policy": policy.replace(
+              "style-src https: 'unsafe-inline'",
+              "style-src https:",
+            ),
+          },
+          contracting,
+        );
 
         assert.notInclude(
           page.html,
@@ -1595,21 +1654,41 @@ describe("plate's PCI frame page in Chrome", () => {
         const page = yield* Effect.promise(() =>
           Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto))),
         );
+        const scripted = yield* Effect.forEach(outrankingScripts, ({ name, script }) =>
+          Effect.map(
+            laidIn(page.html, page.headers, contractingThen(script)),
+            (laid) => `${name}: ${failureIn(laid)}`,
+          ),
+        );
+        const maximum = yield* laidIn(page.html, page.headers, contractingThen(maximumScript));
         const ends = yield* Effect.forEach(outranking, ({ attribute, element }) =>
           Effect.map(
-            laidIn(page.html.replace(element, `${element} ${attribute}`), page.headers),
-            (laid) =>
-              `${element} ${attribute}: ${laid.posts.split(", ").some((each) => each.startsWith("height ")) ? "a height posted" : "no height"}, ${laid.posts.slice(laid.posts.indexOf("failed {"))}`,
+            laidIn(
+              page.html.replace(element, `${element} ${attribute}`),
+              page.headers,
+              contracting,
+            ),
+            (laid) => `${element} ${attribute}: ${failureIn(laid)}`,
           ),
         );
         assert.deepStrictEqual(
           ends,
           [
-            `<html ${outranking[0].attribute}: no height, ${outranked("root", "height")}`,
-            `<body ${outranking[1].attribute}: no height, ${outranked("body", "min-height")}`,
-            `<html ${outranking[2].attribute}: no height, ${outranked("root", "overflow-y")}`,
+            `<html ${outranking[0].attribute}: ${outranked("root", "height")}`,
+            `<body ${outranking[1].attribute}: ${outranked("body", "min-height")}`,
+            `<html ${outranking[2].attribute}: ${outranked("root", "overflow-y")}`,
           ],
-          "the boot reads each pin's computed value on the root and the body, and the block size from the element's own style attribute, before it boots and at each observation: a page whose attribute outranks a pin fails by name, the property and the element, with no height posted, at boot or, where its value reads as the pin's there (a `100vh` minimum in a frame not yet laid out reads 0 px, as Chrome reads `min-height: auto`), at the first observation, before any post; unpinned, the frame stood at 150 px, its content clipped (COLD's 3441 review)",
+          "the boot reads each pin's computed value on the root and the body, and the height by its effect where the content overflows the element, before it boots and at each observation: a page whose attribute outranks a pin fails by name, the property and the element, at boot or at the first observation that finds it, a `100vh` minimum once the frame's viewport has a height, a root held at the frame's height once its content overflows it; unpinned, the frame stood at 150 px, its content clipped (COLD's 3441 review)",
+        );
+        assert.deepStrictEqual(
+          scripted,
+          outrankingScripts.map(({ name }) => `${name}: ${outranked("body", "height")}`),
+          "a PCI's script that holds the body at 200 px over its 300 px and 50vh, from a shadow root's `:host` rule, an attribute whose `!important` a comment follows or a CSS escape spells, or a body of its own in place of the page's, fails by name at the next observation: the boot moves its own height for the body in a layer before its pins and finds the body's height unmoved, whatever the declaration that outranks it says or where it sits. Read from the body's style attribute as the boot found it, each posted 216 px with no failure, the content clipped (RED i10's K3, K4, K7 and Q11)",
+        );
+        assert.strictEqual(
+          failureIn(maximum),
+          outranked("body", "max-height"),
+          "a shadow root's `:host` maximum of 200 px is named as the maximum it is, since every pin's computed value is read before the height's effect is: read with the height first, it was named as the height (RED i10's K8)",
         );
       }),
   );
@@ -1626,6 +1705,7 @@ describe("plate's PCI frame page in Chrome", () => {
             laidIn(
               page.html.replace("<title></title>", `<title></title><style>${sheet}</style>`),
               page.headers,
+              contracting,
             ),
             (laid) => `${sheet}: ${endOf(laid)}`,
           ),

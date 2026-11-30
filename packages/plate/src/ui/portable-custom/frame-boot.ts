@@ -630,12 +630,13 @@ export const bootFrame = (own: string): void => {
    * the moved task is queued, after that look and before its timer (COLD i5: a sheet, a second
    * after an `await`, a third in such a timer, the pins left second, the root's `overflow-y`
    * hidden; a look that looked again would trade moves with a fight, and no bound on that but a
-   * tuned count is known); that edits the pins' own sheet through the CSSOM (`insertRule`, a rule's
-   * `style.setProperty`); that writes a pinned property with `setProperty(…, "important")`, whose
-   * element-attached `!important` declaration sorts before every layer; or that attaches a shadow
-   * root to the body and styles the body from inside it with an `!important` `:host` rule, whose
-   * inner context sorts before element-attached styles. That is the PCI's code, not its stylesheet;
-   * a height it moves the boot stops at its echo. The root cannot host a shadow root.
+   * tuned count is known); or that edits the pins' own sheet through the CSSOM (`insertRule`, a
+   * rule's `style.setProperty`). A pinned property a script writes `!important` on the element
+   * (`setProperty(…, "important")`, its `style` attribute, a body of its own in place of the
+   * page's), whose element-attached declaration sorts before every layer, or from a shadow root
+   * attached to the body with an `!important` `:host` rule, whose inner context sorts before
+   * element-attached styles, outranks the pins as well, and the frame fails by name at the next
+   * observation (`unpinned`). The root cannot host a shadow root.
    *
    * The values are the properties' initial ones, `overflow-y` the viewport's own and
    * `overscroll-behavior-x` the frame's hold on a sideways swipe, so the page lays out as it would
@@ -742,65 +743,103 @@ export const bootFrame = (own: string): void => {
     .slice("@layer{html{".length, -"}}".length)
     .split("}body{");
   /**
-   * Each element the pins hold, by the name a failure gives it, and its pins.
+   * Each element the pins hold, as the document has it now, by the name a failure gives it, its
+   * pins, and its selector in them: the body read anew each time, since a script may replace it.
+   *
+   * @returns The elements.
    */
-  const pinned = [
-    { element: document.documentElement, name: "root" as const, pins: pinsIn(rootPins) },
-    { element: document.body, name: "body" as const, pins: pinsIn(bodyPins) },
-  ] as const;
+  const pinned = (): readonly {
+    readonly element: Element;
+    readonly name: "body" | "root";
+    readonly pins: readonly Pin[];
+    readonly selector: string;
+  }[] => [
+    { element: document.documentElement, name: "root", pins: pinsIn(rootPins), selector: "html" },
+    { element: document.body, name: "body", pins: pinsIn(bodyPins), selector: "body" },
+  ];
 
   /**
-   * Tell whether an element's own `style` attribute declares its block size `!important`:
-   * `height`, or `block-size`, which a horizontal writing mode maps to it.
+   * Tell whether the pins' `height` for an element wins its cascade, by its effect: put a layer
+   * before the pins' own, in their sheet, that sets the element's height 100 px above its height
+   * now, `!important`, read the element's height, and take the layer out again, all in one task, so
+   * no rendering sees it. An earlier layer's `!important` declaration outranks the pins' and is
+   * outranked by what outranks them, so where the pin wins, the element reads the moved height, and
+   * where any declaration outranks it, whatever its source or its text, the element reads as it
+   * did.
    *
    * @param element The element.
-   * @returns Whether it does.
+   * @param selector The element's selector in the pins.
+   * @returns Whether the pin wins.
+   * @constraint No source text tells it: an attribute's `!important` reads past a trailing comment
+   *   or a CSS escape of the keyword (`height:200px !important/**\/`, `!\\69mportant`), and a shadow
+   *   root's `:host` rule or a replaced body has no attribute of the pins' element at all; read so,
+   *   each held 1216 px of content at 216 with no failure (RED i10's K4, K7, K3 and Q11).
+   * @see https://drafts.csswg.org/cssom/#resolved-values
+   * @see https://drafts.csswg.org/css-cascade-5/#cascade-sort
    */
-  const sizedInline = (element: Element): boolean =>
-    (element.getAttribute("style") ?? "").split(";").some((declaration) => {
-      const colon = declaration.indexOf(":");
-      const property = declaration.slice(0, colon).trim().toLowerCase();
-      const value = declaration.slice(colon + 1).toLowerCase();
-      const bang = value.lastIndexOf("!");
+  const sizedByPin = (element: Element, selector: string): boolean => {
+    const heightOf = (): number => {
+      const length = getComputedStyle(element).getPropertyValue("height");
 
-      return (
-        colon !== -1 &&
-        ["block-size", "height"].includes(property) &&
-        bang !== -1 &&
-        value.slice(bang + 1).trim() === "important"
-      );
-    });
+      return Number(length.slice(0, -"px".length));
+    };
+    const before = heightOf();
+
+    pins.sheet?.insertRule(`@layer{${selector}{height:${String(before + 100)}px!important}}`, 0);
+
+    const moved = heightOf();
+
+    pins.sheet?.deleteRule(0);
+
+    return moved > before + 50;
+  };
 
   /**
    * Find a pinned property that the root or the body does not take at its pin: an `!important`
    * declaration in its own `style` attribute, which a host's frame page writes or a PCI's script
-   * sets (`setProperty(…, "important")`), sorts before every layer (CSS Cascade 5, §6.1), so it
-   * outranks the pins, and the root's border box is no longer the extent the document paints. Each
-   * pin's computed value is read against it, a shorthand's, a logical property's or an alias's
-   * declaration among the rest resolved by the engine itself; the block size from the element's own
-   * `style` attribute.
+   * sets (`setProperty(…, "important")`), sorts before every layer (CSS Cascade 5, §6.1), and a
+   * shadow root's `:host` rule before that, so either outranks the pins, and the root's border box
+   * is no longer the extent the document paints. Each pin's computed value is read against it, a
+   * shorthand's, a logical property's or an alias's declaration among the rest resolved by the
+   * engine itself; the height last, by its effect (`sizedByPin`), where the element's content
+   * overflows it, the only place an outranked height hides any: an element as tall as its content
+   * or taller cuts nothing, whatever sizes it. The body is the document's body now.
    *
    * @returns Why no height the frame posts could be trusted, by its closed cause, naming the
    *   element and the property, none where the pins hold.
    * @constraint `height`'s resolved value is its used one, in pixels, so the pin's `auto` never
-   *   reads back, and its declaration's `!important` in the attribute is what tells. A host's frame
-   *   page with `height: 100% !important` in its root's style attribute held the frame at 150 px,
-   *   its content clipped (COLD's 3441 review, on main too). `min-height: auto` computes to `auto`, or reads as `0px` in an engine that resolves it, as Chrome 158 does on the root and the body, either the pin's, so a minimum that reads `0px` at the boot, as `100vh` does in a frame not yet laid out, changes no layout there, and is found at the first observation that it does, before any height is posted; an empty value is a property the engine does not compute, none of the floor's engines.
+   *   reads back, and only moving the pin tells whether it holds. A host's frame page with `height:
+   *   100% !important` in its root's style attribute held the frame at 150 px, its content clipped
+   *   (COLD's 3441 review, on main too). `min-height: auto` computes to `auto`, or reads as `0px` in
+   *   an engine that resolves it, as Chrome 158 does on the root and the body, either the pin's, so
+   *   a minimum that reads `0px` at the boot, as `100vh` does in a frame not yet laid out, changes
+   *   no layout there, and is found at the first observation that it does, before any height is
+   *   posted; an empty value is a property the engine does not compute, none of the floor's
+   *   engines.
    * @see https://drafts.csswg.org/cssom/#resolved-values
    * @see https://drafts.csswg.org/css-cascade-5/#cascade-sort
+   * @see https://drafts.csswg.org/css-scoping-1/#shadow-cascading
    */
   const unpinned = (): UnpinnedFailure | undefined => {
-    for (const { element, name, pins: held } of pinned) {
+    for (const { element, name, pins: held, selector } of pinned()) {
       const computed = getComputedStyle(element);
-      const won = held.find(({ property, value }) => {
-        if (property === "height") {
-          return sizedInline(element);
-        }
+      const won =
+        held.find(({ property, value }) => {
+          const now = computed.getPropertyValue(property);
 
-        const now = computed.getPropertyValue(property);
-
-        return now !== "" && now !== value && !(value === "auto" && now === "0px");
-      });
+          return (
+            property !== "height" &&
+            now !== "" &&
+            now !== value &&
+            !(value === "auto" && now === "0px")
+          );
+        }) ??
+        held.find(
+          ({ property }) =>
+            property === "height" &&
+            element.scrollHeight > element.clientHeight &&
+            !sizedByPin(element, selector),
+        );
 
       if (won !== undefined) {
         return { cause: "unpinned", element: name, property: won.property };
@@ -2906,6 +2945,55 @@ export const bootFrame = (own: string): void => {
   };
 
   /**
+   * Check the pins (`unpinned`), and where a declaration outranks one, post the failure, once: no
+   * height is posted after it.
+   *
+   * @returns Whether a declaration outranks a pin.
+   */
+  const outranked = (): boolean => {
+    unpinnedBy = unpinned();
+
+    if (unpinnedBy !== undefined) {
+      post({ failure: unpinnedBy, kind: "failed", nonce });
+    }
+
+    return unpinnedBy !== undefined;
+  };
+
+  /**
+   * Whether a check of the pins after a mutation is due (`checkedSoon`).
+   */
+  let checking = false;
+
+  /**
+   * Check the pins in a task after the rendering a mutation of the document comes before, once the
+   * PCI's markup is in and while they hold, once for all the mutations before it (`outranked`): a
+   * root whose height a declaration outranks no longer follows its content, so its box, the only
+   * one the frame observes, may not change at all as the content does.
+   *
+   * @constraint A host's frame page with `height: 100% !important` in its root's style attribute
+   *   held the root at the frame's 150 px, and the PCI's drawing changed no box the frame observed,
+   *   so the root's overflow, which tells the height outranked, was never looked at and the frame
+   *   stood at 150 px with no failure, its content clipped (COLD's 3441 page, Chrome 158).
+   */
+  const checkedSoon = (): void => {
+    if (checking || dom === undefined) {
+      return;
+    }
+
+    checking = true;
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        checking = false;
+
+        if (unpinnedBy === undefined) {
+          outranked();
+        }
+      }, 0);
+    });
+  };
+
+  /**
    * Post the frame's height: its document element's border box's block size, in CSS pixels rounded
    * up, as the `ResizeObserver` observing that very box reports it, once the island's `load` has
    * written the PCI's markup; except that the echo of a post the frame made for an echo posts a
@@ -3110,15 +3198,7 @@ export const bootFrame = (own: string): void => {
 
     watchFaces();
 
-    if (box === undefined || dom === undefined || unpinnedBy !== undefined) {
-      return;
-    }
-
-    unpinnedBy = unpinned();
-
-    if (unpinnedBy !== undefined) {
-      post({ failure: unpinnedBy, kind: "failed", nonce });
-
+    if (box === undefined || dom === undefined || unpinnedBy !== undefined || outranked()) {
       return;
     }
 
@@ -3235,6 +3315,7 @@ export const bootFrame = (own: string): void => {
   new MutationObserver(() => {
     keepPinsFirst();
     noted();
+    checkedSoon();
   }).observe(document, {
     attributes: true,
     characterData: true,
