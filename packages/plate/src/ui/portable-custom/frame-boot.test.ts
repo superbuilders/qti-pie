@@ -4133,37 +4133,78 @@ const ratioed = (load: number, acknowledged: number | null): readonly number[] =
 };
 
 /**
- * The heights a frame posts for a heading over a 100vh block, its slope of 1 kept over two echoes,
- * once a zoom on its element moves its viewport and resolution and the content found there is
- * 600 px.
+ * Two full-height panels and 20 px: RED's RT0p, at a viewport.
  *
- * @param zoom The zoom.
- * @returns The heights posted.
+ * @param viewport The viewport's height.
+ * @returns The content's height.
  */
-const zoomShifted = (zoom: number): readonly number[] => {
+const twoPanels = (viewport: number): number => 2 * viewport + 20;
+
+/**
+ * The heights a frame posts for a content, each post followed to its echo, as the island writes it
+ * and the frame's element shows it under a host's zoom, until the frame posts no more; then, at
+ * each zoom of a list in turn, its element zoomed to it at the height last posted, its viewport and
+ * resolution moved, and its posts followed again.
+ *
+ * @param content The content's height at a viewport and a zoom, in the frame's CSS pixels.
+ * @param zooms The host's zooms of the frame's element, in turn.
+ * @param transient Whether each zoom's layout is observed first at another width, as Chrome's
+ *   first layout after a zoom of the frame's element was (RED i7‴'s repeated zoom shift).
+ * @returns The heights posted, those before the first zoom and those after each, in turn.
+ */
+const zoomedThrough = (
+  content: (viewport: number, zoom: number) => number,
+  zooms: readonly number[],
+  transient: boolean,
+): readonly (readonly number[])[] => {
   let viewport: number = iframe.firstHeight;
-  let resolution = 1;
+  let zoom = 1;
   const seen = reportedFrame(
     () => viewport,
-    () => resolution,
+    () => zoom,
   );
-  const at = (pixels: number, from: number, block: number): void => {
-    seen.booting.landed(pixels, from, pixels, 1);
-    viewport = pixels;
-    seen.observed(600, block);
+  const follow = (rounds: number): void => {
+    const posted = heightsOf(seen.booting.island);
+    const last = posted.at(-1) ?? viewport;
+
+    seen.booting.landed(last, viewport * zoom, last, 1);
+    viewport = last / zoom;
+    seen.observed(600, content(viewport, zoom));
     seen.booting.later();
+
+    if (heightsOf(seen.booting.island).length > posted.length && rounds > 0) {
+      follow(rounds - 1);
+    }
+  };
+  const shifted = (from: number): readonly number[] => {
+    follow(20);
+
+    return heightsOf(seen.booting.island).slice(from);
   };
 
   seen.booting.receive(loadOfA, seen.booting.island);
-  seen.observed(600, 372);
-  at(372, iframe.firstHeight, 444);
-  at(444, 372, 516);
-  resolution = zoom;
-  viewport = Math.round(444 / zoom);
-  seen.observed(600, 600);
-  seen.booting.later();
+  seen.observed(600, content(viewport, zoom));
 
-  return heightsOf(seen.booting.island);
+  const first = shifted(0);
+
+  return [
+    first,
+    ...zooms.map((each) => {
+      const before = heightsOf(seen.booting.island);
+
+      zoom = each;
+      viewport = (before.at(-1) ?? viewport) / each;
+
+      if (transient) {
+        seen.observed(320, content(viewport, zoom));
+      }
+
+      seen.observed(600, content(viewport, zoom));
+      seen.booting.later();
+
+      return shifted(before.length);
+    }),
+  ];
 };
 
 describe("content sized from its own viewport, which no height fits", () => {
@@ -4402,11 +4443,37 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
-  it("forgets the kept slope when a zoom on the frame's element changes its resolution, at 1.25, 0.8 and 1.5, so the content there starts a chain of its own: RED i7″'s zoom shift", () => {
+  it("takes a fresh line where a zoom on the frame's element changes its resolution, probing below its stop where the content still overflows, so repeated zooms re-add no overflow: RED i7″'s zoom shift and RED i7‴'s repeated one, RT0p", () => {
     assert.deepStrictEqual(
-      { 0.8: zoomShifted(0.8), 1.25: zoomShifted(1.25), 1.5: zoomShifted(1.5) },
-      { 0.8: [372, 444, 600], 1.25: [372, 444, 600], 1.5: [372, 444, 600] },
-      "a heading over a 100vh block keeps a slope of 1; the host zooms the frame's element, its viewport and resolution move, and the content found there is posted as a chain's first post, its own height, never followed along the line the old resolution kept; kept across the zoom, `99vh` over 300 px climbed to 20,244 px where it stopped at 4300",
+      {
+        changed: [0.8, 1.25, 1.5].map((zoom) =>
+          zoomedThrough((viewport, shown) => (shown === 1 ? viewport + 72 : 600), [zoom], false),
+        ),
+        repeated: zoomedThrough(twoPanels, [1.25, 0.8, 1.5], true),
+      },
+      {
+        changed: [
+          [
+            [372, 444],
+            [442, 600, 600],
+          ],
+          [
+            [372, 444],
+            [443, 600, 600],
+          ],
+          [
+            [372, 444],
+            [443, 600, 600],
+          ],
+        ],
+        repeated: [
+          [620, 1260],
+          [1259, 1259, 1260],
+          [1258, 1258, 1260],
+          [1259, 1259, 1260],
+        ],
+      },
+      "a heading over a 100vh block keeps a slope of 1, and a zoom of its element leaves 600 px of content that no longer grows with the viewport: the frame probes a step below its stop (a step of 2 px at 0.8), finds the content no longer growing there, and starts a chain from it, 600, which fits. Two full-height panels and 20 px, unchanged, under the zoom shifted from 1 to 1.25, 0.8 and 1.5: each shift, its layout observed first at another width, probes a step below the stop (2 px at 0.8) at each of its two observations, from that same stop, and goes back to it, 1260, as the old line is never followed; a chain at each shift posted the panels' own height and its echo's, doubling the frame twice a shift, to 50,892 px in Chrome (RED i7‴); kept across the zoom, `99vh` over 300 px climbed to 20,244 px where it stopped at 4300 (RED i7″)",
     );
   });
 
@@ -4456,7 +4523,7 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
-  it("forgets the kept slope when the frame's width changes, so the content at the new width starts a chain of its own", () => {
+  it("takes a fresh line where the frame's width changes, so the content at the new width, no longer growing with the viewport, starts a chain of its own after one probe", () => {
     let viewport: number = iframe.firstHeight;
     let width = 600;
     let grown = 0;
@@ -4493,8 +4560,8 @@ describe("content sized from its own viewport, which no height fits", () => {
 
     assert.deepStrictEqual(
       heightsOf(seen.booting.island),
-      [372, 444, 600, 600, 650, 650],
-      "a heading over a 100vh block keeps a slope of 1; at a width of 500 the content is a fixed 600 px, posted and once more at its echo, a chain of its own; 50 px more at that fixed viewport is on no line kept, a chain of its own; a slope kept across the width read it as a change beside overflowing content, and probed",
+      [372, 444, 443, 600, 600, 650, 650],
+      "a heading over a 100vh block keeps a slope of 1; at a width of 500 the content is a fixed 600 px, which still overflows the frame, so the frame probes a step below its stop, finds the content no longer growing, and starts a chain from it, posted and once more at its echo; 50 px more at that fixed viewport is on no line kept, a chain of its own",
     );
   });
 
@@ -6875,6 +6942,7 @@ const observedLife = async (
   run.viewport.height = 8300;
   observe([{ borderBoxSize: [{ blockSize: 8700, inlineSize: 670 }] }]);
 
+  observe([{ borderBoxSize: [{ blockSize: 300, inlineSize: 675 }] }]);
   run.viewport.height = 400;
   observe([{ borderBoxSize: [{ blockSize: 500, inlineSize: 680 }] }]);
   run.viewport.height = 499.5;
@@ -6884,6 +6952,7 @@ const observedLife = async (
   observe([{ borderBoxSize: [{ blockSize: 719.5, inlineSize: 680 }] }]);
   observe([{ borderBoxSize: [{ blockSize: 739.5, inlineSize: 680 }] }]);
 
+  observe([{ borderBoxSize: [{ blockSize: 300, inlineSize: 682 }] }]);
   run.viewport.height = 700;
   observe([{ borderBoxSize: [{ blockSize: 800, inlineSize: 685 }] }]);
   run.viewport.height = 800;
@@ -6891,6 +6960,7 @@ const observedLife = async (
   observer([{ borderBoxSize: [{ blockSize: 910, inlineSize: 685 }] }]);
   acked(run, true);
   observe([{ borderBoxSize: [{ blockSize: 920, inlineSize: 685 }] }]);
+  observe([{ borderBoxSize: [{ blockSize: 300, inlineSize: 687 }] }]);
   observe([{ borderBoxSize: [{ blockSize: 3000, inlineSize: 690 }] }]);
   run.viewport.height = 3000;
   observe([{ borderBoxSize: [{ blockSize: 3100, inlineSize: 690 }] }]);
@@ -6915,12 +6985,14 @@ const observedLife = async (
   dispatch(run.on, "resize", {});
   ranOut(run);
   acked(run, false);
+  observe([{ borderBoxSize: [{ blockSize: 300, inlineSize: 695 }] }]);
   run.viewport.height = 0;
   observe([{ borderBoxSize: [{ blockSize: 9000, inlineSize: 700 }] }]);
   run.viewport.height = 9000;
   observe([{ borderBoxSize: [{ blockSize: 9100, inlineSize: 700 }] }]);
   run.viewport.height = 9100;
   observe([{ borderBoxSize: [{ blockSize: 9200, inlineSize: 700 }] }]);
+  observer([{ borderBoxSize: [{ blockSize: 9300, inlineSize: 702 }] }]);
   observe([{ borderBoxSize: [{ blockSize: 9300, inlineSize: 701 }] }]);
   run.viewport.height = 9300;
   dispatch(run.on, "resize", {});
@@ -6928,6 +7000,7 @@ const observedLife = async (
   acked(run, false);
   observe([{ borderBoxSize: [{ blockSize: 9310, inlineSize: 701 }] }]);
   dispatch(run.on, "message", fromIsland(run, { height: 0, kind: "settled", nonce, pixels: 1 }));
+  observe([{ borderBoxSize: [{ blockSize: 300, inlineSize: 705 }] }]);
   run.viewport.height = 300;
   observe([{ borderBoxSize: [{ blockSize: 372, inlineSize: 710 }] }]);
   run.viewport.height = 372;
@@ -7049,17 +7122,20 @@ const observedLife = async (
  * by less than a host pixel, so it is echoed at the acknowledgment and tells nothing, and the frame
  * goes back to its stop; a change at a fixed viewport, probed, whose stop's echo shows a change the
  * probe's flight hid, followed; a host holding the frame where it was, a change seen before the
- * acknowledgment and a second echo at the first's viewport, no line, so the chain stops; a host's
- * tween resting between its steps, the island settling the post where the element had not moved,
- * its next step short of the post posting nothing, and its rest at the post judged as the post's
- * echo, posted once more; a box observed while a transition runs, which a move of the viewport
- * restarts, the box judged only once the restarted one has ended, and a post settled while a
- * transition runs, which a move of the viewport restarts, its look waiting for the restarted one;
- * and a width change, which forgets the slope), a style sheet put before the pins and the pins
- * removed, each with the mutation that puts them back first, a `resize`, an uncaught error,
- * unhandled rejections, a message the frame posts itself, a `pagehide` the back/forward cache
- * keeps, `complete` twice, and the `pagehide` that unloads it. Each event names the frame's window
- * where a browser's would.
+ * acknowledgment and a second echo at the first's viewport, no line, so the chain stops; a width
+ * change beside content that overflows at a kept slope of 1, observed at one width and then another
+ * before the probe's echo, each probed below the same stop, the probe swallowed and probed deeper,
+ * and back; a host's tween resting between its steps, the island settling the post where the
+ * element had not moved, its next step short of the post posting nothing, and its rest at the post
+ * judged as the post's echo, posted once more; a box observed while a transition runs, which a move
+ * of the viewport restarts, the box judged only once the restarted one has ended, and a post
+ * settled while a transition runs, which a move of the viewport restarts, its look waiting for the
+ * restarted one; and a width change, which forgets the slope; each width after a slope of 1 or more
+ * kept begun with content that fits, so its chain starts afresh), a style sheet put before the pins
+ * and the pins removed, each with the mutation that puts them back first, a `resize`, an uncaught
+ * error, unhandled rejections, a message the frame posts itself, a `pagehide` the back/forward
+ * cache keeps, `complete` twice, and the `pagehide` that unloads it. Each event names the frame's
+ * window where a browser's would.
  *
  * @param run The run, its script evaluated.
  * @returns Once the run has been driven.
@@ -7884,7 +7960,7 @@ describe("the frame's boot, run", () => {
 
     assert.deepStrictEqual(posts, [
       "no nonce: ",
-      'its whole life: booted, touched, registered, failed {"cause":"no-instance","typeIdentifier":"urn:qti-pie:test:unregistered"}, ready, changed, changed, changed, changed, changed, done, height 216, height 240, height 258, height 343, height 360, height 375, height 400, height 500, height 520, height 520, height 520, height 530, height 600, height 610, height 900, height 888, height 5, height 7, height 1100, height 1300, height 1500, height 1540, height 2050, height 2125, height 2350, height 2238, height 3000, height 3100, height 3200, height 3700, height 4200, height 4534, height 4600, height 5000, height 5200, height 10598, height 6000, height 6100, height 6300, height 6299, height 6300, height 6299, height 6298, height 7200, height 8000, height 8100, height 8300, height 500, height 600, height 599, height 598, height 600, height 800, height 900, height 3000, height 3100, height 3200, height 3700, height 4200, height 4534, height 4600, height 4650, height 9000, height 9100, height 9300, height 9310, height 372, height 444, height 443, height 444, height 443, height 300, height 300, height 300, height 380, height 700, completed',
+      'its whole life: booted, touched, registered, failed {"cause":"no-instance","typeIdentifier":"urn:qti-pie:test:unregistered"}, ready, changed, changed, changed, changed, changed, done, height 216, height 240, height 258, height 343, height 360, height 375, height 400, height 500, height 520, height 520, height 520, height 530, height 600, height 610, height 900, height 888, height 5, height 7, height 1100, height 1300, height 1500, height 1540, height 2050, height 2125, height 2350, height 2238, height 3000, height 3100, height 3200, height 3700, height 4200, height 4534, height 4600, height 5000, height 5200, height 10598, height 6000, height 6100, height 6300, height 6299, height 6300, height 6299, height 6298, height 7200, height 8000, height 8100, height 8300, height 300, height 500, height 600, height 599, height 598, height 600, height 300, height 800, height 900, height 300, height 3000, height 3100, height 3200, height 3700, height 4200, height 4534, height 4600, height 4650, height 300, height 9000, height 9100, height 9099, height 9099, height 9098, height 9100, height 300, height 372, height 444, height 443, height 444, height 443, height 300, height 300, height 300, height 380, height 700, completed',
       "a fallback: booted, registered, completed",
       'a route exhausted: booted, failed {"cause":"load","module":"a","url":"modules/a.js"}',
       'a wait run out: booted, failed {"cause":"undefined-module","module":"a","url":"modules/fallback.js","primary":{"cause":"timeout","module":"a","url":"modules/a.js","waitSeconds":5}}',

@@ -2302,12 +2302,55 @@ export const bootFrame = (own: string): void => {
   };
 
   /**
+   * Start a fresh line where the frame's width, its resolution or the island's device pixel ratio
+   * changed, whose line and step belong to the old ones: where the content overflows the frame and
+   * the slope kept before the change was 1 or more, its second sample is a probe one step below the
+   * stop (`probedAt`), which goes back to the stop where the content still grows at least as fast
+   * as the viewport, and starts a chain from the content there where it does not; otherwise a chain
+   * starts from the content. The slope kept before the change is held until the probe's echo
+   * replaces it, so a second change before that echo, as a zoom's own layout can bring, probes too,
+   * from the same stop.
+   *
+   * @param sample The content now, at the viewport it stands in.
+   * @param slope The slope kept before the change, none where none was.
+   * @param pixels The content now, rounded up.
+   * @constraint A chain's first post is the content's own height, which beside content that grows
+   *   faster than the viewport re-adds its overflow, and its echo, posted once more, re-adds it
+   *   again: two full-height panels, unchanged, under a zoom on the frame's element shifted from 1
+   *   to 1.25, 0.8 and 1.5, doubled twice at each shift, to 50,892 px (RED i7‴'s repeated zoom
+   *   shift, RT0p; main reached 57.9 million). A probe moves the frame one step, and its echo and
+   *   the stop give the content's line at the new width and scale. A zoom's first layout came at another width, 320 px, then at 600 (Chrome 158), and a second change that found no slope kept chained, so RT0p still reached 2934 px; the slope held, it ends at its stop.
+   */
+  const rescaled = (sample: Echoed, slope: number | undefined, pixels: number): void => {
+    if (slope === undefined || slope < 1 || sample.content <= sample.at + layoutUnit) {
+      chained(pixels, false);
+
+      return;
+    }
+
+    const { fit } = height;
+    const stop = fit?.stage === "probed" ? fit.sample.viewport : sample.viewport;
+
+    height.dropped = undefined;
+    height.rechained = false;
+    height.slope = slope;
+    height.spent = false;
+    height.fit = {
+      reach: step(),
+      sample: { ...sample, viewport: stop },
+      slope: 1,
+      stage: "probed",
+    };
+    postPixels(stop - step());
+  };
+
+  /**
    * Take an observation of the root's box (`postHeight`): a change while a post is on its way, its
    * acknowledgment or its viewport still to come, waits for that post's echo (`waited`); a chain
-   * starts where no post was made yet, or the width, the frame's resolution or the island's device
-   * pixel ratio changed, whose line and step belong to the old ones; an observation once the post
-   * was echoed is a change at a fixed viewport or from outside (`fixedAt`); and an echo goes on
-   * with its chain (`echoOf`).
+   * starts where no post was made yet; a fresh line where the width, the frame's resolution or the
+   * island's device pixel ratio changed, whose line and step belong to the old ones (`rescaled`);
+   * an observation once the post was echoed is a change at a fixed viewport or from outside
+   * (`fixedAt`); and an echo goes on with its chain (`echoOf`).
    *
    * @param box The root's border box.
    * @constraint A line kept across a change of the zoom on the frame's element took the content at
@@ -2341,13 +2384,19 @@ export const bootFrame = (own: string): void => {
     height.stood = at;
     height.unseen = false;
 
-    if (posted === undefined || !wide) {
+    if (posted === undefined) {
       chained(pixels, false);
 
       return;
     }
 
     const sample = { at, content: box.blockSize, viewport: posted };
+
+    if (!wide) {
+      rescaled(sample, slope, pixels);
+
+      return;
+    }
 
     if (atPosted && !late) {
       fixedAt(sample, block, stood, pixels);
