@@ -3726,6 +3726,180 @@ const transitioned = async (
 };
 
 /**
+ * A part of the content that a CSS transition moves toward a height set by the viewport's, its
+ * start, its end and how far it has come, and whether a transition runs at all, none for content
+ * that changes at once.
+ */
+interface Moving {
+  at: number;
+  from: number;
+  readonly runs: boolean;
+  target: (viewport: number) => number;
+  to: number;
+}
+
+/**
+ * A host's own rules for the frame element after the island applies a post: whether it holds the
+ * element where it was until its tween's first step, and the heights it moves the element to
+ * after, in turn, each a rendering of its own after the island's settle.
+ */
+interface Mover {
+  readonly held: boolean;
+  readonly moves: (posted: number, from: number) => readonly number[];
+}
+
+/**
+ * Show or hide 20 px: the height a change gives a toggled block.
+ *
+ * @param shown The block's height now.
+ * @returns Its height after the change.
+ */
+const shownOrHidden = (shown: number): number => 20 - shown;
+
+/**
+ * The highest of a frame's posts, 0 before any.
+ *
+ * @param heights The posts.
+ * @returns The highest.
+ */
+const highestOf = (heights: readonly number[]): number => {
+  let highest = 0;
+
+  for (const each of heights) {
+    highest = Math.max(highest, each);
+  }
+
+  return highest;
+};
+
+/**
+ * Restart a transition toward the height its target gives at a viewport, from where it stands, as
+ * a transition on a viewport length restarts at each move of the viewport: the transitions running
+ * end, cancelled, and one new runs.
+ *
+ * @param booting The frame.
+ * @param motion The part the transition moves.
+ * @param viewport The viewport's height now.
+ */
+const restarted = (booting: Booted, motion: Moving, viewport: number): void => {
+  motion.from += (motion.to - motion.from) * motion.at;
+  motion.to = motion.target(viewport);
+  motion.at = motion.runs ? 0 : 1;
+  endAll(booting.animations);
+
+  if (motion.runs) {
+    booting.animations.push(runningOn("height"));
+  }
+};
+
+/**
+ * Make a host's own moves of the frame element, in turn: each restarts the transition and is laid
+ * out, its timers run once the cancelled transitions have settled; the first makes a content
+ * change where the test asks for one.
+ *
+ * @param booting The frame.
+ * @param layout The document's layout.
+ * @param motion The part a transition moves.
+ * @param run The frame element's height, the changes still to make, and the change itself.
+ * @param run.changes The changes still to make.
+ * @param run.change The change.
+ * @param run.height The frame element's height, which the moves set.
+ * @param moves The heights the host moves the element to, in turn, and whether the first of them
+ *   is the host's first move after the post.
+ * @param moves.first Whether it is.
+ * @param moves.heights The heights.
+ * @returns Once the moves are made.
+ */
+const hostMoves = async (
+  booting: Booted,
+  layout: Layout,
+  motion: Moving,
+  run: { changes: number; readonly change: () => void; height: number },
+  moves: { readonly first: boolean; readonly heights: readonly number[] },
+): Promise<void> => {
+  const [moved, ...after] = moves.heights;
+
+  if (moved === undefined) {
+    return;
+  }
+
+  run.height = moved;
+  restarted(booting, motion, moved);
+
+  if (moves.first && run.changes > 0) {
+    run.changes -= 1;
+    run.change();
+    booting.mutated();
+  }
+
+  layout.layOut(moved);
+  await setImmediate();
+  booting.later();
+  await hostMoves(booting, layout, motion, run, { first: false, heights: after });
+};
+
+/**
+ * Follow the frame's posts under a host that moves the frame element on its own after each post,
+ * beside content a transition on a viewport length moves: the island writes each post, the
+ * element where the host's rule leaves it and the transition restarted there, then acknowledges
+ * it, both words, and the frame looks; then each of the host's own moves, the transition restarted
+ * at each and a content change made at the first where the test asks, each laid out and its timers
+ * run once the cancelled transitions have settled; then the transition runs to its end at the
+ * element's last height, its `transitionend` fired; until no post comes, or a number of posts have
+ * been followed.
+ *
+ * @param booting The frame.
+ * @param layout The document's layout.
+ * @param host The host's rules.
+ * @param motion The part a transition moves.
+ * @param run The frame element's height, the changes still to make at a host's first move, and
+ *   the change itself.
+ * @param run.changes The changes still to make.
+ * @param run.change The change.
+ * @param run.height The frame element's height, which the following moves.
+ * @param rounds The most posts to follow.
+ * @returns Once the posts are followed.
+ */
+const movedBy = async (
+  booting: Booted,
+  layout: Layout,
+  host: Mover,
+  motion: Moving,
+  run: { changes: number; readonly change: () => void; height: number },
+  rounds: number,
+): Promise<void> => {
+  const posted = heightsOf(booting.island);
+  const last = posted.at(-1);
+
+  if (last === undefined || rounds === 0) {
+    return;
+  }
+
+  const from = run.height;
+  const settles = host.held ? from : last;
+
+  run.height = settles;
+  restarted(booting, motion, settles);
+  layout.layOut(settles);
+  booting.landed(last, from, settles, 1);
+  booting.later();
+  await setImmediate();
+
+  await hostMoves(booting, layout, motion, run, { first: true, heights: host.moves(last, from) });
+
+  motion.at = 1;
+  endAll(booting.animations);
+  booting.signalled("transitionend");
+  layout.layOut(run.height);
+  await setImmediate();
+  booting.later();
+
+  if (heightsOf(booting.island).length > posted.length) {
+    await movedBy(booting, layout, host, motion, run, rounds - 1);
+  }
+};
+
+/**
  * The height Chrome gives an iframe that sets none, 150 px, at which COLD i6's probe frame starts:
  * from there `50vh` over 300 px samples its echoes at 391 and 512, and a step at a `min-height` of
  * 500 lands between them.
@@ -4236,35 +4410,91 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
-  it("forgets the kept slope when the frame's width changes, so the content at the new width starts a chain of its own", () => {
+  it("goes back to its stop where a probe's echo finds the viewport moved up, a host's tween still climbing, and judges a post's echo once where the viewport stood at the post, so a host's move within a step after it posts nothing", () => {
     let viewport: number = iframe.firstHeight;
     const seen = reportedFrame(
       () => viewport,
       () => 1,
     );
-    const at = (pixels: number, from: number, inline: number, block: number): void => {
+    const at = (pixels: number, from: number, block: number): void => {
       seen.booting.landed(pixels, from, pixels, 1);
       viewport = pixels;
-      seen.observed(inline, block);
+      seen.observed(600, block);
       seen.booting.later();
     };
 
     seen.booting.receive(loadOfA, seen.booting.island);
     seen.observed(600, 372);
-    at(372, iframe.firstHeight, 600, 444);
-    at(444, 372, 600, 516);
-    seen.observed(500, 600);
-    at(600, 444, 500, 600);
-    seen.booting.landed(600, 600, 600, 1);
+    at(372, iframe.firstHeight, 444);
+    at(444, 372, 516);
+    seen.observed(600, 536);
     seen.booting.later();
-    viewport = 560;
-    seen.observed(500, 600);
+    seen.booting.landed(443, 444, 443, 1);
+    viewport = 450;
+    seen.observed(600, 542);
+    seen.booting.later();
+    at(444, 450, 536);
+
+    const settled = heightsOf(seen.booting.island).length;
+
+    viewport = 444.5;
+    seen.observed(600, 556.5);
+    seen.booting.later();
+
+    const moved = heightsOf(seen.booting.island).length;
+
+    seen.observed(600, 576.5);
     seen.booting.later();
 
     assert.deepStrictEqual(
+      {
+        moved: moved - settled,
+        posts: heightsOf(seen.booting.island),
+      },
+      { moved: 0, posts: [372, 444, 443, 444, 443] },
+      "a heading over a 100vh block stops at 444 with a slope of 1; 20 px more at that viewport is probed at 443, but the host's tween of an earlier post carries the viewport up to 450 before the probe's echo: no line comes of a probe the viewport moved against, so the frame goes back to its stop, where a line read through 444 and 450 had started a chain from 542. The stop's echo is judged there, the viewport at the post; a host's move half a pixel on, with 20 px more landing in it, is no echo to judge again and posts nothing; the next change, at that viewport, is probed",
+    );
+  });
+
+  it("forgets the kept slope when the frame's width changes, so the content at the new width starts a chain of its own", () => {
+    let viewport: number = iframe.firstHeight;
+    let width = 600;
+    let grown = 0;
+    const seen = reportedFrame(
+      () => viewport,
+      () => 1,
+    );
+    const content = (): number => (width === 600 ? viewport + 72 : 600 + grown);
+    const follow = (rounds: number): void => {
+      const posted = heightsOf(seen.booting.island);
+      const last = posted.at(-1) ?? viewport;
+
+      seen.booting.landed(last, viewport, last, 1);
+      viewport = last;
+      seen.observed(width, content());
+      seen.booting.later();
+
+      if (heightsOf(seen.booting.island).length > posted.length && rounds > 0) {
+        follow(rounds - 1);
+      }
+    };
+
+    seen.booting.receive(loadOfA, seen.booting.island);
+    seen.observed(width, content());
+    follow(20);
+    width = 500;
+    seen.observed(width, content());
+    seen.booting.later();
+    follow(20);
+    grown = 50;
+    seen.observed(width, content());
+    seen.booting.later();
+    follow(20);
+
+    assert.deepStrictEqual(
       heightsOf(seen.booting.island),
-      [372, 444, 600, 600, 600],
-      "a heading over a 100vh block keeps a slope of 1; at a width of 500 the content is a fixed 600 px, posted and once more at its echo, and a host's resize to 560 finds it where it was, on no line kept, a chain of its own from the content; a slope kept across the width read it as off the old line beside overflowing content, and probed",
+      [372, 444, 600, 600, 650, 650],
+      "a heading over a 100vh block keeps a slope of 1; at a width of 500 the content is a fixed 600 px, posted and once more at its echo, a chain of its own; 50 px more at that fixed viewport is on no line kept, a chain of its own; a slope kept across the width read it as a change beside overflowing content, and probed",
     );
   });
 
@@ -5166,6 +5396,145 @@ describe("content sized from its own viewport, which no height fits", () => {
         stop: 632,
       },
       "50vh over 300 px stops at 632; each change shows 20 px and hides it and shows it again, the second toggle's observation made while the first's post, its fixed point, is on its way, and waited for: that post's echo checks it and fits, one post a change, 672 and 632 in turn. Chained from nothing instead, each change took three posts",
+    );
+  });
+
+  it("meets a host's own moves of the frame with no post, waits again for transitions they restart, and judges a step tween's rest at the post as its echo: RED i7‴'s TC2 and TR4 under hosts adding 13 px or a tenth, and TR4, P1 and P13 under a host tweening each post in steps", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const plus13: Mover = { held: false, moves: (posted) => [posted + 13] };
+    const tenth: Mover = { held: false, moves: (posted) => [Math.round(posted * 1.1)] };
+    const steps: Mover = {
+      held: true,
+      moves: (posted, from) => [
+        from + (posted - from) / 3,
+        from + (2 * (posted - from)) / 3,
+        posted,
+      ],
+    };
+    const hostedRun = async (
+      host: Mover,
+      filling: {
+        readonly content: (moved: number, shown: number) => Content;
+        readonly next: (shown: number) => number;
+        readonly runs: boolean;
+      },
+      target: (viewport: number, shown: number) => number,
+      changes: number,
+    ): Promise<string> => {
+      let shown = 0;
+      const motion: Moving = {
+        at: 1,
+        from: target(unsizedFrameHeight, 0),
+        runs: filling.runs,
+        target: (viewport) => target(viewport, shown),
+        to: target(unsizedFrameHeight, 0),
+      };
+      const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () =>
+        filling.content(motion.from + (motion.to - motion.from) * motion.at, shown),
+      );
+      const run = {
+        change: () => {
+          shown = filling.next(shown);
+          motion.to = motion.target(run.height);
+        },
+        changes: host.held ? changes : 0,
+        height: unsizedFrameHeight,
+      };
+
+      layout.layOut(unsizedFrameHeight);
+      booting.later();
+      await movedBy(booting, layout, host, motion, run, 30);
+
+      const first = heightsOf(booting.island).length;
+      const changedFrom = async (left: number): Promise<readonly number[]> => {
+        if (left === 0) {
+          return [];
+        }
+
+        const before = heightsOf(booting.island).length;
+
+        run.change();
+        restarted(booting, motion, run.height);
+        booting.mutated();
+        layout.layOut(run.height);
+        booting.later();
+        motion.at = 1;
+        endAll(booting.animations);
+        booting.signalled("transitionend");
+        layout.layOut(run.height);
+        await setImmediate();
+        booting.later();
+        await movedBy(booting, layout, host, motion, run, 30);
+
+        const posts = heightsOf(booting.island).length - before;
+
+        return [posts, ...(await changedFrom(left - 1))];
+      };
+      const each = await changedFrom(host.held ? 0 : changes);
+      const laid = layout.layOut(run.height);
+      const heights = heightsOf(booting.island);
+
+      return `${heights.slice(0, Math.min(first, 6)).join(", ")}${first > 6 ? " …" : ""}; ${String(heights.length)} posts${each.length > 0 ? `, ${[...new Set(each)].join("/")} a change` : ""}; highest ${String(highestOf(heights))}; frame ${String(run.height)} for ${String(Math.ceil(laid.block))}`;
+    };
+    const panels = {
+      content: (moved: number) => ({ block: moved }),
+      next: shownOrHidden,
+      runs: true,
+    };
+    const property = {
+      content: (moved: number) => ({ block: 72 + moved, screens: 1 }),
+      next: shownOrHidden,
+      runs: true,
+    };
+    const flipping = {
+      content: (_: number, shown: number) => ({ block: 72 + shown, screens: 1 }),
+      next: shownOrHidden,
+      runs: false,
+    };
+    const growing = { ...flipping, next: (shown: number) => shown + 20 };
+
+    assert.deepStrictEqual(
+      {
+        plus13: {
+          tc2: await hostedRun(
+            plus13,
+            property,
+            (viewport, shown) => (shown === 0 ? 0.2 : 0.6) * viewport,
+            6,
+          ),
+          tr4: await hostedRun(plus13, panels, (viewport) => 2 * viewport, 0),
+        },
+        steps: {
+          p1: await hostedRun(steps, flipping, () => 0, 6),
+          p13: await hostedRun(steps, growing, () => 0, 6),
+          tr4: await hostedRun(steps, panels, (viewport) => 2 * viewport, 0),
+        },
+        tenth: {
+          tc2: await hostedRun(
+            tenth,
+            property,
+            (viewport, shown) => (shown === 0 ? 0.2 : 0.6) * viewport,
+            6,
+          ),
+          tr4: await hostedRun(tenth, panels, (viewport) => 2 * viewport, 0),
+        },
+      },
+      {
+        plus13: {
+          tc2: "268, 426, 615; 15 posts, 2 a change; highest 615; frame 628 for 842",
+          tr4: "316, 674, 1390; 3 posts; highest 1390; frame 1403 for 2822",
+        },
+        steps: {
+          p1: "238, 346, 780, 888, 1364, 1472 …; 7 posts; highest 1560; frame 1560 for 1648",
+          p13: "238, 346, 474, 622; 4 posts; highest 622; frame 622 for 790",
+          tr4: "316, 648, 1312; 3 posts; highest 1312; frame 1312 for 2640",
+        },
+        tenth: {
+          tc2: "268, 442, 672; 15 posts, 2 a change; highest 672; frame 739 for 975",
+          tr4: "316, 712, 1582; 3 posts; highest 1582; frame 1740 for 3496",
+        },
+      },
+      "A host's move after the island settled a post is no echo and no change, and posts nothing, so a post's answer is never answered: under hosts adding 13 px or a tenth 30 ms after each post, an @property length toggled between 20vh and 60vh beside a heading over 100vh (TC2) takes two posts a change, a probe and the stop, as under a plain host, and two full-height panels whose height transitions (TR4) stop after three posts. Each host's move restarts a transition on a viewport length, cancelling the one the frame's look waited for, and the frame waits again for the one now running, never judging a box mid-transition. A host that tweens each post in steps, the island settling where the element had not yet moved, has its tween's rest at the post judged as the post's echo: TR4 posts as under a plain host, and P1, a heading over 100vh with 20 px toggled while the tween runs, stops after seven posts, its toggles between the chain's first two echoes skewing their line, a residue the boot names; P13, 20 px more at each change, after four, the changes that land in the tween's own moves posted at the content's next change. In Chrome 158, before: TC2 304,140 px in 9 s under the tenth and 263,623 in 30 s under 13 px; TR4 Chrome's layout limit within 30 s under the step tween, P13 29,406 px and P1 3010 (RED i7‴)",
     );
   });
 
@@ -6568,7 +6937,6 @@ const observedLife = async (
   ranOut(run);
   run.viewport.height = 460;
   observe([{ borderBoxSize: [{ blockSize: 532, inlineSize: 710 }] }]);
-  run.viewport.height = 480;
   observer([{ borderBoxSize: [{ blockSize: 572, inlineSize: 710 }] }]);
 
   for (const mutated of run.mutations) {
@@ -6579,6 +6947,53 @@ const observedLife = async (
   ranOut(run);
   run.viewport.height = 444;
   observe([{ borderBoxSize: [{ blockSize: 600, inlineSize: 710 }] }]);
+  ranOut(run);
+  run.viewport.height = 650;
+  observer([{ borderBoxSize: [{ blockSize: 300, inlineSize: 715 }] }]);
+  acked(run, true);
+  ranOut(run);
+  run.viewport.height = 500;
+  observe([{ borderBoxSize: [{ blockSize: 300, inlineSize: 715 }] }]);
+  run.viewport.height = 300;
+  observe([{ borderBoxSize: [{ blockSize: 300, inlineSize: 715 }] }]);
+  observe([{ borderBoxSize: [{ blockSize: 300, inlineSize: 718 }] }]);
+
+  const cancelled = runningOn("height");
+
+  run.animations.push(cancelled);
+  observer([{ borderBoxSize: [{ blockSize: 340, inlineSize: 718 }] }]);
+  run.viewport.height = 320;
+  cancelled.end();
+  run.animations.splice(0);
+
+  const restarting = runningOn("height");
+
+  run.animations.push(restarting);
+  await setImmediate();
+  ranOut(run);
+  restarting.end();
+  run.animations.splice(0);
+  await setImmediate();
+  ranOut(run);
+  observer([{ borderBoxSize: [{ blockSize: 380, inlineSize: 718 }] }]);
+
+  const awaited = runningOn("height");
+
+  run.animations.push(awaited);
+  acked(run, false);
+  ranOut(run);
+  run.viewport.height = 380;
+  awaited.end();
+  run.animations.splice(0);
+
+  const rerun = runningOn("height");
+
+  run.animations.push(rerun);
+  await setImmediate();
+  ranOut(run);
+  rerun.end();
+  run.animations.splice(0);
+  await setImmediate();
   ranOut(run);
   observer([{ borderBoxSize: [{ blockSize: 700, inlineSize: 720 }] }]);
 
@@ -6618,13 +7033,13 @@ const observedLife = async (
  * resolution of 0.8, content that still overflows at a slope above 1, probed two pixels below its
  * stop, the slope holding there, and back, content that now fits, a chain, and a rise of a pixel,
  * which no post of less than the step shows, posted as the step; a contraction's fixed point, which
- * fits, a change at a fixed viewport posted at the kept slope's fixed point, a host's own resize of
- * the frame, met with no post where the content moved along its line and with a chain where it did
- * not, and an acknowledgment of no post of the frame's; an estimate a step skews, refitted to a
- * point that fits; an estimate whose refit has no fixed point, whose own height is followed, off
- * the slope, refitted once more, that refit's own height posted with no slope to check, which fits,
- * and, a second time, does not, kept and posted at once for a mutation before it, and a look with
- * nothing to check; estimates the timer checks, the bound holding one; a drop a mutation before its
+ * fits, a change at a fixed viewport posted at the kept slope's fixed point, a host's own resizes
+ * of the frame, met with no post where the content moved along its line nor where it did not, and
+ * an acknowledgment of no post of the frame's; an estimate a step skews, refitted to a point that
+ * fits; an estimate whose refit has no fixed point, whose own height is followed, off the slope,
+ * refitted once more, that refit's own height posted with no slope to check, which fits, and, a
+ * second time, does not, kept and posted at once for a mutation before it, and a look with nothing
+ * to check; estimates the timer checks, the bound holding one; a drop a mutation before its
  * observation posts at once; changes a transition moves, deferred and judged once it has ended, by
  * the timer after its `finished`, a probe whose echo shows a steeper slope and goes back, or by the
  * next observation, whose probe's echo, which the timer after the `resize` checks, shows content
@@ -6632,13 +7047,19 @@ const observedLife = async (
  * nothing, and the `resize` timer looking at nothing meanwhile; a drop a `load` posts, followed; a
  * viewport half a pixel below its posts, where a probe one pixel below the stop moves the element
  * by less than a host pixel, so it is echoed at the acknowledgment and tells nothing, and the frame
- * goes back to its stop; a host holding the frame where it was, a change seen before the
- * acknowledgment and a second echo at the first's viewport, no line, so the chain stops; and a
- * width change, which forgets the slope), a style sheet put before the pins and the pins removed,
- * each with the mutation that puts them back first, a `resize`, an uncaught error, unhandled
- * rejections, a message the frame posts itself, a `pagehide` the back/forward cache keeps,
- * `complete` twice, and the `pagehide` that unloads it. Each event names the frame's window where a
- * browser's would.
+ * goes back to its stop; a change at a fixed viewport, probed, whose stop's echo shows a change the
+ * probe's flight hid, followed; a host holding the frame where it was, a change seen before the
+ * acknowledgment and a second echo at the first's viewport, no line, so the chain stops; a host's
+ * tween resting between its steps, the island settling the post where the element had not moved,
+ * its next step short of the post posting nothing, and its rest at the post judged as the post's
+ * echo, posted once more; a box observed while a transition runs, which a move of the viewport
+ * restarts, the box judged only once the restarted one has ended, and a post settled while a
+ * transition runs, which a move of the viewport restarts, its look waiting for the restarted one;
+ * and a width change, which forgets the slope), a style sheet put before the pins and the pins
+ * removed, each with the mutation that puts them back first, a `resize`, an uncaught error,
+ * unhandled rejections, a message the frame posts itself, a `pagehide` the back/forward cache
+ * keeps, `complete` twice, and the `pagehide` that unloads it. Each event names the frame's window
+ * where a browser's would.
  *
  * @param run The run, its script evaluated.
  * @returns Once the run has been driven.
@@ -7463,7 +7884,7 @@ describe("the frame's boot, run", () => {
 
     assert.deepStrictEqual(posts, [
       "no nonce: ",
-      'its whole life: booted, touched, registered, failed {"cause":"no-instance","typeIdentifier":"urn:qti-pie:test:unregistered"}, ready, changed, changed, changed, changed, changed, done, height 216, height 240, height 258, height 343, height 360, height 375, height 400, height 500, height 520, height 520, height 520, height 530, height 600, height 610, height 900, height 888, height 5, height 7, height 1100, height 1300, height 1500, height 1540, height 1600, height 1610, height 2050, height 2125, height 2350, height 2238, height 3000, height 3100, height 3200, height 3700, height 4200, height 4534, height 4600, height 5000, height 5200, height 10598, height 6000, height 6100, height 6300, height 6299, height 6300, height 6299, height 6298, height 7200, height 8000, height 8100, height 8300, height 500, height 600, height 599, height 598, height 600, height 800, height 900, height 3000, height 3100, height 3200, height 3700, height 4200, height 4534, height 4600, height 4650, height 9000, height 9100, height 9300, height 9310, height 372, height 444, height 443, height 444, height 443, height 700, completed',
+      'its whole life: booted, touched, registered, failed {"cause":"no-instance","typeIdentifier":"urn:qti-pie:test:unregistered"}, ready, changed, changed, changed, changed, changed, done, height 216, height 240, height 258, height 343, height 360, height 375, height 400, height 500, height 520, height 520, height 520, height 530, height 600, height 610, height 900, height 888, height 5, height 7, height 1100, height 1300, height 1500, height 1540, height 2050, height 2125, height 2350, height 2238, height 3000, height 3100, height 3200, height 3700, height 4200, height 4534, height 4600, height 5000, height 5200, height 10598, height 6000, height 6100, height 6300, height 6299, height 6300, height 6299, height 6298, height 7200, height 8000, height 8100, height 8300, height 500, height 600, height 599, height 598, height 600, height 800, height 900, height 3000, height 3100, height 3200, height 3700, height 4200, height 4534, height 4600, height 4650, height 9000, height 9100, height 9300, height 9310, height 372, height 444, height 443, height 444, height 443, height 300, height 300, height 300, height 380, height 700, completed',
       "a fallback: booted, registered, completed",
       'a route exhausted: booted, failed {"cause":"load","module":"a","url":"modules/a.js"}',
       'a wait run out: booted, failed {"cause":"undefined-module","module":"a","url":"modules/fallback.js","primary":{"cause":"timeout","module":"a","url":"modules/a.js","waitSeconds":5}}',

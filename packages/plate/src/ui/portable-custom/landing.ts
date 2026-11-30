@@ -40,11 +40,7 @@ import type { PageLanded, PageSettled } from "#plate/ui/portable-custom/protocol
  * @constraint Two equal frames are the least that tells a height at rest from one moving, and they
  *   settle early only where a motion moves the element by less than the layout unit, 1/64 px, over
  *   a frame: at an ease-in's first frames. The frame then takes its viewport where it stands as the
- *   echo, and the motion's later steps are the host's own resizes, which cost a post only where
- *   the content left the line its slope keeps, and every post is held to the content plus the
- *   viewport as measured (`postPixels` in `#plate/ui/portable-custom/frame-boot.ts`). How many posts
- *   an early settle costs beside content no height fits is the frame's host-move rules' to bound,
- *   not this word's.
+ *   echo, judged short of the post, and the motion's later steps are the host's own moves, which post nothing, until its rest at the post is judged as the post's echo once more (`rejudged` in `#plate/ui/portable-custom/frame-boot.ts`), so an early settle costs posts the content's own changes would, never a run. A tween that rests between steps, 100 ms apart, settles each post at its first step (RED i7‴'s step-tween host), and is followed so too.
  * @constraint Every post settles, whatever moves the element: the wait lasts only while each
  *   frame brings the element's used height nearer the height written, or, in its first passage
  *   past the height written from the side it started on, takes it farther past than the frame

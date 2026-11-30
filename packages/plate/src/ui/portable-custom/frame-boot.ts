@@ -306,8 +306,10 @@ type Fit =
  * post the first look found the viewport on,
  * and the island's device pixel ratio, as its last acknowledgment gave it;
  * the frame's resolution and the island's ratio at the last observation, which a line holds for;
- * and whether a change was seen while a post was on its way, and whether one was seen with the
- * viewport still where it stood, since the last post.
+ * whether a change was seen while a post was on its way, and whether one was seen with the
+ * viewport still where it stood, since the last post; and, where the last post's echo was judged
+ * with the viewport a step or more off that post and posted nothing, what that judgment was made
+ * from (`Judged`), none otherwise.
  */
 interface Followed {
   atPosted: boolean;
@@ -328,11 +330,26 @@ interface Followed {
   rechained: boolean;
   scale: string | undefined;
   settled: boolean;
+  short: Judged | undefined;
   signalled: boolean;
   slope: number | undefined;
   spent: boolean;
   stood: number;
   unseen: boolean;
+}
+
+/**
+ * What judging a post's echo reads and may change, short of a post: the fit, the dropped echo,
+ * whether the chain started off the kept slope, the kept slope, and whether a signal spent the
+ * drop. Kept from an echo judged where the viewport stood off the post, so the viewport's later
+ * rest at the post can be judged as that echo from where the first judgment started (`rejudged`).
+ */
+interface Judged {
+  readonly dropped: Echoed | undefined;
+  readonly fit: Fit | undefined;
+  readonly rechained: boolean;
+  readonly slope: number | undefined;
+  readonly spent: boolean;
 }
 
 /**
@@ -1590,6 +1607,7 @@ export const bootFrame = (own: string): void => {
     rechained: false,
     scale: undefined,
     settled: false,
+    short: undefined,
     signalled: false,
     slope: undefined,
     spent: false,
@@ -1651,6 +1669,7 @@ export const bootFrame = (own: string): void => {
     height.looked = undefined;
     height.moved = false;
     height.settled = false;
+    height.short = undefined;
     post({ kind: "height", nonce, pixels: clamped });
   };
 
@@ -1976,19 +1995,23 @@ export const bootFrame = (own: string): void => {
 
   /**
    * At the echo of a probe one quantum below the stop, take the line of the content through the
-   * stop and the probe, both past the change, the viewports measured: where it still grows at
-   * least as fast as the viewport, the kept slope holding or a new one the change set, and the
-   * content still overflows the probe, no height fits it, as a chain's own stop rule finds, so go
-   * back to the stop, keeping that slope; otherwise the change made content some height fits, so
-   * forget the slope and start a chain from the content there, under a chain's own bound. Each is
-   * judged to within what the four measurements resolve, each box and each viewport to its unit,
-   * the layout unit of a device pixel, which is 1/64 of a CSS pixel or less where the resolution
-   * is 1 or more, and 1/64 of `resolved` or less below it. The two samples are no line where a
-   * change came between the probe's post and its echo, a mutation or a content event (`signalled`)
-   * or an observation that waited for the echo (`crossed`): then the frame goes back to its stop,
-   * keeping the slope. Where the viewport did not move, the pipeline from the island's pixels to
-   * the frame's swallowed the probe, or a host holds the frame: the frame probes again twice as far
-   * below its stop, until the probe would reach the top of the frame, and then goes back.
+   * stop and the probe, both past the change, the viewports measured: where it still grows at least
+   * as fast as the viewport, the kept slope holding or a new one the change set, and the content
+   * still overflows the probe, no height fits it, as a chain's own stop rule finds, so go back to
+   * the stop, keeping that slope; otherwise the change made content some height fits, so forget the
+   * slope and start a chain from the content there, under a chain's own bound. Each is judged to
+   * within what the four measurements resolve, each box and each viewport to its unit, the layout
+   * unit of a device pixel, which is 1/64 of a CSS pixel or less where the resolution is 1 or more,
+   * and 1/64 of `resolved` or less below it. The two samples are no line where a change came
+   * between the probe's post and its echo, a mutation or a content event (`signalled`) or an
+   * observation that waited for the echo (`crossed`): then the frame goes back to its stop, keeping
+   * the slope. Where the viewport did not move, the pipeline from the island's pixels to the
+   * frame's swallowed the probe, or a host holds the frame: the frame probes again twice as far
+   * below its stop, until the probe would reach the top of the frame, and then goes back. Where it
+   * moved up, against the probe, a host's own move landed in the probe's echo, and the two samples
+   * are no line either: the frame goes back to its stop, keeping the slope (RED i7‴'s step-tween
+   * host: a line read through a viewport its tween carried 4 px up started a chain from content of
+   * slope 1, and P1 ran to 3112 px).
    *
    * @param fit The probe.
    * @param sample This echo.
@@ -2016,10 +2039,10 @@ export const bootFrame = (own: string): void => {
     const moved = fit.sample.at - sample.at;
     const grown = fit.sample.content - sample.content;
     const clean = !height.crossed && !height.signalled;
-    const line = clean && Math.abs(moved) > 2 * unit;
+    const line = clean && moved > 2 * unit;
     const deeper = 2 * fit.reach;
 
-    if (clean && !line && deeper < fit.sample.viewport) {
+    if (clean && Math.abs(moved) <= 2 * unit && deeper < fit.sample.viewport) {
       height.fit = { ...fit, reach: deeper, stage: "probed" };
       postPixels(fit.sample.viewport - deeper);
 
@@ -2123,18 +2146,18 @@ export const bootFrame = (own: string): void => {
       );
 
   /**
-   * Tell whether the viewport still stands where the frame last judged it, as measured, past the
-   * 1/64 px a range query matches beyond its value (`measured`).
+   * Tell whether the viewport still stands where the frame last judged it, or at another height
+   * measured before, as measured, past the 1/64 px a range query matches beyond its value
+   * (`measured`).
    *
+   * @param stood The height: the viewport where the frame last judged it, or another measured
+   *   before.
    * @returns Whether it does.
    */
-  const stands = (): boolean => {
-    const { stood } = height;
-
-    return matchMedia(
+  const stands = (stood: number): boolean =>
+    matchMedia(
       `(min-height: ${String(stood - 2 * layoutUnit)}px) and (max-height: ${String(stood + 2 * layoutUnit)}px)`,
     ).matches;
-  };
 
   /**
    * Note an observation made while a post is on its way, to be judged at that post's echo; and,
@@ -2144,61 +2167,7 @@ export const bootFrame = (own: string): void => {
    */
   const waited = (): void => {
     height.unseen = true;
-    height.crossed ||= stands();
-  };
-
-  /**
-   * Take an observation made where the frame's last post had already been echoed: a change of the
-   * content at a fixed viewport, followed by the kept slope (`changed`), or, where the viewport
-   * moved since, as measured, a change from outside, a host's own resize of the frame, which is no
-   * echo: where the content moved along the kept line, nothing is posted, so a host that resizes
-   * the frame after each post meets no post in answer; where it did not, beside content that grows
-   * at least as fast as the viewport, what the content moved off the line is a change at the
-   * viewport the host set, followed as one at a fixed viewport is (`changed`), since no height a
-   * chain from that content posts fits it; otherwise, or where no slope is kept, a chain starts
-   * from the content there, under a chain's own bound.
-   *
-   * @param sample The content now, at the viewport it stands in.
-   * @param before The content at the last observation, unrounded.
-   * @param stood The viewport's height, as measured, where the frame last judged it.
-   * @param pixels The content now, rounded up.
-   * @constraint A host that set the frame to each post plus 13 px 30 ms after it applied it, as a
-   *   host adding a border of its own would, met a post at each resize: a transition of an
-   *   `@property` length beside a heading over `100vh` reached 333,033 px in 9 s, and a script's
-   *   animation beside it posted 180 times in 9 s at an unchanged height (RED i7′). A chain started
-   *   from the content where it left the line re-added the overflow of content sized from the
-   *   viewport at each host's resize that a change came with: a host adding a tenth after each post
-   *   saw that transition reach 237,512 px in 9 s (`car-i7/probe-i7r3/tc2-repeat.log`).
-   */
-  const fixedAt = (sample: Echoed, before: number, stood: number, pixels: number): void => {
-    const { slope } = height;
-
-    if (slope === undefined) {
-      chained(pixels, false);
-
-      return;
-    }
-
-    if (Math.abs(sample.at - stood) <= 2 * layoutUnit) {
-      changed(slope, sample, before, pixels);
-
-      return;
-    }
-
-    const along = before + slope * (sample.at - stood);
-
-    if (Math.abs(sample.content - along) < 1) {
-      return;
-    }
-
-    if (slope >= 1) {
-      changed(slope, sample, along, pixels);
-
-      return;
-    }
-
-    height.slope = undefined;
-    chained(pixels, false);
+    height.crossed ||= stands(height.stood);
   };
 
   /**
@@ -2241,6 +2210,98 @@ export const bootFrame = (own: string): void => {
   };
 
   /**
+   * Judge a post's echo, sampled where the viewport stands: and where that is a step or more off
+   * the post (`step`), a host's tween resting between its steps, a host holding the frame, or a
+   * host's own resize that came before the island settled, keep what the judgment starts from,
+   * unless it posts, so the viewport's later rest at the post can be judged as the echo
+   * (`rejudged`).
+   *
+   * @param sample The echo.
+   * @param judge The judgment.
+   */
+  const judged = (sample: Echoed, judge: () => void): void => {
+    const { dropped, fit, rechained, slope, spent } = height;
+
+    height.short =
+      Math.abs(sample.at - sample.viewport) < step()
+        ? undefined
+        : { dropped, fit, rechained, slope, spent };
+    judge();
+  };
+
+  /**
+   * Take a host's own move of the frame that brings the viewport to within a step of the last post,
+   * where that post's echo was judged short of it and posted nothing (`judged`), and no change at
+   * a fixed viewport came since: the host's tween has reached the post, so this is the post's echo,
+   * judged once more from where the first judgment started (`echoOf`). Any other move of the
+   * host's posts nothing.
+   *
+   * @param sample The content now, at the viewport the host set.
+   * @param pixels The content now, rounded up.
+   * @constraint A host that tweens the frame's height in steps 100 ms apart lets the island's
+   *   element read the same in two of its animation frames between two steps, so the island
+   *   settles each post at the tween's first step, and only the post itself tells the tween's end
+   *   from its pause: no clock tells them apart. Each post judged where the tween's first step left the viewport, and the tween's later steps answered with posts as the host's own resizes, a heading over `100vh` beside a block growing 20 px every 400 ms ran to 29,406 px, and beside 20 px toggled to 3010 (RED i7‴'s step-tween host, P13 and P1).
+   */
+  const rejudged = (sample: Echoed, pixels: number): void => {
+    const { short } = height;
+
+    if (short === undefined || Math.abs(sample.at - sample.viewport) >= step()) {
+      return;
+    }
+
+    height.short = undefined;
+    height.dropped = short.dropped;
+    height.fit = short.fit;
+    height.rechained = short.rechained;
+    height.slope = short.slope;
+    height.spent = short.spent;
+    echoOf(sample, pixels);
+  };
+
+  /**
+   * Take an observation made where the frame's last post had already been echoed: a change of the
+   * content at a fixed viewport, followed by the kept slope (`changed`), or a chain where no slope
+   * is kept; or, where the viewport moved since, as measured, a host's own move of the frame, which
+   * is no echo and no change: it posts nothing, the frame's line now standing where the content
+   * stands (`observed`), unless it brings the viewport to a post whose echo was judged short of it
+   * (`rejudged`). So no answer of a host's to a post is answered again, and each change costs the
+   * posts its own chain makes, whatever the host does with them.
+   *
+   * @param sample The content now, at the viewport it stands in.
+   * @param before The content at the last observation, unrounded.
+   * @param stood The viewport's height, as measured, where the frame last judged it.
+   * @param pixels The content now, rounded up.
+   * @constraint A host that sets the frame to each post plus 13 px, or a tenth more, 30 ms after it
+   *   applied it, as a host adding a border of its own would, met a post at each resize: a
+   *   transition of an `@property` length beside a heading over `100vh` reached 333,033 px in 9 s
+   *   (RED i7′). Following the content's move off the kept line at each such resize still ran that
+   *   transition, toggled between `20vh` and `60vh` every 1200 ms, to 304,140 px in 9 s under the
+   *   tenth and 263,623 px in 30 s under the 13 px (RED i7‴): each post the frame made answered the
+   *   host's answer to the last. A change that lands in the observation of a host's move is not
+   *   posted until the content next changes at a fixed viewport.
+   */
+  const fixedAt = (sample: Echoed, before: number, stood: number, pixels: number): void => {
+    const { slope } = height;
+
+    if (Math.abs(sample.at - stood) > 2 * layoutUnit) {
+      rejudged(sample, pixels);
+
+      return;
+    }
+
+    height.short = undefined;
+
+    if (slope === undefined) {
+      chained(pixels, false);
+
+      return;
+    }
+
+    changed(slope, sample, before, pixels);
+  };
+
+  /**
    * Take an observation of the root's box (`postHeight`): a change while a post is on its way, its
    * acknowledgment or its viewport still to come, waits for that post's echo (`waited`); a chain
    * starts where no post was made yet, or the width, the frame's resolution or the island's device
@@ -2259,7 +2320,7 @@ export const bootFrame = (own: string): void => {
     const scale = `${String(resolution())} ${String(posted === undefined ? placed : height.ratio)}`;
     const wide = box.inlineSize === height.inline && scale === height.scale;
     const pixels = Math.ceil(box.blockSize);
-    const late = atPosted && height.early && !stands();
+    const late = atPosted && height.early && !stands(height.stood);
 
     height.block = box.blockSize;
     height.inline = box.inlineSize;
@@ -2294,7 +2355,9 @@ export const bootFrame = (own: string): void => {
       return;
     }
 
-    echoOf(sample, pixels);
+    judged(sample, () => {
+      echoOf(sample, pixels);
+    });
   };
 
   /**
@@ -2319,14 +2382,31 @@ export const bootFrame = (own: string): void => {
   /**
    * Look once the transitions running now have ended, each finished or cancelled (`soon`), and
    * judge then whatever runs: a stream of transitions, each begun before the last ends, holds no
-   * echo back for good (RED's TS1 and TT2 stood at their first post while they ran).
+   * echo back for good (RED's TS1 and TT2 stood at their first post while they ran); unless the
+   * viewport moved meanwhile, and transitions run again, which a transition on a viewport length
+   * starts anew at each move: then wait for those.
    *
    * @param running The transitions.
    * @param then The look.
+   * @param from The viewport's height, as measured, where the wait began.
    * @returns Once the look is due.
+   * @constraint A host's own move of the frame cancels the transitions the look waited for and starts them anew toward its viewport, so their `finished` settles while the box still moves: judged then, from a box observed mid-transition, two full-height panels whose height transitions over 300 ms read a slope of 2.87 and grew without end under a host adding 13 px after each post, to 2,330,851 px in 30 s, and a toggled `@property` length to 661,616 (RED i7‴, Chrome 158). A stream of transitions the PCI begins moves no viewport, and holds the look one wait at most.
    */
-  const afterAll = async (running: readonly Animation[], then: () => void): Promise<void> => {
+  const afterAll = async (
+    running: readonly Animation[],
+    then: () => void,
+    from: number,
+  ): Promise<void> => {
     await Promise.allSettled(running.map(({ finished }) => finished));
+
+    const restarted = transitions();
+
+    if (restarted.length > 0 && !stands(from)) {
+      void afterAll(restarted, then, measured());
+
+      return;
+    }
+
     height.endured = true;
     soon(then);
   };
@@ -2439,12 +2519,12 @@ export const bootFrame = (own: string): void => {
     const running = transitions();
 
     if (running.length > 0 && !height.endured) {
-      void afterAll(running, look);
+      void afterAll(running, look, measured());
 
       return;
     }
 
-    if (height.moved && stands() && fit?.stage !== "probed") {
+    if (height.moved && stands(height.stood) && fit?.stage !== "probed") {
       height.atPosted = true;
       height.early = true;
 
@@ -2487,14 +2567,15 @@ export const bootFrame = (own: string): void => {
       return;
     }
 
+    const sample = { at, content: block, viewport: posted };
+
     height.atPosted = true;
     height.stood = at;
-
-    if (fit === undefined || fit.stage === "sampled" || fit.stage === "stopped") {
-      return;
-    }
-
-    verified(fit, { at, content: block, viewport: posted }, Math.ceil(block));
+    judged(sample, () => {
+      if (fit !== undefined && fit.stage !== "sampled" && fit.stage !== "stopped") {
+        verified(fit, sample, Math.ceil(block));
+      }
+    });
   };
 
   /**
@@ -2522,10 +2603,7 @@ export const bootFrame = (own: string): void => {
    * @param message The island's word.
    * @constraint The island settles a post once its element read the same height in two of its
    *   animation frames, so the frame's viewport, which follows the element's, has had a frame of
-   *   the island's to reach the frame; and the frame judges after a rendering of its own. A
-   *   viewport that reaches it later still is a move after the echo, the host's own, which costs a
-   *   post only where the content left its kept line (`fixedAt`), each held to the content plus the
-   *   viewport (`postPixels`). The protocol rests on `postMessage`'s order and delivery between the
+   *   the island's to reach the frame; and the frame judges after a rendering of its own. A viewport that reaches it later still is a move after the echo, the host's own, which posts nothing (`fixedAt`), unless it brings the viewport to a post whose echo was judged short of it (`rejudged`). The protocol rests on `postMessage`'s order and delivery between the
    *   two windows: no acknowledgment is dropped or reordered.
    * @see https://html.spec.whatwg.org/multipage/web-messaging.html#posting-messages
    */
@@ -2541,8 +2619,8 @@ export const bootFrame = (own: string): void => {
 
   /**
    * Once the transitions that ran when a box was deferred have ended, judge the box last deferred,
-   * where no observation since has judged one, whatever transitions run now: a stream of them,
-   * each begun before the last ends, holds no box back for good.
+   * where no observation since has judged one, whatever transitions run now: a stream of them, each
+   * begun before the last ends, holds no box back for good.
    */
   const ended = (): void => {
     const { deferred } = height;
@@ -2559,12 +2637,24 @@ export const bootFrame = (own: string): void => {
 
   /**
    * Wait for transitions to end, each finished or cancelled, then, in a task after the rendering
-   * they end in, whose own observation may judge the box first, judge the box deferred (`ended`).
+   * they end in, whose own observation may judge the box first, judge the box deferred (`ended`);
+   * unless the viewport moved meanwhile and transitions run again, which it started anew: then wait
+   * for those (`afterAll`'s constraint).
    *
    * @param running The transitions that ran when the box was deferred.
+   * @param from The viewport's height, as measured, where the box was deferred.
    */
-  const endOf = async (running: readonly Animation[]): Promise<void> => {
+  const endOf = async (running: readonly Animation[], from: number): Promise<void> => {
     await Promise.allSettled(running.map(({ finished }) => finished));
+
+    const restarted = transitions();
+
+    if (restarted.length > 0 && !stands(from)) {
+      void endOf(restarted, measured());
+
+      return;
+    }
+
     setTimeout(ended, 0);
   };
 
@@ -2726,9 +2816,8 @@ export const bootFrame = (own: string): void => {
    *     element is not sure to move the viewport, so an echo is the island's settled word, never a
    *     viewport the post should give (`settledAt`), and a probe the pipeline swallowed goes twice
    *     as far (`probedAt`);
-   *   - a post the island settles early, a host's tween whose first two frames move the element
-   *     by less than 1/64 px, is echoed where the viewport stands then, and the tween's later
-   *     steps are the host's own resizes (`landHeight` in `#plate/ui/portable-custom/landing.ts`);
+   *   - a post the island settles early, a host's tween whose first two frames move the element by less than 1/64 px or that rests between its steps, is echoed where the viewport stands then, the tween's later steps posting nothing, and judged once more at its rest at the post (`rejudged`, `landHeight` in `#plate/ui/portable-custom/landing.ts`), so a change between a chain's first two echoes under such a tween skews their line as under a plain host (RED i7‴'s step-tween P1 stops at 1560 in the vm);
+   *   - a change of the content that lands in the observation of a host's own move is not posted until the content next changes at a fixed viewport (`fixedAt`);
    *   - a viewport that reaches the frame after the island settled its post is the host's own
    *     move (`settledAt`);
    *   - a change of the island's device pixel ratio reaches the frame in the next acknowledgment,
@@ -2777,7 +2866,7 @@ export const bootFrame = (own: string): void => {
 
     if (running.length > 0) {
       height.deferred = { blockSize: box.blockSize, inlineSize: box.inlineSize };
-      void endOf(running);
+      void endOf(running, measured());
 
       return;
     }
