@@ -710,10 +710,13 @@ export interface Point {
  * a point beside the mat to its right or its left, outside the board, at the mat's height; a point
  * between the mat and the tray beside the arrow, midway between them; a point a quarter of a
  * counter's side past the mat's bottom edge or the tray's top edge, where a counter centred on it
- * overlaps that edge; or a point below the tray.
+ * overlaps that edge; or a point below the tray; or a point of a zone's drawn box no counter
+ * covers, at a fraction of its width and height from its top left (`within`), where a counter let
+ * go stands (R142).
  */
 export type Spot =
   | { readonly at: number; readonly kind: "counter"; readonly zone: Zone }
+  | { readonly kind: "within"; readonly x: number; readonly y: number; readonly zone: Zone }
   | { readonly at: number; readonly kind: "cell" }
   | { readonly kind: "zone"; readonly zone: Zone }
   | {
@@ -832,6 +835,11 @@ const pointOf = (page: Page, spot: Spot): Effect.Effect<Point, CounterTrayFailur
 
         return { x: box.x + box.width / 2, y: box.y + box.height - 8 };
       }
+      case "within": {
+        const box = spot.zone === "mat" ? mat : tray;
+
+        return { x: box.x + spot.x * box.width, y: box.y + spot.y * box.height };
+      }
       case "beside the mat, left": {
         return { x: board.x - 4, y: mat.y + mat.height / 2 };
       }
@@ -934,6 +942,13 @@ const aimOf = (page: Page, spot: Spot): Effect.Effect<Target, CounterTrayFailure
 
     if (spot.kind === "zone") {
       return { anchor: zoneAnchor, meant: meantFor(`[data-zone="${spot.zone}"]`, 0) };
+    }
+
+    if (spot.kind === "within") {
+      return {
+        anchor: anchoredAt(spot.x, spot.y, 0, 0),
+        meant: meantFor(`[data-zone="${spot.zone}"]`, 0),
+      };
     }
 
     const at = yield* pointOf(page, spot);
@@ -1790,6 +1805,7 @@ const focusable = (
     case "between the zones":
     case "on the mat's bottom edge":
     case "on the tray's top edge":
+    case "within":
     case "cell": {
       return Option.none();
     }

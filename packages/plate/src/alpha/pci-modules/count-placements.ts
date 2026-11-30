@@ -22,31 +22,38 @@
  *   that scale, or narrower in a column too narrow for it, and never below 44 pixels a counter in
  *   the narrowest column the tray is drawn in), and never as a counter of its own. A picture the
  *   child is asked to match is the item body's, before the interaction, never the module's.
- * - **The state is a count.** The one fact the tray holds is how many counters stand on the mat, from
- *   none to the whole supply; every counter is the same, so which one moved is no fact. The screen
- *   is drawn from the count alone: the mat shows that many counters and the tray the rest, each in
- *   groups of ten, five over five, as a ten frame holds them: rows of five, the group a child
- *   counts by, so a second row begins at the sixth counter, every row centred in its group; a
- *   supply over ten takes a second group beside the first, its eleventh counter beginning the
- *   second group's top row, so every board is two rows high whatever its supply, as tall as a
- *   supply of ten's, and grows only in width, its counters at the picture's size; the groups a
- *   zone's counters fill are centred across, their rows top to bottom; on the double ten frame the
- *   counters fill the first cells, frame one before frame two, each top row first, left to right. A
- *   gap on the mat, or frame two begun while frame one has an empty cell, cannot be drawn. The
- *   double ten frame holds twenty counters, and a supply is at most twenty, so every counter of the
- *   tray has a cell: no mat is ever full while the tray holds one.
+ * - **The answer is a count.** The one fact the tray reports is how many counters stand on the mat,
+ *   from none to the whole supply; every counter is the same, so which one moved is no fact. Where
+ *   each stands is the board's, never the answer's. A tray as it starts, or one bound to a stored
+ *   count, draws its zones' own layout of their counts: groups of ten, five over five, as a ten
+ *   frame holds them: rows of five, the group a child counts by, so a second row begins at the
+ *   sixth counter, every row centred in its group; a supply over ten takes a second group beside
+ *   the first, its eleventh counter beginning the second group's top row, so every board is two
+ *   rows high whatever its supply, as tall as a supply of ten's, and grows only in width, its
+ *   counters at the picture's size; the groups a zone's counters fill are centred across, their
+ *   rows top to bottom.
+ * - **A counter stays where it is let go** (R142), on the open mat and in the tray, by one rule for
+ *   both (`setDownIn`): it stands where it was let go, moved only to keep the whole counter inside
+ *   the zone and, as little as it must, to overlap no other counter; the counters already there do
+ *   not move. A counter moved by a tap or the keyboard, which is let go nowhere, takes the first
+ *   free place of the zone's layout. On the double ten frame the counters always fill the first
+ *   cells, frame one before frame two, each top row first, left to right, its order being how a
+ *   child counts it: frame two begun while frame one has an empty cell cannot be drawn, and a
+ *   counter taken from the middle closes the cells up. The double ten frame holds twenty counters,
+ *   and a supply is at most twenty, so every counter of the tray has a cell: no mat is ever full
+ *   while the tray holds one.
  * - **Moving a counter.** Drag it from the tray and drop it on the mat, or tap it and then tap the
  *   mat; a counter on the mat goes back to the tray the same two ways. Mouse, touch and pen are one
  *   pointer, one gesture at a time (a finger resting off the board takes no part), read by one
  *   recognizer: a press on any of the board's buttons, a counter or a zone's background, is a tap
  *   of the button pressed until the pointer travels half a counter's side as the screen draws it
  *   (half the picture's width, in CSS pixels) from where it went down, read on every move and at
- *   the release. Past that, a press on a counter is a drag, which moves the counter when it is let
- *   go over the other zone and puts it back anywhere else; a press on a background that travels is
- *   no gesture. A tap on a counter of the other zone while one is chosen counts as a tap on that
- *   zone. The board takes every touch that starts on it as the child's (`touch-action: none`), so a
- *   finger's drag moves a counter rather than the page. Each counter, and each zone, is a button
- *   for the keyboard (Enter or Space taps it).
+ *   the release. Past that, a press on a counter is a drag, which sets the counter down where it is
+ *   let go over a zone, its own or the other, and puts it back anywhere else; a press on a
+ *   background that travels is no gesture. A tap on a counter of the other zone while one is chosen
+ *   counts as a tap on that zone. The board takes every touch that starts on it as the child's
+ *   (`touch-action: none`), so a finger's drag moves a counter rather than the page. Each counter,
+ *   and each zone, is a button for the keyboard (Enter or Space taps it).
  * - **The drawn box is the drop area.** A drag is let go over a zone when the counter, as it is drawn
  *   under the pointer (centred on it), touches the zone's drawn box, its outline included: a
  *   counter set down overlapping any edge of the mat lands on the mat, wherever its middle is. The
@@ -764,6 +771,73 @@ define(["qtiCustomInteractionContext"], (context) => {
   };
 
   /**
+   * Where a counter stands that is set down in a zone whose counters stay where they are let go
+   * (the open mat, the tray): the one placement rule of every such zone. Let go at `want`, it
+   * stands there, its centre clamped so the whole counter is inside the zone, and moved only as far
+   * as it must be to overlap no counter already standing there (`others`): the nearest such centre
+   * to the clamped one, read on a grid of an eighth of a counter's side over the inside. Set down
+   * with no point to go to (a tap, the keyboard), it takes the first place of the zone's own
+   * layout, {@link groupsOf} at its capacity, that overlaps none. Two counters overlap when their
+   * squares do; touching is not overlapping. When no place is free of overlap (counters left so
+   * scattered that none fits), the zone's counters are laid out again in its own layout with this
+   * one among them, so the count is always what the child made it.
+   *
+   * @param inside The zone's inside.
+   * @param capacity The most counters the zone can hold, its layout's size.
+   * @param others The centres of the counters already standing in the zone.
+   * @param want Where the counter was let go, none for a tap or a key.
+   * @returns Every counter's centre in the zone after it: `others` unchanged with the new one last,
+   *   or, when none is free, the zone's own layout of them all.
+   */
+  const setDownIn = (
+    inside: Inside,
+    capacity: number,
+    others: readonly Point[],
+    want: Point | undefined,
+  ): readonly Point[] => {
+    const half = counterSide / 2;
+    const clear = (at: Point): boolean =>
+      others.every(
+        (other) =>
+          Math.abs(other.x - at.x) >= counterSide || Math.abs(other.y - at.y) >= counterSide,
+      );
+    const left = inside.left + half;
+    const right = inside.left + inside.width - half;
+    const top = inside.top + half;
+    const bottom = inside.top + inside.height - half;
+    const clamp = (value: number, low: number, high: number): number =>
+      Math.min(high, Math.max(low, value));
+    let found: Point | undefined;
+
+    if (want === undefined) {
+      found = groupsOf(capacity, inside).find(clear);
+    } else {
+      const at = { x: clamp(want.x, left, right), y: clamp(want.y, top, bottom) };
+
+      if (clear(at)) {
+        found = at;
+      } else {
+        const step = counterSide / 8;
+        let best = Number.POSITIVE_INFINITY;
+
+        for (let y = top; y <= bottom + step / 2; y += step) {
+          for (let x = left; x <= right + step / 2; x += step) {
+            const candidate = { x: Math.min(x, right), y: Math.min(y, bottom) };
+            const distance = Math.hypot(candidate.x - at.x, candidate.y - at.y);
+
+            if (distance < best && clear(candidate)) {
+              best = distance;
+              found = candidate;
+            }
+          }
+        }
+      }
+    }
+
+    return found === undefined ? groupsOf(others.length + 1, inside) : [...others, found];
+  };
+
+  /**
    * Make an SVG element with its attributes.
    *
    * @param name The element's local name.
@@ -908,20 +982,61 @@ define(["qtiCustomInteractionContext"], (context) => {
      * in review never asks the host to change a submitted answer.
      */
     const bound = boundCount(configuration.boundTo[configuration.responseIdentifier], supply);
-    let placed = bound.count;
 
     /**
-     * The counters each zone holds now: the count on the mat, the rest of the supply in the tray.
+     * Where each zone's counters stand now, one centre a counter: the count on the mat is the mat's
+     * length, the rest of the supply the tray's, so the count is the board's own state. They start
+     * in each zone's own layout of its count (a tray as it starts, or one bound to a stored count,
+     * whose places are no part of the answer). A ten frame's counters always stand in its first
+     * cells, its order being how a child counts it; the open mat's and the tray's stay where they
+     * are let go ({@link setDownIn}).
      */
-    const countIn: Readonly<Record<Zone, () => number>> = {
-      mat: () => placed,
-      tray: () => supply - placed,
+    const spots: Record<Zone, readonly Point[]> = {
+      mat: standing.mat(bound.count),
+      tray: standing.tray(supply - bound.count),
     };
 
     /**
-     * What moving a counter out of each zone does to the count on the mat.
+     * The counters on the mat.
+     *
+     * @returns The count.
      */
-    const leaving: Readonly<Record<Zone, number>> = { mat: -1, tray: 1 };
+    const placedCount = (): number => spots.mat.length;
+
+    /**
+     * Each zone's inside and the most counters it can hold: what {@link setDownIn} places a counter
+     * in. A ten frame is no such zone: its counters stand in its first cells.
+     */
+    const freeZone: Readonly<
+      Record<Zone, { readonly inside: Inside; readonly capacity: number } | undefined>
+    > = {
+      mat: tenFrame ? undefined : { capacity: supply, inside: matInside },
+      tray: { capacity: supply, inside: trayInside },
+    };
+
+    /**
+     * Take a counter out of a zone and set it down in a zone, the same or the other: the counters
+     * left behind stay where they stand (a ten frame's close up into its first cells), and the one
+     * moved stands where {@link setDownIn} puts it (a ten frame's in its next cell).
+     *
+     * @param from The zone it leaves.
+     * @param slot Its index among that zone's counters.
+     * @param to The zone it is set down in.
+     * @param want Where it was let go, none for a tap or a key.
+     */
+    const relocate = (from: Zone, slot: number, to: Zone, want?: Point): void => {
+      const left = spots[from].filter((_, at) => at !== slot);
+
+      spots[from] = freeZone[from] === undefined ? standing[from](left.length) : left;
+
+      const into = freeZone[to];
+      const others = to === from ? spots[from] : spots[to];
+
+      spots[to] =
+        into === undefined
+          ? standing[to](others.length + 1)
+          : setDownIn(into.inside, into.capacity, others, want);
+    };
 
     /**
      * Each zone's accessible names: its background's, and each of its counters'.
@@ -1103,7 +1218,11 @@ define(["qtiCustomInteractionContext"], (context) => {
      *
      * @returns The response.
      */
-    const response = (): PciJson => (placed === 0 ? { base: null } : { base: { integer: placed } });
+    const response = (): PciJson => {
+      const placed = placedCount();
+
+      return placed === 0 ? { base: null } : { base: { integer: placed } };
+    };
 
     /**
      * Draw the count: each zone's first counters standing where its layout puts that many, the rest
@@ -1113,7 +1232,7 @@ define(["qtiCustomInteractionContext"], (context) => {
       const chosenCounter = choice === undefined ? undefined : counters[choice.zone][choice.slot];
 
       for (const zone of zones) {
-        const at = standing[zone](countIn[zone]());
+        const at = spots[zone];
 
         for (const [slot, counter] of counters[zone].entries()) {
           const point = at[slot];
@@ -1188,16 +1307,23 @@ define(["qtiCustomInteractionContext"], (context) => {
     };
 
     /**
-     * Move a counter from a zone to the other, and tell the host. The zone holds the counter moved,
-     * which stands on the screen, so the count stays between none and the supply.
+     * Move a counter, standing on the screen, into a zone ({@link relocate}), and tell the host
+     * when it changed zone: the count stays between none and the supply, and a counter moved within
+     * its own zone changes no count.
      *
      * @param from The zone it leaves.
+     * @param slot Its index among that zone's counters.
+     * @param to The zone it is set down in.
+     * @param want Where it was let go, none for a tap or a key.
      */
-    const move = (from: Zone): void => {
-      placed += leaving[from];
+    const move = (from: Zone, slot: number, to: Zone, want?: Point): void => {
+      relocate(from, slot, to, want);
       choice = undefined;
       draw();
-      changed();
+
+      if (to !== from) {
+        changed();
+      }
     };
 
     /**
@@ -1208,7 +1334,7 @@ define(["qtiCustomInteractionContext"], (context) => {
      */
     const tapCounter = (tapped: Place): void => {
       if (choice !== undefined && choice.zone !== tapped.zone) {
-        move(choice.zone);
+        move(choice.zone, choice.slot, tapped.zone);
 
         return;
       }
@@ -1228,7 +1354,7 @@ define(["qtiCustomInteractionContext"], (context) => {
      */
     const tapZone = (zone: Zone): void => {
       if (choice !== undefined && choice.zone !== zone) {
-        move(choice.zone);
+        move(choice.zone, choice.slot, zone);
 
         return;
       }
@@ -1319,11 +1445,12 @@ define(["qtiCustomInteractionContext"], (context) => {
           setDown();
 
           if (pressed.kind === "counter") {
-            if (over !== undefined && over !== pressed.place.zone) {
-              move(pressed.place.zone);
-            } else {
+            // Let go over a zone, its own or the other, the counter stands there (setDownIn).
+            if (over === undefined) {
               choice = undefined;
               draw();
+            } else {
+              move(pressed.place.zone, pressed.place.slot, over, { x: at.x, y: at.y });
             }
           }
         },
