@@ -2734,11 +2734,19 @@ export const bootFrame = (own: string): void => {
   /**
    * Take the observation that is the last post's echo: the first echo of a chain is posted once
    * more; one a signal's post spent is dropped; the second echo fits the chain's line
-   * (`fitted`); a post to check is checked (`verified`); and once stopped, a drop is kept for the
-   * next signal, or posted at once where one came (`held`).
+   * (`fitted`); a post to check is checked (`verified`); and once stopped, an echo past its post
+   * whose content still overflows the viewport it stands in is a change, followed along the kept
+   * slope (`changed`), since no height at or below it fits; any other
+   * drop, an echo that may still fit, is kept for the next signal, or posted at once where one came
+   * (`held`).
    *
    * @param sample This echo.
    * @param pixels The content, rounded up.
+   * @constraint Held for a signal as an echo that may still fit, the staircase's third step landing
+   *   in an echo observed 9 px past its post was posted at the content's own height, 1044, and that
+   *   post's echo, past it again with 1070.5 of content, waited on a signal its post had spent: the
+   *   frame stood 17 to 25 px short for good under a host 5 and 9 px past each post, 3 runs of 29,
+   *   where current main fits (RED i10r8's M2 under `twovp`, Chrome 158).
    */
   const echoOf = (sample: Echoed, pixels: number): void => {
     const { fit } = height;
@@ -2760,6 +2768,18 @@ export const bootFrame = (own: string): void => {
 
     if (fit.stage !== "stopped") {
       verified(fit, sample, pixels);
+
+      return;
+    }
+
+    const { slope } = height;
+
+    if (
+      slope !== undefined &&
+      sample.at - sample.viewport >= step() &&
+      sample.content > sample.at + layoutUnit
+    ) {
+      changed(slope, sample, sample.content, pixels);
 
       return;
     }

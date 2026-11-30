@@ -8987,6 +8987,89 @@ const jitteredSplashLife = async (run: Run): Promise<void> => {
 };
 
 /**
+ * Drive the recorded Chrome run of RED's M2, the F19 staircase beside a ticking digit, under a host
+ * that holds the frame 5 and 9 px past each post in turn, cut to the moves, observations and
+ * acknowledgments it needs: the frame stands at its fit, and the echo of its last post, 991, is
+ * observed at 1000 with the staircase's third step in it, 1044, past the post and still above
+ * the viewport there. That echo is a change, followed along the kept slope to its fixed point,
+ * 1088; held for a signal as an echo that may still fit, it posted 1044, whose own echo past it
+ * the spent signal left standing 17 to 25 px short for good (RED i10r8's M2 under `twovp`, 3 runs
+ * of 29).
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const overflowedEchoLife = async (run: Run): Promise<void> => {
+  const observe = (blockSize: number): void => {
+    for (const observer of run.observers) {
+      observer([{ borderBoxSize: [{ blockSize, inlineSize: 600 }] }]);
+    }
+
+    ranOut(run);
+  };
+  const land = (pixels: number, from: number): void => {
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { from, height: pixels, kind: "landed", nonce, pixels, ratio: 1 }),
+    );
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { height: pixels, kind: "settled", nonce, pixels }),
+    );
+    ranOut(run);
+  };
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = 150;
+  run.boxes.set("root", { height: 409, top: 0 });
+  observe(409);
+  run.viewport.height = 414;
+  run.boxes.set("root", { height: 541, top: 0 });
+  dispatch(run.on, "resize", {});
+  observe(541);
+  land(409, 150);
+  run.viewport.height = 546;
+  run.boxes.set("root", { height: 667, top: 0 });
+  dispatch(run.on, "resize", {});
+  observe(667);
+  land(541, 414);
+  land(1213, 546);
+  run.viewport.height = 993;
+  run.boxes.set("root", { height: 990.5, top: 0 });
+  dispatch(run.on, "resize", {});
+  observe(990.5);
+  run.viewport.height = 989;
+  run.boxes.set("root", { height: 988.5, top: 0 });
+  dispatch(run.on, "resize", {});
+  observe(988.5);
+  land(984, 1218);
+  run.viewport.height = 994;
+  run.boxes.set("root", { height: 991, top: 0 });
+  dispatch(run.on, "resize", {});
+  observe(991);
+  land(989, 989);
+  run.viewport.height = 997;
+  run.boxes.set("root", { height: 992.5, top: 0 });
+  dispatch(run.on, "resize", {});
+  observe(992.5);
+  land(988, 994);
+  run.viewport.height = 993;
+  run.boxes.set("root", { height: 990.5, top: 0 });
+  dispatch(run.on, "resize", {});
+  observe(990.5);
+  land(988, 997);
+  run.viewport.height = 1000;
+  run.boxes.set("root", { height: 1044, top: 0 });
+  dispatch(run.on, "resize", {});
+  observe(1044);
+  land(991, 993);
+  ranOut(run);
+  await setImmediate();
+};
+
+/**
  * Drive a run of RED's flip, 877 px below a viewport of 600 and 477 above, posted 877 and then 477,
  * whose echo the host holds a pixel or two past its post, at 478, then 479, where 300 px are added
  * before the frame has read the content there, so that observation is the host's move; then the
@@ -10164,6 +10247,13 @@ const lives: readonly {
     styled: true,
   },
   {
+    drive: overflowedEchoLife,
+    hash: `#${nonce}`,
+    name: "an echo past its post that still overflows, under a host 5 and 9 px past each post",
+    outranked: "",
+    styled: true,
+  },
+  {
     drive: thresholdTickLife,
     hash: `#${nonce}`,
     name: "a tick beside a threshold the host's move crossed",
@@ -10663,6 +10753,7 @@ describe("the frame's boot, run", () => {
       "a splash replaced under a host that jitters every rendering: booted, height 166, height 182, height 181, height 180, height 182, height 181, height 180, height 178, height 1516, height 1516",
       "a change found at a viewport read since the post, under a host past its post: booted, height 877, height 477, height 1177",
       "a change at a viewport read since the post, under a host 5 and 9 px past its post: booted, height 434, height 734",
+      "an echo past its post that still overflows, under a host 5 and 9 px past each post: booted, height 409, height 541, height 1213, height 984, height 989, height 988, height 988, height 991, height 1088",
       "a tick beside a threshold the host's move crossed: booted, height 391, height 512, height 632",
       "a resize listener's mutation as a host moves the frame: booted, height 391, height 512, height 632, height 32",
       "a mutation a step and a half off the line in a host's move: booted, height 391, height 512, height 632, height 635",
