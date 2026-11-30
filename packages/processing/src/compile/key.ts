@@ -235,7 +235,9 @@ const keyScoreOf = <K extends ExpressionKind>(
  * neither way gives SCORE its maximum, no candidate can earn full credit, so the item is stored and
  * never served. Valid QTI 3.0.1, so never refused at admission. Not judged: an item that declares
  * no key (no correct response and no mapping crediting a value), which credits by its rules alone;
- * an item with template processing, whose key and processing depend on its take; one whose
+ * an adaptive item, whose score builds over its attempts (§5.7), so one attempt at its key says
+ * nothing of its maximum; an item with template processing, whose key and processing depend on its
+ * take; one whose
  * processing waits on an input (an essay's verdict), whose score its document does not hold; and
  * one whose run fails on its key, a failure the grade reports for every such answer.
  *
@@ -254,7 +256,7 @@ export const earningKey = <K extends ExpressionKind>(
       (declaration.correct.kind !== "null" ||
         (declaration.mapping?.entries ?? []).some((entry) => entry.value > 0)),
   );
-  if (maximum === undefined || !keyed || item.templateProcessing.length > 0) {
+  if (maximum === undefined || !keyed || item.adaptive || item.templateProcessing.length > 0) {
     return checked(item);
   }
 

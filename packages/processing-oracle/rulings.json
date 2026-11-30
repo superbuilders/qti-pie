@@ -1626,5 +1626,38 @@
       "text": "an item whose response processing reads duration is graded; the SQL grader failed the finish with 'undeclared variable duration'"
     },
     "recorded": "\"failed: Error: the write failed: undeclared variable duration {}\""
+  },
+  {
+    "field": "compiled",
+    "graded": "\"refused: unenterable-key: RESPONSE4's its correct response is no answer its interaction admits (atMost): credit only values a candidate can enter (QTI 3.0.1 §7.19.7)\"",
+    "key": "corpus|*",
+    "mom": "An item whose key no child can enter is never served for a score no child can reach; the content writes the gap match's max-associations if it is to be served.",
+    "reading": {
+      "section": "QTI 3.0.1 ASI XSD imsqti_asiv3p0p1_v1p0.xsd GapMatchInteractionDType (max-associations use=\"optional\" default=\"1\"); information model §5.57.3 (max-associations Default = \"1\": 'The maximum number of associations that the candidate is allowed to make'), §7.19.7; qti-pie reading `max-associations` (190)",
+      "text": "A gap match that writes no max-associations allows one association; a correct response of several pairs is no answer a candidate can post (admission refuses it atMost, whatever validate-responses says), so no candidate earns its credit, and the core refuses the item at compile (unenterable-key, METIS-CARRY's G66) instead of serving a credit no one can reach."
+    },
+    "recorded": "\"accepted\""
+  },
+  {
+    "field": "compiled",
+    "graded": "\"refused: unenterable-key: RESPONSE's its correct response is no answer its interaction admits (atMost): credit only values a candidate can enter (QTI 3.0.1 §7.19.7)\"",
+    "key": "plate-fixtures|*",
+    "mom": "An item whose key no child can enter is never served for a score no child can reach; the content writes the gap match's max-associations if it is to be served.",
+    "reading": {
+      "section": "QTI 3.0.1 ASI XSD imsqti_asiv3p0p1_v1p0.xsd GapMatchInteractionDType (max-associations use=\"optional\" default=\"1\"); information model §5.57.3 (max-associations Default = \"1\": 'The maximum number of associations that the candidate is allowed to make'), §7.19.7; qti-pie reading `max-associations` (190)",
+      "text": "A gap match that writes no max-associations allows one association; a correct response of several pairs is no answer a candidate can post (admission refuses it atMost, whatever validate-responses says), so no candidate earns its credit, and the core refuses the item at compile (unenterable-key, METIS-CARRY's G66) instead of serving a credit no one can reach."
+    },
+    "recorded": "\"accepted\""
+  },
+  {
+    "field": "compiled",
+    "graded": "\"refused: unenterable-key: RESPONSE's its correct response is no answer its interaction admits (atMost): credit only values a candidate can enter (QTI 3.0.1 §7.19.7)\"",
+    "key": "served|*",
+    "mom": "An item whose key no child can enter is never served for a score no child can reach; the content writes the gap match's max-associations if it is to be served.",
+    "reading": {
+      "section": "QTI 3.0.1 ASI XSD imsqti_asiv3p0p1_v1p0.xsd GapMatchInteractionDType (max-associations use=\"optional\" default=\"1\"); information model §5.57.3 (max-associations Default = \"1\": 'The maximum number of associations that the candidate is allowed to make'), §7.19.7; qti-pie reading `max-associations` (190)",
+      "text": "A gap match that writes no max-associations allows one association; a correct response of several pairs is no answer a candidate can post (admission refuses it atMost, whatever validate-responses says), so no candidate earns its credit, and the core refuses the item at compile (unenterable-key, METIS-CARRY's G66) instead of serving a credit no one can reach."
+    },
+    "recorded": "\"accepted\""
   }
 ]

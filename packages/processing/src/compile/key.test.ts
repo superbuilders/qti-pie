@@ -258,6 +258,7 @@ describe("an item's key", () => {
  * @param entries - The mapping's entries.
  * @param maximum - SCORE's normal-maximum.
  * @param processing - The response processing.
+ * @param adaptive - Whether the item is adaptive.
  * @returns The compile's refusal code, or `undefined` where it compiles.
  */
 const scoredBy = (
@@ -265,9 +266,10 @@ const scoredBy = (
   entries: readonly (readonly [string, string])[],
   maximum: string,
   processing: XmlElement,
+  adaptive: "false" | "true",
 ): string | undefined => {
   const compiled = compileItemWith(
-    element("qti-assessment-item", { adaptive: "false", identifier: "earn" }, [
+    element("qti-assessment-item", { adaptive, identifier: "earn" }, [
       element(
         "qti-response-declaration",
         { "base-type": "identifier", cardinality: "multiple", identifier: "RESPONSE" },
@@ -367,6 +369,7 @@ describe("an item's key earning its maximum", () => {
           ],
           "2",
           template("map_response"),
+          "false",
         ),
         scoredBy(
           [],
@@ -376,10 +379,11 @@ describe("an item's key earning its maximum", () => {
           ],
           "3",
           template("map_response"),
+          "false",
         ),
-        scoredBy(["A"], [], "1", template("match_correct")),
-        scoredBy(["A"], [], "1", onlyB),
-        scoredBy(["B"], [], "1", onlyB),
+        scoredBy(["A"], [], "1", template("match_correct"), "false"),
+        scoredBy(["A"], [], "1", onlyB, "false"),
+        scoredBy(["B"], [], "1", onlyB, "false"),
         scoredBy(
           ["A"],
           [
@@ -388,9 +392,17 @@ describe("an item's key earning its maximum", () => {
           ],
           "1",
           template("match_correct"),
+          "false",
         ),
       ],
       [undefined, "key-short", undefined, "key-short", undefined, undefined],
+    );
+  });
+
+  it("is not judged in an adaptive item, whose score builds over its attempts, so one attempt at its key says nothing of its maximum (§5.7)", () => {
+    assert.deepStrictEqual(
+      [scoredBy(["A"], [], "1", onlyB, "false"), scoredBy(["A"], [], "1", onlyB, "true")],
+      ["key-short", undefined],
     );
   });
 });
