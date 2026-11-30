@@ -3934,16 +3934,17 @@ export const bootFrame = (own: string): void => {
    * Read the content where the frame's viewport now stands, before any listener of the page's
    * answers the move (`markedChange`); where the frame read the content at this viewport since the
    * post (`read`) and it stands a step or more off that now, with no transition running, the
-   * content changed, taken as an observation here, since the root's box may be as tall as at the
-   * viewport it left and raise none; and take the move once the last post's echo has been judged,
-   * in a task after its `resize`: the viewport stands where it now is, so the next change of the
-   * content is one at a fixed viewport (`fixedAt`). Where that is within a step of a post whose
-   * echo was judged short of it, the host's tween has reached the post, and the echo is judged
-   * there once more (`rejudged`). A host's own move beside content that does not depend on the
-   * viewport's height raises no observation of the root's box, and only this tells the frame of it.
-   * Not while a transition that can move a box runs: the box's own observation takes the move once
-   * the transition ends. A box deferred for a transition that has ended is judged where this move
-   * stands, as a change at a fixed viewport.
+   * content changed, taken as an observation in a task after this rendering where no observation or
+   * later `resize` has come since, since the root's box may be as tall as at the viewport it left
+   * and raise none, and where one has come, that observation is the change's own; and take the move
+   * once the last post's echo has been judged, in a task after its `resize`: the viewport stands
+   * where it now is, so the next change of the content is one at a fixed viewport (`fixedAt`).
+   * Where that is within a step of a post whose echo was judged short of it, the host's tween has
+   * reached the post, and the echo is judged there once more (`rejudged`). A host's own move beside
+   * content that does not depend on the viewport's height raises no observation of the root's box,
+   * and only this tells the frame of it. Not while a transition that can move a box runs: the box's
+   * own observation takes the move once the transition ends. A box deferred for a transition that
+   * has ended is judged where this move stands, as a change at a fixed viewport.
    *
    * @constraint Taken only at the next observation, a host's move that raised none came with the
    *   content's next change, which read as the host's move and posted nothing: under a host adding
@@ -3958,6 +3959,11 @@ export const bootFrame = (own: string): void => {
    *   that viewport and one it had read raised no observation, the root as tall at both: the
    *   staircase beside a digit written in every rendering, with 300 px added at 2 s, stood at 834
    *   for 1132 in 5 runs of 10 under `pastjitter` (RED i10r8's X6).
+   * @constraint Taken as an observation at the `resize` itself, ahead of that rendering's own
+   *   observation of the root, a change was judged twice: a 100vh splash replaced by 1500 px under a
+   *   host moving the frame between its post and a pixel past it in every rendering probed a step
+   *   below its stop, the second observation spoiled the probe, and the frame stood at 182 for 1516
+   *   in 7 runs of 18, the strand at 326 in 9 (COLD i10's SC2 and STR under fin8j's jitter).
    */
   const resized = (): void => {
     const at = measured();
@@ -3965,20 +3971,23 @@ export const bootFrame = (own: string): void => {
     const { inline, read } = height;
     const [, was] = [...read].find(([stood]) => !apart(stood, at)) ?? [];
 
-    height.anchor = { at, content };
-    read.set(at, content);
-
-    if (
+    const anchor = { at, content };
+    const differs =
       was !== undefined &&
       inline !== undefined &&
       Math.abs(content - was) >= step() &&
-      transitions().length === 0
-    ) {
-      observed({ blockSize: content, inlineSize: inline }, false);
-    }
+      transitions().length === 0;
 
+    height.anchor = anchor;
+    read.set(at, content);
     setTimeout(() => {
       const { atPosted, block, early, posted } = height;
+
+      if (differs && height.anchor === anchor) {
+        observed({ blockSize: content, inlineSize: inline }, false);
+
+        return;
+      }
 
       if (!atPosted || early || posted === undefined || transitions().length > 0) {
         return;

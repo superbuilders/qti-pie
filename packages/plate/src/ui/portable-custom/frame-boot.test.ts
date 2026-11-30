@@ -8868,6 +8868,82 @@ const thresholdTickLife = async (run: Run): Promise<void> => {
 };
 
 /**
+ * Drive a run whose 100vh splash over 16 px stops at 182, its slope 1, under a host that moves the
+ * frame between its post and a pixel past it in every rendering, a `resize` and an observation
+ * each, and whose splash is then replaced by 1516 px at 182: the observation of that rendering is
+ * the change's, and the `resize` before it, which read the change at a viewport it had read 198
+ * at, takes no observation of its own. Taken at the `resize` itself, ahead of the observation, the
+ * change was judged twice, probed and sent back to its stop, and the frame stood at 182 for 1516
+ * (COLD i10's SC2 under fin8j's jitter, 7 runs of 18 on 800f26f0).
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const jitteredSplashLife = async (run: Run): Promise<void> => {
+  const observe = (blockSize: number): void => {
+    for (const observer of run.observers) {
+      observer([{ borderBoxSize: [{ blockSize, inlineSize: 600 }] }]);
+    }
+
+    ranOut(run);
+  };
+  const land = (pixels: number, from: number): void => {
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { from, height: pixels, kind: "landed", nonce, pixels, ratio: 1 }),
+    );
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { height: pixels, kind: "settled", nonce, pixels }),
+    );
+    ranOut(run);
+  };
+
+  const laid = { root: 0 };
+  const moved = (viewport: number, root: number): void => {
+    run.viewport.height = viewport;
+    run.boxes.set("root", { height: root, top: 0 });
+    dispatch(run.on, "resize", {});
+
+    if (root === laid.root) {
+      ranOut(run);
+    } else {
+      laid.root = root;
+      observe(root);
+    }
+  };
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = 150;
+  observe(166);
+  laid.root = 166;
+  land(166, 150);
+  moved(166, 182);
+  land(182, 166);
+  moved(182, 198);
+
+  for (const _ of [1, 2, 3]) {
+    moved(183, 199);
+    moved(182, 198);
+  }
+
+  moved(183, 199);
+  moved(182, 1516);
+  land(181, 182);
+  moved(181, 1516);
+  moved(182, 1516);
+  moved(181, 1516);
+  land(180, 181);
+  moved(180, 1516);
+  moved(181, 1516);
+  moved(180, 1516);
+
+  await setImmediate();
+};
+
+/**
  * Drive a run whose 400 px fit its first post, no slope kept, and whose host moves the frame from
  * 400 to 403, which the frame reads at its `resize` and takes, and then to 404, where 300 px are
  * added in that move's rendering before the observation: a mutation that moved the content at a
@@ -9798,6 +9874,13 @@ const lives: readonly {
     styled: true,
   },
   {
+    drive: jitteredSplashLife,
+    hash: `#${nonce}`,
+    name: "a splash replaced under a host that jitters every rendering",
+    outranked: "",
+    styled: true,
+  },
+  {
     drive: thresholdTickLife,
     hash: `#${nonce}`,
     name: "a tick beside a threshold the host's move crossed",
@@ -10280,6 +10363,7 @@ describe("the frame's boot, run", () => {
       "a step and a half read at a host's move back to a viewport read since the post: booted, height 391, height 512, height 632, height 629",
       "half a step read at a host's move back to a viewport read since the post: booted, height 391, height 512, height 632",
       "a change read at a host's move back as a transition runs: booted, height 391, height 512, height 632",
+      "a splash replaced under a host that jitters every rendering: booted, height 166, height 182, height 181, height 180, height 1516",
       "a tick beside a threshold the host's move crossed: booted, height 391, height 512, height 632",
       "a resize listener's mutation as a host moves the frame: booted, height 391, height 512, height 632, height 32",
       "a mutation a step and a half off the line in a host's move: booted, height 391, height 512, height 632, height 635",
