@@ -2874,10 +2874,10 @@ export const bootFrame = (own: string): void => {
    * host's move: where the content stands there as it stood, nothing; where not, the content
    * changed, a change at that viewport, taken as one, so a host that moves the frame back and forth
    * for ever cannot hide a change as its own move. A move to a viewport not seen since the post,
-   * after a mutation of the document since it, that leaves the content a step or more off the kept
-   * line is a change made with the host's move, and is followed as one; with no mutation, the
-   * content's move off the line is the viewport's, a query's step the move crossed, and posts
-   * nothing.
+   * after a mutation of the document since it that left the content a step or more off the kept
+   * line (`markedChange`), is a change made with the host's move, and is followed as one; with no
+   * mutation, the content's move off the line is the viewport's, a query's step the move crossed,
+   * and posts nothing.
    *
    * @param sample The content now, at the viewport it stands in.
    * @param before The content at the last observation, unrounded.
