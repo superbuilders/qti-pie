@@ -3304,21 +3304,41 @@ export const bootFrame = (own: string): void => {
   };
 
   /**
-   * The animations and transitions the root and the body run now, running or paused.
+   * The transitions the root and the body run now, running or paused: the probe's own `transition:
+   * none` cancels any of them, whatever its property, and a transition outranks every declaration,
+   * the probe's `!important` layer among them. No animation does either: an animation's values sit
+   * in the animation origin, below every `!important` author declaration, so the probe's layer
+   * outranks a keyframe of a pinned property as it does the page's own, and its `transition: none`
+   * touches no animation; the pins are checked while one runs, an infinite one too.
    *
    * @returns Them.
+   * @constraint Waiting for every animation of the root's or the body's to end, the check never
+   *   ran beside an infinite one: a body pulsing its background for ever, its style attribute's
+   *   `height: 200px !important` held 1200 px of content inside 216, named by nothing (RED
+   *   i10r4's B8, Q16 and Q19; CLEAN i10r4's X7 and X8, K4's commented `!important` under an
+   *   infinite and a 3 s animation).
+   * @constraint A residue: a transition of the root's or the body's that a page restarts without
+   *   end, as RED's TS1 restarts one on content every 200 ms, defers the check for as long as it
+   *   runs, and an outranked pin goes unnamed meanwhile; the heights the frame posts then are the
+   *   outranked element's.
+   * @see https://drafts.csswg.org/css-cascade-5/#cascade-origin
+   * @see https://drafts.csswg.org/css-transitions-1/#starting
    */
   const animating = (): readonly Animation[] =>
     [document.documentElement, document.body].flatMap((element) =>
       element
         .getAnimations()
-        .filter(({ playState }) => playState === "running" || playState === "paused"),
+        .filter(
+          (animation) =>
+            animation instanceof CSSTransition &&
+            (animation.playState === "running" || animation.playState === "paused"),
+        ),
     );
 
   /**
    * Check the pins (`unpinned`), and where a declaration outranks one, post the failure, once: no
-   * height is posted after it. Called only while the root and the body run no animation or
-   * transition (`postHeight`, `judgedAfter`): where they run one, the check waits for its end, an
+   * height is posted after it. Called only while the root and the body run no transition
+   * (`animating`, `postHeight`, `judgedAfter`): where they run one, the check waits for its end, an
    * event, and runs then (`checkedSoon`), so the boot's own reads never cut a tween of the page's
    * short, nor read one.
    *

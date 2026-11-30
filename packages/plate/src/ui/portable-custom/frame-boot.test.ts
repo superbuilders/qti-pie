@@ -6545,7 +6545,14 @@ interface Run {
   readonly held: { bottom: number; height: number; width: number }[];
   readonly tweens: Set<string>;
   readonly reads: Map<string, (probed: number) => number>;
-  readonly running: { finished: Promise<null>; playState: string }[];
+  readonly running: object[];
+  readonly tweening: Set<string>;
+  readonly transitionOf: (property: string, finished: Promise<null>, playState: string) => object;
+  readonly animationOf: (
+    properties: readonly string[],
+    finished: Promise<null>,
+    playState: string,
+  ) => object;
   readonly outranked: Map<string, string>;
   readonly overflows: Set<string>;
   readonly probes: { count: number };
@@ -6678,24 +6685,49 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
 
     readonly transitionProperty: string;
 
-    constructor(key: string) {
+    readonly finished: Promise<null>;
+
+    readonly playState: string;
+
+    constructor(key: string, finished: Promise<null>, playState: string) {
       this.#key = key;
       this.transitionProperty = key.slice(key.indexOf(":") + 1);
+      this.finished = finished;
+      this.playState = playState;
     }
-
-    readonly finished = Promise.resolve(null);
-
-    readonly playState = "running";
 
     cancel(): void {
       tweening.delete(this.#key);
     }
   }
-  const running: { finished: Promise<null>; playState: string }[] = [];
+  class RunEffect {
+    readonly #properties: readonly string[];
+
+    constructor(properties: readonly string[]) {
+      this.#properties = properties;
+    }
+
+    getKeyframes(): readonly Record<string, number | string>[] {
+      return [0, 1].map((offset) => {
+        const entries: [string, number | string][] = [
+          ["computedOffset", offset],
+          ["easing", "linear"],
+          ["offset", offset],
+          ...this.#properties.map((property): [string, string] => [
+            property,
+            `${String(offset)}px`,
+          ]),
+        ];
+
+        return Object.fromEntries(entries);
+      });
+    }
+  }
+  const running: object[] = [];
   const animationsOf = (name: string) => (): readonly object[] => [
     ...[...tweening]
       .filter((key) => key.startsWith(`${name}:`))
-      .map((key) => new RunTransition(key)),
+      .map((key) => new RunTransition(key, Promise.resolve(null), "running")),
     ...(name === "body" ? running : []),
   ];
   const probes = { count: 0 };
@@ -6799,6 +6831,7 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
         return true;
       }
     },
+    KeyframeEffect: RunEffect,
     MutationObserver: class {
       readonly observed: Document[] = [];
 
@@ -7017,6 +7050,11 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
 
   return {
     acked,
+    animationOf: (properties: readonly string[], finished: Promise<null>, playState: string) => ({
+      effect: new RunEffect(properties),
+      finished,
+      playState,
+    }),
     animations,
     boxes,
     clone: (data) => {
@@ -7066,6 +7104,9 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
     running,
     sheets,
     timers,
+    transitionOf: (property: string, finished: Promise<null>, playState: string) =>
+      new RunTransition(`body:${property}`, finished, playState),
+    tweening,
     tweens,
     viewport,
   };
@@ -8275,8 +8316,34 @@ const rootTweened = async (run: Run): Promise<void> => {
 };
 
 /**
- * Drive a run whose body runs an animation as the frame observes it, then, as that one ends,
- * another, which ends too: the pins are checked only once both have.
+ * Drive a run whose body pulses its background for ever, beside an animation with no keyframe
+ * effect, while its height a declaration outranks holds it at 200 px over what overflows it: at
+ * an observation.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const bodyPulsed = async (run: Run): Promise<void> => {
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.running.push(
+    run.animationOf(["backgroundColor"], Promise.withResolvers<null>().promise, "running"),
+    { effect: null, finished: Promise.withResolvers<null>().promise, playState: "running" },
+  );
+  run.overflows.add("body");
+  run.outranked.set("body:height", "200px");
+
+  for (const observer of run.observers) {
+    observer([{ borderBoxSize: [{ blockSize: 216, inlineSize: 600 }] }]);
+  }
+
+  ranOut(run);
+  await setImmediate();
+};
+
+/**
+ * Drive a run whose body runs a transition of its height as the frame observes it, then, as that
+ * one ends, a paused one of its top margin, which ends too: the pins are checked only once both
+ * have.
  *
  * @param run The run, its script evaluated.
  * @returns Once the run has been driven.
@@ -8287,8 +8354,8 @@ const bodyAnimated = async (run: Run): Promise<void> => {
 
   dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
   run.running.push(
-    { finished: first.promise, playState: "running" },
-    { finished: Promise.resolve(null), playState: "finished" },
+    run.transitionOf("height", first.promise, "running"),
+    run.animationOf(["height"], Promise.resolve(null), "finished"),
   );
 
   for (const observer of run.observers) {
@@ -8296,7 +8363,7 @@ const bodyAnimated = async (run: Run): Promise<void> => {
   }
 
   ranOut(run);
-  run.running.splice(0, 1, { finished: second.promise, playState: "paused" });
+  run.running.splice(0, 1, run.transitionOf("margin-top", second.promise, "paused"));
   first.resolve(null);
   await setImmediate();
   run.running.splice(0, 1);
@@ -8825,6 +8892,13 @@ const lives: readonly {
     styled: true,
   },
   {
+    drive: bodyPulsed,
+    hash: `#${nonce}`,
+    name: "the body pulsing for ever beside its height outranked",
+    outranked: "",
+    styled: true,
+  },
+  {
     drive: bodyTaller,
     hash: `#${nonce}`,
     name: "the body's height outranked above its content",
@@ -9229,6 +9303,7 @@ describe("the frame's boot, run", () => {
       "a host's own moves beside a contracting slope: booted, height 450, height 525, height 600, height 600, height 640",
       "the root's height tweened past the boot's own transition: booted, height 300",
       "the body animated as the frame observes it: booted, height 300",
+      'the body pulsing for ever beside its height outranked: booted, failed {"cause":"unpinned","element":"body","property":"height"}',
       'the body\'s height outranked above its content: booted, failed {"cause":"unpinned","element":"body","property":"height"}',
       'the root\'s height outranked with no observation: booted, height 300, failed {"cause":"unpinned","element":"root","property":"height"}',
       'a PCI\'s script outranking a pin: booted, height 300, failed {"cause":"unpinned","element":"body","property":"position"}',
@@ -9300,7 +9375,7 @@ describe("the frame's boot, run", () => {
 
     dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
     run.overflows.add("body");
-    run.running.push({ finished: fade.promise, playState: "running" });
+    run.running.push(run.transitionOf("background-color", fade.promise, "running"));
 
     for (const observer of run.observers) {
       observer([{ borderBoxSize: [{ blockSize: 300, inlineSize: 600 }] }]);
@@ -9319,6 +9394,46 @@ describe("the frame's boot, run", () => {
       { after: run.probes.count > 0, during },
       { after: true, during: 0 },
       "a probe sets the body's height with `transition: none`, which cancels a transition of the body's own running then, a 2 s background fade jumping to its end (CLEAN i10r): an observation while the body animates posts its height and leaves the pins to a check once the animation has ended, and that check probes them",
+    );
+  });
+
+  it("checks the pins while the root or the body runs an animation, an infinite one too, whatever it animates, and waits only for a transition: RED i10r4's B8 and CLEAN i10r4's X7", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const failedBeside = async (made: (run: Run) => object): Promise<boolean> => {
+      const run = ran(scriptOf(page.html), `#${nonce}`, true, "");
+
+      dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+      run.running.push(made(run));
+      run.overflows.add("body");
+      run.outranked.set("body:height", "200px");
+
+      for (const observer of run.observers) {
+        observer([{ borderBoxSize: [{ blockSize: 216, inlineSize: 600 }] }]);
+      }
+
+      ranOut(run);
+      await setImmediate();
+
+      return run.posted.some(({ kind }) => kind === "failed");
+    };
+
+    assert.deepStrictEqual(
+      {
+        background: await failedBeside((run) =>
+          run.animationOf(["backgroundColor"], Promise.withResolvers<null>().promise, "running"),
+        ),
+        height: await failedBeside((run) =>
+          run.animationOf(["height"], Promise.withResolvers<null>().promise, "running"),
+        ),
+        outline: await failedBeside((run) =>
+          run.animationOf(["outlineWidth"], Promise.withResolvers<null>().promise, "paused"),
+        ),
+        transition: await failedBeside((run) =>
+          run.transitionOf("background-color", Promise.withResolvers<null>().promise, "running"),
+        ),
+      },
+      { background: true, height: true, outline: true, transition: false },
+      "a body held at 200 px over its content by its own `!important` height, beside an infinite animation of its background, its height or its outline, running or paused, fails by name at once: an animation's values sit below every `!important` author declaration, the probe's layer among them, so none can move what the probe reads. Beside a transition, which outranks the probe and which the probe's `transition: none` would cancel, the check waits for its end. Waiting for every animation, the check never ran beside an infinite pulse, and the height went unnamed (RED i10r4's B8: Q16 and Q19 in Chrome, 216 px for 1200; CLEAN i10r4's X7 and X8)",
     );
   });
 
@@ -9356,7 +9471,7 @@ describe("the frame's boot, run", () => {
         snapped: await failedWhere((probed) => probed - 1 / 128, ""),
       },
       { partway: true, serialized: false, snapped: false },
-      "the boot moves the body's height 100 px and reads it back: read 30 px moved, held there by what outranks the pin, it fails by name; read 1/128 px short, as a layout's grid takes it, the pin holds. A verdict of any move held the first, and one of the whole move failed the second. A height of 411.078125 px reads `411.078px`, as Chrome serializes a computed length to three decimals: moved to that reading plus 100, it lays out at 511.0625 and reads `511.062px`, 0.016 px off, past a layout unit, and the pin read as outranked (TR1 in Chrome 158); moved to a whole number of pixels, 511, it reads exactly that",
+      "the boot moves the body's height 100 px and reads it back: read 30 px moved, held there by what outranks the pin, it fails by name; read 1/128 px short, as a layout's grid takes it, the pin holds. A verdict of any move held the first, and one of the whole move failed the second. A height of 411.078125 px reads `411.078px`, as Chrome serializes a computed length to three decimals: moved to that reading plus 100, it lays out at 511.0625 and reads `511.062px`, 0.016 px off, past a layout unit, and the pin read as outranked (TR1 in Chrome 158); moved to a whole number of pixels, 511, it reads exactly that.",
     );
   });
 

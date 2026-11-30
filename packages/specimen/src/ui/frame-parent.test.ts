@@ -1748,6 +1748,16 @@ describe("plate's PCI frame page in Chrome", () => {
             'document.documentElement.style.backgroundColor = "rgb(0, 0, 255)"; setTimeout(function () { document.title = document.documentElement.getAnimations().map(function (each) { return each.playState; }).join() || "none"; }, 1000);',
           ),
         );
+        const b8 = yield* laidIn(
+          page.html
+            .replace("<body", '<body style="height:200px!important"')
+            .replace(
+              "<title></title>",
+              "<title></title><style>@keyframes pulse{from{background:#fff}to{background:#eee}}body{animation:pulse 1s infinite alternate}</style>",
+            ),
+          page.headers,
+          contracting,
+        );
         const k10 = yield* laidIn(
           page.html.replace("<body", '<body style="height:5000px!important"'),
           page.headers,
@@ -1763,12 +1773,14 @@ describe("plate's PCI frame page in Chrome", () => {
 
         assert.deepStrictEqual(
           {
+            b8: failureIn(b8),
             fade: { ends: endOf(fade), failure: failureIn(fade), running: fade.title },
             k10: failureIn(k10),
             k11: failureIn(k11),
             q15: { ends: endOf(q15), failure: failureIn(q15) },
           },
           {
+            b8: outranked("body", "height"),
             fade: {
               ends: "632 for 632, posted 632 last, at most 3 posts after ready",
               failure: "",
@@ -1778,7 +1790,7 @@ describe("plate's PCI frame page in Chrome", () => {
             k11: outranked("body", "height"),
             q15: { ends: "632 for 632, posted 632 last, at most 3 posts after ready", failure: "" },
           },
-          "a probe sets its own transition to none on the element it moves, which cancels a transition of the element's own running then, and which an `!important` transition in the element's style attribute outranks, the move then running a tween: so the boot probes no pin while the root or the body runs an animation or a transition, and checks them once each has ended, an event. A page whose root's style attribute carries `transition: all 1s !important` beside `interpolate-size: allow-keywords` reaches 632 with no failure; probed through its tween, the root read unmoved and every PCI on the page failed by name (RED i10r's Q15). A root whose background fades over 2 s, its content overflowing the frame's first viewport, still runs its fade a second in, the frame at 632; probed, it jumped to its end (CLEAN i10r). A body held at 5000 px over the PCI's 300 px and 50vh, by its own style attribute or a shadow root's `:host` rule, overflows nothing, and fails by name, its content box taller than what it holds; unnamed, the frame posted 5016 for 300 px of content (RED i10r's K10 and K11)",
+          "a probe sets its own transition to none on the element it moves, which cancels a transition of the element's own running then, and which an `!important` transition in the element's style attribute outranks, the move then running a tween: so the boot probes no pin while the root or the body runs a transition, and checks them once each has ended, an event. A page whose root's style attribute carries `transition: all 1s !important` beside `interpolate-size: allow-keywords` reaches 632 with no failure; probed through its tween, the root read unmoved and every PCI on the page failed by name (RED i10r's Q15). A root whose background fades over 2 s, its content overflowing the frame's first viewport, still runs its fade a second in, the frame at 632; probed, it jumped to its end (CLEAN i10r). A body held at 5000 px over the PCI's 300 px and 50vh, by its own style attribute or a shadow root's `:host` rule, overflows nothing, and fails by name, its content box taller than what it holds; unnamed, the frame posted 5016 for 300 px of content (RED i10r's K10 and K11). A body held at 200 px the same way while it pulses its background for ever fails by name: an animation sits below the probe's `!important`, so the check runs beside it; waiting for that animation's end, it never ran (RED i10r4's B8, CLEAN i10r4's X7)",
         );
       }),
   );
