@@ -13,10 +13,14 @@
  */
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { Array as Arr, Effect, Function, Redacted, Result } from "effect";
+import { Array as Arr, ConfigProvider, Effect, Function, Redacted, Result } from "effect";
 import { Client } from "pg";
 import { clusterDatabase, migrationConnection, roleConnections } from "#pantry/db/connection.ts";
-import { fileDatabase, migrationClientOf } from "#pantry/test/file-database.ts";
+import {
+  FileDatabaseRefused,
+  fileDatabase,
+  migrationClientOf,
+} from "#pantry/test/file-database.ts";
 import { hasLease } from "#pantry/test/settings.ts";
 import type { WritingFile } from "#pantry/test/writing-files.ts";
 
@@ -201,6 +205,52 @@ describe.skipIf(!hasLease)("A test file's database, on the lease", () => {
         );
         yield* Effect.ignore(Effect.tryPromise(() => session.end()));
         yield* asOwner(`DROP ROLE "${probe}"`, []);
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+  it.effect(
+    "is refused while a session holds its template, the refusal naming that session's backend",
+    () =>
+      Effect.gen(function* heldTemplate() {
+        const lane = yield* clusterDatabase;
+        const template = `${lane}_held`;
+        yield* asOwner(`DROP DATABASE IF EXISTS "${template}" WITH (FORCE)`, []);
+        yield* asOwner(`CREATE DATABASE "${template}" TEMPLATE template0`, []);
+
+        const refused = yield* Effect.scoped(
+          Effect.gen(function* hold() {
+            const holder = yield* Effect.acquireRelease(
+              migrationClientOf(template).pipe(
+                Effect.tap((client) => Effect.promise(() => client.connect())),
+              ),
+              (client) => Effect.promise(() => client.end()),
+            );
+            const { rows } = yield* Effect.promise(() =>
+              holder.query<{ pid: number }>("SELECT pg_backend_pid() AS pid"),
+            );
+            const copied = yield* Effect.result(
+              Effect.scoped(fileDatabase(file)).pipe(
+                Effect.provide(
+                  ConfigProvider.layer(
+                    ConfigProvider.fromUnknown({ ...process.env, QTI_PIE_PG_DATABASE: template }),
+                  ),
+                ),
+              ),
+            );
+
+            return { copied, pid: rows[0]?.pid };
+          }),
+        );
+        yield* asOwner(`DROP DATABASE "${template}" WITH (FORCE)`, []);
+
+        const connected =
+          Result.isFailure(refused.copied) && refused.copied.failure instanceof FileDatabaseRefused
+            ? refused.copied.failure.connected
+            : undefined;
+        assert.isDefined(connected, "the copy of a held template is refused");
+        assert.isTrue(
+          connected.some((backend) => backend.startsWith(`pid ${String(refused.pid)}, `)),
+          `the refusal names the holding session's backend, pid ${String(refused.pid)}: ${connected.join("; ")}`,
+        );
       }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

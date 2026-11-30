@@ -14,7 +14,7 @@
  *
  * @module
  */
-import { Array as Arr, Effect, Layer, Option, Redacted, Schema } from "effect";
+import { Array as Arr, Effect, Layer, Option, Redacted, Result, Schema } from "effect";
 import { Client } from "pg";
 import {
   DatabaseName,
@@ -33,17 +33,22 @@ const maintenanceDatabase = "postgres";
 
 /**
  * A statement the migration identity ran on the maintenance database that PostgreSQL refused; its
- * `cause` is the driver's error, which a reporter prints beside the message.
+ * `cause` is the driver's error, which a reporter prints beside the message, and `connected` each
+ * backend standing in a database the statement names when it was refused, read on the same session
+ * (`pg_stat_activity`), since a copy is refused while a session holds its template (55006) and a
+ * drop while a backend it may not end stands (42501): the refusal names who held it.
  */
 export class FileDatabaseRefused extends Schema.TaggedError<FileDatabaseRefused>()(
   "FileDatabaseRefused",
-  { cause: Schema.Unknown, statement: Schema.String },
+  { cause: Schema.Unknown, connected: Schema.Array(Schema.String), statement: Schema.String },
 ) {
   /**
-   * The statement, and what the migration identity needs.
+   * The statement, what the migration identity needs, and the backends it met.
    */
   override get message(): string {
-    return `PostgreSQL refused ${this.statement} for the lane's migration identity, which needs CREATEDB and to own the lane's database`;
+    const backends = this.connected.length === 0 ? "none" : this.connected.join("; ");
+
+    return `PostgreSQL refused ${this.statement} for the lane's migration identity, which needs CREATEDB and to own the lane's database; backends connected to the databases it names: ${backends}`;
   }
 }
 
@@ -74,26 +79,58 @@ export const migrationClientOf = (database: string) =>
   });
 
 /**
+ * Each backend but the reader's own standing in one of `databases`, as its pid, role, kind, state
+ * and database, read on `client`'s session; where the read is itself refused, its reason.
+ *
+ * @param client - A connected client of the maintenance database.
+ * @param databases - The databases.
+ * @returns The backends, in pid order.
+ */
+const connectedTo = (client: Client, databases: readonly string[]) =>
+  Effect.map(
+    Effect.result(
+      Effect.tryPromise(() =>
+        client.query<{ backend: string }>(
+          "SELECT format('pid %s, %s, %s, %s, in %s', pid, usename, backend_type, coalesce(state, 'no state'), datname) AS backend FROM pg_stat_activity WHERE datname = ANY($1::text[]) AND pid <> pg_backend_pid() ORDER BY pid",
+          [[...databases]],
+        ),
+      ),
+    ),
+    (read) =>
+      Result.isSuccess(read)
+        ? read.success.rows.map(({ backend }) => backend)
+        : [`unread: ${read.failure.message}`],
+  );
+
+/**
  * One statement on the maintenance database, as the lane's migration identity
  * ({@link migrationClientOf}), on a session of its own.
  *
  * @param statement - The statement.
+ * @param databases - The databases it names, whose backends a refusal reports.
  * @returns Completes once it has run; fails with {@link FileDatabaseRefused}.
  */
-const onMaintenance = (statement: string) =>
+const onMaintenance = (statement: string, databases: readonly string[]) =>
   Effect.acquireUseRelease(
     migrationClientOf(maintenanceDatabase).pipe(
       Effect.tap((client) =>
         Effect.tryPromise({
-          catch: (cause) => FileDatabaseRefused.make({ cause, statement: "connect" }),
+          catch: (cause) =>
+            FileDatabaseRefused.make({ cause, connected: [], statement: "connect" }),
           try: () => client.connect(),
         }),
       ),
     ),
     (client) =>
-      Effect.tryPromise({
-        catch: (cause) => FileDatabaseRefused.make({ cause, statement }),
-        try: () => client.query(statement),
+      Effect.gen(function* run() {
+        const ran = yield* Effect.result(Effect.tryPromise(() => client.query(statement)));
+        if (Result.isSuccess(ran)) {
+          return ran.success;
+        }
+
+        const connected = yield* connectedTo(client, databases);
+
+        return yield* FileDatabaseRefused.make({ cause: ran.failure.cause, connected, statement });
       }),
     (client) => Effect.promise(() => client.end()),
   );
@@ -132,11 +169,14 @@ export const fileDatabase = (file: string) =>
     const lane = yield* clusterDatabase;
     const database = yield* Schema.decodeUnknownEffect(DatabaseName)(`${lane}_${file}`);
 
-    const drop = onMaintenance(`DROP DATABASE IF EXISTS "${database}" WITH (FORCE)`);
+    const drop = onMaintenance(`DROP DATABASE IF EXISTS "${database}" WITH (FORCE)`, [database]);
 
     yield* drop;
     yield* Effect.acquireRelease(
-      onMaintenance(`CREATE DATABASE "${database}" TEMPLATE "${lane}" STRATEGY FILE_COPY`),
+      onMaintenance(`CREATE DATABASE "${database}" TEMPLATE "${lane}" STRATEGY FILE_COPY`, [
+        database,
+        lane,
+      ]),
       () => Effect.orDie(drop),
     );
 
