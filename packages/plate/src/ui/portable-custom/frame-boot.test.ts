@@ -9005,6 +9005,64 @@ const pastJitterLife = async (run: Run): Promise<void> => {
 };
 
 /**
+ * Drive a run of 434 px of content that fits its first post, under a host that holds the frame 5
+ * and 9 px past each post in turn, a `resize` each; 300 px are added at 443 before the frame has
+ * read the content there, and its `resize` at 443 reads 734 where it read 434: that rendering's
+ * observation is a change at a viewport read since the post, followed, 734. Taken as the host's
+ * move, it gave a line through 434 at 439 and 734 at 443, a slope of 75, and the move back to 439
+ * judged the change by it, probing below the stop for good (RED i10r8's X5 under `twovp`, 2 runs
+ * of 9).
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const twoViewportLife = async (run: Run): Promise<void> => {
+  const observe = (blockSize: number): void => {
+    for (const observer of run.observers) {
+      observer([{ borderBoxSize: [{ blockSize, inlineSize: 600 }] }]);
+    }
+
+    ranOut(run);
+  };
+  const land = (pixels: number, from: number): void => {
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { from, height: pixels, kind: "landed", nonce, pixels, ratio: 1 }),
+    );
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { height: pixels, kind: "settled", nonce, pixels }),
+    );
+    ranOut(run);
+  };
+
+  const stood = (viewport: number): void => {
+    run.viewport.height = viewport;
+    dispatch(run.on, "resize", {});
+    ranOut(run);
+  };
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = 150;
+  run.boxes.set("root", { height: 434, top: 0 });
+  observe(434);
+  run.viewport.height = 439;
+  land(434, 150);
+  stood(439);
+  stood(443);
+  stood(439);
+  run.viewport.height = 443;
+  run.boxes.set("root", { height: 734, top: 0 });
+  dispatch(run.on, "resize", {});
+  observe(734);
+  stood(439);
+  stood(443);
+  await setImmediate();
+};
+
+/**
  * Drive a run whose 400 px fit its first post, no slope kept, and whose host moves the frame from
  * 400 to 403, which the frame reads at its `resize` and takes, and then to 404, where 300 px are
  * added in that move's rendering before the observation: a mutation that moved the content at a
@@ -9949,6 +10007,13 @@ const lives: readonly {
     styled: true,
   },
   {
+    drive: twoViewportLife,
+    hash: `#${nonce}`,
+    name: "a change at a viewport read since the post, under a host 5 and 9 px past its post",
+    outranked: "",
+    styled: true,
+  },
+  {
     drive: thresholdTickLife,
     hash: `#${nonce}`,
     name: "a tick beside a threshold the host's move crossed",
@@ -10433,6 +10498,7 @@ describe("the frame's boot, run", () => {
       "a change read at a host's move back as a transition runs: booted, height 391, height 512, height 632",
       "a splash replaced under a host that jitters every rendering: booted, height 166, height 182, height 181, height 180, height 1516",
       "a change found at a viewport read since the post, under a host past its post: booted, height 877, height 477, height 1177",
+      "a change at a viewport read since the post, under a host 5 and 9 px past its post: booted, height 434, height 734",
       "a tick beside a threshold the host's move crossed: booted, height 391, height 512, height 632",
       "a resize listener's mutation as a host moves the frame: booted, height 391, height 512, height 632, height 32",
       "a mutation a step and a half off the line in a host's move: booted, height 391, height 512, height 632, height 635",

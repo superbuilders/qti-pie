@@ -321,7 +321,8 @@ type Fit =
  * post and posted nothing, what that judgment was made from (`Judged`), none otherwise; and each
  * viewport, as measured, an observation stood at since the last post, with the root's block size
  * there (`fixedAt`); and each viewport the frame's own `resize` read the root's height at since the
- * last post, with that height, each pair read together (`resized`).
+ * last post, with that height, each pair read together (`resized`), and the last such viewport it
+ * read again to find the root a step or more off, with what it read there first, none before.
  */
 interface Followed {
   anchor: { readonly at: number; readonly content: number };
@@ -343,6 +344,7 @@ interface Followed {
   ratio: number;
   read: Map<number, number>;
   rechained: boolean;
+  reread: readonly [number, number] | undefined;
   scale: string | undefined;
   seen: Map<number, number>;
   settled: boolean;
@@ -1986,6 +1988,7 @@ export const bootFrame = (own: string): void => {
     ratio: 1,
     read: new Map(),
     rechained: false,
+    reread: undefined,
     scale: undefined,
     seen: new Map(),
     settled: false,
@@ -2054,6 +2057,7 @@ export const bootFrame = (own: string): void => {
     height.settled = false;
     height.short = undefined;
     height.read.clear();
+    height.reread = undefined;
     height.seen.clear();
     post({ kind: "height", nonce, pixels: clamped });
   };
@@ -2867,6 +2871,23 @@ export const bootFrame = (own: string): void => {
   };
 
   /**
+   * The content the frame read at a viewport since the last post, with that viewport: where an
+   * observation stood there (`seen`), or, where none did, where the frame's `resize` found it
+   * changed since it read it there first (`reread`); none otherwise.
+   *
+   * @param at The viewport's height, as measured.
+   * @returns The viewport read and the content there, none where none was read.
+   */
+  const readAt = (at: number): readonly [number, number] | undefined => {
+    const { reread, seen } = height;
+
+    return (
+      [...seen].find(([stood]) => !apart(stood, at)) ??
+      (reread !== undefined && !apart(reread[0], at) ? reread : undefined)
+    );
+  };
+
+  /**
    * Take an observation made where the frame's last post had already been echoed: a change of the
    * content at a fixed viewport, followed by the kept slope (`changed`), or a chain where no slope
    * is kept; or, where the viewport moved since, as measured, a host's own move of the frame, which
@@ -2883,6 +2904,8 @@ export const bootFrame = (own: string): void => {
    * host's move: where the content stands there as it stood, nothing; where not, the content
    * changed, a change at that viewport, taken as one, so a host that moves the frame back and forth
    * for ever cannot hide a change as its own move. A move to a viewport not seen since the post,
+   * where the frame's `resize` found the content changed since it read it there before (`reread`)
+   * is a move back as well, its change judged as one. A move to a viewport not seen since the post,
    * after a mutation of the document since it that moved the content a step or more at a
    * viewport the frame had read it at (`markedChange`), is a change made with the host's move,
    * where the content stands off the kept line, or a step or more off the content last observed
@@ -2912,6 +2935,11 @@ export const bootFrame = (own: string): void => {
    *   479 for 1177 in 3 runs of 3, where landed I10L fits it (RED i10r5's B11, SH10 under
    *   pastjitter). Taking every content signal for a change instead looped a staircase under a host
    *   tweening in steps, its transitions' ends signalling at each pause.
+   * @constraint Taken as the host's move where the frame's `resize` had just found the content
+   *   there changed since it read it, a change landing at a viewport read since the post gave a
+   *   line through the content before and after it: 434 px with 300 px added under a host 5 and 9
+   *   px past each post read a slope of 75, and the move back judged the change by it, probing
+   *   below its stop for good, 439 for 734 in 2 runs of 9 (RED i10r8's X5 under `twovp`).
    * @constraint Held for the host's rest at its post wherever it was seen, a change found when a host
    *   that stands a pixel or two past its post moved the frame back to a viewport read since the post
    *   waited for a rest that never came: the flip with 300 px added stood at 479 for 1177 in 3 runs
@@ -2923,7 +2951,7 @@ export const bootFrame = (own: string): void => {
    */
   const fixedAt = (sample: Echoed, before: number, stood: number, pixels: number): void => {
     const { seen, slope } = height;
-    const back = [...seen].find(([at]) => !apart(at, sample.at));
+    const back = readAt(sample.at);
 
     if (!seen.has(stood)) {
       seen.set(stood, before);
@@ -3986,6 +4014,11 @@ export const bootFrame = (own: string): void => {
 
     height.anchor = anchor;
     read.set(at, content);
+
+    if (differs) {
+      height.reread = [at, was];
+    }
+
     setTimeout(() => {
       const { atPosted, block, early, posted } = height;
 
