@@ -334,6 +334,7 @@ interface Followed {
   looked: Looked | undefined;
   looking: boolean;
   moved: boolean;
+  mutated: boolean;
   posted: number | undefined;
   ratio: number;
   rechained: boolean;
@@ -1974,6 +1975,7 @@ export const bootFrame = (own: string): void => {
     looked: undefined,
     looking: false,
     moved: false,
+    mutated: false,
     posted: undefined,
     ratio: 1,
     rechained: false,
@@ -2041,6 +2043,7 @@ export const bootFrame = (own: string): void => {
     height.from = undefined;
     height.looked = undefined;
     height.moved = false;
+    height.mutated = false;
     height.settled = false;
     height.short = undefined;
     height.seen.clear();
@@ -2835,7 +2838,11 @@ export const bootFrame = (own: string): void => {
    * have moved the slope. A move back to a viewport an observation stood at since the post is no
    * host's move: where the content stands there as it stood, nothing; where not, the content
    * changed, a change at that viewport, taken as one, so a host that moves the frame back and forth
-   * for ever cannot hide a change as its own move.
+   * for ever cannot hide a change as its own move. A move to a viewport not seen since the post,
+   * after a mutation of the document since it, that leaves the content a step or more off the kept
+   * line is a change made with the host's move, and is followed as one; with no mutation, the
+   * content's move off the line is the viewport's, a query's step the move crossed, and posts
+   * nothing.
    *
    * @param sample The content now, at the viewport it stands in.
    * @param before The content at the last observation, unrounded.
@@ -2853,6 +2860,12 @@ export const bootFrame = (own: string): void => {
    *   replaced by 1500 px, landed in one and was never followed: the frame stood at 182 for 1516 in
    *   10 runs of 10, and STR at 326 for 1516 in 7, where landed I10L fits both (COLD i10r4's SC2
    *   and STR under rafjitter, Chrome 158).
+   * @constraint A host that sets the frame a pixel past each post and then a pixel or two more in
+   *   alternate frames moved the viewport at the observation a 300 px block landed in, so the block
+   *   was the host's move, the wait for the post's rest blocking the answer, and the flip stood at
+   *   479 for 1177 in 3 runs of 3, where landed I10L fits it (RED i10r5's B11, SH10 under
+   *   pastjitter). Taking every content signal for a change instead looped a staircase under a host
+   *   tweening in steps, its transitions' ends signalling at each pause.
    * @constraint A tween's pause is no viewport the frame stands at: the 25vh block of RED's P4 (50vh over 300 px), removed while a host's tween rested at 1214 on the way to the estimate 1264, made a slope of 0.5 where 0.75 was kept, and the kept slope through the content there put the fixed point at 50: the frame collapsed to it, 37 for 335 at the end of 9 s (Chrome 158). Content that grows at least as fast is probed and goes back to its stop, which re-adds nothing, so its change is followed at once.
    */
   const fixedAt = (sample: Echoed, before: number, stood: number, pixels: number): void => {
@@ -2867,6 +2880,18 @@ export const bootFrame = (own: string): void => {
 
     if (apart(sample.at, stood) && back === undefined) {
       seen.set(sample.at, sample.content);
+
+      if (height.mutated && slope !== undefined) {
+        const along = before + slope * (sample.at - stood);
+
+        if (Math.abs(sample.content - along) >= step()) {
+          height.short = undefined;
+          changed(slope, sample, along, pixels);
+
+          return;
+        }
+      }
+
       sampled({ at: stood, content: before, viewport: sample.viewport }, sample);
       rejudged(sample, pixels);
       answered(sample);
@@ -3766,6 +3791,7 @@ export const bootFrame = (own: string): void => {
   new MutationObserver(() => {
     keepPinsFirst();
     noted();
+    height.mutated = true;
     checkedSoon();
   }).observe(document, {
     attributes: true,

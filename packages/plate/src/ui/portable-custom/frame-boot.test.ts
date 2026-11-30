@@ -8368,6 +8368,110 @@ const jitteredBackLife = async (run: Run): Promise<void> => {
 };
 
 /**
+ * Drive a run under a host that moves the frame between its stop and a pixel past it: 50vh over
+ * 300 px reaches 632, the host moves it to 633, back to 632, and to 633 and 1/64 px, a viewport
+ * seen since the post to within what a range query tells apart, where 100 px fewer stand: a change
+ * at that viewport, followed.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const jitteredDropLife = async (run: Run): Promise<void> => {
+  const observe = (blockSize: number): void => {
+    for (const observer of run.observers) {
+      observer([{ borderBoxSize: [{ blockSize, inlineSize: 600 }] }]);
+    }
+
+    ranOut(run);
+  };
+  const land = (pixels: number, from: number): void => {
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { from, height: pixels, kind: "landed", nonce, pixels, ratio: 1 }),
+    );
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { height: pixels, kind: "settled", nonce, pixels }),
+    );
+    ranOut(run);
+  };
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = 150;
+  observe(391);
+  land(391, 150);
+  run.viewport.height = 391;
+  observe(511.5);
+  land(512, 391);
+  run.viewport.height = 512;
+  observe(572);
+  land(632, 512);
+  run.viewport.height = 632;
+  observe(632);
+  run.viewport.height = 633;
+  observe(632.5);
+  run.viewport.height = 632;
+  observe(632);
+  run.viewport.height = 633 + 1 / 64;
+  observe(532.5);
+  await setImmediate();
+};
+
+/**
+ * Drive a run whose host moves the frame from its stop, 632, to 640, a viewport not seen since the
+ * post, as a mutation takes 300 px away: the content stands off the kept line there, and a mutation
+ * came since the post, so it is a change made with the host's move, followed.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const mutatedMoveLife = async (run: Run): Promise<void> => {
+  const observe = (blockSize: number): void => {
+    for (const observer of run.observers) {
+      observer([{ borderBoxSize: [{ blockSize, inlineSize: 600 }] }]);
+    }
+
+    ranOut(run);
+  };
+  const land = (pixels: number, from: number): void => {
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { from, height: pixels, kind: "landed", nonce, pixels, ratio: 1 }),
+    );
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { height: pixels, kind: "settled", nonce, pixels }),
+    );
+    ranOut(run);
+  };
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = 150;
+  observe(391);
+  land(391, 150);
+  run.viewport.height = 391;
+  observe(511.5);
+  land(512, 391);
+  run.viewport.height = 512;
+  observe(572);
+  land(632, 512);
+  run.viewport.height = 632;
+  observe(632);
+  run.viewport.height = 640;
+
+  for (const mutated of run.mutations) {
+    mutated();
+  }
+
+  observe(336);
+  await setImmediate();
+};
+
+/**
  * Drive a run whose body pulses its background for ever, beside an animation with no keyframe
  * effect, while its height a declaration outranks holds it at 200 px over what overflows it: at
  * an observation.
@@ -8944,6 +9048,20 @@ const lives: readonly {
     styled: true,
   },
   {
+    drive: jitteredDropLife,
+    hash: `#${nonce}`,
+    name: "a host moving the frame back to near where it stood, the content less",
+    outranked: "",
+    styled: true,
+  },
+  {
+    drive: mutatedMoveLife,
+    hash: `#${nonce}`,
+    name: "a mutation landing in a host's move",
+    outranked: "",
+    styled: true,
+  },
+  {
     drive: jitteredBackLife,
     hash: `#${nonce}`,
     name: "a host moving the frame to a viewport seen since the post",
@@ -9362,6 +9480,8 @@ describe("the frame's boot, run", () => {
       "a host's own moves beside a contracting slope: booted, height 450, height 525, height 600, height 600, height 640",
       "the root's height tweened past the boot's own transition: booted, height 300",
       "the body animated as the frame observes it: booted, height 300",
+      "a host moving the frame back to near where it stood, the content less: booted, height 391, height 512, height 632, height 432",
+      "a mutation landing in a host's move: booted, height 391, height 512, height 632, height 32",
       "a host moving the frame to a viewport seen since the post: booted, height 391, height 512, height 632, height 1232",
       'the body pulsing for ever beside its height outranked: booted, failed {"cause":"unpinned","element":"body","property":"height"}',
       'the body\'s height outranked above its content: booted, failed {"cause":"unpinned","element":"body","property":"height"}',
