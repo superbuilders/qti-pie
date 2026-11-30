@@ -2875,7 +2875,8 @@ export const bootFrame = (own: string): void => {
    * the viewport to a post whose echo was judged short of it (`rejudged`). So no answer of a host's
    * to a post is answered again, and each change costs the posts its own chain makes, whatever the
    * host does with them. A change at a fixed viewport while the last post's echo stands judged
-   * short of it and the host has moved the viewport since, a tween's pause, beside a kept slope
+   * short of it and the host has moved the viewport since, a tween's pause, seen where the frame
+   * stands and not at a viewport the host brought it to or back to, beside a kept slope
    * below 1, is judged at the tween's rest at the post (`rejudged`), once for each post: the
    * estimate a contracting slope gives needs the content at the post's viewport, and the change may
    * have moved the slope. A move back to a viewport an observation stood at since the post is no
@@ -2911,6 +2912,10 @@ export const bootFrame = (own: string): void => {
    *   479 for 1177 in 3 runs of 3, where landed I10L fits it (RED i10r5's B11, SH10 under
    *   pastjitter). Taking every content signal for a change instead looped a staircase under a host
    *   tweening in steps, its transitions' ends signalling at each pause.
+   * @constraint Held for the host's rest at its post wherever it was seen, a change found when a host
+   *   that stands a pixel or two past its post moved the frame back to a viewport read since the post
+   *   waited for a rest that never came: the flip with 300 px added stood at 479 for 1177 in 3 runs
+   *   of 16 under `pastjitter` (RED i10r8's SH10, Chrome 158).
    * @constraint Followed only where a slope was kept, a change in a host's move beside content that
    *   fit its first post, no slope kept yet, was the host's: 400 px with 300 px added in the
    *   rendering of a drifting host's move stood at 430 for 716 in 11 runs of 11 (RED i10r8's X1).
@@ -2961,6 +2966,7 @@ export const bootFrame = (own: string): void => {
     if (
       short !== undefined &&
       !short.deferred &&
+      !apart(sample.at, stood) &&
       slope !== undefined &&
       slope < 1 &&
       apart(sample.at, short.at)

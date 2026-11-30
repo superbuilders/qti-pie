@@ -8944,6 +8944,67 @@ const jitteredSplashLife = async (run: Run): Promise<void> => {
 };
 
 /**
+ * Drive a run of RED's flip, 877 px below a viewport of 600 and 477 above, posted 877 and then 477,
+ * whose echo the host holds a pixel or two past its post, at 478, then 479, where 300 px are added
+ * before the frame has read the content there, so that observation is the host's move; then the
+ * host moves the frame back to 478, which the frame read 877 at, and its `resize` finds 1177: a
+ * change seen at a viewport read since the post, no reading at a pause of a tween where the frame
+ * stands, so it is followed at once, 1177. Held for the host's rest at its post, which a host that
+ * stands past it never gives, it stood at 479 for 1177 (RED's SH10 under `pastjitter`, 3 runs of
+ * 16; this life is that run's own sequence of moves and observations, cut to the ones it needs).
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const pastJitterLife = async (run: Run): Promise<void> => {
+  const observe = (blockSize: number): void => {
+    for (const observer of run.observers) {
+      observer([{ borderBoxSize: [{ blockSize, inlineSize: 600 }] }]);
+    }
+
+    ranOut(run);
+  };
+  const land = (pixels: number, from: number): void => {
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { from, height: pixels, kind: "landed", nonce, pixels, ratio: 1 }),
+    );
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { height: pixels, kind: "settled", nonce, pixels }),
+    );
+    ranOut(run);
+  };
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = 150;
+  run.boxes.set("root", { height: 877, top: 0 });
+  observe(877);
+  land(877, 150);
+  run.viewport.height = 877;
+  run.boxes.set("root", { height: 477, top: 0 });
+  dispatch(run.on, "resize", {});
+  observe(477);
+  run.viewport.height = 625;
+  dispatch(run.on, "resize", {});
+  observe(477);
+  land(477, 879);
+  run.viewport.height = 478;
+  dispatch(run.on, "resize", {});
+  ranOut(run);
+  run.viewport.height = 479;
+  dispatch(run.on, "resize", {});
+  run.boxes.set("root", { height: 1177, top: 0 });
+  observe(1177);
+  run.viewport.height = 478;
+  dispatch(run.on, "resize", {});
+  ranOut(run);
+  await setImmediate();
+};
+
+/**
  * Drive a run whose 400 px fit its first post, no slope kept, and whose host moves the frame from
  * 400 to 403, which the frame reads at its `resize` and takes, and then to 404, where 300 px are
  * added in that move's rendering before the observation: a mutation that moved the content at a
@@ -9881,6 +9942,13 @@ const lives: readonly {
     styled: true,
   },
   {
+    drive: pastJitterLife,
+    hash: `#${nonce}`,
+    name: "a change found at a viewport read since the post, under a host past its post",
+    outranked: "",
+    styled: true,
+  },
+  {
     drive: thresholdTickLife,
     hash: `#${nonce}`,
     name: "a tick beside a threshold the host's move crossed",
@@ -10364,6 +10432,7 @@ describe("the frame's boot, run", () => {
       "half a step read at a host's move back to a viewport read since the post: booted, height 391, height 512, height 632",
       "a change read at a host's move back as a transition runs: booted, height 391, height 512, height 632",
       "a splash replaced under a host that jitters every rendering: booted, height 166, height 182, height 181, height 180, height 1516",
+      "a change found at a viewport read since the post, under a host past its post: booted, height 877, height 477, height 1177",
       "a tick beside a threshold the host's move crossed: booted, height 391, height 512, height 632",
       "a resize listener's mutation as a host moves the frame: booted, height 391, height 512, height 632, height 32",
       "a mutation a step and a half off the line in a host's move: booted, height 391, height 512, height 632, height 635",
