@@ -800,17 +800,50 @@ export const bootFrame = (own: string): void => {
   ];
 
   /**
+   * Cancel the transitions an element runs, a style read first so a change just made has started
+   * any it starts, and tell whether there were any. Called only where the element ran none before
+   * the boot's own change (`outranked`), so each is one that change started, which only a
+   * transition an `!important` declaration of the page's own sets can, outranking the boot's
+   * `transition: none`; cancelled, it leaves the property where the cascade puts it, at once.
+   *
+   * @param element The element.
+   * @returns Whether it ran any.
+   * @constraint The root's own style attribute's `transition: all 1s !important`, under
+   *   `interpolate-size: allow-keywords`, outranked the probe's `transition: none`: the probe's
+   *   height ran as a tween, read unmoved, and the frame failed "a declaration outranks it" with
+   *   300 px added to its content and nothing outranking any pin (RED i10r's Q15).
+   * @see https://drafts.csswg.org/css-transitions-2/#csstransition
+   */
+  const tweenedOut = (element: Element): boolean => {
+    getComputedStyle(element).getPropertyValue("height");
+
+    const started = element
+      .getAnimations()
+      .filter((animation) => animation instanceof CSSTransition);
+
+    for (const animation of started) {
+      animation.cancel();
+    }
+
+    return started.length > 0;
+  };
+
+  /**
    * Read an element with declarations of the boot's own put in a layer before the pins', in their
    * sheet, for the read alone, all in one task, so no rendering sees them: the layer also sets the
    * element's `transition` to `none`, so each read is the cascade's result and no tween's, and
    * stays there while the declarations come out and the element's style is read once more, so
-   * their going starts no transition either.
+   * their going starts no transition either. A transition that runs anyway, one an `!important`
+   * declaration of the page's own sets, is cancelled (`tweenedOut`), and the read not made: no
+   * verdict comes from a tween. Called only on an element that runs no animation (`outranked`),
+   * so the `transition: none` cancels none of the page's own.
    *
    * @param element The element.
    * @param selector The element's selector in the pins.
    * @param declarations The declarations, each `!important`.
    * @param read The read.
-   * @returns What the read gave.
+   * @param unjudged What to give where a transition ran and no read was made.
+   * @returns What the read gave, or that.
    * @constraint A transition outranks every declaration, and with `interpolate-size:
    *   allow-keywords` a height transition on the root or the body runs from `auto`: the boot's own
    *   100 px move started one, the height read unmoved, and the frame failed "a declaration
@@ -821,31 +854,70 @@ export const bootFrame = (own: string): void => {
   const probed = <Read>(
     element: Element,
     selector: string,
-    declarations: readonly string[],
+    values: readonly { readonly property: string; readonly value: string }[],
     read: () => Read,
+    unjudged: Read,
   ): Read => {
     const still = "transition:none!important";
+    const declarations = values.map(({ property, value }) => `${property}:${value}!important`);
 
     pins.sheet?.insertRule(`@layer{${selector}{${[...declarations, still].join(";")}}}`, 0);
 
-    const result = read();
+    const result = tweenedOut(element) ? unjudged : read();
 
     pins.sheet?.deleteRule(0);
     pins.sheet?.insertRule(`@layer{${selector}{${still}}}`, 0);
-    getComputedStyle(element).getPropertyValue("height");
+    tweenedOut(element);
     pins.sheet?.deleteRule(0);
 
     return result;
   };
 
   /**
+   * Tell whether an element's content box stands taller than what it holds: its element children's
+   * margin boxes, from its content box's top to the lowest bottom among them; none, where it holds
+   * none laid out. Only where it does, or where what it holds overflows it, can a height that
+   * outranks its pin be at work, a height an `auto` would not give; either is tried by its effect
+   * (`sizedByPin`), so this tells only where to look, and costs a read of boxes laid out already.
+   *
+   * @param element The element.
+   * @returns Whether it does.
+   * @constraint Looked at only where the content overflowed the element, a height that outranks
+   *   the pin above the content's never was: a body's style attribute or a shadow root's `:host`
+   *   at `height: 5000px !important` beside 300 px of content posted 5016 with no failure (RED
+   *   i10r's K10 and K11).
+   */
+  const taller = (element: Element): boolean => {
+    const box = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    const edges = ["border-top-width", "padding-top", "padding-bottom", "border-bottom-width"].map(
+      (name) => Number(style.getPropertyValue(name).slice(0, -"px".length)),
+    );
+    const [borderTop = 0, paddingTop = 0, paddingBottom = 0, borderBottom = 0] = edges;
+    const top = box.top + borderTop + paddingTop;
+    const inner = box.height - borderTop - paddingTop - paddingBottom - borderBottom;
+    let lowest: number | undefined;
+
+    for (const child of element.children) {
+      const rect = child.getBoundingClientRect();
+      const margin = getComputedStyle(child).getPropertyValue("margin-bottom");
+
+      if (rect.height > 0 || rect.width > 0) {
+        lowest = Math.max(lowest ?? top, rect.bottom + Number(margin.slice(0, -"px".length)));
+      }
+    }
+
+    return lowest !== undefined && inner > lowest - top + 1;
+  };
+
+  /**
    * Tell whether the pins' `height` for an element wins its cascade, by its effect: put a layer
-   * before the pins' own, in their sheet, that sets the element's height 100 px above its height
-   * now, `!important`, read the element's height, and take the layer out again, all in one task, so
-   * no rendering sees it. An earlier layer's `!important` declaration outranks the pins' and is
-   * outranked by what outranks them, so where the pin wins, the element reads the moved height, and
-   * where any declaration outranks it, whatever its source or its text, the element reads as it
-   * did.
+   * before the pins' own, in their sheet, that sets the element's height to a whole number of
+   * pixels 100 px or so above its height now, `!important`, read the element's height, and take the
+   * layer out again, all in one task, so no rendering sees it. An earlier layer's `!important`
+   * declaration outranks the pins' and is outranked by what outranks them, so where the pin wins,
+   * the element reads the moved height, and where any declaration outranks it, whatever its source
+   * or its text, the element reads as it did.
    *
    * @param element The element.
    * @param selector The element's selector in the pins.
@@ -854,6 +926,11 @@ export const bootFrame = (own: string): void => {
    *   or a CSS escape of the keyword (`height:200px !important/**\/`, `!\\69mportant`), and a shadow
    *   root's `:host` rule or a replaced body has no attribute of the pins' element at all; read so,
    *   each held 1216 px of content at 216 with no failure (RED i10's K4, K7, K3 and Q11).
+   * @constraint Chrome serializes a computed length to three decimals, so a height of 411.078125
+   *   reads `411.078px`: moved to that reading plus 100, the element read 511.0625 and was judged
+   *   outranked, 0.016 px off, past a layout unit, and every PCI whose content grows by a fraction
+   *   of a pixel failed by name (TR1, TA2, TC1 and TS1 in Chrome 158). A whole number of pixels is
+   *   a length every engine lays out and serializes exactly.
    * @see https://drafts.csswg.org/cssom/#resolved-values
    * @see https://drafts.csswg.org/css-cascade-5/#cascade-sort
    */
@@ -865,11 +942,14 @@ export const bootFrame = (own: string): void => {
     };
     const before = heightOf();
 
+    const target = Math.round(before) + 100;
+
     return probed(
       element,
       selector,
-      [`height:${String(before + 100)}px!important`],
-      () => heightOf() > before + 50,
+      [{ property: "height", value: `${String(target)}px` }],
+      () => Math.abs(heightOf() - target) <= layoutUnit,
+      true,
     );
   };
 
@@ -906,9 +986,10 @@ export const bootFrame = (own: string): void => {
     return probed(
       element,
       selector,
-      suspects.map(({ other, property }) => `${property}:${other}!important`),
+      suspects.map(({ other, property }) => ({ property, value: other })),
       () =>
         suspects.filter(({ property }, at) => computed.getPropertyValue(property) === before[at]),
+      [],
     );
   };
 
@@ -941,7 +1022,7 @@ export const bootFrame = (own: string): void => {
    * @see https://drafts.csswg.org/css-cascade-5/#cascade-sort
    * @see https://drafts.csswg.org/css-scoping-1/#shadow-cascading
    */
-  const unpinned = (): UnpinnedFailure | undefined => {
+  const unpinned = (laidOut: boolean): UnpinnedFailure | undefined => {
     for (const { element, name, pins: held, selector } of pinned()) {
       const computed = getComputedStyle(element);
       const suspects = held.filter(({ property, value }) => {
@@ -959,7 +1040,7 @@ export const bootFrame = (own: string): void => {
         held.find(
           ({ property }) =>
             property === "height" &&
-            element.scrollHeight > element.clientHeight &&
+            (element.scrollHeight > element.clientHeight || (laidOut && taller(element))) &&
             !sizedByPin(element, selector),
         );
 
@@ -3186,13 +3267,30 @@ export const bootFrame = (own: string): void => {
   };
 
   /**
+   * The animations and transitions the root and the body run now, running or paused.
+   *
+   * @returns Them.
+   */
+  const animating = (): readonly Animation[] =>
+    [document.documentElement, document.body].flatMap((element) =>
+      element
+        .getAnimations()
+        .filter(({ playState }) => playState === "running" || playState === "paused"),
+    );
+
+  /**
    * Check the pins (`unpinned`), and where a declaration outranks one, post the failure, once: no
-   * height is posted after it.
+   * height is posted after it. Called only while the root and the body run no animation or
+   * transition (`postHeight`, `judgedAfter`): where they run one, the check waits for its end, an
+   * event, and runs then (`checkedSoon`), so the boot's own reads never cut a tween of the page's
+   * short, nor read one.
    *
    * @returns Whether a declaration outranks a pin.
+   * @constraint The probe's `transition: none` cancelled the root's and the body's own running
+   *   transitions, a 2 s background fade jumping to its end at each probe (CLEAN i10r).
    */
   const outranked = (): boolean => {
-    unpinnedBy = unpinned();
+    unpinnedBy = unpinned(true);
 
     if (unpinnedBy !== undefined) {
       post({ failure: unpinnedBy, kind: "failed", nonce });
@@ -3205,6 +3303,30 @@ export const bootFrame = (own: string): void => {
    * Whether a check of the pins after a mutation is due (`checkedSoon`).
    */
   let checking = false;
+
+  /**
+   * Once the root's and the body's animations have ended, each finished or cancelled, check the
+   * pins (`outranked`), unless they have failed already; where new ones run by then, wait for
+   * those.
+   *
+   * @param running The animations running now.
+   * @returns Once the pins are checked.
+   */
+  const judgedAfter = async (running: readonly Animation[]): Promise<void> => {
+    await Promise.allSettled(running.map(({ finished }) => finished));
+
+    const later = animating();
+
+    if (later.length > 0) {
+      void judgedAfter(later);
+
+      return;
+    }
+
+    if (unpinnedBy === undefined) {
+      outranked();
+    }
+  };
 
   /**
    * Check the pins in a task after the rendering a mutation of the document comes before, once the
@@ -3226,10 +3348,7 @@ export const bootFrame = (own: string): void => {
     requestAnimationFrame(() => {
       setTimeout(() => {
         checking = false;
-
-        if (unpinnedBy === undefined) {
-          outranked();
-        }
+        void judgedAfter(animating());
       }, 0);
     });
   };
@@ -3441,7 +3560,18 @@ export const bootFrame = (own: string): void => {
 
     watchFaces();
 
-    if (box === undefined || dom === undefined || unpinnedBy !== undefined || outranked()) {
+    const busy = animating().length > 0;
+
+    if (busy) {
+      checkedSoon();
+    }
+
+    if (
+      box === undefined ||
+      dom === undefined ||
+      unpinnedBy !== undefined ||
+      (!busy && outranked())
+    ) {
       return;
     }
 
@@ -3771,7 +3901,7 @@ export const bootFrame = (own: string): void => {
     window.addEventListener(name, touched, { capture: true, passive: true });
   }
 
-  const refused = unpinned();
+  const refused = unpinned(false);
 
   if (refused !== undefined) {
     fail(refused);

@@ -707,12 +707,14 @@ const quiet = async (tab: Page, before: number): Promise<void> => {
 /**
  * How one frame page comes out for the contracting PCI: each message the frame posted, in order,
  * by kind, a height by its pixels and a failure by its reason; the frame's height as the island
- * wrote it; and the height of what the frame's document paints.
+ * wrote it; the height of what the frame's document paints; and the title its document ends with,
+ * where a PCI's script writes down what it saw.
  */
 interface Laid {
   readonly content: number;
   readonly frame: string;
   readonly posts: string;
+  readonly title: string;
 }
 
 /**
@@ -832,7 +834,9 @@ const laidIn = (html: string, headers: Readonly<Record<string, string>>, module:
             Math.ceil(document.documentElement.getBoundingClientRect().height),
           )) ?? -1;
 
-        return { content, frame, posts };
+        const title = (await frameOf(tab)?.evaluate(() => document.title)) ?? "";
+
+        return { content, frame, posts, title };
       });
     }),
   );
@@ -1713,6 +1717,68 @@ describe("plate's PCI frame page in Chrome", () => {
           { ends: endOf(laid), failure: failureIn(laid) },
           { ends: "632 for 632, posted 632 last, at most 3 posts after ready", failure: "" },
           "the contracting PCI's 300 px and 50vh overflow the frame on the way to their fixed point, so the boot moves its own height for the root to see whether its pin holds, and sets the root's and the body's transition to none while it does and while the move comes out: no transition starts, the height read is the cascade's, and the frame reaches 632 with no failure. Moved with the page's transition in force, the root's height ran a tween from auto, read unmoved, and the frame failed by name with nothing outranking its pins (CLEAN i10r)",
+        );
+      }),
+  );
+
+  it.live(
+    "probes no pin while the root or the body runs a transition, so a page's own transition, `!important` or not, is neither cut short nor read as an outranked pin, and names a height held taller than the content: RED i10r's Q15, K10 and K11, and CLEAN i10r's fade",
+    () =>
+      Effect.gen(function* deferred() {
+        const page = yield* Effect.promise(() =>
+          Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto))),
+        );
+        const q15 = yield* laidIn(
+          page.html
+            .replace("<html", '<html style="transition:all 1s !important"')
+            .replace(
+              "<title></title>",
+              "<title></title><style>:root{interpolate-size:allow-keywords}</style>",
+            ),
+          page.headers,
+          contracting,
+        );
+        const fade = yield* laidIn(
+          page.html.replace(
+            "<title></title>",
+            "<title></title><style>html{transition:background-color 2s linear}</style>",
+          ),
+          page.headers,
+          contractingThen(
+            'document.documentElement.style.backgroundColor = "rgb(0, 0, 255)"; setTimeout(function () { document.title = document.documentElement.getAnimations().map(function (each) { return each.playState; }).join() || "none"; }, 1000);',
+          ),
+        );
+        const k10 = yield* laidIn(
+          page.html.replace("<body", '<body style="height:5000px!important"'),
+          page.headers,
+          contracting,
+        );
+        const k11 = yield* laidIn(
+          page.html,
+          page.headers,
+          contractingThen(
+            'var shadow = document.body.attachShadow({ mode: "open" }); shadow.innerHTML = "<style>:host{height:5000px!important;display:block}</style><slot></slot>";',
+          ),
+        );
+
+        assert.deepStrictEqual(
+          {
+            fade: { ends: endOf(fade), failure: failureIn(fade), running: fade.title },
+            k10: failureIn(k10),
+            k11: failureIn(k11),
+            q15: { ends: endOf(q15), failure: failureIn(q15) },
+          },
+          {
+            fade: {
+              ends: "632 for 632, posted 632 last, at most 3 posts after ready",
+              failure: "",
+              running: "running",
+            },
+            k10: outranked("body", "height"),
+            k11: outranked("body", "height"),
+            q15: { ends: "632 for 632, posted 632 last, at most 3 posts after ready", failure: "" },
+          },
+          "a probe sets its own transition to none on the element it moves, which cancels a transition of the element's own running then, and which an `!important` transition in the element's style attribute outranks, the move then running a tween: so the boot probes no pin while the root or the body runs an animation or a transition, and checks them once each has ended, an event. A page whose root's style attribute carries `transition: all 1s !important` beside `interpolate-size: allow-keywords` reaches 632 with no failure; probed through its tween, the root read unmoved and every PCI on the page failed by name (RED i10r's Q15). A root whose background fades over 2 s, its content overflowing the frame's first viewport, still runs its fade a second in, the frame at 632; probed, it jumped to its end (CLEAN i10r). A body held at 5000 px over the PCI's 300 px and 50vh, by its own style attribute or a shadow root's `:host` rule, overflows nothing, and fails by name, its content box taller than what it holds; unnamed, the frame posted 5016 for 300 px of content (RED i10r's K10 and K11)",
         );
       }),
   );

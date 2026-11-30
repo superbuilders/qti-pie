@@ -139,6 +139,9 @@ interface LoaderElement {
   readonly addEventListener: (type: string, listener: () => void) => void;
   readonly append: (child: LoaderElement) => void;
   readonly appended: LoaderElement[];
+  readonly children: readonly LoaderElement[];
+  readonly getAnimations: () => readonly object[];
+  readonly getBoundingClientRect: () => { readonly height: number; readonly top: number };
   readonly prepend: () => void;
   readonly dataset: Record<string, string>;
   readonly getAttribute: (name: string) => string | null;
@@ -274,8 +277,11 @@ const elementOf = (): LoaderElement => {
       appended.push(child);
     },
     appended,
+    children: [],
     dataset: {},
+    getAnimations: () => [],
     getAttribute: () => null,
+    getBoundingClientRect: () => ({ height: 0, top: 0 }),
     innerHTML: "",
     listeners,
     prepend: () => {},
@@ -328,7 +334,9 @@ const routedFrame = (routes: readonly PciFrameRoute[], entry: string | null): Lo
       body: elementOf(),
       createElement: elementOf,
       documentElement: {
+        children: [],
         dir: "",
+        getAnimations: () => [],
         getAttribute: () => null,
         getBoundingClientRect: () => ({ height: 0 }),
         lang: "",
@@ -1227,7 +1235,9 @@ const keptElement = (made: Made[]) => {
  * data states, its attributes, none of which the tests' pages set, and its box's height.
  */
 interface Root {
+  readonly children: readonly object[];
   readonly dataset: { padded?: string };
+  readonly getAnimations: () => readonly object[];
   dir: string;
   readonly getAttribute: (name: string) => string | null;
   readonly getBoundingClientRect: () => { readonly height: number };
@@ -1247,8 +1257,10 @@ type ObserverClass = new (callback: (entries: readonly ResizeObserverEntry[]) =>
  * @returns The element.
  */
 const plainRoot = (): Root => ({
+  children: [],
   dataset: {},
   dir: "",
+  getAnimations: () => [],
   getAttribute: () => null,
   getBoundingClientRect: () => ({ height: 0 }),
   lang: "",
@@ -2389,8 +2401,10 @@ const observedLayout = (
       }
     },
     root: {
+      children: [],
       dataset,
       dir: "",
+      getAnimations: () => [],
       getAttribute: () => null,
       getBoundingClientRect: () => ({ height: laid.rect }),
       lang: "",
@@ -6402,12 +6416,20 @@ const listenersOf = (): Listeners =>
  * which of some members the realm has; and what `getComputedStyle` answers for the root's and the
  * body's properties, by `root:` or `body:` and the property's name, empty for any it is not given,
  * as for a property an engine does not compute, a height a declaration that outranks the pins
- * gives, by the same key, before any, the elements whose content overflows them, by name, and how
- * many times the boot has moved its own height to see whether its pin holds.
+ * gives, by the same key, before any, the elements whose content overflows them, by name, how
+ * many times the boot has moved its own height to see whether its pin holds, the root's and the
+ * body's boxes, by name, the boxes the body holds, and the properties, by the same key, whose
+ * change a transition the boot's `transition: none` does not outrank runs, the animations the
+ * body runs, and, by the same key, how a probed value reads where a layout makes it read otherwise.
  */
 interface Run {
   readonly clone: (data: IslandData) => object | number | undefined;
   readonly computed: Map<string, string>;
+  readonly boxes: Map<string, { height: number; top: number }>;
+  readonly held: { bottom: number; height: number; width: number }[];
+  readonly tweens: Set<string>;
+  readonly reads: Map<string, (probed: number) => number>;
+  readonly running: { finished: Promise<null>; playState: string }[];
   readonly outranked: Map<string, string>;
   readonly overflows: Set<string>;
   readonly probes: { count: number };
@@ -6528,16 +6550,53 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
   const outranking = new Map<string, string>(outranked === "" ? [] : [["root:height", outranked]]);
   const overflows = new Set<string>(outranked === "" ? [] : ["root"]);
   const probed = new Map<string, string>();
+  const tweens = new Set<string>();
+  const reads = new Map<string, (probed: number) => number>();
+  const tweening = new Set<string>();
+  /**
+   * A transition of the run's, as the platform's `CSSTransition`: the property it runs, and the
+   * way to bring it to its end.
+   */
+  class RunTransition {
+    readonly #key: string;
+
+    readonly transitionProperty: string;
+
+    constructor(key: string) {
+      this.#key = key;
+      this.transitionProperty = key.slice(key.indexOf(":") + 1);
+    }
+
+    readonly finished = Promise.resolve(null);
+
+    readonly playState = "running";
+
+    cancel(): void {
+      tweening.delete(this.#key);
+    }
+  }
+  const running: { finished: Promise<null>; playState: string }[] = [];
+  const animationsOf = (name: string) => (): readonly object[] => [
+    ...[...tweening]
+      .filter((key) => key.startsWith(`${name}:`))
+      .map((key) => new RunTransition(key)),
+    ...(name === "body" ? running : []),
+  ];
   const probes = { count: 0 };
   const scrolled = <Element extends object>(name: string, element: Element): Element =>
     Object.defineProperties(element, {
       clientHeight: { value: 1 },
       scrollHeight: { get: () => (overflows.has(name) ? 2 : 1) },
     });
+  const boxes = new Map<string, { height: number; top: number }>();
+  const held: { bottom: number; height: number; width: number }[] = [];
   const rootElement = scrolled("root", {
+    children: [],
     dataset: {},
     dir: "",
+    getAnimations: animationsOf("root"),
     getAttribute: () => null,
+    getBoundingClientRect: () => boxes.get("root") ?? { height: 0, top: 0 },
     lang: "",
   });
   const log: string[] = [];
@@ -6584,6 +6643,7 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
     },
   };
   const sandbox = {
+    CSSTransition: RunTransition,
     CustomEvent: class {
       detail: unknown = undefined;
     },
@@ -6663,7 +6723,14 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
       getPropertyValue: (property: string) => {
         const key = `${element === rootElement ? "root" : "body"}:${property}`;
 
-        return outranking.get(key) ?? probed.get(key) ?? computed.get(key) ?? "";
+        const moved = tweening.has(key) ? undefined : probed.get(key);
+        const pixels = Number(moved?.slice(0, -"px".length));
+        const read =
+          Number.isFinite(pixels) && reads.has(key)
+            ? `${String((reads.get(key) ?? String)(pixels))}px`
+            : moved;
+
+        return outranking.get(key) ?? read ?? computed.get(key) ?? "";
       },
     }),
     location: { hash },
@@ -6694,7 +6761,16 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
     ) => {
       listen(onDocument, type, listener, options);
     },
-    body: scrolled("body", { append: () => {}, getAttribute: () => null, ownerDocument: {} }),
+    body: scrolled("body", {
+      append: () => {},
+      get children() {
+        return held.map((rect) => ({ getBoundingClientRect: () => rect }));
+      },
+      getAnimations: animationsOf("body"),
+      getAttribute: () => null,
+      getBoundingClientRect: () => boxes.get("body") ?? { height: 0, top: 0 },
+      ownerDocument: {},
+    }),
     createElement: (tag: string): RunElement => {
       const listeners = new Map<string, (event: RunEvent) => void>();
       const element: RunElement = {
@@ -6754,8 +6830,14 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
                     const colon = declaration.indexOf(":");
                     const value = declaration.slice(colon + 1, declaration.indexOf("!important"));
 
+                    const key = `${element}:${declaration.slice(0, colon)}`;
+
                     if (value !== "") {
-                      probed.set(`${element}:${declaration.slice(0, colon)}`, value);
+                      probed.set(key, value);
+                    }
+
+                    if (tweens.has(key)) {
+                      tweening.add(key);
                     }
                   }
 
@@ -6820,6 +6902,7 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
   return {
     acked,
     animations,
+    boxes,
     clone: (data) => {
       const cloned: unknown = runInContext(
         `JSON.parse(${JSON.stringify(JSON.stringify(data))})`,
@@ -6834,6 +6917,7 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
       runInContext(source, context, { filename: "module.js" });
     },
     global: sandbox,
+    held,
     island,
     log,
     mutations,
@@ -6862,8 +6946,11 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
 
       return Predicate.isString(found) ? found : "";
     },
+    reads,
+    running,
     sheets,
     timers,
+    tweens,
     viewport,
   };
 };
@@ -8052,6 +8139,76 @@ const bodyOutranked = async (run: Run): Promise<void> => {
 };
 
 /**
+ * Drive a run whose root's height runs a transition that outranks the boot's own `transition:
+ * none`, as its own style attribute's `transition: all 1s !important` does, its content
+ * overflowing it: at an observation.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const rootTweened = async (run: Run): Promise<void> => {
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.tweens.add("root:height");
+  run.overflows.add("root");
+
+  for (const observer of run.observers) {
+    observer([{ borderBoxSize: [{ blockSize: 300, inlineSize: 600 }] }]);
+  }
+
+  await setImmediate();
+};
+
+/**
+ * Drive a run whose body runs an animation as the frame observes it, then, as that one ends,
+ * another, which ends too: the pins are checked only once both have.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const bodyAnimated = async (run: Run): Promise<void> => {
+  const first = Promise.withResolvers<null>();
+  const second = Promise.withResolvers<null>();
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.running.push(
+    { finished: first.promise, playState: "running" },
+    { finished: Promise.resolve(null), playState: "finished" },
+  );
+
+  for (const observer of run.observers) {
+    observer([{ borderBoxSize: [{ blockSize: 300, inlineSize: 600 }] }]);
+  }
+
+  ranOut(run);
+  run.running.splice(0, 1, { finished: second.promise, playState: "paused" });
+  first.resolve(null);
+  await setImmediate();
+  run.running.splice(0, 1);
+  second.resolve(null);
+  await setImmediate();
+};
+
+/**
+ * Drive a run whose body a declaration holds at 5000 px, taller than the 300 px it holds, which no
+ * overflow tells, beside a script element laid out at no size: at an observation.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const bodyTaller = async (run: Run): Promise<void> => {
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.boxes.set("body", { height: 5000, top: 8 });
+  run.held.push({ bottom: 308, height: 300, width: 600 }, { bottom: 0, height: 0, width: 0 });
+  run.outranked.set("body:height", "5000px");
+
+  for (const observer of run.observers) {
+    observer([{ borderBoxSize: [{ blockSize: 5016, inlineSize: 600 }] }]);
+  }
+
+  await setImmediate();
+};
+
+/**
  * Drive a run whose root's height a declaration outranks once the frame has posted, at the height
  * it stands at, so its box does not change and no observation comes, while the content the PCI
  * draws then overflows it: twice a mutation of the document, the second before the check the
@@ -8538,6 +8695,27 @@ const lives: readonly {
     styled: true,
   },
   {
+    drive: rootTweened,
+    hash: `#${nonce}`,
+    name: "the root's height tweened past the boot's own transition",
+    outranked: "",
+    styled: true,
+  },
+  {
+    drive: bodyAnimated,
+    hash: `#${nonce}`,
+    name: "the body animated as the frame observes it",
+    outranked: "",
+    styled: true,
+  },
+  {
+    drive: bodyTaller,
+    hash: `#${nonce}`,
+    name: "the body's height outranked above its content",
+    outranked: "",
+    styled: true,
+  },
+  {
     drive: rootHeldQuiet,
     hash: `#${nonce}`,
     name: "the root's height outranked with no observation",
@@ -8933,6 +9111,9 @@ describe("the frame's boot, run", () => {
       "content that shrinks as the frame grows, stepping down at its fixed point: booted, height 670, height 485, height 547, height 670, height 185",
       "content that shrinks as the frame grows, rising at its fixed point: booted, height 670, height 485, height 547, height 927, height 437",
       "a host's own moves beside a contracting slope: booted, height 450, height 525, height 600, height 600, height 640",
+      "the root's height tweened past the boot's own transition: booted, height 300",
+      "the body animated as the frame observes it: booted, height 300",
+      'the body\'s height outranked above its content: booted, failed {"cause":"unpinned","element":"body","property":"height"}',
       'the root\'s height outranked with no observation: booted, height 300, failed {"cause":"unpinned","element":"root","property":"height"}',
       'a PCI\'s script outranking a pin: booted, height 300, failed {"cause":"unpinned","element":"body","property":"position"}',
       "content toggled at each look: booted, height 300, height 320",
@@ -8993,6 +9174,73 @@ describe("the frame's boot, run", () => {
       [...pinned].filter((property) => !others.has(property)),
       [],
       "each pinned property but the height, which moves by the element's own height, and the margins, by 1px, has another value the boot sets for a moment (`others`); one without would be set to nothing, and its pin read as outranked wherever its computed value reads otherwise than the pin's text, failing every PCI on the page",
+    );
+  });
+
+  it("probes no pin while the body runs an animation, and probes them once it has ended: CLEAN i10r's fade", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const run = ran(scriptOf(page.html), `#${nonce}`, true, "");
+    const fade = Promise.withResolvers<null>();
+
+    dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+    run.overflows.add("body");
+    run.running.push({ finished: fade.promise, playState: "running" });
+
+    for (const observer of run.observers) {
+      observer([{ borderBoxSize: [{ blockSize: 300, inlineSize: 600 }] }]);
+    }
+
+    ranOut(run);
+
+    const during = run.probes.count;
+
+    run.running.splice(0);
+    fade.resolve(null);
+    await setImmediate();
+    ranOut(run);
+
+    assert.deepStrictEqual(
+      { after: run.probes.count > 0, during },
+      { after: true, during: 0 },
+      "a probe sets the body's height with `transition: none`, which cancels a transition of the body's own running then, a 2 s background fade jumping to its end (CLEAN i10r): an observation while the body animates posts its height and leaves the pins to a check once the animation has ended, and that check probes them",
+    );
+  });
+
+  it("takes its height pin to hold only where the element reads the probed height, to a layout unit: RED i10r's X1 and X2", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const script = scriptOf(page.html);
+    const failedWhere = async (
+      read: (probed: number) => number,
+      height: string,
+    ): Promise<boolean> => {
+      const run = ran(script, `#${nonce}`, true, "");
+
+      run.computed.set("body:height", height);
+
+      dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+      run.overflows.add("body");
+      run.reads.set("body:height", read);
+
+      for (const observer of run.observers) {
+        observer([{ borderBoxSize: [{ blockSize: 300, inlineSize: 600 }] }]);
+      }
+
+      await setImmediate();
+
+      return run.posted.some(({ kind }) => kind === "failed");
+    };
+
+    assert.deepStrictEqual(
+      {
+        partway: await failedWhere((probed) => probed - 70, ""),
+        serialized: await failedWhere(
+          (probed) => Math.trunc((Math.floor(probed * 64) / 64) * 1000) / 1000,
+          "411.078px",
+        ),
+        snapped: await failedWhere((probed) => probed - 1 / 128, ""),
+      },
+      { partway: true, serialized: false, snapped: false },
+      "the boot moves the body's height 100 px and reads it back: read 30 px moved, held there by what outranks the pin, it fails by name; read 1/128 px short, as a layout's grid takes it, the pin holds. A verdict of any move held the first, and one of the whole move failed the second. A height of 411.078125 px reads `411.078px`, as Chrome serializes a computed length to three decimals: moved to that reading plus 100, it lays out at 511.0625 and reads `511.062px`, 0.016 px off, past a layout unit, and the pin read as outranked (TR1 in Chrome 158); moved to a whole number of pixels, 511, it reads exactly that",
     );
   });
 
