@@ -86,6 +86,7 @@ import type {
   RouteFailure,
   ScriptUrl,
   ThrewFailure,
+  UnpinnedFailure,
 } from "#plate/pci/frame-protocol.ts";
 import type {
   BoundConfiguration,
@@ -350,6 +351,15 @@ interface Judged {
   readonly rechained: boolean;
   readonly slope: number | undefined;
   readonly spent: boolean;
+}
+
+/**
+ * A pin of the frame page's root or body: a property the boot's pins hold on it, and the value
+ * they hold it at, as its computed value reads.
+ */
+interface Pin {
+  readonly property: string;
+  readonly value: string;
 }
 
 /**
@@ -696,6 +706,106 @@ export const bootFrame = (own: string): void => {
   pins.textContent = pinSheet;
   document.head.prepend(pins);
 
+  /**
+   * The pins on one element, read from their own text (`pinSheet`), so this list and the sheet
+   * are one: each declaration's property and value, `margin` as its four sides, each `0px` as the
+   * computed value reads it.
+   *
+   * @param declarations The element's declarations in the pins.
+   * @returns The pins.
+   */
+  const pinsIn = (declarations: string): readonly Pin[] =>
+    declarations.split(";").flatMap((declaration) => {
+      const colon = declaration.indexOf(":");
+      const property = declaration.slice(0, colon).trim();
+      const value = declaration
+        .slice(colon + 1)
+        .replace("!important", "")
+        .trim();
+
+      if (colon === -1) {
+        return [];
+      }
+
+      return property === "margin"
+        ? ["top", "right", "bottom", "left"].map((side) => ({
+            property: `margin-${side}`,
+            value: "0px",
+          }))
+        : [{ property, value }];
+    });
+  const [rootPins = "", bodyPins = ""] = pinSheet
+    .slice("@layer{html{".length, -"}}".length)
+    .split("}body{");
+  /**
+   * Each element the pins hold, by the name a failure gives it, and its pins.
+   */
+  const pinned = [
+    { element: document.documentElement, name: "root" as const, pins: pinsIn(rootPins) },
+    { element: document.body, name: "body" as const, pins: pinsIn(bodyPins) },
+  ] as const;
+
+  /**
+   * Tell whether an element's own `style` attribute declares its block size `!important`:
+   * `height`, or `block-size`, which a horizontal writing mode maps to it.
+   *
+   * @param element The element.
+   * @returns Whether it does.
+   */
+  const sizedInline = (element: Element): boolean =>
+    (element.getAttribute("style") ?? "").split(";").some((declaration) => {
+      const colon = declaration.indexOf(":");
+      const property = declaration.slice(0, colon).trim().toLowerCase();
+      const value = declaration.slice(colon + 1).toLowerCase();
+      const bang = value.lastIndexOf("!");
+
+      return (
+        colon !== -1 &&
+        ["block-size", "height"].includes(property) &&
+        bang !== -1 &&
+        value.slice(bang + 1).trim() === "important"
+      );
+    });
+
+  /**
+   * Find a pinned property that the root or the body does not take at its pin: an `!important`
+   * declaration in its own `style` attribute, which a host's frame page writes or a PCI's script
+   * sets (`setProperty(…, "important")`), sorts before every layer (CSS Cascade 5, §6.1), so it
+   * outranks the pins, and the root's border box is no longer the extent the document paints. Each
+   * pin's computed value is read against it, a shorthand's, a logical property's or an alias's
+   * declaration among the rest resolved by the engine itself; the block size from the element's own
+   * `style` attribute.
+   *
+   * @returns Why no height the frame posts could be trusted, by its closed cause, naming the
+   *   element and the property, none where the pins hold.
+   * @constraint `height`'s resolved value is its used one, in pixels, so the pin's `auto` never
+   *   reads back, and its declaration's `!important` in the attribute is what tells. A host's frame
+   *   page with `height: 100% !important` in its root's style attribute held the frame at 150 px,
+   *   its content clipped (COLD's 3441 review, on main too). `min-height: auto` computes to `auto`, or reads as `0px` in an engine that resolves it, as Chrome 158 does on the root and the body, either the pin's, so a minimum that reads `0px` at the boot, as `100vh` does in a frame not yet laid out, changes no layout there, and is found at the first observation that it does, before any height is posted; an empty value is a property the engine does not compute, none of the floor's engines.
+   * @see https://drafts.csswg.org/cssom/#resolved-values
+   * @see https://drafts.csswg.org/css-cascade-5/#cascade-sort
+   */
+  const unpinned = (): UnpinnedFailure | undefined => {
+    for (const { element, name, pins: held } of pinned) {
+      const computed = getComputedStyle(element);
+      const won = held.find(({ property, value }) => {
+        if (property === "height") {
+          return sizedInline(element);
+        }
+
+        const now = computed.getPropertyValue(property);
+
+        return now !== "" && now !== value && !(value === "auto" && now === "0px");
+      });
+
+      if (won !== undefined) {
+        return { cause: "unpinned", element: name, property: won.property };
+      }
+    }
+
+    return undefined;
+  };
+
   const definitions = new Map<string, AmdDefinition>();
   const exported = new Map<string, unknown>();
   const builtins = new Map<string, unknown>();
@@ -713,6 +823,11 @@ export const bootFrame = (own: string): void => {
   let responseIdentifier = "";
   let relayed: string | undefined;
   let completed = false;
+  /**
+   * Why the frame stopped posting heights, a pinned property an `!important` style attribute holds
+   * (`unpinned`), none while the pins hold.
+   */
+  let unpinnedBy: UnpinnedFailure | undefined;
 
   /**
    * Report whether a value is an object, so its keys can be read.
@@ -2747,11 +2862,14 @@ export const bootFrame = (own: string): void => {
   };
 
   /**
-   * Post the frame's height: its document element's border box's block size, in CSS pixels
-   * rounded up, as the `ResizeObserver` observing that very box reports it, once the island's
-   * `load` has written the PCI's markup; except that the echo of a post the frame made for an echo
-   * posts a contracting content's fixed point, or nothing. Before the markup the document holds
-   * nothing, and its height, its body's margins, would shrink the frame for nothing.
+   * Post the frame's height: its document element's border box's block size, in CSS pixels rounded
+   * up, as the `ResizeObserver` observing that very box reports it, once the island's `load` has
+   * written the PCI's markup; except that the echo of a post the frame made for an echo posts a
+   * contracting content's fixed point, or nothing. Before the markup the document holds nothing,
+   * and its height, its body's margins, would shrink the frame for nothing. Where an `!important`
+   * style attribute on the root or the body holds a pinned property (`unpinned`), the frame posts
+   * `failed` by name, once, and no height after: the PCI may already run, so this is no refusal
+   * before it, and the island fails the frame.
    *
    * @param entries The observation's entries: the document element's alone.
    * @constraint The height posted is the box observed, so every change of it has its observation.
@@ -2946,7 +3064,15 @@ export const bootFrame = (own: string): void => {
 
     watchFaces();
 
-    if (box === undefined || dom === undefined) {
+    if (box === undefined || dom === undefined || unpinnedBy !== undefined) {
+      return;
+    }
+
+    unpinnedBy = unpinned();
+
+    if (unpinnedBy !== undefined) {
+      post({ failure: unpinnedBy, kind: "failed", nonce });
+
       return;
     }
 
@@ -3274,6 +3400,14 @@ export const bootFrame = (own: string): void => {
 
   for (const name of relayedEvents) {
     window.addEventListener(name, touched, { capture: true, passive: true });
+  }
+
+  const refused = unpinned();
+
+  if (refused !== undefined) {
+    fail(refused);
+
+    return;
   }
 
   window.addEventListener("message", onMessage);

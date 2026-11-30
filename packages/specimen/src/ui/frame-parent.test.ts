@@ -612,6 +612,29 @@ const outOfFlow = [
 ] as const;
 
 /**
+ * COLD's frame pages whose root or body carries an `!important` declaration of a pinned property
+ * in its own `style` attribute, which outranks the boot's pins (COLD's 3441 review, on main too,
+ * where the frame stayed at 150 px, its content clipped): the root's height, the body's minimum
+ * height, and the root's overflow, by its shorthand.
+ */
+const outranking = [
+  { attribute: 'style="height:100%!important"', element: "<html" },
+  { attribute: 'style="min-height:100vh !important"', element: "<body" },
+  { attribute: 'style="overflow:hidden!important"', element: "<html" },
+] as const;
+
+/**
+ * The failure a frame posts where a page's own style attribute outranks a pin, by its closed cause,
+ * as the frame reports it.
+ *
+ * @param name The element, `root` or `body`.
+ * @param property The pinned property.
+ * @returns The failure, as the test lists a frame's posts.
+ */
+const outranked = (name: string, property: string): string =>
+  `failed {"cause":"unpinned","element":"${name}","property":"${property}"}`;
+
+/**
  * Wait until the frame posts nothing for a second and a half.
  *
  * @param tab The page.
@@ -1561,6 +1584,32 @@ describe("plate's PCI frame page in Chrome", () => {
           dropped,
           every(presenceIdleMillis - presenceSteps.by),
           "without the relay the page's window hears none of the input inside the frame, and the beacon stops at the idle limit",
+        );
+      }),
+  );
+
+  it.live(
+    "fails by name where a page's root or body carries an !important style attribute on a pinned property, which outranks the boot's pins, so no height comes from its geometry: COLD's frame pages",
+    () =>
+      Effect.gen(function* refused() {
+        const page = yield* Effect.promise(() =>
+          Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto))),
+        );
+        const ends = yield* Effect.forEach(outranking, ({ attribute, element }) =>
+          Effect.map(
+            laidIn(page.html.replace(element, `${element} ${attribute}`), page.headers),
+            (laid) =>
+              `${element} ${attribute}: ${laid.posts.split(", ").some((each) => each.startsWith("height ")) ? "a height posted" : "no height"}, ${laid.posts.slice(laid.posts.indexOf("failed {"))}`,
+          ),
+        );
+        assert.deepStrictEqual(
+          ends,
+          [
+            `<html ${outranking[0].attribute}: no height, ${outranked("root", "height")}`,
+            `<body ${outranking[1].attribute}: no height, ${outranked("body", "min-height")}`,
+            `<html ${outranking[2].attribute}: no height, ${outranked("root", "overflow-y")}`,
+          ],
+          "the boot reads each pin's computed value on the root and the body, and the block size from the element's own style attribute, before it boots and at each observation: a page whose attribute outranks a pin fails by name, the property and the element, with no height posted, at boot or, where its value reads as the pin's there (a `100vh` minimum in a frame not yet laid out reads 0 px, as Chrome reads `min-height: auto`), at the first observation, before any post; unpinned, the frame stood at 150 px, its content clipped (COLD's 3441 review)",
         );
       }),
   );

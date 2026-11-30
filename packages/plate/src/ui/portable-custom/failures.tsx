@@ -81,6 +81,18 @@ const routeText = (failure: RouteFailure): string =>
     : `${locationText(failure.primary)} ${locationText(failure)}`;
 
 /**
+ * Write a stale frame page's failure as one English sentence: the island was built with another
+ * frame page, of the digest it sent, or before the frame page it opened, where it sent none.
+ *
+ * @param digest The digest of the frame page the island was built with, none where it sent none.
+ * @returns The sentence.
+ */
+const staleText = (digest: string | undefined): string =>
+  digest === undefined
+    ? "The page's island sent its frame no digest of the frame page it was built with, so it was built before the frame page it opened: reload the page."
+    : `The page's island was built with the frame page of digest ${digest}, and the host serves another: reload the page.`;
+
+/**
  * Write a Portable Custom Interaction's failure as one English sentence for a host's log: what
  * failed, naming the module, the script or the type identifier, and, for a route whose fallback
  * failed after its primary, why the primary was left first.
@@ -126,9 +138,7 @@ export const pciFailureText = (failure: PciFailureCause): string => {
         : `A promise in the frame was rejected: ${failure.message}`;
     }
     case "stale": {
-      return failure.digest === undefined
-        ? "The page's island sent its frame no digest of the frame page it was built with, so it was built before the frame page it opened: reload the page."
-        : `The page's island was built with the frame page of digest ${failure.digest}, and the host serves another: reload the page.`;
+      return staleText(failure.digest);
     }
     case "threw": {
       return "module" in failure
@@ -137,6 +147,9 @@ export const pciFailureText = (failure: PciFailureCause): string => {
     }
     case "undefined-entry": {
       return `The entry module "${failure.module}" was not defined by any route.`;
+    }
+    case "unpinned": {
+      return `The frame page's ${failure.element} element does not take the boot's pin of ${failure.property}: a declaration outranks it, so no height the frame posts could be trusted. No declaration may outrank a pinned property.`;
     }
   }
 };

@@ -141,6 +141,7 @@ interface LoaderElement {
   readonly appended: LoaderElement[];
   readonly prepend: () => void;
   readonly dataset: Record<string, string>;
+  readonly getAttribute: (name: string) => string | null;
   readonly innerHTML: string;
   readonly listeners: Map<string, () => void>;
   readonly src: string;
@@ -274,6 +275,7 @@ const elementOf = (): LoaderElement => {
     },
     appended,
     dataset: {},
+    getAttribute: () => null,
     innerHTML: "",
     listeners,
     prepend: () => {},
@@ -325,7 +327,12 @@ const routedFrame = (routes: readonly PciFrameRoute[], entry: string | null): Lo
       addEventListener: () => {},
       body: elementOf(),
       createElement: elementOf,
-      documentElement: { dir: "", getBoundingClientRect: () => ({ height: 0 }), lang: "" },
+      documentElement: {
+        dir: "",
+        getAttribute: () => null,
+        getBoundingClientRect: () => ({ height: 0 }),
+        lang: "",
+      },
       fonts: [],
       getAnimations: () => [],
       head,
@@ -339,6 +346,7 @@ const routedFrame = (routes: readonly PciFrameRoute[], entry: string | null): Lo
   vi.stubGlobal("Element", RunCapturing);
   vi.stubGlobal("PointerEvent", RunPointerEvent);
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => "" }));
   bootFrame(frameDigest);
 
   const loaded: PageLoad = {
@@ -1215,11 +1223,12 @@ const keptElement = (made: Made[]) => {
 
 /**
  * The test document's element, as the frame reads and sets it: its direction and language, its
- * data states, and its box's height.
+ * data states, its attributes, none of which the tests' pages set, and its box's height.
  */
 interface Root {
   readonly dataset: { padded?: string };
   dir: string;
+  readonly getAttribute: (name: string) => string | null;
   readonly getBoundingClientRect: () => { readonly height: number };
   lang: string;
 }
@@ -1239,14 +1248,20 @@ type ObserverClass = new (callback: (entries: readonly ResizeObserverEntry[]) =>
 const plainRoot = (): Root => ({
   dataset: {},
   dir: "",
+  getAttribute: () => null,
   getBoundingClientRect: () => ({ height: 0 }),
   lang: "",
 });
 
 /**
- * What `getComputedStyle` answers for an element of the test's document: its writing mode.
+ * What `getComputedStyle` answers for an element of the test's document: its writing mode, and
+ * any property's value by name, empty in these tests, which lay out no pinned property's value
+ * but the writing mode, as an engine answers for a property it does not compute.
  */
-type ComputedOf = (element: Root) => { readonly writingMode: string };
+type ComputedOf = (element: Root) => {
+  readonly getPropertyValue: (property: string) => string;
+  readonly writingMode: string;
+};
 
 /**
  * What `getComputedStyle` answers where no case sets a writing mode: `horizontal-tb`, for every
@@ -1254,7 +1269,10 @@ type ComputedOf = (element: Root) => { readonly writingMode: string };
  *
  * @returns The answer.
  */
-const horizontalOnly: ComputedOf = () => ({ writingMode: "horizontal-tb" });
+const horizontalOnly: ComputedOf = () => ({
+  getPropertyValue: () => "",
+  writingMode: "horizontal-tb",
+});
 
 /**
  * A media query of the kinds the boot asks: a range of `height` in pixels or of `resolution` in
@@ -2372,6 +2390,7 @@ const observedLayout = (
     root: {
       dataset,
       dir: "",
+      getAttribute: () => null,
       getBoundingClientRect: () => ({ height: laid.rect }),
       lang: "",
     },
@@ -3375,6 +3394,7 @@ const zoomedOn = (
     layout.root,
     layout.observer,
     (element) => ({
+      getPropertyValue: () => "",
       writingMode: style(element === layout.root ? "root" : "body", "writing-mode"),
     }),
     layout.viewport,
@@ -6071,11 +6091,14 @@ const listenersOf = (): Listeners =>
  * document's order holds and `styleSheets` does not; two ways to run a script of the PCI's in the
  * same context: as code of the PCI's own outside any module script, and as a module file the frame
  * loaded runs, the document's `currentScript` that script element while it runs; a way to put the
- * island's message into the context's realm, as HTML's structured clone does; and a way to read
- * which of some members the realm has.
+ * island's message into the context's realm, as HTML's structured clone does; a way to read
+ * which of some members the realm has; and what `getComputedStyle` answers for the root's and the
+ * body's properties, by `root:` or `body:` and the property's name, empty for any it is not given,
+ * as for a property an engine does not compute.
  */
 interface Run {
   readonly clone: (data: IslandData) => object | number | undefined;
+  readonly computed: Map<string, string>;
   readonly elements: RunElement[];
   readonly evaluate: (source: string) => void;
   readonly ranAs: (source: string, as: RunElement | undefined) => void;
@@ -6184,9 +6207,17 @@ const dispatch = (listeners: Listeners, type: string, event: RunEvent): void => 
  * @param hash The frame's URL's fragment, its nonce after the `#`.
  * @param styled Whether the page's policy lets an inline style apply, as the frame page's does: a
  *   `style` element put in the head gets its sheet, or, refused, none.
+ * @param attribute The root's own `style` attribute, as the page's markup writes it.
  * @returns The run, its script evaluated.
  */
-const ran = (script: string, hash: string, styled: boolean): Run => {
+const ran = (script: string, hash: string, styled: boolean, attribute: string): Run => {
+  const computed = new Map<string, string>();
+  const rootElement = {
+    dataset: {},
+    dir: "",
+    getAttribute: (name: string) => (name === "style" ? attribute : null),
+    lang: "",
+  };
   const log: string[] = [];
   const posted: FrameToPage[] = [];
   const on = listenersOf();
@@ -6306,6 +6337,10 @@ const ran = (script: string, hash: string, styled: boolean): Run => {
     fire: (type: string, event: RunEvent) => {
       dispatch(on, type, event);
     },
+    getComputedStyle: (element: { readonly getAttribute: (name: string) => string | null }) => ({
+      getPropertyValue: (property: string) =>
+        computed.get(`${element === rootElement ? "root" : "body"}:${property}`) ?? "",
+    }),
     location: { hash },
     matchMedia: (query: string) => ({
       matches: mediaMatches(query, viewport.height, viewport.resolution),
@@ -6334,7 +6369,7 @@ const ran = (script: string, hash: string, styled: boolean): Run => {
     ) => {
       listen(onDocument, type, listener, options);
     },
-    body: { append: () => {}, ownerDocument: {} },
+    body: { append: () => {}, getAttribute: () => null, ownerDocument: {} },
     createElement: (tag: string): RunElement => {
       const listeners = new Map<string, (event: RunEvent) => void>();
       const element: RunElement = {
@@ -6367,11 +6402,7 @@ const ran = (script: string, hash: string, styled: boolean): Run => {
       return scripted.currentScript;
     },
     defaultView: sandbox,
-    documentElement: {
-      dataset: {},
-      dir: "",
-      lang: "",
-    },
+    documentElement: rootElement,
     fonts: faces,
     getAnimations: () => animations,
     head: {
@@ -6447,6 +6478,7 @@ const ran = (script: string, hash: string, styled: boolean): Run => {
 
       return Predicate.isObject(cloned) || Predicate.isNumber(cloned) ? cloned : undefined;
     },
+    computed,
     elements,
     evaluate: (source) => {
       runInContext(source, context, { filename: "module.js" });
@@ -7615,9 +7647,37 @@ const toggledLife = async (run: Run): Promise<void> => {
 };
 
 /**
+ * Drive a run whose PCI's script, once the frame has posted a height, gives the body's position an
+ * `!important` of its own, which outranks the pins: the root's display and minimum height read as
+ * their pins, the latter as an engine that resolves `auto` reads it, then the body's position as
+ * the script left it, at the next observation and at one after.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const unpinnedLater = async (run: Run): Promise<void> => {
+  const observe = (entries: readonly object[]): void => {
+    for (const observer of run.observers) {
+      observer(entries);
+    }
+  };
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.computed.set("root:display", "block");
+  run.computed.set("root:min-height", "0px");
+  observe([{ borderBoxSize: [{ blockSize: 300, inlineSize: 600 }] }]);
+  run.computed.set("body:position", "fixed");
+  observe([{ borderBoxSize: [{ blockSize: 0, inlineSize: 600 }] }]);
+  observe([{ borderBoxSize: [{ blockSize: 0, inlineSize: 600 }] }]);
+  await setImmediate();
+};
+
+/**
  * Every run the coverage test drives: a frame with no nonce, which does nothing, each life above,
- * a page whose policy refuses the boot's inline pins, content that toggles at each of the frame's
- * looks, and a host that moves the frame back and forth every frame, each in a context of its own.
+ * a page whose policy refuses the boot's inline pins, a page whose root's own `style` attribute
+ * sets its block size `!important`, among declarations of other kinds, a PCI's script that
+ * outranks a pin once the frame has posted, content that toggles at each of the frame's looks,
+ * and a host that moves the frame back and forth every frame, each in a context of its own.
  */
 /**
  * A release as the island would send it to the frame, or with one field of the wrong kind, which
@@ -7704,32 +7764,85 @@ const releasedLife = async (run: Run): Promise<void> => {
 };
 
 const lives: readonly {
+  readonly attribute: string;
   readonly drive: (run: Run) => Promise<void>;
   readonly hash: string;
   readonly name: string;
   readonly styled: boolean;
 }[] = [
-  { drive: async () => {}, hash: "", name: "no nonce", styled: true },
-  { drive: wholeLife, hash: `#${nonce}`, name: "its whole life", styled: true },
-  { drive: fallenBack, hash: `#${nonce}`, name: "a fallback", styled: true },
-  { drive: exhausted, hash: `#${nonce}`, name: "a route exhausted", styled: true },
-  { drive: timedOut, hash: `#${nonce}`, name: "a wait run out", styled: true },
-  { drive: missingDependency, hash: `#${nonce}`, name: "a missing dependency", styled: true },
-  { drive: missingEntry, hash: `#${nonce}`, name: "a missing entry", styled: true },
-  { drive: thrownEarly, hash: `#${nonce}`, name: "errors before the PCI runs", styled: true },
-  { drive: factoryThrew, hash: `#${nonce}`, name: "a factory that throws", styled: true },
-  { drive: caughtRequire, hash: `#${nonce}`, name: "a require's throw caught", styled: true },
-  { drive: staleLoad, hash: `#${nonce}`, name: "a stale load", styled: true },
-  { drive: noInteraction, hash: `#${nonce}`, name: "no interaction", styled: true },
-  { drive: releasedLife, hash: `#${nonce}`, name: "a drag let go outside the frame", styled: true },
-  { drive: async () => {}, hash: `#${nonce}`, name: "a policy refusing the pins", styled: false },
+  { attribute: "", drive: async () => {}, hash: "", name: "no nonce", styled: true },
+  { attribute: "", drive: wholeLife, hash: `#${nonce}`, name: "its whole life", styled: true },
+  { attribute: "", drive: fallenBack, hash: `#${nonce}`, name: "a fallback", styled: true },
+  { attribute: "", drive: exhausted, hash: `#${nonce}`, name: "a route exhausted", styled: true },
+  { attribute: "", drive: timedOut, hash: `#${nonce}`, name: "a wait run out", styled: true },
   {
+    attribute: "",
+    drive: missingDependency,
+    hash: `#${nonce}`,
+    name: "a missing dependency",
+    styled: true,
+  },
+  { attribute: "", drive: missingEntry, hash: `#${nonce}`, name: "a missing entry", styled: true },
+  {
+    attribute: "",
+    drive: thrownEarly,
+    hash: `#${nonce}`,
+    name: "errors before the PCI runs",
+    styled: true,
+  },
+  {
+    attribute: "",
+    drive: factoryThrew,
+    hash: `#${nonce}`,
+    name: "a factory that throws",
+    styled: true,
+  },
+  {
+    attribute: "",
+    drive: caughtRequire,
+    hash: `#${nonce}`,
+    name: "a require's throw caught",
+    styled: true,
+  },
+  { attribute: "", drive: staleLoad, hash: `#${nonce}`, name: "a stale load", styled: true },
+  { attribute: "", drive: noInteraction, hash: `#${nonce}`, name: "no interaction", styled: true },
+  {
+    attribute: "",
+    drive: releasedLife,
+    hash: `#${nonce}`,
+    name: "a drag let go outside the frame",
+    styled: true,
+  },
+  {
+    attribute: "",
+    drive: async () => {},
+    hash: `#${nonce}`,
+    name: "a policy refusing the pins",
+    styled: false,
+  },
+  {
+    attribute: "x; color: red; height: 1px; block-size: 2px ! IMPORTANT",
+    drive: async () => {},
+    hash: `#${nonce}`,
+    name: "a style attribute outranking the pins",
+    styled: true,
+  },
+  {
+    attribute: "",
+    drive: unpinnedLater,
+    hash: `#${nonce}`,
+    name: "a PCI's script outranking a pin",
+    styled: true,
+  },
+  {
+    attribute: "",
     drive: toggledLife,
     hash: `#${nonce}`,
     name: "content toggled at each look",
     styled: true,
   },
   {
+    attribute: "",
     drive: jitteredLife,
     hash: `#${nonce}`,
     name: "a host moving the frame back and forth",
@@ -7831,7 +7944,7 @@ describe("the frame's boot, run", () => {
     const reads = await Effect.runPromise(
       Effect.forEach(lives, (life) =>
         Effect.promise(async () => {
-          const run = ran(script, life.hash, life.styled);
+          const run = ran(script, life.hash, life.styled, life.attribute);
 
           await life.drive(run);
 
@@ -7863,7 +7976,7 @@ describe("the frame's boot, run", () => {
   it("runs in a realm with no built-in or DOM member past the hosts' browser floor, and names none, nor any later syntax, in its source", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
     const script = scriptOf(page.html);
-    const run = ran(script, `#${nonce}`, true);
+    const run = ran(script, `#${nonce}`, true, "");
     const paths = laterMembers;
 
     assert.deepStrictEqual(
@@ -7878,7 +7991,7 @@ describe("the frame's boot, run", () => {
 
   it("refuses a load that names another frame page by its digest, or none, as stale, and loads no script for it", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-    const run = ran(scriptOf(page.html), `#${nonce}`, true);
+    const run = ran(scriptOf(page.html), `#${nonce}`, true, "");
 
     await staleLoad(run);
     assert.deepStrictEqual(
@@ -7896,7 +8009,7 @@ describe("the frame's boot, run", () => {
   it("names its page by its digest, the SHA-256 of the page's HTML as this build writes it, its own digest written empty, which the boot holds as its own", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
     const unsigned = page.html.replace(`(${JSON.stringify(page.digest)});`, () => '("");');
-    const run = ran(scriptOf(page.html), `#${nonce}`, true);
+    const run = ran(scriptOf(page.html), `#${nonce}`, true, "");
 
     assert.include(
       page.html,
@@ -7923,7 +8036,7 @@ describe("the frame's boot, run", () => {
       kinds: readonly string[],
       isTrusted: boolean,
     ): number => {
-      const run = ran(scriptOf(page.html), `#${nonce}`, true);
+      const run = ran(scriptOf(page.html), `#${nonce}`, true, "");
 
       for (const [index, timeStamp] of times.entries()) {
         dispatch(
@@ -7948,7 +8061,7 @@ describe("the frame's boot, run", () => {
     const sent = (
       events: readonly { readonly kind: string; readonly event: RunEvent }[],
     ): number => {
-      const run = ran(scriptOf(page.html), `#${nonce}`, true);
+      const run = ran(scriptOf(page.html), `#${nonce}`, true, "");
 
       for (const { event, kind } of events) {
         dispatch(run.on, kind, atWindow(run, { isTrusted: true, ...event }));
@@ -8007,7 +8120,7 @@ describe("the frame's boot, run", () => {
 
   it("throws a factory's error into the PCI's own require, which may catch it, and fails the frame only for a throw the boot's own resolution meets", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-    const run = ran(scriptOf(page.html), `#${nonce}`, true);
+    const run = ran(scriptOf(page.html), `#${nonce}`, true, "");
 
     await caughtRequire(run);
     assert.deepStrictEqual(
@@ -8019,7 +8132,7 @@ describe("the frame's boot, run", () => {
 
   it("names a script's uncaught error though a PCI's own listener at the window, in capture, stops it at once", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-    const run = ran(scriptOf(page.html), `#${nonce}`, true);
+    const run = ran(scriptOf(page.html), `#${nonce}`, true, "");
 
     run.evaluate(
       'addEventListener("error", function (event) { event.stopImmediatePropagation(); }, true);',
@@ -8045,7 +8158,7 @@ describe("the frame's boot, run", () => {
     const made = await Effect.runPromise(
       Effect.forEach(lives, (life) =>
         Effect.promise(async () => {
-          const run = ran(script, life.hash, life.styled);
+          const run = ran(script, life.hash, life.styled, life.attribute);
 
           await life.drive(run);
 
@@ -8071,7 +8184,7 @@ describe("the frame's boot, run", () => {
     const posts = await Effect.runPromise(
       Effect.forEach(lives, (life) =>
         Effect.promise(async () => {
-          const run = ran(script, life.hash, life.styled);
+          const run = ran(script, life.hash, life.styled, life.attribute);
 
           await life.drive(run);
 
@@ -8095,6 +8208,8 @@ describe("the frame's boot, run", () => {
       'no interaction: booted, registered, failed {"cause":"no-instance","typeIdentifier":"urn:qti-pie:test:none"}',
       "a drag let go outside the frame: booted",
       'a policy refusing the pins: failed {"cause":"pins"}',
+      'a style attribute outranking the pins: failed {"cause":"unpinned","element":"root","property":"height"}',
+      'a PCI\'s script outranking a pin: booted, height 300, failed {"cause":"unpinned","element":"body","property":"position"}',
       "content toggled at each look: booted, height 300, height 320",
       "a host moving the frame back and forth: booted, height 300",
     ]);
@@ -8103,7 +8218,7 @@ describe("the frame's boot, run", () => {
   it("keeps the page's pins first among the document's style sheets, before one a PCI puts ahead of them and back in where a PCI removed them", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
     const settled = (change: (run: Run) => void) => {
-      const run = ran(scriptOf(page.html), `#${nonce}`, true);
+      const run = ran(scriptOf(page.html), `#${nonce}`, true, "");
 
       change(run);
 
@@ -8149,16 +8264,16 @@ describe("the frame's boot, run", () => {
 
   it("lets a PCI whose own observer keeps its sheet first win after one move, and one that puts a new sheet first at each move win after one move a task, so the frame stays live", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-    const run = ran(scriptOf(page.html), `#${nonce}`, true);
+    const run = ran(scriptOf(page.html), `#${nonce}`, true, "");
     const sheet: RunSheet = { ownerNode: run.owner(), place: "in the head" };
 
     run.sheets.unshift(sheet);
 
     const moves = fought(run, sheet, 100, false);
-    const anew = ran(scriptOf(page.html), `#${nonce}`, true);
-    const across = ran(scriptOf(page.html), `#${nonce}`, true);
+    const anew = ran(scriptOf(page.html), `#${nonce}`, true, "");
+    const across = ran(scriptOf(page.html), `#${nonce}`, true, "");
     const kept: RunSheet = { ownerNode: across.owner(), place: "in the head" };
-    const timed = ran(scriptOf(page.html), `#${nonce}`, true);
+    const timed = ran(scriptOf(page.html), `#${nonce}`, true, "");
 
     across.sheets.unshift(kept);
     prepended(timed);
@@ -8182,8 +8297,8 @@ describe("the frame's boot, run", () => {
 
     assert.deepStrictEqual(
       {
-        microtask: secondLater(ran(scriptOf(page.html), `#${nonce}`, true), false),
-        timer: secondLater(ran(scriptOf(page.html), `#${nonce}`, true), true),
+        microtask: secondLater(ran(scriptOf(page.html), `#${nonce}`, true, ""), false),
+        timer: secondLater(ran(scriptOf(page.html), `#${nonce}`, true, ""), true),
       },
       { microtask: true, timer: true },
       "COLD i5: a CSS-in-JS PCI writes a sheet first, the pins move ahead of it, and it writes a second first in the same task, in a later microtask or after an await, or in a 0 ms timer set in that task, which runs before the boot's; the pins cannot move again in that task, and the timer that ends its bound looks once more, so the pins end first in each. Without that look, they stayed second, the root's overflow hidden",
@@ -8192,7 +8307,7 @@ describe("the frame's boot, run", () => {
 
   it("leaves first, as frame-page.ts names, a sheet a PCI puts first after the last look's move and before the timer that ends it", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-    const run = ran(scriptOf(page.html), `#${nonce}`, true);
+    const run = ran(scriptOf(page.html), `#${nonce}`, true, "");
 
     prepended(run);
     prepended(run);
@@ -8224,7 +8339,7 @@ describe("the frame's boot, run", () => {
       '  addEventListener("message", (event) => { void [event.srcElement.screenLeft, event.composedPath()[0].screenTop]; });',
       "})();",
     ].join("\n");
-    const run = ran(`${scriptOf(page.html)}\n${planted}`, `#${nonce}`, true);
+    const run = ran(`${scriptOf(page.html)}\n${planted}`, `#${nonce}`, true, "");
 
     await wholeLife(run);
 
