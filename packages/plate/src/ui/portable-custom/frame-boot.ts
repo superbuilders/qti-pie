@@ -830,13 +830,14 @@ export const bootFrame = (own: string): void => {
 
   /**
    * Read an element with declarations of the boot's own put in a layer before the pins', in their
-   * sheet, for the read alone, all in one task, so no rendering sees them: the layer also sets the
-   * element's `transition` to `none`, so each read is the cascade's result and no tween's, and
-   * stays there while the declarations come out and the element's style is read once more, so
-   * their going starts no transition either. A transition that runs anyway, one an `!important`
-   * declaration of the page's own sets, is cancelled (`tweenedOut`), and the read not made: no
-   * verdict comes from a tween. Called only on an element that runs no animation (`outranked`),
-   * so the `transition: none` cancels none of the page's own.
+   * sheet, for the read alone, all in one task, so no rendering sees them. Where the declarations
+   * start a transition, the page's own `transition` set on the element, the transition is
+   * cancelled (`tweenedOut`) and the read not made, so no verdict comes from a tween: a move that
+   * starts one is a move the cascade let through, so the read's answer is the pin's holding, which
+   * `unjudged` gives. As the declarations come out, a layer sets the element's `transition` to
+   * `none` while its style is read once more, so their going starts no transition, and any that
+   * an `!important` transition of the page's starts anyway is cancelled. Called only on an element
+   * that runs no transition (`outranked`), so neither cancels one of the page's own.
    *
    * @param element The element.
    * @param selector The element's selector in the pins.
@@ -861,7 +862,7 @@ export const bootFrame = (own: string): void => {
     const still = "transition:none!important";
     const declarations = values.map(({ property, value }) => `${property}:${value}!important`);
 
-    pins.sheet?.insertRule(`@layer{${selector}{${[...declarations, still].join(";")}}}`, 0);
+    pins.sheet?.insertRule(`@layer{${selector}{${declarations.join(";")}}}`, 0);
 
     const result = tweenedOut(element) ? unjudged : read();
 
@@ -2677,11 +2678,13 @@ export const bootFrame = (own: string): void => {
   };
 
   /**
-   * Judge a post's echo, sampled where the viewport stands: and where that is a step or more off
-   * the post (`step`), a host's tween resting between its steps, a host holding the frame, or a
-   * host's own resize that came before the island settled, keep what the judgment starts from,
-   * unless it posts, so the viewport's later rest at the post can be judged as the echo
-   * (`rejudged`).
+   * Judge a post's echo, sampled where the viewport stands, and keep what the judgment starts
+   * from, unless it posts, so the viewport's later rest at the post, where this one was a step or
+   * more off it (`step`), a host's tween resting between its steps, a host holding the frame, or a
+   * host's own resize that came before the island settled, can be judged as the echo
+   * (`rejudged`). An echo within a step of the post keeps it too: the rest at the post is then the
+   * same judgment over again, made once, and no rule tells the two apart (CLEAN i10r4's
+   * `r2-short-always`, which no case of either suite told from the rule it cut).
    *
    * @param sample The echo.
    * @param judge The judgment.
@@ -2689,10 +2692,7 @@ export const bootFrame = (own: string): void => {
   const judged = (sample: Echoed, judge: () => void): void => {
     const { dropped, fit, rechained, slope, spent } = height;
 
-    height.short =
-      Math.abs(sample.at - sample.viewport) < step()
-        ? undefined
-        : { at: sample.at, deferred: false, dropped, fit, rechained, slope, spent };
+    height.short = { at: sample.at, deferred: false, dropped, fit, rechained, slope, spent };
     judge();
   };
 
@@ -3362,20 +3362,18 @@ export const bootFrame = (own: string): void => {
   let checking = false;
 
   /**
-   * Once the root's and the body's animations have ended, each finished or cancelled, check the
-   * pins (`outranked`), unless they have failed already; where new ones run by then, wait for
-   * those.
+   * Check the pins (`outranked`), unless they have failed already, once the root and the body run
+   * no transition (`animating`): where they run some, wait for each to end, finished or cancelled,
+   * and look again, so ones begun meanwhile are waited for too.
    *
-   * @param running The animations running now.
    * @returns Once the pins are checked.
    */
-  const judgedAfter = async (running: readonly Animation[]): Promise<void> => {
-    await Promise.allSettled(running.map(({ finished }) => finished));
+  const judgedAfter = async (): Promise<void> => {
+    const running = animating();
 
-    const later = animating();
-
-    if (later.length > 0) {
-      void judgedAfter(later);
+    if (running.length > 0) {
+      await Promise.allSettled(running.map(({ finished }) => finished));
+      void judgedAfter();
 
       return;
     }
@@ -3405,7 +3403,7 @@ export const bootFrame = (own: string): void => {
     requestAnimationFrame(() => {
       setTimeout(() => {
         checking = false;
-        void judgedAfter(animating());
+        void judgedAfter();
       }, 0);
     });
   };

@@ -9450,6 +9450,39 @@ describe("the frame's boot, run", () => {
     );
   });
 
+  it("checks the pins a mutation calls for only once the transitions running then have ended: CLEAN i10r4's deferral on the mutation path", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const run = ran(scriptOf(page.html), `#${nonce}`, true, "");
+    const fade = Promise.withResolvers<null>();
+
+    dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+    run.running.push(run.transitionOf("background-color", fade.promise, "running"));
+    run.overflows.add("body");
+    run.outranked.set("body:height", "200px");
+
+    for (const mutated of run.mutations) {
+      mutated();
+    }
+
+    ranOut(run);
+    await setImmediate();
+
+    const during = {
+      failed: run.posted.some(({ kind }) => kind === "failed"),
+      probes: run.probes.count,
+    };
+
+    run.running.splice(0);
+    fade.resolve(null);
+    await setImmediate();
+
+    assert.deepStrictEqual(
+      { after: run.posted.some(({ kind }) => kind === "failed"), during },
+      { after: true, during: { failed: false, probes: 0 } },
+      "a mutation of the document calls for a check of the pins (`checkedSoon`), and the body runs a transition then: the check waits for the transition's end, an event, probing nothing meanwhile, and then names the body's outranked height. Checked at once, the probe's `transition: none` cut the page's own transition short",
+    );
+  });
+
   it("takes its height pin to hold only where the element reads the probed height, to a layout unit: RED i10r's X1 and X2", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
     const script = scriptOf(page.html);
