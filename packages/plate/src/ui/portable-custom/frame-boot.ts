@@ -320,7 +320,8 @@ type Fit =
  * last post; and, where the last post's echo was judged with the viewport a step or more off that
  * post and posted nothing, what that judgment was made from (`Judged`), none otherwise; and each
  * viewport, as measured, an observation stood at since the last post, with the root's block size
- * there (`fixedAt`).
+ * there (`fixedAt`); and each viewport the frame's own `resize` read the root's height at since the
+ * last post, with that height, each pair read together (`resized`).
  */
 interface Followed {
   anchor: { readonly at: number; readonly content: number };
@@ -340,6 +341,7 @@ interface Followed {
   mutated: boolean;
   posted: number | undefined;
   ratio: number;
+  read: Map<number, number>;
   rechained: boolean;
   scale: string | undefined;
   seen: Map<number, number>;
@@ -1982,6 +1984,7 @@ export const bootFrame = (own: string): void => {
     mutated: false,
     posted: undefined,
     ratio: 1,
+    read: new Map(),
     rechained: false,
     scale: undefined,
     seen: new Map(),
@@ -2050,9 +2053,28 @@ export const bootFrame = (own: string): void => {
     height.mutated = false;
     height.settled = false;
     height.short = undefined;
+    height.read.clear();
     height.seen.clear();
     post({ kind: "height", nonce, pixels: clamped });
   };
+
+  /**
+   * The CSS transitions running in the document that can move a box, their property not one that
+   * only paints (`paintOnly`): their frames change the root's box each frame, and one on a
+   * viewport length restarts at each post, since a post moves the viewport. An animation that is
+   * no transition is not among them: an infinite one would never end to be judged at.
+   *
+   * @returns The transitions.
+   */
+  const transitions = (): readonly Animation[] =>
+    document
+      .getAnimations()
+      .filter(
+        (animation) =>
+          "transitionProperty" in animation &&
+          animation.playState === "running" &&
+          !paintOnly.has(String(animation.transitionProperty)),
+      );
 
   /**
    * Note whether a mutation of the document moved the content at the viewport the frame last read
@@ -2062,7 +2084,8 @@ export const bootFrame = (own: string): void => {
    * root a step or more off that height there is a change the mutation made, which a host's move
    * landing with it cannot hide (`fixedAt`). A mutation at any other viewport marks nothing: the
    * frame has not read the content there. A mutation that moves no layout, a digit that ticks,
-   * marks nothing.
+   * marks nothing; nor does one made while a transition runs, which moves the content itself
+   * from what the frame read, and whose end is observed.
    *
    * @constraint Marked at every mutation, a resize listener writing an attribute beside RED's
    *   staircase under a host tweening in steps took each pause's move for a change, and the
@@ -2083,6 +2106,7 @@ export const bootFrame = (own: string): void => {
     const { anchor } = height;
 
     height.mutated ||=
+      transitions().length === 0 &&
       measured() === anchor.at &&
       Math.abs(document.documentElement.getBoundingClientRect().height - anchor.content) >= step();
   };
@@ -2626,24 +2650,6 @@ export const bootFrame = (own: string): void => {
 
     checked(fit, sample, pixels);
   };
-
-  /**
-   * The CSS transitions running in the document that can move a box, their property not one that
-   * only paints (`paintOnly`): their frames change the root's box each frame, and one on a
-   * viewport length restarts at each post, since a post moves the viewport. An animation that is
-   * no transition is not among them: an infinite one would never end to be judged at.
-   *
-   * @returns The transitions.
-   */
-  const transitions = (): readonly Animation[] =>
-    document
-      .getAnimations()
-      .filter(
-        (animation) =>
-          "transitionProperty" in animation &&
-          animation.playState === "running" &&
-          !paintOnly.has(String(animation.transitionProperty)),
-      );
 
   /**
    * Tell two of the viewport's heights, as measured, apart: by more than the 1/64 px a range query
@@ -3926,7 +3932,10 @@ export const bootFrame = (own: string): void => {
 
   /**
    * Read the content where the frame's viewport now stands, before any listener of the page's
-   * answers the move (`markedChange`), and take the move once the last post's echo has been judged,
+   * answers the move (`markedChange`); where the frame read the content at this viewport since the
+   * post (`read`) and it stands a step or more off that now, with no transition running, the
+   * content changed, taken as an observation here, since the root's box may be as tall as at the
+   * viewport it left and raise none; and take the move once the last post's echo has been judged,
    * in a task after its `resize`: the viewport stands where it now is, so the next change of the
    * content is one at a fixed viewport (`fixedAt`). Where that is within a step of a post whose
    * echo was judged short of it, the host's tween has reached the post, and the echo is judged
@@ -3944,12 +3953,30 @@ export const bootFrame = (own: string): void => {
    *   judgment, a host's move in that wait set the box's change aside as the host's: 50 px added
    *   to 400 px of content as a transition on it ended, with the host moving the frame from 416 to
    *   316, was never posted, the frame cut (RED i10's N18).
+   * @constraint Read only at observations, a change made as a host moved the frame to a viewport it
+   *   had not read stood as the host's move, and a host that then moved it back and forth between
+   *   that viewport and one it had read raised no observation, the root as tall at both: the
+   *   staircase beside a digit written in every rendering, with 300 px added at 2 s, stood at 834
+   *   for 1132 in 5 runs of 10 under `pastjitter` (RED i10r8's X6).
    */
   const resized = (): void => {
-    height.anchor = {
-      at: measured(),
-      content: document.documentElement.getBoundingClientRect().height,
-    };
+    const at = measured();
+    const content = document.documentElement.getBoundingClientRect().height;
+    const { inline, read } = height;
+    const [, was] = [...read].find(([stood]) => !apart(stood, at)) ?? [];
+
+    height.anchor = { at, content };
+    read.set(at, content);
+
+    if (
+      was !== undefined &&
+      inline !== undefined &&
+      Math.abs(content - was) >= step() &&
+      transitions().length === 0
+    ) {
+      observed({ blockSize: content, inlineSize: inline }, false);
+    }
+
     setTimeout(() => {
       const { atPosted, block, early, posted } = height;
 
@@ -3957,10 +3984,10 @@ export const bootFrame = (own: string): void => {
         return;
       }
 
-      const at = measured();
+      const now = measured();
 
-      height.stood = at;
-      rejudged({ at, content: block, viewport: posted }, Math.ceil(block));
+      height.stood = now;
+      rejudged({ at: now, content: block, viewport: posted }, Math.ceil(block));
     }, 0);
   };
 
