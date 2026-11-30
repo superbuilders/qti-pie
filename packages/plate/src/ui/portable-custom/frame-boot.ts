@@ -2462,6 +2462,44 @@ export const bootFrame = (own: string): void => {
   };
 
   /**
+   * Answer a host's own move of the frame that leaves the content a step or more above the
+   * viewport, where the slope kept is below 1, and so the content's line has a fixed point: post
+   * that fixed point once, an estimate its echo checks (`checked`), unless a post is on its way, a
+   * tween's rest at the last post is still to come (`rejudged`), or the last post is it. A host's
+   * move to the fixed point or past it leaves the content below the viewport, so it is answered
+   * with nothing, and no host's answer to a post is answered again.
+   *
+   * @param sample The content now, at the viewport the host set.
+   * @constraint A host's move is no echo and no change, so content whose height falls as the
+   *   viewport grows (`calc(900px − 50vh)` and 20 px), moved along its line by a host's move, stood
+   *   where the first estimate left it, 87 to 177 px short, the child scrolling inside the PCI, under
+   *   every host that moves the frame after a post (COLD i10: 506 for 683 under a CSS transition on
+   *   the frame, 512 for 680 under 13 px added, 3 runs of 3 each); I6 fits it there.
+   */
+  const answered = (sample: Echoed): void => {
+    const { atPosted, posted, short, slope } = height;
+
+    if (
+      !atPosted ||
+      short !== undefined ||
+      slope === undefined ||
+      slope >= 1 ||
+      sample.content < sample.at + step()
+    ) {
+      return;
+    }
+
+    const target = Math.ceil((sample.content - slope * sample.at) / (1 - slope));
+
+    if (target === posted) {
+      return;
+    }
+
+    height.fit = { sample, stage: "estimated" };
+    postPixels(target);
+  };
+
+  /**
    * Take an observation made where the frame's last post had already been echoed: a change of the
    * content at a fixed viewport, followed by the kept slope (`changed`), or a chain where no slope
    * is kept; or, where the viewport moved since, as measured, a host's own move of the frame, which
@@ -2494,6 +2532,7 @@ export const bootFrame = (own: string): void => {
     if (Math.abs(sample.at - stood) > 2 * layoutUnit) {
       sampled({ at: stood, content: before, viewport: sample.viewport }, sample);
       rejudged(sample, pixels);
+      answered(sample);
 
       return;
     }

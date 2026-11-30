@@ -5341,16 +5341,22 @@ describe("content sized from its own viewport, which no height fits", () => {
           { end: "frame 489 for 577", posts: "388, 476; then 2 a change" },
           { end: "frame 1261 for 2538", posts: "616, 1248; then 2 a change" },
           { end: "frame 645 for 639", posts: "466, 549, 632; then 1 a change" },
-          { end: "frame 31614 for 31614", posts: "613, 923, 2153, 4601, 4871; then 3/1 a change" },
+          {
+            end: "frame 31614 for 31614",
+            posts: "613, 923, 2153, 4601, 4871, 10036, 20288, 20402, 31600; then 1 a change",
+          },
         ],
         tenth: [
           { end: "frame 524 for 612", posts: "388, 476; then 2 a change" },
           { end: "frame 1373 for 2762", posts: "616, 1248; then 2 a change" },
           { end: "frame 695 for 664", posts: "466, 549, 632; then 1 a change" },
-          { end: "frame 34760 for 34729", posts: "613, 923, 2153, 4601, 4871; then 3/1 a change" },
+          {
+            end: "frame 34761 for 34730",
+            posts: "613, 923, 2153, 4601, 4871, 10979, 22165, 22260, 31600; then 1 a change",
+          },
         ],
       },
-      "plate's island acknowledges each post with the frame element's height it measured, before and after. A host's `min-height: 400px` holds the first post, 316, at 400, which the acknowledgment shows, so its echo is taken there, and 500 px added later is posted, 816, which fits (COLD i7′'s strand (b): 400 for 816 before). A host that holds the frame at 400 px echoes each post at its acknowledgment, the element unmoved, so the frame posts once a change and never waits. A host that sets the frame to each post plus 13 px, or a tenth more, once it has applied it, moves the frame on its own: that move is no echo, and where the content moved along its kept line it is met with no post, so a heading over 100vh, two full-height panels and 50vh over 300 px take at most two posts a change, a probe and the stop, and end where the host holds them, with no post back and forth; 99vh over 300 px reaches its own fixed point, 31,614 under +13 px and 34,729 under a tenth, as its estimates allow. Before, the host's +13 px drew a post at each resize: an @property transition beside a heading over 100vh reached 333,033 px in 9 s, and a script's animation posted 180 times in 9 s (RED i7′)",
+      "plate's island acknowledges each post with the frame element's height it measured, before and after. A host's `min-height: 400px` holds the first post, 316, at 400, which the acknowledgment shows, so its echo is taken there, and 500 px added later is posted, 816, which fits (COLD i7′'s strand (b): 400 for 816 before). A host that holds the frame at 400 px echoes each post at its acknowledgment, the element unmoved, so the frame posts once a change and never waits. A host that sets the frame to each post plus 13 px, or a tenth more, once it has applied it, moves the frame on its own: that move is no echo, and where the content moved along its kept line it is met with no post, so a heading over 100vh, two full-height panels and 50vh over 300 px take at most two posts a change, a probe and the stop, and end where the host holds them, with no post back and forth; 99vh over 300 px reaches its own fixed point, 31,614 under +13 px and 34,730 under a tenth, each host's move that leaves the content above the viewport answered with that fixed point, held to the content and the viewport, and then one post a change. Before, the host's +13 px drew a post at each resize: an @property transition beside a heading over 100vh reached 333,033 px in 9 s, and a script's animation posted 180 times in 9 s (RED i7′)",
     );
   });
 
@@ -5653,6 +5659,38 @@ describe("content sized from its own viewport, which no height fits", () => {
       heightsOf(booting.island),
       [416, 466],
       "400 px of content stops at 416; 50 px are added as a transition on the content runs, so the box waits for its end, and the host moves the frame to 316 meanwhile; the transition ended, the box is judged where the move stands, a change at a fixed viewport, and posted, 466. Left alone while the box waited, the move set the change aside as the host's, and the frame stood at 316 for 466",
+    );
+  });
+
+  it("answers a host's own move that leaves content of a slope below 1 above the viewport with its fixed point, once: COLD i10's RT0n and SH9", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const moved = (shrinking: number, added: number): string => {
+      let block = 0;
+      const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => ({
+        block: 920 + block,
+        screens: -0.5,
+      }));
+
+      followed(booting, layout, iframe.firstHeight, iframe.firstHeight);
+
+      const stop = heightsOf(booting.island).at(-1) ?? 0;
+      const first = heightsOf(booting.island).length;
+
+      block = added;
+      layout.layOut(stop - shrinking);
+      booting.resized();
+      booting.later();
+      followed(booting, layout, heightsOf(booting.island).at(-1) ?? stop, stop - shrinking);
+
+      const end = layout.viewport();
+
+      return `${heightsOf(booting.island).slice(0, first).join(", ")} | ${heightsOf(booting.island).slice(first).join(", ")}; frame ${String(end)} for ${String(Math.ceil(layout.layOut(end).block))}`;
+    };
+
+    assert.deepStrictEqual(
+      [moved(118, 0), moved(24, 300)],
+      ["786, 543 | 624; frame 624 for 624", "786, 543 | 824; frame 824 for 824"],
+      "`calc(900px − 50vh)` and 20 px, a slope of −0.5, chains 786 and 543; a host moves the frame 118 px down from there, leaving the content above the viewport, or 24 px down as a 300 px block comes, and the move, the host's own, is answered with the content's fixed point, 624 or 824, which fits. A host's move answered with nothing left the frame where the host put it, 425 for 742 and 519 for 1001 (COLD i10's RT0n and SH9 under four hosts that move the frame, 87 to 177 px short)",
     );
   });
 
@@ -8034,6 +8072,70 @@ const rootHeldQuiet = async (run: Run): Promise<void> => {
 };
 
 /**
+ * Drive a run through a host's own moves of a frame beside 50vh over 300 px, its slope of 0.5 kept
+ * and its fixed point, 600, posted and echoed: the host moves the frame to 500 as 20 px more
+ * comes, the content above the viewport there, and the frame's answer, 640, is echoed; then the
+ * host moves it to 600, the content still above it, its fixed point the last post; then to 700,
+ * the content below it.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const hostMovedLife = async (run: Run): Promise<void> => {
+  const observe = (blockSize: number): void => {
+    for (const observer of run.observers) {
+      observer([{ borderBoxSize: [{ blockSize, inlineSize: 600 }] }]);
+    }
+
+    ranOut(run);
+  };
+  const land = (pixels: number, from: number): void => {
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { from, height: pixels, kind: "landed", nonce, pixels, ratio: 1 }),
+    );
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { height: pixels, kind: "settled", nonce, pixels }),
+    );
+    ranOut(run);
+  };
+  const posts = (): readonly number[] =>
+    run.posted.flatMap((message) => (message.kind === "height" ? [message.pixels] : []));
+  const echoed = (from: number, content: (viewport: number) => number): void => {
+    const posted = posts().at(-1) ?? from;
+
+    run.viewport.height = posted;
+    observe(content(posted));
+    land(posted, from);
+  };
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = 300;
+  observe(450);
+
+  for (const _ of [0, 1, 2, 3]) {
+    echoed(run.viewport.height, (viewport) => 300 + viewport / 2);
+  }
+
+  const moved = (viewport: number, content: number): void => {
+    run.viewport.height = viewport;
+    observe(content);
+    dispatch(run.on, "resize", {});
+    ranOut(run);
+  };
+
+  moved(500, 570);
+  echoed(500, (viewport) => 320 + viewport / 2);
+  moved(600, 620);
+  moved(700, 670);
+
+  await setImmediate();
+};
+
+/**
  * Drive a run through a host's tween whose pause a change lands in: 50vh over 300 px with a 25vh
  * block, its slope of 0.75 kept and its fixed point estimated, 1264; the island settling that post
  * where the element had not moved; the tween's first step to 1214, and its `resize`; the block
@@ -8319,6 +8421,13 @@ const lives: readonly {
     drive: bodyOutranked,
     hash: `#${nonce}`,
     name: "the body's height outranked",
+    outranked: "",
+    styled: true,
+  },
+  {
+    drive: hostMovedLife,
+    hash: `#${nonce}`,
+    name: "a host's own moves beside a contracting slope",
     outranked: "",
     styled: true,
   },
@@ -8714,6 +8823,7 @@ describe("the frame's boot, run", () => {
       "probes' echoes: booted, height 372, height 444, height 443, height 444, height 443, height 600, height 620, height 1260, height 2540",
       "a change in a host's tween's pause: booted, height 541, height 722, height 1264, height 885",
       'the body\'s height outranked: booted, height 300, failed {"cause":"unpinned","element":"body","property":"height"}',
+      "a host's own moves beside a contracting slope: booted, height 450, height 525, height 600, height 600, height 640",
       'the root\'s height outranked with no observation: booted, height 300, failed {"cause":"unpinned","element":"root","property":"height"}',
       'a PCI\'s script outranking a pin: booted, height 300, failed {"cause":"unpinned","element":"body","property":"position"}',
       "content toggled at each look: booted, height 300, height 320",
