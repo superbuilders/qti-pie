@@ -249,3 +249,148 @@ describe("an item's key", () => {
     );
   });
 });
+
+/**
+ * A choice item of choices A, B and C, its multiple response keyed and mapped as given, SCORE out
+ * of `maximum`, and its response processing.
+ *
+ * @param correct - The correct response's values.
+ * @param entries - The mapping's entries.
+ * @param maximum - SCORE's normal-maximum.
+ * @param processing - The response processing.
+ * @returns The compile's refusal code, or `undefined` where it compiles.
+ */
+const scoredBy = (
+  correct: readonly string[],
+  entries: readonly (readonly [string, string])[],
+  maximum: string,
+  processing: XmlElement,
+): string | undefined => {
+  const compiled = compileItemWith(
+    element("qti-assessment-item", { adaptive: "false", identifier: "earn" }, [
+      element(
+        "qti-response-declaration",
+        { "base-type": "identifier", cardinality: "multiple", identifier: "RESPONSE" },
+        [
+          ...(correct.length === 0
+            ? []
+            : [element("qti-correct-response", {}, correct.map(value))]),
+          ...(entries.length === 0
+            ? []
+            : [
+                element(
+                  "qti-mapping",
+                  { "default-value": "0", "lower-bound": "0", "upper-bound": maximum },
+                  entries.map(([key, mapped]) =>
+                    element("qti-map-entry", { "map-key": key, "mapped-value": mapped }, []),
+                  ),
+                ),
+              ]),
+        ],
+      ),
+      element(
+        "qti-outcome-declaration",
+        {
+          "base-type": "float",
+          cardinality: "single",
+          identifier: "SCORE",
+          "normal-maximum": maximum,
+        },
+        [],
+      ),
+      element("qti-item-body", {}, [
+        element(
+          "qti-choice-interaction",
+          { "max-choices": "0", "response-identifier": "RESPONSE" },
+          [
+            child("qti-simple-choice", "A", {}),
+            child("qti-simple-choice", "B", {}),
+            child("qti-simple-choice", "C", {}),
+          ],
+        ),
+      ]),
+      processing,
+    ]),
+    { sha256: "6".repeat(64) },
+    operatorTable,
+  );
+
+  return compiled.ok ? undefined : compiled.refusal.code;
+};
+
+/**
+ * A published template's processing.
+ *
+ * @param name - The template.
+ * @returns The element.
+ */
+const template = (name: string): XmlElement =>
+  element(
+    "qti-response-processing",
+    { template: `https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/${name}` },
+    [],
+  );
+
+/**
+ * Rules that award 1 where the response matches `B` alone, so a key of A credits nothing.
+ */
+const onlyB = element("qti-response-processing", {}, [
+  element("qti-response-condition", {}, [
+    element("qti-response-if", {}, [
+      element("qti-match", {}, [
+        element("qti-variable", { identifier: "RESPONSE" }, []),
+        element("qti-multiple", {}, [
+          element("qti-base-value", { "base-type": "identifier" }, [text("B")]),
+        ]),
+      ]),
+      element("qti-set-outcome-value", { identifier: "SCORE" }, [
+        element("qti-base-value", { "base-type": "float" }, [text("1")]),
+      ]),
+    ]),
+    element("qti-response-else", {}, [
+      element("qti-set-outcome-value", { identifier: "SCORE" }, [
+        element("qti-base-value", { "base-type": "float" }, [text("0")]),
+      ]),
+    ]),
+  ]),
+]);
+
+describe("an item's key earning its maximum", () => {
+  it("is refused key-short exactly where the item's own processing gives its key less than its maximum (G17)", () => {
+    assert.deepStrictEqual(
+      [
+        scoredBy(
+          [],
+          [
+            ["A", "1"],
+            ["B", "1"],
+          ],
+          "2",
+          template("map_response"),
+        ),
+        scoredBy(
+          [],
+          [
+            ["A", "1"],
+            ["B", "1"],
+          ],
+          "3",
+          template("map_response"),
+        ),
+        scoredBy(["A"], [], "1", template("match_correct")),
+        scoredBy(["A"], [], "1", onlyB),
+        scoredBy(["B"], [], "1", onlyB),
+        scoredBy(
+          ["A"],
+          [
+            ["A", "1"],
+            ["B", "1"],
+          ],
+          "1",
+          template("match_correct"),
+        ),
+      ],
+      [undefined, "key-short", undefined, "key-short", undefined, undefined],
+    );
+  });
+});

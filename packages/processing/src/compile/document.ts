@@ -16,7 +16,7 @@ import type { ImageSize } from "#processing/compile/area.ts";
 import type { Interaction } from "#processing/compile/body.ts";
 import { childNamed, childrenNamed, declarationsOf } from "#processing/compile/declarations.ts";
 import { expressionCompiler } from "#processing/compile/expression.ts";
-import { enterableKey } from "#processing/compile/key.ts";
+import { earningKey, enterableKey } from "#processing/compile/key.ts";
 import { outcomeRulesOf, responseRulesOf, templateRulesOf } from "#processing/compile/rules.ts";
 import { scoreReadMappings } from "#processing/compile/score-reads.ts";
 import type { RulesContext } from "#processing/compile/rules.ts";
@@ -869,9 +869,10 @@ export const compileItemOver = <K extends ExpressionKind>(
 
 /**
  * Compile an item against the registry, its choice identifiers first held to QTI 3.0.1's law
- * ({@link repeatedChoice}), and its key held to what a candidate can enter (`enterableKey`,
- * `#processing/compile/key.ts`): the core's verdict. TimeBack's entry compiles through
- * {@link compileItemOver} with its own readings and answer binding, and judges neither.
+ * ({@link repeatedChoice}), and its key held to what a candidate can enter and to earning the
+ * item's maximum (`enterableKey`, `earningKey`, `#processing/compile/key.ts`): the core's verdict.
+ * TimeBack's entry compiles through {@link compileItemOver} with its own readings and answer
+ * binding, and judges neither.
  *
  * @param root - The item's `qti-assessment-item`.
  * @param digest - The stored document's digest.
@@ -891,7 +892,9 @@ export const compileItemWith = <K extends ExpressionKind>(
 
   const compiled = compileItemOver(root, digest, table, customOperatorOf);
 
-  return compiled.ok ? enterableKey(compiled.value) : compiled;
+  const enterable = compiled.ok ? enterableKey(compiled.value) : compiled;
+
+  return enterable.ok ? earningKey(table, enterable.value) : enterable;
 };
 
 /**

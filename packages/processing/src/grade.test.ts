@@ -83,17 +83,22 @@ const setOutcome = (identifier: string, expression: XmlElement): XmlElement =>
  * Compile an item of a boolean response `RESPONSE`, a float `SCORE`, an integer `COUNT`, an
  * identifier `GRADE` with an interpolation table, and the given processing.
  *
+ * @param key - The response's correct response, none for no key.
  * @param adaptive - Whether the item is adaptive.
  * @param children - Its processing elements.
  * @returns The compiled item.
  */
-const itemOf = (adaptive: boolean, children: readonly XmlElement[]): CompiledItem => {
+const itemWith = (
+  key: readonly XmlElement[],
+  adaptive: boolean,
+  children: readonly XmlElement[],
+): CompiledItem => {
   const compiled = compileItemWith(
     element("qti-assessment-item", { adaptive: String(adaptive), identifier: "q1" }, [
       element(
         "qti-response-declaration",
         { "base-type": "boolean", cardinality: "single", identifier: "RESPONSE" },
-        [element("qti-correct-response", {}, [value("true")])],
+        key,
       ),
       element(
         "qti-outcome-declaration",
@@ -145,6 +150,27 @@ const itemOf = (adaptive: boolean, children: readonly XmlElement[]): CompiledIte
 
   return compiled.ok ? compiled.value : assert.fail(compiled.refusal.detail);
 };
+
+/**
+ * An item of {@link itemWith}'s declarations whose response's correct response is true.
+ *
+ * @param adaptive - Whether the item is adaptive.
+ * @param children - Its processing elements.
+ * @returns The compiled item.
+ */
+const itemOf = (adaptive: boolean, children: readonly XmlElement[]): CompiledItem =>
+  itemWith([element("qti-correct-response", {}, [value("true")])], adaptive, children);
+
+/**
+ * An item of {@link itemWith}'s declarations that declares no key, for a case whose rules credit
+ * no key and so never earn SCORE's maximum (`key-short` judges only a keyed item, G17).
+ *
+ * @param adaptive - Whether the item is adaptive.
+ * @param children - Its processing elements.
+ * @returns The compiled item.
+ */
+const unkeyedItemOf = (adaptive: boolean, children: readonly XmlElement[]): CompiledItem =>
+  itemWith([], adaptive, children);
 
 /**
  * Response processing that scores a true response 2, a false one 0.5, and sets GRADE from SCORE.
@@ -203,7 +229,7 @@ const answer = (item: CompiledItem, response: Value, session: ItemSession) =>
  * @returns The item.
  */
 const counting = (adaptive: boolean): CompiledItem =>
-  itemOf(adaptive, [
+  unkeyedItemOf(adaptive, [
     element("qti-response-processing", {}, [
       setOutcome("completionStatus", literal("identifier", "incomplete")),
     ]),
@@ -288,7 +314,7 @@ describe("response processing", () => {
   });
 
   it("ends the whole run at qti-exit-response, inside a condition too (§4.6)", () => {
-    const item = itemOf(false, [
+    const item = unkeyedItemOf(false, [
       element("qti-response-processing", {}, [
         setOutcome("SCORE", literal("float", "1")),
         element("qti-response-condition", {}, [
@@ -368,7 +394,7 @@ describe("template processing", () => {
   });
 
   it("starts a template variable at the test's template default (§5.152)", () => {
-    const item = itemOf(false, []);
+    const item = unkeyedItemOf(false, []);
 
     const take = takeWith(
       table,
@@ -1564,7 +1590,7 @@ describe("a sitting's members", () => {
 
 describe("a test's template defaults", () => {
   it("evaluates each item ref's template default in the test's scope before the item's take (§5.152)", () => {
-    const item = itemOf(false, []);
+    const item = unkeyedItemOf(false, []);
     const compiled = compileTestWith(
       element("qti-assessment-test", { identifier: "t" }, [
         element("qti-test-part", { identifier: "p" }, [

@@ -135,7 +135,11 @@ const templated = (
     element("qti-assessment-item", { adaptive: "false", identifier: "q1" }, [
       responseFor(name),
       outcome("SCORE", score.cardinality, score.base),
-      outcome("MAXSCORE", "single", maximum),
+      element(
+        "qti-outcome-declaration",
+        { "base-type": maximum, cardinality: "single", identifier: "MAXSCORE" },
+        [element("qti-default-value", {}, [value("1")])],
+      ),
       outcome("FEEDBACK", "single", "identifier"),
       outcome("FEEDBACKBASIC", "single", "identifier"),
       element("qti-response-processing", { template: `${prefixes[0]}${name}` }, []),

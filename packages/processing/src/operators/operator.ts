@@ -55,6 +55,7 @@ export type RefusalCode =
   | "attribute"
   | "duplicate-identifier"
   | "element"
+  | "key-short"
   | "unenterable-key"
   | "unmodelled-interaction"
   | "no-response-processing"

@@ -20,7 +20,10 @@ import { admit, alwaysCodes } from "#processing/admission.ts";
 import { containerOfSingles } from "#processing/compile/declarations.ts";
 import type { AdmissionCode } from "#processing/admission.ts";
 import { checked, refused } from "#processing/operators/operator.ts";
-import type { Checked } from "#processing/operators/operator.ts";
+import type { Checked, OperatorTable } from "#processing/operators/operator.ts";
+import type { ExpressionKind } from "#processing/ir.ts";
+import { attemptWith } from "#processing/session.ts";
+import { processingSeed } from "#processing/stream.ts";
 import type { CompiledItem, Declaration } from "#processing/program.ts";
 import type { Single, Value } from "#processing/value.ts";
 
@@ -134,4 +137,141 @@ export const enterableKey = (item: CompiledItem): Checked<CompiledItem> => {
   }
 
   return checked(item);
+};
+
+/**
+ * A response at the key its declaration states: its correct response, or, from its mapping, its
+ * best answer (a single response's best-mapped key; a container's every key mapped above 0); NULL
+ * where it states neither.
+ *
+ * @param declaration - The response's declaration.
+ * @param mapped - Whether to take the mapping's best answer before the correct response.
+ * @returns The value.
+ */
+const keyOf = (declaration: Declaration, mapped: boolean): Value => {
+  const positive = (declaration.mapping?.entries ?? []).filter((entry) => entry.value > 0);
+  const { correct, type } = declaration;
+  let byMapping: Value = correct;
+  if (type.cardinality === "single") {
+    let [best] = positive;
+    for (const entry of positive) {
+      if (best === undefined || entry.value > best.value) {
+        best = entry;
+      }
+    }
+
+    byMapping = best?.key ?? correct;
+  } else if (type.cardinality !== "record" && positive.length > 0) {
+    byMapping = containerOfSingles(
+      type.cardinality,
+      type.base,
+      positive.map((entry) => entry.key),
+    );
+  }
+
+  if (mapped || correct.kind === "null") {
+    return byMapping;
+  }
+
+  return correct;
+};
+
+/**
+ * What an item's own processing gives its key: SCORE, or unjudged where the run waits on an input
+ * (an essay's verdict) or fails.
+ */
+type KeyScore = { readonly kind: "score"; readonly value: number } | { readonly kind: "unjudged" };
+
+/**
+ * The SCORE an item's own processing gives its key, every response at it at once, or what keeps it
+ * from saying: a demand (an essay's verdict, an input) or a failure.
+ *
+ * @param table - The standard operators.
+ * @param item - The item.
+ * @param mapped - Whether each response takes its mapping's best answer before its correct
+ *   response.
+ * @returns SCORE, or unjudged where the run waits on an input or fails.
+ */
+const keyScoreOf = <K extends ExpressionKind>(
+  table: OperatorTable<K>,
+  item: CompiledItem,
+  mapped: boolean,
+): KeyScore => {
+  const responses = new Map(
+    [...item.declarations.values()]
+      .filter((declaration) => declaration.role === "response")
+      .map((declaration) => [declaration.identifier, keyOf(declaration, mapped)] as const),
+  );
+  const result = attemptWith(table, {
+    context: new Map(),
+    duration: 0,
+    evaluations: new Map(),
+    item,
+    numAttempts: 0n,
+    prior: { kind: "none" },
+    responses,
+    seed: processingSeed("key", "key", item.identifier),
+    take: { correct: new Map(), defaults: new Map(), templates: new Map() },
+  });
+  if (result.kind !== "done") {
+    return { kind: "unjudged" };
+  }
+
+  const score = result.outcomes.get("SCORE");
+
+  return {
+    kind: "score",
+    value:
+      score?.kind === "single" && (score.base === "float" || score.base === "integer")
+        ? Number(score.value)
+        : 0,
+  };
+};
+
+/**
+ * An item whose own key earns its maximum, or the refusal `key-short` (METIS-CARRY's G17): each
+ * response put at its key, its correct response or its mapping's best answer, both ways tried, and
+ * the item's own compiled processing run once over them, as a candidate's answer would be. Where
+ * neither way gives SCORE its maximum, no candidate can earn full credit, so the item is stored and
+ * never served. Valid QTI 3.0.1, so never refused at admission. Not judged: an item that declares
+ * no key (no correct response and no mapping crediting a value), which credits by its rules alone;
+ * an item with template processing, whose key and processing depend on its take; one whose
+ * processing waits on an input (an essay's verdict), whose score its document does not hold; and
+ * one whose run fails on its key, a failure the grade reports for every such answer.
+ *
+ * @param table - The standard operators.
+ * @param item - The compiled item.
+ * @returns The item, or `key-short`.
+ */
+export const earningKey = <K extends ExpressionKind>(
+  table: OperatorTable<K>,
+  item: CompiledItem,
+): Checked<CompiledItem> => {
+  const { maximum } = item;
+  const keyed = [...item.declarations.values()].some(
+    (declaration) =>
+      declaration.role === "response" &&
+      (declaration.correct.kind !== "null" ||
+        (declaration.mapping?.entries ?? []).some((entry) => entry.value > 0)),
+  );
+  if (maximum === undefined || !keyed || item.templateProcessing.length > 0) {
+    return checked(item);
+  }
+
+  const scores = [keyScoreOf(table, item, false), keyScoreOf(table, item, true)];
+  const earned = scores.flatMap((score) => (score.kind === "score" ? [score.value] : []));
+  if (earned.length < scores.length || earned.some((score) => score >= maximum)) {
+    return checked(item);
+  }
+
+  let most = 0;
+  for (const score of earned) {
+    most = Math.max(most, score);
+  }
+
+  return refused(
+    "key-short",
+    0,
+    `the item's own key earns at most ${String(most)} of its maximum ${String(maximum)}: declare a key, or credit, that earns the maximum`,
+  );
 };
