@@ -9437,6 +9437,19 @@ describe("the frame's boot, run", () => {
     );
   });
 
+  it("cancels a transition its own probe starts, where a page's `!important` transition outranks the probe's `transition: none`: RED i10r4's Z3", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const run = ran(scriptOf(page.html), `#${nonce}`, true, "");
+
+    await rootTweened(run);
+
+    assert.deepStrictEqual(
+      { failed: run.posted.some(({ kind }) => kind === "failed"), running: [...run.tweening] },
+      { failed: false, running: [] },
+      "the root's own `transition: all 1s !important` outranks the probe's `transition: none`, so the probe's move of its height starts a transition: the boot cancels it and makes no read, so no tween of its own is left running on the page's root and no verdict comes from one. Left running, the root's height ran a second's tween to the probed height and back at each probe (RED i10r's Q15)",
+    );
+  });
+
   it("takes its height pin to hold only where the element reads the probed height, to a layout unit: RED i10r's X1 and X2", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
     const script = scriptOf(page.html);
@@ -9469,9 +9482,10 @@ describe("the frame's boot, run", () => {
           "411.078px",
         ),
         snapped: await failedWhere((probed) => probed - 1 / 128, ""),
+        stopped: await failedWhere((probed) => Math.min(probed, 60), ""),
       },
-      { partway: true, serialized: false, snapped: false },
-      "the boot moves the body's height 100 px and reads it back: read 30 px moved, held there by what outranks the pin, it fails by name; read 1/128 px short, as a layout's grid takes it, the pin holds. A verdict of any move held the first, and one of the whole move failed the second. A height of 411.078125 px reads `411.078px`, as Chrome serializes a computed length to three decimals: moved to that reading plus 100, it lays out at 511.0625 and reads `511.062px`, 0.016 px off, past a layout unit, and the pin read as outranked (TR1 in Chrome 158); moved to a whole number of pixels, 511, it reads exactly that.",
+      { partway: true, serialized: false, snapped: false, stopped: true },
+      "the boot moves the body's height 100 px and reads it back: read 30 px moved, held there by what outranks the pin, it fails by name; read 1/128 px short, as a layout's grid takes it, the pin holds. A verdict of any move held the first, and one of the whole move failed the second. A height of 411.078125 px reads `411.078px`, as Chrome serializes a computed length to three decimals: moved to that reading plus 100, it lays out at 511.0625 and reads `511.062px`, 0.016 px off, past a layout unit, and the pin read as outranked (TR1 in Chrome 158); moved to a whole number of pixels, 511, it reads exactly that. Stopped 40 px short of the move, as a maximum that outranks the pin stops it, it fails by name: a tolerance of a few dozen pixels held it, and so did a move of a pixel, which such a maximum lets through (RED i10r4's Z1 and Z5)",
     );
   });
 
