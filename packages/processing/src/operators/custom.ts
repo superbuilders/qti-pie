@@ -15,13 +15,14 @@
  *
  * @module
  */
+import { collapsed } from "@bjornpagen/grizzle-text/text";
 import type { CustomCall, Expression } from "#processing/ir.ts";
 import { invariant } from "#processing/invariant.ts";
 import { readSingle } from "#processing/lexical.ts";
 import { nameAttribute, optionalName } from "#processing/operators/attributes.ts";
 import { anyOperands, checked, refused, takes, typed } from "#processing/operators/operator.ts";
 import type { Checked, CompileContext, OperatorTable } from "#processing/operators/operator.ts";
-import type { OperandSpec, RecordedEntry, TypeSpec } from "#processing/operator.ts";
+import type { EssayOperand, OperandSpec, RecordedEntry, TypeSpec } from "#processing/operator.ts";
 import { baseTypes, nullOf } from "#processing/value.ts";
 import type { Value } from "#processing/value.ts";
 import { attributeOf, qtiChildren, textOf } from "#processing/xml.ts";
@@ -69,6 +70,54 @@ const declaredTakes = (operand: Expression, type: TypeSpec): boolean =>
   });
 
 /**
+ * The identifiers every `qti-variable` at or under an element reads, in document order.
+ *
+ * @param element - The element, none where the operand is unwritten.
+ * @returns The identifiers.
+ */
+const variablesIn = (element: XmlElement | undefined): readonly string[] => {
+  if (element === undefined) {
+    return [];
+  }
+
+  const own =
+    element.local === "qti-variable" ? [collapsed(attributeOf(element, "identifier") ?? "")] : [];
+
+  return [...own, ...qtiChildren(element).flatMap(variablesIn)];
+};
+
+/**
+ * Why a recorded operator's essay operand is refused, by the operand its entry declares
+ * (METIS-CARRY's G40): an operator of no essay operand is never refused; one whose essay operand
+ * reads no response, or a response no `qti-extended-text-interaction` of the item binds, is.
+ *
+ * @param name - The operator's name.
+ * @param essay - The essay operand its entry declares.
+ * @param children - Its operand elements.
+ * @param isEssay - Whether a response is an essay.
+ * @returns The refusal's words, or `undefined` where its essay operand reads essays alone.
+ */
+const essayRefusal = (
+  name: string,
+  essay: EssayOperand,
+  children: readonly XmlElement[],
+  isEssay: (identifier: string) => boolean,
+): string | undefined => {
+  switch (essay.kind) {
+    case "none": {
+      return undefined;
+    }
+    case "operand": {
+      const read = variablesIn(children[essay.at]);
+
+      return read.length > 0 && read.every(isEssay)
+        ? undefined
+        : `give ${name} an essay: operand ${String(essay.at + 1)} must read a response bound to a qti-extended-text-interaction, and reads ${read.length === 0 ? "none" : read.join(", ")}`;
+    }
+  }
+};
+
+/**
  * A recorded operator's call: where it stands, and its answer's type, the outcome's its parent sets
  * where its entry's is `target` (a single float or a record; the document is refused where its
  * parent sets no such outcome).
@@ -93,6 +142,11 @@ const recordedCall = (
       place,
       `write each literal operand of ${entry.name} as a qti-base-value or qti-null its definition reads`,
     );
+  }
+
+  const essay = essayRefusal(entry.name, entry.essay, qtiChildren(element), context.essay);
+  if (essay !== undefined) {
+    return refused("operand-type", place, essay);
   }
 
   const site = context.site(element);

@@ -236,6 +236,7 @@ export const text = (value: string): XmlNode => ({ kind: "text", value });
  */
 export const testContext = (stated: {
   readonly declared: Readonly<Record<string, ValueType>>;
+  readonly essays?: readonly string[];
   readonly image?: ImageSize;
   readonly operators?: readonly CustomOperator[];
   readonly responses?: Readonly<Record<string, Omit<DeclaredResponse, "variable">>>;
@@ -245,6 +246,7 @@ export const testContext = (stated: {
   customOperator:
     stated.operators === undefined ? customOperatorOf : customOperatorIn(stated.operators),
   document: "item",
+  essay: (identifier) => stated.essays?.includes(identifier) ?? false,
   matcher: documentMatchers(),
   response: (identifier) => {
     const type = stated.declared[identifier];

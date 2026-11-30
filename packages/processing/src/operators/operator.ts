@@ -55,6 +55,8 @@ export type RefusalCode =
   | "attribute"
   | "duplicate-identifier"
   | "element"
+  | "unenterable-key"
+  | "unmodelled-interaction"
   | "no-response-processing"
   | "operand-type"
   | "response-binding"
@@ -139,6 +141,11 @@ export interface CompileContext {
    * prefixed references exist in a test alone.
    */
   readonly document: "item" | "test";
+  /**
+   * Whether a response is an essay: bound to a `qti-extended-text-interaction` of the item. None is
+   * in a test.
+   */
+  readonly essay: (identifier: string) => boolean;
   /**
    * Where a recorded operator's element stands (`OperatorSite`): in a test, nowhere an item's
    * service reads.

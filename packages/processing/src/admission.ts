@@ -28,6 +28,7 @@ import type {
   PatternMask,
 } from "#processing/compile/body.ts";
 import type { CompiledItem } from "#processing/program.ts";
+import { writeValue } from "#processing/lexical.ts";
 import { singlesOf } from "#processing/value.ts";
 import type { Single, Value } from "#processing/value.ts";
 import { textOfXhtml } from "#processing/xhtml.ts";
@@ -189,7 +190,10 @@ interface Posted {
 
 /**
  * A posted value's text: an identifier's or a string's as it is, an integer's digits, a float's
- * ECMAScript Number::toString (the SQL grader's `float_text`), a pair's first member.
+ * and a duration's lexical form as `writeValue` writes it (`#processing/lexical.ts`, the one
+ * writer plate's typed box matches a pattern mask against, so the player's hint and this admission
+ * read one text: `INF`, `-INF`, `NaN` and `-0` by name, QTI 3.0.1 §5.162.5 and XSD's xs:double), a
+ * pair's first member.
  *
  * @param single - The value.
  * @returns Its text.
@@ -206,7 +210,7 @@ const textOf = (single: Single): string => {
     }
     case "float":
     case "duration": {
-      return String(single.value);
+      return writeValue(single);
     }
     case "pair": {
       return single.value.first;

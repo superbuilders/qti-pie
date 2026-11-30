@@ -57,6 +57,7 @@ export const outsideGrader = (
   result: RecordedResult,
 ): RecordedEntry =>
   recordedOperator({
+    essay: { kind: "none" },
     handoff: false,
     key: { digest, kind: "sha256", name },
     maximum: undefined,
@@ -668,6 +669,7 @@ export const asyncScoreClass = "com.alpha-1edtech.AsyncScore";
  * FRQGraderScore's entry: the free-response grader's score, a float, keyed by its class.
  */
 export const frqGraderScoreOperator = recordedOperator({
+  essay: { kind: "none" },
   handoff: false,
   key: { class: frqGraderScoreClass, kind: "class" },
   maximum: undefined,
@@ -679,6 +681,7 @@ export const frqGraderScoreOperator = recordedOperator({
  * AsyncScore's entry: a hand-off of every attempt to the grader at its URL, keyed by its class.
  */
 export const asyncScoreOperator = recordedOperator({
+  essay: { kind: "none" },
   handoff: true,
   key: { class: asyncScoreClass, kind: "class" },
   maximum: undefined,

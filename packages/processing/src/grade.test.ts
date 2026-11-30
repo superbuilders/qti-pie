@@ -641,6 +641,7 @@ const essayScoreUri = `${alphaDefinitionPrefix}test-essay-score`;
  * A recorded operator of the tests': an essay's score, out of its maximum.
  */
 const essayScore = recordedOperator({
+  essay: { at: 0, kind: "operand" },
   handoff: false,
   key: { definition: essayScoreUri, kind: "uri" },
   maximum: 1,
@@ -690,6 +691,7 @@ const essayItem = (): CompiledItem => {
         ),
       ]),
       element("qti-item-body", {}, [
+        element("qti-extended-text-interaction", { "response-identifier": "ESSAY" }, []),
         element(
           "qti-feedback-block",
           { identifier: "open", "outcome-identifier": "FB", "show-hide": "show" },
@@ -848,6 +850,9 @@ const threeDrawItem = (): CompiledItem => {
         { "base-type": "float", cardinality: "single", identifier: "SCORE" },
         [],
       ),
+      element("qti-item-body", {}, [
+        element("qti-extended-text-interaction", { "response-identifier": "ESSAY" }, []),
+      ]),
       element("qti-response-processing", {}, [
         setOutcome(
           "SCORE",

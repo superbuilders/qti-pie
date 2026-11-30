@@ -1,0 +1,251 @@
+/**
+ * The key a candidate can enter (`#processing/compile/key.ts`; METIS-CARRY's G19, G46, G47, G66):
+ * an item whose correct response, or a map entry it credits, is no answer its own interaction
+ * admits is refused `unenterable-key`, so it is stored and never served; the same item with a key
+ * the interaction admits compiles. Each case is written by hand from the section that rules it.
+ */
+import { assert, describe, it } from "@effect/vitest";
+import { compileItemWith } from "#processing/compile/document.ts";
+import { operatorTable } from "#processing/operators/table.ts";
+import { element, text } from "#processing/test/run.ts";
+import type { XmlElement } from "#processing/xml.ts";
+
+/**
+ * A `qti-value`.
+ *
+ * @param written - Its text.
+ * @returns The element.
+ */
+const value = (written: string): XmlElement => element("qti-value", {}, [text(written)]);
+
+/**
+ * A response declaration with its correct response and mapping.
+ *
+ * @param cardinality - Its cardinality.
+ * @param base - Its base type.
+ * @param correct - Its correct response's values, none for none.
+ * @param entries - Its mapping's entries, key and mapped value, none for no mapping.
+ * @returns The element.
+ */
+const response = (
+  cardinality: string,
+  base: string,
+  correct: readonly string[],
+  entries: readonly (readonly [string, string])[],
+): XmlElement =>
+  element("qti-response-declaration", { "base-type": base, cardinality, identifier: "R" }, [
+    ...(correct.length === 0 ? [] : [element("qti-correct-response", {}, correct.map(value))]),
+    ...(entries.length === 0
+      ? []
+      : [
+          element(
+            "qti-mapping",
+            { "default-value": "0", "lower-bound": "0", "upper-bound": "1" },
+            entries.map(([key, mapped]) =>
+              element("qti-map-entry", { "map-key": key, "mapped-value": mapped }, []),
+            ),
+          ),
+        ]),
+  ]);
+
+/**
+ * A choice-like child.
+ *
+ * @param kind - Its element.
+ * @param identifier - Its identifier.
+ * @param attributes - Its other attributes.
+ * @returns The element.
+ */
+const child = (
+  kind: string,
+  identifier: string,
+  attributes: Readonly<Record<string, string>>,
+): XmlElement => element(kind, { ...attributes, identifier }, [text(identifier)]);
+
+/**
+ * A choice interaction of choices A and B.
+ */
+const choices = element(
+  "qti-choice-interaction",
+  { "max-choices": "0", "response-identifier": "R" },
+  [child("qti-simple-choice", "A", {}), child("qti-simple-choice", "B", {})],
+);
+
+/**
+ * A match interaction of sources S1, S2 and targets T1, T2.
+ */
+const matches = element(
+  "qti-match-interaction",
+  { "max-associations": "0", "response-identifier": "R" },
+  [
+    element("qti-simple-match-set", {}, [
+      child("qti-simple-associable-choice", "S1", { "match-max": "0" }),
+      child("qti-simple-associable-choice", "S2", { "match-max": "0" }),
+    ]),
+    element("qti-simple-match-set", {}, [
+      child("qti-simple-associable-choice", "T1", { "match-max": "0" }),
+      child("qti-simple-associable-choice", "T2", { "match-max": "0" }),
+    ]),
+  ],
+);
+
+/**
+ * A gap match interaction of texts T1, T2 and gaps G1, G2.
+ */
+const gaps = element(
+  "qti-gap-match-interaction",
+  { "max-associations": "0", "response-identifier": "R" },
+  [
+    child("qti-gap-text", "T1", { "match-max": "0" }),
+    child("qti-gap-text", "T2", { "match-max": "0" }),
+    element("p", {}, [child("qti-gap", "G1", {}), child("qti-gap", "G2", {})]),
+  ],
+);
+
+/**
+ * A text entry of a pattern mask.
+ *
+ * @param mask - The mask, XSD Appendix F's regular expression: anchored at both ends, `^` and `$`
+ *   literal characters.
+ * @returns The element.
+ */
+const masked = (mask: string): XmlElement =>
+  element("p", {}, [
+    element("qti-text-entry-interaction", { "pattern-mask": mask, "response-identifier": "R" }, []),
+  ]);
+
+/**
+ * Each case: a key, the interaction it is entered in, and whether no candidate can enter it.
+ */
+const cases: readonly {
+  readonly body: XmlElement;
+  readonly name: string;
+  readonly response: XmlElement;
+  readonly unenterable: boolean;
+}[] = [
+  {
+    body: choices,
+    name: "a choice key the interaction draws",
+    response: response("multiple", "identifier", ["A"], []),
+    unenterable: false,
+  },
+  {
+    body: choices,
+    name: "a choice key naming C, which the interaction does not draw (§5.21.4)",
+    response: response("multiple", "identifier", ["A", "C"], []),
+    unenterable: true,
+  },
+  {
+    body: choices,
+    name: "a map entry crediting C, which the interaction does not draw",
+    response: response(
+      "multiple",
+      "identifier",
+      [],
+      [
+        ["A", "1"],
+        ["C", "1"],
+      ],
+    ),
+    unenterable: true,
+  },
+  {
+    body: choices,
+    name: "a map entry mapping C to 0, which credits nothing",
+    response: response(
+      "multiple",
+      "identifier",
+      [],
+      [
+        ["A", "1"],
+        ["C", "0"],
+      ],
+    ),
+    unenterable: false,
+  },
+  {
+    body: matches,
+    name: "a match key of drawn sources and targets",
+    response: response("multiple", "directedPair", ["S1 T1", "S2 T2"], []),
+    unenterable: false,
+  },
+  {
+    body: matches,
+    name: "a match key whose pair names T3, which the interaction does not draw (§5.81)",
+    response: response("multiple", "directedPair", ["S1 T1", "S2 T3"], []),
+    unenterable: true,
+  },
+  {
+    body: gaps,
+    name: "a gap match key filling each gap once",
+    response: response("multiple", "directedPair", ["T1 G1", "T2 G2"], []),
+    unenterable: false,
+  },
+  {
+    body: gaps,
+    name: "a gap match key putting two texts in G1, a gap that holds one (§5.57)",
+    response: response("multiple", "directedPair", ["T1 G1", "T2 G1"], []),
+    unenterable: true,
+  },
+  {
+    body: masked("[0-9]*"),
+    name: "a text entry key 12 its mask admits",
+    response: response("single", "string", ["12"], []),
+    unenterable: false,
+  },
+  {
+    body: masked("^[0-9]*$"),
+    name: "a text entry key 12 under ^[0-9]*$, whose ^ and $ are literal in XSD's expressions (§5.162.5, XSD Appendix F)",
+    response: response("single", "string", ["12"], []),
+    unenterable: true,
+  },
+  {
+    body: masked("[0-9]+"),
+    name: "a text entry map entry crediting 3., which [0-9]+ refuses",
+    response: response(
+      "single",
+      "string",
+      [],
+      [
+        ["3", "1"],
+        ["3.", "1"],
+      ],
+    ),
+    unenterable: true,
+  },
+];
+
+describe("an item's key", () => {
+  it("is refused as unenterable exactly where its interaction admits no candidate's posting it, whatever validate-responses says (G19, G46, G47, G66, QTI 3.0.1 §7.19.7)", () => {
+    assert.deepStrictEqual(
+      cases.map(({ body, name, response: declared }) => {
+        const compiled = compileItemWith(
+          element("qti-assessment-item", { adaptive: "false", identifier: "key" }, [
+            declared,
+            element(
+              "qti-outcome-declaration",
+              {
+                "base-type": "float",
+                cardinality: "single",
+                identifier: "SCORE",
+                "normal-maximum": "1",
+              },
+              [],
+            ),
+            element("qti-item-body", {}, [body]),
+            element("qti-response-processing", {}, [
+              element("qti-set-outcome-value", { identifier: "SCORE" }, [
+                element("qti-base-value", { "base-type": "float" }, [text("1")]),
+              ]),
+            ]),
+          ]),
+          { sha256: "4".repeat(64) },
+          operatorTable,
+        );
+
+        return [name, compiled.ok ? undefined : compiled.refusal.code];
+      }),
+      cases.map(({ name, unenterable }) => [name, unenterable ? "unenterable-key" : undefined]),
+    );
+  });
+});

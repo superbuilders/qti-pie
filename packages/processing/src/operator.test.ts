@@ -146,6 +146,7 @@ describe("custom operators", () => {
 
   it("admits a recorded operator's literals by their parse, and expressions only where it computes them", () => {
     const rubric = recordedOperator({
+      essay: { at: 0, kind: "operand" },
       handoff: false,
       key: { definition: `${alphaDefinitionPrefix}test-rubric`, kind: "uri" },
       maximum: 1,

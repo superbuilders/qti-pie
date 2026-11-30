@@ -638,10 +638,13 @@ const stepOf = (step: number | undefined, integer: boolean): number | undefined 
 };
 
 /**
- * The reader of one interaction element: the interaction it is, or `undefined` where a notice of
- * its kind stands, or the refusal of content QTI 3.0.1 does not admit.
+ * The reader of one interaction element: the interaction it is, or its refusal, of content QTI
+ * 3.0.1 does not admit or of an interaction whose response the package cannot model
+ * (`unmodelled-interaction`: valid QTI, stored as written and never served for credit, since a
+ * candidate's answer to it could not be read as the item means it). No reader leaves a
+ * response-bound interaction out unsaid.
  */
-type Reader = (input: ReadInput) => Interaction | Refusal | undefined;
+type Reader = (input: ReadInput) => Interaction | Refusal;
 
 /**
  * What an interaction element's reader reads: the element, what every interaction carries, the base
@@ -833,17 +836,29 @@ const readPositionObject: Reader = (input) => {
   }
 
   const stageSize = sizeOf(stageImage);
+  if (stageSize === undefined) {
+    return refusal(
+      "unmodelled-interaction",
+      input,
+      "write the width and height of the qti-position-object-stage's image, the stage a placed object's point is read on (QTI 3.0.1 §5.108)",
+    );
+  }
+
   const centred = written(element, "center-point") !== undefined || sizeOf(image) !== undefined;
 
-  return stageSize === undefined || !centred
-    ? undefined
-    : {
+  return centred
+    ? {
         ...common,
         kind: "position-object",
         maxChoices: integerOf(element, "max-choices", 1n),
         minChoices: integerOf(element, "min-choices", 0n),
         stage: stageSize,
-      };
+      }
+    : refusal(
+        "unmodelled-interaction",
+        input,
+        "write the position object's center-point, or the width and height of the image it places, so its placed point is known (QTI 3.0.1 §5.107, center-point)",
+      );
 };
 
 /**
@@ -863,7 +878,11 @@ const readSelectPoint: Reader = (input) => {
   const image = sizeOf(source);
 
   return image === undefined
-    ? undefined
+    ? refusal(
+        "unmodelled-interaction",
+        input,
+        "write the width and height of the select point interaction's image, the area its points are read on (QTI 3.0.1 §5.128)",
+      )
     : {
         ...common,
         image,
@@ -895,7 +914,11 @@ const readSlider: Reader = (input) => {
     !Number.isFinite(upper) ||
     (step !== undefined && !Number.isFinite(step))
   ) {
-    return;
+    return refusal(
+      "unmodelled-interaction",
+      input,
+      "write the slider interaction's lower-bound, upper-bound and step as finite numbers, the scale a candidate's value is chosen on (QTI 3.0.1 §5.134)",
+    );
   }
 
   const integer = base === "integer";

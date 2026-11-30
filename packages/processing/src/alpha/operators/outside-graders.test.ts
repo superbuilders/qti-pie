@@ -24,6 +24,7 @@ const graderUri = "https://grader.example/essay/submit";
  * SHA-256.
  */
 const grader = recordedOperator({
+  essay: { kind: "none" },
   handoff: false,
   key: { digest: definitionDigest(graderUri), kind: "sha256", name: "test-essay-grader" },
   maximum: undefined,
@@ -35,6 +36,7 @@ const grader = recordedOperator({
  * The tests' URI-keyed operator, beside it in one table.
  */
 const byUri = recordedOperator({
+  essay: { kind: "none" },
   handoff: false,
   key: { definition: "urn:test:essay", kind: "uri" },
   maximum: undefined,

@@ -172,6 +172,7 @@ const pointOf = (rules: readonly XmlElement[]): string =>
  * reads every part.
  */
 const wholeItemScore = recordedOperator({
+  essay: { kind: "none" },
   handoff: false,
   key: { definition: `${alphaDefinitionPrefix}test-whole`, kind: "uri" },
   maximum: undefined,
@@ -183,6 +184,7 @@ const wholeItemScore = recordedOperator({
  * A recorded operator of the tests' with an operand: it reads only the part its operand names.
  */
 const partScore = recordedOperator({
+  essay: { at: 0, kind: "operand" },
   handoff: false,
   key: { definition: `${alphaDefinitionPrefix}test-part`, kind: "uri" },
   maximum: undefined,

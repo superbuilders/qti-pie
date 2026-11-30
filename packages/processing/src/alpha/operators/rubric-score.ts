@@ -50,6 +50,7 @@ const drawLiteral = (value: Value): bigint | undefined =>
  * and which draw it is (a literal).
  */
 export const rubricScoreOperator = recordedOperator({
+  essay: { at: 0, kind: "operand" },
   handoff: false,
   key: { definition: `${alphaDefinitionPrefix}rubric-score`, kind: "uri" },
   maximum: 2,

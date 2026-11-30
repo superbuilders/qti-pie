@@ -465,9 +465,9 @@ describe("an area mapping's areas", () => {
     );
   });
 
-  it("refuses a percentage whose image has no known size", () => {
+  it("is never resolved against an image of no known size: its select point is refused as unmodelled first (G14)", () => {
     const compiled = pointItem({ src: "a.png" });
-    assert.strictEqual(compiled.ok ? undefined : compiled.refusal.code, "attribute");
+    assert.strictEqual(compiled.ok ? undefined : compiled.refusal.code, "unmodelled-interaction");
   });
 });
 

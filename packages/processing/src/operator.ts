@@ -219,6 +219,15 @@ export interface InlineOperator<
 }
 
 /**
+ * A recorded operator's essay operand: the operand at a position, whose every response read must
+ * be bound to a `qti-extended-text-interaction` of its item, or none, for an operator written with
+ * no operands. Closed, so each operator's choice is made where it is declared.
+ */
+export type EssayOperand =
+  | { readonly at: number; readonly kind: "operand" }
+  | { readonly kind: "none" };
+
+/**
  * A recorded operator as its module writes it: its operands and result type, and which operand is
  * the most its answer may score. A literal operand is checked by its `parse` at publication, as an
  * inline operator's is, and its value as written is carried into the demand.
@@ -228,6 +237,12 @@ export interface RecordedOperator<
   Operands extends readonly OperandSpec[],
   R extends RecordedResult,
 > {
+  /**
+   * Which operand is the essay it grades, a decision each operator states (METIS-CARRY's G40): an
+   * operand whose every response read must be bound to a `qti-extended-text-interaction` of its
+   * item, or none, for an operator written with no operands (an outside grader's).
+   */
+  readonly essay: EssayOperand;
   /**
    * Whether the operator hands its item's every attempt off to the service that answers it: its
    * presence anywhere in an item, reached or not, makes each attempt pending on it before any rule
@@ -289,6 +304,7 @@ export interface RecordedEntry<Key extends OperatorKey = OperatorKey> {
    * where they do not.
    */
   readonly admits: (written: readonly (Value | undefined)[]) => boolean;
+  readonly essay: EssayOperand;
   readonly handoff: boolean;
   readonly key: Key;
   readonly kind: "recorded";
@@ -503,6 +519,7 @@ export const recordedOperator = <
 
       return value !== undefined && operand.parse(value) !== undefined;
     }),
+  essay: operator.essay,
   handoff: operator.handoff,
   key: operator.key,
   kind: "recorded",

@@ -37,6 +37,7 @@ const repeated = inlineOperator({
  * A recorded operator of the tests': an essay's score, out of its maximum.
  */
 const scored = recordedOperator({
+  essay: { at: 0, kind: "operand" },
   handoff: false,
   key: { definition: `${alphaDefinitionPrefix}test-score`, kind: "uri" },
   maximum: 1,
@@ -47,7 +48,24 @@ const scored = recordedOperator({
   result: { base: "float", cardinality: "single" },
 });
 
-const context = testContext({ declared: {}, operators: [repeated, scored] });
+/**
+ * A recorded operator of the tests' written with no operands, as an outside grader is: it declares
+ * no essay operand.
+ */
+const graded = recordedOperator({
+  essay: { kind: "none" },
+  handoff: false,
+  key: { definition: "urn:test:graded", kind: "uri" },
+  maximum: undefined,
+  operands: [],
+  result: { base: "float", cardinality: "single" },
+});
+
+const context = testContext({
+  declared: {},
+  essays: ["ESSAY"],
+  operators: [repeated, scored, graded],
+});
 
 const operators = Object.freeze({ ...customOperators, ...valuesOperators });
 
@@ -66,6 +84,11 @@ const read = (definition: string, children: Parameters<typeof element>[2]) =>
   );
 
 const word = element("qti-base-value", { "base-type": "string" }, [text("ab")]);
+
+/**
+ * A read of `ESSAY`, the test context's one essay response.
+ */
+const essayRead = element("qti-variable", { identifier: "ESSAY" }, []);
 
 describe("the custom-operator family", () => {
   it("refuses a definition the registry does not list, and a wrong operand count (D10)", () => {
@@ -128,7 +151,7 @@ describe("the custom-operator family", () => {
   });
 
   it("demands a recorded answer that is not in, gives NULL meanwhile, and asks nothing for a NULL operand (D7, D8)", () => {
-    const call = read(`${alphaDefinitionPrefix}test-score`, [word, word]);
+    const call = read(`${alphaDefinitionPrefix}test-score`, [essayRead, word]);
     assert.isTrue(call.ok);
 
     const floatType = { kind: "typed", type: { base: "float", cardinality: "single" } } as const;
@@ -192,5 +215,36 @@ describe("the custom-operator family", () => {
       nullOf({ base: "float", cardinality: "single" }),
     );
     assert.deepStrictEqual(blank.recorder.demands, []);
+  });
+});
+
+describe("a recorded operator's essay operand (G40)", () => {
+  it("is checked where its entry declares one: an essay read and a computed read of one compile; a literal, a text entry's response, or a container of one of each are refused", () => {
+    const codes = [
+      essayRead,
+      element("qti-custom-operator", { definition: "urn:test:repeat" }, [
+        essayRead,
+        element("qti-null", {}, []),
+      ]),
+      word,
+      element("qti-variable", { identifier: "ENTRY" }, []),
+      element("qti-member", {}, [essayRead, element("qti-variable", { identifier: "ENTRY" }, [])]),
+    ].map((operand) => {
+      const essay = read(`${alphaDefinitionPrefix}test-score`, [operand, word]);
+
+      return essay.ok ? undefined : essay.refusal.code;
+    });
+    assert.deepStrictEqual(codes, [
+      undefined,
+      undefined,
+      "operand-type",
+      "operand-type",
+      "operand-type",
+    ]);
+  });
+
+  it("is not checked where its entry declares none: an operator written with no operands compiles", () => {
+    const call = read("urn:test:graded", []);
+    assert.isTrue(call.ok, call.ok ? "" : call.refusal.detail);
   });
 });

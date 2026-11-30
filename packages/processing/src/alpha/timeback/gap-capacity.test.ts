@@ -1,8 +1,9 @@
 /**
  * Dated TimeBack fallback `gap-capacity`: a sorting item written as a Gap Match whose gaps are bins
  * (`<qti-gap match-max="2"/>`, the key filling each twice), as TimeBack's store holds it, grades on
- * TimeBack's entry as the old service (beyond-qti-2 0f3d7b96) graded it, while the core still
- * refuses a second choice in one gap (`gapMatchGapFull`, QTI 3.0.1 fills a gap with one choice).
+ * TimeBack's entry as the old service (beyond-qti-2 0f3d7b96) graded it, while the core refuses
+ * the item at compile, since its key puts a second choice in one gap (`unenterable-key`, its
+ * admission `gapMatchGapFull`: QTI 3.0.1 fills a gap with one choice).
  * The entry reads such a gap as one-choice slots, the posted answer bound to them by
  * `timeBackResponses`; the core holds every gap to one choice. The items here are synthetic: their
  * shape is the store's, their text made up.
@@ -180,10 +181,8 @@ const placed = (one: number, two: number): readonly string[] => [
 describe("gap-capacity", () => {
   it("grades a bin key right on TimeBack's entry, which the core refuses as overfilling a gap", () => {
     const xml = sorting(binKey, ["2", "2"]);
-    assert.strictEqual(
-      verdict(itemOf(compiledFrom(xml)), binKey),
-      "gapMatchGapFull,gapMatchGapFull",
-    );
+    const core = compiledFrom(xml);
+    assert.strictEqual(core.ok ? undefined : core.refusal.code, "unenterable-key");
 
     const item = timeBack(xml);
     assert.strictEqual(verdict(item, binKey), "right");

@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
+import { writeValue } from "#processing/lexical.ts";
 import { validatingMember } from "#processing/test/members.ts";
 import { admit, alwaysCodes, validatedCodes } from "#processing/admission.ts";
 import type { AdmissionCode } from "#processing/admission.ts";
@@ -812,11 +813,105 @@ describe("slider", () => {
       ["sliderOffStep"],
     );
   });
+});
 
-  it("models no slider with an infinite bound", () => {
+/**
+ * An image of no size, whose points no candidate's answer can be read on.
+ */
+const unsized = element("img", { src: "a.png" }, []);
+
+/**
+ * Each response-bound interaction the package cannot model, by its shape, and a modelled control
+ * of each kind: an infinite slider scale, a select point's unsized image, a position object stage's
+ * unsized image, and a position object with no center-point placing an unsized image (G14).
+ */
+const modelled: readonly {
+  readonly body: XmlElement;
+  readonly declaration: XmlElement;
+  readonly form: string;
+  readonly unmodelled: boolean;
+}[] = [
+  ...[
+    { "lower-bound": "-INF", "upper-bound": "10" },
+    { "lower-bound": "0", "upper-bound": "INF" },
+    { "lower-bound": "0", step: "INF", "upper-bound": "10" },
+    { "lower-bound": "0", "upper-bound": "10" },
+  ].map((bounds) => ({
+    body: element("qti-slider-interaction", { ...bounds, "response-identifier": "R" }, []),
+    declaration: declared("R", "single", "float"),
+    form: `slider ${JSON.stringify(bounds)}`,
+    unmodelled: Object.values(bounds).some((each) => each.includes("INF")),
+  })),
+  ...[
+    { picture: unsized, unmodelled: true },
+    { picture: image(100, 50), unmodelled: false },
+  ].map(({ picture, unmodelled }) => ({
+    body: element("qti-select-point-interaction", { "response-identifier": "R" }, [picture]),
+    declaration: declared("R", "single", "point"),
+    form: `select point, image ${unmodelled ? "unsized" : "sized"}`,
+    unmodelled,
+  })),
+  ...[
+    { centre: false, object: image(10, 10), stage: unsized, unmodelled: true },
+    { centre: false, object: unsized, stage: image(100, 50), unmodelled: true },
+    { centre: true, object: unsized, stage: image(100, 50), unmodelled: false },
+    { centre: false, object: image(10, 10), stage: image(100, 50), unmodelled: false },
+  ].map(({ centre, object, stage, unmodelled }) => ({
+    body: element("qti-position-object-stage", {}, [
+      stage,
+      element(
+        "qti-position-object-interaction",
+        centre
+          ? { "center-point": "5 5", "response-identifier": "R" }
+          : { "response-identifier": "R" },
+        [object],
+      ),
+    ]),
+    declaration: declared("R", "single", "point"),
+    form: `position object, stage ${stage === unsized ? "unsized" : "sized"}, object ${object === unsized ? "unsized" : "sized"}${centre ? " with a center-point" : ""}`,
+    unmodelled,
+  })),
+];
+
+/**
+ * The refusal code of a scored item of one response and one body element: SCORE out of 1, set to 1
+ * by its rules, so only the body can refuse it.
+ *
+ * @param declaration - The response's declaration.
+ * @param body - The body's element.
+ * @returns The refusal's code, or `undefined` where it compiles.
+ */
+const scoredRefusalOf = (declaration: XmlElement, body: XmlElement): string | undefined => {
+  const compiled = compileItemWith(
+    element("qti-assessment-item", { adaptive: "false", identifier: "q" }, [
+      declaration,
+      element(
+        "qti-outcome-declaration",
+        { "base-type": "float", cardinality: "single", identifier: "SCORE", "normal-maximum": "1" },
+        [],
+      ),
+      element("qti-item-body", {}, [body]),
+      element("qti-response-processing", {}, [
+        element("qti-set-outcome-value", { identifier: "SCORE" }, [
+          element("qti-base-value", { "base-type": "float" }, [text("1")]),
+        ]),
+      ]),
+    ]),
+    { sha256: "2".repeat(64) },
+    table,
+  );
+
+  return compiled.ok ? undefined : compiled.refusal.code;
+};
+
+describe("an interaction the package cannot model", () => {
+  it("is refused as unmodelled, never compiled into an item that leaves it out and scores its response at the defaults (G14, QTI 3.0.1 §5.107, §5.108, §5.128, §5.134)", () => {
     assert.deepStrictEqual(
-      sliderItem("float", { "lower-bound": "-INF", "upper-bound": "10" }).interactions,
-      [],
+      modelled.map(({ body, declaration, form }) => [form, scoredRefusalOf(declaration, body)]),
+      modelled.map(({ form, unmodelled }) => [
+        form,
+        unmodelled ? "unmodelled-interaction" : undefined,
+      ]),
     );
   });
 });
@@ -868,6 +963,48 @@ describe("text entry and extended text", () => {
       "atLeastStrings",
       "patternMismatch",
     ]);
+  });
+
+  it("matches a float's mask against the one lexical form writeValue writes, the text plate's typed box matches too: INF, -INF, NaN and -0 by name (GC-MASKS, §5.162.5, XSD xs:double)", () => {
+    const floats = [
+      0,
+      -0,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+      Number.NaN,
+      1.5,
+      1e21,
+    ];
+    const lexical = ["0", "-0", "INF", "-INF", "NaN", "1.5", "1e+21"];
+    assert.deepStrictEqual(
+      floats.map((float) => writeValue(single("float", float))),
+      lexical,
+    );
+    assert.deepStrictEqual(
+      lexical.map((mask) =>
+        floats.map(
+          (float) =>
+            codes(
+              itemOf(
+                [declared("R", "single", "float")],
+                [
+                  element(
+                    "qti-text-entry-interaction",
+                    {
+                      "pattern-mask": mask.replaceAll(".", "\\.").replaceAll("+", "\\+"),
+                      "response-identifier": "R",
+                    },
+                    [],
+                  ),
+                ],
+              ),
+              posted(single("float", float)),
+              true,
+            ).length,
+        ),
+      ),
+      lexical.map((mask) => lexical.map((each) => (each === mask ? 0 : 1))),
+    );
   });
 
   it("matches a mask anchored at both ends, a number by its canonical text, a record's stringValue, and an xhtml value by its text (reading `xhtml-pattern-mask-text`)", () => {
