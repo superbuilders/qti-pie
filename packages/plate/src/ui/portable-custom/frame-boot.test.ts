@@ -8481,8 +8481,8 @@ const mutatedMoveLife = async (run: Run): Promise<void> => {
   }
 
   run.viewport.height = 648;
-  dispatch(run.on, "resize", {});
   run.boxes.set("root", { height: 340, top: 0 });
+  dispatch(run.on, "resize", {});
 
   for (const mutated of run.mutations) {
     mutated();
@@ -8670,9 +8670,9 @@ const nudgedLife = async (run: Run): Promise<void> => {
 
 /**
  * Drive a run whose host moves the frame from its stop, 632, to 640, the root on the kept line
- * there, 636, and a page's resize listener takes 300 px away in the resize's own task, before any
- * observation at 640: a mutation at a viewport the frame has observed nothing at, so the move is
- * the host's own, and nothing is posted.
+ * there, 636, as the frame's own `resize` listener reads it, and a page's resize listener then
+ * takes 300 px away in the same task: a mutation that moved the content at the viewport the frame
+ * read it at, a change made with the host's move, followed (RED i10r8's X2).
  *
  * @param run The run, its script evaluated.
  * @returns Once the run has been driven.
@@ -8732,11 +8732,180 @@ const resizeMutationLife = async (run: Run): Promise<void> => {
 };
 
 /**
- * Drive a run whose host moves the frame from its stop, 632, to 640, and a mutation there finds
- * the root a step and a half above the kept line, 637.5 where it puts 636, before any observation
- * at 640: content that crosses a threshold of its own at the host's move reads so, as RED i10r7's
- * staircase did under a step tween, so a mutation at a viewport the frame has observed nothing at
- * marks no change, and the move, the host's own, posts nothing.
+ * Drive a run whose host moves the frame from its stop, 632, to 640, across a threshold of the
+ * content's own that puts the root at 620 there, 16 px below the kept line, as the frame's `resize`
+ * reads it, and a digit then ticks, moving no layout: no change the mutation made, so the move is
+ * the host's own, and nothing is posted (RED i10r7's M1 under the step tween).
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const thresholdTickLife = async (run: Run): Promise<void> => {
+  const observe = (blockSize: number): void => {
+    for (const observer of run.observers) {
+      observer([{ borderBoxSize: [{ blockSize, inlineSize: 600 }] }]);
+    }
+
+    ranOut(run);
+  };
+  const land = (pixels: number, from: number): void => {
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { from, height: pixels, kind: "landed", nonce, pixels, ratio: 1 }),
+    );
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { height: pixels, kind: "settled", nonce, pixels }),
+    );
+    ranOut(run);
+  };
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = 150;
+  observe(391);
+  land(391, 150);
+  run.viewport.height = 391;
+  observe(511.5);
+  land(512, 391);
+  run.viewport.height = 512;
+  observe(572);
+  land(632, 512);
+  run.viewport.height = 632;
+  observe(632);
+  run.viewport.height = 640;
+  run.boxes.set("root", { height: 620, top: 0 });
+  dispatch(run.on, "resize", {});
+
+  for (const mutated of run.mutations) {
+    mutated();
+  }
+
+  observe(620);
+  await setImmediate();
+};
+
+/**
+ * Drive a run whose 400 px fit its first post, no slope kept, and whose host moves the frame from
+ * 400 to 403, which the frame reads at its `resize` and takes, and then to 404, where 300 px are
+ * added in that move's rendering before the observation: a mutation that moved the content at a
+ * viewport the frame read it at, so the move comes with a change, followed with no slope to
+ * follow it by, 700 (RED i10r8's X1 under a drifting host, and COLD's B11 under `pastjitter`).
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const stillMoveLife = async (run: Run): Promise<void> => {
+  const observe = (blockSize: number): void => {
+    for (const observer of run.observers) {
+      observer([{ borderBoxSize: [{ blockSize, inlineSize: 600 }] }]);
+    }
+
+    ranOut(run);
+  };
+  const land = (pixels: number, from: number): void => {
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { from, height: pixels, kind: "landed", nonce, pixels, ratio: 1 }),
+    );
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { height: pixels, kind: "settled", nonce, pixels }),
+    );
+    ranOut(run);
+  };
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = 150;
+  observe(400);
+  run.viewport.height = 403;
+  dispatch(run.on, "resize", {});
+  land(400, 150);
+  ranOut(run);
+  run.viewport.height = 404;
+  dispatch(run.on, "resize", {});
+  run.boxes.set("root", { height: 700, top: 0 });
+
+  for (const mutated of run.mutations) {
+    mutated();
+  }
+
+  observe(700);
+  await setImmediate();
+};
+
+/**
+ * Drive a run whose host moves the frame from its stop, 632, to 640, the root on the kept line
+ * there, 636, as the frame's `resize` reads it, and an animation then carries the root a step and
+ * a half above it, 637.5, which the observation at 640 reads, and a digit ticks there, moving no
+ * layout; then the host moves it to 648, the root 643, a step and a half off the line through
+ * 637.5: the mutation moved nothing
+ * from what the frame last read at 640, so the move is the host's own, and nothing is posted.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const animatedTickLife = async (run: Run): Promise<void> => {
+  const observe = (blockSize: number): void => {
+    for (const observer of run.observers) {
+      observer([{ borderBoxSize: [{ blockSize, inlineSize: 600 }] }]);
+    }
+
+    ranOut(run);
+  };
+  const land = (pixels: number, from: number): void => {
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { from, height: pixels, kind: "landed", nonce, pixels, ratio: 1 }),
+    );
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { height: pixels, kind: "settled", nonce, pixels }),
+    );
+    ranOut(run);
+  };
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = 150;
+  observe(391);
+  land(391, 150);
+  run.viewport.height = 391;
+  observe(511.5);
+  land(512, 391);
+  run.viewport.height = 512;
+  observe(572);
+  land(632, 512);
+  run.viewport.height = 632;
+  observe(632);
+  run.viewport.height = 640;
+  run.boxes.set("root", { height: 636, top: 0 });
+  dispatch(run.on, "resize", {});
+  run.boxes.set("root", { height: 637.5, top: 0 });
+  observe(637.5);
+
+  for (const mutated of run.mutations) {
+    mutated();
+  }
+
+  run.viewport.height = 648;
+  run.boxes.set("root", { height: 643, top: 0 });
+  dispatch(run.on, "resize", {});
+  observe(643);
+  await setImmediate();
+};
+
+/**
+ * Drive a run whose host moves the frame from its stop, 632, a pixel up, to 633, and a mutation
+ * there finds the root a step and a half below the kept line, 631 where it puts 632.5, before the
+ * frame's `resize` at 633 has read the content: content that crosses a threshold of its own at the
+ * host's move reads so, as RED i10r7's staircase did under a step tween, so a mutation at a
+ * viewport the frame has not read the content at, however near, marks no change, and the move,
+ * the host's own, posts nothing.
  *
  * @param run The run, its script evaluated.
  * @returns Once the run has been driven.
@@ -8775,15 +8944,15 @@ const unanchoredLife = async (run: Run): Promise<void> => {
   land(632, 512);
   run.viewport.height = 632;
   observe(632);
-  run.viewport.height = 640;
-  run.boxes.set("root", { height: 637.5, top: 0 });
+  run.viewport.height = 633;
+  run.boxes.set("root", { height: 631, top: 0 });
 
   for (const mutated of run.mutations) {
     mutated();
   }
 
   dispatch(run.on, "resize", {});
-  observe(637.5);
+  observe(631);
   await setImmediate();
 };
 
@@ -9431,6 +9600,27 @@ const lives: readonly {
     styled: true,
   },
   {
+    drive: animatedTickLife,
+    hash: `#${nonce}`,
+    name: "a tick after an observation the frame's resize did not read",
+    outranked: "",
+    styled: true,
+  },
+  {
+    drive: stillMoveLife,
+    hash: `#${nonce}`,
+    name: "a change in a host's move with no slope kept",
+    outranked: "",
+    styled: true,
+  },
+  {
+    drive: thresholdTickLife,
+    hash: `#${nonce}`,
+    name: "a tick beside a threshold the host's move crossed",
+    outranked: "",
+    styled: true,
+  },
+  {
     drive: resizeMutationLife,
     hash: `#${nonce}`,
     name: "a resize listener's mutation as a host moves the frame",
@@ -9447,7 +9637,7 @@ const lives: readonly {
   {
     drive: unanchoredLife,
     hash: `#${nonce}`,
-    name: "a mutation off the line at a viewport the frame has observed nothing at",
+    name: "a mutation off the line at a viewport the frame has not read",
     outranked: "",
     styled: true,
   },
@@ -9893,9 +10083,12 @@ describe("the frame's boot, run", () => {
       "the body animated as the frame observes it: booted, height 300",
       "a host moving the frame back to near where it stood, the content less: booted, height 391, height 512, height 632, height 432",
       "a mutation moving no layout as a host moves the frame: booted, height 391, height 512, height 632",
-      "a resize listener's mutation as a host moves the frame: booted, height 391, height 512, height 632",
+      "a tick after an observation the frame's resize did not read: booted, height 391, height 512, height 632",
+      "a change in a host's move with no slope kept: booted, height 400, height 700",
+      "a tick beside a threshold the host's move crossed: booted, height 391, height 512, height 632",
+      "a resize listener's mutation as a host moves the frame: booted, height 391, height 512, height 632, height 32",
       "a mutation a step and a half off the line in a host's move: booted, height 391, height 512, height 632, height 635",
-      "a mutation off the line at a viewport the frame has observed nothing at: booted, height 391, height 512, height 632",
+      "a mutation off the line at a viewport the frame has not read: booted, height 391, height 512, height 632",
       "a mutation half a step off the line in a host's move: booted, height 391, height 512, height 632",
       "a mutation off the line, back on it at the host's move: booted, height 391, height 512, height 632",
       "a mutation landing in a host's move: booted, height 391, height 512, height 632, height 32",

@@ -299,9 +299,10 @@ type Fit =
   | { readonly stage: "stopped" };
 
 /**
- * What the frame keeps of the heights it posts: the last, none before its first; whether the
- * viewport stood at it when the frame last looked; the root's block size, unrounded, and inline
- * size at the last observation, and the viewport's height, as measured, it was made at; the stage
+ * What the frame keeps of the heights it posts: the viewport's height, as measured, the frame last
+ * read the content at, at an observation or its own `resize`, and the root's block size there; the
+ * last, none before its first; whether the viewport stood at it when the frame last looked; the
+ * root's block size, unrounded, and inline size at the last observation; the stage
  * of the line it fits to its echoes since the last post that was no echo's (`Fit`), none before the
  * first; the height of an echo it dropped, for the next content signal to post, none where there is
  * none to post; whether a content signal has come since the last post; the slope of its content in
@@ -322,6 +323,7 @@ type Fit =
  * there (`fixedAt`).
  */
 interface Followed {
+  anchor: { readonly at: number; readonly content: number };
   atPosted: boolean;
   block: number;
   crossed: boolean;
@@ -336,7 +338,6 @@ interface Followed {
   looking: boolean;
   moved: boolean;
   mutated: boolean;
-  observedAt: number;
   posted: number | undefined;
   ratio: number;
   rechained: boolean;
@@ -1964,6 +1965,7 @@ export const bootFrame = (own: string): void => {
    * that was no echo's (`Followed`).
    */
   const height: Followed = {
+    anchor: { at: measured(), content: 0 },
     atPosted: false,
     block: 0,
     crossed: false,
@@ -1978,7 +1980,6 @@ export const bootFrame = (own: string): void => {
     looking: false,
     moved: false,
     mutated: false,
-    observedAt: measured(),
     posted: undefined,
     ratio: 1,
     rechained: false,
@@ -2054,13 +2055,14 @@ export const bootFrame = (own: string): void => {
   };
 
   /**
-   * Note whether a mutation of the document moved the content at the viewport the last
-   * observation was made at (`observedAt`): the root a step or more off its height there (`block`)
-   * is a change the mutation made, which a host's move landing with it cannot hide (`fixedAt`). A
-   * mutation at any other viewport marks nothing: the viewport has moved since the frame last read
-   * the content, and what the content is there, by its line, a threshold of its own or a page's
-   * `resize` listener, only the next observation reads. A mutation that moves no layout, a digit
-   * that ticks, marks nothing.
+   * Note whether a mutation of the document moved the content at the viewport the frame last read
+   * it at (`anchor`): the root's height as the last observation found it, or as the frame's own
+   * `resize` listener read it, which runs before any listener of the page's, so the content each
+   * viewport the host moves the frame to brings is read before any script answers the move. The
+   * root a step or more off that height there is a change the mutation made, which a host's move
+   * landing with it cannot hide (`fixedAt`). A mutation at any other viewport marks nothing: the
+   * frame has not read the content there. A mutation that moves no layout, a digit that ticks,
+   * marks nothing.
    *
    * @constraint Marked at every mutation, a resize listener writing an attribute beside RED's
    *   staircase under a host tweening in steps took each pause's move for a change, and the
@@ -2071,13 +2073,18 @@ export const bootFrame = (own: string): void => {
    *   the content off that line, the host's move and no change: the staircase stood at 634 for 832
    *   in 2 runs of 9, and under a host adding 0 to 2 px every 250 ms in 3 of 8 (RED i10r7's B13
    *   remainder; 0 of 9 and 1 of 9 judged at the observation's viewport, Chrome 158).
+   * @constraint Read only at observations, the content a host's move brings stood unread until the
+   *   next one, so 300 px added in the move's `resize` task or its animation frame marked nothing,
+   *   the move took it as its own, and 400 px stood at about 430 for 716 under a host drifting the
+   *   frame, in 11 runs of 11, and in about half under the 250 ms ticker (RED i10r8's B14, X1 and
+   *   X2; I6 fits them).
    */
   const markedChange = (): void => {
-    const { block, observedAt } = height;
+    const { anchor } = height;
 
     height.mutated ||=
-      measured() === observedAt &&
-      Math.abs(document.documentElement.getBoundingClientRect().height - block) >= step();
+      measured() === anchor.at &&
+      Math.abs(document.documentElement.getBoundingClientRect().height - anchor.content) >= step();
   };
 
   /**
@@ -2869,11 +2876,12 @@ export const bootFrame = (own: string): void => {
    * host's move: where the content stands there as it stood, nothing; where not, the content
    * changed, a change at that viewport, taken as one, so a host that moves the frame back and forth
    * for ever cannot hide a change as its own move. A move to a viewport not seen since the post,
-   * after a mutation of the document since it that moved the content a step or more at the
-   * viewport the last observation stood at (`markedChange`), is a change made with the host's move,
-   * where the content stands off the kept line, and is followed as one; with no such mutation, the
-   * content's move off the line is the viewport's, a query's step the move crossed, and posts
-   * nothing.
+   * after a mutation of the document since it that moved the content a step or more at a
+   * viewport the frame had read it at (`markedChange`), is a change made with the host's move,
+   * where the content stands off the kept line, or a step or more off the content last observed
+   * where no slope is kept, and is followed as one, a chain where no slope is kept; with no such
+   * mutation, the content's move off the line is the viewport's, a query's step the move crossed,
+   * and posts nothing.
    *
    * @param sample The content now, at the viewport it stands in.
    * @param before The content at the last observation, unrounded.
@@ -2897,6 +2905,9 @@ export const bootFrame = (own: string): void => {
    *   479 for 1177 in 3 runs of 3, where landed I10L fits it (RED i10r5's B11, SH10 under
    *   pastjitter). Taking every content signal for a change instead looped a staircase under a host
    *   tweening in steps, its transitions' ends signalling at each pause.
+   * @constraint Followed only where a slope was kept, a change in a host's move beside content that
+   *   fit its first post, no slope kept yet, was the host's: 400 px with 300 px added in the
+   *   rendering of a drifting host's move stood at 430 for 716 in 11 runs of 11 (RED i10r8's X1).
    * @constraint A tween's pause is no viewport the frame stands at: the 25vh block of RED's P4 (50vh over 300 px), removed while a host's tween rested at 1214 on the way to the estimate 1264, made a slope of 0.5 where 0.75 was kept, and the kept slope through the content there put the fixed point at 50: the frame collapsed to it, 37 for 335 at the end of 9 s (Chrome 158). Content that grows at least as fast is probed and goes back to its stop, which re-adds nothing, so its change is followed at once.
    */
   const fixedAt = (sample: Echoed, before: number, stood: number, pixels: number): void => {
@@ -2912,15 +2923,18 @@ export const bootFrame = (own: string): void => {
     if (apart(sample.at, stood) && back === undefined) {
       seen.set(sample.at, sample.content);
 
-      if (height.mutated && slope !== undefined) {
-        const along = before + slope * (sample.at - stood);
+      const along = before + (slope ?? 0) * (sample.at - stood);
 
-        if (Math.abs(sample.content - along) >= step()) {
-          height.short = undefined;
+      if (height.mutated && Math.abs(sample.content - along) >= step()) {
+        height.short = undefined;
+
+        if (slope === undefined) {
+          chained(pixels, false);
+        } else {
           changed(slope, sample, along, pixels);
-
-          return;
         }
+
+        return;
       }
 
       sampled({ at: stood, content: before, viewport: sample.viewport }, sample);
@@ -3042,7 +3056,7 @@ export const bootFrame = (own: string): void => {
     const at = measured();
 
     height.block = box.blockSize;
-    height.observedAt = at;
+    height.anchor = { at, content: box.blockSize };
     height.inline = box.inlineSize;
     height.scale = scale;
     height.slope = wide ? slope : undefined;
@@ -3911,14 +3925,15 @@ export const bootFrame = (own: string): void => {
   };
 
   /**
-   * Take a move of the frame's viewport once the last post's echo has been judged, in a task after
-   * its `resize`: the viewport stands where it now is, so the next change of the content is one at
-   * a fixed viewport (`fixedAt`). Where that is within a step of a post whose echo was judged short
-   * of it, the host's tween has reached the post, and the echo is judged there once more
-   * (`rejudged`). A host's own move beside content that does not depend on the viewport's height
-   * raises no observation of the root's box, and only this tells the frame of it. Not while a
-   * transition that can move a box runs: the box's own observation takes the move once the
-   * transition ends. A box deferred for a transition that has ended is judged where this move
+   * Read the content where the frame's viewport now stands, before any listener of the page's
+   * answers the move (`markedChange`), and take the move once the last post's echo has been judged,
+   * in a task after its `resize`: the viewport stands where it now is, so the next change of the
+   * content is one at a fixed viewport (`fixedAt`). Where that is within a step of a post whose
+   * echo was judged short of it, the host's tween has reached the post, and the echo is judged
+   * there once more (`rejudged`). A host's own move beside content that does not depend on the
+   * viewport's height raises no observation of the root's box, and only this tells the frame of it.
+   * Not while a transition that can move a box runs: the box's own observation takes the move once
+   * the transition ends. A box deferred for a transition that has ended is judged where this move
    * stands, as a change at a fixed viewport.
    *
    * @constraint Taken only at the next observation, a host's move that raised none came with the
@@ -3931,6 +3946,10 @@ export const bootFrame = (own: string): void => {
    *   316, was never posted, the frame cut (RED i10's N18).
    */
   const resized = (): void => {
+    height.anchor = {
+      at: measured(),
+      content: document.documentElement.getBoundingClientRect().height,
+    };
     setTimeout(() => {
       const { atPosted, block, early, posted } = height;
 
