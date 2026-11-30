@@ -3333,6 +3333,18 @@ export const bootFrame = (own: string): void => {
    *   animation frames, so the frame's viewport, which follows the element's, has had a frame of
    *   the island's to reach the frame; and the frame judges after a rendering of its own. A viewport that reaches it later still is a move after the echo, the host's own, which posts nothing (`fixedAt`), unless it brings the viewport to a post whose echo was judged short of it (`rejudged`). The protocol rests on `postMessage`'s order and delivery between the
    *   two windows: no acknowledgment is dropped or reordered.
+   * @constraint A residue: a host that keeps the frame element's own style at the last post it saw,
+   *   plus a few pixels, until a timer of its own catches up (RED's `twovpslow`, the post plus 5 or
+   *   9 px every 300 ms) holds the element where it stood when the island writes the next post, so
+   *   the island settles it unmoved and the frame judges the echo at the old viewport; the host's
+   *   later move to the post plus its offset is then the host's own, and posts nothing. No rule
+   *   without a clock tells that host from a step tween that starts late: both show the island the
+   *   element unmoved at the write, a rest, then a move nearer the post and a rest, and only a
+   *   later move (the tween's next step, or none) tells them apart, while judging at that move
+   *   judges a tween at its first pause (RED i10's N09). Against landed I10L with FP, which has no
+   *   host-move rule and fits it, I10R′ under `twovpslow` (Chrome 158, 6 to 12 runs each): F19
+   *   ends short in about 1 run of 6, SH10 405 px over in about 4 of 6 and short in 1 of 6, S1
+   *   short in about 1 of 6; every other host RED and COLD run is no worse than it.
    * @see https://html.spec.whatwg.org/multipage/web-messaging.html#posting-messages
    */
   const settledAt = (message: Extract<PageMessage, { readonly kind: "settled" }>): void => {
