@@ -2135,11 +2135,14 @@ export const bootFrame = (own: string): void => {
    * observation that waited for the echo (`crossed`): then the frame goes back to its stop, keeping
    * the slope. Where the viewport did not move, the pipeline from the island's pixels to the
    * frame's swallowed the probe, or a host holds the frame: the frame probes again twice as far
-   * below its stop, until the probe would reach the top of the frame, and then goes back. Where it
-   * moved up, against the probe, a host's own move landed in the probe's echo, and the two samples
-   * are no line either: the frame goes back to its stop, keeping the slope (RED i7‴'s step-tween
-   * host: a line read through a viewport its tween carried 4 px up started a chain from content of
-   * slope 1, and P1 ran to 3112 px).
+   * below its stop, until the probe would reach the top of the frame, and then goes back. Where the
+   * island settled the probe with its element not yet moved (`settledAt`'s `moved`), a host's tween
+   * has still to take it there: nothing is judged, and the tween's rest at the probe judges it
+   * (`rejudged`); only a probe that moved the element and left the viewport where it stood was
+   * swallowed. Where it moved up, against the probe, a host's own move landed in the probe's echo,
+   * and the two samples are no line either: the frame goes back to its stop, keeping the slope (RED
+   * i7‴'s step-tween host: a line read through a viewport its tween carried 4 px up started a chain
+   * from content of slope 1, and P1 ran to 3112 px).
    *
    * @param fit The probe.
    * @param sample This echo.
@@ -2169,6 +2172,10 @@ export const bootFrame = (own: string): void => {
     const clean = !height.crossed && !height.signalled;
     const line = clean && moved > 2 * unit;
     const deeper = 2 * fit.reach;
+
+    if (clean && Math.abs(moved) <= 2 * unit && !height.moved) {
+      return;
+    }
 
     if (clean && Math.abs(moved) <= 2 * unit && deeper < fit.sample.viewport) {
       height.fit = { ...fit, reach: deeper, stage: "probed" };
@@ -2479,13 +2486,16 @@ export const bootFrame = (own: string): void => {
 
   /**
    * Start a fresh line where the frame's width, its resolution or the island's device pixel ratio
-   * changed, whose line and step belong to the old ones: where the content overflows the frame and
-   * the slope kept before the change was 1 or more, its second sample is a probe one step below the
-   * stop (`probedAt`), which goes back to the stop where the content still grows at least as fast
-   * as the viewport, and starts a chain from the content there where it does not; otherwise a chain
-   * starts from the content. The slope kept before the change is held until the probe's echo
-   * replaces it, so a second change before that echo, as a zoom's own layout can bring, probes too,
-   * from the same stop.
+   * changed, whose line and step belong to the old ones: where the frame fit its content before the
+   * change and the slope kept was below 1, the fixed point of that slope through the content now is
+   * posted, an estimate its echo checks (`checked`), since a viewport length's slope is the frame's
+   * own, which a zoom leaves as it was; where the content overflows the frame and the slope kept
+   * before the change was 1 or more, its second sample is a probe one step below the stop
+   * (`probedAt`), which goes back to the stop where the content still grows at least as fast as the
+   * viewport, and starts a chain from the content there where it does not; otherwise a chain starts
+   * from the content. The slope kept before the change is held until the probe's echo replaces it,
+   * so a second change before that echo, as a zoom's own layout can bring, probes too, from the
+   * same stop, and posts nothing where that is the post already on its way.
    *
    * @param sample The content now, at the viewport it stands in.
    * @param slope The slope kept before the change, none where none was.
@@ -2494,11 +2504,21 @@ export const bootFrame = (own: string): void => {
    *   faster than the viewport re-adds its overflow, and its echo, posted once more, re-adds it
    *   again: two full-height panels, unchanged, under a zoom on the frame's element shifted from 1
    *   to 1.25, 0.8 and 1.5, doubled twice at each shift, to 50,892 px (RED i7‴'s repeated zoom
-   *   shift, RT0p; main reached 57.9 million). A probe moves the frame one step, and its echo and
-   *   the stop give the content's line at the new width and scale. A zoom's first layout came at another width, 320 px, then at 600 (Chrome 158), and a second change that found no slope kept chained, so RT0p still reached 2934 px; the slope held, it ends at its stop.
+   *   shift, RT0p; main reached 57.9 million). A probe moves the frame one step, and its echo and the stop give the content's line at the new width and scale. Beside contracting content, a chain at each zoom posted the content, its echo once more, an estimate and its check, four to eight posts a change of RED's shift (P4, P12, TC1); the kept slope's estimate is one, and the zoom's second observation, which re-posted the same probe, none. A zoom's first layout came at another width, 320 px, then at 600 (Chrome 158), and a second change that found no slope kept chained, so RT0p still reached 2934 px; the slope held, it ends at its stop.
    */
-  const rescaled = (sample: Echoed, slope: number | undefined, pixels: number): void => {
-    if (slope === undefined || slope < 1 || sample.content <= sample.at + layoutUnit) {
+  const rescaled = (
+    sample: Echoed,
+    slope: number | undefined,
+    before: number,
+    pixels: number,
+  ): void => {
+    const fixed =
+      slope === undefined || Math.ceil(before) !== sample.viewport
+        ? undefined
+        : fixedPoint(slope, sample);
+    const overflows = slope !== undefined && slope >= 1 && sample.content > sample.at + layoutUnit;
+
+    if (fixed === undefined && !overflows) {
       chained(pixels, false);
 
       return;
@@ -2506,18 +2526,20 @@ export const bootFrame = (own: string): void => {
 
     const { fit } = height;
     const stop = fit?.stage === "probed" ? fit.sample.viewport : sample.viewport;
+    const target = fixed === undefined ? stop - step() : Math.ceil(fixed);
 
     height.dropped = undefined;
     height.rechained = false;
     height.slope = slope;
     height.spent = false;
-    height.fit = {
-      reach: step(),
-      sample: { ...sample, viewport: stop },
-      slope: 1,
-      stage: "probed",
-    };
-    postPixels(stop - step());
+    height.fit =
+      fixed === undefined
+        ? { reach: step(), sample: { ...sample, viewport: stop }, slope: 1, stage: "probed" }
+        : { sample, stage: "estimated" };
+
+    if (height.atPosted || target !== height.posted) {
+      postPixels(target);
+    }
   };
 
   /**
@@ -2569,7 +2591,7 @@ export const bootFrame = (own: string): void => {
     const sample = { at, content: box.blockSize, viewport: posted };
 
     if (!wide) {
-      rescaled(sample, slope, pixels);
+      rescaled(sample, slope, block, pixels);
 
       return;
     }
@@ -3046,6 +3068,8 @@ export const bootFrame = (own: string): void => {
    *     as far (`probedAt`);
    *   - a post the island settles early, a host's tween whose first two frames move the element by less than 1/64 px or that rests between its steps, is echoed where the viewport stands then, the tween's later steps posting nothing, and judged once more at its rest at the post (`rejudged`, `landHeight` in `#plate/ui/portable-custom/landing.ts`), so a change between a chain's first two echoes under such a tween skews their line as under a plain host (RED i7‴'s step-tween P1 stops at 1560 in the vm);
    *   - a change of the content that lands in the observation of a host's own move is not posted until the content next changes at a fixed viewport (`fixedAt`);
+   *   - content that grows at least as fast as the viewport stops at its chain's second post, `c(c(V₀))` from the viewport `V₀` the frame booted in: the second echo is what tells no height fits, and the first is posted once more for a step query's sake (two full-height panels and 20 px from 150: 336, then 708; RED's P11 268, then 410);
+   *   - a host's own map of each post, which the frame never answers (`fixedAt`), leaves content of slope `a` at its fixed point `F` in a viewport of the host's `h(F)`, `(1 − a)·(h(F) − F)` px taller than its content: 6.5 px beside `50vh` under a host adding 13 px (645 for 639), 31.6 under a tenth (695 for 664); fitting it exactly answers the host's move;
    *   - a viewport that reaches the frame after the island settled its post is the host's own
    *     move (`settledAt`);
    *   - a change of the island's device pixel ratio reaches the frame in the next acknowledgment,
