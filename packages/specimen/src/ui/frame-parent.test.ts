@@ -597,6 +597,21 @@ const hostSheet =
   "<style>html,body{height:100%;margin:8px}body{min-height:100vh}html{zoom:1.5;overflow:hidden}</style>";
 
 /**
+ * RED's frame pages whose own stylesheet takes the body out of the root's flow or sizes it from
+ * the root (RED i7‴, on main too, where each posted 0 px or nothing, the content out of reach): the
+ * body fixed or absolute with insets 0, scrolling what it holds; an app shell whose root is a
+ * column flexbox and whose body takes `flex: 1 1 0` with `min-height: 0`; a grid shell of one
+ * `100vh` row; and the body's size contained.
+ */
+const outOfFlow = [
+  "body{position:fixed;inset:0;overflow:auto;margin:0}",
+  "body{position:absolute;inset:0;overflow:auto;margin:0}",
+  "html{display:flex;flex-direction:column}body{flex:1 1 0;min-height:0;overflow:auto;margin:0}",
+  "html{display:grid;grid-template-rows:100vh}body{overflow:auto;margin:0}",
+  "body{contain:size;overflow:auto}",
+] as const;
+
+/**
  * Wait until the frame posts nothing for a second and a half.
  *
  * @param tab The page.
@@ -1546,6 +1561,37 @@ describe("plate's PCI frame page in Chrome", () => {
           dropped,
           every(presenceIdleMillis - presenceSteps.by),
           "without the relay the page's window hears none of the input inside the frame, and the beacon stops at the idle limit",
+        );
+      }),
+  );
+
+  it.live(
+    "holds the body in the root's flow and sized by its content, and the root a block, by the boot's pins: RED's frame pages with the body fixed or absolute with insets 0, a column-flex or grid app shell, and the body's size contained",
+    () =>
+      Effect.gen(function* inFlow() {
+        const page = yield* Effect.promise(() =>
+          Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto))),
+        );
+        const ends = yield* Effect.forEach(outOfFlow, (sheet) =>
+          Effect.map(
+            laidIn(
+              page.html.replace("<title></title>", `<title></title><style>${sheet}</style>`),
+              page.headers,
+            ),
+            (laid) => `${sheet}: ${endOf(laid)}`,
+          ),
+        );
+
+        assert.deepStrictEqual(
+          ends,
+          [
+            `${outOfFlow[0]}: 600 for 600, posted 600 last, at most 3 posts after ready`,
+            `${outOfFlow[1]}: 600 for 600, posted 600 last, at most 3 posts after ready`,
+            `${outOfFlow[2]}: 600 for 600, posted 600 last, at most 3 posts after ready`,
+            `${outOfFlow[3]}: 600 for 600, posted 600 last, at most 3 posts after ready`,
+            `${outOfFlow[4]}: 632 for 632, posted 632 last, at most 3 posts after ready`,
+          ],
+          "the pins hold the body's position static, its containment none and its content visible, and the root a block, so each page lays the body out in the root's flow at its content's height and ends at 300 px over `50vh`'s fixed point, 600 with the body's margins set to 0 and 632 with the browser's own: unpinned, the body left the root's flow, or took its height from the root's, and each frame posted 0 px or nothing, its content out of reach (RED i7‴)",
         );
       }),
   );

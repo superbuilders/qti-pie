@@ -2525,6 +2525,9 @@ const declarationsOf = (text: string): Declarations =>
 const initialValues: ReadonlyMap<string, string> = new Map([
   ["contain", "none"],
   ["content-visibility", "visible"],
+  ["display", "block"],
+  ["flex-basis", "auto"],
+  ["grid-template-rows", "none"],
   ["height", "auto"],
   ["margin-bottom", "0"],
   ["margin-left", "0"],
@@ -2758,6 +2761,18 @@ const bodyLengthOf = (value: string, viewport: number): number | undefined => {
 };
 
 /**
+ * Tell whether the root or the body is laid out as if it held nothing: size containment, by
+ * `contain` or by `content-visibility: hidden`.
+ *
+ * @param style The root's and the body's styles.
+ * @param element The root or the body.
+ * @returns Whether it is.
+ */
+const sizeContained = (style: Style, element: Styled): boolean =>
+  ["size", "strict"].includes(style(element, "contain")) ||
+  style(element, "content-visibility") === "hidden";
+
+/**
  * Give the extent the body takes in the root, margins included: its content's, a block's own
  * height, with each screen the viewport's height, or the text's lines at the body's inline size,
  * in the block direction of the root's writing mode; held to the body's own `height`,
@@ -2771,7 +2786,8 @@ const bodyLengthOf = (value: string, viewport: number): number | undefined => {
  */
 const flowOf = (style: Style, content: Content, inline: number, viewport: number): Flow => {
   const own = contentHeightOf(content, inline, viewport);
-  const stated = bodyLengthOf(style("body", "height"), viewport) ?? own;
+  const stated =
+    bodyLengthOf(style("body", "height"), viewport) ?? (sizeContained(style, "body") ? 0 : own);
   const held = Math.min(
     Math.max(stated, bodyLengthOf(style("body", "min-height"), viewport) ?? 0),
     bodyLengthOf(style("body", "max-height"), viewport) ?? Number.POSITIVE_INFINITY,
@@ -2814,15 +2830,31 @@ const pixelsOf = (style: Style, property: string, of: number): number =>
   lengthOf(style("root", property), of) ?? 0;
 
 /**
- * Tell whether the root is laid out as if it held nothing: size containment, by `contain` or by
- * `content-visibility: hidden`.
+ * Give the height the root's content takes in it: the body's extent, laid out in the root's flow;
+ * none where the body is positioned `absolute` or `fixed`, out of that flow; or, where the root is
+ * a flex container, the body's flex basis and its margins, and, where it is a grid, its rows' own
+ * height.
  *
  * @param style The root's and the body's styles.
- * @returns Whether it is.
+ * @param flow The body's extent, margins included, and its content's reach.
+ * @param viewport The viewport's height.
+ * @returns The height.
  */
-const sizeContained = (style: Style): boolean =>
-  ["size", "strict"].includes(style("root", "contain")) ||
-  style("root", "content-visibility") === "hidden";
+const shellOf = (style: Style, flow: Flow, viewport: number): number => {
+  const display = style("root", "display");
+
+  if (["absolute", "fixed"].includes(style("body", "position"))) {
+    return 0;
+  }
+
+  if (display === "flex") {
+    return (bodyLengthOf(style("body", "flex-basis"), viewport) ?? flow.box) + 2 * bodyMargin;
+  }
+
+  return display === "grid"
+    ? (bodyLengthOf(style("root", "grid-template-rows"), viewport) ?? flow.box)
+    : flow.box;
+};
 
 /**
  * Lay the root out in a horizontal writing mode: its width the viewport's less its margins, its
@@ -2839,7 +2871,7 @@ const horizontalBox = (style: Style, content: Content, viewport: Viewport): Box 
     viewport.width - pixelsOf(style, "margin-left", 0) - pixelsOf(style, "margin-right", 0);
   const flow = flowOf(style, content, inline, viewport.height);
   const margins = pixelsOf(style, "margin-top", 0) + pixelsOf(style, "margin-bottom", 0);
-  const auto = sizeContained(style) ? 0 : flow.box;
+  const auto = sizeContained(style, "root") ? 0 : shellOf(style, flow, viewport.height);
   const stated =
     style("root", "position") === "static"
       ? (lengthOf(style("root", "height"), viewport.height) ?? auto)
@@ -2873,7 +2905,9 @@ const horizontalBox = (style: Style, content: Content, viewport: Viewport): Box 
 const verticalBox = (style: Style, content: Content, viewport: Viewport): Box => {
   const margins = pixelsOf(style, "margin-top", 0) + pixelsOf(style, "margin-bottom", 0);
   const inline = lengthOf(style("root", "height"), viewport.height) ?? viewport.height - margins;
-  const block = sizeContained(style) ? 0 : flowOf(style, content, inline, viewport.height).box;
+  const block = sizeContained(style, "root")
+    ? 0
+    : flowOf(style, content, inline, viewport.height).box;
 
   return { block, content: block, height: inline, inline, reach: inline, width: block };
 };
@@ -3245,6 +3279,42 @@ const heightCases: readonly HeightCase[] = [
     content: glyphs,
     name: "the root vertical, and the body contained",
     root: "writing-mode: vertical-rl",
+  },
+  {
+    body: "position: fixed; inset: 0; overflow: auto",
+    content: { block: 200 },
+    name: "RED's body fixed with insets 0, scrolling what it holds",
+    root: "",
+  },
+  {
+    body: "position: absolute; inset: 0; overflow: auto",
+    content: { block: 200 },
+    name: "RED's body absolute with insets 0, scrolling what it holds",
+    root: "",
+  },
+  {
+    body: "flex-basis: 0px; min-height: 0px; overflow: auto",
+    content: { block: 200 },
+    name: "RED's app shell, the root a column flexbox and the body's flex basis 0",
+    root: "display: flex; flex-direction: column",
+  },
+  {
+    body: "overflow: auto",
+    content: { block: 200 },
+    name: "RED's app shell, the root a grid of one 100vh row",
+    root: "display: grid; grid-template-rows: 100vh",
+  },
+  {
+    body: "contain: size; overflow: auto",
+    content: { block: 200 },
+    name: "RED's body size contained",
+    root: "",
+  },
+  {
+    body: "content-visibility: hidden",
+    content: { block: 200 },
+    name: "the body's content hidden",
+    root: "",
   },
 ];
 

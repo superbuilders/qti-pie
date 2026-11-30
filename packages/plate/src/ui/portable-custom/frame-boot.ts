@@ -559,6 +559,11 @@ export const bootFrame = (own: string): void => {
    *   at `height: 50%` halves the frame at each post, and one at `100%` with padding grows it at
    *   each post without end;
    * - `position`, whose insets stretch the root to the viewport;
+   * - `display`, here the root's own block one: a root that lays the body out as a flex or grid item
+   *   sizes it from the root, not from its content, so a column-flex shell whose body takes `flex:
+   *   1 1 0` with `min-height: 0` lays the root out at the body's margins, and a grid shell of one
+   *   `100vh` row at the viewport's height, the body scrolling what it holds (RED i7‴: the
+   *   column-flex shell's frame posted no height at all, its content out of reach, on main too);
    * - `contain` and `content-visibility`, whose size containment lays the root out as if it had no
    *   content;
    * - `transform`, `translate`, `rotate`, `scale`, `offset-path` and `zoom`, which move or scale what
@@ -623,17 +628,17 @@ export const bootFrame = (own: string): void => {
    * without them unless a PCI would have moved one, and they carry no look: no colour, type or
    * spacing of anything a host's theme styles.
    *
-   * The body's geometry is pinned as the root's is: its writing mode, the one the
-   * root takes as its used writing mode; and its `height`, `min-height` and `max-height`, so a
-   * reset's `body { min-height: 100vh }`, which sizes the body from the viewport, does not; what a
-   * descendant sizes from the viewport the boot's echo rule stops. Its `position` is not pinned: an
-   * absolutely positioned body only overflows the root, which the viewport scrolls (the pin's
-   * `@constraint`).
+   * The body's geometry is pinned as the root's is: its writing mode, the one the root takes as its
+   * used writing mode; its `height`, `min-height` and `max-height`, so a reset's `body {
+   * min-height: 100vh }`, which sizes the body from the viewport, does not; what a descendant sizes
+   * from the viewport the boot's echo rule stops; its `position`, since a body positioned `fixed`
+   * or `absolute` leaves the root's flow, and with insets 0 and its own `overflow: auto` it is the
+   * viewport's height and scrolls what it holds, so the root holds nothing and the frame posted 0
+   * px, or nothing at all, its content out of reach (RED i7‴, on main too); and its `contain` and
+   * `content-visibility`, whose size containment lays the body out as if it held nothing, its
+   * margins alone, and the frame posted nothing for its content.
    *
-   * @constraint What the pin leaves: content the root holds that overflows its box (a descendant's
-   *   transform, absolute position or negative margin; the body's own `position: absolute`, which
-   *   takes it out of the root's flow, and the body's size containment, which lays it out as if it
-   *   held nothing), which the viewport scrolls; and content sized from the viewport's height (`vh`
+   * @constraint What the pin leaves: content the root holds that overflows its box (a descendant's transform, absolute position or negative margin), which the viewport scrolls; and content sized from the viewport's height (`vh`
    *   units, an orthogonal flow, whose available inline size is the viewport's height), which has no
    *   height to post; the boot stops it within two posts, and the viewport scrolls the rest.
    * @source CSS Writing Modes 4, §8 (the principal writing mode); CSS Cascade 5, §6.1 (cascade
@@ -651,6 +656,7 @@ export const bootFrame = (own: string): void => {
   const pinSheet = `@layer{html{
     contain:none!important;
     content-visibility:visible!important;
+    display:block!important;
     height:auto!important;
     margin:0!important;
     max-height:none!important;
@@ -666,9 +672,12 @@ export const bootFrame = (own: string): void => {
     writing-mode:horizontal-tb!important;
     zoom:1!important;
   }body{
+    contain:none!important;
+    content-visibility:visible!important;
     height:auto!important;
     max-height:none!important;
     min-height:auto!important;
+    position:static!important;
     writing-mode:horizontal-tb!important;
   }}`;
   /**
