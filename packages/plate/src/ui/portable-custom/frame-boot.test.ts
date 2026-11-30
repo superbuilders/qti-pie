@@ -5083,8 +5083,8 @@ describe("content sized from its own viewport, which no height fits", () => {
 
     assert.deepStrictEqual(
       { dropped, posted: heightsOf(booting.island) },
-      { dropped: [186, 129], posted: [186, 129, 161, 192] },
-      "RED i6's picture between the echoes: 50vh over 20 px posts 186 and 129; a 60 px picture laid out in the echo of 129 reads a slope of -0.55, so that echo is dropped and kept; the picture's load posts it, 161, whose echo, 176.5, is off that slope, and the line through the drop and that echo, both past the picture, gives the fixed point, 192, which fits. Before, that echo was dropped as spent, the frame left at 161 for 176.5",
+      { dropped: [186, 129, 150], posted: [186, 129, 150, 192] },
+      "RED i6's picture between the echoes: 50vh over 20 px posts 186 and 129; a 60 px picture laid out in the echo of 129 reads a slope of -0.55, between -1 and 0, whose line has a fixed point, and the content stands above the viewport there, so that fixed point is posted, 150, an estimate; its echo is off that line, and the refit through it reaches 192, which fits, in four posts as before",
     );
   });
 
@@ -5268,14 +5268,14 @@ describe("content sized from its own viewport, which no height fits", () => {
       {
         held: {
           ends: ["586 for 586", "566 for 566", "586 for 586", "566 for 566"],
-          posts: [766, 533, 586, 566, 586, 566],
+          posts: [766, 533, 611, 586, 566, 586, 566],
         },
         shrinking: {
-          ends: ["264 for 252", "254 for 239", "255 for 258", "250 for 241"],
-          posts: [206, 272, 246, 264, 232, 254, 259, 255, 238, 250],
+          ends: ["257 for 257", "245 for 245", "257 for 257", "245 for 245"],
+          posts: [206, 272, 245, 257, 245, 257, 245],
         },
       },
-      "a following step adds the change to the last post, so it starts only where that post was the content's own height. A host's `min-height: 700px` beside `calc(900px - 50vh)` holds the frame above its post, 533, its content 566 there: each 20 px toggled starts a chain, which posts the content's own height, 586, then 566; judged to fit by the 700 px the host holds, the frame had followed from its post, 553 for 586 and 533 for 566, below its content at every change. `calc(400px - 70vh)` stops at 272 for 226, the post above its content: a toggle starts a chain, which ends within 12 px of the content, two posts a change; followed from that post, it posted 292 for 232 and 272 for 226, 46 to 60 px of blank space for good",
+      "a following step adds the change to the last post, so it starts only where that post was the content's own height. A host's `min-height: 700px` beside `calc(900px - 50vh)` holds the frame above its post, 533, its content 566 there, the chain's two echoes reading a slope of -0.5, whose fixed point, 611, is posted, the host holding the frame at 700 still; each 20 px toggled starts a chain, which posts the content's own height, 586, then 566; judged to fit by the 700 px the host holds, the frame had followed from its post, 553 for 586 and 533 for 566, below its content at every change. `calc(400px - 70vh)` stops at 272 for 226, the post above its content: the chain's two echoes read a slope of -0.7, and that line's fixed point is posted, 245, which fits; each 20 px toggled then moves the fixed point along that slope, posted once, 257 and 245 in turn, which fit, one post a change; followed from that post, it posted 292 for 232 and 272 for 226, 46 to 60 px of blank space for good",
     );
   });
 
@@ -5689,8 +5689,8 @@ describe("content sized from its own viewport, which no height fits", () => {
 
     assert.deepStrictEqual(
       [moved(118, 0), moved(24, 300)],
-      ["786, 543 | 624; frame 624 for 624", "786, 543 | 824; frame 824 for 824"],
-      "`calc(900px − 50vh)` and 20 px, a slope of −0.5, chains 786 and 543; a host moves the frame 118 px down from there, leaving the content above the viewport, or 24 px down as a 300 px block comes, and the move, the host's own, is answered with the content's fixed point, 624 or 824, which fits. A host's move answered with nothing left the frame where the host put it, 425 for 742 and 519 for 1001 (COLD i10's RT0n and SH9 under four hosts that move the frame, 87 to 177 px short)",
+      ["786, 543, 624 | ; frame 624 for 624", "786, 543, 624 | 824; frame 824 for 824"],
+      "`calc(900px − 50vh)` and 20 px, a slope of −0.5, chains 786 and 543, and the content above the viewport there, that line's fixed point is posted, 624, which fits (COLD i10's RT0n, 506 for 683 on main, I6 and I10 under a plain host); a host then moves the frame 118 px down, the content above the viewport, its fixed point the last post, which stands; or 24 px down as a 300 px block comes, and the move, the host's own, is answered with the content's new fixed point, 824, which fits (SH9). Answered with nothing, the frame stood at 624 for 924",
     );
   });
 
@@ -8079,6 +8079,63 @@ const rootHeldQuiet = async (run: Run): Promise<void> => {
 };
 
 /**
+ * Give a drive of a run through content that shrinks as the frame grows, `820 − V/2`: its chain's
+ * two echoes read a slope of −0.5 with the content above the viewport, so that line's fixed point
+ * is posted and echoed, the content there moved off the line by a jump, none, a step down as a
+ * flipping query's, or a rise as a picture's.
+ *
+ * @param jump How far the content stands off its line from the fixed point's echo on.
+ * @returns The drive.
+ */
+const shrinkingLife =
+  (jump: number) =>
+  async (run: Run): Promise<void> => {
+    const observe = (viewport: number): void => {
+      const posted = run.posted.filter((message) => message.kind === "height").length;
+
+      run.viewport.height = viewport;
+
+      for (const observer of run.observers) {
+        observer([
+          {
+            borderBoxSize: [
+              { blockSize: 820 - viewport / 2 + (posted >= 3 ? jump : 0), inlineSize: 600 },
+            ],
+          },
+        ]);
+      }
+
+      ranOut(run);
+    };
+
+    dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+    observe(300);
+
+    for (const _ of [0, 1, 2, 3]) {
+      const posts = run.posted.flatMap((message) =>
+        message.kind === "height" ? [message.pixels] : [],
+      );
+      const posted = posts.at(-1) ?? 300;
+      const from = run.viewport.height;
+
+      observe(posted);
+      dispatch(
+        run.on,
+        "message",
+        fromIsland(run, { from, height: posted, kind: "landed", nonce, pixels: posted, ratio: 1 }),
+      );
+      dispatch(
+        run.on,
+        "message",
+        fromIsland(run, { height: posted, kind: "settled", nonce, pixels: posted }),
+      );
+      ranOut(run);
+    }
+
+    await setImmediate();
+  };
+
+/**
  * Drive a run through a host's own moves of a frame beside 50vh over 300 px, its slope of 0.5 kept
  * and its fixed point, 600, posted and echoed: the host moves the frame to 500 as 20 px more
  * comes, the content above the viewport there, and the frame's answer, 640, is echoed; then the
@@ -8428,6 +8485,27 @@ const lives: readonly {
     drive: bodyOutranked,
     hash: `#${nonce}`,
     name: "the body's height outranked",
+    outranked: "",
+    styled: true,
+  },
+  {
+    drive: shrinkingLife(0),
+    hash: `#${nonce}`,
+    name: "content that shrinks as the frame grows",
+    outranked: "",
+    styled: true,
+  },
+  {
+    drive: shrinkingLife(-300),
+    hash: `#${nonce}`,
+    name: "content that shrinks as the frame grows, stepping down at its fixed point",
+    outranked: "",
+    styled: true,
+  },
+  {
+    drive: shrinkingLife(80),
+    hash: `#${nonce}`,
+    name: "content that shrinks as the frame grows, rising at its fixed point",
     outranked: "",
     styled: true,
   },
@@ -8830,6 +8908,9 @@ describe("the frame's boot, run", () => {
       "probes' echoes: booted, height 372, height 444, height 443, height 444, height 443, height 600, height 620, height 1260, height 2540",
       "a change in a host's tween's pause: booted, height 541, height 722, height 1264, height 885",
       'the body\'s height outranked: booted, height 300, failed {"cause":"unpinned","element":"body","property":"height"}',
+      "content that shrinks as the frame grows: booted, height 670, height 485, height 547, height 547",
+      "content that shrinks as the frame grows, stepping down at its fixed point: booted, height 670, height 485, height 547, height 670, height 185",
+      "content that shrinks as the frame grows, rising at its fixed point: booted, height 670, height 485, height 547, height 927, height 437",
       "a host's own moves beside a contracting slope: booted, height 450, height 525, height 600, height 600, height 640",
       'the root\'s height outranked with no observation: booted, height 300, failed {"cause":"unpinned","element":"root","property":"height"}',
       'a PCI\'s script outranking a pin: booted, height 300, failed {"cause":"unpinned","element":"body","property":"position"}',

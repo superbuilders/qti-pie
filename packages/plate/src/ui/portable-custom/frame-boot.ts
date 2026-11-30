@@ -273,11 +273,19 @@ interface Looked {
  * posting the viewport plus a change at a fixed viewport or a dropped echo a signal posted, and
  * samples the change; it has posted a reach below its stop, to see whether the kept slope still
  * holds after a change at a fixed viewport, and samples the change; it has gone back from that
- * probe to its stop, and samples the stop again; or it has stopped, at a height that fits or at its
- * content's own (`postHeight`).
+ * probe to its stop, and samples the stop again; it has posted the fixed point of a line through
+ * two whose content shrinks as the viewport grows, and keeps that line's slope and the higher of
+ * the two posts to go back to; or it has stopped, at a height that fits or at its content's own
+ * (`postHeight`).
  */
 type Fit =
   | { readonly sample: Echoed; readonly stage: "estimated" }
+  | {
+      readonly back: number;
+      readonly sample: Echoed;
+      readonly slope: number;
+      readonly stage: "ventured";
+    }
   | { readonly sample: Echoed; readonly slope: number; readonly stage: "followed" }
   | {
       readonly reach: number;
@@ -2068,11 +2076,20 @@ export const bootFrame = (own: string): void => {
 
   /**
    * At the echo of the first echo's post, fit the line through the two, and keep its slope: post
-   * its fixed point where the content contracts, or drop the echo, kept for a signal unless its
-   * content grows as fast as the viewport, `V + c`.
+   * its fixed point where the content contracts, or, with the content a step or more off the
+   * viewport, shrinks as the viewport grows more slowly than the viewport does, a slope between −1
+   * and 0, whose line meets the viewport's once, unless a change came while the post was on its
+   * way; or drop the echo, kept for a signal unless its content grows as
+   * fast as the viewport, `V + c`.
    *
    * @param first The first echo.
    * @param sample This echo.
+   * @constraint With no fixed point for a slope below 0, content that shrinks as the frame grows,
+   *   `calc(900px − 50vh)` and 20 px, stopped at the chain's second post, 506 for 683, the child
+   *   scrolling inside the PCI, on main, I6 and I10 alike (COLD i10's RT0n). A slope of −1 or less
+   *   is a step's, as a query that flips at the posted height reads (877 and 477), whose line
+   *   meets no height the content keeps: estimated, the flip stopped 400 px short where it had
+   *   stood 400 px tall, so it is dropped as before.
    */
   const fitted = (first: Echoed, sample: Echoed): void => {
     if (Math.abs(sample.at - first.at) <= 2 * layoutUnit * resolved()) {
@@ -2093,8 +2110,66 @@ export const bootFrame = (own: string): void => {
       return;
     }
 
+    if (
+      slope > -1 &&
+      slope < 0 &&
+      Math.abs(sample.content - sample.at) >= step() &&
+      !height.crossed &&
+      !height.signalled
+    ) {
+      height.fit = {
+        back: Math.max(first.viewport, sample.viewport),
+        sample,
+        slope,
+        stage: "ventured",
+      };
+      postPixels(Math.ceil((sample.content - slope * sample.at) / (1 - slope)));
+
+      return;
+    }
+
     height.dropped = slope === 1 ? undefined : sample;
     held();
+  };
+
+  /**
+   * At the echo of the fixed point of a line along which the content shrinks as the viewport
+   * grows, check that the content lies on that line there: then stop, the fixed point fitting.
+   * Where it does not, the content changed, or the two echoes were no line, a step's, as a query
+   * that flips at the posted height gives: where the line through the estimate's sample and this
+   * echo contracts to a fixed point above the higher of the two posts, post that, a refit its echo
+   * checks (`checked`); otherwise go back to the higher of the two posts, where the content stood
+   * shown, and stop.
+   *
+   * @param fit The fixed point posted, the line's slope and the post to go back to.
+   * @param sample This echo.
+   * @constraint Estimated and refitted as a line, a flip read through two echoes that a host's own
+   *   tenth spread apart, a slope between −1 and 0, stopped 351 px short where it had stood 489 px
+   *   tall (RED's flip animated by script under a host adding a tenth, 536 for 887).
+   */
+  const venturedAt = (
+    fit: { readonly back: number; readonly sample: Echoed; readonly slope: number },
+    sample: Echoed,
+  ): void => {
+    const along = fit.sample.content + fit.slope * (sample.at - fit.sample.at);
+
+    if (Math.abs(sample.content - along) <= 1) {
+      height.fit = { stage: "stopped" };
+
+      return;
+    }
+
+    const refit = fixedPoint(slopeOf(fit.sample, sample), sample);
+
+    if (refit !== undefined && Math.ceil(refit) > fit.back) {
+      height.fit = { sample, stage: "refitted" };
+      postPixels(Math.ceil(refit));
+
+      return;
+    }
+
+    height.fit = { stage: "stopped" };
+    postPixels(fit.back);
   };
 
   /**
@@ -2224,6 +2299,13 @@ export const bootFrame = (own: string): void => {
     if (slope >= 1 && sample.content > sample.at + layoutUnit) {
       height.fit = { reach: step(), sample, slope, stage: "probed" };
       postPixels(sample.viewport - step());
+
+      return;
+    }
+
+    if (slope > -1 && slope < 0 && fit && followed > 0) {
+      height.fit = { back: followed, sample, slope, stage: "ventured" };
+      postPixels(Math.ceil((sample.content - slope * sample.at) / (1 - slope)));
 
       return;
     }
@@ -2373,6 +2455,12 @@ export const bootFrame = (own: string): void => {
 
     if (fit.stage === "returned") {
       returnedAt(fit, sample, pixels);
+
+      return;
+    }
+
+    if (fit.stage === "ventured") {
+      venturedAt(fit, sample);
 
       return;
     }
@@ -3293,8 +3381,10 @@ export const bootFrame = (own: string): void => {
    *     two samples, so COLD i6's F18, 60 px at `(min-height: 500px)` and 100 px at 900 on `50vh`
    *     over 300 px, ends at 752, fitting, in six posts, where it had stopped at 808 for 780; a
    *     third step there would leave that fit off by it;
-   *   - content that shrinks as the viewport grows (`calc(900px − 50vh)`, `a < 0`) has a fixed
-   *     point the rule leaves unreached, stopping with blank space or scrolling (COLD i6);
+   *   - content that shrinks as the viewport grows faster than the viewport does (`a ≤ −1`), as a
+   *     step does, has no fixed point a line through two echoes finds, and stops with blank space
+   *     or scrolling; between −1 and 0 (`calc(900px − 50vh)`, `a = −0.5`) the chain's two echoes
+   *     give the fixed point (`fitted`);
    *   - content that contracts with a slope near 1 (`99vh` over 300 px) has a fixed point far above
    *     its content (31,550 px from a viewport of 777), which the bound holds each post below, so
    *     the frame stops at its content's own height after five posts, 4300, scrolling 273 px.
