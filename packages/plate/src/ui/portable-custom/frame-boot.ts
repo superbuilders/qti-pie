@@ -272,7 +272,8 @@ interface Looked {
  * own echo, and samples the estimate's; it has followed a change by the slope its content measured,
  * posting the viewport plus a change at a fixed viewport or a dropped echo a signal posted, and
  * samples the change; it has posted a reach below its stop, to see whether the kept slope still
- * holds after a change at a fixed viewport, and samples the change; it has gone back from that
+ * holds after a change at a fixed viewport, or whether a chain's slope of 1 or more holds where
+ * the chain stands (`chain`), and samples the change or the stop; it has gone back from that
  * probe to its stop, and samples the stop again; it has posted the fixed point of a line through
  * two whose content shrinks as the viewport grows, and keeps that line's slope and the higher of
  * the two posts to go back to; or it has stopped, at a height that fits or at its content's own
@@ -288,6 +289,7 @@ type Fit =
     }
   | { readonly sample: Echoed; readonly slope: number; readonly stage: "followed" }
   | {
+      readonly chain: boolean;
       readonly reach: number;
       readonly sample: Echoed;
       readonly slope: number;
@@ -2267,8 +2269,9 @@ export const bootFrame = (own: string): void => {
    * its fixed point where the content contracts, or, with the content a step or more off the
    * viewport, shrinks as the viewport grows more slowly than the viewport does, a slope between −1
    * and 0, whose line meets the viewport's once, unless a change came while the post was on its
-   * way; or drop the echo, kept for a signal unless its content grows as
-   * fast as the viewport, `V + c`.
+   * way; where the slope is 1 or more and the content still overflows, probe one step below the
+   * stop (`probedAt`), since two echoes far apart are no line where a step of the content lies
+   * between them; or drop the echo, kept for a signal.
    *
    * @param first The first echo.
    * @param sample This echo.
@@ -2278,6 +2281,12 @@ export const bootFrame = (own: string): void => {
    *   is a step's, as a query that flips at the posted height reads (877 and 477), whose line
    *   meets no height the content keeps: estimated, the flip stopped 400 px short where it had
    *   stood 400 px tall, so it is dropped as before.
+   * @constraint Two echoes that straddle a step of the content read its rise as the viewport's:
+   *   50vh over 300 px with 60 px more from a viewport of 500 read 391 and 512 as a slope of
+   *   exactly 1 where the host set the frame a pixel off each post, and the frame stood at 512 for
+   *   632 for good, content no height fits as it read it (RED's F19 under rafjitter, Chrome 158: 5
+   *   runs of 28 on I10L, 2 of 25 on I10R; I6 fits it). A probe one step below the stop reads the
+   *   content's growth there, half the viewport's, and the chain goes on to 952.
    */
   const fitted = (first: Echoed, sample: Echoed): void => {
     if (Math.abs(sample.at - first.at) <= 2 * layoutUnit * resolved()) {
@@ -2315,7 +2324,14 @@ export const bootFrame = (own: string): void => {
       return;
     }
 
-    height.dropped = slope === 1 ? undefined : sample;
+    if (slope >= 1 && sample.content > sample.at + layoutUnit) {
+      height.fit = { chain: true, reach: step(), sample, slope, stage: "probed" };
+      postPixels(sample.viewport - step());
+
+      return;
+    }
+
+    height.dropped = sample;
     held();
   };
 
@@ -2484,7 +2500,7 @@ export const bootFrame = (own: string): void => {
     }
 
     if (slope >= 1 && sample.content > sample.at + layoutUnit) {
-      height.fit = { reach: step(), sample, slope, stage: "probed" };
+      height.fit = { chain: false, reach: step(), sample, slope, stage: "probed" };
       postPixels(sample.viewport - step());
 
       return;
@@ -2531,9 +2547,19 @@ export const bootFrame = (own: string): void => {
    * i7‴'s step-tween host: a line read through a viewport its tween carried 4 px up started a chain
    * from content of slope 1, and P1 ran to 3112 px).
    *
+   * A chain's probe (`fitted`) that a signal spoiled, its content off the chain's line by a step
+   * or more, goes back to its stop and judges the line through the probe and the stop afresh
+   * (`fitted`), where one that stays on the line goes back to the stop and stops there.
+   *
    * @param fit The probe.
    * @param sample This echo.
    * @param pixels This echo's content, rounded up.
+   * @constraint A chain's probe keeps the slope its chain measured: kept at 1, two full-height
+   *   panels under a host tweening each post in steps read their own `2V` off that line at each
+   *   return and probed again, 31 posts. And a transition's end in the probe's flight left the
+   *   echo spoiled where the content's step had made the chain's slope: gone back to its stop with
+   *   that slope, 50vh over 300 px with 200 px a min-height of 500 brings in by a transition stood
+   *   at 512 for 832 (TR3), where judged afresh from the probe and the stop it reaches 1032.
    * @constraint A chain started at every change whose probe found the kept slope gone re-added the
    *   overflow of content whose slope the change itself sets: COLD i6's P6, two panels whose
    *   height is `2V` or `2.5V` in turn, grew from 1248 to 491,536,476 px in ten changes, three posts
@@ -2549,7 +2575,12 @@ export const bootFrame = (own: string): void => {
    *   growing a pixel a frame beside a heading over `100vh` 7928 for 8136 (COLD i7′, RT3 and RT1).
    */
   const probedAt = (
-    fit: { readonly reach: number; readonly sample: Echoed; readonly slope: number },
+    fit: {
+      readonly chain: boolean;
+      readonly reach: number;
+      readonly sample: Echoed;
+      readonly slope: number;
+    },
     sample: Echoed,
     pixels: number,
   ): void => {
@@ -2567,6 +2598,15 @@ export const bootFrame = (own: string): void => {
     if (clean && Math.abs(moved) <= 2 * unit && deeper < fit.sample.viewport) {
       height.fit = { ...fit, reach: deeper, stage: "probed" };
       postPixels(fit.sample.viewport - deeper);
+
+      return;
+    }
+
+    const along = fit.sample.content + fit.slope * (sample.at - fit.sample.at);
+
+    if (fit.chain && !line && Math.abs(sample.content - along) >= step()) {
+      height.fit = { sample, stage: "sampled" };
+      postPixels(fit.sample.viewport);
 
       return;
     }
@@ -3065,7 +3105,13 @@ export const bootFrame = (own: string): void => {
     height.spent = false;
     height.fit =
       fixed === undefined
-        ? { reach: step(), sample: { ...sample, viewport: stop }, slope: 1, stage: "probed" }
+        ? {
+            chain: false,
+            reach: step(),
+            sample: { ...sample, viewport: stop },
+            slope: 1,
+            stage: "probed",
+          }
         : { sample, stage: "estimated" };
 
     if (height.atPosted || target !== height.posted) {
@@ -3394,7 +3440,12 @@ export const bootFrame = (own: string): void => {
    *   judges a tween at its first pause (RED i10's N09). Against landed I10L with FP, which has no
    *   host-move rule and fits it, I10R′ under `twovpslow` (Chrome 158, 6 to 12 runs each): F19
    *   ends short in about 1 run of 6, SH10 405 px over in about 4 of 6 and short in 1 of 6, S1
-   *   short in about 1 of 6; every other host RED and COLD run is no worse than it.
+   *   short in about 1 of 6; every other host RED and COLD run is no worse than it. Of the same
+   *   class, both met by the probe a chain posts below a stop of slope 1 or more (`fitted`): a host
+   *   that never applies a post leaves the frame waiting on that probe, unanswered; and a host that
+   *   applies each post only at its next 100 ms tick (RED's `jitter100`) leaves the echo of the
+   *   chain's post judged at the viewport it left, 466 for 777, so `99vh` over 300 px stood at 777
+   *   for 1086 in about 1 run of 6, where landed I10L with FP fits it in no run of 9.
    * @see https://html.spec.whatwg.org/multipage/web-messaging.html#posting-messages
    */
   const settledAt = (message: Extract<PageMessage, { readonly kind: "settled" }>): void => {

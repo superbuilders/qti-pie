@@ -3589,7 +3589,7 @@ const queryCases: readonly {
   {
     content: { block: 400, queries: twoSteps },
     name: "COLD's two steps, each landing in an echo",
-    posts: ["416, 616", "416, 616", "416, 616", "416, 616"],
+    posts: ["416, 616, 615, 816", "416, 616, 615, 816", "416, 616, 615, 816", "416, 616, 615, 816"],
   },
   {
     content: { block: 861, queries: [{ height: 461, minHeight: 600 }] },
@@ -3604,12 +3604,17 @@ const queryCases: readonly {
   {
     content: { block: 72, screens: 1 },
     name: "a heading over a block as tall as the viewport",
-    posts: ["388, 476", "388, 476", "388, 476", "388, 476"],
+    posts: ["388, 476, 475, 476", "388, 476, 475, 476", "388, 476, 475, 476", "388, 476, 475, 476"],
   },
   {
     content: { block: 0, screens: 2 },
     name: "RED's two stacked full-height panels",
-    posts: ["616, 1248", "616, 1248, 2512", "616, 1248, 2512", "616, 1248, 2512"],
+    posts: [
+      "616, 1248, 1247, 1248",
+      "616, 1248, 1247, 1248",
+      "616, 1248, 1247, 1248",
+      "616, 1248, 1247, 1248",
+    ],
   },
 ];
 
@@ -4141,7 +4146,7 @@ const scriptedCases: readonly {
   {
     content: { block: 72, screens: 1 },
     name: "a heading over a full-height block, animated by script",
-    posts: [388, 476],
+    posts: [388, 476, 475, 476],
     writes: "each frame",
   },
   {
@@ -4153,13 +4158,13 @@ const scriptedCases: readonly {
   {
     content: { block: 72, screens: 1 },
     name: "a heading over a block a resize listener sizes to innerHeight",
-    posts: [388, 476],
+    posts: [388, 476, 475, 476],
     writes: "after each resize",
   },
   {
     content: { block: 72, screens: 1 },
     name: "a heading over a block sized by the --vh fix",
-    posts: [388, 476],
+    posts: [388, 476, 475, 476],
     writes: "with each resize",
   },
 ];
@@ -4347,7 +4352,7 @@ describe("content sized from its own viewport, which no height fits", () => {
 
       return {
         actual: `${name}: posts ${heights.join(", ")}; then ${scrollsOf(style) ? `scrolls ${String(Math.ceil(laid.taken) - shown)} px` : "cannot scroll"}`,
-        expected: `${name}: posts ${String(first)}, ${String(second)}; then scrolls ${String(over)} px`,
+        expected: `${name}: posts ${String(first)}, ${String(second)}, ${String(second - 1)}, ${String(second)}; then scrolls ${String(over)} px`,
       };
     });
 
@@ -4434,7 +4439,7 @@ describe("content sized from its own viewport, which no height fits", () => {
 
     assert.deepStrictEqual(
       heightsOf(booting.island),
-      [216, 248, 264],
+      [216, 248, 264, 263],
       "the observation that follows the frame's own resize, its width changed too, is the content reflowing, and is posted; the next, its width as it was, is a first echo, posted once more; and the echo of that post is dropped",
     );
   });
@@ -4572,20 +4577,20 @@ describe("content sized from its own viewport, which no height fits", () => {
       {
         changed: [
           [
-            [372, 444],
+            [372, 444, 443, 444],
             [442, 600, 600],
           ],
           [
-            [372, 444],
+            [372, 444, 443, 444],
             [443, 600, 600],
           ],
           [
-            [372, 444],
+            [372, 444, 443, 444],
             [443, 600, 600],
           ],
         ],
         repeated: [
-          [620, 1260],
+          [620, 1260, 1259, 1260],
           [1259, 1260],
           [1258, 1260],
           [1259, 1260],
@@ -4772,7 +4777,7 @@ describe("content sized from its own viewport, which no height fits", () => {
 
     assert.deepStrictEqual(
       { atSettle: settled, posts: heightsOf(seen.booting.island) },
-      { atSettle: 3, posts: [372, 444, 443, 444] },
+      { atSettle: 4, posts: [372, 444, 443, 444] },
       "a heading over a 100vh block stops at 444; 20 px more is probed at 443, and a host's tween leaves the element where it was when the island settles the probe: no post is made then, and at the tween's rest at 443 the probe's line holds, so the frame goes back to its stop, two posts for the change; read as a probe Chrome swallowed, it probed deeper, a post each time the island settled before the tween moved, five or six posts a change under RED i7‴'s step tween",
     );
   });
@@ -4860,7 +4865,7 @@ describe("content sized from its own viewport, which no height fits", () => {
 
     assert.deepStrictEqual(
       heightsOf(seen.booting.island),
-      [372, 444, 443, 600, 600, 650, 650],
+      [372, 444, 443, 444, 443, 600, 600, 650, 650],
       "a heading over a 100vh block keeps a slope of 1; at a width of 500 the content is a fixed 600 px, which still overflows the frame, so the frame probes a step below its stop, finds the content no longer growing, and starts a chain from it, posted and once more at its echo; 50 px more at that fixed viewport is on no line kept, a chain of its own",
     );
   });
@@ -4895,7 +4900,7 @@ describe("content sized from its own viewport, which no height fits", () => {
         stopped: Math.ceil(stopped.block),
         within: heightsOf(same.booting.island),
       },
-      { after: [326, 352, 351, 352], stopped: 378, within: [326, 452] },
+      { after: [326, 352, 351, 352, 351, 352], stopped: 378, within: [326, 452, 451, 452] },
       "the frame stops at 352 with 378 to show; a picture 100 px tall that loads once it has stopped is a change at a fixed viewport beside content that grows as fast as the viewport, slope 1, which still overflows the frame: the frame probes one pixel below its stop, whose echo shows the slope still 1, so no height fits it and the frame goes back to 352; one whose load, a content signal, lands just before the observation that echoes the frame's resize to 326 is posted as that echo, 452, and the echo of that post is dropped",
     );
   });
@@ -4938,7 +4943,11 @@ describe("content sized from its own viewport, which no height fits", () => {
 
     assert.deepStrictEqual(
       { after: heightsOf(after.booting.island), before: heightsOf(before.booting.island), dropped },
-      { after: [326, 352, 478], before: [326, 352, 478], dropped: [326, 352] },
+      {
+        after: [326, 352, 351, 352, 351, 352],
+        before: [326, 352, 351, 352],
+        dropped: [326, 352, 351],
+      },
       "the document's font set fires no `loadingdone`, as Safari's fires none (WebKit bug 304091), so the face's own `loaded` is the content signal, the face found at the mutation that adds it or at the observation after it joined: a swap of 100 px that lands in the echo of the frame's second post, which grows as no `V + c` echo does, is dropped, and the face's load after it posts the height that echo held, 478; a load before that observation marks the drop it makes as held, posted at once, 478. A frame that waited for `loadingdone` kept 352",
     );
   });
@@ -5018,7 +5027,7 @@ describe("content sized from its own viewport, which no height fits", () => {
 
     assert.deepStrictEqual(
       { dropped, posted: heightsOf(late.booting.island) },
-      { dropped: [326, 352], posted: [326, 352, 478] },
+      { dropped: [326, 352, 351], posted: [326, 352, 351, 352, 351, 352] },
       "the picture's 100 px land in the echo of the frame's second post, which grows as no `V + c` echo does, so its `load`, which Chrome fires after that observation, posts the height the echo held, 478; the echo of that post is dropped",
     );
   });
@@ -5042,7 +5051,7 @@ describe("content sized from its own viewport, which no height fits", () => {
 
     assert.deepStrictEqual(
       heightsOf(late.booting.island),
-      [326, 352, 478],
+      [326, 352, 351, 352],
       "a PCI that draws its figure in the echo of the frame's second post signals by its mutation before that observation, as a MutationObserver's callback runs before the rendering, and raises none after; the echo, which grows as no `V + c` echo does, is posted at once, 478, and the echo of that post is dropped",
     );
   });
@@ -5209,15 +5218,15 @@ describe("content sized from its own viewport, which no height fits", () => {
     assert.deepStrictEqual(
       { ...runs, p10: { first, toggles: toggles.join(" | ") } },
       {
-        p10: { first: "416, 616", toggles: "615 836 | 816 | 836 | 816 | 836 | 816" },
+        p10: { first: "416, 616, 615, 816", toggles: "836 | 816 | 836 | 816 | 836 | 816" },
         pic1: "466, 549, 632, 1032; frame 1032 for 1032",
-        pic2: "388, 476, 475, 476; frame 476 for 764",
+        pic2: "388, 476, 475, 476, 475, 476; frame 476 for 764",
         pic3: "316, 516; frame 516 for 516",
-        sc1: "388, 476, 475, 2088; frame 2088 for 2088",
-        sc2: "316, 332, 331, 1516; frame 1516 for 1516",
-        sc3: "388, 476, 88; frame 88 for 88",
-        sc4: "616, 1248, 1247, 1248; frame 1248 for 3264",
-        sc5: "388, 476, 475, 926, 1151, 1376; frame 1376 for 1376",
+        sc1: "388, 476, 475, 476, 475, 2088; frame 2088 for 2088",
+        sc2: "316, 332, 331, 332, 331, 1516; frame 1516 for 1516",
+        sc3: "388, 476, 475, 476, 88; frame 88 for 88",
+        sc4: "616, 1248, 1247, 1248, 1247, 1248; frame 1248 for 3264",
+        sc5: "388, 476, 475, 476, 475, 926, 1151, 1376; frame 1376 for 1376",
       },
       "a change at the frame's fixed viewport beside content whose kept slope is 1 or more and which overflows posts one pixel below the stop, whose echo, with the stop, gives the content's line past the change. SC1, a heading over a 100vh block set to 2000 px, and SC2, a 100vh splash replaced by 1500 px, no longer grow with the viewport, so a chain starts there and ends where they fit, 2088 and 1516, where the frame had stayed at 476 and 332 for good; SC5, the block set to 50vh with 600 px more, contracts, and its chain reaches its fixed point, 1376; SC4, one of two full-height panels set to 2000 px, and PIC2, a picture beside a heading over a 100vh block, still grow as fast as the viewport and overflow, so no height fits and the frame goes back to its stop, 1248 and 476, scrolling. SC3, the block removed, now fits, a chain, 88. PIC1, a picture below 50vh over 300 px, is posted at the kept slope's fixed point, 1032; PIC3, below 300 px, as a chain, 516. P10, COLD i6's two steps beside 20 px shown and hidden, stops one post short, 616 for 816, a step query whose growth reads as slope 1; at its first toggle the probe finds content that no longer grows there, and the chain fits it, 836, and each toggle after fits in one post, where I7 stayed short, 636 for 816",
     );
@@ -5355,8 +5364,8 @@ describe("content sized from its own viewport, which no height fits", () => {
         fixed: { end: "frame 400 for 488", posts: "388, 488; then 1 a change" },
         minHeight: { end: "frame 816 for 816", posts: "316; then 1 a change" },
         plus13: [
-          { end: "frame 489 for 577", posts: "388, 476; then 2 a change" },
-          { end: "frame 1261 for 2538", posts: "616, 1248; then 2 a change" },
+          { end: "frame 489 for 577", posts: "388, 476, 475, 476; then 2 a change" },
+          { end: "frame 1261 for 2538", posts: "616, 1248, 1247, 1248; then 2 a change" },
           { end: "frame 645 for 639", posts: "466, 549, 632; then 1 a change" },
           {
             end: "frame 31614 for 31614",
@@ -5364,8 +5373,8 @@ describe("content sized from its own viewport, which no height fits", () => {
           },
         ],
         tenth: [
-          { end: "frame 524 for 612", posts: "388, 476; then 2 a change" },
-          { end: "frame 1373 for 2762", posts: "616, 1248; then 2 a change" },
+          { end: "frame 524 for 612", posts: "388, 476, 475, 476; then 2 a change" },
+          { end: "frame 1373 for 2762", posts: "616, 1248, 1247, 1248; then 2 a change" },
           { end: "frame 695 for 664", posts: "466, 549, 632; then 1 a change" },
           {
             end: "frame 34761 for 34730",
@@ -5453,10 +5462,10 @@ describe("content sized from its own viewport, which no height fits", () => {
           `${order}: ${ordered(order, (shown) => ({ block: 72 + shown, screens: 1 }))}; ${ordered(order, (shown) => ({ block: 300 + shown, screens: 0.5 }))}`,
       ),
       [
-        "before the move: 388, 476 | 475, 476; 466, 549, 632 | 672",
-        "between the move and the rendering: 388, 476 | 475, 476; 466, 549, 632 | 672",
-        "after the rendering: 388, 476 | 475, 476; 466, 549, 632 | 672",
-        "after the frame looked: 388, 476 | 475, 474, 476; 466, 549, 632 | 672",
+        "before the move: 388, 476, 475, 476 | 475, 476; 466, 549, 632 | 672",
+        "between the move and the rendering: 388, 476, 475, 476 | 475, 476; 466, 549, 632 | 672",
+        "after the rendering: 388, 476, 475, 476 | 475, 476; 466, 549, 632 | 672",
+        "after the frame looked: 388, 476, 475, 474, 476 | 475, 474, 476; 466, 549, 632 | 672",
       ],
       "the island says a post settled once its element is at rest, so the frame's viewport has had a frame of the island's to follow; wherever that word comes before the frame's rendering at the new viewport, the observation there is the echo, and a heading over a 100vh block stops at 476 and probes and goes back at a change, and 50vh over 300 px reaches 632 and then 672. Where the viewport comes only after the frame has looked, the echo is judged at the first observation with the viewport moved, and the probe, judged at once, reads as swallowed and goes twice as far, one post more: judged where the viewport had not yet moved, each echo of the heading started a chain at the move, 88 px more each time, to 2148 in twenty posts",
     );
@@ -5515,7 +5524,7 @@ describe("content sized from its own viewport, which no height fits", () => {
       ],
       [
         "466, 550, 632, 632; frame 633 for 633",
-        "388, 477; frame 478 for 566",
+        "388, 477, 476, 477; frame 478 for 566",
         "466, 550, 632, 632; frame 643 for 638",
         "466, 550, 632, 632; frame 633 for 633",
         "466, 549, 632; frame 632 for 632",
@@ -5644,8 +5653,8 @@ describe("content sized from its own viewport, which no height fits", () => {
       ],
       [
         "391, 512, 632; frame 632 for 632",
-        "238, 326; frame 326 for 414",
-        "316, 648, 1312; frame 1312 for 2640",
+        "238, 326, 325, 326; frame 326 for 414",
+        "316, 648, 647, 648; frame 648 for 1312",
       ],
       "a host holds the frame where it stood until its tween's first step, then moves it to the post less a step, 1 px, then to the post: the island settles each post where the frame stood, its echo judged short and kept, and the tween's rest at the post is judged as the echo, so 50vh over 300 px reaches 632, a heading over 100vh its stop, 326, and two full-height panels stop at their chain's second post, 1312. Judged also at the pause a step short, each echo was judged twice, once through a viewport off the post: 511 and 325 posted for 512 and 326, and the panels stood at 648 for 1312",
     );
@@ -5795,6 +5804,37 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
+  it("probes below its stop where a chain's two echoes read a slope of 1 or more and the content still overflows, so a step between them is never read as content no height fits: RED i10's F19", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const stepped = (host: Host): string => {
+      const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => ({
+        block: 300,
+        queries: [
+          { height: 360, minHeight: 500 },
+          { height: 460, minHeight: 900 },
+          { height: 510, minHeight: 1000 },
+        ],
+        screens: 0.5,
+      }));
+      const frame = { height: iframe.firstHeight };
+
+      layout.layOut(iframe.firstHeight);
+      booting.later();
+      hostFollowed(booting, layout, host, frame);
+
+      return `${heightsOf(booting.island).join(", ")}; frame ${String(frame.height)} for ${String(Math.ceil(layout.layOut(frame.height).block))}`;
+    };
+
+    assert.deepStrictEqual(
+      [stepped({ applied: (posted) => posted }), stepped({ applied: (posted) => posted + 1 })],
+      [
+        "466, 549, 548, 650, 701, 752; frame 752 for 752",
+        "466, 550, 549, 651, 702, 752, 752; frame 753 for 753",
+      ],
+      "50vh over 300 px with 60 px more from a viewport of 500, 160 from 900 and 210 from 1000: the chain's first two echoes, 466 and 549, straddle the step at 500, so the line through them reads a slope of 1, as content that grows with the viewport and that no height fits does. The frame probes a pixel below its stop, 548, where the content grows half as fast, and chains on from there to its fixed point, 752, which fits, under a plain host and one that sets the frame a pixel past each post. Read as content no height fits, the frame stood at 549 for 651 here, and in Chrome under RED's rafjitter at 512 for 632 in 5 of 28 runs on I10L and 2 of 25 on I10R",
+    );
+  });
+
   it("stops waiting for the viewport's rest at a post once a host moves it farther from the post, so a change that waited for that rest is taken: I10R's SH9 under RED's drift", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
     const drifted = (host: Host): string => {
@@ -5854,7 +5894,7 @@ describe("content sized from its own viewport, which no height fits", () => {
 
     assert.deepStrictEqual(
       heightsOf(booting.island),
-      [388, 476, 231, 178, 155],
+      [388, 476, 475, 476, 231, 178, 155],
       "a heading over a 100vh block stops at 476; its block set to 30vh, the content fits, a chain, its first post 231, below the stop; the island acknowledges it, and before the viewport moves, 20 px more are seen where the frame stood: no echo, since a range query matches past its value by 1/64 px and the move down is cleared past it, so that observation waits; at 231 the chain samples the content, 177.3, posts 178, and reaches the fixed point, 155, which fits. Taken as the echo where the frame stood, the change posted 251, its line through the wrong viewport",
     );
   });
@@ -5937,11 +5977,11 @@ describe("content sized from its own viewport, which no height fits", () => {
         stranded(0.5, 2),
       ],
       [
-        "0.95 x 1.25: 389, 478, 476, 478, 476, 1516; content 1516",
-        "0.8 x 1.5: 388, 478, 476, 478, 476, 1516; content 1516",
-        "0.75 x 2: 388, 476, 474, 476, 474, 1516; content 1516",
-        "0.8 x 1.25: 388, 477, 475, 477, 475, 1516; content 1516",
-        "0.5 x 2: 388, 476, 474, 476, 474, 1516; content 1516",
+        "0.95 x 1.25: 389, 478, 476, 478, 476, 478, 476, 1516; content 1516",
+        "0.8 x 1.5: 388, 478, 476, 478, 476, 478, 476, 1516; content 1516",
+        "0.75 x 2: 388, 476, 474, 476, 474, 476, 474, 1516; content 1516",
+        "0.8 x 1.25: 388, 477, 475, 477, 475, 477, 475, 1516; content 1516",
+        "0.5 x 2: 388, 476, 474, 476, 474, 476, 474, 1516; content 1516",
       ],
       "a heading over a 100vh block, 200 px added, then the content replaced by 1500 px, in a frame at a zoom below 1 on a device ratio above 1: the island's acknowledgment carries its ratio, from which the frame tells the zoom from its own resolution, so each probe moves the element by a host pixel or more, two frame pixels here, and its viewport moves; the probe after the replacement finds content that no longer grows with the viewport, and the frame fits it, 1516. With a step of a pixel the probe's viewport stayed where it stood at these pairs, its echo never came, and the replacement was never posted: 327 for 1516 (COLD i7′, 3(a))",
     );
@@ -6168,18 +6208,18 @@ describe("content sized from its own viewport, which no height fits", () => {
       },
       {
         plus13: {
-          tc2: "268, 426, 615; 15 posts, 2 a change; highest 615; frame 628 for 842",
-          tr4: "316, 674, 1390; 3 posts; highest 1390; frame 1403 for 2822",
+          tc2: "268, 426, 425, 426; 16 posts, 2 a change; highest 426; frame 439 for 615",
+          tr4: "316, 674, 673, 674; 4 posts; highest 674; frame 687 for 1390",
         },
         steps: {
           p1: "238, 237, 238, 237, 238, 237 …; 9 posts; highest 238; frame 238 for 326",
           p13: "238, 237, 238, 237, 238, 237 …; 9 posts; highest 238; frame 238 for 446",
           s1: "416, 616, 1430, 814; 4 posts; highest 1430; frame 814 for 814",
-          tr4: "316, 648, 1312; 3 posts; highest 1312; frame 1312 for 2640",
+          tr4: "316, 648, 647, 648; 4 posts; highest 648; frame 648 for 1312",
         },
         tenth: {
-          tc2: "268, 442, 672; 15 posts, 2 a change; highest 672; frame 739 for 975",
-          tr4: "316, 712, 1582; 3 posts; highest 1582; frame 1740 for 3496",
+          tc2: "268, 442, 441, 442; 16 posts, 2 a change; highest 442; frame 486 for 672",
+          tr4: "316, 712, 711, 712; 4 posts; highest 712; frame 783 for 1582",
         },
       },
       "A host's move after the island settled a post is no echo and no change, and posts nothing, so a post's answer is never answered: under hosts adding 13 px or a tenth 30 ms after each post, an @property length toggled between 20vh and 60vh beside a heading over 100vh (TC2) takes two posts a change, a probe and the stop, as under a plain host, and two full-height panels whose height transitions (TR4) stop after three posts. Each host's move restarts a transition on a viewport length, cancelling the one the frame's look waited for, and the frame waits again for the one now running, never judging a box mid-transition. A host that tweens each post in steps, the island settling where the element had not yet moved, has its tween's rest at the post judged as the post's echo: TR4 posts as under a plain host, and P1, a heading over 100vh with 20 px toggled in the tween's pauses, and P13, 20 px more at each change, keep the slope the host's first move showed, 1, and meet each change with a probe and the stop, 238; a chain at each change, before any slope was kept, ran P1 to 1182 and P13 to 494 here, and two full-height panels to 275,456 px in Chrome. RED's staircase, whose content stops changing once the tween passes its last step, has its rest at the post judged at that step's `resize`, and ends at 814, which fits; judged at an observation alone it stood at 1430 for 814 here and in Chrome. In Chrome 158, before: TC2 304,140 px in 9 s under the tenth and 263,623 in 30 s under 13 px; TR4 Chrome's layout limit within 30 s under the step tween, P13 29,406 px and P1 3010 (RED i7‴)",
@@ -6212,7 +6252,7 @@ describe("content sized from its own viewport, which no height fits", () => {
 
     assert.deepStrictEqual(
       runs,
-      ["TR2: 238, 326", "TR4: 316, 648, 1312", "TR3: 391, 512, 772, 1032"],
+      ["TR2: 238, 326, 325, 326", "TR4: 316, 648, 647, 648", "TR3: 391, 512, 511, 512, 1032"],
       "a box a transition moves is judged at the transition's end: TR2, a heading over a full-height block whose height transitions, posts 238 and 326 and stops, as R4 does; TR4, two full-height panels, 316 and 648 as the panels do, and 1312 for the drop its transitionend posts at once, which the slope then holds; TR3, 50vh over 300 px with 200 px a min-height of 500 brings in by a transition, reaches its fixed point, 1032. Before, each frame of the transition, restarted by each post, was a change: 500 posts in 9 s, or Chrome's limit",
     );
   });
@@ -6396,18 +6436,18 @@ describe("content sized from its own viewport, which no height fits", () => {
         zoomed(0.9, 1.25),
       ],
       [
-        "388, 476, 475, 476; viewport 476",
-        "388, 477, 476, 477; viewport 477.27272727272725",
-        "388, 476, 474, 476; viewport 476.25",
-        "389, 478, 477, 478; viewport 478.4",
-        "388, 476, 474, 476; viewport 476",
-        "202, 284; toggled 283 284",
-        "388, 476, 475, 476; viewport 476",
-        "388, 477, 476, 477; viewport 477.27272727272725",
-        "388, 476, 475, 476; viewport 476",
-        "389, 478, 477, 478; viewport 478.4",
-        "389, 478, 477, 478; viewport 478.34710743801645",
-        "389, 479, 477, 479; viewport 480",
+        "388, 476, 475, 476, 475, 476; viewport 476",
+        "388, 477, 476, 477, 476, 477; viewport 477.27272727272725",
+        "388, 476, 474, 476, 474, 476; viewport 476.25",
+        "389, 478, 477, 478, 477, 478; viewport 478.4",
+        "388, 476, 474, 476, 474, 476; viewport 476",
+        "202, 284, 283, 284; toggled 283 284",
+        "388, 476, 475, 476, 475, 476; viewport 476",
+        "388, 477, 476, 477, 476, 477; viewport 477.27272727272725",
+        "388, 476, 475, 476, 475, 476; viewport 476",
+        "389, 478, 477, 478, 477, 478; viewport 478.4",
+        "389, 478, 477, 478, 477, 478; viewport 478.34710743801645",
+        "389, 479, 477, 479, 477, 479; viewport 480",
       ],
       "a frame's viewport snaps to whole host pixels, the nearest, on a device ratio of 1, and above 1 to whole device pixels of the host pixels above the post, each the next up, up to 1.33 px off its post (Chrome 158): the frame stands at a post once its viewport has moved from where it stood toward the post, which the snap never reverses. r4, a heading over a 100vh block, stops at its second post at each zoom and ratio, and the 200 px added after probes one quantum below and goes back, the content still overflowing; at 0.8 and at 0.5 the quantum is two pixels, a host pixel or more, so the probe's viewport is another. A heading over a 100vh block whose height is 1/64 px off whole, from Chrome's unsized frame at a zoom of 1.25, 120 px, stands at 202.4 for its first post and at 284 for its second, so the posts read a slope of 0.995, a contraction whose bound posts content plus viewport again and again; through the viewports measured the slope is 1 to within what they resolve, and the frame stops at 284 and moves one pixel and back at each of twenty toggles. In Chrome the posts' slope ran T1 at a zoom of 1.25 to 16,653,994 px; a window of half a pixel about each post missed a probe's viewport and its return's on a ratio of 2 at a zoom of 1.25, 0.6 px off, and the frame waited for good; and in I7, `(height: 239px)` never matched a viewport of 239.2 at a zoom of 1.25, no echo came, and r4 grew to 131,562 px in 9 s",
     );
@@ -7587,7 +7627,6 @@ const observedLife = async (
   run.viewport.height = 598;
   observe([{ borderBoxSize: [{ blockSize: 900 - (2 * 70) / 11, inlineSize: 610 }] }]);
   run.viewport.height = 600;
-  observe([{ borderBoxSize: [{ blockSize: 900, inlineSize: 610 }] }]);
   observe([{ borderBoxSize: [{ blockSize: 5, inlineSize: 610 }] }]);
   run.viewport.height = 5;
   observe([{ borderBoxSize: [{ blockSize: 6, inlineSize: 610 }] }]);
@@ -8868,13 +8907,14 @@ const thresholdTickLife = async (run: Run): Promise<void> => {
 };
 
 /**
- * Drive a run whose 100vh splash over 16 px stops at 182, its slope 1, under a host that moves the
- * frame between its post and a pixel past it in every rendering, a `resize` and an observation
- * each, and whose splash is then replaced by 1516 px at 182: the observation of that rendering is
- * the change's, and the `resize` before it, which read the change at a viewport it had read 198
- * at, takes no observation of its own. Taken at the `resize` itself, ahead of the observation, the
- * change was judged twice, probed and sent back to its stop, and the frame stood at 182 for 1516
- * (COLD i10's SC2 under fin8j's jitter, 7 runs of 18 on 800f26f0).
+ * Drive a run of a 100vh splash over 16 px under a host that applies each post as the island
+ * acknowledges it and moves the frame between that post and a pixel past it in every rendering,
+ * a `resize` and, where the root's box changes, an observation each; after twelve renderings the
+ * splash is replaced by 1516 px: the frame reaches 1516. The observation of the rendering that
+ * reads the change is the change's own, and the `resize` before it takes none: taken at the
+ * `resize` itself, ahead of that observation, the change was judged twice, the probe it posted
+ * spoiled, and the frame stood at 182 for 1516 (COLD i10's SC2 under fin8j's jitter, 7 runs of 18
+ * on 800f26f0).
  *
  * @param run The run, its script evaluated.
  * @returns Once the run has been driven.
@@ -8915,30 +8955,33 @@ const jitteredSplashLife = async (run: Run): Promise<void> => {
     }
   };
 
+  const host = { at: 150, landed: 0 };
+  const rendered = (offset: number, root: (viewport: number) => number): void => {
+    const posts = run.posted.flatMap((message) =>
+      message.kind === "height" ? [message.pixels] : [],
+    );
+    const last = posts.at(-1);
+
+    if (last !== undefined && posts.length > host.landed) {
+      host.landed = posts.length;
+      land(last, host.at);
+      host.at = last;
+    }
+
+    moved(host.at + offset, root(host.at + offset));
+  };
   dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
   run.viewport.height = 150;
   observe(166);
   laid.root = 166;
-  land(166, 150);
-  moved(166, 182);
-  land(182, 166);
-  moved(182, 198);
 
-  for (const _ of [1, 2, 3]) {
-    moved(183, 199);
-    moved(182, 198);
+  for (const offset of [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]) {
+    rendered(offset, (viewport) => viewport + 16);
   }
 
-  moved(183, 199);
-  moved(182, 1516);
-  land(181, 182);
-  moved(181, 1516);
-  moved(182, 1516);
-  moved(181, 1516);
-  land(180, 181);
-  moved(180, 1516);
-  moved(181, 1516);
-  moved(180, 1516);
+  for (const offset of [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]) {
+    rendered(offset, () => 1516);
+  }
 
   await setImmediate();
 };
@@ -9671,6 +9714,14 @@ const probedLife = async (run: Run): Promise<void> => {
   land(444, 372, 444);
   run.viewport.height = 444;
   observe(516, 600);
+  land(443, 444, 444);
+  run.viewport.height = 443;
+  observe(515, 600);
+  dispatch(run.on, "resize", {});
+  ranOut(run);
+  land(444, 443, 444);
+  run.viewport.height = 444;
+  observe(516, 600);
   observe(536, 600);
   land(443, 444, 444);
   run.viewport.height = 443;
@@ -9692,8 +9743,107 @@ const probedLife = async (run: Run): Promise<void> => {
   run.viewport.height = 1260;
   observe(2540, 610);
   land(1260, 620, 1260);
+  land(1259, 1260, 1260);
+  run.viewport.height = 1259;
+  observe(2538, 610);
+  dispatch(run.on, "resize", {});
+  ranOut(run);
+  land(1260, 1259, 1260);
+  run.viewport.height = 1260;
+  observe(2540, 610);
+  observe(500, 610);
   dispatch(run.onDocument, "load", {});
   ranOut(run);
+  await setImmediate();
+};
+
+/**
+ * Drive a run at a resolution of 0.8, its step more than a pixel: its first post's echo finds the
+ * content a pixel taller, a chain's next post less than a step above the last, posted a step up.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const steppedLife = async (run: Run): Promise<void> => {
+  const observe = (blockSize: number): void => {
+    for (const observer of run.observers) {
+      observer([{ borderBoxSize: [{ blockSize, inlineSize: 600 }] }]);
+    }
+
+    ranOut(run);
+  };
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.resolution = 0.8;
+  run.viewport.height = 300;
+  observe(200);
+  acked(run, false);
+  run.viewport.height = 200;
+  observe(201);
+  await setImmediate();
+};
+
+/**
+ * Drive a run whose content falls as fast as the viewport falls, beneath it: at a width of its
+ * own, a chain down from 100, its second echo at slope 1 below the viewport, dropped, which a
+ * picture's `load` posts, followed along the kept slope.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const fellLife = async (run: Run): Promise<void> => {
+  const observe = (blockSize: number, inlineSize: number): void => {
+    for (const observer of run.observers) {
+      observer([{ borderBoxSize: [{ blockSize, inlineSize }] }]);
+    }
+
+    ranOut(run);
+  };
+  const land = (pixels: number, from: number): void => {
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { from, height: pixels, kind: "landed", nonce, pixels, ratio: 1 }),
+    );
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { height: pixels, kind: "settled", nonce, pixels }),
+    );
+    ranOut(run);
+  };
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = 300;
+  observe(200, 600);
+  land(200, 300);
+  run.viewport.height = 200;
+  observe(100, 610);
+  land(100, 200);
+  run.viewport.height = 100;
+  observe(60, 610);
+  land(60, 100);
+  run.viewport.height = 60;
+  observe(20, 610);
+  dispatch(run.onDocument, "load", {});
+  ranOut(run);
+  land(20, 60);
+  run.viewport.height = 20;
+  observe(19, 610);
+  observe(10, 610);
+  land(10, 20);
+  run.viewport.height = 10;
+  observe(10, 610);
+  run.viewport.resolution = 0.5;
+  observe(11, 620);
+  land(12, 10);
+  run.viewport.height = 12;
+  observe(12, 620);
+  land(14, 10);
+  run.viewport.height = 16;
+  observe(30, 620);
+  run.viewport.height = 18;
+  observe(29, 620);
   await setImmediate();
 };
 
@@ -10073,6 +10223,20 @@ const lives: readonly {
     drive: jitteredBackLife,
     hash: `#${nonce}`,
     name: "a host moving the frame to a viewport seen since the post",
+    outranked: "",
+    styled: true,
+  },
+  {
+    drive: steppedLife,
+    hash: `#${nonce}`,
+    name: "a step above the last post at a resolution of 0.8",
+    outranked: "",
+    styled: true,
+  },
+  {
+    drive: fellLife,
+    hash: `#${nonce}`,
+    name: "content falling as fast as the viewport",
     outranked: "",
     styled: true,
   },
@@ -10465,7 +10629,7 @@ describe("the frame's boot, run", () => {
 
     assert.deepStrictEqual(posts, [
       "no nonce: ",
-      'its whole life: booted, touched, registered, failed {"cause":"no-instance","typeIdentifier":"urn:qti-pie:test:unregistered"}, ready, changed, changed, changed, changed, changed, done, height 216, height 240, height 258, height 343, height 360, height 375, height 425, height 500, height 520, height 520, height 520, height 530, height 600, height 610, height 900, height 888, height 5, height 7, height 1100, height 1300, height 1500, height 1540, height 1540, height 1600, height 1620, height 2050, height 2125, height 2350, height 2238, height 3762, height 3116, height 3150, height 3149, height 3148, height 3150, height 3149, height 3150, height 3149, height 3148, height 3150, height 3149, height 3150, height 3149, height 3148, height 3150, height 3149, height 3148, height 3150, height 3149, height 3150, height 300, height 500, height 600, height 599, height 598, height 600, height 300, height 800, height 900, height 300, height 3000, height 3100, height 3200, height 3700, height 4200, height 4534, height 4600, height 4650, height 300, height 9000, height 9100, height 9099, height 9098, height 9100, height 300, height 372, height 444, height 443, height 444, height 443, height 300, height 300, height 300, height 299, height 300, height 299, height 300, completed',
+      'its whole life: booted, touched, registered, failed {"cause":"no-instance","typeIdentifier":"urn:qti-pie:test:unregistered"}, ready, changed, changed, changed, changed, changed, done, height 216, height 240, height 258, height 343, height 360, height 375, height 425, height 500, height 520, height 520, height 520, height 530, height 600, height 610, height 900, height 888, height 1100, height 1300, height 1500, height 1540, height 1540, height 1600, height 1620, height 2050, height 2125, height 2350, height 2238, height 3762, height 3116, height 3150, height 3149, height 3148, height 3150, height 4534, height 5183, height 4600, height 8530, height 5400, height 5398, height 6602, height 6120, height 6300, height 6299, height 6298, height 6300, height 6299, height 6300, height 6299, height 7200, height 8000, height 8100, height 8099, height 8098, height 8100, height 300, height 500, height 600, height 599, height 598, height 600, height 300, height 800, height 900, height 300, height 3000, height 3100, height 3200, height 3700, height 4200, height 4534, height 4600, height 4650, height 300, height 9000, height 9100, height 9099, height 9098, height 9099, height 9098, height 9100, height 300, height 372, height 444, height 443, height 442, height 444, height 443, height 442, height 300, height 300, height 300, height 299, height 300, height 299, height 300, completed',
       "a fallback: booted, registered, completed",
       'a route exhausted: booted, failed {"cause":"load","module":"a","url":"modules/a.js"}',
       'a wait run out: booted, failed {"cause":"undefined-module","module":"a","url":"modules/fallback.js","primary":{"cause":"timeout","module":"a","url":"modules/a.js","waitSeconds":5}}',
@@ -10479,7 +10643,7 @@ describe("the frame's boot, run", () => {
       "a drag let go outside the frame: booted",
       'a policy refusing the pins: failed {"cause":"pins"}',
       'a declaration outranking the pins\' height: failed {"cause":"unpinned","element":"root","property":"height"}',
-      "probes' echoes: booted, height 372, height 444, height 443, height 444, height 443, height 600, height 620, height 1260, height 2540",
+      "probes' echoes: booted, height 372, height 444, height 443, height 444, height 443, height 444, height 443, height 600, height 620, height 1260, height 1259, height 1260, height 500",
       "a change in a host's tween's pause: booted, height 541, height 722, height 1264, height 885",
       'the body\'s height outranked: booted, height 300, failed {"cause":"unpinned","element":"body","property":"height"}',
       "content that shrinks as the frame grows: booted, height 670, height 485, height 547, height 547",
@@ -10496,7 +10660,7 @@ describe("the frame's boot, run", () => {
       "a step and a half read at a host's move back to a viewport read since the post: booted, height 391, height 512, height 632, height 629",
       "half a step read at a host's move back to a viewport read since the post: booted, height 391, height 512, height 632",
       "a change read at a host's move back as a transition runs: booted, height 391, height 512, height 632",
-      "a splash replaced under a host that jitters every rendering: booted, height 166, height 182, height 181, height 180, height 1516",
+      "a splash replaced under a host that jitters every rendering: booted, height 166, height 182, height 181, height 180, height 182, height 181, height 180, height 178, height 1516, height 1516",
       "a change found at a viewport read since the post, under a host past its post: booted, height 877, height 477, height 1177",
       "a change at a viewport read since the post, under a host 5 and 9 px past its post: booted, height 434, height 734",
       "a tick beside a threshold the host's move crossed: booted, height 391, height 512, height 632",
@@ -10508,6 +10672,8 @@ describe("the frame's boot, run", () => {
       "a mutation off the line, back on it at the host's move: booted, height 391, height 512, height 632",
       "a mutation landing in a host's move: booted, height 391, height 512, height 632, height 32",
       "a host moving the frame to a viewport seen since the post: booted, height 391, height 512, height 632, height 1232",
+      "a step above the last post at a resolution of 0.8: booted, height 200, height 202",
+      "content falling as fast as the viewport: booted, height 200, height 100, height 60, height 20, height 19, height 11",
       'the body pulsing for ever beside its height outranked: booted, failed {"cause":"unpinned","element":"body","property":"height"}',
       'the body\'s height outranked above its content: booted, failed {"cause":"unpinned","element":"body","property":"height"}',
       'the root\'s height outranked with no observation: booted, height 300, failed {"cause":"unpinned","element":"root","property":"height"}',
